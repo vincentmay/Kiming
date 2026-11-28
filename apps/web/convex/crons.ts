@@ -34,7 +34,7 @@ crons.interval("league tenures", { hours: 24 }, internal.leaguepedia.tenures, {}
 // Chess players new to the store are looked up for a picture, once each.
 crons.interval("chess faces", { hours: 24 }, internal.lichess.faces, {});
 
-// What is long over is removed once a day.
-crons.interval("retention", { hours: 24 }, internal.retention.prune, {});
+// Rounds of chess events that the hourly look missed, or that the store has lost, are read again.
+crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
 
 export default crons;

@@ -150,8 +150,9 @@ export const put = internalMutation({
         row &&
         Date.parse(doc.provenance.checkedAt) - Date.parse(row.doc.provenance.checkedAt) >
           30 * 60_000;
-      if (!row) await ctx.db.insert("tournaments", { key: doc.id, doc });
-      else if (!unchanged || stale) await ctx.db.patch("tournaments", row._id, { doc });
+      if (!row) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, doc });
+      else if (!unchanged || stale || row.end !== doc.end)
+        await ctx.db.patch("tournaments", row._id, { end: doc.end, doc });
     }
   },
 });

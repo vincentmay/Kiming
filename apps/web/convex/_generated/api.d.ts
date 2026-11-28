@@ -16,7 +16,7 @@ import type * as lichess from "../lichess.js";
 import type * as lolesports from "../lolesports.js";
 import type * as meetings from "../meetings.js";
 import type * as pandascore from "../pandascore.js";
-import type * as retention from "../retention.js";
+import type * as repair from "../repair.js";
 import type * as sample from "../sample.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
@@ -37,7 +37,7 @@ declare const fullApi: ApiFromModules<{
   lolesports: typeof lolesports;
   meetings: typeof meetings;
   pandascore: typeof pandascore;
-  retention: typeof retention;
+  repair: typeof repair;
   sample: typeof sample;
   validators: typeof validators;
   valve: typeof valve;

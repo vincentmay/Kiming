@@ -1,7 +1,7 @@
 import { Atlas, type Match, type Tournament } from "@bearing/domain";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { lichessId, roundOf, useRoundGames, withLive } from "../lib/chess-live";
-import { useAtlas, useDetailed, useMinute } from "../lib/world";
+import { useArchived, useAtlas, useDetailed, useMinute } from "../lib/world";
 import { type MatchView, summarize } from "./model";
 import { type Times, useTimes } from "./time";
 
@@ -24,8 +24,17 @@ export function useBoard(
   /** What this page needs whole: one match, or the matches of one team or player. */
   whole?: { match?: string; side?: string; event?: string },
 ): Board {
-  const light = useAtlas();
   const { match, side, event } = whole ?? {};
+  // An event, team or player from before the weeks the screens read at once is read first.
+  const named = useMemo(
+    () => ({
+      events: event ? [event] : [],
+      people: [subject, side].filter((x): x is string => !!x),
+    }),
+    [event, subject, side],
+  );
+  const own = useArchived(useAtlas(), named.events, named.people);
+  const light = own.atlas;
   const ids = useMemo(() => {
     if (match) return [match];
     if (event) {
@@ -59,8 +68,22 @@ export function useBoard(
       .map((m) => m.id);
   }, [light, match, side, event]);
   const detailed = useDetailed(light, ids);
-  const atlas = useHeard(detailed.atlas, match, event);
-  const loading = detailed.loading;
+  // And what those matches name that the screens do not have: an old match's event and sides.
+  const named2 = useMemo(() => {
+    const asked = ids.flatMap((id) => {
+      const m = detailed.atlas.match(id);
+      return m ? [m] : [];
+    });
+    return {
+      events: asked.map((m) => m.tournamentId),
+      people: asked.flatMap((m) =>
+        m.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : [])),
+      ),
+    };
+  }, [detailed.atlas, ids]);
+  const theirs = useArchived(detailed.atlas, named2.events, named2.people);
+  const atlas = useHeard(theirs.atlas, match, event);
+  const loading = own.loading || detailed.loading || theirs.loading;
   const now = useMinute();
   const times = useTimes();
   const view = useCallback(

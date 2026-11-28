@@ -41,8 +41,23 @@ export default defineSchema({
   organizations: defineTable({ doc: organization }),
   rankings: defineTable({ doc: ranking }),
   stints: defineTable({ key: v.string(), doc: stint }).index("by_key", ["key"]),
-  competitors: defineTable({ key: v.string(), doc: competitor }).index("by_key", ["key"]),
-  tournaments: defineTable({ key: v.string(), doc: tournament }).index("by_key", ["key"]),
+  competitors: defineTable({ key: v.string(), doc: competitor })
+    .index("by_key", ["key"])
+    // Teams and their players are few and are always read; chess players, of whom there are
+    // thousands, only through the events they play in.
+    .index("by_doc_discipline", ["doc.discipline"]),
+  tournaments: defineTable({
+    key: v.string(),
+    /**
+     * The event's last day, copied out of `doc` so that screens can ask for the events of the
+     * last few weeks. Nothing is removed once it is over: older events are read one at a time,
+     * by the page that shows them.
+     */
+    end: v.optional(v.string()),
+    doc: tournament,
+  })
+    .index("by_key", ["key"])
+    .index("by_end", ["end"]),
   matches: defineTable({
     key: v.string(),
     /** Live matches change every few seconds; the rest hardly ever. They are read apart. */

@@ -1,5 +1,14 @@
 import { writtenGames } from "../chess.ts";
-import type { GameResult, Match, Player, Stage, StageFormat, Tournament } from "../model.ts";
+import type {
+  GameResult,
+  Match,
+  OfficialStanding,
+  Player,
+  Stage,
+  StageFormat,
+  TeamStanding,
+  Tournament,
+} from "../model.ts";
 
 /**
  * Lichess broadcasts, mapped into the canonical model. This is the whole of what Bearing knows
@@ -111,7 +120,37 @@ export interface LichessTour {
   tier?: number;
   /** Start and, when known, end, in milliseconds. */
   dates?: number[];
-  info?: { format?: string; tc?: string; location?: string; players?: string };
+  info?: {
+    format?: string;
+    tc?: string;
+    location?: string;
+    players?: string;
+    /** The organiser's own pages: the event's site, its standings, its rules. */
+    website?: string;
+    standings?: string;
+    regulations?: string;
+  };
+  /** A competition between teams, whose table Lichess keeps (`/broadcast/{id}/teams/standings`). */
+  teamTable?: boolean;
+}
+
+/** One line of the organiser's table, as `/broadcast/{id}/players` gives it. */
+export interface LichessStanding extends LichessPlayer {
+  team?: string;
+  played?: number;
+  score?: number;
+  rank?: number;
+  ratingDiffs?: Record<string, number>;
+  performances?: Record<string, { rating?: number; isUncertain?: boolean }>;
+}
+
+/** One team of a team competition, as `/broadcast/{id}/teams/standings` gives it. */
+export interface LichessTeamRow {
+  name: string;
+  mp?: number;
+  gp?: number;
+  matches?: { roundId: string; opponent: string; mp?: number; gp?: number }[];
+  players?: LichessStanding[];
 }
 
 export interface LichessRound {
@@ -197,6 +236,10 @@ export interface LichessBroadcast {
   rounds: LichessRound[];
   /** The games of each round that was fetched, by round id. A round left out is not guessed at. */
   games: Record<string, LichessGame[]>;
+  /** The organiser's table of players, where it was read. */
+  standings?: LichessStanding[];
+  /** The teams' table of a team competition, where it was read. */
+  teams?: LichessTeamRow[];
   /** The larger event this broadcast is one part of, with all its parts. */
   group?: { name: string; tours: { id: string; name: string }[] };
 }
@@ -515,6 +558,16 @@ export function mapBroadcast(
       }
     }
   }
+  // Everyone in the organiser's table plays in the event, whether or not a round of theirs has
+  // been read yet.
+  const table = source.standings ? mapStandings(source.standings, source.teams) : undefined;
+  for (const p of [
+    ...(source.standings ?? []),
+    ...(source.teams ?? []).flatMap((t) => t.players ?? []),
+  ]) {
+    const pid = playerId(p);
+    if (pid && !competitors.has(pid)) competitors.set(pid, toPlayer(p, pid));
+  }
   let stageRounds: Stage["rounds"];
   if (how === "games") {
     stageRounds = rounds.map((round, index) => {
@@ -576,7 +629,69 @@ export function mapBroadcast(
     ],
     provenance: { source: "Lichess broadcasts", checkedAt: instant(now), note: tour.url },
   };
+  if (table?.standings.length) tournament.standings = table.standings;
+  if (table?.teams.length) tournament.teams = table.teams;
+  const links = {
+    website: web(tour.info?.website),
+    standings: web(tour.info?.standings),
+    regulations: web(tour.info?.regulations),
+  };
+  if (links.website || links.standings || links.regulations) tournament.links = links;
   return { tournament, competitors: [...competitors.values()], matches, play: how };
+}
+
+/** An address worth linking to: a web page, and nothing else a field may hold. */
+function web(text: string | undefined): string | undefined {
+  return text && /^https?:\/\/\S+$/.test(text.trim()) ? text.trim() : undefined;
+}
+
+/**
+ * The organiser's table as Lichess publishes it. Lichess gives each player's score as the
+ * organiser counts it (a win worth two in one event, three in another) and their place with the
+ * organiser's tie-breaks applied; both are taken as they are. A team competition also has the
+ * teams' table, by match points and then game points.
+ */
+export function mapStandings(
+  players: LichessStanding[],
+  teams?: LichessTeamRow[],
+): { standings: OfficialStanding[]; teams: TeamStanding[] } {
+  const standings: OfficialStanding[] = [];
+  for (const p of players) {
+    const id = playerId(p);
+    if (!id) continue;
+    // The rating change and performance of the kind of chess the event is mostly played at:
+    // where it mixes rapid and blitz, the one with more games is not known, so the first.
+    const change = Object.values(p.ratingDiffs ?? {});
+    const performance = Object.values(p.performances ?? {}).find((x) => x.rating);
+    standings.push({
+      competitorId: id,
+      rank: p.rank,
+      score: p.score ?? 0,
+      played: p.played ?? 0,
+      team: p.team,
+      ratingChange: change.length ? change.reduce((a, b) => a + b, 0) : undefined,
+      performance: performance && !performance.isUncertain ? performance.rating : undefined,
+    });
+  }
+  standings.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || b.score - a.score);
+  const table: TeamStanding[] = (teams ?? []).map((t, i) => ({
+    name: t.name,
+    // The source lists the teams in their order, tie-breaks applied.
+    rank: i + 1,
+    matchPoints: t.mp ?? 0,
+    gamePoints: t.gp ?? 0,
+    matches: (t.matches ?? []).map((m) => ({
+      roundId: `lichess-${m.roundId}`,
+      opponent: m.opponent,
+      matchPoints: m.mp ?? 0,
+      gamePoints: m.gp ?? 0,
+    })),
+    playerIds: (t.players ?? []).flatMap((p) => {
+      const id = playerId(p);
+      return id ? [id] : [];
+    }),
+  }));
+  return { standings, teams: table };
 }
 
 /** Which rounds are worth fetching: those being played, the latest finished and the next to come. */

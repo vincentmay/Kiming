@@ -1,5 +1,5 @@
 import { type Atlas, seriesScore, winnerOf } from "./derive.ts";
-import type { Match, Round, Stage, Tournament } from "./model.ts";
+import type { Match, OfficialStanding, Round, Stage, Tournament } from "./model.ts";
 
 /**
  * How a competition is played, read from what is known of it.
@@ -122,6 +122,8 @@ export interface TableRead {
   rows: TableRow[];
   /** How many results a full row has. */
   rounds: number;
+  /** The points and places are the organiser's own, not counted from the games. */
+  official?: boolean;
 }
 
 export interface Pool {
@@ -826,6 +828,29 @@ function tableOf(matches: Match[], field: string[], team: boolean): TableRow[] {
   return list;
 }
 
+/**
+ * The rows of a table with the organiser's points, games played and places put in, in the
+ * organiser's order. Only where the table is the organiser's whole field: a group of a larger
+ * event is not ranked by the event's table.
+ */
+function officialRows(rows: TableRow[], standings?: OfficialStanding[]): TableRow[] | undefined {
+  if (!standings?.length) return undefined;
+  const line = new Map(standings.map((s) => [s.competitorId, s]));
+  if (!rows.every((r) => line.has(r.competitorId))) return undefined;
+  const out = rows.map((r) => {
+    const s = line.get(r.competitorId)!;
+    return { ...r, points: s.score, played: Math.max(s.played, r.played), rank: s.rank ?? 0 };
+  });
+  out.sort((x, y) => (x.rank || Infinity) - (y.rank || Infinity) || y.points - x.points);
+  // A source that gives no places yet: level on points share one.
+  out.forEach((r, i) => {
+    if (r.rank) return;
+    const above = out[i - 1];
+    r.rank = above && above.points === r.points ? above.rank : i + 1;
+  });
+  return out;
+}
+
 /** Groups in which everyone meets everyone: the connected parts of who plays whom. */
 function groupsOf(
   matches: Match[],
@@ -930,7 +955,11 @@ function asTable(
   field = pool.field,
 ): Pool {
   const matches = pool.matches.filter((m) => sidesOf(m).every((id) => field.includes(id)));
-  const rows = tableOf(matches, field, team);
+  const counted = tableOf(matches, field, team);
+  // Where the organiser publishes a table, its points and places are the ones that stand: it
+  // decides what a game is worth and how level players are told apart.
+  const official = !team ? officialRows(counted, pool.tournament.standings) : undefined;
+  const rows = official ?? counted;
   const rounds = Math.max(
     ...rows.map((r) => r.results.length),
     kind === "round-robin" ? (field.length - 1) * times : pool.stage.rounds.length,
@@ -942,7 +971,7 @@ function asTable(
     matches,
     field,
     size: field.length,
-    table: { kind, times, by: team ? "wins" : "points", rows, rounds },
+    table: { kind, times, by: team ? "wins" : "points", rows, rounds, official: !!official },
     kind: kind === "round-robin" ? "Round robin" : kind === "swiss" ? "Swiss" : "League",
     how:
       kind === "round-robin"
@@ -1045,7 +1074,8 @@ function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
   // Every round up to the latest one played has to be on hand, or the points are not the points.
   const played = stage.rounds.map((r) => r.matchIds.length > 0);
   const whole = played.lastIndexOf(true) === played.filter(Boolean).length - 1;
-  if (!whole) return [pool];
+  // With rounds missing the points are not the points, unless the organiser's table gives them.
+  if (!whole && !unit.tournament.standings?.length) return [pool];
   if (stage.format === "round-robin" && every)
     return [asTable(pool, "round-robin", rounds >= 2 * (n - 1) ? 2 : 1, team)];
   if (matches.every((m) => m.bestOf === 1) && rounds > 1) return [asTable(pool, "swiss", 1, team)];

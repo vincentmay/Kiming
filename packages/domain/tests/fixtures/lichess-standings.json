@@ -1,0 +1,419 @@
+{
+  "note": "Lichess on 2026-11-28: /broadcast/wa2Vh7Uk/players (Hainan Rapid, a win worth two), /broadcast/KLL9kgXP/teams/standings and /api/broadcast/KLL9kgXP (Dutch league), trimmed.",
+  "hainan": [
+    {
+      "name": "Wang, Hao",
+      "title": "GM",
+      "rating": 2628,
+      "fideId": 8602883,
+      "fed": "CHN",
+      "played": 14,
+      "score": 15.5,
+      "ratingsMap": {
+        "rapid": 2628,
+        "blitz": 2649
+      },
+      "ratingDiffs": {
+        "blitz": 4,
+        "rapid": 13
+      },
+      "performances": {
+        "blitz": {
+          "rating": 2679,
+          "isUncertain": false
+        },
+        "rapid": {
+          "rating": 2779,
+          "isUncertain": false
+        }
+      },
+      "rank": 1
+    },
+    {
+      "name": "Can, Isik",
+      "title": "GM",
+      "rating": 2450,
+      "fideId": 6383742,
+      "fed": "TUR",
+      "played": 14,
+      "score": 15,
+      "ratingsMap": {
+        "rapid": 2450,
+        "blitz": 2443
+      },
+      "ratingDiffs": {
+        "blitz": 29,
+        "rapid": 27
+      },
+      "performances": {
+        "blitz": {
+          "rating": 2764,
+          "isUncertain": false
+        },
+        "rapid": {
+          "rating": 2733,
+          "isUncertain": false
+        }
+      },
+      "rank": 2
+    },
+    {
+      "name": "Xu, Xiangyu",
+      "title": "GM",
+      "rating": 2594,
+      "fideId": 8608288,
+      "fed": "CHN",
+      "played": 14,
+      "score": 11.5,
+      "ratingsMap": {
+        "rapid": 2594,
+        "blitz": 2552
+      },
+      "ratingDiffs": {
+        "blitz": 4,
+        "rapid": 1
+      },
+      "performances": {
+        "blitz": {
+          "rating": 2591,
+          "isUncertain": false
+        },
+        "rapid": {
+          "rating": 2604,
+          "isUncertain": false
+        }
+      },
+      "rank": 3
+    },
+    {
+      "name": "Bu, Xiangzhi",
+      "title": "GM",
+      "rating": 2593,
+      "fideId": 8601445,
+      "fed": "CHN",
+      "played": 14,
+      "score": 10.5,
+      "ratingsMap": {
+        "rapid": 2593,
+        "blitz": 2717
+      },
+      "ratingDiffs": {
+        "blitz": -3,
+        "rapid": -9
+      },
+      "performances": {
+        "blitz": {
+          "rating": 2669,
+          "isUncertain": false
+        },
+        "rapid": {
+          "rating": 2504,
+          "isUncertain": false
+        }
+      },
+      "rank": 4
+    },
+    {
+      "name": "Indjic, Aleksandar",
+      "title": "GM",
+      "rating": 2569,
+      "fideId": 911925,
+      "fed": "SRB",
+      "played": 14,
+      "score": 10,
+      "ratingsMap": {
+        "rapid": 2569,
+        "blitz": 2657
+      },
+      "ratingDiffs": {
+        "blitz": -2,
+        "rapid": -6
+      },
+      "performances": {
+        "blitz": {
+          "rating": 2626,
+          "isUncertain": false
+        },
+        "rapid": {
+          "rating": 2508,
+          "isUncertain": false
+        }
+      },
+      "rank": 5
+    },
+    {
+      "name": "Lu, Shanglei",
+      "title": "GM",
+      "rating": 2586,
+      "fideId": 8603332,
+      "fed": "CHN",
+      "played": 14,
+      "score": 9,
+      "ratingsMap": {
+        "rapid": 2586,
+        "blitz": 2710
+      },
+      "ratingDiffs": {
+        "blitz": -17,
+        "rapid": -8
+      },
+      "performances": {
+        "blitz": {
+          "rating": 2518,
+          "isUncertain": false
+        },
+        "rapid": {
+          "rating": 2505,
+          "isUncertain": false
+        }
+      },
+      "rank": 6
+    }
+  ],
+  "dutchTeams": [
+    {
+      "name": "Apeldoorn",
+      "mp": 4,
+      "gp": 24.5,
+      "matches": [
+        {
+          "roundId": "isTlRIXU",
+          "opponent": "Charlois Europoort",
+          "points": "1",
+          "mp": 1,
+          "gp": 6
+        },
+        {
+          "roundId": "7JGlrr4D",
+          "opponent": "De Stukkenjagers",
+          "points": "1",
+          "mp": 1,
+          "gp": 7
+        },
+        {
+          "roundId": "WXqRYeQ6",
+          "opponent": "Zuid Limburg",
+          "points": "1",
+          "mp": 1,
+          "gp": 6
+        },
+        {
+          "roundId": "x3TFlhrR",
+          "opponent": "Paul Keres",
+          "points": "1",
+          "mp": 1,
+          "gp": 5.5
+        }
+      ],
+      "players": [
+        {
+          "name": "Zwirs, Nico",
+          "title": "IM",
+          "rating": 2442,
+          "fideId": 1036432,
+          "team": "Apeldoorn",
+          "fed": "NED",
+          "played": 4,
+          "score": 1
+        },
+        {
+          "name": "L'Ami, Erwin",
+          "title": "GM",
+          "rating": 2595,
+          "fideId": 1007998,
+          "team": "Apeldoorn",
+          "fed": "NED",
+          "played": 4,
+          "score": 3.5
+        },
+        {
+          "name": "Grooten, Tommy",
+          "rating": 2308,
+          "fideId": 1068806,
+          "team": "Apeldoorn",
+          "fed": "NED",
+          "played": 4,
+          "score": 2
+        }
+      ],
+      "averageRating": 2395
+    },
+    {
+      "name": "Groninger Combinatie",
+      "mp": 3.5,
+      "gp": 26.5,
+      "matches": [
+        {
+          "roundId": "isTlRIXU",
+          "opponent": "Kennemer Combinatie",
+          "points": "1/2",
+          "mp": 0.5,
+          "gp": 5
+        },
+        {
+          "roundId": "7JGlrr4D",
+          "opponent": "Paul Keres",
+          "points": "1",
+          "mp": 1,
+          "gp": 6
+        },
+        {
+          "roundId": "WXqRYeQ6",
+          "opponent": "LSG",
+          "points": "1",
+          "mp": 1,
+          "gp": 8
+        },
+        {
+          "roundId": "x3TFlhrR",
+          "opponent": "VAS",
+          "points": "1",
+          "mp": 1,
+          "gp": 7.5
+        }
+      ],
+      "players": [
+        {
+          "name": "Wempe, Joost",
+          "title": "FM",
+          "rating": 2283,
+          "fideId": 1005502,
+          "team": "Groninger Combinatie",
+          "fed": "NED",
+          "played": 1,
+          "score": 0.5
+        },
+        {
+          "name": "Mostertman, Milan",
+          "title": "FM",
+          "rating": 2310,
+          "fideId": 1025848,
+          "team": "Groninger Combinatie",
+          "fed": "NED",
+          "played": 4,
+          "score": 2
+        },
+        {
+          "name": "Maatman, Nick",
+          "title": "IM",
+          "rating": 2395,
+          "fideId": 1040391,
+          "team": "Groninger Combinatie",
+          "fed": "NED",
+          "played": 4,
+          "score": 3.5
+        }
+      ],
+      "averageRating": 2380
+    },
+    {
+      "name": "Kennemer Combinatie",
+      "mp": 3.5,
+      "gp": 25.5,
+      "matches": [
+        {
+          "roundId": "isTlRIXU",
+          "opponent": "Groninger Combinatie",
+          "points": "1/2",
+          "mp": 0.5,
+          "gp": 5
+        },
+        {
+          "roundId": "7JGlrr4D",
+          "opponent": "LSG",
+          "points": "1",
+          "mp": 1,
+          "gp": 7
+        },
+        {
+          "roundId": "WXqRYeQ6",
+          "opponent": "Charlois Europoort",
+          "points": "1",
+          "mp": 1,
+          "gp": 5.5
+        },
+        {
+          "roundId": "x3TFlhrR",
+          "opponent": "De Stukkenjagers",
+          "points": "1",
+          "mp": 1,
+          "gp": 8
+        }
+      ],
+      "players": [
+        {
+          "name": "Schoorl, Rob",
+          "title": "FM",
+          "rating": 2281,
+          "fideId": 1009508,
+          "team": "Kennemer Combinatie",
+          "fed": "NED",
+          "played": 4,
+          "score": 2.5
+        },
+        {
+          "name": "De Winter, Arthur",
+          "title": "IM",
+          "rating": 2458,
+          "fideId": 1069020,
+          "team": "Kennemer Combinatie",
+          "fed": "NED",
+          "played": 4,
+          "score": 2
+        },
+        {
+          "name": "Kazarjan, Gachatur",
+          "title": "FM",
+          "rating": 2320,
+          "fideId": 1068750,
+          "team": "Kennemer Combinatie",
+          "fed": "NED",
+          "played": 4,
+          "score": 3
+        }
+      ],
+      "averageRating": 2408
+    }
+  ],
+  "dutchTour": {
+    "id": "KLL9kgXP",
+    "name": "Dutch Meesterklasse 2026-2027",
+    "slug": "dutch-meesterklasse-2026-2027",
+    "info": {
+      "format": "10-team round-robin",
+      "tc": "90min/40moves + 30min + 30sec/move",
+      "fideTC": "standard",
+      "location": "Netherlands",
+      "timeZone": "Europe/Amsterdam",
+      "website": "https://schaakbond.nl/competitie/knsb-competitie/",
+      "standings": "https://knsb.netstand.nl/scores/index/69",
+      "regulations": "https://schaakbond.nl/wp-content/uploads/2024/08/KNSB-Competitiereglement.pdf"
+    },
+    "createdAt": 1788530429149,
+    "url": "https://lichess.org/broadcast/dutch-meesterklasse-2026-2027/KLL9kgXP",
+    "tier": 4,
+    "dates": [1789815600000, 1807959600000],
+    "teamTable": true,
+    "showTeamScores": true
+  },
+  "dutchRounds": [
+    {
+      "id": "isTlRIXU",
+      "name": "Round 1",
+      "slug": "round-1",
+      "finishedAt": 1790106396682,
+      "finished": true,
+      "startsAt": 1789815600000,
+      "url": "https://lichess.org/broadcast/dutch-meesterklasse-2026-2027/round-1/isTlRIXU"
+    },
+    {
+      "id": "7JGlrr4D",
+      "name": "Round 2",
+      "slug": "round-2",
+      "finishedAt": 1791277975657,
+      "finished": true,
+      "startsAt": 1791025200000,
+      "url": "https://lichess.org/broadcast/dutch-meesterklasse-2026-2027/round-2/7JGlrr4D"
+    }
+  ]
+}

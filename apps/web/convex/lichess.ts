@@ -3,6 +3,8 @@ import {
   type LichessPlay,
   type LichessGame,
   type LichessRound,
+  type LichessStanding,
+  type LichessTeamRow,
   type LichessTour,
   gamesOfPgn,
   mapBroadcast,
@@ -115,7 +117,7 @@ export const end = internalMutation({
 });
 
 async function get<T>(path: string): Promise<T | null> {
-  const response = await fetch(`${BASE}${path}`, {
+  const response = await fetch(path.startsWith("https://") ? path : `${BASE}${path}`, {
     headers: { Accept: "application/json", "User-Agent": "Bearing (esports schedule viewer)" },
   });
   if (response.status === 429) throw new Refused();
@@ -153,6 +155,8 @@ async function fetchBroadcast(
   have?: Record<string, string>,
   /** Only what is being played, and these rounds, which the store believes are. */
   playing?: string[],
+  /** Rounds to read whatever else is asked: ones the store is missing, found by the backfill. */
+  also: string[] = [],
 ): Promise<(LichessBroadcast & { over: string[] }) | null> {
   const detail = await get<{
     tour: LichessTour;
@@ -176,6 +180,8 @@ async function fetchBroadcast(
           ]),
         ]
       : [...new Set([...roundsToFetch(detail.rounds), ...earlier])];
+  for (const round of detail.rounds)
+    if (also.includes(round.id) && !wanted.includes(round)) wanted.push(round);
   const games: Record<string, LichessGame[]> = {};
   let refused = false;
   for (const round of wanted) {
@@ -190,7 +196,32 @@ async function fetchBroadcast(
     games[round.id] = answer.games.map((game) => ({ ...game, ...moves[game.id] }));
   }
   const over = wanted.filter((r) => r.finished && games[r.id]).map((r) => r.id);
-  return { tour: detail.tour, rounds: detail.rounds, games, group: detail.group, over };
+  // The organiser's own table: on every hourly look, and while games are followed only in the
+  // minutes after a round has ended, which is when it changes.
+  const ended = wanted.some((r) => r.finished && Date.now() - (r.finishedAt ?? 0) < 3 * 60_000);
+  const table = !playing || ended ? await standingsOf(detail.tour) : undefined;
+  return { tour: detail.tour, rounds: detail.rounds, games, group: detail.group, over, ...table };
+}
+
+/**
+ * The organiser's table of players and, in a competition between teams, of teams, as Lichess
+ * publishes them. A player's score there is what the organiser counts (a win is worth two in
+ * some events) and their place has the organiser's tie-breaks applied.
+ */
+async function standingsOf(
+  tour: LichessTour,
+): Promise<{ standings?: LichessStanding[]; teams?: LichessTeamRow[] }> {
+  await pause(300);
+  const standings = await get<LichessStanding[]>(
+    `https://lichess.org/broadcast/${tour.id}/players`,
+  );
+  if (!Array.isArray(standings) || !standings.length) return {};
+  if (!tour.teamTable && !standings.some((p) => p.team)) return { standings };
+  await pause(300);
+  const teams = await get<LichessTeamRow[]>(
+    `https://lichess.org/broadcast/${tour.id}/teams/standings`,
+  );
+  return { standings, teams: Array.isArray(teams) && teams.length ? teams : undefined };
 }
 
 /**
@@ -204,6 +235,8 @@ async function hand(
   ctx: ActionCtx,
   broadcast: LichessBroadcast,
   whole = false,
+  /** Hand every match over, whatever was handed over before: the store has lost some of them. */
+  force = false,
 ): Promise<LichessPlay> {
   const scope = `lichess-${broadcast.tour.id}`;
   const held: Record<string, string> = await ctx.runQuery(internal.ingest.digests, { scope });
@@ -214,7 +247,7 @@ async function hand(
   const fresh: { key: string; hash: string }[] = [];
   const changed = (key: string, value: unknown) => {
     const hash = fingerprint(value);
-    if (held[`${scope}:${key}`] === hash) return false;
+    if (held[`${scope}:${key}`] === hash && !(force && key.startsWith("m:"))) return false;
     fresh.push({ key: `${scope}:${key}`, hash });
     return true;
   };
@@ -237,9 +270,13 @@ async function hand(
   }
   const matches = mapped.matches.filter((m) => changed(`m:${m.id}`, m));
   const people = changed("players", mapped.competitors);
-  const event = changed("event", { ...mapped.tournament, provenance: null });
+  // The organiser's table is read on some looks and not others; a look without it changes
+  // nothing about it, and the store keeps the last one read.
+  const { standings, teams, ...rest } = mapped.tournament;
+  const event = changed("event", { ...rest, provenance: null });
+  const table = broadcast.standings ? changed("table", { standings, teams }) : false;
   const halfHour = String(Math.floor(Date.now() / (30 * 60_000)));
-  if (!matches.length && !people && !event && !records.length) {
+  if (!matches.length && !people && !event && !table && !records.length) {
     if (held[`${scope}:seen`] === halfHour) return mapped.play;
     await ctx.runMutation(internal.lichess.checked, {
       key: mapped.tournament.id,
@@ -349,6 +386,136 @@ export const sync = internalAction({
       },
       240_000,
     );
+  },
+});
+
+const DAY = 24 * 60 * 60_000;
+/** Events looked at by one run of the backfill, and rounds read for each. */
+const BACKFILL_EVENTS = 4;
+const BACKFILL_ROUNDS = 8;
+/** How many matches the backfill may read from the store to find what is missing. */
+const BACKFILL_READS = 4000;
+
+/**
+ * The chess events whose rounds the store may lack: those under way or over since `since`, and
+ * not yet found whole. For each round, whether the store has it whole: listed games, every one
+ * of them in the store, and none still waiting to be played.
+ */
+export const gaps = internalQuery({
+  args: { since: v.string() },
+  returns: v.array(
+    v.object({
+      tour: v.string(),
+      end: v.string(),
+      asMatches: v.boolean(),
+      rounds: v.array(v.object({ id: v.string(), whole: v.boolean() })),
+    }),
+  ),
+  handler: async (ctx, { since }) => {
+    const filled = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "filled:").lt("key", "filled:￿"))
+      .take(2000);
+    const done = new Set(filled.map((row) => row.key.slice("filled:".length)));
+    const events = await ctx.db
+      .query("tournaments")
+      .withIndex("by_end", (q) => q.gte("end", since))
+      .take(500);
+    const out = [];
+    let reads = 0;
+    for (const { key, doc } of events) {
+      if (!key.startsWith("lichess-") || done.has(key) || reads > BACKFILL_READS) continue;
+      const rounds = [];
+      for (const stage of doc.stages)
+        for (const round of stage.rounds) {
+          let whole = round.matchIds.length > 0;
+          for (const id of round.matchIds) {
+            if (!whole) break;
+            reads++;
+            const row = await ctx.db
+              .query("matches")
+              .withIndex("by_key", (q) => q.eq("key", id))
+              .first();
+            whole = !!row && row.doc.status !== "scheduled";
+          }
+          rounds.push({ id: round.id, whole });
+        }
+      out.push({
+        tour: key.slice("lichess-".length),
+        end: doc.end,
+        asMatches: doc.stages.some((stage) => stage.id === "matches"),
+        rounds,
+      });
+    }
+    return out;
+  },
+});
+
+/**
+ * Every six hours: what the store should have of each chess event and does not. A round that
+ * was over before the hourly look reached its event, games that were set up anew under other
+ * names, matches lost from the store: each is read again from Lichess, whatever was handed over
+ * before. An event found whole after it has ended is not looked at again.
+ *
+ * `days` reaches further back, for a repair by hand: `npx convex run lichess:backfill '{"days":30}'`.
+ */
+export const backfill = internalAction({
+  args: { days: v.optional(v.number()) },
+  returns: v.null(),
+  handler: async (ctx, { days }) => {
+    await politely(
+      ctx,
+      async () => {
+        if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return;
+        const since = new Date(Date.now() - (days ?? 3) * DAY).toISOString().slice(0, 10);
+        const events: {
+          tour: string;
+          end: string;
+          asMatches: boolean;
+          rounds: { id: string; whole: boolean }[];
+        }[] = await ctx.runQuery(internal.lichess.gaps, { since });
+        let looked = 0;
+        for (const event of events) {
+          if (looked >= BACKFILL_EVENTS) break;
+          const detail = await get<{ tour: LichessTour; rounds: LichessRound[] }>(`/${event.tour}`);
+          if (!detail) continue;
+          const whole = new Set(event.rounds.filter((r) => r.whole).map((r) => r.id));
+          const lacking = event.asMatches
+            ? event.rounds.some((r) => !r.whole)
+              ? detail.rounds.filter((r) => r.finished)
+              : []
+            : detail.rounds.filter((r) => r.finished && !whole.has(`lichess-${r.id}`));
+          const over =
+            detail.rounds.length > 0 &&
+            detail.rounds.every((r) => r.finished) &&
+            event.end < new Date().toISOString().slice(0, 10);
+          if (lacking.length) {
+            looked++;
+            const broadcast = event.asMatches
+              ? await fetchBroadcast(event.tour, true)
+              : await fetchBroadcast(
+                  event.tour,
+                  false,
+                  undefined,
+                  undefined,
+                  lacking.slice(0, BACKFILL_ROUNDS).map((r) => r.id),
+                );
+            if (!broadcast) continue;
+            await hand(ctx, broadcast, true, true);
+            if (broadcast.over.length)
+              await ctx.runMutation(internal.lichess.noteRounds, { ids: broadcast.over });
+            // Whether it is whole now is for the next run to find out.
+            continue;
+          }
+          if (over)
+            await ctx.runMutation(internal.ingest.put, {
+              digest: { key: `filled:lichess-${event.tour}`, hash: "whole" },
+            });
+        }
+      },
+      300_000,
+    );
+    return null;
   },
 });
 
@@ -477,7 +644,13 @@ export const store = internalMutation({
     const known = new Map(
       (before?.doc.stages[0]?.rounds ?? []).map((r) => [r.id, r.matchIds] as const),
     );
+    // A look that did not read the organiser's table leaves the last one read in place.
+    const kept = {
+      ...(before?.doc.standings && { standings: before.doc.standings }),
+      ...(before?.doc.teams && { teams: before.doc.teams }),
+    };
     const doc = {
+      ...(args.tournament.standings ? {} : kept),
       ...args.tournament,
       participantIds: [
         ...new Set([...(before?.doc.participantIds ?? []), ...args.tournament.participantIds]),
@@ -502,8 +675,9 @@ export const store = internalMutation({
       before &&
       Date.parse(doc.provenance.checkedAt) - Date.parse(before.doc.provenance.checkedAt) <
         30 * 60_000;
-    if (!before) await ctx.db.insert("tournaments", { key: doc.id, doc });
-    else if (!(settled && recent)) await ctx.db.patch("tournaments", before._id, { doc });
+    if (!before) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, doc });
+    else if (!(settled && recent) || before.end !== doc.end)
+      await ctx.db.patch("tournaments", before._id, { end: doc.end, doc });
 
     for (const m of args.matches) {
       const row = await ctx.db

@@ -12,7 +12,7 @@ import { type SideView, plainName, sideOf, standIn } from "./model";
 import { MatchRow } from "./rows";
 import { CardSky, light } from "./sky";
 import { Figures, FollowButton, NowStrip, PersonRow, Year, points, rankOf, yearOf } from "./team";
-import { Champ, Disc, Flag, Ping, Problem, positionOf, TopCard } from "./ui";
+import { Champ, Disc, Flag, Ping, Problem, positionOf, TopCard, Waiting } from "./ui";
 
 function age(born: string | undefined, now: number): string | undefined {
   if (!born) return undefined;
@@ -274,6 +274,8 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   const wide = useWide();
   const player = atlas.player(playerId);
   useVisit("player", playerId, !!player);
+  // One from before the weeks the screens read at once arrives a moment after the page.
+  if (!player && board.loading) return <Waiting inner at="player" />;
   if (!player && playerId.startsWith("fide-")) return <Listed id={playerId} />;
   if (!player) {
     return (

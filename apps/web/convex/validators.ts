@@ -139,6 +139,39 @@ export const tournament = v.object({
     ),
   ),
   blurb: maybeText,
+  standings: v.optional(
+    v.array(
+      v.object({
+        competitorId: text,
+        rank: v.optional(v.number()),
+        score: v.number(),
+        played: v.number(),
+        team: maybeText,
+        ratingChange: v.optional(v.number()),
+        performance: v.optional(v.number()),
+      }),
+    ),
+  ),
+  teams: v.optional(
+    v.array(
+      v.object({
+        name: text,
+        rank: v.number(),
+        matchPoints: v.number(),
+        gamePoints: v.number(),
+        matches: v.array(
+          v.object({
+            roundId: text,
+            opponent: text,
+            matchPoints: v.number(),
+            gamePoints: v.number(),
+          }),
+        ),
+        playerIds: v.array(text),
+      }),
+    ),
+  ),
+  links: v.optional(v.object({ website: maybeText, standings: maybeText, regulations: maybeText })),
 });
 
 const status = v.union(v.literal("scheduled"), v.literal("live"), v.literal("finished"));
