@@ -1,8 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vite-plus/test";
-import { Atlas, seriesScore, winnerOf } from "../src/index.ts";
+import { Atlas, readEvent, seriesScore, winnerOf } from "../src/index.ts";
+import { disciplines } from "../src/sample/disciplines.ts";
 import { teamColors } from "../src/sources/colors.ts";
-import { type PandaSerie, mapSerie, prizeOf, seriesToFollow } from "../src/sources/pandascore.ts";
+import {
+  type PandaMatch,
+  type PandaSerie,
+  mapSerie,
+  prizeOf,
+  seriesToFollow,
+} from "../src/sources/pandascore.ts";
 
 /** BLAST Rivals Fall 2026 as PandaScore answered on 2026-11-16: two groups and the playoffs. */
 const source = JSON.parse(
@@ -108,5 +115,108 @@ describe("PandaScore", () => {
     ];
     expect(seriesToFollow(list, ["s", "a"], 5)).toEqual([3, 1]);
     expect(seriesToFollow(list, ["s", "a"], 1)).toEqual([3]);
+  });
+});
+
+/**
+ * A Major's playoffs as PandaScore hands them over before anyone is through: eight teams in a
+ * single-elimination bracket, and a match for third place played by the losers of the
+ * semifinals before the grand final.
+ */
+describe("a single-elimination bracket with a match for third place", () => {
+  const at = (day: number, hour: number) =>
+    `2026-12-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00:00Z`;
+  const match = (id: number, name: string, when: string, games: number): PandaMatch => ({
+    id,
+    name: `${name}: TBD vs TBD`,
+    status: "not_started",
+    scheduled_at: when,
+    number_of_games: games,
+    tournament_id: 900,
+    opponents: [],
+    games: [],
+  });
+  const quarters = [1, 2, 3, 4].map((n) => match(n, `Quarterfinal ${n}`, at(10, n * 3), 3));
+  const semis = [5, 6].map((n) => match(n, `Semifinal ${n - 4}`, at(11, n), 3));
+  const third = match(7, "3rd place decider", at(12, 6), 3);
+  const final = match(8, "Grand final", at(13, 8), 5);
+  const feeds: Record<number, PandaMatch["previous_matches"]> = {
+    5: [
+      { type: "winner", match_id: 1 },
+      { type: "winner", match_id: 2 },
+    ],
+    6: [
+      { type: "winner", match_id: 3 },
+      { type: "winner", match_id: 4 },
+    ],
+    7: [
+      { type: "loser", match_id: 5 },
+      { type: "loser", match_id: 6 },
+    ],
+    8: [
+      { type: "winner", match_id: 5 },
+      { type: "winner", match_id: 6 },
+    ],
+  };
+  const all = [...quarters, ...semis, third, final];
+  const serie: PandaSerie = {
+    league: { id: 1, name: "PGL Major" },
+    serie: { id: 2, full_name: "Singapore 2026", begin_at: at(10, 0), end_at: at(13, 23) },
+    tournaments: [
+      {
+        id: 900,
+        name: "Playoffs",
+        tier: "s",
+        has_bracket: true,
+        begin_at: at(10, 0),
+        end_at: at(13, 23),
+        teams: Array.from({ length: 8 }, (_, i) => ({ id: 100 + i, name: `Team ${i + 1}` })),
+      },
+    ],
+    matches: all,
+    brackets: { 900: all.map((m) => ({ ...m, previous_matches: feeds[m.id] ?? [] })) },
+    rosters: {},
+  };
+  const mapped = mapSerie(serie, "cs2", Date.parse(at(1, 0)));
+  const [playoffs] = mapped.tournament.stages;
+
+  test("is single elimination, not double: the match for third is no lower bracket", () => {
+    expect(playoffs!.format).toBe("single-elim");
+    expect(playoffs!.explainer).toBe(
+      "8 teams, single elimination: lose once and you are out. The losers of the semifinals play for third place. Series are best-of-three and best-of-five.",
+    );
+  });
+
+  test("the match for third is a round of its own, before the final", () => {
+    expect(playoffs!.rounds.map((r) => r.name)).toEqual([
+      "Quarterfinals",
+      "Semifinals",
+      "3rd place decider",
+      "Grand final",
+    ]);
+    expect(playoffs!.rounds.map((r) => r.matchIds.length)).toEqual([4, 2, 1, 1]);
+    const decider = mapped.matches.find((m) => m.id === "ps-match-7")!;
+    expect(decider.sides.map((s) => s.placeholder)).toEqual([
+      "Loser of Semifinal 1",
+      "Loser of Semifinal 2",
+    ]);
+  });
+
+  test("and is read as such: one tree, the match for third beside it", () => {
+    const world = new Atlas({
+      now: at(1, 0),
+      disciplines,
+      organizations: [],
+      competitors: mapped.competitors,
+      stints: [],
+      tournaments: [mapped.tournament],
+      matches: mapped.matches,
+      follows: [],
+      rankings: [],
+    });
+    const pool = readEvent(world, mapped.tournament.id, Date.parse(at(1, 0)))!.steps[0]!.pools[0]!;
+    expect(pool.how).toBe("8 teams, single elimination");
+    expect(pool.trees[0]!.lower).toEqual([]);
+    expect(pool.trees[0]!.third).toBe("ps-match-7");
   });
 });

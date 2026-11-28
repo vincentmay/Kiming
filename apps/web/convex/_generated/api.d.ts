@@ -8,8 +8,10 @@
  * @module
  */
 
+import type * as calendars from "../calendars.js";
 import type * as crons from "../crons.js";
 import type * as follows from "../follows.js";
+import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as leaguepedia from "../leaguepedia.js";
@@ -17,15 +19,17 @@ import type * as lichess from "../lichess.js";
 import type * as lolesports from "../lolesports.js";
 import type * as meetings from "../meetings.js";
 import type * as pandascore from "../pandascore.js";
-import type * as retention from "../retention.js";
+import type * as repair from "../repair.js";
 import type * as sample from "../sample.js";
 import type * as share from "../share.js";
 import type * as shareAssets from "../shareAssets.js";
 import type * as shareCard from "../shareCard.js";
 import type * as shareDraw from "../shareDraw.js";
 import type * as shareRender from "../shareRender.js";
+import type * as shareSky from "../shareSky.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
+import type * as wikipedia from "../wikipedia.js";
 import type * as world from "../world.js";
 
 import type {
@@ -35,8 +39,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  calendars: typeof calendars;
   crons: typeof crons;
   follows: typeof follows;
+  health: typeof health;
   http: typeof http;
   ingest: typeof ingest;
   leaguepedia: typeof leaguepedia;
@@ -44,15 +50,17 @@ declare const fullApi: ApiFromModules<{
   lolesports: typeof lolesports;
   meetings: typeof meetings;
   pandascore: typeof pandascore;
-  retention: typeof retention;
+  repair: typeof repair;
   sample: typeof sample;
   share: typeof share;
   shareAssets: typeof shareAssets;
   shareCard: typeof shareCard;
   shareDraw: typeof shareDraw;
   shareRender: typeof shareRender;
+  shareSky: typeof shareSky;
   validators: typeof validators;
   valve: typeof valve;
+  wikipedia: typeof wikipedia;
   world: typeof world;
 }>;
 

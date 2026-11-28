@@ -76,6 +76,9 @@ export function Source({
   );
 }
 
+/** Where a source named in a match's `also` can be found. */
+const ALSO: Record<string, string> = { Wikipedia: "https://en.wikipedia.org" };
+
 /** A block of the page: the small line over it, and its panel. */
 function Block({
   cap,
@@ -490,20 +493,35 @@ export function MatchPage({ matchId }: { matchId: string }) {
         times={times}
         pending={match.status !== "finished"}
         also={
-          view.discipline.id === "lol" ? (
-            <>
-              {match.games.some((g) => g.events) ? ", lolesports.com" : ""}
-              {match.games.some((g) => g.draft) ? (
-                <>
-                  ,{" "}
-                  <a href="https://lol.fandom.com" target="_blank" rel="noreferrer">
-                    Leaguepedia
-                  </a>{" "}
-                  (CC BY-SA 3.0)
-                </>
-              ) : null}
-            </>
-          ) : undefined
+          <>
+            {view.discipline.id === "lol" ? (
+              <>
+                {match.games.some((g) => g.events) ? ", lolesports.com" : ""}
+                {match.games.some((g) => g.draft) ? (
+                  <>
+                    ,{" "}
+                    <a href="https://lol.fandom.com" target="_blank" rel="noreferrer">
+                      Leaguepedia
+                    </a>{" "}
+                    (CC BY-SA 3.0)
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            {/* Sources that filled in part of this match, such as the maps of a Major. */}
+            {match.also?.map((name) => (
+              <span key={name}>
+                ,{" "}
+                {ALSO[name] ? (
+                  <a href={ALSO[name]} target="_blank" rel="noreferrer">
+                    {name}
+                  </a>
+                ) : (
+                  name
+                )}
+              </span>
+            ))}
+          </>
         }
       />
     </>

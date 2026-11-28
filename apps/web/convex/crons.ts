@@ -25,6 +25,9 @@ crons.interval("league places", { hours: 24 }, internal.leaguepedia.places, {});
 // How two teams about to meet have done against each other before.
 crons.interval("head to head", { hours: 3 }, internal.meetings.sync, {});
 
+// The map and the score of every game of a Counter-Strike Major, from its Wikipedia article.
+crons.interval("major maps", { hours: 3 }, internal.wikipedia.sync, {});
+
 // Counter-Strike's world ranking, which Valve publishes about once a month.
 crons.interval("valve ranking", { hours: 24 }, internal.valve.sync, {});
 
@@ -34,7 +37,10 @@ crons.interval("league tenures", { hours: 24 }, internal.leaguepedia.tenures, {}
 // Chess players new to the store are looked up for a picture, once each.
 crons.interval("chess faces", { hours: 2 }, internal.lichess.faces, {});
 
-// What is long over is removed once a day.
-crons.interval("retention", { hours: 24 }, internal.retention.prune, {});
+// Rounds of chess events that the hourly look missed, or that the store has lost, are read again.
+crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
+
+// What the store says that cannot be right, written to the log once a day (`health.ts`).
+crons.interval("health", { hours: 24 }, internal.health.log, {});
 
 export default crons;

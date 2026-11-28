@@ -477,7 +477,9 @@ All **Agreed** in the prototype. Timings are in `docs/BRAND.md`.
   line-up without join dates has no "who played when". Team colours are kept by hand for the
   well-known teams, because no source has them.
 - **D5c (Proposed).** Which events: Lichess broadcasts of tier 4 and 5, five at once and the top
-  tier first; PandaScore tiers S, A and B. What ended more than sixty days ago is removed.
+  tier first; PandaScore tiers S, A and B. Nothing is removed once it is over (Agreed
+  2026-11-28: "this maybe could go too?"); screens read the last sixty days at once, and older
+  events, teams and players by the page that shows them.
 - **D6.** Freshness: a live match is at most 30 seconds behind its source; schedules at most an
   hour. Built: schedules every hour; once a minute a check looks for anything live or due, and
   only then are the sources asked, now and thirty seconds later. Every match and event shows
@@ -589,7 +591,7 @@ licence.
   compile-time check that they match `packages/domain`), `world.ts` (three live queries),
   `sample.ts` (the sample loaded in batches and played forward on the server while anyone is
   looking), `ingest.ts` (where every real source writes, and the once-a-minute check for live
-  matches), `lichess.ts`, `pandascore.ts`, `lolesports.ts`, `retention.ts`, `crons.ts`,
+  matches), `lichess.ts`, `pandascore.ts`, `lolesports.ts`, `health.ts`, `repair.ts`, `crons.ts`,
   `follows.ts`, `auth.config.ts`.
 - Sections 4.1 to 4.10, 5 and 6 are built at phone and wide width with motion.
 - The six earlier directions, their fonts, Three.js and Tailwind are removed. They are in the

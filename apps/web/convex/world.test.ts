@@ -63,4 +63,41 @@ describe("the world in the store", () => {
     expect(await t.query(api.world.settled, { since: from + 400 * DAY })).toEqual([]);
     vi.useRealTimers();
   });
+
+  test("on real data the screens read recent events at once, and an older one when asked", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.sample.reset, {});
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(2400));
+    // The sample's events, as if real: one chess event is long over, and nothing is removed.
+    const old = await t.run(async (ctx) => {
+      const source = await ctx.db.query("source").first();
+      await ctx.db.patch("source", source!._id, { kind: "live" });
+      const rows = await ctx.db.query("tournaments").take(200);
+      const chess = rows.find((row) => row.doc.discipline === "chess")!;
+      const doc = { ...chess.doc, start: "2025-01-01", end: "2025-01-09" };
+      await ctx.db.patch("tournaments", chess._id, { end: doc.end, doc });
+      return doc;
+    });
+    const whole = await t.query(api.world.frame, {});
+    const recent = await t.query(api.world.frame, { since: "2026-01-01" });
+    expect(whole.tournaments.some((x) => x.id === old.id)).toBe(true);
+    expect(recent.tournaments.some((x) => x.id === old.id)).toBe(false);
+    expect(recent.tournaments.length).toBe(whole.tournaments.length - 1);
+    // Teams are always there; a chess player only through a recent event.
+    const kept = new Set(recent.competitors.map((c) => c.id));
+    expect(whole.competitors.filter((c) => c.kind === "team").every((c) => kept.has(c.id))).toBe(
+      true,
+    );
+    const events = recent.tournaments.filter((x) => x.discipline === "chess");
+    const playing = new Set(events.flatMap((x) => x.participantIds));
+    expect(
+      recent.competitors.filter((c) => c.discipline === "chess").every((c) => playing.has(c.id)),
+    ).toBe(true);
+    // The old event is read whole when a page asks for it, with everyone who played in it.
+    const asked = await t.query(api.world.archive, { tournaments: [old.id], competitors: [] });
+    expect(asked.tournaments.map((x) => x.id)).toEqual([old.id]);
+    expect(asked.competitors.map((c) => c.id).sort()).toEqual([...old.participantIds].sort());
+    vi.useRealTimers();
+  });
 });

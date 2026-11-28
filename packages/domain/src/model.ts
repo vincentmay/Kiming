@@ -155,6 +155,43 @@ export interface Tournament {
   blurb?: string;
   /** The address of the event's own mark, where a source has one. */
   image?: string;
+  /**
+   * The organiser's own table, as the source publishes it. Where there is one it is shown as it
+   * stands and not counted again from the games: the organiser decides what a game is worth
+   * and how ties are broken, and a count of Kiming's own got both wrong.
+   */
+  standings?: OfficialStanding[];
+  /** A competition between teams of players: the teams' own table, as the organiser keeps it. */
+  teams?: TeamStanding[];
+  /** Where the organiser publishes the event: its site, its own standings, its rules. */
+  links?: { website?: string; standings?: string; regulations?: string };
+}
+
+/** One line of an organiser's table. */
+export interface OfficialStanding {
+  competitorId: string;
+  /** The organiser's place, ties already broken; absent while the source gives none. */
+  rank?: number;
+  score: number;
+  played: number;
+  /** The team the player plays for, in a team competition, by its name in the source. */
+  team?: string;
+  /** How much the event has moved the player's rating so far. */
+  ratingChange?: number;
+  /** The rating the player's results are worth, where the source works it out. */
+  performance?: number;
+}
+
+/** One team in a team competition's table. */
+export interface TeamStanding {
+  name: string;
+  rank: number;
+  matchPoints: number;
+  gamePoints: number;
+  /** Its matches so far, in the order played. */
+  matches: { roundId: string; opponent: string; matchPoints: number; gamePoints: number }[];
+  /** Its players, by competitor id, in board order. */
+  playerIds: string[];
 }
 
 export interface Placement {
@@ -311,6 +348,11 @@ export interface Match {
   next?: { winner?: string; loser?: string };
   /** Cup matches: side indices in finishing order. */
   ranking?: number[];
+  /**
+   * Sources besides the event's own that filled in part of the match, by name ("Wikipedia"),
+   * so that the page can credit them.
+   */
+  also?: string[];
 }
 
 export interface Follow {

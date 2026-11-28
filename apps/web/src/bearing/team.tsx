@@ -17,12 +17,13 @@ import { useHistory } from "../lib/meetings";
 import { achievements, didWin, scoreLine } from "../lib/view";
 import { useAtlas, useFollow } from "../lib/world";
 import { type Board, useBoard } from "./board";
+import { AddToCalendar, calendarPath } from "./calendar";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { type Dot, type SideView, bestOf, sideOf, standIn } from "./model";
 import { MatchRow } from "./rows";
 import { CardSky, light } from "./sky";
-import { Disc, Dots, Flag, Ping, Problem, Role, positionOf, TopCard } from "./ui";
+import { Disc, Dots, Flag, Ping, Problem, Role, positionOf, TopCard, Waiting } from "./ui";
 
 /** A team's or player's matches as dots: filled for a win, open for a loss, a ring for one on. */
 function resultDots(matches: Match[], id: string): Dot[] {
@@ -544,6 +545,8 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const past = useHistory(team?.id);
   useVisit("team", teamId, !!team);
   if (!team) {
+    // One from before the weeks the screens read at once arrives a moment after the page.
+    if (board.loading) return <Waiting inner at="team" />;
     return (
       <>
         <Back />
@@ -596,7 +599,16 @@ export function TeamPage({ teamId }: { teamId: string }) {
     ? `${pastYear.filter((p) => p.won === true).length} won, ${pastYear.filter((p) => p.won === false).length} lost in ${thisYear}`
     : "";
   const front = live[0] ?? next[0];
-  const follow = <FollowButton follow={{ kind: "team", id: team.id }} name={team.name} />;
+  const follow = (
+    <>
+      <FollowButton follow={{ kind: "team", id: team.id }} name={team.name} />
+      <AddToCalendar
+        path={calendarPath("team", team.id)}
+        what={team.name}
+        line="Every match in your calendar. Times only, no results."
+      />
+    </>
+  );
   const figs = [
     ...(rank ? [{ value: `#${rank}`, label: "World ranking" }] : []),
     ...(won + lost ? [{ value: `${won}–${lost}`, label: `Matches in ${thisYear}` }] : []),

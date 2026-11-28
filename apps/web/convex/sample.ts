@@ -159,7 +159,7 @@ export const fill = internalMutation({
     for (const doc of args.competitors ?? [])
       await ctx.db.insert("competitors", { key: doc.id, doc });
     for (const doc of args.tournaments ?? [])
-      await ctx.db.insert("tournaments", { key: doc.id, doc });
+      await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, doc });
     for (const doc of args.matches ?? [])
       await ctx.db.insert("matches", {
         key: doc.id,
@@ -244,7 +244,8 @@ export const beat = internalMutation({
       }
       for (const [i, row] of tournaments.entries()) {
         const doc = next.tournaments[i];
-        if (doc && doc !== row.doc) await ctx.db.patch("tournaments", row._id, { doc: plain(doc) });
+        if (doc && doc !== row.doc)
+          await ctx.db.patch("tournaments", row._id, { end: doc.end, doc: plain(doc) });
       }
     };
 

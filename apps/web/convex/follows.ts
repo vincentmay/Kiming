@@ -4,8 +4,9 @@ import { type MutationCtx, type QueryCtx, mutation, query } from "./_generated/s
 import { follow } from "./validators";
 
 /**
- * What a signed-in viewer follows. This is all an account holds here: no profile, no history.
- * Every function works on the caller's own rows and nobody else's.
+ * What a signed-in viewer follows. This is all an account holds here, with the address of its
+ * calendar if it asked for one (`calendars.ts`): no profile, no history. Every function works on
+ * the caller's own rows and nobody else's.
  */
 
 /** More than anyone follows by hand; a ceiling so that an account cannot be used as storage. */
@@ -95,6 +96,12 @@ export const clear = mutation({
   handler: async (ctx) => {
     const user = await signedIn(ctx);
     for (const row of await rowsOf(ctx, user)) await ctx.db.delete("follows", row._id);
+    // The calendar's address goes too: it would only show an empty calendar to whoever has it.
+    const calendars = await ctx.db
+      .query("calendars")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .take(10);
+    for (const row of calendars) await ctx.db.delete("calendars", row._id);
     return null;
   },
 });

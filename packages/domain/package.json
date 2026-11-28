@@ -7,13 +7,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./calendar": "./src/calendar.ts",
     "./sample": "./src/sample/index.ts",
     "./sample/follows": "./src/sample/follows.ts",
     "./lichess": "./src/sources/lichess.ts",
     "./pandascore": "./src/sources/pandascore.ts",
     "./lolesports": "./src/sources/lolesports.ts",
     "./leaguepedia": "./src/sources/leaguepedia.ts",
-    "./valve": "./src/sources/valve.ts"
+    "./valve": "./src/sources/valve.ts",
+    "./wikipedia": "./src/sources/wikipedia.ts"
   },
   "scripts": {
     "test": "vp test"

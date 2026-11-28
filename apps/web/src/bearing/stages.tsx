@@ -36,13 +36,22 @@ export function CrossTable({
   stage,
   tournament,
   board,
+  order,
 }: {
   stage: Stage;
   tournament: Tournament;
   board: Board;
+  /** The organiser's order and points, where it publishes a table: they stand over a count. */
+  order?: { competitorId: string; points: number }[];
 }) {
   const { atlas } = board;
-  const rows = roundRobinStandings(atlas, stage, tournament.participantIds);
+  const counted = roundRobinStandings(atlas, stage, tournament.participantIds);
+  const rows = order
+    ? order.flatMap((o) => {
+        const row = counted.find((r) => r.competitorId === o.competitorId);
+        return row ? [{ ...row, points: o.points }] : [];
+      })
+    : counted;
   return (
     <div className="bx-xt" style={{ "--n": rows.length } as CSSProperties}>
       <span className="bx-xt-head" />

@@ -265,6 +265,26 @@ export const useToggleFollow: () => (f: Follow) => void = accounts
   ? useAccountToggle
   : () => toggleFollow;
 
+/** The account's own calendar: its secret once there is one, and the ways to make or renew it. */
+export interface OwnCalendar {
+  /** Null until the account has asked for a calendar. */
+  token: string | null;
+  open: () => Promise<string>;
+  rotate: () => Promise<string>;
+}
+
+function useSignedInCalendar(): OwnCalendar | null {
+  const { isAuthenticated } = useConvexAuth();
+  const token = useQuery(api.calendars.mine, isAuthenticated ? {} : "skip");
+  const open = useMutation(api.calendars.open);
+  const rotate = useMutation(api.calendars.rotate);
+  if (!isAuthenticated) return null;
+  return { token: token ?? null, open: () => open({}), rotate: () => rotate({}) };
+}
+
+/** The signed-in account's calendar; null when nobody is signed in or there are no accounts. */
+export const useOwnCalendar: () => OwnCalendar | null = accounts ? useSignedInCalendar : () => null;
+
 export interface Account {
   /** "none": this copy of Bearing has no accounts. */
   state: "none" | "loading" | "out" | "in";

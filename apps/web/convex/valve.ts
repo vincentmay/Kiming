@@ -1,13 +1,21 @@
 import { isTeam } from "@bearing/domain/leaguepedia";
 import {
   type ValveStanding,
+  detailsUrl,
   likelyStandings,
+  playingSince,
+  readLineupMatches,
   readStandings,
   standingsUrl,
 } from "@bearing/domain/valve";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import {
+  type ActionCtx,
+  internalAction,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { ranking } from "./validators";
 
 /**
@@ -52,6 +60,60 @@ export const put = internalMutation({
   },
 });
 
+/**
+ * Since when each player has played in their team's lineup. Valve's file for each ranked lineup
+ * lists every match that counted for it, the day and the five who played; a player's run of
+ * matches in it begins on the day they started. Read once for each new ranking, for the teams
+ * the store has.
+ */
+async function lineups(
+  ctx: ActionCtx,
+  latest: { date: string; rows: ValveStanding[] },
+  teams: { id: string; name: string; short: string }[],
+) {
+  const done = await ctx.runQuery(internal.ingest.digests, { scope: "valve" });
+  if (done["valve:lineups"] === latest.date) return;
+  const year = Number(latest.date.slice(0, 4));
+  const found: { teamId: string; since: Record<string, string> }[] = [];
+  for (const row of latest.rows.slice(0, DEPTH)) {
+    const team = teams.find((t) => isTeam(row.team, t));
+    if (!team || !row.details) continue;
+    await new Promise((done) => setTimeout(done, 500));
+    const text = await fetch(detailsUrl(year, row.details), { headers: AGENT })
+      .then((r) => (r.ok ? r.text() : ""))
+      .catch(() => "");
+    const since = playingSince(readLineupMatches(text));
+    if (Object.keys(since).length) found.push({ teamId: team.id, since });
+  }
+  if (found.length) await ctx.runMutation(internal.valve.setSince, { teams: found });
+  await ctx.runMutation(internal.ingest.put, {
+    digest: { key: "valve:lineups", hash: latest.date },
+  });
+}
+
+/** A team's players get the day they started playing in it, where the store does not know it. */
+export const setSince = internalMutation({
+  args: {
+    teams: v.array(v.object({ teamId: v.string(), since: v.record(v.string(), v.string()) })),
+  },
+  returns: v.null(),
+  handler: async (ctx, { teams }) => {
+    const wanted = new Map(teams.map((t) => [t.teamId, t.since]));
+    for (const row of await ctx.db.query("stints").take(8000)) {
+      const since = wanted.get(row.doc.teamId);
+      if (!since || row.doc.from || row.doc.to) continue;
+      const player = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", row.doc.playerId))
+        .first();
+      const name = player?.doc.kind === "player" ? player.doc.handle.toLowerCase() : undefined;
+      const from = name ? since[name] : undefined;
+      if (from) await ctx.db.patch("stints", row._id, { doc: { ...row.doc, from } });
+    }
+    return null;
+  },
+});
+
 export const sync = internalAction({
   args: {},
   returns: v.null(),
@@ -74,6 +136,7 @@ export const sync = internalAction({
     if (!latest) return null;
     const title = `Valve world ranking · ${latest.date}`;
     const { teams } = await ctx.runQuery(internal.valve.state, {});
+    await lineups(ctx, latest, teams);
     const now = latest.rows;
     const was = new Map((found[1]?.rows ?? []).map((row) => [row.team, row.rank]));
     await ctx.runMutation(internal.valve.put, {

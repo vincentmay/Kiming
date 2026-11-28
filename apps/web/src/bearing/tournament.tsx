@@ -17,7 +17,10 @@ import {
   Building2,
   CalendarDays,
   Flag as Flag2,
+  Globe,
+  ListOrdered,
   MapPin,
+  ScrollText,
   Play,
   Rows3,
   Star,
@@ -29,6 +32,7 @@ import { type CSSProperties, Fragment, type ReactNode, useMemo, useState } from 
 import { scoreLine } from "../lib/view";
 import { useFollow } from "../lib/world";
 import { type Board, useBoard, useWide } from "./board";
+import { AddToCalendar, calendarPath } from "./calendar";
 import { leadOf } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { Source } from "./match";
@@ -37,9 +41,10 @@ import { EventPath } from "./path";
 import { PoolDrawing } from "./pool";
 import { MatchRow, RoundLine } from "./rows";
 import { CardSky, light } from "./sky";
+import { TeamTable } from "./table";
 import { until } from "./time";
 import { useEventColour } from "./tint";
-import { Disc, EventMark, Flag, Ping, Problem, TopCard } from "./ui";
+import { Disc, EventMark, Flag, Ping, Problem, TopCard, Waiting } from "./ui";
 import { Way } from "./way";
 
 const DAY = 86_400_000;
@@ -352,6 +357,8 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const event = useMemo(() => (t ? readEvent(atlas, t.id, now) : undefined), [atlas, t, now]);
   useVisit("tournament", tournamentId, !!t);
   if (!t) {
+    // One from before the weeks the screens read at once arrives a moment after the page.
+    if (board.loading) return <Waiting inner at="tournament" />;
     return (
       <>
         <Back />
@@ -584,6 +591,11 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
             </div>
             <div className="bx-eh-acts" {...light(colour, 420, 0.6)}>
               <FollowEvent id={t.id} name={name} />
+              <AddToCalendar
+                path={calendarPath("event", t.id)}
+                what={name}
+                line="Every match and the event's days in your calendar. Times only, no results."
+              />
             </div>
           </div>
           {lead ? <NowStrip view={board.view(lead)} others={live.length - 1} /> : null}
@@ -614,6 +626,15 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
 
       <div key={t.id} className="bx-view bx-e-cols">
         <div>
+          {t.teams?.length ? (
+            <>
+              <h2 className="bx-h2">
+                Teams
+                <small>{t.teams.length} teams</small>
+              </h2>
+              <TeamTable tournament={t} board={board} />
+            </>
+          ) : null}
           {broad ? null : stage}
           {lines.length ? (
             <>
@@ -759,6 +780,45 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                 sub="Organiser"
               />
             ) : null}
+            {t.links?.standings ? (
+              <a href={t.links.standings} target="_blank" rel="noreferrer" className="bx-e-lgo">
+                <Line
+                  icon={
+                    <span className="bx-e-ico">
+                      <ListOrdered size={15} aria-hidden />
+                    </span>
+                  }
+                  title="Official standings"
+                  sub={hostOf(t.links.standings)}
+                />
+              </a>
+            ) : null}
+            {t.links?.website ? (
+              <a href={t.links.website} target="_blank" rel="noreferrer" className="bx-e-lgo">
+                <Line
+                  icon={
+                    <span className="bx-e-ico">
+                      <Globe size={15} aria-hidden />
+                    </span>
+                  }
+                  title={hostOf(t.links.website)}
+                  sub="The organiser's site"
+                />
+              </a>
+            ) : null}
+            {t.links?.regulations ? (
+              <a href={t.links.regulations} target="_blank" rel="noreferrer" className="bx-e-lgo">
+                <Line
+                  icon={
+                    <span className="bx-e-ico">
+                      <ScrollText size={15} aria-hidden />
+                    </span>
+                  }
+                  title="Rules"
+                  sub={hostOf(t.links.regulations)}
+                />
+              </a>
+            ) : null}
             {stream ? (
               <a href={stream.url} target="_blank" rel="noreferrer" className="bx-e-lgo">
                 <Line
@@ -780,4 +840,13 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
       <Source provenance={t.provenance} now={now} times={times} pending={status === "live"} />
     </>
   );
+}
+
+/** "schaakbond.nl" out of "https://www.schaakbond.nl/competitie/". */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
 }

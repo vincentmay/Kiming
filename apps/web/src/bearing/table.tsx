@@ -1,6 +1,12 @@
-import { type Pool, type TableResult, type TableRow, formatPoints } from "@bearing/domain";
+import {
+  type Pool,
+  type TableResult,
+  type TableRow,
+  type Tournament,
+  formatPoints,
+} from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useRef, useState } from "react";
 import type { Board } from "./board";
 import { Go } from "./links";
 import { plainName, sideOf } from "./model";
@@ -214,6 +220,110 @@ export function StandingsTable({
           ) : null}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * A competition between teams of players, as the organiser keeps it: the teams by match points,
+ * then game points, with how each match went. A team is pressed to see its players, board by
+ * board, with what each has scored.
+ */
+export function TeamTable({ tournament, board }: { tournament: Tournament; board: Board }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const width = useWidth(frame);
+  const [open, setOpen] = useState<string>();
+  const teams = tournament.teams ?? [];
+  if (!teams.length) return null;
+  const { atlas } = board;
+  const wide = width >= 560;
+  const rounds = Math.max(...teams.map((t) => t.matches.length));
+  const cells = Math.max(1, Math.min(rounds, wide ? 11 : 7));
+  // A match won counts the most a match can count, whatever the organiser makes that.
+  const most = Math.max(0, ...teams.flatMap((t) => t.matches.map((m) => m.matchPoints)));
+  const scores = new Map((tournament.standings ?? []).map((s) => [s.competitorId, s]));
+  return (
+    <div className="bx-st-wrap" ref={frame}>
+      <div
+        className="bx-st"
+        data-team=""
+        data-narrow={wide ? undefined : ""}
+        style={{ "--cells": cells, "--cell": `${CELL}px` } as CSSProperties}
+      >
+        <div className="bx-st-head">
+          <span />
+          <span />
+          <span>MP</span>
+          <span className="bx-st-wide">Games</span>
+          <span className="bx-st-strip">{cells < rounds ? "Latest" : ""}</span>
+          <span />
+        </div>
+        {teams.map((team) => {
+          const shown = open === team.name;
+          return (
+            <Fragment key={team.name}>
+              <div
+                className="bx-st-row"
+                data-on={shown ? "" : undefined}
+                aria-expanded={shown}
+                onClick={() => setOpen(shown ? undefined : team.name)}
+              >
+                <span className="bx-st-n">{team.rank}</span>
+                <span className="bx-st-who">
+                  <b>{team.name}</b>
+                </span>
+                <span className="bx-st-pts bx-num">{formatPoints(team.matchPoints)}</span>
+                <span className="bx-st-sub bx-st-wide bx-num">{formatPoints(team.gamePoints)}</span>
+                <span className="bx-st-strip">
+                  {Array.from({ length: cells }, (_, i) => {
+                    const m = team.matches.slice(-cells)[i];
+                    if (!m)
+                      return (
+                        <span key={i} className="bx-st-cell">
+                          <i data-k="next" />
+                        </span>
+                      );
+                    const k = m.matchPoints >= most ? "W" : m.matchPoints > 0 ? "D" : "L";
+                    const words = `${team.name} ${k === "W" ? "beat" : k === "D" ? "drew with" : "lost to"} ${m.opponent}, ${formatPoints(m.gamePoints)} game points`;
+                    return (
+                      <span key={i} className="bx-st-cell" title={words} aria-label={words}>
+                        <i data-k={k} />
+                      </span>
+                    );
+                  })}
+                </span>
+                <span className="bx-st-to" />
+              </div>
+              {shown
+                ? team.playerIds.map((id) => {
+                    const c = atlas.player(id);
+                    const line = scores.get(id);
+                    return (
+                      <div key={id} className="bx-st-row" data-sub="">
+                        <span className="bx-st-n" />
+                        <span className="bx-st-who">
+                          <Flag country={c?.country} keep />
+                          <Go to={{ kind: "player", id }}>
+                            <b>{plainName(atlas, id)}</b>
+                          </Go>
+                          {c?.title && wide ? <i>{c.title}</i> : null}
+                        </span>
+                        <span className="bx-st-pts bx-num">
+                          {line ? formatPoints(line.score) : ""}
+                        </span>
+                        <span className="bx-st-sub bx-st-wide bx-num">
+                          {line ? `of ${line.played}` : ""}
+                        </span>
+                        <span className="bx-st-strip" />
+                        <span className="bx-st-to" />
+                      </div>
+                    );
+                  })
+                : null}
+            </Fragment>
+          );
+        })}
+      </div>
     </div>
   );
 }

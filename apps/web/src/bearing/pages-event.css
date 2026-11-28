@@ -1031,6 +1031,27 @@ a.bx-rg-tie:active {
   box-shadow: inset 0 0 0 2px var(--accent);
   border-radius: 14px;
 }
+/* A team's players, opened under it. */
+.bx-st-row[data-sub] {
+  min-height: 38px;
+  box-shadow: none;
+  cursor: default;
+}
+.bx-st-row[data-sub]:hover {
+  background: none;
+}
+.bx-st-row[data-sub] .bx-st-who {
+  height: 38px;
+  padding-left: 2px;
+}
+.bx-st-row[data-sub] .bx-st-who b {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.bx-st-row[data-sub] .bx-st-pts {
+  font-size: 13.5px;
+  font-weight: 750;
+}
 .bx-st-row[data-gap] {
   margin-top: 14px;
   box-shadow: none;

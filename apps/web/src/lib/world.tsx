@@ -29,8 +29,16 @@ export const worldQuery = queryOptions({
   retry: false,
 });
 
-const frameQuery = convexQuery(api.world.frame, {});
 const DAY = 24 * 60 * 60 * 1000;
+/**
+ * The events read at once: those that ended within these weeks, or have not. Older ones are
+ * kept in the store for good, and read by the page that shows one.
+ */
+const EVENTS = 60 * DAY;
+/** The same request all day long, so that the browser's copy and the store's answer agree. */
+const frameQuery = convexQuery(api.world.frame, {
+  since: new Date(Math.floor(Date.now() / DAY) * DAY - EVENTS).toISOString().slice(0, 10),
+});
 /** How far back the settled matches reach. */
 const WINDOW = 45 * DAY;
 
@@ -170,6 +178,41 @@ function useStoredWorld(): World {
 }
 
 export const useWorld: () => World = reader ? useStoredWorld : useLocalWorld;
+
+/**
+ * The same world with older events, teams and players read in. A screen reads the last few
+ * weeks at once; a page about something from before then asks for it here, by name.
+ */
+export function useArchived(
+  atlas: Atlas,
+  tournaments: string[],
+  competitors: string[],
+): { atlas: Atlas; loading: boolean } {
+  const wanted = useMemo(
+    () => ({
+      tournaments: [...new Set(tournaments)].filter((id) => !atlas.tournament(id)).sort(),
+      competitors: [...new Set(competitors)].filter((id) => !atlas.competitor(id)).sort(),
+    }),
+    [atlas, tournaments, competitors],
+  );
+  const on = !!reader && wanted.tournaments.length + wanted.competitors.length > 0;
+  const { data, isPending } = useQuery({
+    ...convexQuery(api.world.archive, wanted),
+    enabled: on,
+  });
+  const merged = useMemo(() => {
+    if (!on || !data) return atlas;
+    const events = data.tournaments.filter((t) => !atlas.tournament(t.id));
+    const people = data.competitors.filter((c) => !atlas.competitor(c.id));
+    if (!events.length && !people.length) return atlas;
+    return new Atlas({
+      ...atlas.world,
+      tournaments: [...atlas.world.tournaments, ...events],
+      competitors: [...atlas.world.competitors, ...(people as World["competitors"])],
+    });
+  }, [atlas, data, on]);
+  return { atlas: merged, loading: on && isPending };
+}
 
 /**
  * The same world with some of its matches whole. A list carries a match without the inside

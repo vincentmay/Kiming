@@ -4,6 +4,7 @@ import { type QueryCtx, query } from "./_generated/server";
 import {
   competitor,
   discipline,
+  disciplineId,
   match,
   organization,
   ranking,
@@ -16,8 +17,11 @@ import {
  * re-sends the live matches only; the frame and the settled matches stay as they are.
  *
  * None of the three reads anything that changes on a timer, so a screen is sent new data only
- * when the world itself has changed. Every read has a ceiling: what is kept is trimmed by
- * `retention.ts`, and the ceilings are what holds if that ever falls behind.
+ * when the world itself has changed. Every read has a ceiling.
+ *
+ * Nothing is removed once it is over: results and standings are history. What a screen reads
+ * at once is the last few weeks (`since`); an older event, its players and its matches are read
+ * by the page that shows them (`archive`, `detail`).
  */
 
 /** The store can be read: it has been loaded, and is not in the middle of being reloaded. */
@@ -34,7 +38,13 @@ export const ready = query({
 
 /** Everything but the matches: games, organisations, teams and players, events, rankings. */
 export const frame = query({
-  args: {},
+  args: {
+    /**
+     * The first day whose events are wanted, some weeks back. Without it everything is read,
+     * which is what the sample, small and whole, is.
+     */
+    since: v.optional(v.string()),
+  },
   returns: v.object({
     /** False while the store is being loaded: there is nothing to show yet, ask again. */
     ready: v.boolean(),
@@ -46,7 +56,7 @@ export const frame = query({
     competitors: v.array(competitor),
     tournaments: v.array(tournament),
   }),
-  handler: async (ctx) => {
+  handler: async (ctx, { since }) => {
     const source = await usable(ctx);
     if (!source) {
       return {
@@ -60,15 +70,21 @@ export const frame = query({
         tournaments: [],
       };
     }
-    const [disciplines, organizations, rankings, stints, competitors, tournaments] =
-      await Promise.all([
-        ctx.db.query("disciplines").take(50),
-        ctx.db.query("organizations").take(2000),
-        ctx.db.query("rankings").take(100),
-        ctx.db.query("stints").take(8000),
-        ctx.db.query("competitors").take(8000),
-        ctx.db.query("tournaments").take(1000),
-      ]);
+    const whole = source.kind === "sample" || !since;
+    const [disciplines, organizations, rankings, stints, tournaments] = await Promise.all([
+      ctx.db.query("disciplines").take(50),
+      ctx.db.query("organizations").take(2000),
+      ctx.db.query("rankings").take(100),
+      ctx.db.query("stints").take(8000),
+      whole ? ctx.db.query("tournaments").take(1000) : recentEvents(ctx, since),
+    ]);
+    const competitors = whole
+      ? await ctx.db.query("competitors").take(8000)
+      : await competitorsOf(
+          ctx,
+          disciplines.map((d) => d.doc.id),
+          tournaments.map((t) => t.doc),
+        );
     return {
       ready: true,
       // Sample data has a pinned instant that moves on from the moment it was loaded. Real data
@@ -81,6 +97,91 @@ export const frame = query({
       competitors: competitors.map((d) => d.doc),
       tournaments: tournaments.map((d) => d.doc),
     };
+  },
+});
+
+/** Events that end on `since` or later, and any not yet given an end of their own. */
+async function recentEvents(ctx: QueryCtx, since: string) {
+  const [recent, unsorted] = await Promise.all([
+    ctx.db
+      .query("tournaments")
+      .withIndex("by_end", (q) => q.gte("end", since))
+      .take(1000),
+    ctx.db
+      .query("tournaments")
+      .withIndex("by_end", (q) => q.eq("end", undefined))
+      .take(1000),
+  ]);
+  return [...recent, ...unsorted.filter((row) => row.doc.end >= since)];
+}
+
+/**
+ * The teams and players a screen may need. Teams and their players are few, and are all read:
+ * a team keeps its page between its events. Chess players are thousands, and only those of the
+ * events read are.
+ */
+async function competitorsOf(
+  ctx: QueryCtx,
+  disciplines: Infer<typeof disciplineId>[],
+  events: Tournament[],
+) {
+  const rows = [];
+  for (const discipline of disciplines) {
+    if (discipline === "chess") continue;
+    rows.push(
+      ...(await ctx.db
+        .query("competitors")
+        .withIndex("by_doc_discipline", (q) => q.eq("doc.discipline", discipline))
+        .take(4000)),
+    );
+  }
+  const had = new Set(rows.map((row) => row.key));
+  const wanted = new Set(
+    events.filter((t) => t.discipline === "chess").flatMap((t) => t.participantIds),
+  );
+  for (const key of [...wanted].slice(0, 6000)) {
+    if (had.has(key)) continue;
+    const row = await ctx.db
+      .query("competitors")
+      .withIndex("by_key", (q) => q.eq("key", key))
+      .first();
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+type Tournament = Infer<typeof tournament>;
+
+/**
+ * Events from before the weeks a screen reads at once, with their players; and teams or players
+ * no recent event has. Asked for by the page that shows one of them.
+ */
+export const archive = query({
+  args: { tournaments: v.array(v.string()), competitors: v.array(v.string()) },
+  returns: v.object({ tournaments: v.array(tournament), competitors: v.array(competitor) }),
+  handler: async (ctx, args) => {
+    if (!(await usable(ctx))) return { tournaments: [], competitors: [] };
+    const tournaments: Tournament[] = [];
+    for (const key of args.tournaments.slice(0, 20)) {
+      const row = await ctx.db
+        .query("tournaments")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      if (row) tournaments.push(row.doc);
+    }
+    const keys = new Set([
+      ...args.competitors.slice(0, 200),
+      ...tournaments.flatMap((t) => t.participantIds),
+    ]);
+    const competitors = [];
+    for (const key of [...keys].slice(0, 1000)) {
+      const row = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      if (row) competitors.push(row.doc);
+    }
+    return { tournaments, competitors };
   },
 });
 

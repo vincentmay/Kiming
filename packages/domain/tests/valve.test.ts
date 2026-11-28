@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import { globalStandings, likelyStandings, readStandings } from "../src/sources/valve.ts";
+import {
+  globalStandings,
+  likelyStandings,
+  playingSince,
+  readLineupMatches,
+  readStandings,
+} from "../src/sources/valve.ts";
 
 // The head of the worldwide standings as Valve's repository had them on 2026-11-16.
 const TABLE = `### Standings as of 2026_11_02<br />
@@ -19,12 +25,14 @@ describe("Valve's standings", () => {
         points: 1960,
         team: "MOUZ",
         roster: ["PR", "Spinx", "torzsi", "xelex", "xertioN"],
+        details: "details/2026_11_02/0001--mouz.md",
       },
       {
         rank: 2,
         points: 1922,
         team: "Vitality",
         roster: ["flameZ", "jL", "mezii", "ropz", "ZywOo"],
+        details: "details/2026_11_02/0002--vitality.md",
       },
     ]);
     expect(readStandings("not a table")).toEqual([]);
@@ -53,5 +61,24 @@ describe("Valve's standings", () => {
       { file: "standings_global_2026_11_02.md", date: "2026-11-02" },
     ]);
     expect(globalStandings({ message: "rate limited" })).toEqual([]);
+  });
+
+  test("a lineup's matches say since when each of its players has played in it", () => {
+    // G2's file of 2026-11-02, a few of its rows: r1nkle came in for SunPayus in July.
+    const file = `| Match Played | Match ID | Date       | Opponent       | W/L | Age Weight | Event Weight | Bounty Collected | Opponent Network | LAN Wins  | H2H Adj. | Roster                                    |
+| -: | -: | :- | :- | :- | :- | :- | :- | :- | :- | -: | :- |
+|           41 |      184 | 2026-10-26 | DENDELE        | L   | 1.000      | -            | -                | -                | -         |   -23.14 | HeavyGod, huNter-, MATYS, NertZ, r1nkle   |
+|           17 |     4018 | 2026-07-22 | Nemiga         | W   | 0.513      | 0.903        | 0.476 (0.221)    | 0.990 (0.458)    | -         |     8.50 | HeavyGod, huNter-, MATYS, NertZ, r1nkle   |
+|           16 |     4626 | 2026-06-19 | Spirit         | L   | 0.294      | -            | -                | -                | -         |    -2.16 | HeavyGod, huNter-, MATYS, NertZ, SunPayus |
+|            1 |     5870 | 2026-05-08 | Fisher College | W   | 0.017      | -            | -                | -                | -         |     0.00 | HeavyGod, huNter-, MATYS, NertZ, SunPayus |`;
+    const matches = readLineupMatches(file);
+    expect(matches.map((m) => m.date)).toEqual([
+      "2026-10-26",
+      "2026-07-22",
+      "2026-06-19",
+      "2026-05-08",
+    ]);
+    // The four who played in every match listed: the file cannot say since when.
+    expect(playingSince(matches)).toEqual({ r1nkle: "2026-07-22" });
   });
 });
