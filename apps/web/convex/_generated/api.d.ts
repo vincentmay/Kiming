@@ -8,9 +8,11 @@
  * @module
  */
 
+import type * as calendars from "../calendars.js";
 import type * as crons from "../crons.js";
 import type * as follows from "../follows.js";
 import type * as health from "../health.js";
+import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as leaguepedia from "../leaguepedia.js";
 import type * as lichess from "../lichess.js";
@@ -31,9 +33,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  calendars: typeof calendars;
   crons: typeof crons;
   follows: typeof follows;
   health: typeof health;
+  http: typeof http;
   ingest: typeof ingest;
   leaguepedia: typeof leaguepedia;
   lichess: typeof lichess;

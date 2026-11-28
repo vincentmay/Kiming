@@ -1,0 +1,423 @@
+import type { Follow } from "@bearing/domain";
+import {
+  type Calendar,
+  type EventFacts,
+  type Fixture,
+  eventEntry,
+  matchEntry,
+} from "@bearing/domain/calendar";
+import { SAMPLE_NOW } from "@bearing/domain/sample";
+import { ConvexError, type Infer, v } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
+import {
+  type MutationCtx,
+  type QueryCtx,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
+import { disciplineId, follow, match } from "./validators";
+
+/**
+ * Calendars: what a team, a player or an event plays, and everything an account follows, as
+ * addresses a calendar app subscribes to (served by `http.ts`). This file holds the reads
+ * behind them and the account's own calendar address.
+ *
+ * A calendar app asks again every hour or so for as long as it is subscribed, so every read
+ * here is kept small and shared. The matches of the weeks around today are read by one query
+ * whose arguments are the same for every calendar all day long, so that Convex answers most
+ * requests from its cache; it reads only the matches that are not being played, which change
+ * seldom, and the few that are being played are read apart.
+ */
+
+const DAY = 24 * 60 * 60 * 1000;
+/** How far back a calendar reaches: last week's matches stay where they were. */
+const BACK = 14 * DAY;
+/** How far ahead: a schedule is seldom known further than this. */
+const AHEAD = 60 * DAY;
+
+/** More matches than any feed holds in its weeks; a ceiling for when the store is unusually full. */
+const WINDOW_LIMIT = 4000;
+const LIVE_LIMIT = 200;
+
+export const fixture = match.pick(
+  "id",
+  "tournamentId",
+  "stageId",
+  "roundId",
+  "scheduledAt",
+  "bestOf",
+  "sides",
+);
+
+const facts = v.object({
+  id: v.string(),
+  name: v.string(),
+  short: v.string(),
+  discipline: disciplineId,
+  start: v.string(),
+  end: v.string(),
+  stages: v.array(
+    v.object({
+      id: v.string(),
+      name: v.string(),
+      rounds: v.array(v.object({ id: v.string(), name: v.string() })),
+    }),
+  ),
+});
+
+function factsOf(doc: Doc<"tournaments">["doc"]): EventFacts {
+  return {
+    id: doc.id,
+    name: doc.name,
+    short: doc.short,
+    discipline: doc.discipline,
+    start: doc.start,
+    end: doc.end,
+    stages: doc.stages.map((s) => ({
+      id: s.id,
+      name: s.name,
+      rounds: s.rounds.map((r) => ({ id: r.id, name: r.name })),
+    })),
+  };
+}
+
+function fixtureOf(doc: Doc<"matches">["doc"]): Fixture {
+  return {
+    id: doc.id,
+    tournamentId: doc.tournamentId,
+    stageId: doc.stageId,
+    roundId: doc.roundId,
+    scheduledAt: doc.scheduledAt,
+    bestOf: doc.bestOf,
+    sides: doc.sides,
+  };
+}
+
+/**
+ * The matches not being played, from two weeks before `today` to two months after it. `today`
+ * is the start of the day in real time; the sample's own clock is worked out from it here.
+ * Null while the store is being loaded.
+ */
+export const fixtures = internalQuery({
+  args: { today: v.number() },
+  returns: v.union(v.null(), v.array(fixture)),
+  handler: async (ctx, { today }) => {
+    const source = await ctx.db.query("source").first();
+    if (!source || source.loading) return null;
+    // The sample lives at its pinned instant, moved on by the time since it was loaded.
+    const now =
+      source.kind === "sample" ? Date.parse(SAMPLE_NOW) + (today - source.loadedAt) : today;
+    const from = Math.floor(now / DAY) * DAY - BACK;
+    const rows = await ctx.db
+      .query("matches")
+      .withIndex("by_live_and_at", (q) =>
+        q
+          .eq("live", false)
+          .gte("at", from)
+          .lt("at", from + BACK + AHEAD + DAY),
+      )
+      .take(WINDOW_LIMIT);
+    return rows.map((r) => fixtureOf(r.doc));
+  },
+});
+
+/** The matches being played now. Few, and changed every minute: kept out of `fixtures`. */
+export const playing = internalQuery({
+  args: {},
+  returns: v.array(fixture),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("matches")
+      .withIndex("by_live_and_at", (q) => q.eq("live", true))
+      .take(LIVE_LIMIT);
+    return rows.map((r) => fixtureOf(r.doc));
+  },
+});
+
+const reach = v.object({
+  /** What the calendar is called in the app that subscribes to it. */
+  name: v.string(),
+  description: v.string(),
+  /** A match is in the calendar when one of its sides is one of these… */
+  competitors: v.array(v.string()),
+  /** …or when it is played at one of these events. */
+  tournaments: v.array(v.string()),
+  /** Events that are in the calendar as entries of their own, over the days they are played. */
+  events: v.array(facts),
+});
+export type Scope = Infer<typeof reach>;
+
+/** More teams than an organisation fields, more events than a game holds in the store's weeks. */
+const ORG_TEAMS = 40;
+const GAME_EVENTS = 300;
+/** The most follows an account has (see `follows.ts`). */
+const FOLLOWS = 500;
+
+async function competitorByKey(ctx: QueryCtx, id: string) {
+  return ctx.db
+    .query("competitors")
+    .withIndex("by_key", (q) => q.eq("key", id))
+    .first();
+}
+
+async function tournamentByKey(ctx: QueryCtx, id: string) {
+  return ctx.db
+    .query("tournaments")
+    .withIndex("by_key", (q) => q.eq("key", id))
+    .first();
+}
+
+/** The team a player is on now, where the store knows. */
+async function teamOf(ctx: QueryCtx, playerId: string): Promise<string | undefined> {
+  const stints = await ctx.db
+    .query("stints")
+    .withIndex("by_doc_playerId", (q) => q.eq("doc.playerId", playerId))
+    .take(50);
+  return stints.find((s) => !s.doc.to)?.doc.teamId;
+}
+
+/**
+ * What a set of follows puts in a calendar, read the way the app reads them (`Atlas.touches`):
+ * a team; a player, and the team they are on now; an organisation's teams; an event; a game's
+ * events.
+ */
+async function scopeOf(
+  ctx: QueryCtx,
+  follows: Follow[],
+): Promise<Omit<Scope, "name" | "description">> {
+  const competitors = new Set<string>();
+  const tournaments = new Set<string>();
+  const events: EventFacts[] = [];
+  for (const f of follows) {
+    switch (f.kind) {
+      case "team":
+        competitors.add(f.id);
+        break;
+      case "player": {
+        competitors.add(f.id);
+        const team = await teamOf(ctx, f.id);
+        if (team) competitors.add(team);
+        break;
+      }
+      case "organization": {
+        const teams = await ctx.db
+          .query("competitors")
+          .withIndex("by_doc_orgId", (q) => q.eq("doc.orgId", f.id))
+          .take(ORG_TEAMS);
+        for (const t of teams) competitors.add(t.key);
+        break;
+      }
+      case "tournament": {
+        tournaments.add(f.id);
+        const row = await tournamentByKey(ctx, f.id);
+        if (row) events.push(factsOf(row.doc));
+        break;
+      }
+      case "discipline": {
+        const rows = await ctx.db
+          .query("tournaments")
+          .withIndex("by_doc_discipline", (q) =>
+            q.eq("doc.discipline", f.id as Infer<typeof disciplineId>),
+          )
+          .take(GAME_EVENTS);
+        for (const t of rows) tournaments.add(t.key);
+        break;
+      }
+    }
+  }
+  return { competitors: [...competitors], tournaments: [...tournaments], events };
+}
+
+/**
+ * What one calendar holds, from its address: a team's, a player's or an event's, or an
+ * account's by its secret. Null when there is no account with that secret, or it was replaced.
+ * A team, player or event the store does not know (any more) gives an empty calendar, not an
+ * error: a calendar app that is told "not found" may drop the subscription for good.
+ */
+export const scope = internalQuery({
+  args: {
+    feed: v.union(
+      v.object({ kind: v.literal("me"), token: v.string() }),
+      v.object({ kind: follow.fields.kind, id: v.string() }),
+    ),
+  },
+  returns: v.union(v.null(), reach),
+  handler: async (ctx, { feed }): Promise<Scope | null> => {
+    if (feed.kind === "me") {
+      const row = await ctx.db
+        .query("calendars")
+        .withIndex("by_token", (q) => q.eq("token", feed.token))
+        .unique();
+      if (!row) return null;
+      const follows = await ctx.db
+        .query("follows")
+        .withIndex("by_user", (q) => q.eq("user", row.user))
+        .take(FOLLOWS);
+      return {
+        name: "Kiming",
+        description: "Every match of what you follow on Kiming.",
+        ...(await scopeOf(
+          ctx,
+          follows.map((r) => ({ kind: r.kind, id: r.target })),
+        )),
+      };
+    }
+    const own = await scopeOf(ctx, [{ kind: feed.kind, id: feed.id }]);
+    let name: string | undefined;
+    if (feed.kind === "team" || feed.kind === "player") {
+      const doc = (await competitorByKey(ctx, feed.id))?.doc;
+      name = doc ? (doc.kind === "team" ? doc.name : doc.handle) : undefined;
+    } else if (feed.kind === "tournament") {
+      name = own.events[0]?.name;
+    }
+    return {
+      name: name ? `${name} · Kiming` : "Kiming",
+      description: name ? `Every match of ${name}, from Kiming.` : "Matches from Kiming.",
+      ...own,
+    };
+  },
+});
+
+/** The names of competitors, and what is known of events, for the matches of one calendar. */
+export const details = internalQuery({
+  args: { competitors: v.array(v.string()), tournaments: v.array(v.string()) },
+  returns: v.object({
+    names: v.array(v.object({ id: v.string(), name: v.string() })),
+    events: v.array(facts),
+  }),
+  handler: async (ctx, args) => {
+    const names = [];
+    for (const id of args.competitors.slice(0, 800)) {
+      const doc = (await competitorByKey(ctx, id))?.doc;
+      if (doc) names.push({ id, name: doc.kind === "team" ? doc.name : doc.handle });
+    }
+    const events = [];
+    for (const id of args.tournaments.slice(0, 200)) {
+      const row = await tournamentByKey(ctx, id);
+      if (row) events.push(factsOf(row.doc));
+    }
+    return { names, events };
+  },
+});
+
+/** The most matches one calendar holds: a busy game followed whole, over three months. */
+const ENTRIES = 600;
+
+/**
+ * Puts a calendar together from what the queries above read: the matches of the scope, each
+ * once (one being played is taken as it is now), and the events of the scope. `lookup` is
+ * asked for the names it needs.
+ */
+export async function assemble(
+  scope: Scope,
+  matches: Fixture[],
+  lookup: (
+    competitors: string[],
+    tournaments: string[],
+  ) => Promise<{ names: { id: string; name: string }[]; events: EventFacts[] }>,
+  stamp: number,
+): Promise<Calendar> {
+  const competitors = new Set(scope.competitors);
+  const tournaments = new Set(scope.tournaments);
+  const seen = new Set<string>();
+  const picked: Fixture[] = [];
+  for (const m of matches) {
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    const touches =
+      tournaments.has(m.tournamentId) ||
+      m.sides.some((s) => s.competitorId !== null && competitors.has(s.competitorId));
+    if (touches) picked.push(m);
+    if (picked.length === ENTRIES) break;
+  }
+  const ids = new Set<string>();
+  const events = new Set<string>();
+  for (const m of picked) {
+    events.add(m.tournamentId);
+    for (const s of m.sides) if (s.competitorId) ids.add(s.competitorId);
+  }
+  const known = picked.length ? await lookup([...ids], [...events]) : { names: [], events: [] };
+  const names = new Map(known.names.map((n) => [n.id, n.name]));
+  const eventsById = new Map([...known.events, ...scope.events].map((e) => [e.id, e]));
+  return {
+    name: scope.name,
+    description: scope.description,
+    stamp,
+    entries: [
+      ...picked.map((m) => matchEntry(m, eventsById.get(m.tournamentId), (id) => names.get(id))),
+      ...scope.events.map(eventEntry),
+    ],
+  };
+}
+
+// ---- The account's own calendar ----
+
+async function caller(ctx: QueryCtx | MutationCtx): Promise<string | null> {
+  return (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+}
+
+async function signedIn(ctx: MutationCtx): Promise<string> {
+  const user = await caller(ctx);
+  if (!user) throw new ConvexError("Sign in to have what you follow in your calendar.");
+  return user;
+}
+
+/**
+ * A new secret: 24 random bytes, written as 48 hexadecimal digits. Made from nothing about
+ * the account, so that knowing who someone is says nothing about their calendar's address.
+ */
+function newToken(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function rowOf(ctx: QueryCtx | MutationCtx, user: string) {
+  return ctx.db
+    .query("calendars")
+    .withIndex("by_user", (q) => q.eq("user", user))
+    .first();
+}
+
+/** The secret of the caller's calendar, or null when they have none or nobody is signed in. */
+export const mine = query({
+  args: {},
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx) => {
+    const user = await caller(ctx);
+    if (!user) return null;
+    return (await rowOf(ctx, user))?.token ?? null;
+  },
+});
+
+/** The caller's calendar: the one they have, or a new one. Returns its secret. */
+export const open = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    const user = await signedIn(ctx);
+    const row = await rowOf(ctx, user);
+    if (row) return row.token;
+    const token = newToken();
+    await ctx.db.insert("calendars", { user, token });
+    return token;
+  },
+});
+
+/**
+ * A new secret for the caller's calendar. The old address stops working at once: for when it
+ * was shared with someone it should not have been.
+ */
+export const rotate = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    const user = await signedIn(ctx);
+    const row = await rowOf(ctx, user);
+    const token = newToken();
+    if (row) await ctx.db.patch("calendars", row._id, { token });
+    else await ctx.db.insert("calendars", { user, token });
+    return token;
+  },
+});

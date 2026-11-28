@@ -1,9 +1,17 @@
 import "./pages-you.css";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronLeft, LogIn, Settings as Gear, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
-import { type Account, useAccount } from "../lib/account";
-import { reader } from "../lib/backend";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  LogIn,
+  RotateCw,
+  Settings as Gear,
+  UserRound,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { type Account, type OwnCalendar, useAccount, useOwnCalendar } from "../lib/account";
+import { reader, siteUrl } from "../lib/backend";
 import {
   BOARDS,
   type BoardStyle,
@@ -14,6 +22,7 @@ import {
   usePrefs,
 } from "../lib/prefs";
 import { pinned, useMinute } from "../lib/world";
+import { AddToCalendar } from "./calendar";
 import { useOrigin } from "./shell";
 import { CardSky } from "./sky";
 import { useTimes } from "./time";
@@ -103,6 +112,42 @@ function who(account: Account): string {
   }
 }
 
+/**
+ * Everything the account follows, in the viewer's own calendar. The address is made the first
+ * time it is asked for, and can be swapped for a new one, which ends the old.
+ */
+function YourCalendar({ calendar }: { calendar: OwnCalendar }) {
+  const [renewed, setRenewed] = useState(false);
+  return (
+    <Row
+      name="What you follow, in your calendar"
+      line="Every match of what you follow, kept up to date in the calendar app you use. Anyone with the link can see it; a new link ends the old one."
+    >
+      <AddToCalendar
+        path={calendar.token ? `me/${calendar.token}` : null}
+        what="What you follow"
+        line="Every match of what you follow in your calendar. Times only, no results."
+        label="Add to calendar"
+        prepare={calendar.open}
+      >
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() =>
+            void calendar.rotate().then(() => {
+              setRenewed(true);
+              setTimeout(() => setRenewed(false), 2000);
+            })
+          }
+        >
+          {renewed ? <Check size={16} aria-hidden /> : <RotateCw size={16} aria-hidden />}
+          {renewed ? "New link made" : "Make a new link"}
+        </button>
+      </AddToCalendar>
+    </Row>
+  );
+}
+
 /** Appearance and time. These stay on this device; an account holds follows and nothing else. */
 export function Settings() {
   const prefs = usePrefs();
@@ -110,6 +155,7 @@ export function Settings() {
   const now = useMinute();
   const origin = useOrigin();
   const account = useAccount();
+  const calendar = useOwnCalendar();
   const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <div className="bx-page-set bx-set">
@@ -192,6 +238,15 @@ export function Settings() {
         </Row>
       </div>
 
+      {calendar && siteUrl ? (
+        <>
+          <h2 className="bx-h2">Calendar</h2>
+          <div className="bx-panel">
+            <YourCalendar calendar={calendar} />
+          </div>
+        </>
+      ) : null}
+
       <h2 className="bx-h2">Chess</h2>
       <div className="bx-panel">
         <Row name="Pieces">
@@ -241,8 +296,9 @@ export function Settings() {
         )}
         {account.state === "none" ? null : (
           <p>
-            An account holds an email address and the list of what you follow, nothing else. The
-            settings on this page stay on this device.
+            An account holds an email address and the list of what you follow, with the address of
+            your calendar once you ask for one; nothing else. The settings on this page stay on this
+            device.
           </p>
         )}
       </div>

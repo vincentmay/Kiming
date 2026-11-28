@@ -7,6 +7,7 @@ import { useFidePlayer } from "../lib/fide";
 import { useChampionPool } from "../lib/pool";
 import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
+import { AddToCalendar, calendarPath } from "./calendar";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, plainName, sideOf, standIn } from "./model";
 import { MatchRow } from "./rows";
@@ -372,7 +373,20 @@ export function PlayerPage({ playerId }: { playerId: string }) {
     team ? undefined : (stint?.role ?? player.role),
     age(player.born, now),
   ].filter(Boolean);
-  const follow = <FollowButton follow={{ kind: "player", id: player.id }} name={player.handle} />;
+  const follow = (
+    <>
+      <FollowButton follow={{ kind: "player", id: player.id }} name={player.handle} />
+      <AddToCalendar
+        path={calendarPath("player", player.id)}
+        what={player.handle}
+        line={
+          team
+            ? `Every match, and ${team.name}'s, in your calendar. Times only, no results.`
+            : "Every match in your calendar. Times only, no results."
+        }
+      />
+    </>
+  );
   // Someone who plays alone has no team beside the results: what is coming stands there instead.
   const coming =
     live.length || next.length ? (

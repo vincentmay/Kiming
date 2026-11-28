@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./calendar": "./src/calendar.ts",
     "./sample": "./src/sample/index.ts",
     "./sample/follows": "./src/sample/follows.ts",
     "./lichess": "./src/sources/lichess.ts",

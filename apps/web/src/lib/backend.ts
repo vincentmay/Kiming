@@ -36,6 +36,22 @@ export const convexQueryClient = reader ? new ConvexQueryClient(reader) : null;
 /** Which store this copy of the app reads; what is kept in the browser is kept per store. */
 export const storeName = on ?? "sample";
 
+/**
+ * Where the backend answers plain addresses (the calendars, see `convex/http.ts`): its own
+ * value where one is configured, or else the Convex address with `.convex.site` for
+ * `.convex.cloud`, which is where Convex puts it. Null without a backend.
+ */
+function siteOf(cloud: string | null): string | null {
+  if (!cloud) return null;
+  const set: string | undefined = import.meta.env.VITE_CONVEX_SITE_URL;
+  if (set) return set.replace(/\/+$/, "");
+  const url = new URL(cloud);
+  if (!url.hostname.endsWith(".convex.cloud")) return null;
+  url.hostname = url.hostname.replace(/\.convex\.cloud$/, ".convex.site");
+  return url.origin;
+}
+export const siteUrl = siteOf(on);
+
 /** Clerk's publishable key. Accounts are on only when there is a backend to keep follows in. */
 const key: string | undefined = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 export const clerkKey = convex && key ? key : null;
