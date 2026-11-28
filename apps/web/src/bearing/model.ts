@@ -452,7 +452,9 @@ export function summarize(
 /** Which match of its round this is: "Semifinals", or "Quarterfinal B" when a field has several heats. */
 export function heat(atlas: Atlas, match: Match): string {
   const round = atlas.roundOf(match);
-  if (!round) return atlas.stageOf(match).name;
+  // A source's round that says nothing ("Round") gives way to the stage: "Stage 2", "Group A".
+  if (!round || /^(round|opening matches|matches)$/i.test(round.name))
+    return atlas.stageOf(match).name;
   if (match.sides.length <= 2 || round.matchIds.length < 2) return round.name;
   const letter = "ABCDEFGH"[round.matchIds.indexOf(match.id)] ?? "";
   return `${round.name.replace(/s$/, "")} ${letter}`;
@@ -544,14 +546,22 @@ export function stopsOf(atlas: Atlas, view: MatchView, times: Times): Stop[] {
 }
 
 /** Where a match sits in its event and what the winner plays for, in a sentence. */
-export function placeOf(atlas: Atlas, view: MatchView, now: number, times: Times): string {
+export function placeOf(
+  atlas: Atlas,
+  view: MatchView,
+  now: number,
+  times: Times,
+  /** Where the stage itself puts the match, where it says more than the round's name. */
+  spot?: string,
+): string {
   const { match, tournament } = view;
   const stage = atlas.stageOf(match);
   const round = atlas.roundOf(match);
   const where =
-    stage.format === "round-robin" || stage.format === "swiss"
+    spot ??
+    (stage.format === "round-robin" || stage.format === "swiss"
       ? `${round?.name ?? stage.name} of the ${stage.name.toLowerCase()}`
-      : (round?.name ?? stage.name).replace(/finals$/, "final");
+      : heat(atlas, match).replace(/finals$/, "final"));
   const ahead = match.next?.winner ? atlas.match(match.next.winner) : undefined;
   let next = "";
   if (ahead) {

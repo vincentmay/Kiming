@@ -163,6 +163,8 @@ export interface Placement {
   rank: number;
   prize?: number;
   competitorIds: string[];
+  /** What the place earns beyond the prize: a place at another event, in the source's words. */
+  leadsTo?: string;
 }
 
 export type MatchStatus = "scheduled" | "live" | "finished";

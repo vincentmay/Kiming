@@ -276,6 +276,9 @@ export function fillPlacements(world: World) {
     if (!t) return;
     t.placements = bands(list);
     fill(t.placements);
+    // What a place earns beyond its prize, where an event says so.
+    if (id === "cs2-copenhagen-masters-2026" && t.placements[0])
+      t.placements[0].leadsTo = "First seed at the World Final 2026";
   };
   const losersOf = (roundId: string, tid: string) =>
     atlas

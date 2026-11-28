@@ -1,4 +1,4 @@
-import { Atlas, type Match } from "@bearing/domain";
+import { Atlas, type Match, type Tournament } from "@bearing/domain";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { lichessId, roundOf, useRoundGames, withLive } from "../lib/chess-live";
 import { useAtlas, useDetailed, useMinute } from "../lib/world";
@@ -30,10 +30,24 @@ export function useBoard(
     if (match) return [match];
     if (event) {
       // An event's matches from before the weeks a list reaches back are asked for by name.
-      const stages = light.tournament(event)?.stages ?? [];
-      return stages
-        .flatMap((s) => s.rounds.flatMap((r) => r.matchIds))
-        .filter((id) => !light.match(id));
+      const asked = light.tournament(event);
+      const missing = (list: Tournament[]) =>
+        list
+          .flatMap((t) => t.stages)
+          .flatMap((s) => s.rounds.flatMap((r) => r.matchIds))
+          .filter((id) => !light.match(id));
+      const own = missing(asked ? [asked] : []);
+      // The other parts of the same event too (its groups, its knockout), so that the page can
+      // say who went through from one to the next; not where that would be a whole league.
+      const sisters = asked?.series
+        ? missing(
+            light.world.tournaments.filter(
+              (t) =>
+                t.id !== asked.id && t.series === asked.series && t.discipline === asked.discipline,
+            ),
+          )
+        : [];
+      return own.length + sisters.length <= 200 ? [...own, ...sisters] : own;
     }
     if (!side) return [];
     // A player's games are their team's: the lines of both are wanted.

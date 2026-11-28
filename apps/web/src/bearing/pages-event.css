@@ -296,118 +296,398 @@
   text-overflow: ellipsis;
 }
 
-/* A Swiss stage as a ladder: through at the top, out at the bottom, the records between. */
-.bx-sw {
+.bx-e-ent[data-k="out"] {
+  color: var(--ink2);
+  background: transparent;
+}
+.bx-e-ent[data-k="out"] .bx-disc {
+  opacity: 0.55;
+}
+.bx-e-ent small {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx-e-ent[data-k="won"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+}
+.bx-e-ent[data-k="won"] small {
+  color: var(--accent);
+}
+.bx-e-leads {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+/*
+ * The line of an event's stages, in its top card: each stage a plate to pick, an arrow between
+ * two with the number that go on, and the winner at the end.
+ */
+.bx-path {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+.bx-path::-webkit-scrollbar {
+  display: none;
+}
+.bx .bx-path > button,
+.bx-path-end {
+  flex: none;
+  min-width: 132px;
+  padding: 10px 16px 11px;
+  border-radius: 20px;
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 2px;
+  text-align: left;
+  background: var(--chip, var(--sunk));
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-path > button:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+.bx .bx-path > button:active {
+  transform: scale(0.97);
+}
+.bx-path small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+.bx-path i {
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+.bx .bx-path > button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--k-indigo-900);
+}
+.bx .bx-path > button[data-state="later"]:not([aria-pressed="true"]) {
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+.bx-path-go {
+  flex: none;
+  min-width: 26px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  opacity: 0.55;
+}
+.bx-path-go[data-done] {
+  opacity: 0.95;
+}
+.bx-path-go b {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+.bx-path-end {
+  background: var(--amber-soft, var(--sunrise-soft));
+}
+.bx-path-end small {
+  color: var(--amber, var(--sunrise));
+  opacity: 1;
+}
+.bx-path-end > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The stage being looked at takes the page's whole width: a bracket or a grid needs the room. */
+.bx-e-stagearea {
+  min-width: 0;
+}
+.bx-e-stagearea > .bx-h2 {
+  flex-wrap: wrap;
+}
+/* Groups side by side, each with its name over it. */
+.bx-pools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 22px 24px;
+  align-items: start;
+}
+.bx-pools > section {
+  min-width: 0;
+}
+.bx-pool-h,
+.bx-tree-h {
+  margin: 0 6px 10px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.bx-tree-h {
+  margin: 0 0 12px;
+}
+/* Brackets that play for places, side by side. */
+.bx-trees {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+/*
+ * A Swiss stage by record: a column a round, the matches of each record under its figure, and
+ * the boxes of those through (above) and out (below) in the column after their last match.
+ */
+.bx-rg-frame {
   border-radius: var(--r-card);
   background: var(--surface);
   border: 1px solid var(--hair);
-  overflow: hidden;
+  padding: 16px 14px 14px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
-.bx-rung {
+.bx-rg-frame::-webkit-scrollbar {
+  display: none;
+}
+.bx-rg-frame[data-wider] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  scroll-snap-type: x proximity;
+  scroll-padding-left: 14px;
+}
+.bx-rg {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
-  gap: 16px;
-  align-items: center;
-  padding: 14px 18px;
-  border-top: 1px solid var(--hair);
+  gap: 10px;
+  width: max-content;
 }
-.bx-rung:first-child {
-  border-top: 0;
-}
-.bx-rk b {
-  display: block;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-.bx-rk span {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink2);
-}
-.bx-rung[data-k="in"] {
-  background: var(--accent-soft);
-}
-.bx-rung[data-k="in"] .bx-rk b {
-  color: var(--accent);
-}
-.bx-rung[data-k="out"] .bx-rk b,
-.bx-rung[data-k="out"] .bx-tcp {
-  color: var(--ink2);
-}
-.bx-rung[data-k="out"] .bx-tcp .bx-disc {
-  opacity: 0.55;
-}
-.bx-ts {
+.bx-rg-col {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.bx-rg-h {
+  margin: 0 4px 2px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 8px;
-  min-width: 0;
-}
-.bx .bx-tcp {
-  height: 42px;
-  max-width: 100%;
-  padding: 0 14px 0 9px;
-  border-radius: 21px;
-  background: var(--sunk);
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 14.5px;
   white-space: nowrap;
-  transition:
-    box-shadow 0.2s,
-    filter 0.2s,
-    transform 0.16s var(--out);
 }
-.bx .bx-tcp:hover {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+.bx-rg-h b {
+  font-size: 13.5px;
+  font-weight: 800;
 }
-.bx .bx-tcp:active {
-  transform: scale(0.97);
-}
-.bx .bx-tcp[aria-pressed="true"],
-.bx .bx-tcp[data-on] {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-.bx-rung[data-k="in"] .bx-tcp {
-  background: var(--surface);
-}
-.bx-tcp b {
-  font-weight: 750;
-  min-width: 0;
+.bx-rg-h span {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bx-tcp small {
-  font-size: 12.5px;
-  font-weight: 700;
+.bx-rg-col[data-now] .bx-rg-h b {
+  color: var(--accent);
+}
+.bx-rg-mid {
+  margin-block: auto;
+  display: grid;
+  gap: 10px;
+}
+.bx-rg-bucket,
+.bx-rg-box {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--sunk);
+}
+.bx-rg-box[data-k="in"] {
+  background: var(--accent-soft);
+}
+.bx-rg-box[data-k="out"] {
+  margin-top: auto;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.bx-rg-bh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 1px 4px 0;
+  min-width: 0;
+}
+.bx-rg-bh b {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bx-rg-bh span {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-rg-box[data-k="in"] .bx-rg-bh {
+  color: var(--accent);
+}
+.bx-rg-box[data-k="in"] .bx-rg-bh span {
+  color: inherit;
+}
+.bx-rg-box[data-k="out"] .bx-rg-bh b {
   color: var(--ink2);
 }
-.bx .bx-tcp[data-pair] {
-  padding: 0 10px 0 9px;
+.bx-rg-tie {
+  display: block;
+  padding: 4px 9px 4px 7px;
+  border-radius: 12px;
+  background: var(--surface);
+  transition:
+    opacity 0.2s var(--out),
+    box-shadow 0.2s var(--out),
+    transform 0.16s var(--out);
 }
-.bx-tcp em {
-  flex: none;
-  display: inline-flex;
+a.bx-rg-tie:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+a.bx-rg-tie:active {
+  transform: scale(0.97);
+}
+.bx-rg-tie[data-open] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.bx-rg-tie[data-open] .bx-rg-side {
+  height: 14px;
+}
+.bx-rg-tie[data-live] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.bx-rg-side {
+  display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 4px;
-  font-style: normal;
-  font-size: 12.5px;
+  height: 24px;
+  min-width: 0;
+}
+.bx-rg-side b {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-rg-side .bx-num {
+  font-size: 13.5px;
   font-weight: 800;
+}
+.bx-rg-side[data-lost] b,
+.bx-rg-side[data-lost] .bx-num {
+  font-weight: 600;
   color: var(--ink2);
 }
-.bx-tcp[data-live] em {
-  color: var(--accent);
-  font-size: 14.5px;
+.bx-rg-side[data-lost] .bx-disc {
+  opacity: 0.6;
 }
-.bx-tcp .bx-starred {
-  flex: none;
+.bx-rg-side[data-me] b {
+  color: var(--accent);
+}
+.bx-rg-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 16px;
+  padding-left: 25px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx-rg-tie[data-live] .bx-rg-foot {
+  color: var(--accent);
+}
+.bx-rg-chips {
+  display: grid;
+  gap: 4px;
+}
+.bx .bx-rg-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 9px 0 7px;
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+  text-align: left;
+  transition:
+    opacity 0.2s var(--out),
+    box-shadow 0.2s var(--out),
+    transform 0.16s var(--out);
+}
+.bx .bx-rg-chip:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.bx .bx-rg-chip:active {
+  transform: scale(0.97);
+}
+.bx-rg-chip b {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-rg-box[data-k="out"] .bx-rg-chip {
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.bx-rg-box[data-k="out"] .bx-rg-chip .bx-disc {
+  opacity: 0.55;
+}
+.bx-rg[data-tracing] .bx-rg-tie:not([data-on]),
+.bx-rg[data-tracing] .bx-rg-chip:not([data-on]) {
+  opacity: 0.35;
+}
+.bx .bx-rg-tie[data-on],
+.bx .bx-rg-chip[data-on],
+.bx .bx-rg-chip[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-/* The way one team took through the stage, under the ladder. */
-.bx-sw-story {
+/* The way one team took through the stage, under the grid. */
+.bx-rg-story {
   margin-top: 12px;
   padding: 14px 18px;
   border-radius: var(--r-card);
@@ -417,8 +697,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 20px;
+  animation: bx-arrive 0.24s var(--out) backwards;
 }
-.bx-sw-team {
+.bx-rg-who {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -427,20 +708,20 @@
   border-radius: 22px;
   transition: background 0.2s;
 }
-.bx-sw-team:hover {
+.bx-rg-who:hover {
   background: var(--hover);
 }
-.bx-sw-team b {
+.bx-rg-who b {
   font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
-.bx-sw-team span {
+.bx-rg-who span {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink2);
 }
-.bx-sw-story ol {
+.bx-rg-story ol {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -448,7 +729,7 @@
   margin: 0;
   padding: 0;
 }
-.bx-sw-story li {
+.bx-rg-story li a {
   height: 34px;
   padding: 0 12px;
   border-radius: 17px;
@@ -459,15 +740,305 @@
   color: var(--ink2);
   font-size: 13.5px;
   font-weight: 650;
+  transition: transform 0.16s var(--out);
 }
-.bx-sw-story li[data-won] {
+.bx-rg-story li a:active {
+  transform: scale(0.97);
+}
+.bx-rg-story li[data-won] a {
   background: var(--accent-soft);
   color: var(--accent);
 }
-.bx-sw-story li small {
+.bx-rg-story li small {
   font-size: 11.5px;
   font-weight: 700;
   opacity: 0.75;
+}
+
+/*
+ * Standings: rank, who, what the table counts, then every result in order as a dot. Rows that
+ * are through are tinted; rows that are out step back.
+ */
+.bx-st-wrap {
+  min-width: 0;
+}
+.bx-st-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  margin: 0 6px 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.bx-st {
+  --cell: 22px;
+  display: grid;
+  grid-template-columns:
+    34px minmax(0, 1fr) auto auto
+    calc(var(--cells) * var(--cell)) auto;
+  column-gap: 12px;
+  align-items: center;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  padding: 8px 12px;
+  overflow: hidden;
+}
+.bx-st-head,
+.bx-st-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.bx-st-head {
+  padding: 4px 0 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink3);
+  text-align: right;
+}
+.bx-st-head .bx-st-strip {
+  text-align: left;
+  padding-left: 4px;
+}
+.bx-st-row {
+  min-height: 46px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 14px;
+  box-shadow: 0 -1px 0 var(--hair);
+  transition: background 0.2s;
+}
+.bx-st-head + .bx-st-row {
+  box-shadow: none;
+}
+.bx-st-row[data-k="in"] {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+.bx-st-row[data-k="in"] + .bx-st-row[data-k="in"] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.bx-st-row[data-k="in"]:has(+ .bx-st-row[data-k="in"]) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.bx-st-row[data-k="in"] + .bx-st-row:not([data-k="in"]) {
+  box-shadow: none;
+}
+.bx-st-row[data-k="out"] .bx-st-who,
+.bx-st-row[data-k="out"] .bx-st-pts {
+  color: var(--ink2);
+}
+.bx-st-row[data-k="out"] .bx-disc {
+  opacity: 0.6;
+}
+.bx-st-row[data-gap] {
+  margin-top: 14px;
+  box-shadow: none;
+}
+.bx-st-n {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink3);
+}
+.bx-st-row[data-k="in"] .bx-st-n {
+  color: var(--accent);
+}
+.bx-st-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 46px;
+}
+.bx-st-who b {
+  font-size: 14.5px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-st-who:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bx-st-who i {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink3);
+}
+.bx-st-who small {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-st-who .bx-flag {
+  flex: none;
+  width: 18px;
+  height: 13px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+.bx-st-pts {
+  text-align: right;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.bx-st-sub {
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx-st-strip {
+  display: flex;
+}
+.bx-st-cell {
+  flex: none;
+  width: var(--cell);
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+a.bx-st-cell:hover {
+  background: var(--hover);
+}
+.bx-st-cell i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.bx-st-cell i[data-k="W"] {
+  background: var(--accent);
+}
+.bx-st-cell i[data-k="D"] {
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.bx-st-cell i[data-k="L"] {
+  box-shadow: inset 0 0 0 2px var(--ink3);
+}
+.bx-st-cell i[data-k="next"] {
+  width: 4px;
+  height: 4px;
+  background: var(--ink3);
+  opacity: 0.6;
+}
+.bx-st-to {
+  min-width: 0;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.bx-st-to:empty {
+  display: none;
+}
+.bx .bx-st-more {
+  grid-column: 1 / -1;
+  height: 42px;
+  margin-top: 6px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--ink2);
+  transition: background 0.2s;
+}
+.bx .bx-st-more:hover {
+  background: var(--hover);
+}
+
+/* What came of a pool: who went where, and who went out. */
+.bx-oc {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+.bx-oc-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+}
+.bx-oc-row > span {
+  min-width: 96px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.bx-oc-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bx-oc-row a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px 0 6px;
+  border-radius: 15px;
+  background: var(--surface);
+  font-size: 13.5px;
+  transition: transform 0.16s var(--out);
+}
+.bx-oc-row a:active {
+  transform: scale(0.97);
+}
+.bx-oc-row a b {
+  font-weight: 750;
+}
+.bx-oc-row[data-k="out"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.bx-oc-row[data-k="out"] > span,
+.bx-oc-row[data-k="out"] a {
+  color: var(--ink2);
+}
+.bx-oc-row[data-k="out"] a {
+  background: var(--sunk);
+}
+.bx-oc-row[data-k="out"] .bx-disc {
+  opacity: 0.55;
+}
+
+@media (max-width: 899.98px) {
+  .bx .bx-path > button,
+  .bx-path-end {
+    min-width: 118px;
+    padding: 9px 13px 10px;
+    font-size: 15.5px;
+  }
+  .bx-st {
+    column-gap: 8px;
+    padding: 6px 10px;
+  }
+  .bx-st-wide {
+    display: none;
+  }
+  .bx-st {
+    grid-template-columns: 26px minmax(0, 1fr) auto 0 calc(var(--cells) * var(--cell)) auto;
+    --cell: 19px;
+  }
+  .bx-st-to {
+    display: none;
+  }
 }
 
 /* A bracket: rounds as columns, a plate per match. Wider than its frame, it moves sideways. */
@@ -487,6 +1058,7 @@
 }
 .bx-bk {
   position: relative;
+  margin: 0 auto;
 }
 .bx-bk svg {
   position: absolute;
@@ -692,15 +1264,29 @@
   font-weight: 800;
 }
 
-/* A cup: each round's heats side by side, each a card with its field in order. */
+/* A cup: a column a round, its heats one under the other, each a card with its field in order. */
 .bx-e-cup {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 18px 16px;
+}
+/* The round's name stays at the top; its heats stand level with the ones that feed them. */
+.bx-e-heats {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
-.bx-e-heats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.bx-e-heats > h3 + * {
+  margin-top: auto;
+}
+.bx-e-heats > :last-child {
+  margin-bottom: auto;
+}
+.bx-e-heats > h3 {
+  margin: 0 6px -2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink3);
 }
 .bx-ht {
   display: grid;

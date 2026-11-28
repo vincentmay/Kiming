@@ -222,6 +222,13 @@ export function seriesScore(match: Match): number[] {
 export function winnerOf(match: Match): number | "draw" | undefined {
   if (match.status !== "finished") return undefined;
   if (match.ranking) return match.ranking[0];
+  // A match that went to an armageddon is won there, whatever the points before it say: by
+  // whoever wins that game, and by Black if it is drawn.
+  const last = match.games.at(-1);
+  if (match.sides.length === 2 && last?.status === "finished" && /armageddon/i.test(last.label)) {
+    if (typeof last.winner === "number") return last.winner;
+    if (last.winner === "draw" && last.firstSide !== undefined) return 1 - last.firstSide;
+  }
   const s = seriesScore(match);
   if (s.length === 2 && s[0] === s[1]) return "draw";
   let best = 0;
@@ -414,7 +421,11 @@ export function tournamentStatus(atlas: Atlas, t: Tournament, now: number): Tour
   if (now > end) return "completed";
   if (now < start) return "upcoming";
   const ms = atlas.matchesOf(t.id);
-  if (ms.length && ms.every((m) => m.status === "finished")) return "completed";
+  if (ms.length && ms.every((m) => m.status === "finished")) {
+    // Rounds that are listed with nothing in them yet are still to be played.
+    const more = t.stages.some((s) => s.rounds.some((r) => !r.matchIds.length));
+    return more ? "live" : "completed";
+  }
   return "live";
 }
 

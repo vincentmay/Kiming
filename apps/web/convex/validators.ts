@@ -134,6 +134,7 @@ export const tournament = v.object({
         rank: v.number(),
         prize: v.optional(v.number()),
         competitorIds: v.array(text),
+        leadsTo: maybeText,
       }),
     ),
   ),

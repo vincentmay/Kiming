@@ -361,6 +361,8 @@ The home screen. Answers questions 1 to 3.
 - **TO1.** Name, dates, place, organiser, prize, and where its facts come from.
 - **TO2.** The format explained in plain language (the model has `Stage.explainer`).
 - **TO3.** Each stage drawn for its format, never as a bare list where the format is known.
+  (How the format is found and what each one is drawn as is in [FORMATS.md](FORMATS.md), which
+  replaces the description of the Swiss flow below: a Swiss is now a grid, a column a round.)
   Single elimination is a bracket of plates joined by lines; pointing at a team lights its way
   through. Double elimination is two such brackets, upper above lower, sharing their columns
   and tracing a team through both. Swiss is a flow: records are places, teams stand at the
@@ -615,7 +617,8 @@ licence.
   sources.
 - **Missing on real data, for want of a free source:** all of Trackmania; Counter-Strike map
   names, map scores and rounds; Rocket League game scores and goals; prize money by place; when
-  a player joined a team; events as Swiss tables or groups (they are lists of rounds).
+  a player joined a team. (Swiss stages and groups were lists of rounds until 2026-11-28; they
+  are now read from the matches, see [FORMATS.md](FORMATS.md).)
 - Readings and choices made while building, all **Proposed**:
   - M1 and M4: on Today the lead card carries the line of stops at wide width, as in the
     prototype. On the match page the heading and the stops lie on the page, not in a card.

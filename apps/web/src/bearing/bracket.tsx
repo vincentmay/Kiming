@@ -1,4 +1,4 @@
-import { type Match, type Stage, winnerOf } from "@bearing/domain";
+import { type Match, type Pool, type Round, type TreeRead, treeWinner } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { Board } from "./board";
@@ -18,6 +18,8 @@ const ROW = 30;
 const FOOT = 18;
 const TILE = PAD + 2 * ROW + FOOT;
 const TILE_MIN = 132;
+/** Nor wider than a full name and a score sit well in. */
+const TILE_MAX = 264;
 const GAP = 12;
 const HEAD = 30;
 
@@ -27,18 +29,24 @@ const HEAD = 30;
  * takes. Point at a team and its way through the bracket is drawn out, the rest stepping back.
  */
 export function Bracket({
-  stage,
+  tree,
+  rounds: listed,
   board,
   wide,
   columns,
+  shift = 0,
   pointed: given,
   onPoint,
 }: {
-  stage: Stage;
+  /** Whose links and winners the rounds are read with. */
+  tree: TreeRead;
+  rounds: Round[];
   board: Board;
   wide: boolean;
   /** Lay the rounds out as if there were this many, so that two brackets share their columns. */
   columns?: number;
+  /** Columns left empty before the first round: a match for third place stands under the final. */
+  shift?: number;
   /** The team pointed at, when two brackets trace the same team together. */
   pointed?: string;
   onPoint?: (id: string | undefined) => void;
@@ -48,7 +56,7 @@ export function Bracket({
   const [own, setOwn] = useState<string>();
   const pointed = onPoint ? given : own;
   const setPointed = onPoint ?? setOwn;
-  const rounds = stage.rounds
+  const rounds = listed
     .map((round) => ({
       round,
       matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
@@ -57,21 +65,23 @@ export function Bracket({
   if (!rounds.length) return <p className="bx-e-empty">The bracket has not been drawn yet.</p>;
 
   const gutter = wide ? 32 : 16;
-  const count = Math.max(rounds.length, columns ?? 0);
+  const count = Math.max(rounds.length + shift, columns ?? 0);
+  const next = (m: Match) => tree.links[m.id]?.winner;
   // A plate is never narrower than a short name, a score and a mark need. Where the rounds do
   // not fit side by side at that width, the bracket is wider than its frame and is moved
   // sideways; squeezed plates that say "F..." tell nobody anything.
-  const tileW = Math.max(TILE_MIN, (width - gutter * (count - 1)) / count);
+  const tileW = Math.min(TILE_MAX, Math.max(TILE_MIN, (width - gutter * (count - 1)) / count));
   const canvas = count * tileW + gutter * (count - 1);
   // A full name needs room; a narrow column takes the short one.
-  const roomy = wide && tileW >= 160;
+  const roomy = tileW >= 150;
   const placed = new Map<string, Placed>();
-  rounds.forEach((round, column) => {
-    const before = rounds[column - 1]?.matches ?? [];
+  rounds.forEach((round, at) => {
+    const column = at + shift;
+    const before = rounds[at - 1]?.matches ?? [];
     // A round is read in the order of the matches that feed it, so that no two lines cross.
     const fedBy = (m: Match) => {
-      const at = before.findIndex((b) => b.next?.winner === m.id);
-      return at < 0 ? undefined : (placed.get(before[at]!.id)?.y ?? at);
+      const from = before.findIndex((b) => next(b) === m.id);
+      return from < 0 ? undefined : (placed.get(before[from]!.id)?.y ?? from);
     };
     if (round.matches.every((m) => fedBy(m) !== undefined))
       round.matches = [...round.matches].sort((x, y) => fedBy(x)! - fedBy(y)!);
@@ -79,7 +89,7 @@ export function Bracket({
     matches.forEach((match, i) => {
       const fed = before.flatMap((m) => {
         const p = placed.get(m.id);
-        return p && m.next?.winner === match.id ? [p] : [];
+        return p && next(m) === match.id ? [p] : [];
       });
       // Without links from the source, a match is fed by the two above it in order; or, in a
       // round as long as the one before (a lower bracket taking in those who dropped), by one.
@@ -100,16 +110,17 @@ export function Bracket({
 
   const has = (m: Match, id: string) => m.sides.some((s) => s.competitorId === id);
   const lines = all.flatMap((p) => {
-    const next = p.match.next?.winner ? placed.get(p.match.next.winner) : undefined;
-    if (!next) return [];
-    const w = winnerOf(p.match);
+    const to = next(p.match);
+    const ahead = to ? placed.get(to) : undefined;
+    if (!ahead) return [];
+    const w = p.match.status === "finished" ? treeWinner(tree, p.match) : undefined;
     const through = typeof w === "number" ? p.match.sides[w]?.competitorId : undefined;
     // The line ends at the row its winner takes: the upper feeder above, the lower one below.
-    const row = p.y + TILE / 2 <= next.y + TILE / 2 ? 0 : 1;
+    const row = p.y + TILE / 2 <= ahead.y + TILE / 2 ? 0 : 1;
     const x1 = p.x + tileW;
     const y1 = p.y + PAD + ROW;
-    const x2 = next.x;
-    const y2 = next.y + PAD + ROW / 2 + row * ROW;
+    const x2 = ahead.x;
+    const y2 = ahead.y + PAD + ROW / 2 + row * ROW;
     const mid = x1 + gutter / 2;
     const r = Math.min(8, Math.abs(y2 - y1) / 2, gutter / 2);
     const dir = y2 > y1 ? 1 : -1;
@@ -122,7 +133,7 @@ export function Bracket({
         key: p.match.id,
         d,
         done: p.match.status === "finished",
-        on: !!pointed && through === pointed && has(next.match, pointed),
+        on: !!pointed && through === pointed && has(ahead.match, pointed),
       },
     ];
   });
@@ -147,18 +158,18 @@ export function Bracket({
                 />
               ))}
             </svg>
-            {rounds.map(({ round }, column) => (
+            {rounds.map(({ round }, at) => (
               <h3
                 key={round.id}
                 className="bx-bk-round"
-                style={{ left: column * (tileW + gutter), width: tileW }}
+                style={{ left: (at + shift) * (tileW + gutter), width: tileW }}
               >
-                {wide ? round.name : round.short}
+                {roomy ? round.name : round.short}
               </h3>
             ))}
             {all.map(({ match, x, y }) => {
               const view = board.view(match);
-              const w = winnerOf(match);
+              const w = match.status === "finished" ? treeWinner(tree, match) : undefined;
               const score = view.headline.length === 2 ? view.headline : [];
               return (
                 <Link
@@ -203,7 +214,12 @@ export function Bracket({
                     ) : (
                       <>
                         {view.live ? <Ping /> : null}
-                        <Dots dots={view.series} sides={view.sides} size={7} gap={3} fix />
+                        {/* A match of many games says how many; a dot each would not fit. */}
+                        {view.series.length > 9 ? (
+                          `${match.games.length} games`
+                        ) : (
+                          <Dots dots={view.series} sides={view.sides} size={7} gap={3} fix />
+                        )}
                       </>
                     )}
                   </span>
@@ -217,52 +233,51 @@ export function Bracket({
   );
 }
 
-const lowerRound = (name: string) => /lower/i.test(name);
-const partName = (name: string) => {
-  const rest = name
-    .replace(/^(upper|lower)\s+bracket\s*/i, "")
-    .replace(/\s+match$/i, "")
-    .trim();
-  return rest ? rest[0]!.toUpperCase() + rest.slice(1) : name;
-};
-
 /**
- * Double elimination: the upper bracket with whatever it leads to, and beneath it the lower
- * bracket, where a team that has lost once plays on. Both share their columns, and pointing at
- * a team traces it through both.
+ * A bracket whole: the main tree, beneath it the lower bracket where one defeat is not the end,
+ * and the match for third place under the final. The parts share their columns, and pointing at
+ * a team traces it through all of them.
  */
-export function DoubleBracket({
-  stage,
+export function TreeDrawing({
+  pool,
+  tree,
   board,
   wide,
 }: {
-  stage: Stage;
+  pool: Pool;
+  tree: TreeRead;
   board: Board;
   wide: boolean;
 }) {
   const [pointed, setPointed] = useState<string>();
-  const filled = stage.rounds.filter((r) => r.matchIds.some((id) => board.atlas.match(id)));
-  const part = (lower: boolean): Stage => ({
-    ...stage,
-    rounds: filled
-      .filter((r) => lowerRound(r.name) === lower)
-      .map((r) => ({ ...r, name: partName(r.name) })),
-  });
-  const [upper, lower] = [part(false), part(true)];
-  if (!lower.rounds.length || !upper.rounds.length)
-    return <Bracket stage={stage} board={board} wide={wide} />;
-  const columns = Math.max(upper.rounds.length, lower.rounds.length);
-  const shared = { board, wide, columns, pointed, onPoint: setPointed };
+  const columns = Math.max(tree.upper.length, tree.lower.length);
+  const shared = { tree, board, wide, columns, pointed, onPoint: setPointed };
+  const double = tree.lower.length > 0;
+  // A group of four played as a bracket has an elimination match, not a bracket, below.
+  const group = pool.kind === "Group";
+  if (!tree.upper.length && !tree.lower.length)
+    return <p className="bx-e-empty">The bracket has not been drawn yet.</p>;
   return (
     <div className="bx-bk-double">
       <section>
-        <h3 className="bx-bk-part">Upper bracket</h3>
-        <Bracket stage={upper} {...shared} />
+        {double && !group ? <h3 className="bx-bk-part">Upper bracket</h3> : null}
+        <Bracket rounds={tree.upper} {...shared} />
       </section>
-      <section>
-        <h3 className="bx-bk-part">Lower bracket</h3>
-        <Bracket stage={lower} {...shared} />
-      </section>
+      {double ? (
+        <section>
+          {group ? null : <h3 className="bx-bk-part">Lower bracket</h3>}
+          <Bracket rounds={tree.lower} {...shared} />
+        </section>
+      ) : null}
+      {tree.third ? (
+        <section>
+          <Bracket
+            rounds={[{ id: "third", name: "Third place", short: "3rd", matchIds: [tree.third] }]}
+            shift={Math.max(0, tree.upper.length - 1)}
+            {...shared}
+          />
+        </section>
+      ) : null}
     </div>
   );
 }

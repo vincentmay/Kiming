@@ -226,7 +226,8 @@ What Liquipedia would add that nothing else has:
 - Prize money by place, organisers and venues.
 - Transfers and line-up history with dates, which the team page's "who played when" needs.
 - For Counter-Strike: map names and map scores, without paying PandaScore.
-- Swiss stages and groups as structures, not only as lists of matches.
+- Swiss stages and groups as structures, not only as lists of matches. (Since 2026-11-28 these
+  are read from the matches themselves; see [FORMATS.md](FORMATS.md).)
 
 **Refused on 2026-11-16.** The owner applied for the free plan that day; the answer came
 within the hour: "Unfortunately, we do not provide free API access for projects looking to

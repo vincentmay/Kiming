@@ -97,6 +97,10 @@
   background: var(--sunk);
   color: var(--ink2);
 }
+.bx-mp-ic[data-k="up"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 .bx-mp-ic[data-k="watch"] {
   background: var(--accent);
   color: var(--on-accent);

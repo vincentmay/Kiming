@@ -1,19 +1,22 @@
 import "./pages-event.css";
 import {
+  type EventRead,
+  type Fate,
   type Match,
-  type Stage,
   type Tournament,
   champion,
   countryName,
   dateRange,
   money,
+  readEvent,
+  routeOf,
   tournamentStatus,
-  winnerOf,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import {
   Building2,
   CalendarDays,
+  Flag as Flag2,
   MapPin,
   Play,
   Rows3,
@@ -22,264 +25,22 @@ import {
   Tv,
   Users,
 } from "lucide-react";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { scoreLine } from "../lib/view";
 import { useFollow } from "../lib/world";
 import { type Board, useBoard, useWide } from "./board";
-import { Bracket, DoubleBracket } from "./bracket";
-import { SeriesList } from "./chess/series";
 import { leadOf } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { Source } from "./match";
 import { type MatchView, plainName, sideOf } from "./model";
+import { EventPath } from "./path";
+import { PoolDrawing } from "./pool";
 import { MatchRow, RoundLine } from "./rows";
 import { CardSky, light } from "./sky";
-import { CrossTable, Heat } from "./stages";
-import { SwissLadder } from "./swiss";
 import { until } from "./time";
-import { Disc, EventMark, Flag, Ping, Problem, Waiting, TopCard } from "./ui";
+import { Disc, EventMark, Flag, Ping, Problem, TopCard } from "./ui";
 
 const DAY = 86_400_000;
-const COUNT = ["no", "one", "two", "three", "four", "five", "six"];
-
-/** "Semifinals" as it reads after a comma: "Now, semifinals". An acronym keeps its capitals. */
-function lowerFirst(name: string): string {
-  return /^[A-Z][A-Z0-9]/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
-}
-
-/** A pairing on one line, for rounds with many games: who played whom, and how it stands. */
-function PairRow({ match, board }: { match: Match; board: Board }) {
-  const view = board.view(match);
-  const solo = view.discipline.competitor === "player";
-  const single = match.bestOf === 1;
-  const game = match.games[0];
-  // A single game of chess is written the way chess writes it: White first.
-  const first = solo && single ? (game?.firstSide ?? 0) : 0;
-  const order = [first, 1 - first];
-  const won = match.status === "finished" ? winnerOf(match) : undefined;
-  const move = view.game?.chess?.move ?? game?.chess?.move;
-  const result =
-    won === undefined
-      ? scoreLine(match)
-      : !single
-        ? scoreLine(match)
-        : won === "draw"
-          ? "½–½"
-          : won === first
-            ? "1–0"
-            : "0–1";
-  const side = (index: number, mirror: boolean) => {
-    const s = view.sides[index];
-    const player = s?.id ? board.atlas.player(s.id) : undefined;
-    return (
-      <span
-        className="bx-e-pside"
-        data-mirror={mirror ? "" : undefined}
-        data-lost={typeof won === "number" && won !== index ? "" : undefined}
-      >
-        {solo ? <Flag country={player?.country} keep /> : s ? <Disc side={s} size={22} /> : null}
-        <b>{s?.name ?? "TBD"}</b>
-        {player?.title ? <i>{player.title}</i> : null}
-        {player?.rating ? <small>{player.rating.value}</small> : null}
-      </span>
-    );
-  };
-  return (
-    <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-e-pair">
-      {side(order[0]!, false)}
-      <span className="bx-e-pmid" data-live={view.live ? "" : undefined}>
-        {view.live ? <Ping /> : null}
-        {view.live
-          ? move
-            ? `move ${move}`
-            : "live"
-          : match.status === "finished"
-            ? result
-            : board.times.clock(match.scheduledAt)}
-      </span>
-      {side(order[1]!, true)}
-    </Link>
-  );
-}
-
-/**
- * The rounds of a stage, in the order they are played. A short round lists its matches in full.
- * A long one (a chess open has dozens of boards) lists pairings a line each, and only the round
- * being played, or the latest one, is open; the others open at a tap.
- */
-function Rounds({ stage, board }: { stage: Stage; board: Board }) {
-  const rounds = stage.rounds
-    .map((round) => ({
-      round,
-      matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
-    }))
-    .filter((r) => r.matches.length);
-  const long = rounds.some((r) => r.matches.length > 6);
-  if (!long) {
-    return (
-      <>
-        {rounds.map(({ round, matches }) => (
-          <div key={round.id} className="bx-e-round">
-            <h3 className="bx-cap">
-              <span>{round.name}</span>
-              <span>{matches.length} games</span>
-            </h3>
-            <div className="bx-rows">
-              {matches.map((m) => (
-                <MatchRow key={m.id} match={m} board={board} day inEvent />
-              ))}
-            </div>
-          </div>
-        ))}
-      </>
-    );
-  }
-  const current =
-    rounds.find((r) => r.matches.some((m) => m.status === "live")) ??
-    rounds.findLast((r) => r.matches.some((m) => m.status === "finished")) ??
-    rounds[0];
-  // The round that matters now first, then the rest, latest first.
-  const ordered = [
-    ...rounds.filter((r) => r === current),
-    ...rounds.filter((r) => r !== current).reverse(),
-  ];
-  return (
-    <div className="bx-e-folds">
-      {ordered.map(({ round, matches }) => {
-        const live = matches.filter((m) => m.status === "live").length;
-        const done = matches.filter((m) => m.status === "finished").length;
-        return (
-          <details key={round.id} className="bx-e-fold" open={round === current?.round}>
-            <summary>
-              <b>
-                {live ? <Ping /> : null}
-                {round.name}
-              </b>
-              <span>
-                {matches.length} games
-                {live ? `, ${live} being played` : done === matches.length ? ", all played" : ""}
-              </span>
-            </summary>
-            <div className="bx-e-pairs">
-              {matches.map((m) => (
-                <PairRow key={m.id} match={m} board={board} />
-              ))}
-            </div>
-          </details>
-        );
-      })}
-    </div>
-  );
-}
-
-/** A stage drawn for its format: a ladder, a bracket, a cross table, heats or rounds. */
-function StageDrawing({
-  stage,
-  tournament,
-  board,
-  wide,
-}: {
-  stage: Stage;
-  tournament: Tournament;
-  board: Board;
-  wide: boolean;
-}) {
-  const matches = board.atlas.stageMatches(stage);
-  // The stage's matches may be on their way: an event from weeks back asks for them by name.
-  if (!matches.length && board.loading) return <Waiting inner at="tournament" />;
-  if (!matches.length && stage.format !== "swiss") {
-    return <p className="bx-e-empty">This stage has not been drawn yet.</p>;
-  }
-  // An event played as matches: each with its games, written the way chess writes a match.
-  if (stage.id === "matches") return <SeriesList matches={matches} board={board} />;
-  // A list of rounds, for a stage known only as its pairings.
-  if (stage.format === "rounds") return <Rounds stage={stage} board={board} />;
-  if (stage.format === "swiss")
-    return <SwissLadder stage={stage} tournament={tournament} board={board} />;
-  if (stage.format === "round-robin") {
-    return (
-      <div className="bx-panel bx-e-pad">
-        <CrossTable stage={stage} tournament={tournament} board={board} />
-      </div>
-    );
-  }
-  if (stage.format === "cup") {
-    const through = stage.rules?.advancePerMatch ?? 1;
-    return (
-      <div className="bx-e-cup">
-        {stage.rounds.map((round) => {
-          const heats = round.matchIds.flatMap((id) => board.atlas.match(id) ?? []);
-          return heats.length ? (
-            <div key={round.id} className="bx-e-heats">
-              {heats.map((m) => (
-                <Heat key={m.id} match={m} board={board} through={through} />
-              ))}
-            </div>
-          ) : null;
-        })}
-      </div>
-    );
-  }
-  return (
-    <div className="bx-panel bx-e-pad">
-      {stage.format === "double-elim" ? (
-        <DoubleBracket stage={stage} board={board} wide={wide} />
-      ) : (
-        <Bracket stage={stage} board={board} wide={wide} />
-      )}
-    </div>
-  );
-}
-
-/** Who plays in a stage, as far as its matches say; else everyone in the event. */
-function stageField(board: Board, stage: Stage, tournament: Tournament): number {
-  const ids = new Set<string>();
-  for (const m of board.atlas.stageMatches(stage))
-    for (const s of m.sides) if (s.competitorId) ids.add(s.competitorId);
-  return ids.size || tournament.participantIds.length;
-}
-
-/** The few words beside a stage's name: how many play it, and the way it is played. */
-function stageLine(board: Board, stage: Stage, tournament: Tournament): string {
-  const team = board.atlas.discipline(tournament.discipline).competitor === "team";
-  const n = stageField(board, stage, tournament);
-  const who = n ? `${n} ${team ? "teams" : "players"}` : "";
-  const how =
-    stage.format === "swiss"
-      ? `${COUNT[stage.rules?.winsToAdvance ?? 3] ?? ""} wins go through, ${COUNT[stage.rules?.lossesToExit ?? 3] ?? ""} losses go out`
-      : stage.format === "single-elim"
-        ? "single elimination"
-        : stage.format === "double-elim"
-          ? "double elimination"
-          : stage.format === "round-robin"
-            ? "everyone plays everyone"
-            : stage.format === "cup"
-              ? `the top ${COUNT[stage.rules?.advancePerMatch ?? 1] ?? ""} of each match go through`
-              : stage.format === "rounds"
-                ? `${stage.rounds.length} rounds`
-                : "";
-  return [who, how].filter(Boolean).join(" · ");
-}
-
-/** Where a stage stands, in the small line of its pick: "Now, round 4", "From Mon 30 Nov". */
-function stageWhen(board: Board, stage: Stage): string {
-  const { atlas, times } = board;
-  const ms = atlas.stageMatches(stage).sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt));
-  const live = ms.find((m) => m.status === "live");
-  const round = (m: Match) => atlas.roundOf(m)?.name;
-  if (live) return round(live) ? `Now, ${lowerFirst(round(live)!)}` : "Now";
-  if (ms.length && ms.every((m) => m.status === "finished")) return "Finished";
-  const from = `From ${times.date(`${stage.start}T12:00:00Z`).replace(",", "")}`;
-  if (!ms.some((m) => m.status === "finished")) return from;
-  const next = ms.find((m) => m.status !== "finished");
-  return next && round(next) ? `Next, ${lowerFirst(round(next)!)}` : "Under way";
-}
-
-/** What a part of an event is called once the event's own name is taken off it. */
-function partName(part: Tournament, series: string): string {
-  const rest = part.name.startsWith(series) ? part.name.slice(series.length) : part.name;
-  return rest.replace(/^[\s:|–-]+/, "").trim() || part.name;
-}
 
 /** Follow the event, or stop: a button in the top card, with Sunrise's star when on. */
 function FollowEvent({ id, name }: { id: string; name: string }) {
@@ -401,30 +162,79 @@ function Line({
   );
 }
 
-/** Everyone in an event, each a way to their own page. */
-function Entrants({ ids, board }: { ids: string[]; board: Board }) {
+/** What has become of someone in the event by now: the last thing its stages say about them. */
+function fateOf(event: EventRead | undefined, id: string): Fate | undefined {
+  return event ? routeOf(event, id).at(-1)?.fate : undefined;
+}
+
+/** Everyone in an event, each a way to their own page; whoever is out steps back. */
+function Entrants({
+  ids,
+  board,
+  event,
+}: {
+  ids: string[];
+  board: Board;
+  event: EventRead | undefined;
+}) {
   const { atlas } = board;
+  const fates = new Map(ids.map((id) => [id, fateOf(event, id)]));
+  // The winner first, then whoever is still in it, then the rest by the place they finished in.
+  const order = (id: string) => {
+    const fate = fates.get(id);
+    if (fate?.state === "won") return 0;
+    if (fate?.state !== "out") return 1;
+    return 2 + (fate.place ? Number.parseInt(fate.place, 10) / 1000 : 1);
+  };
   return (
     <div className="bx-e-ents">
-      {ids.map((id) => {
-        const c = atlas.competitor(id);
-        if (!c) return null;
-        return (
-          <Go key={id} to={{ kind: c.kind, id }} className="bx-e-ent">
-            <Disc side={sideOf(atlas, id)} size={26} />
-            <b>{plainName(atlas, id)}</b>
-            {c.kind === "player" ? <Flag country={c.country} /> : null}
-          </Go>
-        );
-      })}
+      {[...ids]
+        .sort((x, y) => order(x) - order(y))
+        .map((id) => {
+          const c = atlas.competitor(id);
+          if (!c) return null;
+          const fate = fates.get(id);
+          return (
+            <Go
+              key={id}
+              to={{ kind: c.kind, id }}
+              className="bx-e-ent"
+              data-k={fate?.state === "out" ? "out" : fate?.state === "won" ? "won" : undefined}
+            >
+              <Disc side={sideOf(atlas, id)} size={26} />
+              <b>{plainName(atlas, id)}</b>
+              {c.kind === "player" ? <Flag country={c.country} /> : null}
+              {fate?.place ? <small>{fate.place}</small> : null}
+            </Go>
+          );
+        })}
     </div>
   );
 }
 
+/** A competitor's way through the stages so far, in a line: "Stage 1 3–1 · Stage 2 2–0". */
+function wayOf(event: EventRead | undefined, id: string): string {
+  if (!event || event.steps.length < 2) return "";
+  return routeOf(event, id)
+    .filter((leg) => leg.said)
+    .map((leg) => `${leg.step.name} ${leg.said}`)
+    .join(" · ");
+}
+
 /** What the viewer follows in this event: how each one stands, and what it is doing now. */
-function Yours({ t, board, matches }: { t: Tournament; board: Board; matches: Match[] }) {
+function Yours({
+  ids: all,
+  board,
+  matches,
+  event,
+}: {
+  ids: string[];
+  board: Board;
+  matches: Match[];
+  event: EventRead | undefined;
+}) {
   const { atlas, times, now } = board;
-  const ids = t.participantIds.filter((id) => atlas.followsCompetitor(id)).slice(0, 6);
+  const ids = all.filter((id) => atlas.followsCompetitor(id)).slice(0, 6);
   if (!ids.length) return null;
   return (
     <>
@@ -437,22 +247,27 @@ function Yours({ t, board, matches }: { t: Tournament; board: Board; matches: Ma
           const next = theirs
             .filter((m) => m.status === "scheduled")
             .sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt))[0];
-          const place = t.placements?.find((p) => p.competitorIds.includes(id))?.place;
+          const fate = fateOf(event, id);
           const against = (m: Match) =>
             plainName(atlas, m.sides.find((s) => s.competitorId !== id)?.competitorId);
+          const way = wayOf(event, id);
           const sub = live
             ? `Against ${against(live)} now`
             : next
               ? `${against(next) || "Next"} · ${times.day(next.scheduledAt, now)}, ${times.clock(next.scheduledAt)}`
-              : place
-                ? `Finished ${place}`
-                : "Taking part";
+              : fate?.place
+                ? `Finished ${fate.place}`
+                : fate?.state === "out"
+                  ? "Out"
+                  : fate?.state === "through"
+                    ? `Through${fate.to ? ` to ${fate.to}` : ""}`
+                    : "Taking part";
           return (
             <Go key={id} to={{ kind, id }} className="bx-e-lgo">
               <Line
                 icon={<Disc side={sideOf(atlas, id)} size={30} />}
                 title={plainName(atlas, id)}
-                sub={sub}
+                sub={[sub, way].filter(Boolean).join(" · ")}
                 end={
                   live ? (
                     <em className="bx-e-live">
@@ -470,12 +285,66 @@ function Yours({ t, board, matches }: { t: Tournament; board: Board; matches: Ma
   );
 }
 
+interface Place {
+  place: string;
+  rank: number;
+  ids: string[];
+  prize?: number;
+  leadsTo?: string;
+}
+
+/**
+ * The final places: what the source lists (with the prize money), filled in and carried on by
+ * what the last stage's matches say. A source often names only the winner; a bracket knows who
+ * lost the final, who lost the semifinals and so on down.
+ */
+function placesOf(t: Tournament, event: EventRead | undefined): Place[] {
+  const rows = new Map<number, Place>();
+  for (const p of t.placements ?? [])
+    rows.set(p.rank, {
+      place: p.place,
+      rank: p.rank,
+      ids: [...p.competitorIds],
+      prize: p.prize,
+      leadsTo: p.leadsTo,
+    });
+  const last = event?.steps.at(-1);
+  for (const pool of last?.pools ?? []) {
+    for (const [id, fate] of Object.entries(pool.fates)) {
+      if (!fate.place) continue;
+      const rank = Number.parseInt(fate.place, 10);
+      const row = rows.get(rank) ?? { place: fate.place, rank, ids: [] };
+      if (!row.ids.includes(id)) row.ids.push(id);
+      rows.set(rank, row);
+    }
+  }
+  return [...rows.values()].sort((x, y) => x.rank - y.rank);
+}
+
+/** "Group Stage: A" under the heading "Group Stage" is "Group A". */
+function groupName(name: string, step: string): string {
+  const rest = name.startsWith(step) ? name.slice(step.length).replace(/^[\s:|–-]+/, "") : name;
+  return rest && rest.length <= 2 ? `Group ${rest}` : rest || name;
+}
+
+/** "PGL Cluj-Napoca: Closed Qualifier 2027" is a way into "PGL Cluj-Napoca 2027". */
+function qualifierFor(name: string): string | undefined {
+  const m =
+    /^(.*?)[\s:|–-]*\b(?:(?:open|closed|regional|online|last chance)\s+)*qualifiers?\b[\s:|–-]*(.*)$/i.exec(
+      name,
+    );
+  const target = m ? `${m[1]} ${m[2]}`.replace(/\s+/g, " ").trim() : "";
+  return target || undefined;
+}
+
 export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const board = useBoard(undefined, { event: tournamentId });
   const wide = useWide();
   const { atlas, now, times } = board;
   const t = atlas.tournament(tournamentId);
   const [chosen, setChosen] = useState<string>();
+  // The event read whole: its stages in order, each in the shape it is played in.
+  const event = useMemo(() => (t ? readEvent(atlas, t.id, now) : undefined), [atlas, t, now]);
   useVisit("tournament", tournamentId, !!t);
   if (!t) {
     return (
@@ -489,8 +358,29 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   }
   const d = atlas.discipline(t.discipline);
   const team = d.competitor === "team";
-  const status = tournamentStatus(atlas, t, now);
-  const matches = atlas.matchesOf(t.id);
+  const steps = event?.steps ?? [];
+  const pools = steps.flatMap((s) => s.pools);
+  // An event its source keeps in several parts is one event here: its name, its dates, its field.
+  const parts = new Set(pools.map((p) => p.tournament.id));
+  const whole = parts.size > 1;
+  const name = whole && event ? event.name : t.name;
+  const start = whole ? steps.map((s) => s.start).sort()[0]! : t.start;
+  const end = whole
+    ? steps
+        .map((s) => s.end)
+        .sort()
+        .at(-1)!
+    : t.end;
+  const matches = whole
+    ? [...new Map(pools.flatMap((p) => p.matches).map((m) => [m.id, m])).values()]
+    : atlas.matchesOf(t.id);
+  const status = !whole
+    ? tournamentStatus(atlas, t, now)
+    : steps.every((s) => s.state === "done")
+      ? "completed"
+      : steps.every((s) => s.state === "later")
+        ? "upcoming"
+        : "live";
   const live = matches
     .filter((m) => m.status === "live")
     .sort((x, y) => Number(atlas.isFollowed(y)) - Number(atlas.isFollowed(x)));
@@ -498,34 +388,30 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     .filter((m) => m.status === "scheduled")
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
     .slice(0, 4);
-  // In the order they are played; stages played side by side (groups) by their names.
-  const stages = [...t.stages].sort(
-    (x, y) =>
-      x.start.localeCompare(y.start) ||
-      x.end.localeCompare(y.end) ||
-      x.name.localeCompare(y.name, undefined, { numeric: true }),
+  // The stage to open on: the part that was asked for, or the one still being played.
+  const playing = steps.findIndex((s) => s.state !== "done");
+  const opening = whole ? (event?.at ?? 0) : playing < 0 ? steps.length - 1 : playing;
+  const picked = steps.findIndex((s) => s.key === chosen);
+  const at = picked >= 0 ? picked : opening;
+  const step = steps[at];
+  const places = placesOf(t, event);
+  const winner = champion(t) ?? places.find((p) => p.rank === 1 && p.ids.length === 1)?.ids[0];
+  const entrants = (whole ? [...new Set(pools.flatMap((p) => p.field))] : t.participantIds).filter(
+    (id) => atlas.competitor(id),
   );
-  // The stage to open on is the one still being played.
-  const current =
-    stages.find((s) => atlas.stageMatches(s).some((m) => m.status !== "finished")) ?? stages.at(-1);
-  const stage = t.stages.find((s) => s.id === chosen) ?? current;
-  const winner = champion(t);
-  // The other parts of the same event: its group stage, its semifinals, its final.
-  const parts = t.series
-    ? atlas.world.tournaments
-        .filter((x) => x.series === t.series && x.discipline === t.discipline)
-        .sort((x, y) => x.start.localeCompare(y.start) || x.name.localeCompare(y.name))
-    : [];
-  const entrants = t.participantIds.filter((id) => atlas.competitor(id));
   const place = t.location
     ? [t.location.city, countryName(t.location.country)].filter(Boolean).join(", ")
     : // No place is on record. That may mean online, but nothing says so.
       undefined;
-  const startAt = Date.parse(`${t.start}T00:00:00Z`);
-  const days = Math.round((Date.parse(`${t.end}T00:00:00Z`) - startAt) / DAY) + 1;
+  const startAt = Date.parse(`${start}T00:00:00Z`);
+  const days = Math.round((Date.parse(`${end}T00:00:00Z`) - startAt) / DAY) + 1;
   const today = Math.floor((Date.parse(`${times.dayKey(now)}T00:00:00Z`) - startAt) / DAY) + 1;
   const stream = matches.find((m) => m.stream && m.stream.url !== "#")?.stream;
   const lead = live[0];
+  const leadsTo = qualifierFor(t.name);
+  const target = leadsTo
+    ? atlas.world.tournaments.find((x) => x.name === leadsTo && x.discipline === t.discipline)
+    : undefined;
 
   const tag =
     status === "live" ? (
@@ -542,9 +428,9 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     ) : status === "upcoming" ? (
       <span
         className="bx-tag"
-        data-k={Date.parse(`${t.start}T12:00:00Z`) - now < DAY ? "soon" : "later"}
+        data-k={Date.parse(`${start}T12:00:00Z`) - now < DAY ? "soon" : "later"}
       >
-        Starts {until(`${t.start}T12:00:00Z`, now)}
+        Starts {until(`${start}T12:00:00Z`, now)}
       </span>
     ) : (
       <span className="bx-tag" data-k="done">
@@ -567,7 +453,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
       d.name
     );
   const facts = [
-    dateRange(t.start, t.end),
+    dateRange(start, end),
     place ? (
       <span key="p" className="bx-e-where">
         <Flag country={t.location?.country} />
@@ -578,54 +464,26 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     t.prize ? money(t.prize.amount, t.prize.currency) : null,
   ].filter(Boolean);
 
-  // A part of the event is picked by its own address when the source keeps the parts apart, and
-  // on the page when they are stages of one event.
-  const partPicks =
-    parts.length > 1 ? (
-      <nav className="bx-picks bx-e-picks" aria-label={`Parts of ${t.series}`}>
-        {/* The parts of one event are one page: choosing another changes what the page
-            shows. Nothing is left and nothing is entered, the page stays where it is
-            scrolled to, and going back leads out of the event, not through its parts. */}
-        {parts.map((part) => {
-          const s = tournamentStatus(atlas, part, now);
-          return (
-            <Link
-              key={part.id}
-              to="/tournament/$tournamentId"
-              params={{ tournamentId: part.id }}
-              replace
-              resetScroll={false}
-              aria-current={part.id === t.id ? "page" : undefined}
-            >
-              <small>
-                {s === "live"
-                  ? "Now"
-                  : s === "upcoming"
-                    ? `From ${times.date(`${part.start}T12:00:00Z`).replace(",", "")}`
-                    : "Finished"}
-              </small>
-              {partName(part, t.series ?? "")}
-            </Link>
-          );
-        })}
-      </nav>
-    ) : null;
-  const stagePicks =
-    t.stages.length > 1 && stage ? (
-      <div className="bx-picks bx-e-picks" role="group" aria-label="Stage">
-        {stages.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-pressed={s.id === stage.id}
-            onClick={() => setChosen(s.id)}
-          >
-            <small>{stageWhen(board, s)}</small>
-            {s.name}
-          </button>
-        ))}
-      </div>
-    ) : null;
+  // Competitions side by side under one name (Masters, Challengers) each have their own
+  // address; choosing another changes what the page shows. Nothing is left and nothing is
+  // entered, the page stays where it is scrolled to, and going back leads out of the event.
+  const sections = event && event.sections.length > 1 ? event.sections : [];
+  const sectionPicks = sections.length ? (
+    <nav className="bx-picks bx-e-picks" aria-label={`Parts of ${t.series ?? t.name}`}>
+      {sections.map((section) => (
+        <Link
+          key={section.key}
+          to="/tournament/$tournamentId"
+          params={{ tournamentId: section.tournamentId }}
+          replace
+          resetScroll={false}
+          aria-current={section.current ? "page" : undefined}
+        >
+          {section.name}
+        </Link>
+      ))}
+    </nav>
+  ) : null;
 
   const soon = [...live, ...next];
   // A round of many boards is one line here; its pairings are in the drawing above.
@@ -635,6 +493,48 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     rounds.set(key, [...(rounds.get(key) ?? []), m]);
   }
   const lines = [...rounds.values()];
+  const hows = [...new Set(step?.pools.map((p) => p.how))];
+  const how =
+    step && step.pools.length > 1
+      ? [`${step.pools.length} groups`, hows.length === 1 ? hows[0] : ""]
+          .filter(Boolean)
+          .join(" · ")
+      : (hows[0] ?? "");
+  // The source's own words on how it is played, where they say more than the drawing does.
+  const note = team ? "" : (step?.pools[0]?.stage.explainer ?? "");
+
+  // A grid, a bracket or several groups take the page's whole width; a single table or a list
+  // of rounds reads better in the main column, with the event's facts beside it.
+  const broad =
+    !!step &&
+    (step.pools.length > 1 || ["records", "tree", "heats"].includes(step.pools[0]?.shape ?? ""));
+  const stage = step ? (
+    <div key={step.key} className="bx-view bx-e-stagearea">
+      <h2 className="bx-h2">
+        {/* A stage its source calls "Rounds" or "Matches" is named for the way it is played. */}
+        {/^(rounds|matches)$/i.test(step.name) ? (step.pools[0]?.kind ?? step.name) : step.name}
+        <small>{how}</small>
+      </h2>
+      {step.pools.length > 1 ? (
+        <div className="bx-pools" data-shape={step.pools[0]?.shape}>
+          {step.pools.map((pool) => (
+            <section key={pool.key}>
+              {pool.name ? <h3 className="bx-pool-h">{groupName(pool.name, step.name)}</h3> : null}
+              <PoolDrawing pool={pool} last={at === steps.length - 1} board={board} wide={false} />
+            </section>
+          ))}
+        </div>
+      ) : step.pools[0] ? (
+        <PoolDrawing
+          pool={step.pools[0]}
+          last={at === steps.length - 1}
+          board={board}
+          wide={wide}
+        />
+      ) : null}
+      {note ? <p className="bx-e-note">{note}</p> : null}
+    </div>
+  ) : null;
 
   return (
     <>
@@ -654,7 +554,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                     <EventMark image={t.image} size={52} />
                   </span>
                 ) : null}
-                {t.name}
+                {name}
               </h1>
               <p className="bx-e-facts">
                 {facts.map((f, i) => (
@@ -666,27 +566,28 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
               </p>
             </div>
             <div className="bx-eh-acts">
-              <FollowEvent id={t.id} name={t.name} />
+              <FollowEvent id={t.id} name={name} />
             </div>
           </div>
           {lead ? <NowStrip view={board.view(lead)} others={live.length - 1} /> : null}
-          {partPicks}
-          {stagePicks}
+          {sectionPicks}
+          {event && steps.length > 1 ? (
+            <EventPath
+              event={event}
+              chosen={at}
+              onChoose={(i) => setChosen(steps[i]?.key)}
+              board={board}
+              team={team}
+            />
+          ) : null}
         </div>
       </TopCard>
 
+      {broad ? stage : null}
+
       <div key={t.id} className="bx-view bx-e-cols">
         <div>
-          {stage ? (
-            <>
-              <h2 className="bx-h2">
-                {stage.name}
-                <small>{stageLine(board, stage, t)}</small>
-              </h2>
-              <StageDrawing stage={stage} tournament={t} board={board} wide={wide} />
-              {stage.explainer ? <p className="bx-e-note">{stage.explainer}</p> : null}
-            </>
-          ) : null}
+          {broad ? null : stage}
           {lines.length ? (
             <>
               <h2 className="bx-h2">
@@ -712,14 +613,63 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                   {entrants.length} {team ? "teams" : "players"}
                 </small>
               </h2>
-              <Entrants ids={entrants} board={board} />
+              <Entrants ids={entrants} board={board} event={event} />
             </>
           ) : null}
         </div>
         <div>
-          <Yours t={t} board={board} matches={matches} />
+          <Yours ids={entrants} board={board} matches={matches} event={event} />
+          {places.some((p) => p.ids.length || p.prize) ? (
+            <>
+              <h2 className="bx-h2">{t.prize ? "Places and prize money" : "Places"}</h2>
+              <div className="bx-panel">
+                {places.map((p) => (
+                  <div
+                    key={p.place}
+                    className="bx-e-place"
+                    data-first={p.rank === 1 ? "" : undefined}
+                  >
+                    <b>{p.place}</b>
+                    <span>
+                      {p.ids.length ? (
+                        p.ids.map((id) => {
+                          const kind = atlas.competitor(id)?.kind ?? "team";
+                          return (
+                            <Go key={id} to={{ kind, id }}>
+                              <Disc side={sideOf(atlas, id)} size={20} />
+                              <b>{plainName(atlas, id)}</b>
+                            </Go>
+                          );
+                        })
+                      ) : (
+                        <small>Not decided yet</small>
+                      )}
+                      {p.leadsTo ? <small className="bx-e-leads">{p.leadsTo}</small> : null}
+                    </span>
+                    <em>{p.prize && t.prize ? money(p.prize, t.prize.currency) : ""}</em>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : null}
           <h2 className="bx-h2">About</h2>
           <div className="bx-panel">
+            {leadsTo ? (
+              <Go
+                to={{ kind: target ? "tournament" : "discipline", id: target?.id ?? "" }}
+                className="bx-e-lgo"
+              >
+                <Line
+                  icon={
+                    <span className="bx-e-ico">
+                      <Flag2 size={15} aria-hidden />
+                    </span>
+                  }
+                  title={leadsTo}
+                  sub="What this qualifier leads to"
+                />
+              </Go>
+            ) : null}
             {t.location ? (
               <Line
                 icon={
@@ -742,7 +692,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                   <CalendarDays size={15} aria-hidden />
                 </span>
               }
-              title={dateRange(t.start, t.end)}
+              title={dateRange(start, end)}
               sub={days > 1 ? `${days} days` : "One day"}
             />
             {entrants.length ? (
@@ -754,8 +704,8 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                 }
                 title={`${entrants.length} ${team ? "teams" : "players"}`}
                 sub={
-                  stage && stages.length > 1
-                    ? `${stage.name}: ${stageField(board, stage, t)}`
+                  step && steps.length > 1 && step.size
+                    ? `${step.name}: ${step.size}`
                     : "Taking part"
                 }
               />
@@ -797,38 +747,6 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
             ) : null}
           </div>
           {t.blurb ? <p className="bx-panel bx-e-blurb">{t.blurb}</p> : null}
-          {t.placements?.length ? (
-            <>
-              <h2 className="bx-h2">Places and prize money</h2>
-              <div className="bx-panel">
-                {t.placements.map((p) => (
-                  <div
-                    key={p.place}
-                    className="bx-e-place"
-                    data-first={p.rank === 1 ? "" : undefined}
-                  >
-                    <b>{p.place}</b>
-                    <span>
-                      {p.competitorIds.length ? (
-                        p.competitorIds.map((id) => {
-                          const kind = atlas.competitor(id)?.kind ?? "team";
-                          return (
-                            <Go key={id} to={{ kind, id }}>
-                              <Disc side={sideOf(atlas, id)} size={20} />
-                              <b>{plainName(atlas, id)}</b>
-                            </Go>
-                          );
-                        })
-                      ) : (
-                        <small>Not decided yet</small>
-                      )}
-                    </span>
-                    <em>{p.prize && t.prize ? money(p.prize, t.prize.currency) : ""}</em>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : null}
         </div>
       </div>
 

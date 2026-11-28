@@ -1,8 +1,24 @@
 import "./pages-match.css";
-import { type GameResult, type Provenance, form, playerTotals, winnerOf } from "@bearing/domain";
-import type { ReactNode } from "react";
+import {
+  type GameResult,
+  type Provenance,
+  form,
+  playerTotals,
+  readEvent,
+  stakesOf,
+  winnerOf,
+} from "@bearing/domain";
+import { type ReactNode, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ChevronRight, Flag, Play, Trophy } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronRight,
+  Flag,
+  Play,
+  Trophy,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { useHistory, useMeetings } from "../lib/meetings";
 import { type Board, useBoard } from "./board";
 import { ChessStage } from "./chess/stage";
@@ -302,9 +318,37 @@ function InEvent({ view, board }: { view: MatchView; board: Board }) {
   const won = over ? winnerOf(match) : undefined;
   const through = typeof won === "number" ? view.sides[won] : undefined;
   const stream = match.stream && match.stream.url !== "#" ? match.stream : undefined;
+  // What the match decides, read from the stage it is played in: who goes through, who is out.
+  const stakes = useMemo(() => {
+    const event = readEvent(atlas, match.tournamentId, now);
+    return event ? stakesOf(event, match.id) : {};
+  }, [atlas, match.tournamentId, match.id, now]);
+  const lost = typeof won === "number" && view.sides.length === 2 ? view.sides[1 - won] : undefined;
   return (
     <Block cap="In the event">
-      <p className="bx-mp-note">{placeOf(atlas, view, now, times)}</p>
+      <p className="bx-mp-note">{placeOf(atlas, view, now, times, stakes.where)}</p>
+      {stakes.win ? (
+        <div className="bx-mp-li">
+          <span className="bx-mp-ic" data-k="up">
+            <TrendingUp size={16} aria-hidden />
+          </span>
+          <span className="bx-mp-t">
+            <b>{stakes.win}</b>
+            <small>{through ? through.name : "The winner"}</small>
+          </span>
+        </div>
+      ) : null}
+      {stakes.lose ? (
+        <div className="bx-mp-li">
+          <span className="bx-mp-ic">
+            <TrendingDown size={16} aria-hidden />
+          </span>
+          <span className="bx-mp-t">
+            <b>{stakes.lose}</b>
+            <small>{lost ? lost.name : "The loser"}</small>
+          </span>
+        </div>
+      ) : null}
       <Go to={{ kind: "tournament", id: view.tournament.id }} className="bx-mp-li">
         <span className="bx-mp-ic">
           <Trophy size={16} aria-hidden />

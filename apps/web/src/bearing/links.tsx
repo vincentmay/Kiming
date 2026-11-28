@@ -16,13 +16,16 @@ export function Go({
   className,
   style,
   children,
+  "data-k": k,
 }: {
   to: Pick<Follow, "kind" | "id">;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
+  /** A state the styles answer to: out, won. */
+  "data-k"?: string;
 }) {
-  const rest = { className, style };
+  const rest = { className, style, "data-k": k };
   if (to.kind === "team")
     return (
       <Link to="/team/$teamId" params={{ teamId: to.id }} {...rest}>

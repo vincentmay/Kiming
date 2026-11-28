@@ -330,6 +330,17 @@ function toMatch(
 ): Match | null {
   const made = toGame(game, board, round, now);
   if (!made) return null;
+  // Where the organiser counts a win for more than one (three for a win, one for a draw),
+  // the game says what it gave each player, so that a table adds up to the organiser's own.
+  const worth = round.customScoring;
+  const w = made.state.winner;
+  if (worth && w !== undefined)
+    made.state.points =
+      w === "draw"
+        ? [worth.white.draw, worth.black.draw]
+        : w === 0
+          ? [worth.white.win, 0]
+          : [0, worth.black.win];
   return {
     id: `lichess-${game.id}`,
     tournamentId,

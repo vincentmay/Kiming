@@ -234,7 +234,7 @@ await step("back leads to where one came from, by name", async () => {
 });
 
 await open("/tournament/ps-serie-11014");
-const stages = page.locator('[aria-label="Stage"] button');
+const stages = page.locator(".bx-path button");
 await step("event: stages can be switched", async () => {
   const count = await stages.count();
   expect(count >= 2, "no stage switch");
@@ -246,6 +246,20 @@ await step("event: stages can be switched", async () => {
   }
   return `${count} stages`;
 });
+await step(
+  "event: a Swiss stage is a grid by record, and pointing at a team traces it",
+  async () => {
+    const swiss = page.locator(".bx-path button", { hasText: /Swiss/ }).first();
+    await swiss.click();
+    await page.waitForTimeout(400);
+    const columns = await page.locator(".bx-rg-col").count();
+    expect(columns >= 4, "no grid of rounds");
+    await page.locator("a.bx-rg-tie .bx-rg-side").first().hover();
+    await page.waitForTimeout(250);
+    expect((await page.locator(".bx-rg[data-tracing]").count()) > 0, "nothing was traced");
+    return `${columns} columns`;
+  },
+);
 await step("event: pointing at a team traces it through the bracket", async () => {
   await stages.last().click();
   await page.waitForTimeout(400);
