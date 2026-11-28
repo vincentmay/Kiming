@@ -128,10 +128,20 @@ export interface PandaSerie {
   rosters: Record<string, { rosters?: (PandaTeam & { players?: PandaPlayer[] })[] }>;
 }
 
+/** Who a team entered for an edition: its players by id, and their roles where known. */
+export interface Lineup {
+  team: string;
+  who: string[];
+  /** In the order of `who`; empty where PandaScore gives no role. */
+  roles: string[];
+}
+
 export interface Mapped {
   tournament: Tournament;
   competitors: (Team | Player)[];
   stints: Stint[];
+  /** Each team's players at this edition: the line-ups roster history is made from. */
+  lineups: Lineup[];
   matches: Match[];
 }
 
@@ -394,6 +404,7 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
   const teams = new Map<string, Team>();
   const players = new Map<string, Player>();
   const stints = new Map<string, Stint>();
+  const lineups = new Map<string, Map<string, string>>();
   const add = (t: PandaTeam) => {
     if (!teams.has(teamId(t.id))) teams.set(teamId(t.id), toTeam(t, discipline));
   };
@@ -405,6 +416,11 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
       for (const p of roster.players ?? []) {
         if (p.active === false) continue;
         players.set(playerId(p.id), toPlayer(p, discipline));
+        // Every stage's roster counts: a player entered for any of them played the edition.
+        const lineup = lineups.get(teamId(roster.id)) ?? new Map<string, string>();
+        const role = p.role ? (ROLES[p.role] ?? p.role) : "";
+        lineup.set(playerId(p.id), role || lineup.get(playerId(p.id)) || "");
+        lineups.set(teamId(roster.id), lineup);
         const key = `ps-${roster.id}-${p.id}`;
         // When a player joined is not something PandaScore says, so the stint has no start.
         stints.set(key, {
@@ -555,6 +571,11 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
     tournament,
     competitors: [...teams.values(), ...players.values()],
     stints: [...stints.values()],
+    lineups: [...lineups.entries()].map(([team, who]) => ({
+      team,
+      who: [...who.keys()],
+      roles: [...who.values()],
+    })),
     matches,
   };
 }

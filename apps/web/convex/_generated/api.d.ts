@@ -24,6 +24,7 @@ import type * as photoColours from "../photoColours.js";
 import type * as photoColoursRead from "../photoColoursRead.js";
 import type * as ratings from "../ratings.js";
 import type * as repair from "../repair.js";
+import type * as rosters from "../rosters.js";
 import type * as sample from "../sample.js";
 import type * as seasons from "../seasons.js";
 import type * as share from "../share.js";
@@ -63,6 +64,7 @@ declare const fullApi: ApiFromModules<{
   photoColoursRead: typeof photoColoursRead;
   ratings: typeof ratings;
   repair: typeof repair;
+  rosters: typeof rosters;
   sample: typeof sample;
   seasons: typeof seasons;
   share: typeof share;

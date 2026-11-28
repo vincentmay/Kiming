@@ -6,6 +6,7 @@ import {
   type Player,
   type Stint,
   type Team,
+  type Tenure,
   type Tournament,
   countryName,
   tournamentStatus,
@@ -15,6 +16,7 @@ import { ChevronRight, Play, Rows3, Star, Trophy } from "lucide-react";
 import { type CSSProperties, type ReactNode, useMemo } from "react";
 import { useHistory } from "../lib/meetings";
 import { useRatings } from "../lib/ratings";
+import { useTeamHistory } from "../lib/rosters";
 import { achievements, didWin, scoreLine } from "../lib/view";
 import { useAtlas, useFollow } from "../lib/world";
 import { type Board, useBoard } from "./board";
@@ -22,6 +24,7 @@ import { AddToCalendar, calendarPath } from "./calendar";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { type Dot, type SideView, bestOf, memberOf, sideOf, standIn } from "./model";
+import { TeamMoves, WhoPlayedWhen } from "./roster";
 import { MatchRow } from "./rows";
 import { SeasonStrip } from "./season";
 import { CardSky, light } from "./sky";
@@ -355,70 +358,6 @@ export function PersonRow({
   );
 }
 
-/** Who was in the team and when: a line per player from the day they joined. */
-function History({
-  atlas,
-  team,
-  side,
-  now,
-}: {
-  atlas: Atlas;
-  team: Team;
-  side: SideView;
-  now: number;
-}) {
-  // Only stints with a known start can be put on a line of time.
-  const stints = atlas.stints(team.id).filter((s): s is typeof s & { from: string } => !!s.from);
-  if (!stints.length) return null;
-  const start = Math.min(...stints.map((s) => Date.parse(s.from)));
-  const span = Math.max(1, now - start);
-  const at = (iso: string) => ((Date.parse(iso) - start) / span) * 100;
-  const first = new Date(start).getUTCFullYear();
-  const last = new Date(now).getUTCFullYear();
-  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i).filter(
-    (y, _, list) => list.length <= 5 || (y - first) % Math.ceil(list.length / 5) === 0,
-  );
-  return (
-    <>
-      <h2 className="bx-h2">Who played when</h2>
-      <div className="bx-panel bx-pp-hist" style={{ "--pp-c": side.color } as CSSProperties}>
-        <div className="bx-pp-st" aria-hidden>
-          <span />
-          <span className="bx-pp-tr">
-            {years.map((y) => (
-              <i key={y} className="bx-pp-yl" style={{ left: `${Math.max(0, at(`${y}-01-01`))}%` }}>
-                {y}
-              </i>
-            ))}
-          </span>
-        </div>
-        {[...stints].reverse().map((s) => {
-          const player = atlas.player(s.playerId);
-          const from = at(s.from);
-          const to = s.to ? at(s.to) : 100;
-          return (
-            <Go key={s.id} to={{ kind: "player", id: s.playerId }} className="bx-pp-st">
-              <b>{player?.handle ?? s.playerId}</b>
-              <span
-                className="bx-pp-tr"
-                title={`${s.role}, ${s.from.slice(0, 4)} to ${s.to ? s.to.slice(0, 4) : "now"}`}
-              >
-                <i
-                  className="bx-pp-tl"
-                  data-on={s.to ? undefined : ""}
-                  style={{ left: `${from}%`, width: `${Math.max(0, to - from)}%` }}
-                />
-                <i className="bx-pp-td" style={{ left: `${from}%` }} />
-                {s.to ? <i className="bx-pp-td" data-end="" style={{ left: `${to}%` }} /> : null}
-              </span>
-            </Go>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
 /** How the team has done on each map, game by game. */
 function Maps({ all, team, side }: { all: Match[]; team: Team; side: SideView }) {
   const maps = new Map<string, Dot[]>();
@@ -567,6 +506,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const { atlas, now } = board;
   const team = atlas.team(teamId);
   const past = useHistory(team?.id);
+  const roster = useTeamHistory(atlas, team?.id);
   const rating = useRatings(useMemo(() => [teamId], [teamId])).get(teamId);
   useVisit("team", teamId, !!team);
   if (!team) {
@@ -591,9 +531,27 @@ export function TeamPage({ teamId }: { teamId: string }) {
     (c): c is Team =>
       c.kind === "team" && !!team.orgId && c.orgId === team.orgId && c.id !== team.id,
   );
-  const roster = atlas.roster(team.id);
   const rank = rankOf(atlas, team.discipline, team.id);
-  const lineup = lineupOf(roster, all);
+  const lineup = lineupOf(atlas.roster(team.id), all);
+  // The roster history, or until it has arrived (or where there is none), the stints at hand.
+  const tenures: Tenure[] = roster.tenures.length
+    ? roster.tenures
+    : atlas.stints(team.id).flatMap((s) =>
+        s.from
+          ? [
+              {
+                id: s.id,
+                team: s.teamId,
+                player: s.playerId,
+                game: team.discipline,
+                role: s.role,
+                from: s.from,
+                to: s.to,
+                sources: [],
+              },
+            ]
+          : [],
+      );
   const year = yearOf(board, team.id, team.discipline, all);
   // Maps or games won and lost, across every finished match.
   const games = done.reduce(
@@ -748,7 +706,8 @@ export function TeamPage({ teamId }: { teamId: string }) {
               </div>
             ) : null,
           )}
-          <History atlas={atlas} team={team} side={side} now={now} />
+          <TeamMoves moves={roster.moves} atlas={roster.atlas} team={team.id} now={now} />
+          <WhoPlayedWhen tenures={tenures} atlas={roster.atlas} color={side.color} now={now} />
         </div>
       </div>
     </>

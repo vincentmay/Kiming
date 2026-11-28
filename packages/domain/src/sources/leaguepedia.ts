@@ -467,3 +467,92 @@ export function rostersUrl(pages: string[]): string {
 export function plainTeam(name: string): string {
   return name.replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
+
+/** One row of the table of roster changes, with the names asked for in `changesUrl`. */
+export interface LpChange {
+  date: string;
+  player: string;
+  team: string;
+  /** "Join" or "Leave". */
+  direction: string;
+  role: string;
+}
+
+/** Every join and leave the wiki has dated on or after a day, newest first. */
+export function changesUrl(since: string): string {
+  return url(
+    "RosterChanges",
+    { date: "Date_Sort", player: "Player", team: "Team", direction: "Direction", role: "Role" },
+    `Date_Sort >= ${quoted(since)}`,
+    "Date_Sort DESC",
+  );
+}
+
+/** One row of the table of stretches, with the names asked for in `spansUrl`. */
+export interface LpSpan {
+  player: string;
+  team: string;
+  joined: string;
+  left: string;
+  next: string;
+  current: string;
+}
+
+/**
+ * Every stretch the wiki has of anyone in these teams, ever: when each joined and left, and
+ * where they went. Ordered so that a team's rows come together; `offset` reads on past 500.
+ */
+export function spansUrl(teams: string[], offset = 0): string {
+  const address = url(
+    "Tenures",
+    {
+      player: "Player",
+      team: "Team",
+      joined: "DateJoin",
+      left: "DateLeave",
+      next: "NextTeam",
+      current: "IsCurrent",
+    },
+    `Team IN (${teams.map(quoted).join(",")})`,
+    "Team,DateJoin",
+  );
+  return offset ? `${address}&offset=${offset}` : address;
+}
+
+/** The name a player goes by, without the wiki's note on which player of that name it is. */
+export function plainPlayer(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+}
+
+/** A name written plainly, to compare: "Faker" and "faker" are one. */
+export function nameKey(name: string): string {
+  return plain(plainPlayer(name));
+}
+
+const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text);
+
+/**
+ * A team's stretches as Kiming keeps them: the player by `@` and their name, the days the wiki
+ * gives, whether they are in the team now, and where they went. A stretch with no day at all
+ * says nothing and is left out. `roles` are the roles the wiki's changes gave, by `nameKey`.
+ */
+export function readSpans(
+  rows: LpSpan[],
+  team: { name: string; short: string },
+  roles: Map<string, string> = new Map(),
+): { who: string; from?: string; to?: string; open?: boolean; role?: string; next?: string }[] {
+  return rows
+    .filter((r) => r.player && isTeam(r.team, team) && (isDay(r.joined) || isDay(r.left)))
+    .map((r) => {
+      const name = plainPlayer(r.player);
+      const role = roles.get(nameKey(name));
+      return {
+        who: `@${name}`,
+        ...(isDay(r.joined) && { from: r.joined }),
+        ...(isDay(r.left) && { to: r.left }),
+        ...(r.current === "1" && !isDay(r.left) && { open: true }),
+        ...(role && { role }),
+        ...(r.next && { next: plainTeam(r.next) }),
+      };
+    });
+}

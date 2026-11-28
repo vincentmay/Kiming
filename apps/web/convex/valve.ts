@@ -1,11 +1,15 @@
 import { isTeam } from "@bearing/domain/leaguepedia";
 import {
+  PAST_STANDINGS,
+  type ValveLineupMatch,
   type ValveStanding,
   detailsUrl,
   likelyStandings,
+  playedDays,
   playingSince,
   readLineupMatches,
   readStandings,
+  standingsOf,
   standingsUrl,
 } from "@bearing/domain/valve";
 import { v } from "convex/values";
@@ -20,8 +24,12 @@ import { ranking } from "./validators";
 
 /**
  * Counter-Strike's world ranking, from the repository Valve publishes it to about once a month.
- * It asks for no key. Looked at once a day: two small requests when nothing is new, four when a
- * new ranking is out.
+ * It asks for no key. Looked at once a day: two small requests when nothing is new, and the
+ * lineup files of the ranked teams (about sixty) when a new ranking is out.
+ *
+ * Those files list every match that counted, its day and the five who played it: the roster
+ * history takes them as days played (`rosters.putValve`). Five older rankings are read once
+ * each, one a day, so that the history reaches back to early 2024 (`PAST_STANDINGS`).
  */
 
 const AGENT = { "User-Agent": "Bearing (esports schedule viewer)" };
@@ -69,34 +77,86 @@ export const put = internalMutation({
   },
 });
 
+type Known = { id: string; name: string; short: string };
+
 /**
- * Since when each player has played in their team's lineup. Valve's file for each ranked lineup
- * lists every match that counted for it, the day and the five who played; a player's run of
- * matches in it begins on the day they started. Read once for each new ranking, for the teams
- * the store has.
+ * The lineup files of a ranking's teams that the store has, half a second apart: every match
+ * that counted for each, with its day and the five who played.
  */
-async function lineups(
-  ctx: ActionCtx,
-  latest: { date: string; rows: ValveStanding[] },
-  teams: { id: string; name: string; short: string }[],
-) {
-  const done = await ctx.runQuery(internal.ingest.digests, { scope: "valve" });
-  if (done["valve:lineups"] === latest.date) return;
-  const year = Number(latest.date.slice(0, 4));
-  const found: { teamId: string; since: Record<string, string> }[] = [];
-  for (const row of latest.rows.slice(0, DEPTH)) {
+async function readLineups(
+  date: string,
+  rows: ValveStanding[],
+  teams: Known[],
+): Promise<{ teamId: string; matches: ValveLineupMatch[] }[]> {
+  const year = Number(date.slice(0, 4));
+  const out: { teamId: string; matches: ValveLineupMatch[] }[] = [];
+  for (const row of rows.slice(0, DEPTH)) {
     const team = teams.find((t) => isTeam(row.team, t));
     if (!team || !row.details) continue;
     await new Promise((done) => setTimeout(done, 500));
     const text = await fetch(detailsUrl(year, row.details), { headers: AGENT })
       .then((r) => (r.ok ? r.text() : ""))
       .catch(() => "");
-    const since = playingSince(readLineupMatches(text));
-    if (Object.keys(since).length) found.push({ teamId: team.id, since });
+    const matches = readLineupMatches(text);
+    if (matches.length) out.push({ teamId: team.id, matches });
   }
+  return out;
+}
+
+/** The matches read, as days each team played, for its roster history. */
+async function putDays(ctx: ActionCtx, read: { teamId: string; matches: ValveLineupMatch[] }[]) {
+  const teams = read.map((r) => ({ team: r.teamId, days: playedDays(r.matches) }));
+  for (let i = 0; i < teams.length; i += 10)
+    await ctx.runMutation(internal.rosters.putValve, { teams: teams.slice(i, i + 10) });
+}
+
+/**
+ * Since when each player has played in their team's lineup: a player's run of matches in the
+ * latest file begins on the day they started. Read once for each new ranking, for the teams the
+ * store has; the same files give the roster history its match days.
+ */
+async function lineups(
+  ctx: ActionCtx,
+  latest: { date: string; rows: ValveStanding[] },
+  teams: Known[],
+) {
+  const done = await ctx.runQuery(internal.ingest.digests, { scope: "valve" });
+  // Once `valve:lineups`; named anew when the match days began to be kept, so that the month
+  // in hand is read once more for them.
+  if (done["valve:files"] === latest.date) return;
+  const read = await readLineups(latest.date, latest.rows, teams);
+  const found = read.flatMap(({ teamId, matches }) => {
+    const since = playingSince(matches);
+    return Object.keys(since).length ? [{ teamId, since }] : [];
+  });
   if (found.length) await ctx.runMutation(internal.valve.setSince, { teams: found });
+  await putDays(ctx, read);
   await ctx.runMutation(internal.ingest.put, {
-    digest: { key: "valve:lineups", hash: latest.date },
+    digest: { key: "valve:files", hash: latest.date },
+  });
+}
+
+/**
+ * One older ranking a day, until all of `PAST_STANDINGS` are read: its lineup files, for the
+ * matches they list. About sixty files, half a second apart; nothing once all are read.
+ */
+async function pastLineups(ctx: ActionCtx) {
+  const done = await ctx.runQuery(internal.ingest.digests, { scope: "valve" });
+  const date = PAST_STANDINGS.find((d) => !done[`valve:past:${d}`]);
+  if (!date) return;
+  const { year, file } = standingsOf(date);
+  const response = await fetch(standingsUrl(year, file), { headers: AGENT }).catch(() => null);
+  // Not reached: another day.
+  if (!response || (!response.ok && response.status !== 404)) return;
+  const rows = response.ok ? readStandings(await response.text()) : [];
+  if (rows.length) {
+    const { teams } = await ctx.runQuery(internal.valve.state, {
+      names: rows.slice(0, DEPTH).map((row) => row.team),
+    });
+    await putDays(ctx, await readLineups(date, rows, teams));
+  }
+  await ctx.runMutation(internal.ingest.put, {
+    digest: { key: `valve:past:${date}`, hash: rows.length ? "read" : "missing" },
   });
 }
 
@@ -156,6 +216,7 @@ export const sync = internalAction({
       names: latest.rows.slice(0, DEPTH).map((row) => row.team),
     });
     await lineups(ctx, latest, teams);
+    await pastLineups(ctx);
     const now = latest.rows;
     const was = new Map((found[1]?.rows ?? []).map((row) => [row.team, row.rank]));
     await ctx.runMutation(internal.valve.put, {

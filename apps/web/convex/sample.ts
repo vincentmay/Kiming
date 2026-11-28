@@ -1,5 +1,12 @@
 import type { World } from "@bearing/domain";
-import { SAMPLE_NOW, advance, buildSampleWorld, rng, sampleRatings } from "@bearing/domain/sample";
+import {
+  SAMPLE_NOW,
+  advance,
+  buildSampleWorld,
+  rng,
+  sampleRatings,
+  sampleTenures,
+} from "@bearing/domain/sample";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -12,6 +19,7 @@ import {
   organization,
   ranking,
   stint,
+  tenure,
   tournament,
 } from "./validators";
 
@@ -55,6 +63,8 @@ const TABLES = [
   "histories",
   "results",
   "ratings",
+  "lineups",
+  "tenures",
 ] as const;
 
 const kind = v.union(v.literal("sample"), v.literal("live"));
@@ -128,6 +138,10 @@ export const reload = internalAction({
         await send({ generation, matches: world.matches.slice(i, i + BATCH / 2) });
       // Kiming's own ratings of the sample's teams, so that the screens can show them.
       await send({ generation, ratings: plain(sampleRatings()) });
+      // And the sample's roster history, as the daily job would have worked it out.
+      const tenures = plain(sampleTenures(world));
+      for (let i = 0; i < tenures.length; i += BATCH)
+        await send({ generation, tenures: tenures.slice(i, i + BATCH) });
     }
     await ctx.runMutation(internal.sample.ready, { generation });
   },
@@ -153,6 +167,7 @@ export const fill = internalMutation({
     tournaments: v.optional(v.array(tournament)),
     matches: v.optional(v.array(match)),
     ratings: v.optional(v.array(rated)),
+    tenures: v.optional(v.array(tenure)),
   },
   handler: async (ctx, args) => {
     // A newer reload has begun: this one's rows are no longer wanted.
@@ -174,6 +189,7 @@ export const fill = internalMutation({
         doc,
       });
     for (const doc of args.ratings ?? []) await ctx.db.insert("ratings", doc);
+    for (const doc of args.tenures ?? []) await ctx.db.insert("tenures", doc);
   },
 });
 

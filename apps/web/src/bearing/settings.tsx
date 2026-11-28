@@ -195,7 +195,7 @@ function YourAlerts({ alerts }: { alerts: Alerts }) {
         {KINDS.map(({ key, label, line }) => (
           <Row key={key} name={label} line={line}>
             <Switch
-              on={d[key]}
+              on={!!d[key]}
               label={label}
               onClick={() => alerts.setDefaults({ ...d, [key]: !d[key] })}
             />

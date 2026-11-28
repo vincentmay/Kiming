@@ -7,3 +7,4 @@ export * from "./veil.ts";
 export * from "./signature.ts";
 export { flagColour } from "./sources/flags.ts";
 export * from "./crest.ts";
+export * from "./rosters.ts";

@@ -14,12 +14,14 @@ import type { CSSProperties } from "react";
 import { useFidePlayer } from "../lib/fide";
 import { withheldOf } from "../lib/later";
 import { useChampionPool } from "../lib/pool";
+import { useCareer } from "../lib/rosters";
 import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, memberOf, plainName, sideOf, standIn } from "./model";
 import { LaterFor } from "./later";
+import { CareerList } from "./roster";
 import { MatchRow } from "./rows";
 import { ClubChip } from "./season";
 import { CardSky, light } from "./sky";
@@ -30,40 +32,6 @@ function age(born: string | undefined, now: number): string | undefined {
   if (!born) return undefined;
   const years = Math.floor((now - Date.parse(born)) / (365.25 * 24 * 60 * 60 * 1000));
   return `${years} years old`;
-}
-
-/** Every team the player has been in, newest first, with the years and what they did there. */
-function Career({ board, player }: { board: Board; player: Player }) {
-  const { atlas } = board;
-  const stints = atlas.world.stints
-    .filter((s) => s.playerId === player.id)
-    .sort((a, b) => (b.from ?? "").localeCompare(a.from ?? ""));
-  // One team is already said on the card above.
-  if (stints.length < 2) return null;
-  return (
-    <>
-      <h2 className="bx-h2">Career</h2>
-      <div className="bx-panel">
-        {stints.map((s) => (
-          <Go key={s.id} to={{ kind: "team", id: s.teamId }} className="bx-pp-li">
-            <Disc side={sideOf(atlas, s.teamId)} size={34} />
-            <span>
-              <b>{plainName(atlas, s.teamId)}</b>
-              <span>{s.role}</span>
-            </span>
-            <span className="bx-pp-role" data-on={s.to ? undefined : ""}>
-              {/* Since when is said only where it is known. */}
-              {s.from
-                ? `${s.from.slice(0, 4)} to ${s.to ? s.to.slice(0, 4) : "now"}`
-                : s.to
-                  ? ""
-                  : "Now"}
-            </span>
-          </Go>
-        ))}
-      </div>
-    </>
-  );
 }
 
 /**
@@ -317,6 +285,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   const { atlas, now } = board;
   const wide = useWide();
   const player = atlas.player(playerId);
+  const career = useCareer(atlas, player?.id);
   useVisit("player", playerId, !!player);
   // One from before the weeks the screens read at once arrives a moment after the page.
   if (!player && board.loading) return <Waiting inner at="player" />;
@@ -592,7 +561,10 @@ export function PlayerPage({ playerId }: { playerId: string }) {
             </>
           ) : null}
           {!team && wide ? coming : null}
-          <Career board={board} player={player} />
+          {/* One team is already said on the card above. */}
+          {career.tenures.length > 1 || (career.tenures.length === 1 && !team) ? (
+            <CareerList tenures={career.tenures} atlas={career.atlas} now={now} />
+          ) : null}
         </div>
       </div>
       {player.imageCredit ? (

@@ -153,3 +153,47 @@ export function invitationUrl(
   const year = day.slice(0, 4);
   return `https://raw.githubusercontent.com/${REPO}/main/invitation/${year}/standings_${region}_${day.replaceAll("-", "_")}.md`;
 }
+
+/**
+ * Older worldwide standings to read once, for the matches their lineup files list. Each file
+ * lists the matches of about six months before its day, so these few reach back to early 2024
+ * without a gap; the monthly ranking (`likelyStandings`) carries on from the last of them. The
+ * days are those the repository has files for, which no longer change.
+ */
+export const PAST_STANDINGS = [
+  "2024-08-06",
+  "2025-01-06",
+  "2025-06-02",
+  "2025-11-03",
+  "2026-04-06",
+];
+
+/** The file of the worldwide standings of a day, and the year whose folder holds it. */
+export function standingsOf(date: string): { year: number; file: string; date: string } {
+  return {
+    year: Number(date.slice(0, 4)),
+    file: `standings_global_${date.replaceAll("-", "_")}.md`,
+    date,
+  };
+}
+
+/**
+ * A lineup file's matches as days the team played, each with who played: the players by `@`
+ * and the name the file writes, since Valve names players and not ids.
+ */
+export function playedDays(
+  matches: ValveLineupMatch[],
+): { from: string; to: string; who: string[] }[] {
+  const seen = new Set<string>();
+  const out: { from: string; to: string; who: string[] }[] = [];
+  for (const m of matches) {
+    const who = m.roster.map((name) => `@${name}`).sort();
+    const key = `${m.date}|${who.join(",")}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ from: m.date, to: m.date, who });
+  }
+  return out.sort(
+    (a, b) => a.from.localeCompare(b.from) || a.who.join().localeCompare(b.who.join()),
+  );
+}

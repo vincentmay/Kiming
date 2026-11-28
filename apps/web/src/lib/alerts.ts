@@ -14,6 +14,8 @@ export interface Switches {
   soon: boolean;
   live: boolean;
   result: boolean;
+  /** A player joining or leaving a team followed, or a player followed moving. Off unless asked for. */
+  moves?: boolean;
 }
 
 export interface Alerts {
@@ -54,7 +56,9 @@ function useSignedInAlerts(): Alerts | null {
     defaults: setup.defaults,
     of: (f) => {
       const own = setup.follows.find((x) => x.kind === f.kind && x.id === f.id);
-      return own ? { soon: own.soon, live: own.live, result: own.result } : setup.defaults;
+      return own
+        ? { soon: own.soon, live: own.live, result: own.result, moves: own.moves ?? false }
+        : setup.defaults;
     },
     setDefaults: (switches) => void setDefaults({ switches }),
     setFollow: (follow, switches) => void setFollow({ follow, switches }),

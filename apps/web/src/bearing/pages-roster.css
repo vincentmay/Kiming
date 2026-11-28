@@ -1,0 +1,139 @@
+/*
+ * Roster history: moves as rows (a face with an in or out mark, the way the player moved, the
+ * day and how it is known), a player's career, and the latest moves of the games followed.
+ */
+
+/* The face, with the mark of a join or a leave on its lower edge. */
+.bx-mv-face {
+  position: relative;
+  flex: none;
+  display: grid;
+}
+.bx-mv-k {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  background: var(--surface);
+  color: var(--ink2);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    inset 0 0 0 1px var(--edge);
+}
+.bx-mv-k[data-k="join"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* The way the player moved: the other team, an arrow, this team. */
+.bx-pp-li > span:nth-child(2) > .bx-mv-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 2px;
+  height: 20px;
+}
+.bx-mv-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.bx-mv-t > b {
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mv-w {
+  flex: none;
+  color: var(--ink3);
+  font-weight: 650;
+}
+.bx-mv-a {
+  flex: none;
+  color: var(--ink3);
+}
+.bx-mv-loan {
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  display: inline-grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--ink2);
+  background: var(--sunk);
+}
+
+/* The day, and how it is known: a join in the accent, a leave in ink. */
+.bx-mv-d[data-k="join"] small {
+  color: var(--accent);
+}
+
+/* The button that shows the whole list, turning as it opens. */
+.bx-mv-more {
+  transition: transform 0.25s var(--out);
+}
+.bx-mv-more[data-open] {
+  transform: rotate(180deg);
+}
+
+/* A player's career: the years on the right, the current team's in the accent. */
+.bx-cr-role {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bx-pp-li > span:nth-child(2) > .bx-cr-role:empty {
+  display: none;
+}
+/* Where the stretch falls in the whole career, in the colours the player wore there. */
+.bx-pp-li > span:nth-child(2) > .bx-cr-bar {
+  position: relative;
+  height: 4px;
+  margin-top: 7px;
+  border-radius: 2px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.bx-cr-bar > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+}
+
+/* Who played when: a first or last day played is a smaller dot than a dated join or leave. */
+.bx-pp-td[data-p] {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+}
+.bx-pp-td[data-p][data-end] {
+  box-shadow: inset 0 0 0 1.5px var(--ink3);
+}
+
+/* The latest moves of each game followed, side by side where there is room. */
+.bx-mv-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 14px;
+}
+.bx-mv-h {
+  margin: 2px 0 4px;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  color: var(--ink2);
+}

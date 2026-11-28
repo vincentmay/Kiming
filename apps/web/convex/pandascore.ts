@@ -142,7 +142,9 @@ type Listed = PandaMatch & {
  * Hand an edition over to the store. Most of an event is the same from one hour to the next:
  * each piece is handed over only if it differs from the piece handed over last time, which is
  * told from its fingerprint alone. An edition long over (`past`) is handed over once, in larger
- * pieces and without fingerprints; its players' stints say when they were in the team.
+ * pieces and without fingerprints. Who played it for each team goes to `lineups`, which the
+ * roster history is made from (`rosters.ts`); the stints, which every screen reads, are left to
+ * the editions followed now.
  *
  * Returns roughly how much was handed over, in characters.
  */
@@ -155,12 +157,23 @@ async function store(
   const mapped = plain(mapSerie(source, discipline, Date.now()));
   const minor = isMinor(mapped.tournament.tier);
   const { start, end } = mapped.tournament;
-  const stints = past ? mapped.stints.map((s) => ({ ...s, from: start, to: end })) : mapped.stints;
   const scope = mapped.tournament.id;
+  const lineups = mapped.lineups.map((l) => ({
+    key: `e|${scope}|${l.team}`,
+    team: l.team,
+    game: discipline,
+    src: "events" as const,
+    played: [{ from: start, to: end, who: l.who, roles: l.roles }],
+    ...(minor && { minor }),
+  }));
   const known: Record<string, string> = past
     ? {}
     : await ctx.runQuery(internal.ingest.digests, { scope });
-  const pieces = <T>(kind: "competitors" | "stints" | "matches", all: T[], size: number) =>
+  const pieces = <T>(
+    kind: "competitors" | "stints" | "matches" | "lineups",
+    all: T[],
+    size: number,
+  ) =>
     Array.from({ length: Math.ceil(all.length / size) }, (_, i) => {
       const piece = all.slice(i * size, (i + 1) * size);
       return { piece, digest: { key: `${scope}:${kind}:${i}`, hash: fingerprint(piece) } };
@@ -169,8 +182,11 @@ async function store(
   const note = (digest: { key: string; hash: string }) => (past ? {} : { digest });
   for (const { piece, digest } of pieces("competitors", mapped.competitors, size))
     await ctx.runMutation(internal.ingest.put, { competitors: piece, past, ...note(digest) });
-  for (const { piece, digest } of pieces("stints", stints, size))
-    await ctx.runMutation(internal.ingest.put, { stints: piece, past, ...note(digest) });
+  if (!past)
+    for (const { piece, digest } of pieces("stints", mapped.stints, size))
+      await ctx.runMutation(internal.ingest.put, { stints: piece, ...note(digest) });
+  for (const { piece, digest } of pieces("lineups", lineups, size))
+    await ctx.runMutation(internal.ingest.put, { lineups: piece, ...note(digest) });
   for (const { piece, digest } of pieces("matches", mapped.matches, size / 2))
     await ctx.runMutation(internal.ingest.put, { matches: piece, minor, ...note(digest) });
   // A League event of the top tiers that is followed now is named apart, with its last day: the

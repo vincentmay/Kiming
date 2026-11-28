@@ -62,7 +62,12 @@ const PER_MINUTE = 3;
 const KEEP_SENT = 3 * DAY;
 const KEEP_MARKS = 2 * DAY;
 /** How long a push service keeps an alert for a device that is off: no use once it is stale. */
-const TTL: Record<Kind, number> = { soon: 15 * 60, live: 60 * 60, result: 6 * 60 * 60 };
+const TTL: Record<Kind, number> = {
+  soon: 15 * 60,
+  live: 60 * 60,
+  result: 6 * 60 * 60,
+  moves: 12 * 60 * 60,
+};
 
 /** The keys from the deployment's environment, or null when alerts are not set up. */
 function vapidKeys(): VapidKeys | null {
@@ -668,6 +673,63 @@ async function compose(
     });
   }
   return messages;
+}
+
+/**
+ * Roster moves, from the daily roster job (`rosters.derive`), never from the job of the minute:
+ * "Faker joined T1" to whoever follows the team, its organisation or the player, and has
+ * switched roster alerts on (they are off unless switched on). One alert per account per move.
+ */
+export async function alertMoves(
+  ctx: MutationCtx,
+  moves: { id: string; kind: "join" | "leave"; team: string; player: string }[],
+): Promise<void> {
+  if (!vapidKeys()) return;
+  if (!(await ctx.db.query("devices").first())) return;
+  const reader = new Reader(ctx);
+  const messages: Message[] = [];
+  const now = Date.now();
+  for (const move of moves.slice(0, 100)) {
+    const team = await reader.competitor(move.team);
+    const player = await reader.competitor(move.player);
+    if (team?.kind !== "team" || player?.kind !== "player") continue;
+    const reached = [
+      ...(await reader.followers("team", team.id)),
+      ...(await reader.followers("player", player.id)),
+      ...(team.orgId ? await reader.followers("organization", team.orgId) : []),
+    ];
+    const users = new Set<string>();
+    for (const f of reached) {
+      const switches = f.alerts ?? (await reader.defaults(f.user));
+      if (switches.moves) users.add(f.user);
+    }
+    const game = (await reader.disciplines()).get(team.discipline) ?? "";
+    for (const user of users) {
+      const devices = await reader.devices(user);
+      if (!devices.length) continue;
+      const key = `move:${move.id}`;
+      const sent = await ctx.db
+        .query("alerts")
+        .withIndex("by_user_and_key", (q) => q.eq("user", user).eq("key", key))
+        .first();
+      if (sent) continue;
+      await ctx.db.insert("alerts", { user, key, at: now });
+      messages.push({
+        devices: devices.map((d) => ({
+          id: d._id,
+          endpoint: d.endpoint,
+          p256dh: d.p256dh,
+          auth: d.auth,
+        })),
+        title: [game, team.name].filter(Boolean).join(" · "),
+        body: `${player.handle} ${move.kind === "join" ? "joined" : "left"} ${team.name}`,
+        path: `/team/${encodeURIComponent(team.id)}`,
+        tag: `k${fingerprint(key).replace(/\./g, "")}`,
+        ttl: TTL.moves,
+      });
+    }
+  }
+  if (messages.length) await ctx.scheduler.runAfter(0, internal.alerts.deliver, { messages });
 }
 
 /** Devices whose push service no longer knows them: the browser was reset, or the app removed. */

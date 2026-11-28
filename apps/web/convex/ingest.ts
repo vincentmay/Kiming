@@ -5,7 +5,7 @@ import { type MutationCtx, internalMutation, internalQuery } from "./_generated/
 import { pictureKey, readablePicture } from "@bearing/domain";
 import { check } from "./alerts";
 import { seasonPart } from "./seasons";
-import { competitor, match, stint, tournament } from "./validators";
+import { competitor, lineup, match, stint, tournament } from "./validators";
 
 /**
  * Where every real source writes. A source maps its answers into the canonical model and hands
@@ -18,6 +18,21 @@ import { competitor, match, stint, tournament } from "./validators";
 export const CHECKED_EVERY = 6 * 60 * 60_000;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A value with the keys of every object in it sorted, and those left undefined dropped. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, x]) => [k, canonical(x)]),
+  );
+}
+
+/** Whether two values say the same, whatever order their keys were written in. */
+export const sameShape = (a: unknown, b: unknown) => same(canonical(a), canonical(b));
 
 type Doc = Infer<typeof match>;
 
@@ -137,6 +152,8 @@ export const put = internalMutation({
     competitors: v.optional(v.array(competitor)),
     stints: v.optional(v.array(stint)),
     matches: v.optional(v.array(match)),
+    /** Who each team played an event with (`lineups`), for its roster history. */
+    lineups: v.optional(v.array(lineup)),
     /** The fingerprint of this piece, kept so that the same piece need not be sent again. */
     digest: v.optional(v.object({ key: v.string(), hash: v.string() })),
     /** The matches belong to an event of tier C or D (`isMinor`). */
@@ -200,6 +217,7 @@ export const put = internalMutation({
       else if (!same(row.doc, doc) || row.minor !== minor)
         await ctx.db.patch("matches", row._id, { live, at, minor, doc });
     }
+    await putLineups(ctx, args.lineups ?? []);
     const doc = args.tournament;
     if (doc) {
       const row = await ctx.db
@@ -236,6 +254,26 @@ export const put = internalMutation({
     }
   },
 });
+
+/**
+ * Line-ups, written only where they say something new, with the moment they changed: the daily
+ * roster job (`rosters.ts`) works out again only the teams whose line-ups changed since its last
+ * run. Nothing the screens read is touched.
+ */
+export async function putLineups(ctx: MutationCtx, rows: Infer<typeof lineup>[]) {
+  const now = Date.now();
+  for (const fresh of rows) {
+    const row = await ctx.db
+      .query("lineups")
+      .withIndex("by_key", (q) => q.eq("key", fresh.key))
+      .first();
+    if (!row) await ctx.db.insert("lineups", { ...fresh, at: now });
+    else {
+      const { _id, _creationTime, at: _at, ...held } = row;
+      if (!sameShape(held, fresh)) await ctx.db.replace("lineups", _id, { ...fresh, at: now });
+    }
+  }
+}
 
 /**
  * A fresh look at matches that are under way or have just ended. What the store already knows

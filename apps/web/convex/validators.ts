@@ -4,6 +4,7 @@ import type {
   Follow,
   Mark,
   Match,
+  Tenure,
   Organization,
   Ranking,
   Stint,
@@ -87,6 +88,70 @@ export const stint = v.object({
   to: maybeText,
   note: maybeText,
 });
+
+/** Who says a player was in a team (`RosterSource` in the domain). */
+export const rosterSource = v.union(
+  v.literal("events"),
+  v.literal("valve"),
+  v.literal("leaguepedia"),
+  v.literal("roster"),
+);
+
+/** One stretch of one player in one team (`Tenure` in the domain). */
+export const tenure = v.object({
+  id: text,
+  team: text,
+  player: text,
+  game: disciplineId,
+  role: maybeText,
+  from: maybeText,
+  to: maybeText,
+  fromBy: v.optional(rosterSource),
+  toBy: v.optional(rosterSource),
+  last: maybeText,
+  lastBy: v.optional(rosterSource),
+  sources: v.array(rosterSource),
+  note: maybeText,
+  next: maybeText,
+  minor: v.optional(v.boolean()),
+});
+
+/**
+ * What one source says of one team's players: the line-up it played an event or matches with
+ * (`played`), or its stretches as the source dates them (`dated`). A player is named by id, or
+ * by `@` and the name the source writes where the source has no ids (Valve, Leaguepedia).
+ */
+export const lineupFields = {
+  team: text,
+  game: disciplineId,
+  src: v.union(v.literal("events"), v.literal("valve"), v.literal("leaguepedia")),
+  played: v.optional(
+    v.array(
+      v.object({
+        from: text,
+        to: text,
+        who: v.array(text),
+        roles: v.optional(v.array(text)),
+      }),
+    ),
+  ),
+  dated: v.optional(
+    v.array(
+      v.object({
+        who: text,
+        from: maybeText,
+        to: maybeText,
+        open: v.optional(v.boolean()),
+        role: maybeText,
+        note: maybeText,
+        next: maybeText,
+      }),
+    ),
+  ),
+  /** An event of tier C or D. */
+  minor: v.optional(v.boolean()),
+};
+export const lineup = v.object({ key: text, ...lineupFields });
 
 const provenance = v.object({ source: text, checkedAt: text, note: maybeText });
 
@@ -354,6 +419,8 @@ export const alertSwitches = v.object({
   soon: v.boolean(),
   live: v.boolean(),
   result: v.boolean(),
+  /** A player joining or leaving a team: sent by the daily roster job, never per minute. */
+  moves: v.optional(v.boolean()),
 });
 
 /** Compiles only when the validator and the domain type describe the same thing. */
@@ -368,4 +435,5 @@ export const sameAsDomain: [
   Same<Infer<typeof ranking>, Ranking>,
   Same<Infer<typeof follow>, Follow>,
   Same<Infer<typeof mark>, Mark>,
-] = [true, true, true, true, true, true, true, true, true];
+  Same<Infer<typeof tenure>, Tenure>,
+] = [true, true, true, true, true, true, true, true, true, true];

@@ -48,7 +48,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * visitor without an account only a few questions in a row: told to wait, this waits and asks
  * again, longer each time.
  */
-async function ask<T>(url: string): Promise<T[] | null> {
+export async function ask<T>(url: string): Promise<T[] | null> {
   for (let attempt = 1; attempt <= 4; attempt++) {
     const response = await fetch(url, { headers: AGENT }).catch(() => null);
     if (!response?.ok) return null;

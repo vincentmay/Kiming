@@ -96,6 +96,15 @@ describe("PandaScore", () => {
     for (const { stint } of roster) expect(stint.from).toBeUndefined();
   });
 
+  test("each team's line-up at the edition is kept, for its roster history", () => {
+    const team = mapped.competitors.find((c) => c.kind === "team" && c.name === "FURIA")!;
+    const lineup = mapped.lineups.find((l) => l.team === team.id)!;
+    expect(lineup.who.length).toBeGreaterThanOrEqual(5);
+    expect(lineup.roles).toHaveLength(lineup.who.length);
+    const players = new Set(atlas.roster(team.id).map((r) => r.player.id));
+    for (const id of lineup.who) expect(players.has(id)).toBe(true);
+  });
+
   test("a team has a colour only when one is known for it", () => {
     expect(teamColors("Team Vitality")?.primary).toBe("#f5e50a");
     expect(teamColors("VITALITY Esports")?.primary).toBe("#f5e50a");

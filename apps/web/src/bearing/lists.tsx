@@ -25,6 +25,7 @@ import { CardSky } from "./sky";
 import { type Times, until } from "./time";
 import { Disc, Dots, EventMark, Flag, FollowStar, Later, Ping, Tick, TopCard } from "./ui";
 import { WatchLaterList } from "./later";
+import { FollowedMoves } from "./roster";
 import { type FidePlayer, useFidePlayer } from "../lib/fide";
 import "./pages-lists.css";
 
@@ -1010,6 +1011,7 @@ export function Following() {
               </div>
             </>
           ) : null}
+          <FollowedMoves board={board} />
           {later}
         </div>
         {side ? (

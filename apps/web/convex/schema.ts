@@ -6,11 +6,13 @@ import {
   discipline,
   disciplineId,
   follow,
+  lineupFields,
   mark,
   match,
   organization,
   ranking,
   stint,
+  tenure,
   tournament,
 } from "./validators";
 
@@ -117,6 +119,38 @@ export default defineSchema({
    * changed since is not handed over again, so nothing is read to find that out.
    */
   digests: defineTable({ key: v.string(), hash: v.string() }).index("by_key", ["key"]),
+  /**
+   * What each source says of each team's players, as it came (`rosters.ts`): one row per event
+   * and team from PandaScore's line-ups, one per team from Valve's match files and from
+   * Leaguepedia. Read only by the daily job that works out the history from it, never by a
+   * screen; kept apart from `stints`, whose every write re-sends the world to every screen.
+   */
+  lineups: defineTable({
+    /** `e|<event>|<team>`, `valve|<team>`, `lp|<team>`. */
+    key: v.string(),
+    ...lineupFields,
+    /** When the row last changed: the daily job works out again the teams changed since its last run. */
+    at: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_team", ["team"])
+    .index("by_at", ["at"]),
+  /**
+   * Every player's stretches in every team, worked out once a day from `lineups` (`rosters.ts`):
+   * the roster history and the moves. Read only by the small queries of a team's page, a
+   * player's page and the moves, never by the world's frame.
+   */
+  tenures: defineTable({
+    ...tenure.fields,
+    /** True for a stretch known only from events of tier C or D. Absent otherwise. */
+    minor: v.optional(v.boolean()),
+  })
+    .index("by_tenure", ["id"])
+    .index("by_team_and_from", ["team", "from"])
+    .index("by_team_and_to", ["team", "to"])
+    .index("by_player_and_from", ["player", "from"])
+    .index("by_game_and_minor_and_from", ["game", "minor", "from"])
+    .index("by_game_and_minor_and_to", ["game", "minor", "to"]),
   /**
    * Every series two teams have played against each other, as far back as a source has them.
    * Kept apart from the matches: it is asked for by pair, and reaches back years.

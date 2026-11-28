@@ -18,6 +18,7 @@ export { SAMPLE_FOLLOWS } from "./follows.ts";
 import { SAMPLE_FOLLOWS } from "./follows.ts";
 export { advance } from "./play.ts";
 export { sampleRatings } from "./ratings.ts";
+export { sampleTenures } from "./careers.ts";
 export { SAMPLE_SEASONS } from "./seasons.ts";
 
 const BLURBS: Record<string, string> = {

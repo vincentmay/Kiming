@@ -41,6 +41,10 @@ crons.interval("major maps", { hours: 3 }, internal.wikipedia.sync, {});
 // Counter-Strike's world ranking, which Valve publishes about once a month.
 crons.interval("valve ranking", { hours: 24 }, internal.valve.sync, {});
 
+// Roster history: Leaguepedia's dated joins and leaves (at most five requests), then the
+// history of every team whose line-ups changed that day, and its moves (`rosters.ts`).
+crons.cron("rosters", "20 4 * * *", internal.rosters.daily, {});
+
 // Since when each League player has been in their team, once per team.
 crons.interval("league tenures", { hours: 24 }, internal.leaguepedia.tenures, {});
 
