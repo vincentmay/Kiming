@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "ready": "vp check && vp run -r test && vp run -r build",
-    "dev": "vp run @bearing/web#dev"
+    "dev": "vp run @bearing/web#dev",
+    "alert-keys": "node scripts/alert-keys.mjs"
   },
   "devDependencies": {
     "@playwright/test": "catalog:",

@@ -7,10 +7,12 @@ import {
   LogIn,
   RotateCw,
   Settings as Gear,
+  Share,
   UserRound,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type Account, type OwnCalendar, useAccount, useOwnCalendar } from "../lib/account";
+import { type Alerts, type DeviceState, useAlerts, useDevice } from "../lib/alerts";
 import { reader, siteUrl } from "../lib/backend";
 import {
   BOARDS,
@@ -22,6 +24,7 @@ import {
   usePrefs,
 } from "../lib/prefs";
 import { pinned, useMinute } from "../lib/world";
+import { KINDS, Switch } from "./alerts";
 import { AddToCalendar } from "./calendar";
 import { useOrigin } from "./shell";
 import { CardSky } from "./sky";
@@ -148,7 +151,65 @@ function YourCalendar({ calendar }: { calendar: OwnCalendar }) {
   );
 }
 
-/** Appearance and time. These stay on this device; an account holds follows and nothing else. */
+/** Why this device cannot have alerts, where it cannot. */
+function deviceLine(state: DeviceState, failed: boolean): ReactNode {
+  switch (state.kind) {
+    case "home-screen":
+      return (
+        <>
+          On iPhone, add Kiming to the Home Screen first: <Share size={13} aria-label="Share" />{" "}
+          then Add to Home Screen, and open it from there.
+        </>
+      );
+    case "unsupported":
+      return "This browser cannot show alerts.";
+    case "denied":
+      return "Blocked for Kiming in this browser's settings.";
+    default:
+      return failed ? "That did not work. Try again." : undefined;
+  }
+}
+
+/**
+ * Alerts: this device on or off, and what every follow sends until it is given switches of its
+ * own on the Following page.
+ */
+function YourAlerts({ alerts }: { alerts: Alerts }) {
+  const device = useDevice(alerts.publicKey);
+  const d = alerts.defaults;
+  const can = device.state.kind === "on" || device.state.kind === "off";
+  return (
+    <>
+      <h2 className="bx-h2">Alerts</h2>
+      <div className="bx-panel">
+        <Row name="Alerts on this device" line={deviceLine(device.state, device.failed)}>
+          {can ? (
+            <Switch
+              on={device.on}
+              label="Alerts on this device"
+              disabled={device.busy}
+              onClick={device.on ? device.turnOff : device.turnOn}
+            />
+          ) : null}
+        </Row>
+        {KINDS.map(({ key, label, line }) => (
+          <Row key={key} name={label} line={line}>
+            <Switch
+              on={d[key]}
+              label={label}
+              onClick={() => alerts.setDefaults({ ...d, [key]: !d[key] })}
+            />
+          </Row>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Appearance and time, which stay on this device, and what the account holds besides its
+ * follows: its calendar and its alerts.
+ */
 export function Settings() {
   const prefs = usePrefs();
   const times = useTimes();
@@ -156,6 +217,7 @@ export function Settings() {
   const origin = useOrigin();
   const account = useAccount();
   const calendar = useOwnCalendar();
+  const alerts = useAlerts();
   const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <div className="bx-page-set bx-set">
@@ -247,6 +309,8 @@ export function Settings() {
         </>
       ) : null}
 
+      {alerts ? <YourAlerts alerts={alerts} /> : null}
+
       <h2 className="bx-h2">Chess</h2>
       <div className="bx-panel">
         <Row name="Pieces">
@@ -297,8 +361,8 @@ export function Settings() {
         {account.state === "none" ? null : (
           <p>
             An account holds an email address and the list of what you follow, with the address of
-            your calendar once you ask for one; nothing else. The settings on this page stay on this
-            device.
+            your calendar once you ask for one and the devices you switch alerts on for; nothing
+            else. The other settings on this page stay on this device.
           </p>
         )}
       </div>

@@ -12,6 +12,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Gamepad2, Plus, Trophy, Users } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { usePrefs } from "../lib/prefs";
+import { FollowAlerts } from "./alerts";
 import { bundle, didWin, scoreLine, upcomingForYou } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { Go } from "./links";
@@ -743,6 +744,7 @@ function FollowCard({ board, w }: { board: Board; w: Watch }) {
         </span>
         <span className="bx-fc-end">
           {side?.id ? <LastFive atlas={atlas} side={{ ...side, id: side.id }} /> : null}
+          <FollowAlerts follow={item.follow} name={item.name} />
           <FollowStar follow={item.follow} name={item.name} />
         </span>
       </div>
@@ -829,7 +831,10 @@ function ListedRow({ id }: { id: string }) {
           </small>
         </span>
       </Link>
-      <FollowStar follow={{ kind: "player", id }} name={name} />
+      <span className="bx-fc-end">
+        <FollowAlerts follow={{ kind: "player", id }} name={name} />
+        <FollowStar follow={{ kind: "player", id }} name={name} />
+      </span>
     </div>
   );
 }
@@ -845,7 +850,10 @@ function WiderRow({ item, board }: { item: Target; board: Board }) {
           <small>{standing(board, item.follow)}</small>
         </span>
       </span>
-      <FollowStar follow={item.follow} name={item.name} />
+      <span className="bx-fc-end">
+        <FollowAlerts follow={item.follow} name={item.name} />
+        <FollowStar follow={item.follow} name={item.name} />
+      </span>
     </div>
   );
 }

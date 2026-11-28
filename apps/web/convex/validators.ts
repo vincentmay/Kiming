@@ -320,6 +320,13 @@ export const follow = v.object({
   id: text,
 });
 
+/** Which alerts a follow sends: before a match begins, as it begins, and once it is over. */
+export const alertSwitches = v.object({
+  soon: v.boolean(),
+  live: v.boolean(),
+  result: v.boolean(),
+});
+
 /** Compiles only when the validator and the domain type describe the same thing. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 export const sameAsDomain: [

@@ -19,6 +19,10 @@ crons.interval("league lines", { hours: 6 }, internal.leaguepedia.enrich, {});
 // sources are asked now and again half a minute later.
 crons.interval("live", { minutes: 1 }, internal.ingest.tick, {});
 
+// Alerts to the phones of whoever follows a match about to begin, begun or over. Without the
+// KIMING_VAPID_* keys it returns at once.
+crons.interval("alerts", { minutes: 1 }, internal.alerts.tick, {});
+
 // League events that are over get their final places and what each paid, once each.
 crons.interval("league places", { hours: 24 }, internal.leaguepedia.places, {});
 

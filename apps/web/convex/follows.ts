@@ -5,18 +5,18 @@ import { follow } from "./validators";
 
 /**
  * What a signed-in viewer follows. This is all an account holds here, with the address of its
- * calendar if it asked for one (`calendars.ts`): no profile, no history. Every function works on
- * the caller's own rows and nobody else's.
+ * calendar if it asked for one (`calendars.ts`) and the devices it gets alerts on (`alerts.ts`):
+ * no profile, no history. Every function works on the caller's own rows and nobody else's.
  */
 
 /** More than anyone follows by hand; a ceiling so that an account cannot be used as storage. */
 const LIMIT = 500;
 
-async function caller(ctx: QueryCtx | MutationCtx): Promise<string | null> {
+export async function caller(ctx: QueryCtx | MutationCtx): Promise<string | null> {
   return (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
 }
 
-async function signedIn(ctx: MutationCtx): Promise<string> {
+export async function signedIn(ctx: MutationCtx): Promise<string> {
   const user = await caller(ctx);
   if (!user) throw new ConvexError("Sign in to keep what you follow on every device.");
   return user;
@@ -102,6 +102,22 @@ export const clear = mutation({
       .withIndex("by_user", (q) => q.eq("user", user))
       .take(10);
     for (const row of calendars) await ctx.db.delete("calendars", row._id);
+    // And the alerts: the devices they went to, the account's own defaults, what was sent.
+    const devices = await ctx.db
+      .query("devices")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .take(50);
+    for (const row of devices) await ctx.db.delete("devices", row._id);
+    const defaults = await ctx.db
+      .query("alertDefaults")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .take(10);
+    for (const row of defaults) await ctx.db.delete("alertDefaults", row._id);
+    const sent = await ctx.db
+      .query("alerts")
+      .withIndex("by_user_and_key", (q) => q.eq("user", user))
+      .take(2000);
+    for (const row of sent) await ctx.db.delete("alerts", row._id);
     return null;
   },
 });
