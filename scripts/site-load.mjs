@@ -1,7 +1,7 @@
 // What a load of the live site costs: when things appear, and what is transferred.
 // Usage: node scripts/site-load.mjs [path] [base]
 import { chromium } from "@playwright/test";
-const [path = "/", base = "https://bearing.vincentmay.com"] = process.argv.slice(2);
+const [path = "/", base = "https://kiming.vincentmay.com"] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome" });
 const context = await browser.newContext({
   viewport: { width: 1280, height: 860 },

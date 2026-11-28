@@ -152,7 +152,12 @@ function useStoredWorld(): World {
     const { clock, ready: _ready, ...rest } = frame;
     setClock(clock);
     // A game nothing is known about is not offered: on real data Trackmania has no source.
-    const played = new Set(rest.tournaments.map((t) => t.discipline));
+    // A game whose last event has aged out of the store still has its teams, and they have
+    // pages and turn up in search, so it stays known for as long as anything belongs to it.
+    const played = new Set([
+      ...rest.tournaments.map((t) => t.discipline),
+      ...rest.competitors.map((c) => c.discipline),
+    ]);
     return {
       ...rest,
       disciplines: rest.disciplines.filter((d) => played.has(d.id)),

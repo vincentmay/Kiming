@@ -2,7 +2,7 @@
 // Usage: node scripts/site-tabs.mjs [base]
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-const [base = "https://bearing.vincentmay.com"] = process.argv.slice(2);
+const [base = "https://kiming.vincentmay.com"] = process.argv.slice(2);
 mkdirSync(".local/look/tabs", { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({

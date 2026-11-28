@@ -1,7 +1,7 @@
 // Every feature of the live site, used the way a person would, each with a check that it did
 // what it should. Usage: node scripts/site-features.mjs [base]
 import { chromium } from "@playwright/test";
-const base = process.argv[2] ?? "https://bearing.vincentmay.com";
+const base = process.argv[2] ?? "https://kiming.vincentmay.com";
 const browser = await chromium.launch({ channel: "chrome" });
 const context = await browser.newContext({
   viewport: { width: 1280, height: 860 },

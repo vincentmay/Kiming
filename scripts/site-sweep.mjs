@@ -7,7 +7,7 @@ import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 const base = process.argv[2]?.startsWith("http")
   ? process.argv[2]
-  : "https://bearing.vincentmay.com";
+  : "https://kiming.vincentmay.com";
 const shots = process.argv.includes("--shots");
 mkdirSync(".local/sweep", { recursive: true });
 const UA =

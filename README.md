@@ -97,7 +97,7 @@ and lacks, and what paid plans would add, is in [docs/DATA-SOURCES.md](docs/DATA
 
 ## Deploy
 
-Bearing runs at [bearing.vincentmay.com](https://bearing.vincentmay.com): the backend on a Convex
+Kiming (code name Bearing) runs at [kiming.vincentmay.com](https://kiming.vincentmay.com): the backend on a Convex
 production deployment, accounts on a Clerk production instance, the web app on Cloudflare Pages.
 
 ```sh

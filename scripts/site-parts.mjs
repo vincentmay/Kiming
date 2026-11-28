@@ -5,7 +5,7 @@
 import { chromium } from "@playwright/test";
 const base = process.argv[2]?.startsWith("http")
   ? process.argv[2]
-  : "https://bearing.vincentmay.com";
+  : "https://kiming.vincentmay.com";
 const path = process.argv.find((a) => a.startsWith("/")) ?? "/tournament/lichess-qEXour3L";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
