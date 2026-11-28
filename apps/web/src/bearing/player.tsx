@@ -11,6 +11,7 @@ import { AddToCalendar, calendarPath } from "./calendar";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, plainName, sideOf, standIn } from "./model";
 import { MatchRow } from "./rows";
+import { ClubChip } from "./season";
 import { CardSky, light } from "./sky";
 import { Figures, FollowButton, NowStrip, PersonRow, Year, points, rankOf, yearOf } from "./team";
 import { Champ, Disc, Flag, Ping, Problem, positionOf, TopCard, Waiting } from "./ui";
@@ -414,6 +415,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
                 <Flag country={player.country} />
                 {facts.join(" · ")}
               </p>
+              {player.discipline === "chess" ? <ClubChip player={player} atlas={atlas} /> : null}
               {team && teamSide ? (
                 <Go to={{ kind: "team", id: team.id }} className="bx-pp-team">
                   <Disc side={teamSide} size={24} />

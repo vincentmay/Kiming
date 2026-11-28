@@ -1,0 +1,667 @@
+/*
+ * A season: its path of steps in the top card, the step's table with what each place earns and
+ * where each team stands, every region's slots at the events the season leads to; and on other
+ * pages, a team's way through its season and where an event sits in it. States are colour and
+ * marks: green and a tick for what is earned, red and a cross for out, a dashed ring for open.
+ */
+
+/* International steps on the path stand apart: a ring of their own. */
+.bx .bx-se-path > button[data-intl]:not([aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.34);
+}
+.bx-se-crown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 750;
+}
+
+/* What a band of places leads to: chips over a step's drawing. */
+.bx-se-leads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -2px 0 12px;
+}
+.bx-se-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--sunk);
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.bx-se-chip[data-k="go"],
+.bx-se-row[data-k] .bx-se-to .bx-se-chip {
+  background: var(--go-soft);
+  color: var(--go);
+}
+.bx-se-chip[data-k="won"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-se-chip b {
+  color: inherit;
+  font-weight: 850;
+}
+
+/* A step's table. */
+.bx-se-t {
+  display: grid;
+  grid-template-columns: 26px minmax(110px, 1fr) auto auto minmax(96px, auto);
+  column-gap: 12px;
+  align-items: center;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  padding: 8px 12px;
+}
+.bx-se-t[data-chance] {
+  grid-template-columns: 26px minmax(110px, 1fr) auto auto minmax(96px, auto) 44px;
+}
+.bx-se-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 48px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 14px;
+  box-shadow: 0 -1px 0 var(--hair);
+  transition: background 0.2s;
+}
+.bx-se-row:first-child {
+  box-shadow: none;
+}
+.bx-se-row:hover {
+  background: var(--hover);
+}
+.bx-se-row[data-k="go"],
+.bx-se-row[data-k="in"] {
+  background: var(--go-soft);
+  box-shadow: none;
+}
+.bx-se-row[data-k="go"]:hover,
+.bx-se-row[data-k="in"]:hover {
+  background: color-mix(in srgb, var(--go) 16%, transparent);
+}
+/* The cut: a line under the last place that leads anywhere. */
+.bx-se-row[data-cut] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--go) 55%, transparent);
+}
+.bx-se-row[data-k="stop"] .bx-se-who,
+.bx-se-row[data-k="stop"] .bx-se-wl {
+  color: var(--ink3);
+}
+.bx-se-row[data-k="stop"] .bx-disc {
+  opacity: 0.55;
+}
+.bx-se-n {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink3);
+}
+.bx-se-row[data-k="go"] .bx-se-n,
+.bx-se-row[data-k="in"] .bx-se-n {
+  color: var(--go);
+}
+.bx-se-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.bx-se-who b {
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.bx-se-who:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bx-se-wl {
+  font-weight: 800;
+  text-align: right;
+}
+.bx-se-to {
+  display: inline-flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.bx-se-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx-se-st[data-k="go"] {
+  color: var(--go);
+}
+.bx-se-st[data-k="stop"] {
+  color: var(--stop);
+}
+.bx-se-dot {
+  width: 9px;
+  height: 9px;
+  margin: 0 4.5px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 0 0 2px var(--ink3);
+}
+.bx-se-dot[data-k="in"] {
+  background: var(--go);
+  box-shadow: none;
+}
+.bx-se-pc {
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: right;
+  color: var(--accent);
+}
+.bx-fate[data-k="go"] {
+  background: var(--go-soft);
+  color: var(--go);
+}
+.bx-fate[data-k="out"] {
+  background: var(--stop-soft);
+  color: var(--stop);
+}
+@media (max-width: 600px) {
+  .bx-se-t,
+  .bx-se-t[data-chance] {
+    grid-template-columns: 20px minmax(90px, 1fr) auto minmax(0, auto);
+    column-gap: 8px;
+    padding: 6px 10px;
+  }
+  .bx-se-t[data-chance] {
+    grid-template-columns: 20px minmax(90px, 1fr) auto minmax(0, auto) 36px;
+  }
+  .bx-se-to {
+    display: none;
+  }
+  /* On a phone a standing is its mark alone; the name keeps the room. */
+  .bx-se-st > span {
+    display: none;
+  }
+}
+
+/* Places of a step with no table. */
+.bx-se-places {
+  padding: 4px 14px;
+}
+.bx-se-place {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  box-shadow: 0 -1px 0 var(--hair);
+}
+.bx-se-place:first-child {
+  box-shadow: none;
+}
+.bx-se-place > b {
+  font-size: 13px;
+  color: var(--ink2);
+}
+.bx-se-place[data-k="go"] > b {
+  color: var(--go);
+}
+.bx-se-place > span:nth-child(2) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.bx-se-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  border-radius: var(--r-card);
+  border: 1.5px dashed var(--hair);
+  color: var(--ink3);
+}
+.bx-se-empty b {
+  color: var(--ink2);
+}
+
+/* Links to a step's events, and to the official standings. */
+.bx-se-evs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.bx .bx-se-ev {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px 0 14px;
+  border-radius: 18px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-weight: 750;
+  font-size: 13px;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-se-ev:hover {
+  background: var(--hover);
+}
+.bx .bx-se-ev:active {
+  transform: scale(0.97);
+}
+
+/* A board of slots, region by region. */
+.bx-se-pick {
+  margin: -4px 0 12px;
+}
+.bx-se-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.bx-se-region {
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  padding: 10px 10px 8px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.bx-se-region[data-home] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-color: transparent;
+}
+.bx-se-region h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 4px 4px;
+  font-size: 13px;
+  font-weight: 850;
+}
+.bx-se-region h3 small {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx-se-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 6px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  transition: background 0.2s;
+}
+.bx-se-slot[data-k="go"] {
+  background: var(--go-soft);
+}
+.bx-se-slot[data-k="set"] {
+  background: var(--sunk);
+}
+.bx-se-slot[data-k="open"] {
+  box-shadow: inset 0 0 0 1.5px var(--hair);
+  color: var(--ink3);
+}
+.bx-se-slot:hover {
+  background: var(--hover);
+}
+.bx-se-slot small {
+  font-size: 10.5px;
+  font-weight: 750;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.bx-se-slot .bx-se-who b {
+  font-size: 12.5px;
+}
+.bx-se-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-se-open b {
+  color: var(--ink);
+}
+
+/* A region of many slots, by stage. */
+.bx-se-group {
+  display: grid;
+  gap: 5px;
+  padding: 4px 2px 6px;
+}
+.bx-se-group > small {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink2);
+}
+.bx-se-group > small span {
+  color: var(--ink3);
+}
+.bx-se-group > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.bx-se-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px 0 5px;
+  border-radius: 14px;
+  background: var(--sunk);
+  font-size: 12px;
+}
+.bx-se-tick[data-k="go"] {
+  background: var(--go-soft);
+  color: var(--go);
+}
+.bx-se-tick[data-k="open"] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--hair);
+  color: var(--ink3);
+  padding: 0 10px 0 8px;
+}
+.bx-se-tick .bx-se-who b {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+/* The clubs' table. */
+.bx-se-partial {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  margin-right: 8px;
+  border-radius: 10px;
+  background: var(--amber-soft, var(--sunrise-soft));
+  color: var(--amber, var(--sunrise));
+  font-size: 11px;
+  font-weight: 850;
+}
+.bx-se-clubs {
+  padding: 4px 14px;
+  margin-bottom: 10px;
+}
+.bx-se-club {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 48px;
+  grid-template-areas: "n name pts" "n games games";
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  padding: 9px 0;
+  box-shadow: 0 -1px 0 var(--hair);
+}
+.bx-se-club > .bx-se-n {
+  grid-area: n;
+  align-self: start;
+  padding-top: 1px;
+}
+.bx-se-club > b {
+  grid-area: name;
+}
+.bx-se-club > .bx-se-pts {
+  grid-area: pts;
+}
+.bx-se-club > .bx-se-games {
+  grid-area: games;
+  justify-content: flex-start;
+}
+.bx-se-club[data-k="rest"] {
+  grid-template-areas: "n name name";
+}
+.bx-se-club:first-child {
+  box-shadow: none;
+}
+.bx-se-club > b {
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-se-games {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.bx-se-pts {
+  text-align: right;
+  font-weight: 850;
+}
+.bx-se-off {
+  grid-column: 2 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink3);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+/* What Kiming cannot know, and where the rules are. */
+.bx-se-facts {
+  padding: 4px 14px;
+}
+.bx .bx-se-fact {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 0;
+  box-shadow: 0 -1px 0 var(--hair);
+  color: var(--ink2);
+  font-size: 13px;
+  text-decoration: none;
+}
+.bx .bx-se-fact:first-child {
+  box-shadow: none;
+}
+.bx a.bx-se-fact {
+  color: var(--ink);
+  font-weight: 750;
+}
+.bx a.bx-se-fact:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A team's way through its season, on the team's page. */
+.bx .bx-se-h {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.bx .bx-se-h:hover {
+  color: var(--accent);
+}
+.bx-se-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: -6px;
+  padding: 6px;
+}
+.bx-se-strip::-webkit-scrollbar {
+  display: none;
+}
+.bx-se-arrow {
+  flex: none;
+  color: var(--ink3);
+}
+.bx .bx-se-card2 {
+  flex: none;
+  display: grid;
+  gap: 2px;
+  min-width: 118px;
+  padding: 10px 14px 11px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-se-card2:hover {
+  background: var(--hover);
+}
+.bx .bx-se-card2:active {
+  transform: scale(0.97);
+}
+.bx-se-card2 small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx-se-card2 b {
+  font-size: 22px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.bx-se-card2 span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx .bx-se-card2[data-k="go"] {
+  background: var(--go-soft);
+  border-color: transparent;
+}
+.bx-se-card2[data-k="go"] span,
+.bx-se-card2[data-k="in"] span {
+  color: var(--go);
+}
+.bx-se-card2[data-k="stop"] span,
+.bx-se-card2[data-k="out"] b {
+  color: var(--ink3);
+}
+.bx .bx-se-card2[data-k="later"] {
+  background: transparent;
+  border-style: dashed;
+}
+.bx .bx-se-card2[data-intl] {
+  box-shadow: inset 0 0 0 1.5px var(--accent-soft);
+}
+
+/* Where an event sits in its season, in the event's top card. */
+.bx .bx-se-of {
+  width: fit-content;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  margin-top: 12px;
+  padding: 0 10px 0 14px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.12);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-se-of:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+.bx .bx-se-of:active {
+  transform: scale(0.97);
+}
+.bx-se-ofdots {
+  display: inline-flex;
+  gap: 4px;
+}
+.bx-se-ofdots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.3);
+}
+.bx-se-ofdots i[data-past] {
+  background: rgb(255 255 255 / 0.65);
+}
+.bx-se-ofdots i[data-on] {
+  width: 16px;
+  border-radius: 3px;
+  background: #fff;
+}
+
+/* A chess player's organisation. */
+.bx-se-org {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px 0 9px;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 0.14);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.bx-se-org i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5);
+}
+
+/* While older steps are on their way, the page waits in place. */
+.bx-e-cols[data-loading] .bx-se-board {
+  opacity: 0.6;
+  transition: opacity 0.3s;
+}

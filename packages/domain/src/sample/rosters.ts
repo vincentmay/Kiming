@@ -117,6 +117,56 @@ const CS2: Record<string, Row[]> = {
 };
 
 const LOL: Record<string, Row[]> = {
+  // The LCK teams of the sample's season (`seasons.ts`).
+  dk: [
+    ["Siwoo", "", "KR", "Top", "2025-11", 2000],
+    ["Lucid", "", "KR", "Jungle", "2025-11", 2000],
+    ["ShowMaker", "", "KR", "Mid", "2025-11", 2000],
+    ["Smash", "", "KR", "Bot", "2025-11", 2000],
+    ["Career", "", "KR", "Support", "2025-11", 2000],
+  ],
+  kt: [
+    ["PerfecT", "", "KR", "Top", "2025-11", 2000],
+    ["Cuzz", "", "KR", "Jungle", "2025-11", 2000],
+    ["Bdd", "", "KR", "Mid", "2025-11", 2000],
+    ["Aiming", "", "KR", "Bot", "2025-11", 2000],
+    ["Ghost", "", "KR", "Support", "2025-11", 2000],
+  ],
+  bfx: [
+    ["Clear", "", "KR", "Top", "2025-11", 2000],
+    ["Raptor", "", "KR", "Jungle", "2025-11", 2000],
+    ["VicLa", "", "KR", "Mid", "2025-11", 2000],
+    ["Diable", "", "KR", "Bot", "2025-11", 2000],
+    ["Kellin", "", "KR", "Support", "2025-11", 2000],
+  ],
+  drx: [
+    ["Rich", "", "KR", "Top", "2025-11", 2000],
+    ["Willer", "", "KR", "Jungle", "2025-11", 2000],
+    ["Ucal", "", "KR", "Mid", "2025-11", 2000],
+    ["Jiwoo", "", "KR", "Bot", "2025-11", 2000],
+    ["Andil", "", "KR", "Support", "2025-11", 2000],
+  ],
+  ns: [
+    ["Kingen", "", "KR", "Top", "2025-11", 2000],
+    ["Sponge", "", "KR", "Jungle", "2025-11", 2000],
+    ["Scout", "", "KR", "Mid", "2025-11", 2000],
+    ["Taeyoon", "", "KR", "Bot", "2025-11", 2000],
+    ["Lehends", "", "KR", "Support", "2025-11", 2000],
+  ],
+  bro: [
+    ["Casting", "", "KR", "Top", "2025-11", 2000],
+    ["GIDEON", "", "KR", "Jungle", "2025-11", 2000],
+    ["Fisher", "", "KR", "Mid", "2025-11", 2000],
+    ["Teddy", "", "KR", "Bot", "2025-11", 2000],
+    ["Namgung", "", "KR", "Support", "2025-11", 2000],
+  ],
+  dns: [
+    ["DuDu", "", "KR", "Top", "2025-11", 2000],
+    ["Pyosik", "", "KR", "Jungle", "2025-11", 2000],
+    ["Clozer", "", "KR", "Mid", "2025-11", 2000],
+    ["deokdam", "", "KR", "Bot", "2025-11", 2000],
+    ["Peter", "", "KR", "Support", "2025-11", 2000],
+  ],
   geng: [
     ["Kiin", "Kim Gi-in", "KR", "Top", "2024-11", 1999],
     ["Canyon", "Kim Geon-bu", "KR", "Jungle", "2024-11", 2001],

@@ -23,6 +23,7 @@ import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { type Dot, type SideView, bestOf, sideOf, standIn } from "./model";
 import { MatchRow } from "./rows";
+import { SeasonStrip } from "./season";
 import { CardSky, light } from "./sky";
 import { Disc, Dots, Flag, Ping, Problem, Role, positionOf, TopCard, Waiting } from "./ui";
 
@@ -670,6 +671,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
       </TopCard>
 
       <Year cards={year} side={side} now={now} />
+      <SeasonStrip teamId={team.id} board={board} />
 
       <div className="bx-cols2">
         <div>

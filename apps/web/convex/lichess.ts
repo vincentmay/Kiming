@@ -22,6 +22,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { fingerprint } from "./ingest";
+import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
 
 /**
@@ -669,7 +670,14 @@ export const store = internalMutation({
       // A broadcast knows nothing of a player's picture; the one found for them is kept.
       const kept =
         row.doc.kind === "player" && doc.kind === "player"
-          ? { ...doc, image: row.doc.image, imageCredit: row.doc.imageCredit }
+          ? {
+              ...doc,
+              image: row.doc.image,
+              imageCredit: row.doc.imageCredit,
+              // The organisations a player plays for are found by the daily job (`seasons.ts`).
+              ...(row.doc.orgs && { orgs: row.doc.orgs }),
+              ...(row.doc.orgId && { orgId: row.doc.orgId }),
+            }
           : doc;
       if (!same(row.doc, kept)) await ctx.db.patch("competitors", row._id, { doc: kept });
     }
@@ -689,6 +697,8 @@ export const store = internalMutation({
     const doc = {
       ...(args.tournament.standings ? {} : kept),
       ...args.tournament,
+      // The step of a season the event is, or the one it was given before (`seasons.ts`).
+      ...seasonPart(args.tournament, before?.doc),
       participantIds: [
         ...new Set([...(before?.doc.participantIds ?? []), ...args.tournament.participantIds]),
       ],

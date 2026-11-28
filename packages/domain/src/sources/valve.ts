@@ -140,3 +140,16 @@ export function likelyStandings(
   }
   return out;
 }
+
+/**
+ * The standings a Major's or an event's invitations were made from, as Valve keeps them: one
+ * file per region and day under `invitation/<year>/`. Asked for by name, since GitHub rations
+ * listings of a folder. The rank in a regional file is the rank within the region.
+ */
+export function invitationUrl(
+  region: "global" | "europe" | "americas" | "asia",
+  day: string,
+): string {
+  const year = day.slice(0, 4);
+  return `https://raw.githubusercontent.com/${REPO}/main/invitation/${year}/standings_${region}_${day.replaceAll("-", "_")}.md`;
+}

@@ -1,6 +1,7 @@
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { seasonPart } from "./seasons";
 import { competitor, match, stint, tournament } from "./validators";
 
 /**
@@ -141,6 +142,8 @@ export const put = internalMutation({
         .query("tournaments")
         .withIndex("by_key", (q) => q.eq("key", doc.id))
         .first();
+      // The step of a season the event is, or the one it was given before (`seasons.ts`).
+      Object.assign(doc, seasonPart(doc, row?.doc));
       // Places and prize money that another source filled in more fully are kept.
       const old = row?.doc.placements;
       const fuller =

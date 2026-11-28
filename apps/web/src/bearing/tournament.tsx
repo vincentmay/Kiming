@@ -37,10 +37,12 @@ import { leadOf } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { Source } from "./match";
 import { type MatchView, plainName, sideOf } from "./model";
+import { LeadsOfPlace } from "./leads";
 import { EventPath } from "./path";
 import { PoolDrawing } from "./pool";
 import { MatchRow, RoundLine } from "./rows";
 import { CardSky, light } from "./sky";
+import { EventLeads, SeasonOfEvent, useEventStep } from "./season";
 import { TeamTable } from "./table";
 import { until } from "./time";
 import { useEventColour } from "./tint";
@@ -355,6 +357,8 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const colour = useEventColour(t);
   // The event read whole: its stages in order, each in the shape it is played in.
   const event = useMemo(() => (t ? readEvent(atlas, t.id, now) : undefined), [atlas, t, now]);
+  // Where the event is a step of a season: what each place of it leads to.
+  const seasonStep = useEventStep(t);
   useVisit("tournament", tournamentId, !!t);
   if (!t) {
     // One from before the weeks the screens read at once arrives a moment after the page.
@@ -523,41 +527,48 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   // Someone picked on another event is not followed here.
   const focus = followed && pools.some((p) => p.field.includes(followed)) ? followed : undefined;
   const tint = colour ? ({ "--event": colour } as CSSProperties) : undefined;
+  const stepRule = seasonStep(step?.pools[0]?.stage.id);
+  const leadsAt = stepRule ? (place: number) => leadsOfRule(stepRule.leads, place) : null;
   const stage = step ? (
-    <div key={step.key} className="bx-view bx-e-stagearea" style={tint}>
-      <h2 className="bx-h2">
-        {/* A stage its source calls "Rounds" or "Matches" is named for the way it is played. */}
-        {/^(rounds|matches)$/i.test(step.name) ? (step.pools[0]?.kind ?? step.name) : step.name}
-        <small>{how}</small>
-      </h2>
-      {step.pools.length > 1 ? (
-        <div className="bx-pools" data-shape={step.pools[0]?.shape}>
-          {step.pools.map((pool) => (
-            <section key={pool.key}>
-              {pool.name ? <h3 className="bx-pool-h">{groupName(pool.name, step.name)}</h3> : null}
-              <PoolDrawing
-                pool={pool}
-                last={at === steps.length - 1}
-                board={board}
-                wide={false}
-                focus={focus}
-                onFocus={setFocus}
-              />
-            </section>
-          ))}
-        </div>
-      ) : step.pools[0] ? (
-        <PoolDrawing
-          pool={step.pools[0]}
-          last={at === steps.length - 1}
-          board={board}
-          wide={wide}
-          focus={focus}
-          onFocus={setFocus}
-        />
-      ) : null}
-      {note ? <p className="bx-e-note">{note}</p> : null}
-    </div>
+    <LeadsOfPlace.Provider key={step.key} value={leadsAt}>
+      <div key={step.key} className="bx-view bx-e-stagearea" style={tint}>
+        <h2 className="bx-h2">
+          {/* A stage its source calls "Rounds" or "Matches" is named for the way it is played. */}
+          {/^(rounds|matches)$/i.test(step.name) ? (step.pools[0]?.kind ?? step.name) : step.name}
+          <small>{how}</small>
+        </h2>
+        <EventLeads rule={stepRule} />
+        {step.pools.length > 1 ? (
+          <div className="bx-pools" data-shape={step.pools[0]?.shape}>
+            {step.pools.map((pool) => (
+              <section key={pool.key}>
+                {pool.name ? (
+                  <h3 className="bx-pool-h">{groupName(pool.name, step.name)}</h3>
+                ) : null}
+                <PoolDrawing
+                  pool={pool}
+                  last={at === steps.length - 1}
+                  board={board}
+                  wide={false}
+                  focus={focus}
+                  onFocus={setFocus}
+                />
+              </section>
+            ))}
+          </div>
+        ) : step.pools[0] ? (
+          <PoolDrawing
+            pool={step.pools[0]}
+            last={at === steps.length - 1}
+            board={board}
+            wide={wide}
+            focus={focus}
+            onFocus={setFocus}
+          />
+        ) : null}
+        {note ? <p className="bx-e-note">{note}</p> : null}
+      </div>
+    </LeadsOfPlace.Provider>
   ) : null;
 
   return (
@@ -600,6 +611,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
           </div>
           {lead ? <NowStrip view={board.view(lead)} others={live.length - 1} /> : null}
           {sectionPicks}
+          <SeasonOfEvent t={t} />
           {event && steps.length > 1 ? (
             <EventPath
               event={event}
@@ -840,6 +852,11 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
       <Source provenance={t.provenance} now={now} times={times} pending={status === "live"} />
     </>
   );
+}
+
+/** What one place leads to, of a step's bands. */
+function leadsOfRule<T extends { from: number; to: number }>(leads: T[], place: number): T[] {
+  return leads.filter((lead) => place >= lead.from && place <= lead.to);
 }
 
 /** "schaakbond.nl" out of "https://www.schaakbond.nl/competitie/". */

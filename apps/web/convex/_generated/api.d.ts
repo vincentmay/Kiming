@@ -23,6 +23,7 @@ import type * as pandascore from "../pandascore.js";
 import type * as ratings from "../ratings.js";
 import type * as repair from "../repair.js";
 import type * as sample from "../sample.js";
+import type * as seasons from "../seasons.js";
 import type * as share from "../share.js";
 import type * as shareAssets from "../shareAssets.js";
 import type * as shareCard from "../shareCard.js";
@@ -57,6 +58,7 @@ declare const fullApi: ApiFromModules<{
   ratings: typeof ratings;
   repair: typeof repair;
   sample: typeof sample;
+  seasons: typeof seasons;
   share: typeof share;
   shareAssets: typeof shareAssets;
   shareCard: typeof shareCard;

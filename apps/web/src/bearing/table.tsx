@@ -6,8 +6,9 @@ import {
   formatPoints,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { type CSSProperties, Fragment, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useContext, useRef, useState } from "react";
 import type { Board } from "./board";
+import { LeadsOfPlace } from "./leads";
 import { Go } from "./links";
 import { plainName, sideOf } from "./model";
 import { CrossTable } from "./stages";
@@ -86,6 +87,8 @@ export function StandingsTable({
   const width = useWidth(frame);
   const [all, setAll] = useState(false);
   const [view, setView] = useState<"rounds" | "versus">("rounds");
+  // What each place leads to, where the event is a step of a season.
+  const leadsAt = useContext(LeadsOfPlace);
   const table = pool.table;
   if (!table) return null;
   const { atlas } = board;
@@ -207,7 +210,14 @@ export function StandingsTable({
                     ? "Winner"
                     : each && fate?.state === "through"
                       ? fate.to
-                      : (fate?.place ?? "")}
+                      : (fate?.place ??
+                        (played && leadsAt?.(row.rank)[0] ? (
+                          <span className="bx-se-chip" data-k="go">
+                            {leadsAt(row.rank)[0]!.label}
+                          </span>
+                        ) : (
+                          ""
+                        )))}
                   {sifted || fate?.state === "won" ? <FateMark fate={fate} /> : null}
                 </span>
               </div>

@@ -12,4 +12,5 @@
 /team/* / 200
 /player/* / 200
 /tournament/* / 200
+/season/* / 200
 /ranking/* / 200
