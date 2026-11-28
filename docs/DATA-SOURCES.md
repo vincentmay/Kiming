@@ -113,6 +113,37 @@ game time and takes an objective to have fallen between the two looks where its 
 - It is one switch. The key is the deployment variable `LOLESPORTS_KEY`; without it nothing is
   asked and League falls back to what PandaScore gives. The match page names the feed as a source.
 
+## GRID: Riot's official League data (Open Access)
+
+Added 2026-11-28. Riot opened its official League and VALORANT esports data to the community on
+12 November 2026, served by GRID ([Riot Open Access](https://grid.gg/riot-open-access/)). The
+owner registered; the key is the deployment variable `GRID_API_KEY`.
+
+- What Open Access gives: Central Data (`api-op.grid.gg/central-data/graphql`: tournaments,
+  series, teams) and Series State (`api-op.grid.gg/live-data-feed/series-state/graphql`: a series
+  game by game), five minutes behind the game. File Download and the event stream are not part
+  of it. Limits: 120 requests per series per hour on the portal; the older help pages say 20 a
+  minute for Central Data and 6 a minute per series for Series State. Kiming keeps under all.
+- What GRID is the record for, in League: the official start time and the result of a series,
+  and what happened in a finished game (sides, kills, towers, dragons, barons, gold, length,
+  draft, players' lines). It is matched to the matches PandaScore gives; nothing is made twice.
+- What stays elsewhere: events, stages, brackets, teams and players with PandaScore; the game
+  being played and the course of a game (what fell at which minute, the gold lead) with the
+  lolesports feed; players identified by their page, roles and final places with Leaguepedia.
+- Terms (version November 2026, [PDF](https://cdn.grid.gg/gridgg/terms_and_conditions.pdf)):
+  shown in the product, yes (5.1); handed on raw or in bulk, by an API, feed or export, no (5.2);
+  no betting (7.1), no AI training (8.3), non-commercial only. Every page that shows the data
+  says "Official Riot Esports Data powered by GRID" with GRID's logo, that Kiming is not endorsed
+  or sponsored by Riot Games or GRID (9.5, 9.6), and Riot's legal notice.
+- How Kiming keeps to that: GRID's record is kept in a table of its own (`official`) and laid
+  over the matches only on the page about one match and the page about one event, which carry
+  the credit. The snapshot of the world at /world.json and the calendars are machine-readable
+  and public, so they carry PandaScore's copy of the same facts and nothing of GRID's.
+- Where GRID and PandaScore disagree (a start time, who won a game), the daily health report
+  says so under "sources disagree".
+- Cost: about 140 requests a day to GRID and 150 calls to Convex; no write to what the screens
+  read (`convex/grid.ts`).
+
 ## Valve's regional standings
 
 [github.com/ValveSoftware/counter-strike_regional_standings](https://github.com/ValveSoftware/counter-strike_regional_standings).

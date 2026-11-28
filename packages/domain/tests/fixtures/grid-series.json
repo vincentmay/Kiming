@@ -1,0 +1,91 @@
+{
+  "data": {
+    "allSeries": {
+      "totalCount": 3,
+      "pageInfo": {
+        "hasPreviousPage": false,
+        "hasNextPage": false,
+        "startCursor": "MTAwMDAx",
+        "endCursor": "MTAwMDAz"
+      },
+      "edges": [
+        {
+          "cursor": "MTAwMDAx",
+          "node": {
+            "id": "2810455",
+            "startTimeScheduled": "2026-11-21T08:00:00.000Z",
+            "format": { "name": "best-of-3", "nameShortened": "Bo3" },
+            "tournament": {
+              "id": "828471",
+              "name": "LCK Cup 2027 - Group Stage",
+              "nameShortened": "LCK Cup 2027"
+            },
+            "teams": [
+              {
+                "baseInfo": {
+                  "id": "47557",
+                  "name": "Hanwha Life Esports",
+                  "nameShortened": "HLE",
+                  "logoUrl": "https://cdn.grid.gg/assets/team-logos/hle.png"
+                }
+              },
+              {
+                "baseInfo": {
+                  "id": "47494",
+                  "name": "Gen.G Esports",
+                  "nameShortened": "GEN",
+                  "logoUrl": "https://cdn.grid.gg/assets/team-logos/gen.png"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "cursor": "MTAwMDAy",
+          "node": {
+            "id": "2810456",
+            "startTimeScheduled": "2026-11-21T10:30:00Z",
+            "format": { "name": "best-of-5", "nameShortened": "Bo5" },
+            "tournament": {
+              "id": "828471",
+              "name": "LCK Cup 2027 - Group Stage",
+              "nameShortened": "LCK Cup 2027"
+            },
+            "teams": [
+              {
+                "baseInfo": {
+                  "id": "47351",
+                  "name": "T1",
+                  "nameShortened": "T1",
+                  "logoUrl": "https://cdn.grid.gg/assets/team-logos/t1.png"
+                }
+              },
+              {
+                "baseInfo": {
+                  "id": "47379",
+                  "name": "Dplus KIA",
+                  "nameShortened": "DK",
+                  "logoUrl": "https://cdn.grid.gg/assets/team-logos/dk.png"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "cursor": "MTAwMDAz",
+          "node": {
+            "id": "2810470",
+            "startTimeScheduled": "2026-11-28T08:00:00Z",
+            "format": { "name": "best-of-5", "nameShortened": "Bo5" },
+            "tournament": {
+              "id": "828472",
+              "name": "LCK Cup 2027 - Playoffs",
+              "nameShortened": "LCK Cup 2027"
+            },
+            "teams": []
+          }
+        }
+      ]
+    }
+  }
+}

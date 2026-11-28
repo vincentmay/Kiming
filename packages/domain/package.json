@@ -19,6 +19,7 @@
     "./pandascore": "./src/sources/pandascore.ts",
     "./lolesports": "./src/sources/lolesports.ts",
     "./leaguepedia": "./src/sources/leaguepedia.ts",
+    "./grid": "./src/sources/grid.ts",
     "./valve": "./src/sources/valve.ts",
     "./wikidata": "./src/sources/wikidata.ts",
     "./wikipedia": "./src/sources/wikipedia.ts"

@@ -42,6 +42,7 @@ export function Source({
   times,
   also,
   pending,
+  grid,
 }: {
   provenance: Provenance;
   now: number;
@@ -50,6 +51,8 @@ export function Source({
   also?: ReactNode;
   /** Still to be played or being played: what is shown can go out of date. */
   pending?: boolean;
+  /** The page shows facts from GRID, which then has to be credited as its terms ask (`Grid`). */
+  grid?: boolean;
 }) {
   if (provenance.source === "Bearing sample data") {
     return <p className="bx-src">Sample data</p>;
@@ -58,7 +61,7 @@ export function Source({
   // The sources are asked every hour. Three hours without an answer is worth saying.
   const hours = Math.floor((now - Date.parse(provenance.checkedAt)) / 3_600_000);
   const day = times.day(provenance.checkedAt, now);
-  return (
+  const line = (
     <p className="bx-src">
       {pending && hours >= 3 ? (
         <b>
@@ -75,6 +78,40 @@ export function Source({
       {also} · {day === "Today" ? "" : `${day} `}
       {times.clock(provenance.checkedAt)}
     </p>
+  );
+  if (!grid) return line;
+  return (
+    <>
+      {line}
+      <Grid />
+    </>
+  );
+}
+
+/**
+ * The credit GRID's terms ask of every page that shows its data (sections 9.5 and 9.6 of the
+ * terms of November 2026): the words "Official Riot Esports Data powered by GRID" with GRID's
+ * logo, that neither Riot Games nor GRID endorses or sponsors Kiming, and the notice Riot's
+ * legal policy asks of anything made with its games. Quiet, like the line above it, but
+ * always whole. The logo is GRID's own file (grid.gg/brand/grid-logo.svg); GRID publishes no
+ * other form of it yet.
+ */
+export function Grid() {
+  return (
+    <div className="bx-src bx-src-grid">
+      <p>
+        <a href="https://grid.gg" target="_blank" rel="noreferrer" className="bx-src-grid-mark">
+          <img src="/grid-logo.svg" alt="GRID" width={28} height={18} />
+        </a>
+        Official Riot Esports Data powered by GRID
+      </p>
+      <p>Kiming and any product on it are not endorsed or sponsored by Riot Games or GRID.</p>
+      <p>
+        Kiming isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games
+        or anyone officially involved in producing or managing Riot Games properties. Riot Games,
+        and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+      </p>
+    </div>
   );
 }
 
@@ -448,7 +485,7 @@ function InEvent({ view, board }: { view: MatchView; board: Board }) {
 }
 
 export function MatchPage({ matchId }: { matchId: string }) {
-  const board = useBoard(undefined, { match: matchId });
+  const board = useBoard(undefined, { match: matchId, official: true });
   const room = useRoom();
   const { atlas, now, times } = board;
   const match = atlas.match(matchId);
@@ -543,6 +580,7 @@ export function MatchPage({ matchId }: { matchId: string }) {
         now={now}
         times={times}
         pending={match.status !== "finished"}
+        grid={board.grid}
         also={
           <>
             {view.discipline.id === "lol" ? (

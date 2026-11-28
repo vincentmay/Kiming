@@ -31,6 +31,12 @@ import { game } from "./validators";
  *
  * A game in progress is looked at every thirty seconds. A finished game that has no detail yet
  * is read once, a look a minute from start to end, and never again.
+ *
+ * Since GRID's official record came in (`grid.ts`), this feed is the record for two things
+ * only: a game while it is being played, which GRID has five minutes late, and the course of a
+ * game (what fell at which minute, the gold lead by the minute), which GRID's Open Access does
+ * not have. For the end of a finished game the page about the match shows GRID's figures
+ * where GRID has them, over the ones read here.
  */
 
 const API = "https://esports-api.lolesports.com/persisted/gw";

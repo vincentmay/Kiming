@@ -2,6 +2,7 @@ import { Atlas, type Match, type Tournament } from "@bearing/domain";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { lichessId, roundOf, useRoundGames, withLive } from "../lib/chess-live";
 import { rawOf } from "../lib/later";
+import { useOfficial } from "../lib/official";
 import { useArchived, useAtlas, useDetailed, useMinute, useVeiled } from "../lib/world";
 import { type MatchView, summarize } from "./model";
 import { type Times, useTimes } from "./time";
@@ -14,6 +15,8 @@ export interface Board {
   view(match: Match): MatchView;
   /** What the page asked to have whole is still on its way. */
   loading: boolean;
+  /** Something on the page is GRID's official record, which the page then credits. */
+  grid: boolean;
 }
 
 /**
@@ -22,10 +25,13 @@ export interface Board {
  */
 export function useBoard(
   subject?: string,
-  /** What this page needs whole: one match, or the matches of one team or player. */
-  whole?: { match?: string; side?: string; event?: string },
+  /**
+   * What this page needs whole: one match, or the matches of one team or player. `official`
+   * lays GRID's record of League matches over the match or the event (`useOfficial`).
+   */
+  whole?: { match?: string; side?: string; event?: string; official?: boolean },
 ): Board {
-  const { match, side, event } = whole ?? {};
+  const { match, side, event, official = false } = whole ?? {};
   // An event, team or player from before the weeks the screens read at once is read first.
   const named = useMemo(
     () => ({
@@ -83,7 +89,8 @@ export function useBoard(
     };
   }, [detailed.atlas, ids]);
   const theirs = useArchived(detailed.atlas, named2.events, named2.people);
-  const atlas = useHeard(theirs.atlas, match, event, !detailed.loading);
+  const heard = useHeard(theirs.atlas, match, event, !detailed.loading);
+  const { atlas, grid } = useOfficial(heard, { match, event }, official);
   const loading = own.loading || detailed.loading || theirs.loading;
   const now = useMinute();
   const times = useTimes();
@@ -91,7 +98,7 @@ export function useBoard(
     (match: Match) => summarize(atlas, match, now, times, subject),
     [atlas, now, times, subject],
   );
-  return { atlas, now, times, view, loading };
+  return { atlas, now, times, view, loading, grid };
 }
 
 /**
