@@ -1,6 +1,7 @@
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { pictureKey, readablePicture } from "@bearing/domain";
 import { seasonPart } from "./seasons";
 import { competitor, match, stint, tournament } from "./validators";
 
@@ -14,6 +15,43 @@ import { competitor, match, stint, tournament } from "./validators";
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 type Doc = Infer<typeof match>;
+
+type PlayerDoc = Extract<Infer<typeof competitor>, { kind: "player" }>;
+
+/**
+ * The colour read from a player's picture, kept only while it is still that picture. A picture
+ * that cannot be read is marked as read at once, so that nobody asks its host for it; any other
+ * new picture is left without a colour, to be read (`photoColours.ts`). No picture, no colour.
+ */
+function withColourOf(doc: PlayerDoc, kept: PlayerDoc["photoColour"]): PlayerDoc {
+  const { photoColour: _, ...rest } = doc;
+  const key = pictureKey(rest.image);
+  if (!rest.image || !key) return rest;
+  if (kept?.from === key) return { ...rest, photoColour: kept };
+  return readablePicture(rest.image) ? rest : { ...rest, photoColour: { from: key } };
+}
+
+/**
+ * A player written again keeps what other sources found for them: the picture, where the new
+ * copy has none, and the colour read from that picture while it is still the same picture.
+ */
+export function keepPicture(fresh: PlayerDoc, before: PlayerDoc): PlayerDoc {
+  const kept: PlayerDoc =
+    !fresh.image && before.image
+      ? { ...fresh, image: before.image, imageCredit: before.imageCredit }
+      : fresh;
+  return withColourOf(kept, before.photoColour);
+}
+
+/** A player with a new picture: the colour read from the one before goes with it. */
+export function withPicture(doc: PlayerDoc, image: string, imageCredit?: string): PlayerDoc {
+  return withColourOf({ ...doc, image, imageCredit }, doc.photoColour);
+}
+
+/** Whether a player's picture is still to be read for its colour. */
+export function unread(doc: Infer<typeof competitor>): boolean {
+  return doc.kind === "player" && !!doc.image && !doc.photoColour;
+}
 
 /**
  * Whether a game's label only numbers it ("Map 2", "Game 3"), as a source that does not know
@@ -107,20 +145,24 @@ export const put = internalMutation({
       if (!row) await ctx.db.insert("digests", { key, hash });
       else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
     }
+    const fresh: string[] = [];
     for (const doc of args.competitors ?? []) {
       const row = await ctx.db
         .query("competitors")
         .withIndex("by_key", (q) => q.eq("key", doc.id))
         .first();
       // A picture another source found for a player (Wikidata, Lichess) is kept when this
-      // source has none.
+      // source has none, and so is the colour read from the picture.
       const kept =
-        row?.doc.kind === "player" && doc.kind === "player" && !doc.image && row.doc.image
-          ? { ...doc, image: row.doc.image, imageCredit: row.doc.imageCredit }
-          : doc;
-      if (!row) await ctx.db.insert("competitors", { key: doc.id, doc });
-      else if (!same(row.doc, kept)) await ctx.db.patch("competitors", row._id, { doc: kept });
+        doc.kind === "player" ? keepPicture(doc, row?.doc.kind === "player" ? row.doc : doc) : doc;
+      const written = !row || !same(row.doc, kept);
+      if (!row) await ctx.db.insert("competitors", { key: doc.id, doc: kept });
+      else if (written) await ctx.db.patch("competitors", row._id, { doc: kept });
+      if (written && unread(kept)) fresh.push(doc.id);
     }
+    // New pictures have their colour read straight away.
+    if (fresh.length)
+      await ctx.scheduler.runAfter(0, internal.photoColoursRead.read, { keys: fresh });
     for (const doc of args.stints ?? []) {
       const row = await ctx.db
         .query("stints")

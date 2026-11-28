@@ -21,7 +21,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { fingerprint } from "./ingest";
+import { fingerprint, keepPicture, unread, withPicture } from "./ingest";
 import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
 
@@ -672,13 +672,12 @@ export const store = internalMutation({
         await ctx.db.insert("competitors", { key: doc.id, doc });
         continue;
       }
-      // A broadcast knows nothing of a player's picture; the one found for them is kept.
+      // A broadcast knows nothing of a player's picture; the one found for them is kept, and
+      // the colour read from it.
       const kept =
         row.doc.kind === "player" && doc.kind === "player"
           ? {
-              ...doc,
-              image: row.doc.image,
-              imageCredit: row.doc.imageCredit,
+              ...keepPicture({ ...doc, image: undefined, imageCredit: undefined }, row.doc),
               // The organisations a player plays for are found by the daily job (`seasons.ts`).
               ...(row.doc.orgs && { orgs: row.doc.orgs }),
               ...(row.doc.orgId && { orgId: row.doc.orgId }),
@@ -909,10 +908,13 @@ export const setFace = internalMutation({
       .query("competitors")
       .withIndex("by_key", (q) => q.eq("key", key))
       .first();
-    if (row?.doc.kind === "player")
-      await ctx.db.patch("competitors", row._id, {
-        doc: { ...row.doc, image, imageCredit: credit },
-      });
+    if (row?.doc.kind !== "player") return null;
+    const doc = withPicture(row.doc, image, credit);
+    await ctx.db.patch("competitors", row._id, { doc });
+    // A picture that can be read has its colour read straight away; Lichess's own cannot, and
+    // are marked as read by `withPicture`.
+    if (unread(doc))
+      await ctx.scheduler.runAfter(0, internal.photoColoursRead.read, { keys: [key] });
     return null;
   },
 });

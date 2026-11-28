@@ -61,4 +61,7 @@ crons.interval("health", { hours: 24 }, internal.health.log, {});
 // Pictures of players no other source has, from Wikidata and Wikimedia Commons (`wikidata.ts`).
 crons.interval("player pictures", { hours: 24 }, internal.wikidata.pictures, {});
 
+// The colour of each new picture of a player, for their signature (`photoColours.ts`).
+crons.interval("picture colours", { hours: 24 }, internal.photoColoursRead.read, {});
+
 export default crons;

@@ -205,6 +205,8 @@ function DiscOf({
     if (wanted) arrivedBefore.set(wanted, found);
     setState("shown");
   };
+  // A player's own colour rings their face. Without a face, their crest is drawn instead.
+  const ring = side.person && side.own && picture ? side.own : undefined;
   return (
     <span
       className="bx-disc"
@@ -213,9 +215,21 @@ function DiscOf({
       data-shown={picture && state === "shown" ? "" : undefined}
       data-dim={verdict?.dim ? "" : undefined}
       data-pale={verdict?.pale ? "" : undefined}
-      style={{ "--s": `${size}px`, background: side.color, color: side.ink } as CSSProperties}
+      data-own={ring ? "" : undefined}
+      data-crest={side.crest && !picture ? (side.ink === "#000" ? "light" : "dark") : undefined}
+      style={
+        {
+          "--s": `${size}px`,
+          "--own": ring,
+          background: side.color,
+          color: side.ink,
+        } as CSSProperties
+      }
       aria-hidden
     >
+      {side.crest ? (
+        <span className="bx-crest" style={{ backgroundImage: `url("${side.crest}")` }} />
+      ) : null}
       {size >= 30 && !picture ? <span>{side.short}</span> : null}
       {/* A small disc of a person without a picture is not left blank: their first letter. */}
       {size < 30 && size >= 18 && !picture && side.name ? (

@@ -477,6 +477,33 @@ body {
 .bx-disc[data-shown] img {
   opacity: 1;
 }
+/*
+ * A player's crest, where there is no picture of them, and behind a picture until it arrives
+ * (and through a cut-out one). The letters stand on it with a soft shade of their own.
+ */
+.bx-disc > .bx-crest {
+  place-self: stretch;
+  border-radius: 50%;
+  background: center / cover no-repeat;
+}
+.bx-disc[data-crest="dark"] > span:not(.bx-crest) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.bx-disc[data-crest="light"] > span:not(.bx-crest) {
+  text-shadow: 0 1px 3px rgb(255 255 255 / 0.35);
+}
+/*
+ * A player's own colour, as a ring round their face, drawn over the picture's edge. It is
+ * there while the face is on its way.
+ */
+.bx-disc[data-own][data-pic="person"]::after {
+  content: "";
+  grid-area: 1 / 1;
+  place-self: stretch;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 max(2px, calc(var(--s) * 0.06)) var(--own);
+  pointer-events: none;
+}
 /* A mark that would be lost on the ground it is shown on keeps a plain plate under it. */
 .bx[data-theme="dark"] .bx-disc[data-pic="mark"][data-dim],
 .bx[data-theme="light"] .bx-disc[data-pic="mark"][data-pale] {

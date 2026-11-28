@@ -56,7 +56,10 @@ export default defineSchema({
   competitors: defineTable({ key: v.string(), doc: competitor })
     .index("by_key", ["key"])
     .index("by_doc_orgId", ["doc.orgId"])
-    .index("by_doc_discipline", ["doc.discipline"]),
+    .index("by_doc_discipline", ["doc.discipline"])
+    // Players with a picture whose colour has not been read: their `photoColour` is absent
+    // (see photoColours.ts), and they are found without looking through everyone.
+    .index("by_photo", ["doc.kind", "doc.photoColour.from", "doc.image"]),
   tournaments: defineTable({
     key: v.string(),
     /**

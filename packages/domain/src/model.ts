@@ -79,6 +79,13 @@ export interface Player {
   orgId?: string;
   /** Every organisation the player has played for, with the days where they are known. */
   orgs?: { orgId: string; from?: string; to?: string }[];
+  /**
+   * The most vivid colour in the picture, read once by the backend. `from` is the key of the
+   * picture it was read from (`pictureKey`); where it is not the picture's now, the colour
+   * counts for nothing. `colour` is absent where the picture has no colour to speak of (a grey
+   * ground, a black suit) or could not be read.
+   */
+  photoColour?: { from: string; colour?: string };
 }
 
 export type Competitor = Team | Player;
