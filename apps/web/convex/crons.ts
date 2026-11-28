@@ -32,7 +32,7 @@ crons.interval("valve ranking", { hours: 24 }, internal.valve.sync, {});
 crons.interval("league tenures", { hours: 24 }, internal.leaguepedia.tenures, {});
 
 // Chess players new to the store are looked up for a picture, once each.
-crons.interval("chess faces", { hours: 24 }, internal.lichess.faces, {});
+crons.interval("chess faces", { hours: 2 }, internal.lichess.faces, {});
 
 // What is long over is removed once a day.
 crons.interval("retention", { hours: 24 }, internal.retention.prune, {});

@@ -516,9 +516,10 @@ a.bx-pp-st:hover {
     display: flex;
     overflow-x: auto;
     scrollbar-width: none;
-    margin: 0 -12px;
-    padding: 0 12px 4px;
+    margin: -8px -12px -4px;
+    padding: 8px 12px 8px;
     scroll-snap-type: x proximity;
+    scroll-padding-inline: 12px;
   }
   .bx .bx-pp-yc {
     flex: none;

@@ -640,6 +640,8 @@ export const noteRounds = internalMutation({
 });
 
 const FACES_PER_RUN = 40;
+/** Players asked about in one run while a round is being played. */
+const FACES_WHILE_PLAYING = 8;
 /** Earlier rounds of a running event read in one run. */
 const EARLIER_PER_RUN = 3;
 /** Parts of an event read whole in one run. */
@@ -697,10 +699,12 @@ export const faces = internalAction({
       ctx,
       async () => {
         if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
-        // Not while a round is being played: the turn belongs to the games then.
+        // While a round is being played the turn belongs mostly to the games: only a few are
+        // asked about then. Some round is being played nearly always, so none at all would
+        // leave the best-known players without a face for good.
         const playing = await ctx.runQuery(internal.lichess.liveTours, {});
-        if (playing.length) return null;
-        const wanted: string[] = await ctx.runQuery(internal.lichess.faceless, {});
+        const all: string[] = await ctx.runQuery(internal.lichess.faceless, {});
+        const wanted = playing.length ? all.slice(0, FACES_WHILE_PLAYING) : all;
         for (const key of wanted) {
           await pause(1000);
           const response = await fetch(
@@ -727,7 +731,7 @@ export const faces = internalAction({
           });
         }
         // More may be waiting; a full run books the next.
-        if (wanted.length >= FACES_PER_RUN)
+        if (!playing.length && wanted.length >= FACES_PER_RUN)
           await ctx.scheduler.runAfter(30_000, internal.lichess.faces, {});
         return null;
       },

@@ -1,6 +1,6 @@
 // Generated from brand/assets/v1-2 by brand/assets/v1-2/app-logo.mjs; do not edit by hand.
-// The Kiming mark: three exposures of one sunrise over one horizon. The lowest disc is Sunrise
-// amber, the risen ones indigo; the line and the word take the ink. Colours come from CSS
+// The Kiming mark: three exposures of one sunrise over one horizon, all three indigo, the lowest
+// faintest; the line and the word take the ink. Colours come from CSS
 // (.bx-m1, .bx-m2, .bx-m3), so the mark follows the theme.
 
 const MARK = [

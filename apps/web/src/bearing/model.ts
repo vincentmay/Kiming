@@ -184,6 +184,17 @@ export function standIn(of: {
   };
 }
 
+/** Which side has White in a chess match's game being played, or the next one; else the first. */
+function piecesOf(atlas: Atlas, match: Match): 0 | 1 | undefined {
+  if (atlas.tournament(match.tournamentId)?.discipline !== "chess") return undefined;
+  const game =
+    match.games.find((g) => g.status === "live") ??
+    match.games.find((g) => g.status === "scheduled") ??
+    match.games[0];
+  const first = game?.firstSide;
+  return first === 0 || first === 1 ? first : undefined;
+}
+
 function sidesOf(atlas: Atlas, match: Match, subject?: string): SideView[] {
   // Two sides with no colours of their own, as chess players always are and a team can be:
   // one takes ink, the other the surface colour. Ink goes to the one the page is about, else
@@ -216,7 +227,16 @@ function sidesOf(atlas: Atlas, match: Match, subject?: string): SideView[] {
     return side;
   });
   const [a, b] = sides;
-  if (sides.length === 2 && a && b && a.color === "var(--ink)" && b.color === "var(--ink)") {
+  // At the board the colours are the pieces': whoever has White in the game being played, or
+  // the next one, is drawn white, the other black, in either theme.
+  const white = piecesOf(atlas, match);
+  if (sides.length === 2 && a && b && white !== undefined) {
+    for (const [i, side] of [a, b].entries()) {
+      if (side.color !== "var(--ink)") continue;
+      side.color = i === white ? "#fff" : "#000";
+      side.ink = i === white ? "#000" : "#fff";
+    }
+  } else if (sides.length === 2 && a && b && a.color === "var(--ink)" && b.color === "var(--ink)") {
     const pale = inked === 0 ? b : a;
     pale.color = "var(--surface)";
     pale.ink = "var(--ink)";

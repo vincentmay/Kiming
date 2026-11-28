@@ -116,23 +116,14 @@ function LiveCard({
             <Ping />
             {atlas.discipline(tournament.discipline).short}
           </span>
-          <span>{tournament.short}</span>
+          <span>{live === 1 ? "1 game" : `${live} games`} live</span>
           {item.matches.some((m) => atlas.isFollowed(m)) ? (
             <Star size={16} className="bx-starred" aria-label="You follow this" />
           ) : null}
         </div>
-        <div>
-          <div className="bx-ln">
-            <span />
-            <span>{tournament.name}</span>
-          </div>
-          <div className="bx-ln" data-quiet="">
-            <span />
-            <span>
-              {live} {live === 1 ? "game" : "games"} being played
-            </span>
-          </div>
-        </div>
+        <b className="bx-ch-ev" title={tournament.name}>
+          {tournament.name}
+        </b>
         <div className="bx-ch-f">
           <span>{atlas.roundOf(first)?.name ?? atlas.stageOf(first).name}</span>
         </div>
@@ -173,14 +164,10 @@ function LiveCard({
       </div>
       {view.solo || !a || !b ? (
         <div>
-          <div className="bx-ln">
-            <span />
-            <span>{view.where}</span>
-          </div>
-          <div className="bx-ln" data-quiet="">
-            <span />
-            <span>{view.standings[0] ? `${view.standings[0].side.name} leads` : ""}</span>
-          </div>
+          <b className="bx-ch-ev">{view.where}</b>
+          {view.standings[0] ? (
+            <span className="bx-ch-sub">{view.standings[0].side.name} leads</span>
+          ) : null}
         </div>
       ) : (
         <div>
@@ -222,20 +209,14 @@ function NextCard({ item, board }: { item: Upcoming; board: Board }) {
       </div>
       {view.solo || !a || !b ? (
         <div>
-          <div className="bx-ln">
-            <span />
-            <span>{view.where}</span>
-          </div>
-          <div className="bx-ln" data-quiet="">
-            <span />
-            <span>
-              {view.sides
-                .filter((s) => s.id)
-                .slice(0, 4)
-                .map((s) => s.name)
-                .join(", ")}
-            </span>
-          </div>
+          <b className="bx-ch-ev">{view.where}</b>
+          <span className="bx-ch-sub">
+            {view.sides
+              .filter((s) => s.id)
+              .slice(0, 4)
+              .map((s) => s.name)
+              .join(", ")}
+          </span>
         </div>
       ) : (
         <div>

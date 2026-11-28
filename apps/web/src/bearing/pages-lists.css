@@ -90,7 +90,7 @@
   opacity: 0.6;
 }
 .bx-pdots i[data-k="mine"] {
-  background: var(--k-amber-400);
+  background: var(--accent);
   opacity: 1;
 }
 .bx .bx-wk {
@@ -567,8 +567,8 @@ a.bx-tok:active {
   }
   /* The chips run off the card's edges and scroll, rather than piling up. */
   .bx-toks {
-    margin: 0 -16px;
-    padding: 0 16px;
+    margin: -6px -16px;
+    padding: 6px 16px;
     width: calc(100% + 32px);
     flex-wrap: nowrap;
     justify-content: flex-start;

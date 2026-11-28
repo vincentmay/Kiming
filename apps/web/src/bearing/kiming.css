@@ -12,7 +12,7 @@
   --sunk: #eeeef1;
   --ink: #000;
   --accent-soft: var(--k-indigo-50);
-  --sunrise-soft: #fff3e2;
+  --sunrise-soft: var(--k-indigo-50);
   --r-card: 26px;
   --r-row: 24px;
   font-size: 14px;
@@ -24,7 +24,7 @@
     --sunk: #1c1c21;
     --on-accent: #000;
     --accent-soft: rgb(159 181 254 / 0.14);
-    --sunrise-soft: rgb(254 174 67 / 0.14);
+    --sunrise-soft: rgb(159 181 254 / 0.14);
   }
 }
 .bx[data-theme="dark"] {
@@ -33,7 +33,7 @@
   --sunk: #1c1c21;
   --on-accent: #000;
   --accent-soft: rgb(159 181 254 / 0.14);
-  --sunrise-soft: rgb(254 174 67 / 0.14);
+  --sunrise-soft: rgb(159 181 254 / 0.14);
 }
 /* The room for the scrollbar is kept on every page, so that going from a long page to a short
    one does not move everything a little to the side. */
@@ -306,8 +306,8 @@ html:has(.bx[data-theme="dark"]) {
   --soft: rgb(255 255 255 / 0.82);
   --tag: #fff;
   --tag-ink: var(--k-indigo-700);
-  --amber: var(--k-amber-400);
-  --amber-soft: rgb(254 174 67 / 0.2);
+  --amber: #fff;
+  --amber-soft: rgb(255 255 255 / 0.2);
   --accent: #fff;
 }
 .bx-stage :focus-visible {
@@ -390,8 +390,9 @@ html:has(.bx[data-theme="dark"]) {
 .bx .bx-stage .bx-disc.bx-disc[data-pic="mark"][data-dim] img {
   filter: brightness(0) invert(1) drop-shadow(0 0 16px rgb(255 255 255 / 0.28));
 }
+/* A disc with letters keeps a fine ring there, so that a black one is not lost on the dark. */
 .bx-stage .bx-disc:not([data-pic]) {
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.28);
 }
 .bx-stage [data-light] {
   display: flex;
@@ -686,6 +687,28 @@ html:has(.bx[data-theme="dark"]) {
   color: var(--sunrise);
   fill: var(--sunrise);
 }
+/* A whole round as one card: the event's name, on up to two lines. */
+.bx-ch-ev {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.bx-ch-sub {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .bx-ln {
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr) auto;
@@ -960,6 +983,14 @@ html:has(.bx[data-theme="dark"]) {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-bottom: 8px;
+}
+/* The palette is one focused surface: its field needs no ring of its own, and a result's ring is
+   drawn inside it, where the list's edge cannot cut it. */
+.bx .bx-pal input:focus-visible {
+  outline: none;
+}
+.bx .bx-pal-list :focus-visible {
+  outline-offset: -2px;
 }
 .bx-pal-list h4 {
   margin: 0;
@@ -1261,9 +1292,11 @@ html:has(.bx[data-theme="dark"]) {
     display: flex;
     overflow-x: auto;
     scrollbar-width: none;
-    margin: 0 -12px;
-    padding: 0 12px 4px;
+    /* Room above for a card that lifts, and around for a focus ring. */
+    margin: -8px -12px -4px;
+    padding: 8px 12px 8px;
     scroll-snap-type: x proximity;
+    scroll-padding-inline: 12px;
   }
   .bx .bx-ch {
     flex: none;
@@ -1469,6 +1502,10 @@ html:has(.bx[data-theme="dark"]) {
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
+  /* A row that scrolls sideways clips on every side: room for a focus ring and a lifted card,
+     given back by the margin so that nothing moves. */
+  padding: 6px;
+  margin: -6px;
 }
 .bx .bx-picks > a,
 .bx .bx-picks > button {

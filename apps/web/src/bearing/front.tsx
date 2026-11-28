@@ -238,7 +238,7 @@ export function Front({
   const line = under(view, board);
   const won = over ? winnerOf(match) : undefined;
   const followed = sides.filter((s) => s.id && board.atlas.followsCompetitor(s.id));
-  // Before a start the viewer is waiting for, first light: amber from below.
+  // Before a start the viewer is waiting for, first light: a pale indigo glow from below.
   const first = !live && !over && followed.length ? 0.9 : 0;
   const stream = match.stream && match.stream.url !== "#" ? match.stream : undefined;
   const open = (children: ReactNode, k: "main" | "quiet") => (
