@@ -6,6 +6,7 @@ import {
   discipline,
   disciplineId,
   follow,
+  game,
   lineupFields,
   mark,
   match,
@@ -114,6 +115,42 @@ export default defineSchema({
     evals: v.optional(v.array(v.number())),
     clocks: v.optional(v.array(v.number())),
   }).index("by_key", ["key"]),
+  /**
+   * GRID's official record of a League series the store already has (`grid.ts`): the start
+   * time Riot set, the series score, and once it is over every game as GRID has it. Kept apart
+   * from `matches` on purpose. GRID's terms allow its data to be shown in the app but not handed
+   * on, so none of it goes into what the backend serves outside the app (the snapshot of the
+   * world at /world.json and the calendars): only the pages about one match or one event ask
+   * for it, and they credit GRID. A write here wakes those pages alone.
+   */
+  official: defineTable({
+    /** The match's id in the store: `ps-match-<id>`. */
+    key: v.string(),
+    /** GRID's own ids of the series and of the tournament it is part of. */
+    series: v.string(),
+    tournament: v.string(),
+    /** GRID's id of the team on each side of the match, in the order of the match's sides. */
+    teams: v.array(v.string()),
+    /** The event in the store the match belongs to, as on the match. */
+    event: v.string(),
+    /** The start time GRID has, in milliseconds, and as written. */
+    at: v.number(),
+    scheduledAt: v.string(),
+    status: v.union(v.literal("scheduled"), v.literal("live"), v.literal("finished")),
+    /** Games won by each side, in the order of the match's sides. */
+    score: v.optional(v.array(v.number())),
+    /** Every game, by the match's sides, once GRID's record of the finished series is read. */
+    games: v.optional(v.array(game)),
+    /** True once the finished series has been read: it is never asked about again. */
+    done: v.boolean(),
+    /** When GRID was last asked about the series as it stands, in milliseconds. */
+    checkedAt: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_series", ["series"])
+    .index("by_event", ["event"])
+    .index("by_done_and_at", ["done", "at"])
+    .index("by_at", ["at"]),
   /**
    * What a source last handed over, piece by piece, as a fingerprint. A piece that has not
    * changed since is not handed over again, so nothing is read to find that out.

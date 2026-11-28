@@ -436,6 +436,45 @@ a.bx-mp-sbn:hover {
 .bx-src b {
   color: var(--ink);
 }
+/* GRID's credit, under the line: the logo, the words its terms ask for, and that nobody endorses us. */
+.bx-src-grid {
+  margin-top: 8px;
+  display: grid;
+  gap: 2px;
+  font-weight: 500;
+}
+.bx-src-grid p {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bx-src-grid p:first-child {
+  font-weight: 600;
+}
+.bx-src-grid-mark {
+  display: inline-flex;
+  align-items: center;
+}
+.bx-src .bx-src-grid-mark {
+  text-decoration: none;
+}
+.bx-src-grid-mark img {
+  display: block;
+  height: 18px;
+  width: auto;
+  opacity: 0.8;
+}
+/* The logo is dark; on a dark ground it is turned light, as GRID shows it there itself. */
+@media (prefers-color-scheme: dark) {
+  .bx:not([data-theme="light"]) .bx-src-grid-mark img {
+    filter: invert(1);
+  }
+}
+.bx[data-theme="dark"] .bx-src-grid-mark img {
+  filter: invert(1);
+}
 
 @media (max-width: 899.98px) {
   .bx-mp-chess {

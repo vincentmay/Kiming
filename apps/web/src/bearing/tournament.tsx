@@ -357,7 +357,7 @@ function qualifierFor(name: string): string | undefined {
 }
 
 export function TournamentPage({ tournamentId }: { tournamentId: string }) {
-  const board = useBoard(undefined, { event: tournamentId });
+  const board = useBoard(undefined, { event: tournamentId, official: true });
   const wide = useWide();
   const { atlas, now, times } = board;
   const t = atlas.tournament(tournamentId);
@@ -863,7 +863,13 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
         </div>
       </div>
 
-      <Source provenance={t.provenance} now={now} times={times} pending={status === "live"} />
+      <Source
+        provenance={t.provenance}
+        now={now}
+        times={times}
+        pending={status === "live"}
+        grid={board.grid}
+      />
     </>
   );
 }

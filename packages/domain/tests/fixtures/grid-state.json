@@ -1,0 +1,345 @@
+{
+  "data": {
+    "seriesState": {
+      "id": "2810455",
+      "valid": true,
+      "started": true,
+      "finished": true,
+      "teams": [
+        { "id": "47557", "name": "Hanwha Life Esports", "won": false, "score": 1 },
+        { "id": "47494", "name": "Gen.G Esports", "won": true, "score": 2 }
+      ],
+      "games": [
+        {
+          "sequenceNumber": 2,
+          "started": true,
+          "finished": true,
+          "duration": "PT28M3S",
+          "teams": [
+            {
+              "id": "47494",
+              "name": "Gen.G Esports",
+              "side": "blue",
+              "won": false,
+              "kills": 9,
+              "netWorth": 50120,
+              "objectives": [
+                { "id": "destroyTower", "type": "destroyTower", "completionCount": 2 },
+                { "id": "slayCloudDrake", "type": "slayCloudDrake", "completionCount": 1 }
+              ],
+              "players": []
+            },
+            {
+              "id": "47557",
+              "name": "Hanwha Life Esports",
+              "side": "red",
+              "won": true,
+              "kills": 21,
+              "netWorth": 61004,
+              "objectives": [
+                { "id": "destroyTower", "type": "destroyTower", "completionCount": 10 },
+                { "id": "slayHextechDrake", "type": "slayHextechDrake", "completionCount": 3 },
+                { "id": "slayBaron", "type": "slayBaron", "completionCount": 1 }
+              ],
+              "players": []
+            }
+          ],
+          "draftActions": []
+        },
+        {
+          "sequenceNumber": 1,
+          "started": true,
+          "finished": true,
+          "duration": "PT31M24.512S",
+          "teams": [
+            {
+              "id": "47557",
+              "name": "Hanwha Life Esports",
+              "side": "blue",
+              "won": false,
+              "kills": 8,
+              "netWorth": 54210,
+              "objectives": [
+                { "id": "destroyTower", "type": "destroyTower", "completionCount": 3 },
+                {
+                  "id": "destroyTurretPlateTop",
+                  "type": "destroyTurretPlateTop",
+                  "completionCount": 2
+                },
+                { "id": "slayInfernalDrake", "type": "slayInfernalDrake", "completionCount": 1 }
+              ],
+              "players": [
+                {
+                  "id": "1001",
+                  "name": "Zeus",
+                  "kills": 2,
+                  "deaths": 4,
+                  "killAssistsGiven": 3,
+                  "netWorth": 11820,
+                  "character": { "name": "K'Sante" }
+                },
+                {
+                  "id": "1002",
+                  "name": "Peanut",
+                  "kills": 1,
+                  "deaths": 3,
+                  "killAssistsGiven": 5,
+                  "netWorth": 9310,
+                  "character": { "name": "Vi" }
+                },
+                {
+                  "id": "1003",
+                  "name": "Zeka",
+                  "kills": 3,
+                  "deaths": 3,
+                  "killAssistsGiven": 2,
+                  "netWorth": 12650,
+                  "character": { "name": "Azir" }
+                },
+                {
+                  "id": "1004",
+                  "name": "Viper",
+                  "kills": 2,
+                  "deaths": 3,
+                  "killAssistsGiven": 3,
+                  "netWorth": 13400,
+                  "character": { "name": "Kai'Sa" }
+                },
+                {
+                  "id": "1005",
+                  "name": "Delight",
+                  "kills": 0,
+                  "deaths": 4,
+                  "killAssistsGiven": 6,
+                  "netWorth": 7030,
+                  "character": { "name": "Rell" }
+                }
+              ]
+            },
+            {
+              "id": "47494",
+              "name": "Gen.G Esports",
+              "side": "red",
+              "won": true,
+              "kills": 17,
+              "netWorth": 63980,
+              "objectives": [
+                { "id": "destroyTower", "type": "destroyTower", "completionCount": 9 },
+                { "id": "slayMountainDrake", "type": "slayMountainDrake", "completionCount": 2 },
+                { "id": "slayOceanDrake", "type": "slayOceanDrake", "completionCount": 1 },
+                { "id": "slayRiftHerald", "type": "slayRiftHerald", "completionCount": 1 },
+                { "id": "slayBaron", "type": "slayBaron", "completionCount": 1 }
+              ],
+              "players": [
+                {
+                  "id": "2001",
+                  "name": "Kiin",
+                  "kills": 3,
+                  "deaths": 1,
+                  "killAssistsGiven": 8,
+                  "netWorth": 13900,
+                  "character": { "name": "Rumble" }
+                },
+                {
+                  "id": "2002",
+                  "name": "Canyon",
+                  "kills": 4,
+                  "deaths": 2,
+                  "killAssistsGiven": 9,
+                  "netWorth": 11870,
+                  "character": { "name": "Lee Sin" }
+                },
+                {
+                  "id": "2003",
+                  "name": "Chovy",
+                  "kills": 5,
+                  "deaths": 1,
+                  "killAssistsGiven": 7,
+                  "netWorth": 14520,
+                  "character": { "name": "Orianna" }
+                },
+                {
+                  "id": "2004",
+                  "name": "Ruler",
+                  "kills": 5,
+                  "deaths": 2,
+                  "killAssistsGiven": 6,
+                  "netWorth": 15330,
+                  "character": { "name": "Varus" }
+                },
+                {
+                  "id": "2005",
+                  "name": "Duro",
+                  "kills": 0,
+                  "deaths": 2,
+                  "killAssistsGiven": 12,
+                  "netWorth": 8360,
+                  "character": { "name": "Alistar" }
+                }
+              ]
+            }
+          ],
+          "draftActions": [
+            {
+              "sequenceNumber": "1",
+              "type": "ban",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Yone" }
+            },
+            {
+              "sequenceNumber": "2",
+              "type": "ban",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Ambessa" }
+            },
+            {
+              "sequenceNumber": "3",
+              "type": "ban",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Skarner" }
+            },
+            {
+              "sequenceNumber": "4",
+              "type": "ban",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Corki" }
+            },
+            {
+              "sequenceNumber": "5",
+              "type": "ban",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Aurora" }
+            },
+            {
+              "sequenceNumber": "6",
+              "type": "ban",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Ashe" }
+            },
+            {
+              "sequenceNumber": "7",
+              "type": "pick",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Azir" }
+            },
+            {
+              "sequenceNumber": "8",
+              "type": "pick",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Varus" }
+            },
+            {
+              "sequenceNumber": "9",
+              "type": "pick",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Lee Sin" }
+            },
+            {
+              "sequenceNumber": "10",
+              "type": "pick",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Kai'Sa" }
+            },
+            {
+              "sequenceNumber": "11",
+              "type": "pick",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Rell" }
+            },
+            {
+              "sequenceNumber": "12",
+              "type": "pick",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Alistar" }
+            },
+            {
+              "sequenceNumber": "13",
+              "type": "ban",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Jax" }
+            },
+            {
+              "sequenceNumber": "14",
+              "type": "ban",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Renekton" }
+            },
+            {
+              "sequenceNumber": "15",
+              "type": "ban",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Taliyah" }
+            },
+            {
+              "sequenceNumber": "16",
+              "type": "ban",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Sylas" }
+            },
+            {
+              "sequenceNumber": "17",
+              "type": "pick",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Orianna" }
+            },
+            {
+              "sequenceNumber": "18",
+              "type": "pick",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "Vi" }
+            },
+            {
+              "sequenceNumber": "19",
+              "type": "pick",
+              "drafter": { "id": "47557" },
+              "draftable": { "name": "K'Sante" }
+            },
+            {
+              "sequenceNumber": "20",
+              "type": "pick",
+              "drafter": { "id": "47494" },
+              "draftable": { "name": "Rumble" }
+            }
+          ]
+        },
+        {
+          "sequenceNumber": 3,
+          "started": true,
+          "finished": true,
+          "duration": "PT34M51S",
+          "teams": [
+            {
+              "id": "47557",
+              "name": "Hanwha Life Esports",
+              "side": "blue",
+              "won": false,
+              "kills": 11,
+              "netWorth": 62450,
+              "objectives": [
+                { "id": "destroyTower", "type": "destroyTower", "completionCount": 4 },
+                { "id": "slayChemtechDrake", "type": "slayChemtechDrake", "completionCount": 2 }
+              ],
+              "players": []
+            },
+            {
+              "id": "47494",
+              "name": "Gen.G Esports",
+              "side": "red",
+              "won": true,
+              "kills": 19,
+              "netWorth": 70112,
+              "objectives": [
+                { "id": "destroyTower", "type": "destroyTower", "completionCount": 11 },
+                { "id": "slayChemtechDrake", "type": "slayChemtechDrake", "completionCount": 2 },
+                { "id": "slayElderDragon", "type": "slayElderDragon", "completionCount": 1 },
+                { "id": "slayBaron", "type": "slayBaron", "completionCount": 2 }
+              ],
+              "players": []
+            }
+          ],
+          "draftActions": []
+        }
+      ]
+    }
+  }
+}

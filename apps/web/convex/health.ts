@@ -1,3 +1,4 @@
+import { disagreements } from "@bearing/domain/grid";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalQuery } from "./_generated/server";
@@ -6,7 +7,8 @@ import { internalAction, internalQuery } from "./_generated/server";
  * What the store says that cannot be right, found by rules that hold for every game: a match
  * still waiting long after its time, one "being played" for longer than any match lasts, an
  * event under way that no source has looked at for hours, a round that lists a match the store
- * does not have. Each finding names the thing, so it can be looked at.
+ * does not have, two sources that disagree about a match. Each finding names the thing, so it
+ * can be looked at.
  *
  *     npx convex run health:report
  *
@@ -91,6 +93,22 @@ export const report = internalQuery({
           what: `${doc.name}: ${lost}`,
           id: key,
         });
+    }
+    // Sources that disagree: GRID's official record of a League series against the store's
+    // match from PandaScore, over the last three days and the next one (`disagreements`). The
+    // pages about the match show GRID's; the lists and calendars show the store's.
+    const official = await ctx.db
+      .query("official")
+      .withIndex("by_at", (q) => q.gte("at", now - 72 * HOUR).lte("at", now + 24 * HOUR))
+      .take(400);
+    for (const row of official) {
+      const match = await ctx.db
+        .query("matches")
+        .withIndex("by_key", (q) => q.eq("key", row.key))
+        .first();
+      if (!match) continue;
+      for (const what of disagreements(match.doc, row))
+        findings.push({ rule: "sources disagree", what: `GRID: ${what}`, id: row.key });
     }
     return { checkedAt: new Date(now).toISOString(), findings };
   },
