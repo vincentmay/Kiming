@@ -1,8 +1,9 @@
 import type { World } from "@bearing/domain";
-import { SAMPLE_NOW, advance, buildSampleWorld, rng } from "@bearing/domain/sample";
+import { SAMPLE_NOW, advance, buildSampleWorld, rng, sampleRatings } from "@bearing/domain/sample";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
+import { rated } from "./ratings";
 import { type MutationCtx, internalAction, internalMutation, mutation } from "./_generated/server";
 import {
   competitor,
@@ -52,6 +53,8 @@ const TABLES = [
   "digests",
   "meetings",
   "histories",
+  "results",
+  "ratings",
 ] as const;
 
 const kind = v.union(v.literal("sample"), v.literal("live"));
@@ -123,6 +126,8 @@ export const reload = internalAction({
       await send({ generation, tournaments: world.tournaments });
       for (let i = 0; i < world.matches.length; i += BATCH / 2)
         await send({ generation, matches: world.matches.slice(i, i + BATCH / 2) });
+      // Kiming's own ratings of the sample's teams, so that the screens can show them.
+      await send({ generation, ratings: plain(sampleRatings()) });
     }
     await ctx.runMutation(internal.sample.ready, { generation });
   },
@@ -147,6 +152,7 @@ export const fill = internalMutation({
     competitors: v.optional(v.array(competitor)),
     tournaments: v.optional(v.array(tournament)),
     matches: v.optional(v.array(match)),
+    ratings: v.optional(v.array(rated)),
   },
   handler: async (ctx, args) => {
     // A newer reload has begun: this one's rows are no longer wanted.
@@ -167,6 +173,7 @@ export const fill = internalMutation({
         at: Date.parse(doc.scheduledAt),
         doc,
       });
+    for (const doc of args.ratings ?? []) await ctx.db.insert("ratings", doc);
   },
 });
 

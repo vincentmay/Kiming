@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import {
   competitor,
   discipline,
+  disciplineId,
   follow,
   match,
   organization,
@@ -132,6 +133,46 @@ export default defineSchema({
       }),
     ),
   }).index("by_key", ["key"]),
+  /**
+   * Every finished series of the rated games, as far back as two years, of every tier: what
+   * Kiming's own ratings are worked out from (`ratings.ts`). Low tiers are kept too, since they
+   * tie the teams of different regions and levels together. Written once and hardly read: by
+   * the daily recompute, a page at a time.
+   */
+  results: defineTable({
+    /** The match's id as the store names it: `ps-match-<id>`. */
+    key: v.string(),
+    game: disciplineId,
+    /** When it ended, in milliseconds. */
+    at: v.number(),
+    /** The two teams' ids as the store names them, and the names they played under. */
+    teams: v.array(v.string()),
+    names: v.array(v.string()),
+    /** 0 or 1; absent for a draw. */
+    winner: v.optional(v.number()),
+    /** Series score, in the order of the teams. */
+    score: v.array(v.number()),
+    tier: v.optional(v.string()),
+  })
+    .index("by_key", ["key"])
+    .index("by_game_and_at", ["game", "at"]),
+  /**
+   * Kiming's rating of every team in `results`, worked out afresh once a day. A team's place in
+   * its game is there only where the rating is sure enough to rank.
+   */
+  ratings: defineTable({
+    team: v.string(),
+    game: disciplineId,
+    name: v.string(),
+    rating: v.number(),
+    deviation: v.number(),
+    volatility: v.number(),
+    series: v.number(),
+    lastPlayed: v.number(),
+    rank: v.optional(v.number()),
+  })
+    .index("by_team", ["team"])
+    .index("by_game_and_rank", ["game", "rank"]),
   /** What a signed-in viewer follows. An account holds this and nothing else. */
   follows: defineTable({
     /** The identity's token identifier, as issued by the sign-in provider. */
