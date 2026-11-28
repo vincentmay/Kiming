@@ -34,7 +34,13 @@ let ready: Promise<void> | undefined;
 export function start(): Promise<void> {
   ready ??= (async () => {
     const require = createRequire(import.meta.url);
-    await initWasm(readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm")));
+    // The backend keeps its process between runs and may load this module again in it, while
+    // resvg, kept outside the bundle, stays ready from the first time.
+    await initWasm(readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm"))).catch(
+      (error: unknown) => {
+        if (!String(error).includes("Already initialized")) throw error;
+      },
+    );
   })();
   return ready;
 }
@@ -300,6 +306,9 @@ export async function draw(card: ShareCard, pictures: (string | undefined)[]): P
       k: 105,
     });
   }
+  const t0 = Date.now();
+  const sky = cardSky(WIDTH, HEIGHT, lights);
+  const t1 = Date.now();
   const tree = h(
     "div",
     {
@@ -309,7 +318,7 @@ export async function draw(card: ShareCard, pictures: (string | undefined)[]): P
       backgroundColor: "#0D1C52",
       color: WHITE,
     },
-    img(cardSky(WIDTH, HEIGHT, lights), {
+    img(sky, {
       position: "absolute",
       left: 0,
       top: 0,
@@ -357,5 +366,8 @@ export async function draw(card: ShareCard, pictures: (string | undefined)[]): P
     height: HEIGHT,
     fonts: fonts(),
   });
-  return new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } }).render().asPng();
+  const t2 = Date.now();
+  const out = new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } }).render().asPng();
+  console.log(`sky ${t1 - t0} ms, layout ${t2 - t1} ms, raster ${Date.now() - t2} ms`);
+  return out;
 }

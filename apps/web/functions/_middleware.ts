@@ -39,7 +39,8 @@ export async function onRequest({ request, next }: Context): Promise<Response> {
   const picture = url.pathname.match(PICTURE);
   if (picture) {
     const [, kind, id] = picture;
-    const answer = await fetch(`${STORE}/share/${kind}/${id}.png`, {
+    // The version the page asked for goes along, so that no cache on the way answers with an older one.
+    const answer = await fetch(`${STORE}/share/${kind}/${id}.png${url.search}`, {
       cf: { cacheEverything: true },
     } as RequestInit);
     if (!answer.ok) return Response.redirect(`${url.origin}/og.png`, 302);

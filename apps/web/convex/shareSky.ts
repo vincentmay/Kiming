@@ -257,6 +257,33 @@ function png(width: number, height: number, rgb: Uint8Array): Buffer {
   ]);
 }
 
+/** The sky of an hour behind every card, darkened for the night, as 0 to 1 per channel: drawn once a process. */
+const bases = new Map<string, Float32Array>();
+function baseOf(width: number, height: number, hour: number, seed: number): Float32Array {
+  const key = `${width}x${height}@${hour}/${seed}`;
+  const known = bases.get(key);
+  if (known) return known;
+  const svg = skyCard(hour, { id: "s", seed, width, height }).replace(
+    'width="100%" height="100%"',
+    `width="${width}" height="${height}"`,
+  );
+  const px = new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().pixels;
+  const night = skyForm(hour).night;
+  const dark = [2, 3, 14];
+  const out = new Float32Array(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    // The night darkens the card from above to below, as `.bx-cardsky > i` does.
+    const shade = mixf(0.24, 0.52, y / (height - 1)) * night;
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const o = (y * width + x) * 3;
+      for (let k = 0; k < 3; k++) out[o + k] = mixf(px[i + k]!, dark[k]!, shade) / 255;
+    }
+  }
+  bases.set(key, out);
+  return out;
+}
+
 /**
  * The card's sky with the faces' light in it, as a PNG data URI. The resvg module must be ready
  * (shareDraw.ts starts it).
@@ -267,40 +294,41 @@ export function cardSky(
   lights: SkyLight[],
   { hour = 22.5, seed = 7 } = {},
 ): string {
-  const svg = skyCard(hour, { id: "s", seed, width, height }).replace(
-    'width="100%" height="100%"',
-    `width="${width}" height="${height}"`,
-  );
-  const base = new Resvg(svg, { fitTo: { mode: "width", value: width } }).render();
-  const px = base.pixels;
-  const form = skyForm(hour);
+  const base = baseOf(width, height, hour, seed);
   const light = nebula(width, height, lights, hour, seed + 0.37);
   const W = Math.max(1, Math.round(width * SCALE));
   const H = Math.max(1, Math.round(height * SCALE));
+  // Where each column of the card falls on the smaller picture of the light.
+  const xs0 = new Int32Array(width);
+  const xs1 = new Int32Array(width);
+  const txs = new Float32Array(width);
+  for (let x = 0; x < width; x++) {
+    const sx = clamp((x + 0.5) * SCALE - 0.5, 0, W - 1);
+    xs0[x] = Math.floor(sx);
+    xs1[x] = Math.min(W - 1, xs0[x]! + 1);
+    txs[x] = sx - xs0[x]!;
+  }
   const rgb = new Uint8Array(width * height * 3);
   for (let y = 0; y < height; y++) {
-    // The night darkens the card from above to below, as `.bx-cardsky > i` does.
-    const shade = mixf(0.24, 0.52, y / (height - 1)) * form.night;
     const sy = clamp((y + 0.5) * SCALE - 0.5, 0, H - 1);
-    const y0 = Math.floor(sy);
-    const y1 = Math.min(H - 1, y0 + 1);
-    const ty = sy - y0;
+    const r0 = Math.floor(sy) * W;
+    const r1 = Math.min(H - 1, Math.floor(sy) + 1) * W;
+    const ty = sy - Math.floor(sy);
     for (let x = 0; x < width; x++) {
-      const sx = clamp((x + 0.5) * SCALE - 0.5, 0, W - 1);
-      const x0 = Math.floor(sx);
-      const x1 = Math.min(W - 1, x0 + 1);
-      const tx = sx - x0;
-      const at = (xx: number, yy: number, k: number) => light[(yy * W + xx) * 4 + k]!;
-      const sample = (k: number) =>
-        mixf(mixf(at(x0, y0, k), at(x1, y0, k), tx), mixf(at(x0, y1, k), at(x1, y1, k), tx), ty);
-      const al = clamp(sample(3), 0, 1);
-      const i = (y * width + x) * 4;
+      const a = (r0 + xs0[x]!) * 4;
+      const b = (r0 + xs1[x]!) * 4;
+      const c = (r1 + xs0[x]!) * 4;
+      const d = (r1 + xs1[x]!) * 4;
+      const tx = txs[x]!;
       const o = (y * width + x) * 3;
-      const dark = [2, 3, 14];
-      for (let k = 0; k < 3; k++) {
-        const under = mixf(px[i + k]!, dark[k]!, shade) / 255;
-        rgb[o + k] = Math.round(clamp(sample(k) + under * (1 - al), 0, 1) * 255);
-      }
+      const at = (k: number) => {
+        const top = light[a + k]! + (light[b + k]! - light[a + k]!) * tx;
+        const low = light[c + k]! + (light[d + k]! - light[c + k]!) * tx;
+        return top + (low - top) * ty;
+      };
+      const keep = 1 - clamp(at(3), 0, 1);
+      for (let k = 0; k < 3; k++)
+        rgb[o + k] = Math.round(clamp(at(k) + base[o + k]! * keep, 0, 1) * 255);
     }
   }
   return `data:image/png;base64,${png(width, height, rgb).toString("base64")}`;

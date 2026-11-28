@@ -14,8 +14,11 @@ export const render = internalAction({
   handler: async (ctx, { key, hash, card }): Promise<Id<"_storage">> => {
     const shown = card as ShareCard;
     const faces = shown.sides ?? (shown.hero ? [shown.hero] : []);
+    const t0 = Date.now();
     const pictures = await Promise.all(faces.map((f) => picture(f.image)));
+    const t1 = Date.now();
     const png = await draw(shown, pictures);
+    console.log(`share ${key}: pictures ${t1 - t0} ms, drawing ${Date.now() - t1} ms`);
     const file = await ctx.storage.store(new Blob([new Uint8Array(png)], { type: "image/png" }));
     await ctx.runMutation(internal.share.keep, { key, hash, file });
     return file;
