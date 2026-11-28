@@ -311,6 +311,11 @@ export interface Match {
   next?: { winner?: string; loser?: string };
   /** Cup matches: side indices in finishing order. */
   ranking?: number[];
+  /**
+   * Sources besides the event's own that filled in part of the match, by name ("Wikipedia"),
+   * so that the page can credit them.
+   */
+  also?: string[];
 }
 
 export interface Follow {

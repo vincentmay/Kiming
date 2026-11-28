@@ -49,7 +49,10 @@ looked at; every drawing marks it while it is picked. An event's own colour, tak
   order. Who went through is known from the stage after.
 - **A bracket** is read from its links where the source gives them. A match fed by both losers
   of the round before the final is the match for third place, unless its name says it is an
-  elimination match: the same shape inside a group of four is the group's lower half.
+  elimination match: the same shape inside a group of four is the group's lower half. The
+  PandaScore mapper (`sources/pandascore.ts`) names a stage's format by the same rule: a match
+  for third place is no lower bracket, so eight teams with one beside their final are single
+  elimination, and the match for third is a round of its own before the final.
 - **A knockout with no links** (chess) is read from the pairings: whoever meets after each has
   played an earlier match came through those matches. Two matches fed by the same two are a
   final and a match for third place; several such sets are brackets that play for places

@@ -259,6 +259,7 @@ export const match = v.object({
   stream: v.optional(v.object({ label: text, url: text })),
   next: v.optional(v.object({ winner: maybeText, loser: maybeText })),
   ranking: v.optional(numbers),
+  also: v.optional(v.array(text)),
 });
 
 export const ranking = v.object({
