@@ -11,6 +11,7 @@ import {
   formatPoints,
   inkFor,
   liveGame,
+  raceTime,
   seriesScore,
   winnerOf,
   wornWith,
@@ -106,6 +107,25 @@ export interface MatchView {
    * only the state. The standings keep the sides in the order they are named, with no points.
    */
   veiled: boolean;
+  /** A Trackmania field raced against the clock, or round by round until one is left. */
+  race?: "time-attack" | "knockout";
+}
+
+/**
+ * Where a competitor stands in a field of more than two: their place once they are out or the
+ * match is over, and in a heat by points their place so far. Undefined while they still race
+ * in a knockout, or are not in it.
+ */
+export function fieldPlace(view: MatchView, id: string): number | undefined {
+  const index = view.match.sides.findIndex((s) => s.competitorId === id);
+  if (index < 0 || view.veiled) return undefined;
+  const order = view.match.ranking ?? [];
+  const at = order.indexOf(index);
+  // A knockout being raced lists only those already out, below everyone still in.
+  if (at >= 0) return view.match.sides.length - order.length + at + 1;
+  if (view.race === "knockout") return undefined;
+  const place = view.standings.findIndex((s) => s.index === index);
+  return place >= 0 ? place + 1 : undefined;
 }
 
 function rgb(hex: string): [number, number, number] | undefined {
@@ -449,10 +469,16 @@ export function summarize(
           : y.points - x.points,
     );
 
+  // A Trackmania field raced against the clock, or round by round until one is left.
+  const race = tournament.stages.find((s) => s.id === match.stageId)?.rules?.race;
+  const left = sides.length - (order?.length ?? 0);
+
   let status: string;
   if (live && veiled) status = "Live";
   else if (live) {
-    if (solo) status = `Live · ${standings[0]?.side.name ?? ""} leads`;
+    if (solo && race === "knockout") status = `Live · ${left} of ${sides.length} left`;
+    else if (solo && race === "time-attack") status = "Live · setting times";
+    else if (solo) status = `Live · ${standings[0]?.side.name ?? ""} leads`;
     else if (!game) {
       // Between two games: say what has just been decided.
       const done = match.games.findLast((g) => g.status === "finished");
@@ -476,6 +502,9 @@ export function summarize(
     const w = winnerOf(match);
     status =
       w === "draw" ? "Final · drawn" : w === undefined ? "Final" : `Final · ${wins(sides[w])}`;
+    // A time attack is not won: its first is the fastest.
+    if (race === "time-attack" && typeof w === "number")
+      status = `Final · ${sides[w]?.name ?? ""} fastest`;
   }
 
   // The score to lead with is the smallest thing that has a real score.
@@ -486,15 +515,32 @@ export function summarize(
   const count = (n: number) => `${formatPoints(n)} ${n === 1 ? discipline.unit.one : many}`;
   if (solo) {
     headline = [
-      game?.cup ? `Round ${game.cup.round}` : live ? "Live" : wins(standings[0]?.side) || status,
+      game?.cup
+        ? `Round ${game.cup.round}`
+        : live && race === "knockout"
+          ? `${left} left`
+          : live
+            ? "Live"
+            : race === "time-attack" && standings[0] && !veiled
+              ? `${standings[0].side.name} fastest`
+              : wins(standings[0]?.side) || status,
     ];
+    // Each with what they have: points, a time, or in a knockout nothing but their place.
+    const times = (game ?? last)?.times;
+    const withValue = (s: (typeof standings)[number]) =>
+      times
+        ? `${s.side.name} ${raceTime(times[s.index] ?? -1)}`
+        : race === "knockout"
+          ? s.side.name
+          : `${s.side.name} ${s.points}`;
+    // A field of many names the first few and counts the rest.
+    const rest = standings.slice(2);
     subs = [
-      standings[0] ? `${standings[0].side.name} ${standings[0].points}` : "",
-      standings[1] ? `${standings[1].side.name} ${standings[1].points}` : "",
-      standings
-        .slice(2)
-        .map((s) => `${s.side.name} ${s.points}`)
-        .join(" · "),
+      standings[0] ? withValue(standings[0]) : "",
+      standings[1] ? withValue(standings[1]) : "",
+      rest.length > 4
+        ? `${rest.slice(0, 2).map(withValue).join(" · ")} · ${rest.length - 2} more`
+        : rest.map(withValue).join(" · "),
     ];
   } else if (inGame) {
     subs = [
@@ -559,6 +605,7 @@ export function summarize(
     series: solo ? (rows[0] ?? []) : seriesDots,
     standings,
     veiled,
+    race,
   };
 }
 
@@ -578,7 +625,12 @@ export function lineOf(view: MatchView): string {
   const line = `${view.discipline.short} · ${view.event}`;
   if (!view.solo) return line;
   const known = view.sides.filter((s) => s.id).map((s) => s.name);
-  return `${line} · ${known.length ? known.join(", ") : "field not decided yet"}`;
+  // A field of many: the first few, and how many more.
+  const named =
+    known.length > 6
+      ? `${known.slice(0, 4).join(", ")} and ${known.length - 4} more`
+      : known.join(", ");
+  return `${line} · ${known.length ? named : "field not decided yet"}`;
 }
 
 /** "A v B", or the event when there is a whole field. */

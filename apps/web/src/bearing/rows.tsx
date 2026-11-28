@@ -112,7 +112,10 @@ export function MatchRow({
             {view.veiled && begun ? (
               <Later />
             ) : done ? (
-              <small>{view.standings[0]?.side.name ?? ""} won</small>
+              <small>
+                {view.standings[0]?.side.name ?? ""}{" "}
+                {view.race === "time-attack" ? "fastest" : "won"}
+              </small>
             ) : null}
           </div>
         ) : (

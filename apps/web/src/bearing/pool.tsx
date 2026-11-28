@@ -236,6 +236,8 @@ export function PoolDrawing({
   }
   if (pool.shape === "heats") {
     const through = stage.rules?.advancePerMatch ?? 1;
+    // The event's last stage: its last round's first place wins the event.
+    const final = pool.tournament.stages.at(-1)?.id === stage.id;
     return (
       <div className="bx-e-cup">
         {stage.rounds.map((round) => {
@@ -244,7 +246,13 @@ export function PoolDrawing({
             <div key={round.id} className="bx-e-heats">
               <h3>{round.name}</h3>
               {heats.map((m) => (
-                <Heat key={m.id} match={m} board={board} through={through} />
+                <Heat
+                  key={m.id}
+                  match={m}
+                  board={board}
+                  through={through}
+                  final={final && round === stage.rounds.at(-1)}
+                />
               ))}
             </div>
           ) : null;

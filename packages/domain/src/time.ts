@@ -124,4 +124,12 @@ export function countryName(country: string | undefined): string {
   }
 }
 
+/** A Trackmania time in milliseconds as racers write it: 38.106, or 1:02.345. */
+export function raceTime(ms: number): string {
+  if (!(ms >= 0)) return "–";
+  const minutes = Math.floor(ms / 60_000);
+  const seconds = ((ms % 60_000) / 1000).toFixed(3);
+  return minutes ? `${minutes}:${seconds.padStart(6, "0")}` : seconds;
+}
+
 export const durations = { MINUTE, HOUR, DAY };

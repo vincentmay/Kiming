@@ -16,6 +16,7 @@
     "./sample/follows": "./src/sample/follows.ts",
     "./sample/seasons": "./src/sample/seasons.ts",
     "./lichess": "./src/sources/lichess.ts",
+    "./nadeo": "./src/sources/nadeo.ts",
     "./pandascore": "./src/sources/pandascore.ts",
     "./lolesports": "./src/sources/lolesports.ts",
     "./leaguepedia": "./src/sources/leaguepedia.ts",
