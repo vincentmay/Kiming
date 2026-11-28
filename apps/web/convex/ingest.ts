@@ -111,8 +111,14 @@ export const put = internalMutation({
         .query("competitors")
         .withIndex("by_key", (q) => q.eq("key", doc.id))
         .first();
+      // A picture another source found for a player (Wikidata, Lichess) is kept when this
+      // source has none.
+      const kept =
+        row?.doc.kind === "player" && doc.kind === "player" && !doc.image && row.doc.image
+          ? { ...doc, image: row.doc.image, imageCredit: row.doc.imageCredit }
+          : doc;
       if (!row) await ctx.db.insert("competitors", { key: doc.id, doc });
-      else if (!same(row.doc, doc)) await ctx.db.patch("competitors", row._id, { doc });
+      else if (!same(row.doc, kept)) await ctx.db.patch("competitors", row._id, { doc: kept });
     }
     for (const doc of args.stints ?? []) {
       const row = await ctx.db

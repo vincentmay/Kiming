@@ -54,4 +54,7 @@ crons.interval("ratings", { hours: 24 }, internal.ratings.recompute, {});
 // What the store says that cannot be right, written to the log once a day (`health.ts`).
 crons.interval("health", { hours: 24 }, internal.health.log, {});
 
+// Pictures of players no other source has, from Wikidata and Wikimedia Commons (`wikidata.ts`).
+crons.interval("player pictures", { hours: 24 }, internal.wikidata.pictures, {});
+
 export default crons;

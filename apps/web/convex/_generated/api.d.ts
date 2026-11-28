@@ -32,6 +32,7 @@ import type * as shareSky from "../shareSky.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
 import type * as webpush from "../webpush.js";
+import type * as wikidata from "../wikidata.js";
 import type * as wikipedia from "../wikipedia.js";
 import type * as world from "../world.js";
 
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   validators: typeof validators;
   valve: typeof valve;
   webpush: typeof webpush;
+  wikidata: typeof wikidata;
   wikipedia: typeof wikipedia;
   world: typeof world;
 }>;
