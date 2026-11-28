@@ -207,9 +207,10 @@ async function fetchBroadcast(
     games[round.id] = answer.games.map((game) => ({ ...game, ...moves[game.id] }));
   }
   const over = wanted.filter((r) => r.finished && games[r.id]).map((r) => r.id);
-  // The organiser's own table: on every hourly look, and while games are followed only in the
-  // minutes after a round has ended, which is when it changes.
-  const ended = wanted.some((r) => r.finished && Date.now() - (r.finishedAt ?? 0) < 3 * 60_000);
+  // The organiser's own table: on every hourly look, and while games are followed only on the
+  // one look that follows a round's end (looks are half a minute apart), when it changes. Every
+  // look of the minutes after would ask Lichess again for the same table.
+  const ended = wanted.some((r) => r.finished && Date.now() - (r.finishedAt ?? 0) < 40_000);
   const table = !playing || ended ? await standingsOf(detail.tour) : undefined;
   return { tour: detail.tour, rounds: detail.rounds, games, group: detail.group, over, ...table };
 }
