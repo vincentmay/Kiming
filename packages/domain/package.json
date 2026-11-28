@@ -13,7 +13,8 @@
     "./pandascore": "./src/sources/pandascore.ts",
     "./lolesports": "./src/sources/lolesports.ts",
     "./leaguepedia": "./src/sources/leaguepedia.ts",
-    "./valve": "./src/sources/valve.ts"
+    "./valve": "./src/sources/valve.ts",
+    "./wikipedia": "./src/sources/wikipedia.ts"
   },
   "scripts": {
     "test": "vp test"

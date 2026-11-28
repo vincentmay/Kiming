@@ -21,6 +21,7 @@ import type * as repair from "../repair.js";
 import type * as sample from "../sample.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
+import type * as wikipedia from "../wikipedia.js";
 import type * as world from "../world.js";
 
 import type {
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   sample: typeof sample;
   validators: typeof validators;
   valve: typeof valve;
+  wikipedia: typeof wikipedia;
   world: typeof world;
 }>;
 

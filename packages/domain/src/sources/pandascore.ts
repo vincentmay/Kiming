@@ -321,12 +321,19 @@ function toMatch(
 }
 
 /** How a stage works, said only from its structure: who feeds whom, and how long a series is. */
-function explain(format: Stage["format"], teams: number, lengths: number[]): string {
+function explain(
+  format: Stage["format"],
+  teams: number,
+  lengths: number[],
+  /** Whether the losers of the semifinals play for third place. */
+  third = false,
+): string {
   const parts: string[] = [];
   if (format === "single-elim")
     parts.push(
       `${teams ? `${teams} teams, single` : "Single"} elimination: lose once and you are out.`,
     );
+  if (third) parts.push("The losers of the semifinals play for third place.");
   if (format === "double-elim")
     parts.push(
       `${teams ? `${teams} teams. ` : ""}Losing an early match does not end it here: the losers play on in elimination matches.`,
@@ -404,10 +411,28 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
     const mine = raw
       .filter((m) => m.tournament_id === s.id && kept.has(m.id))
       .sort((a, b) => kept.get(a.id)!.scheduledAt.localeCompare(kept.get(b.id)!.scheduledAt));
-    const links = mine.flatMap((m) => m.previous_matches ?? []);
+    // The match for third place: played by the losers of two matches whose winners meet in the
+    // final, and leading nowhere itself. Whoever plays it is out of the running for the title
+    // whatever happens, so it is no lower bracket, and a bracket with one is still single
+    // elimination. A group of four played as a bracket has the same links, and there the
+    // losers' match is an elimination match; only its name tells the two apart, as in
+    // `format.ts`.
+    const leadOn = new Set(mine.flatMap((m) => (m.previous_matches ?? []).map((l) => l.match_id)));
+    const winnerTo = (id: number) =>
+      mine.find((x) => x.previous_matches?.some((f) => f.type === "winner" && f.match_id === id))
+        ?.id;
+    const forThird = (m: PandaMatch) => {
+      const fed = m.previous_matches ?? [];
+      if (fed.length < 2 || leadOn.has(m.id) || fed.some((l) => l.type !== "loser")) return false;
+      const finals = fed.map((l) => winnerTo(l.match_id));
+      const name = roundName(m);
+      const eliminates =
+        /lower|loser|elimination|decider/i.test(name) && !/3rd|third|bronze|place/i.test(name);
+      return !!finals[0] && finals.every((id) => id === finals[0]) && !eliminates;
+    };
     const format: Stage["format"] = !s.has_bracket
       ? "rounds"
-      : links.some((l) => l.type === "loser")
+      : mine.some((m) => !forThird(m) && m.previous_matches?.some((l) => l.type === "loser"))
         ? "double-elim"
         : "single-elim";
 
@@ -428,8 +453,11 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
     const groups = new Map<string, { name: string; order: number; ids: string[] }>();
     for (const m of mine) {
       const name = roundName(m);
-      const key = format === "single-elim" ? `${depthOf(m)}` : name;
-      const order = format === "single-elim" ? depthOf(m) : groups.size;
+      // The match for third is as deep in the tree as the final, but a round of its own, played
+      // before it.
+      const place = format === "single-elim" && forThird(m);
+      const key = format === "single-elim" ? `${place ? "place-" : ""}${depthOf(m)}` : name;
+      const order = format === "single-elim" ? depthOf(m) - (place ? 0.5 : 0) : groups.size;
       const group = groups.get(key) ?? { name, order, ids: [] };
       group.ids.push(matchId(m.id));
       groups.set(key, group);
@@ -455,6 +483,7 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
         format,
         s.teams?.length ?? 0,
         mine.map((m) => m.number_of_games),
+        format === "single-elim" && mine.some(forThird),
       ),
       rounds,
     };
@@ -465,9 +494,14 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
   const placements: Placement[] = [];
   if (last?.winner_id) {
     placements.push({ place: "1st", rank: 1, competitorIds: [teamId(last.winner_id)] });
+    // The final leads nowhere and the winner played it; a match for third leads nowhere too.
     const final = raw
       .filter((m) => m.tournament_id === last.id && m.status === "finished")
-      .find((m) => !raw.some((x) => x.previous_matches?.some((f) => f.match_id === m.id)));
+      .find(
+        (m) =>
+          !raw.some((x) => x.previous_matches?.some((f) => f.match_id === m.id)) &&
+          m.opponents?.some((o) => o.opponent.id === last.winner_id),
+      );
     const loser = final?.opponents?.find((o) => o.opponent.id !== last.winner_id)?.opponent;
     if (
       last.has_bracket &&

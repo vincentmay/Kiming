@@ -25,6 +25,9 @@ crons.interval("league places", { hours: 24 }, internal.leaguepedia.places, {});
 // How two teams about to meet have done against each other before.
 crons.interval("head to head", { hours: 3 }, internal.meetings.sync, {});
 
+// The map and the score of every game of a Counter-Strike Major, from its Wikipedia article.
+crons.interval("major maps", { hours: 3 }, internal.wikipedia.sync, {});
+
 // Counter-Strike's world ranking, which Valve publishes about once a month.
 crons.interval("valve ranking", { hours: 24 }, internal.valve.sync, {});
 
