@@ -437,6 +437,36 @@ export function Champ({
 }
 
 /**
+ * A menu that closes when the viewer points anywhere outside `inside`, or presses Escape.
+ * `inside` holds what belongs to the menu: the button that opens it and the menu itself.
+ */
+export function useDismiss(
+  open: boolean,
+  close: () => void,
+  inside: { current: HTMLElement | null }[],
+) {
+  // The latest of both, without starting over on every render.
+  const latest = useRef({ close, inside });
+  latest.current = { close, inside };
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      const within = latest.current.inside.some((r) => r.current?.contains(event.target as Node));
+      if (!within) latest.current.close();
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") latest.current.close();
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+}
+
+/**
  * The way to the viewer's own corner: their picture or initial when signed in, a figure when
  * not, and a plain gear where there are no accounts at all.
  */
@@ -446,21 +476,7 @@ export function AccountLink({ className }: { className?: string }) {
   const here = useRouterState({ select: (s) => s.location.href });
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", key);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [box]);
   const button = className ? `bx-iconbtn ${className}` : "bx-iconbtn";
   // Without accounts there is nobody to be: the way leads straight to the settings.
   if (account.state === "none") {

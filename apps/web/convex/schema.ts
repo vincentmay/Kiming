@@ -40,9 +40,17 @@ export default defineSchema({
   disciplines: defineTable({ doc: discipline }),
   organizations: defineTable({ doc: organization }),
   rankings: defineTable({ doc: ranking }),
-  stints: defineTable({ key: v.string(), doc: stint }).index("by_key", ["key"]),
-  competitors: defineTable({ key: v.string(), doc: competitor }).index("by_key", ["key"]),
-  tournaments: defineTable({ key: v.string(), doc: tournament }).index("by_key", ["key"]),
+  // The indexes on what is inside `doc` are for the calendars (`calendars.ts`): a player's team,
+  // an organisation's teams and a game's events are found without reading the whole table.
+  stints: defineTable({ key: v.string(), doc: stint })
+    .index("by_key", ["key"])
+    .index("by_doc_playerId", ["doc.playerId"]),
+  competitors: defineTable({ key: v.string(), doc: competitor })
+    .index("by_key", ["key"])
+    .index("by_doc_orgId", ["doc.orgId"]),
+  tournaments: defineTable({ key: v.string(), doc: tournament })
+    .index("by_key", ["key"])
+    .index("by_doc_discipline", ["doc.discipline"]),
   matches: defineTable({
     key: v.string(),
     /** Live matches change every few seconds; the rest hardly ever. They are read apart. */
@@ -120,4 +128,16 @@ export default defineSchema({
   })
     .index("by_user", ["user"])
     .index("by_user_and_kind_and_target", ["user", "kind", "target"]),
+  /**
+   * An account's own calendar: the secret part of its address. Whoever has the address can read
+   * what the account follows, so it is random, never made from who the account is, and can be
+   * replaced by a new one at any time.
+   */
+  calendars: defineTable({
+    /** The identity's token identifier, as in `follows`. */
+    user: v.string(),
+    token: v.string(),
+  })
+    .index("by_token", ["token"])
+    .index("by_user", ["user"]),
 });
