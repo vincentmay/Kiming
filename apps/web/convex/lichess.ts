@@ -394,6 +394,8 @@ const DAY = 24 * 60 * 60_000;
 /** Events looked at by one run of the backfill, and rounds read for each. */
 const BACKFILL_EVENTS = 4;
 const BACKFILL_ROUNDS = 8;
+/** Organisers' tables read in one run, for events with nothing missing. */
+const BACKFILL_TABLES = 8;
 /** How many matches the backfill may read from the store to find what is missing. */
 const BACKFILL_READS = 4000;
 
@@ -475,9 +477,16 @@ export const backfill = internalAction({
           asMatches: boolean;
           rounds: { id: string; whole: boolean }[];
         }[] = await ctx.runQuery(internal.lichess.gaps, { since });
+        const tabled: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
+          scope: "table",
+        });
+        const today = new Date().toISOString().slice(0, 10);
         let looked = 0;
+        let tables = 0;
         for (const event of events) {
-          if (looked >= BACKFILL_EVENTS) break;
+          if (looked >= BACKFILL_EVENTS && tables >= BACKFILL_TABLES) break;
+          const due = tabled[`table:${event.tour}`] !== today && tables < BACKFILL_TABLES;
+          if (looked >= BACKFILL_EVENTS && !due) continue;
           const detail = await get<{ tour: LichessTour; rounds: LichessRound[] }>(`/${event.tour}`);
           if (!detail) continue;
           const whole = new Set(event.rounds.filter((r) => r.whole).map((r) => r.id));
@@ -490,7 +499,7 @@ export const backfill = internalAction({
             detail.rounds.length > 0 &&
             detail.rounds.every((r) => r.finished) &&
             event.end < new Date().toISOString().slice(0, 10);
-          if (lacking.length) {
+          if (lacking.length && looked < BACKFILL_EVENTS) {
             looked++;
             const broadcast = event.asMatches
               ? await fetchBroadcast(event.tour, true)
@@ -505,10 +514,24 @@ export const backfill = internalAction({
             await hand(ctx, broadcast, true, true);
             if (broadcast.over.length)
               await ctx.runMutation(internal.lichess.noteRounds, { ids: broadcast.over });
+            await ctx.runMutation(internal.ingest.put, {
+              digest: { key: `table:${event.tour}`, hash: today },
+            });
             // Whether it is whole now is for the next run to find out.
             continue;
           }
-          if (over)
+          // Nothing missing: the organiser's table is still read once a day, for every event the
+          // store follows and not only the few the hourly look reads.
+          if (due) {
+            tables++;
+            const table = await standingsOf(detail.tour);
+            if (table.standings)
+              await hand(ctx, { tour: detail.tour, rounds: detail.rounds, games: {}, ...table });
+            await ctx.runMutation(internal.ingest.put, {
+              digest: { key: `table:${event.tour}`, hash: today },
+            });
+          }
+          if (over && !lacking.length)
             await ctx.runMutation(internal.ingest.put, {
               digest: { key: `filled:lichess-${event.tour}`, hash: "whole" },
             });
