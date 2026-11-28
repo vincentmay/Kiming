@@ -35,6 +35,15 @@
   --accent-soft: rgb(159 181 254 / 0.14);
   --sunrise-soft: rgb(254 174 67 / 0.14);
 }
+/* The room for the scrollbar is kept on every page, so that going from a long page to a short
+   one does not move everything a little to the side. */
+html:has(.bx) {
+  scrollbar-gutter: stable;
+}
+/* With search open over a short page, that room takes the veil's shade and not the page's white. */
+html:has(.bx-veil) {
+  background: color-mix(in srgb, #020307 50%, #fff);
+}
 html:has(.bx[data-theme="dark"]) {
   background: #000;
 }
@@ -1693,12 +1702,12 @@ html:has(.bx[data-theme="dark"]) {
   .bx-view {
     animation: none;
   }
-  /* Into a page and back out: the new content also takes a small step, from where it came. */
-  .bx-view-in {
-    animation-name: bx-step-in;
-  }
+  /* No step sideways on the way into a page or back out, as the fallback has: the browser
+     measures where the top card ends up while the page still stands a step aside, carries the
+     card there, and lets it jump back when it is done. */
+  .bx-view-in,
   .bx-view-out {
-    animation-name: bx-step-out;
+    animation: none;
   }
   .bx-page > .bx-stage:first-of-type,
   .bx-wt > .bx-stage {
@@ -1715,16 +1724,6 @@ html:has(.bx[data-theme="dark"]) {
   .bx-first > :not(.bx-stage),
   .bx-first > .bx-stage > :not(.bx-cardsky) {
     animation: bx-arrive 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  }
-}
-@keyframes bx-step-in {
-  from {
-    transform: translateX(16px);
-  }
-}
-@keyframes bx-step-out {
-  from {
-    transform: translateX(-16px);
   }
 }
 /* A press during the change still lands on the page. */
