@@ -13,7 +13,7 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 
 /**
  * Pictures of players that no other source has, from Wikidata and Wikimedia Commons: chess
- * players by their FIDE number, Counter-Strike, Rocket League and Trackmania players by their
+ * players by their FIDE number, players of the team games and Trackmania by their
  * Liquipedia page. Commons pictures are freely licensed, and each is shown with who took it and
  * its licence. Once a day, for the players still without a picture who have not been looked up
  * yet; each player is asked about once.
@@ -43,7 +43,7 @@ export const wanting = internalQuery({
       .take(16000);
     const done = new Set(asked.map((row) => row.key.slice(ASKED.length)));
     const out: { key: string; kind: string; id: string }[] = [];
-    for (const game of ["chess", "cs2", "rocket-league", "trackmania"] as const) {
+    for (const game of ["chess", "cs2", "lol", "rocket-league", "trackmania"] as const) {
       const rows = await ctx.db
         .query("competitors")
         .withIndex("by_doc_discipline", (q) => q.eq("doc.discipline", game))
