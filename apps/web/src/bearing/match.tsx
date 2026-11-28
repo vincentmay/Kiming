@@ -28,7 +28,7 @@ import { Front, useRoom } from "./front";
 import { Back, Go } from "./links";
 import { lineupOf } from "./team";
 import { CupPlaces, CupStandings, GameRow } from "./forms";
-import { type Dot, type MatchView, type SideView, bestOf, placeOf, sideOf } from "./model";
+import { type Dot, type MatchView, type SideView, bestOf, memberOf, placeOf } from "./model";
 import type { Times } from "./time";
 import { Disc, Dots, Problem, Waiting } from "./ui";
 
@@ -207,7 +207,7 @@ function lineups(view: MatchView, board: Board): ReactNode {
       >
         {lines.map(({ player, stint, totals }) => (
           <Go key={player.id} to={{ kind: "player", id: player.id }} className="bx-mp-li bx-mp-pl">
-            <Disc side={sideOf(board.atlas, player.id)} size={30} />
+            <Disc side={memberOf(board.atlas, player.id, stint.teamId)} size={30} />
             <span className="bx-mp-t">
               <b>{player.handle}</b>
               <small>

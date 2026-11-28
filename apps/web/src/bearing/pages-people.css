@@ -6,6 +6,16 @@
 /* On the top card. */
 .bx-pp-mark {
   flex: none;
+  position: relative;
+}
+/* Where the second colour of a player's top card shines from: past the face, behind the name. */
+.bx-pp-glow {
+  position: absolute;
+  left: 230%;
+  top: 70%;
+  width: 2px;
+  height: 2px;
+  pointer-events: none;
 }
 .bx-pp-also {
   display: flex;

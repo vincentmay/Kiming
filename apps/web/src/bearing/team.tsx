@@ -21,7 +21,7 @@ import { type Board, useBoard } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
-import { type Dot, type SideView, bestOf, sideOf, standIn } from "./model";
+import { type Dot, type SideView, bestOf, memberOf, sideOf, standIn } from "./model";
 import { MatchRow } from "./rows";
 import { CardSky, light } from "./sky";
 import { Disc, Dots, Flag, Ping, Problem, Role, positionOf, TopCard, Waiting } from "./ui";
@@ -319,7 +319,7 @@ export function PersonRow({
 }) {
   return (
     <Go to={{ kind: "player", id: player.id }} className="bx-pp-li">
-      <Disc side={sideOf(atlas, player.id)} size={34} />
+      <Disc side={memberOf(atlas, player.id, stint.teamId)} size={34} />
       <span>
         <b>{player.handle}</b>
         <span>{player.name || countryName(player.country)}</span>

@@ -5,7 +5,10 @@ import {
   type Tournament,
   champion,
   dateRange,
+  crestImage,
   form,
+  inkFor,
+  signatureOf,
   winnerOf,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
@@ -21,7 +24,7 @@ import { MatchRow, RoundLine } from "./rows";
 import { CardSky } from "./sky";
 import { type Times, until } from "./time";
 import { Disc, Dots, EventMark, Flag, FollowStar, Ping, Tick, TopCard } from "./ui";
-import { useFidePlayer } from "../lib/fide";
+import { type FidePlayer, useFidePlayer } from "../lib/fide";
 import "./pages-lists.css";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -795,23 +798,35 @@ function ListedChip({ id }: { id: string }) {
   const name = player?.name ?? "Chess player";
   return (
     <Link to="/player/$playerId" params={{ playerId: id }} className="bx-tok">
-      <Disc size={28} side={fideSide(name, player?.image)} />
+      <Disc size={28} side={fideSide(id, name, player)} />
       {name}
     </Link>
   );
 }
 
-function fideSide(name: string, image: string | undefined): SideView {
+/**
+ * A chess player from FIDE's list, in their signature: the colour they keep once they play at
+ * an event Kiming has.
+ */
+export function fideSide(
+  id: string,
+  name: string,
+  player: FidePlayer | null | undefined,
+): SideView {
+  const pair = signatureOf({ id, country: player?.country ?? "" });
+  const own = pair.primary;
   return {
     id: null,
     name,
     label: name,
     short: "",
-    color: "var(--ink)",
-    ink: "var(--ground)",
+    color: own,
+    ink: inkFor(own),
     plural: false,
-    image,
+    image: player?.image,
     person: true,
+    own,
+    crest: crestImage(id, pair),
   };
 }
 
@@ -822,7 +837,7 @@ function ListedRow({ id }: { id: string }) {
   return (
     <div className="bx-prow">
       <Link to="/player/$playerId" params={{ playerId: id }}>
-        <Disc size={30} side={fideSide(name, player?.image)} />
+        <Disc size={30} side={fideSide(id, name, player)} />
         <span>
           <b>{name}</b>
           <small>

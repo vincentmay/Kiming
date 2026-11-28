@@ -21,12 +21,51 @@ const p = (
   rating: { system: "FIDE classical", value: rating },
 });
 
+const COMMONS = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
+
+/**
+ * Half the field has a picture, as on Wikimedia Commons, with the colour the backend reads from
+ * it (`scripts/research/signatures.mjs` read them); the other half has none, and is in the
+ * colour of their id and flag only. Caruana's picture has no vivid colour in it.
+ */
+const pictured = (
+  player: Player,
+  path: string,
+  credit: string,
+  colour: string | undefined,
+): Player => ({
+  ...player,
+  image: `${COMMONS}${path}`,
+  imageCredit: `${credit}, Wikimedia Commons`,
+  photoColour: { from: `${COMMONS}${path}`, colour },
+});
+
 /** Ratings are illustrative, not a FIDE list. */
 export const chessPlayers: Player[] = [
-  p("carlsen", "Carlsen", "Magnus Carlsen", "NO", 2833, "1990-11-30"),
-  p("gukesh", "Gukesh", "Gukesh Dommaraju", "IN", 2777, "2006-05-29"),
-  p("caruana", "Caruana", "Fabiano Caruana", "US", 2795, "1992-07-30"),
-  p("nakamura", "Nakamura", "Hikaru Nakamura", "US", 2804, "1987-12-09"),
+  pictured(
+    p("carlsen", "Carlsen", "Magnus Carlsen", "NO", 2833, "1990-11-30"),
+    "1/1a/Magnus_Carlsen_in_2025.jpg/250px-Magnus_Carlsen_in_2025.jpg",
+    "Miroslav.vajdic, CC BY 4.0",
+    "#993451",
+  ),
+  pictured(
+    p("gukesh", "Gukesh", "Gukesh Dommaraju", "IN", 2777, "2006-05-29"),
+    "6/6d/Gukesh_in_2025_%28cropped%29.jpg/250px-Gukesh_in_2025_%28cropped%29.jpg",
+    "Frans Peeters, CC BY-SA 2.0",
+    "#a76fa6",
+  ),
+  pictured(
+    p("caruana", "Caruana", "Fabiano Caruana", "US", 2795, "1992-07-30"),
+    "3/36/Fabiano_Caruana_in_2025.jpg/250px-Fabiano_Caruana_in_2025.jpg",
+    "Frans Peeters, CC BY-SA 2.0",
+    undefined,
+  ),
+  pictured(
+    p("nakamura", "Nakamura", "Hikaru Nakamura", "US", 2804, "1987-12-09"),
+    "d/d5/Hikaru_Nakamura_%282016%29_crop.jpg/250px-Hikaru_Nakamura_%282016%29_crop.jpg",
+    "Andreas Kontokanis, CC BY-SA 2.0",
+    "#5044cb",
+  ),
   p("firouzja", "Firouzja", "Alireza Firouzja", "FR", 2760, "2003-06-18"),
   p("pragg", "Praggnanandhaa", "Praggnanandhaa Rameshbabu", "IN", 2782, "2005-08-10"),
   p("abdusattorov", "Abdusattorov", "Nodirbek Abdusattorov", "UZ", 2768, "2004-09-18"),

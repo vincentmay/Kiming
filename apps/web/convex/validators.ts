@@ -70,6 +70,7 @@ const player = v.object({
   colors: v.optional(colors),
   image: maybeText,
   imageCredit: maybeText,
+  photoColour: v.optional(v.object({ from: text, colour: maybeText })),
 });
 
 export const competitor = v.union(team, player);

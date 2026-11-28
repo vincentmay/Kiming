@@ -1,14 +1,19 @@
 import {
   type Atlas,
+  type Colors,
   type Competitor,
   type Discipline,
   type GameResult,
   type Match,
+  type Player,
   type Tournament,
+  crestImage,
   formatPoints,
+  inkFor,
   liveGame,
   seriesScore,
   winnerOf,
+  wornWith,
 } from "@bearing/domain";
 import { type Times, gameClock } from "./time";
 
@@ -41,6 +46,13 @@ export interface SideView {
   imageDark?: string;
   /** The picture is of a person, and is cropped to the face; a mark is shown whole. */
   person?: boolean;
+  /**
+   * A player's own colour, drawn as a ring round their picture. Among a team's players it is
+   * the second tone beside the team's colour.
+   */
+  own?: string;
+  /** A player's crest (`crestOf` in the domain), drawn where there is no picture of them. */
+  crest?: string;
 }
 
 export type Dot =
@@ -137,25 +149,79 @@ function tag(c: Competitor | undefined): string {
   return c.kind === "team" ? c.short : c.handle.slice(0, 2).toUpperCase();
 }
 
-/** A team or player on its own, outside a match: its own colour, or ink when it has none. */
+/**
+ * A team or player on its own, outside a match: a team's colour, or ink when it has none; a
+ * player's signature, which every player has (`signature.ts` in the domain).
+ */
 export function sideOf(atlas: Atlas, id: string): SideView {
   const c = atlas.competitor(id);
   const name = plainName(atlas, id);
+  if (c?.kind === "player") {
+    const own = atlas.signature(c).primary;
+    return {
+      id,
+      name,
+      label: name,
+      short: tag(c),
+      color: own,
+      ink: inkFor(own),
+      plural: false,
+      image: c.image,
+      person: true,
+      own,
+      crest: crestImage(c.id, atlas.signature(c)),
+    };
+  }
   // A colour that is nearly white or nearly black disappears on one of the two grounds, so a
   // team known by such a colour is drawn in ink, which is always the opposite of the ground.
-  const own = c?.colors?.primary;
-  const color = own && !extreme(own) ? own : "var(--ink)";
+  const given = c?.colors?.primary;
+  const color = given && !extreme(given) ? given : "var(--ink)";
   return {
     id,
     name,
-    label: c?.kind === "team" && name.length > 10 ? c.short : name,
+    label: c && name.length > 10 ? c.short : name,
     short: tag(c),
     color,
     ink: inkOn(color),
-    plural: c?.kind === "team",
+    plural: !!c,
     image: c?.image,
-    imageDark: c?.kind === "team" ? c.imageDark : undefined,
-    person: c?.kind === "player",
+    imageDark: c?.imageDark,
+  };
+}
+
+/**
+ * The colours of the house a player plays for: the team named, else the team they are in now,
+ * else the organisation they are signed to (a chess player can be signed to an esports
+ * organisation). Undefined where there is none, or its colour would not stand on both grounds.
+ */
+function houseOf(atlas: Atlas, playerId: string, teamId?: string): Colors | undefined {
+  const team =
+    atlas.team(teamId ?? "") ??
+    atlas.team(atlas.world.stints.find((s) => s.playerId === playerId && !s.to)?.teamId ?? "");
+  const player = atlas.player(playerId) as (Player & { orgId?: string }) | undefined;
+  const orgId = team?.orgId ?? player?.orgId;
+  const colors =
+    team?.colors ?? atlas.world.organizations.find((o) => o.id === orgId)?.colors ?? undefined;
+  return colors && !extreme(colors.primary) ? colors : undefined;
+}
+
+/**
+ * A player as one of a team or an organisation: in its colour, so that the team reads as one,
+ * with their own as the second tone (`wornWith`). With no house, or one whose colour does not
+ * stand on both grounds, the player is in their own.
+ */
+export function memberOf(atlas: Atlas, playerId: string, teamId?: string): SideView {
+  const side = sideOf(atlas, playerId);
+  const player = atlas.player(playerId);
+  const house = houseOf(atlas, playerId, teamId);
+  if (!player || !house) return side;
+  const pair = wornWith(house, atlas.signature(player));
+  return {
+    ...side,
+    color: pair.primary,
+    ink: inkFor(pair.primary),
+    own: pair.secondary,
+    crest: crestImage(playerId, pair),
   };
 }
 
@@ -196,9 +262,10 @@ function piecesOf(atlas: Atlas, match: Match): 0 | 1 | undefined {
 }
 
 function sidesOf(atlas: Atlas, match: Match, subject?: string): SideView[] {
-  // Two sides with no colours of their own, as chess players always are and a team can be:
-  // one takes ink, the other the surface colour. Ink goes to the one the page is about, else
-  // to the one the viewer follows, else to the first named.
+  // Two sides with no colours of their own, as chess players always are in a match and a team
+  // can be: one takes ink, the other the surface colour. Ink goes to the one the page is about,
+  // else to the one the viewer follows, else to the first named.
+  const chess = atlas.tournament(match.tournamentId)?.discipline === "chess";
   const ids = match.sides.map((s) => s.competitorId);
   const inked =
     subject && ids.includes(subject)
@@ -220,6 +287,13 @@ function sidesOf(atlas: Atlas, match: Match, subject?: string): SideView[] {
       };
     }
     const side = sideOf(atlas, s.competitorId);
+    if (chess) {
+      // A game of chess is drawn in the pieces' colours, never in the players' own.
+      side.color = "var(--ink)";
+      side.ink = inkOn(side.color);
+      side.own = undefined;
+      side.crest = undefined;
+    }
     if (match.sides.length > 2) {
       side.color = FIELD[i % FIELD.length] ?? "var(--ink)";
       side.ink = "#000";

@@ -1,4 +1,5 @@
 import type {
+  Colors,
   Competitor,
   Discipline,
   DisciplineId,
@@ -11,6 +12,7 @@ import type {
   Tournament,
   World,
 } from "./model.ts";
+import { signatureOf } from "./signature.ts";
 
 /** Indexed, read-only view over a World with the derivations every surface needs. */
 export class Atlas {
@@ -21,6 +23,8 @@ export class Atlas {
   private readonly disciplineById = new Map<DisciplineId, Discipline>();
   /** The team each player is on now; built the first time it is asked for. */
   private teamNow?: Map<string, string>;
+  /** Each player's own pair, worked out the first time it is asked for. */
+  private readonly signed = new Map<string, Colors>();
 
   constructor(world: World) {
     this.world = world;
@@ -185,13 +189,23 @@ export class Atlas {
     return c.kind === "team" ? c.short : c.handle;
   }
 
-  colors(id: string | null | undefined) {
+  colors(id: string | null | undefined): Colors {
     const c = this.competitor(id);
     if (!c) return { primary: "#6b6b70", secondary: "#2a2a2e" };
-    if (c.kind === "team" && c.colors) return c.colors;
+    if (c.kind === "player") return this.signature(c);
     return (
       c.colors ?? { primary: this.discipline(c.discipline).palette.accent, secondary: "#1a1a1e" }
     );
+  }
+
+  /** A player's own pair: the one a source gives, or else their signature (`signature.ts`). */
+  signature(player: Player): Colors {
+    let pair = this.signed.get(player.id);
+    if (!pair) {
+      pair = player.colors ?? signatureOf(player);
+      this.signed.set(player.id, pair);
+    }
+    return pair;
   }
 }
 
