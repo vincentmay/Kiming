@@ -18,13 +18,8 @@ const VERSION = __BUILD__;
 /** Older than this, the last visit says too little about now. */
 const FRESH = 12 * 60 * 60 * 1000;
 
-export interface Snapshot<Frame, Match> {
-  frame: Frame;
-  settled: Match[];
-  live: Match[];
-}
-
-interface Kept<Frame, Match> extends Snapshot<Frame, Match> {
+interface Kept<T> {
+  world: T;
   version: string;
   at: number;
   /** Which store it was read from: a copy from another one is nobody's last visit. */
@@ -40,32 +35,27 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-export async function readSnapshot<Frame, Match>(
-  from: string,
-): Promise<Snapshot<Frame, Match> | null> {
+export async function readSnapshot<T>(from: string): Promise<T | null> {
   try {
     const db = await open();
-    const kept = await new Promise<Kept<Frame, Match> | undefined>((resolve, reject) => {
+    const kept = await new Promise<Kept<T> | undefined>((resolve, reject) => {
       const request = db.transaction(STORE).objectStore(STORE).get(KEY);
-      request.onsuccess = () => resolve(request.result as Kept<Frame, Match> | undefined);
+      request.onsuccess = () => resolve(request.result as Kept<T> | undefined);
       request.onerror = () => reject(request.error ?? new Error("Nothing could be read."));
     });
     db.close();
     if (!kept || kept.version !== VERSION || kept.from !== from) return null;
     if (Date.now() - kept.at > FRESH) return null;
-    return kept;
+    return kept.world;
   } catch {
     return null;
   }
 }
 
-export async function writeSnapshot<Frame, Match>(
-  from: string,
-  snapshot: Snapshot<Frame, Match>,
-): Promise<void> {
+export async function writeSnapshot<T>(from: string, world: T): Promise<void> {
   try {
     const db = await open();
-    const kept: Kept<Frame, Match> = { ...snapshot, version: VERSION, at: Date.now(), from };
+    const kept: Kept<T> = { world, version: VERSION, at: Date.now(), from };
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
       tx.objectStore(STORE).put(kept, KEY);

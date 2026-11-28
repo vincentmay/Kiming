@@ -13,6 +13,10 @@
 # under /stockfish/, so that nothing kept under the old addresses can be used again. Do not
 # put a long-lived rule on any of them, nor on the alerts' service worker (/sw.js), which a
 # browser must always be able to replace with a newer one.
+#
+# The data addresses under /data/ are not files and are not covered by this file: they are
+# answered by the functions in functions/data/, which say themselves how long each answer may
+# be kept, and why that is safe there (see functions/data/world.json.ts).
 
 # The app is not meant to be shown inside another site's page, and asks for nothing of the
 # device it runs on.

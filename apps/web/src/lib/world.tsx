@@ -8,20 +8,39 @@ import {
   openAt,
 } from "@bearing/domain";
 import { SAMPLE_FOLLOWS, SAMPLE_NOW } from "@bearing/domain/sample/follows";
+import {
+  type Seen,
+  SLOT,
+  bucketOf,
+  eventsSince,
+  matchesSince,
+  mergeMatches,
+  nextBucketAt,
+  recentWindow,
+  stillShown,
+} from "@bearing/domain/freshness";
 import { convexQuery } from "@convex-dev/react-query";
-import { type QueryClient, queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  type QueryClient,
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
+import type { FunctionReturnType } from "convex/server";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../convex/_generated/api";
 import { useAccountFollows, useAccountMarks, useMarkWriter, useToggleFollow } from "./account";
-import { reader, storeName } from "./backend";
-import { type Snapshot, readSnapshot, writeSnapshot } from "./snapshot";
+import { reader, siteUrl, storeName } from "./backend";
+import { askEdge, json } from "./edge";
+import { readSnapshot, writeSnapshot } from "./snapshot";
 import { isFollowing, useFollows } from "./follows";
 import { causesOf, rawOf, reveal, same, useDeviceMarks, veilAtlas } from "./later";
 
 /**
  * The world every screen reads. It comes through TanStack Query from one of two places: the
- * sample world built in the browser, or Bearing's own store in Convex, which pushes every change
- * as it happens. The screens cannot tell which.
+ * sample world built in the browser, or Bearing's own store in Convex (below). The screens
+ * cannot tell which.
  */
 export const worldQuery = queryOptions({
   queryKey: ["world", "sample"],
@@ -38,22 +57,71 @@ export const worldQuery = queryOptions({
   retry: false,
 });
 
-const DAY = 24 * 60 * 60 * 1000;
-/**
- * The events read at once: those that ended within these weeks, or have not. Older ones are
- * kept in the store for good, and read by the page that shows one.
- */
-const EVENTS = 60 * DAY;
-/** The same request all day long, so that the browser's copy and the store's answer agree. */
-const frameQuery = convexQuery(api.world.frame, {
-  since: new Date(Math.floor(Date.now() / DAY) * DAY - EVENTS).toISOString().slice(0, 10),
-});
-/** How far back the settled matches reach. */
-const WINDOW = 45 * DAY;
+// ---- The world in the store ----
+//
+// Read in two ways (see `freshness.ts` in the domain). What changes slowly and is the same for
+// everyone (the frame, and the matches that are over or still to come) comes as a snapshot that
+// Cloudflare keeps at its edge for five minutes (`functions/data/world.json.ts`); a new one is
+// asked for when the five minutes are up, and only while the page is in view. What changes by
+// the second (the matches being played, and those that began or end around now) comes from the
+// store live, and is laid over the snapshot, match by match.
+//
+// The snapshot used to be read live as well. Every change to anything in it then had the store
+// read all of it again and send it whole to every open page: the largest cost against the free
+// plan's allowance for reading, many times a day.
 
-/** Matches from the start of the day, some weeks before `now`: the same request all day long. */
-function settledQuery(now: number) {
-  return convexQuery(api.world.settled, { since: Math.floor(now / DAY) * DAY - WINDOW });
+type Frame = FunctionReturnType<typeof api.world.frame>;
+
+/** The frame and the settled matches, and when they were true (by this device's clock). */
+interface WorldSnapshot {
+  frame: Frame;
+  settled: Match[];
+  asOf: number;
+}
+
+/** Which five minutes the snapshot on screen is for; -1 until there is one. */
+let shownBucket = -1;
+/** The last snapshot that had a world in it. */
+let lastReady: WorldSnapshot | undefined;
+
+const snapshotQuery = queryOptions({
+  queryKey: ["world", "snapshot", storeName],
+  queryFn: async (): Promise<WorldSnapshot> => {
+    const bucket = bucketOf(Date.now());
+    const snapshot = (await fromEdge(bucket)) ?? (await fromStore());
+    // While the store is being reloaded it reads as empty; a world on screen stays there.
+    if (!snapshot.frame.ready) return lastReady ?? snapshot;
+    shownBucket = bucket;
+    lastReady = snapshot;
+    return snapshot;
+  },
+  staleTime: Infinity,
+  gcTime: Infinity,
+  retry: false,
+});
+
+/** The snapshot kept at the edge, or null when the edge cannot give it. */
+async function fromEdge(bucket: number): Promise<WorldSnapshot | null> {
+  const response = await askEdge(`/data/world.json?b=${bucket}`);
+  // A copy of the app built for another store (a preview, say) does not take this one's world.
+  if (!response || response.headers.get("X-Store") !== siteUrl) return null;
+  const body = await json<{ frame: Frame; settled: Match[] }>(response);
+  if (!body) return null;
+  // How old it is was said by the edge's clock, which this device's need not agree with.
+  const age = Number(response.headers.get("X-Age")) || 0;
+  return { frame: body.frame, settled: body.settled, asOf: Date.now() - age };
+}
+
+/** The same, asked of the store itself, once: when there is no edge to ask. */
+async function fromStore(): Promise<WorldSnapshot> {
+  const backend = reader!;
+  const asked = Date.now();
+  const frame = await backend.query(api.world.frame, { since: eventsSince(asked) });
+  // Which matches count as settled depends on the world's clock, which only the sample has.
+  const settled = frame.ready
+    ? await backend.query(api.world.settled, { since: matchesSince(timeOf(frame.clock)) })
+    : [];
+  return { frame, settled: settled as Match[], asOf: asked };
 }
 
 type Clock = { pinned: string; since: number } | null;
@@ -62,49 +130,61 @@ type Clock = { pinned: string; since: number } | null;
 function timeOf(clock: Clock): number {
   return clock ? Date.parse(clock.pinned) + (Date.now() - clock.since) : Date.now();
 }
+
 const liveQuery = convexQuery(api.world.live, {});
+
+/** Matches around now that are not being played, for the half hour `at` falls in. */
+function recentQuery(at: number) {
+  return convexQuery(api.world.recent, recentWindow(at));
+}
 
 const TIMEOUT = 20_000;
 
-type Frame = Awaited<ReturnType<NonNullable<(typeof frameQuery)["queryFn"]>>>;
-type Kept = Snapshot<Frame, Match>;
+/** What is kept in the browser for the next visit: the parts as they were, and when. */
+interface Kept {
+  snapshot: WorldSnapshot;
+  live: Match[];
+  liveAsOf: number;
+  recent: Match[];
+  recentAsOf: number;
+}
 
 /**
- * Draw from the last visit, if there was one lately. The three parts of the world are put
- * where the screens look for them; the store then replaces each as it answers.
+ * Draw from the last visit, if there was one lately. The parts of the world are put where the
+ * screens look for them; the edge and the store then replace each as they answer.
  */
 async function restore(client: QueryClient): Promise<boolean> {
   // Never worth waiting long for: a slow disk is no better than the network.
   const kept = await Promise.race([
-    readSnapshot<Frame, Match>(storeName),
+    readSnapshot<Kept>(storeName),
     new Promise<null>((done) => setTimeout(() => done(null), 250)),
   ]);
-  if (!kept?.frame.ready) return false;
-  setClock(kept.frame.clock);
-  client.setQueryData(frameQuery.queryKey, kept.frame);
-  client.setQueryData(settledQuery(timeOf(kept.frame.clock)).queryKey, kept.settled);
-  client.setQueryData(liveQuery.queryKey, kept.live);
+  if (!kept?.snapshot?.frame.ready) return false;
+  setClock(kept.snapshot.frame.clock);
+  lastReady = kept.snapshot;
+  client.setQueryData(snapshotQuery.queryKey, kept.snapshot, { updatedAt: kept.snapshot.asOf });
+  client.setQueryData(liveQuery.queryKey, kept.live, { updatedAt: kept.liveAsOf });
+  client.setQueryData(recentQuery(nowMs()).queryKey, kept.recent, { updatedAt: kept.recentAsOf });
   return true;
 }
 
 let saving: ReturnType<typeof setTimeout> | undefined;
 
 /** Keep the world as it is now for the next visit; a little after it last changed. */
-function keep(snapshot: Kept) {
+function keep(kept: Kept) {
   clearTimeout(saving);
-  saving = setTimeout(() => void writeSnapshot(storeName, snapshot), 1500);
+  saving = setTimeout(() => void writeSnapshot(storeName, kept), 1500);
 }
 
 /**
  * Make sure the world is there before a screen is drawn.
  *
  * A visit that follows another draws from what the browser kept and does not wait at all. A
- * first visit asks for all three parts of the world at once: one trip to the store, where
- * there used to be four in a row.
+ * first visit asks for the snapshot and the live part at once.
  */
 export function loadWorld(client: QueryClient): Promise<void> {
   // Once for the life of the page. Going from one page to another asks for nothing: the world
-  // is already here and the store keeps it current. A load that failed may be tried again.
+  // is already here and kept current. A load that failed may be tried again.
   loaded ??= load(client).catch((error: unknown) => {
     loaded = undefined;
     throw error;
@@ -123,28 +203,29 @@ async function load(client: QueryClient): Promise<void> {
   // The sample is loaded into the store, and kept moving, by asking for it. Nothing waits for
   // the answer: on real data it does nothing.
   void backend.mutation(api.sample.wake, {}).catch(() => undefined);
-  if (await restore(client)) return;
+  followBuckets(client);
+  if (await restore(client)) {
+    // What was kept is drawn at once; the snapshot of now follows it.
+    void client.fetchQuery({ ...snapshotQuery, staleTime: 0 }).catch(() => undefined);
+    return;
+  }
 
   const ready = (async () => {
-    // Which matches count as settled depends on the world's clock, which only the sample has.
-    // Real time is the guess, and on real data the guess is right.
-    const guess = settledQuery(Date.now());
-    let [frame] = await Promise.all([
-      client.ensureQueryData(frameQuery),
-      client.prefetchQuery(guess),
+    let [snapshot] = await Promise.all([
+      client.fetchQuery(snapshotQuery),
       client.prefetchQuery(liveQuery),
     ]);
     // A store that is being loaded for the first time, or afresh, takes a few seconds.
-    while (!frame.ready) {
+    while (!snapshot.frame.ready) {
       await new Promise((done) => setTimeout(done, 400));
-      frame = await client.fetchQuery({ ...frameQuery, staleTime: 0 });
+      snapshot = await client.fetchQuery({ ...snapshotQuery, staleTime: 0 });
     }
     // The clock is set here, and not by whichever page first reads the world: a page that
     // reads none of it (the settings) would otherwise tell the sample's time on real data.
-    setClock(frame.clock);
+    setClock(snapshot.frame.clock);
     await Promise.all([
-      client.ensureQueryData(settledQuery(timeOf(frame.clock))),
       client.ensureQueryData(liveQuery),
+      client.prefetchQuery(recentQuery(nowMs())),
     ]);
   })();
   // A backend that cannot be reached would otherwise keep the page waiting for ever.
@@ -154,19 +235,97 @@ async function load(client: QueryClient): Promise<void> {
   await Promise.race([ready, late]);
 }
 
+let following = false;
+
+/**
+ * Ask for the next snapshot when the five minutes are up, a moment after (a different moment on
+ * every device, so that they do not all ask at once), and only while the page is in view: a page
+ * in the background asks nothing, and catches up the moment it is looked at again.
+ */
+function followBuckets(client: QueryClient) {
+  if (following) return;
+  following = true;
+  const check = () => {
+    if (document.hidden || shownBucket < 0 || bucketOf(Date.now()) === shownBucket) return;
+    void client.refetchQueries({ queryKey: snapshotQuery.queryKey }, { cancelRefetch: false });
+  };
+  const next = () => {
+    const wait = nextBucketAt(Date.now()) - Date.now() + Math.random() * 20_000;
+    setTimeout(() => {
+      check();
+      next();
+    }, wait);
+  };
+  next();
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("focus", check);
+  window.addEventListener("online", check);
+}
+
 function useLocalWorld(): World {
   return useSuspenseQuery(worldQuery).data;
 }
 
+/** Matches that were being played at the last reading and are not now, as last seen. */
+type Lingering = (Seen<Match> & { left: number })[];
+
 function useStoredWorld(): World {
-  const frame = useSuspenseQuery(frameQuery).data;
-  const settled = useSuspenseQuery(settledQuery(timeOf(frame.clock))).data;
-  const live = useSuspenseQuery(liveQuery).data;
+  const snapshot = useSuspenseQuery(snapshotQuery).data;
+  const live = useSuspenseQuery(liveQuery);
+  const recent = useQuery({
+    ...recentQuery(useSlot()),
+    placeholderData: keepPreviousData,
+    // The window moves every half hour; the one before is let go soon after.
+    gcTime: 60_000,
+  });
+  const recentMatches = (recent.data ?? NO_MATCHES) as Match[];
+
+  // A match that leaves the live part is shown as it was last seen until a newer reading says
+  // what became of it: it never drops out of the screens in between.
+  const lingering = useRef<{ before?: { matches: Match[]; asOf: number }; kept: Lingering }>({
+    kept: [],
+  });
+  const left = useMemo(() => {
+    const was = lingering.current;
+    if (was.before?.matches === live.data) return was.kept;
+    const now = { matches: live.data, asOf: live.dataUpdatedAt };
+    was.kept = stillShown(was.kept, was.before, now, Date.now());
+    was.before = now;
+    return was.kept;
+  }, [live.data, live.dataUpdatedAt]);
+
+  const matches = useMemo(
+    () =>
+      mergeMatches([
+        { matches: snapshot.settled, asOf: snapshot.asOf },
+        ...left.map((k) => ({ matches: [k.match], asOf: k.asOf })),
+        { matches: recentMatches, asOf: recent.isPlaceholderData ? 0 : recent.dataUpdatedAt },
+        { matches: live.data, asOf: live.dataUpdatedAt },
+      ]),
+    [
+      snapshot,
+      left,
+      recentMatches,
+      recent.isPlaceholderData,
+      recent.dataUpdatedAt,
+      live.data,
+      live.dataUpdatedAt,
+    ],
+  );
+
   useEffect(() => {
-    if (frame.ready) keep({ frame, settled, live });
-  }, [frame, settled, live]);
+    if (!snapshot.frame.ready) return;
+    keep({
+      snapshot,
+      live: live.data,
+      liveAsOf: live.dataUpdatedAt,
+      recent: recentMatches,
+      recentAsOf: recent.dataUpdatedAt,
+    });
+  }, [snapshot, live.data, live.dataUpdatedAt, recentMatches, recent.dataUpdatedAt]);
+
   return useMemo(() => {
-    const { clock, ready: _ready, ...rest } = frame;
+    const { clock, ready: _ready, ...rest } = snapshot.frame;
     setClock(clock);
     // A game nothing is known about is not offered: on real data Trackmania has no source.
     // A game whose last event has aged out of the store still has its teams, and they have
@@ -179,12 +338,14 @@ function useStoredWorld(): World {
       ...rest,
       disciplines: rest.disciplines.filter((d) => played.has(d.id)),
       now: clock ? clock.pinned : new Date().toISOString(),
-      matches: [...settled, ...live],
+      matches,
       // The sample comes with a few follows so that a first look shows a personal page.
       follows: clock ? SAMPLE_FOLLOWS : [],
     };
-  }, [frame, settled, live]);
+  }, [snapshot, matches]);
 }
+
+const NO_MATCHES: Match[] = [];
 
 export const useWorld: () => World = reader ? useStoredWorld : useLocalWorld;
 
@@ -452,6 +613,24 @@ export function useNow(): number {
 export function useMinute(): number {
   const now = useNow();
   return Math.floor(now / 60_000) * 60_000;
+}
+
+/**
+ * The start of the half hour the world's clock is in (`SLOT`), for views that ask the store
+ * about the time around now: the question stays the same for half an hour.
+ */
+function useSlot(): number {
+  return useSyncExternalStore(subscribeSlot, slotNow, slotNow);
+}
+
+function slotNow(): number {
+  return Math.floor(nowMs() / SLOT) * SLOT;
+}
+
+function subscribeSlot(listener: () => void) {
+  // Looked at twice a minute; React draws again only when the half hour has moved on.
+  const timer = setInterval(listener, 30_000);
+  return () => clearInterval(timer);
 }
 
 /** Typical length of a series, for telling which matches may overlap. */
