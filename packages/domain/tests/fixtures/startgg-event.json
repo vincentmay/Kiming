@@ -1,0 +1,377 @@
+{
+  "data": {
+    "event": {
+      "id": 1201,
+      "name": "Open Qualifier",
+      "slug": "tournament/rlcs-2027-open-1-europe/event/open-qualifier",
+      "startAt": 1795273200,
+      "state": "ACTIVE",
+      "numEntrants": 4,
+      "tournament": {
+        "id": 801,
+        "name": "RLCS 2027 - Open 1 - Europe",
+        "slug": "tournament/rlcs-2027-open-1-europe",
+        "startAt": 1795273200,
+        "endAt": 1795446000,
+        "isOnline": true,
+        "countryCode": null,
+        "city": null,
+        "venueName": null,
+        "events": null
+      },
+      "phases": [
+        {
+          "id": 10,
+          "name": "Main Bracket",
+          "phaseOrder": 1,
+          "bracketType": "DOUBLE_ELIMINATION"
+        }
+      ],
+      "sets": {
+        "pageInfo": {
+          "total": 7,
+          "totalPages": 1
+        },
+        "nodes": [
+          {
+            "id": 9001,
+            "state": 3,
+            "round": 1,
+            "fullRoundText": "Winners Semi-Final",
+            "identifier": "A",
+            "startAt": 1795273200,
+            "startedAt": 1795273260,
+            "completedAt": 1795275600,
+            "winnerId": 501,
+            "totalGames": 5,
+            "phaseGroup": {
+              "id": 70,
+              "phase": {
+                "id": 10
+              }
+            },
+            "slots": [
+              {
+                "entrant": {
+                  "id": 501,
+                  "name": "Karmine Corp"
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 3
+                    }
+                  }
+                },
+                "prereqId": null,
+                "prereqType": null,
+                "prereqPlacement": null
+              },
+              {
+                "entrant": {
+                  "id": 502,
+                  "name": "Rule One"
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 1
+                    }
+                  }
+                },
+                "prereqId": null,
+                "prereqType": null,
+                "prereqPlacement": null
+              }
+            ],
+            "games": [
+              {
+                "orderNum": 1,
+                "winnerId": 501,
+                "entrant1Score": 3,
+                "entrant2Score": 1
+              },
+              {
+                "orderNum": 2,
+                "winnerId": 502,
+                "entrant1Score": 0,
+                "entrant2Score": 2
+              },
+              {
+                "orderNum": 3,
+                "winnerId": 501,
+                "entrant1Score": 2,
+                "entrant2Score": 1
+              },
+              {
+                "orderNum": 4,
+                "winnerId": 501,
+                "entrant1Score": 5,
+                "entrant2Score": 4
+              }
+            ]
+          },
+          {
+            "id": 9002,
+            "state": 3,
+            "round": 1,
+            "fullRoundText": "Winners Semi-Final",
+            "identifier": "B",
+            "startAt": 1795273200,
+            "startedAt": 1795273290,
+            "completedAt": 1795275400,
+            "winnerId": 504,
+            "totalGames": 5,
+            "phaseGroup": {
+              "id": 70,
+              "phase": {
+                "id": 10
+              }
+            },
+            "slots": [
+              {
+                "entrant": {
+                  "id": 503,
+                  "name": "Gentle Mates"
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 1
+                    }
+                  }
+                },
+                "prereqId": null,
+                "prereqType": null,
+                "prereqPlacement": null
+              },
+              {
+                "entrant": {
+                  "id": 504,
+                  "name": "Team BDS"
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 3
+                    }
+                  }
+                },
+                "prereqId": null,
+                "prereqType": null,
+                "prereqPlacement": null
+              }
+            ],
+            "games": null
+          },
+          {
+            "id": 9003,
+            "state": 2,
+            "round": 2,
+            "fullRoundText": "Winners Final",
+            "identifier": "C",
+            "startAt": 1795276800,
+            "startedAt": 1795276900,
+            "completedAt": null,
+            "winnerId": null,
+            "totalGames": 5,
+            "phaseGroup": {
+              "id": 70,
+              "phase": {
+                "id": 10
+              }
+            },
+            "slots": [
+              {
+                "entrant": {
+                  "id": 501,
+                  "name": "Karmine Corp"
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 1
+                    }
+                  }
+                },
+                "prereqId": "9001",
+                "prereqType": "set",
+                "prereqPlacement": 1
+              },
+              {
+                "entrant": {
+                  "id": 504,
+                  "name": "Team BDS"
+                },
+                "standing": {
+                  "stats": {
+                    "score": {
+                      "value": 0
+                    }
+                  }
+                },
+                "prereqId": "9002",
+                "prereqType": "set",
+                "prereqPlacement": 1
+              }
+            ],
+            "games": [
+              {
+                "orderNum": 1,
+                "winnerId": 501,
+                "entrant1Score": 1,
+                "entrant2Score": 0
+              }
+            ]
+          },
+          {
+            "id": 9004,
+            "state": 1,
+            "round": -1,
+            "fullRoundText": "Losers Semi-Final",
+            "identifier": "D",
+            "startAt": 1795276800,
+            "startedAt": null,
+            "completedAt": null,
+            "winnerId": null,
+            "totalGames": 5,
+            "phaseGroup": {
+              "id": 70,
+              "phase": {
+                "id": 10
+              }
+            },
+            "slots": [
+              {
+                "entrant": {
+                  "id": 502,
+                  "name": "Rule One"
+                },
+                "standing": null,
+                "prereqId": "9001",
+                "prereqType": "set",
+                "prereqPlacement": 2
+              },
+              {
+                "entrant": {
+                  "id": 503,
+                  "name": "Gentle Mates"
+                },
+                "standing": null,
+                "prereqId": "9002",
+                "prereqType": "set",
+                "prereqPlacement": 2
+              }
+            ],
+            "games": null
+          },
+          {
+            "id": 9005,
+            "state": 1,
+            "round": -2,
+            "fullRoundText": "Losers Final",
+            "identifier": "E",
+            "startAt": 1795280400,
+            "startedAt": null,
+            "completedAt": null,
+            "winnerId": null,
+            "totalGames": 5,
+            "phaseGroup": {
+              "id": 70,
+              "phase": {
+                "id": 10
+              }
+            },
+            "slots": [
+              {
+                "entrant": null,
+                "standing": null,
+                "prereqId": "9003",
+                "prereqType": "set",
+                "prereqPlacement": 2
+              },
+              {
+                "entrant": null,
+                "standing": null,
+                "prereqId": "9004",
+                "prereqType": "set",
+                "prereqPlacement": 1
+              }
+            ],
+            "games": null
+          },
+          {
+            "id": 9006,
+            "state": 1,
+            "round": 3,
+            "fullRoundText": "Grand Final",
+            "identifier": "F",
+            "startAt": 1795284000,
+            "startedAt": null,
+            "completedAt": null,
+            "winnerId": null,
+            "totalGames": 7,
+            "phaseGroup": {
+              "id": 70,
+              "phase": {
+                "id": 10
+              }
+            },
+            "slots": [
+              {
+                "entrant": null,
+                "standing": null,
+                "prereqId": "9003",
+                "prereqType": "set",
+                "prereqPlacement": 1
+              },
+              {
+                "entrant": null,
+                "standing": null,
+                "prereqId": "9005",
+                "prereqType": "set",
+                "prereqPlacement": 1
+              }
+            ],
+            "games": null
+          },
+          {
+            "id": "preview_70_1_0",
+            "state": 1,
+            "round": 1,
+            "fullRoundText": "Winners Semi-Final",
+            "phaseGroup": {
+              "id": 70,
+              "phase": {
+                "id": 10
+              }
+            },
+            "slots": [
+              {
+                "entrant": {
+                  "id": 501,
+                  "name": "Karmine Corp"
+                },
+                "standing": null,
+                "prereqId": null,
+                "prereqType": null,
+                "prereqPlacement": null
+              },
+              {
+                "entrant": {
+                  "id": 502,
+                  "name": "Rule One"
+                },
+                "standing": null,
+                "prereqId": null,
+                "prereqType": null,
+                "prereqPlacement": null
+              }
+            ],
+            "games": null
+          }
+        ]
+      }
+    }
+  }
+}

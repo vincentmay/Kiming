@@ -9,6 +9,7 @@
  */
 
 import type * as alerts from "../alerts.js";
+import type * as ballchasing from "../ballchasing.js";
 import type * as calendars from "../calendars.js";
 import type * as crons from "../crons.js";
 import type * as edge from "../edge.js";
@@ -26,6 +27,7 @@ import type * as photoColours from "../photoColours.js";
 import type * as photoColoursRead from "../photoColoursRead.js";
 import type * as ratings from "../ratings.js";
 import type * as repair from "../repair.js";
+import type * as rocket from "../rocket.js";
 import type * as rosters from "../rosters.js";
 import type * as sample from "../sample.js";
 import type * as seasons from "../seasons.js";
@@ -35,6 +37,7 @@ import type * as shareCard from "../shareCard.js";
 import type * as shareDraw from "../shareDraw.js";
 import type * as shareRender from "../shareRender.js";
 import type * as shareSky from "../shareSky.js";
+import type * as startgg from "../startgg.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
 import type * as watchLater from "../watchLater.js";
@@ -51,6 +54,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   alerts: typeof alerts;
+  ballchasing: typeof ballchasing;
   calendars: typeof calendars;
   crons: typeof crons;
   edge: typeof edge;
@@ -68,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   photoColoursRead: typeof photoColoursRead;
   ratings: typeof ratings;
   repair: typeof repair;
+  rocket: typeof rocket;
   rosters: typeof rosters;
   sample: typeof sample;
   seasons: typeof seasons;
@@ -77,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   shareDraw: typeof shareDraw;
   shareRender: typeof shareRender;
   shareSky: typeof shareSky;
+  startgg: typeof startgg;
   validators: typeof validators;
   valve: typeof valve;
   watchLater: typeof watchLater;

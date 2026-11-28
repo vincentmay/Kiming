@@ -116,7 +116,12 @@ export function Grid() {
 }
 
 /** Where a source named in a match's `also` can be found. */
-const ALSO: Record<string, string> = { Wikipedia: "https://en.wikipedia.org" };
+const ALSO: Record<string, string> = {
+  Wikipedia: "https://en.wikipedia.org",
+  // start.gg's terms ask that its data is shown with its name and a link back.
+  "start.gg": "https://www.start.gg",
+  "ballchasing.com": "https://ballchasing.com",
+};
 
 /** A block of the page: the small line over it, and its panel. */
 function Block({
@@ -229,6 +234,7 @@ function FormRow({ side, board }: { side: SideView & { id: string }; board: Boar
 function lineups(view: MatchView, board: Board): ReactNode {
   if (view.discipline.competitor !== "team") return null;
   const lol = view.discipline.id === "lol";
+  const rocket = view.discipline.id === "rocket-league";
   const blocks = view.sides.flatMap((side) => {
     if (!side.id) return [];
     // In the order of their positions, those who wait behind the five after them.
@@ -253,7 +259,7 @@ function lineups(view: MatchView, board: Board): ReactNode {
             {side.name}
           </>
         }
-        aside={any ? (lol ? "K–D–A" : "K–D · Rating") : undefined}
+        aside={any ? (lol ? "K–D–A" : rocket ? "G–A–SV · Score" : "K–D · Rating") : undefined}
       >
         {lines.map(({ player, stint, totals }) => (
           <Go key={player.id} to={{ kind: "player", id: player.id }} className="bx-mp-li bx-mp-pl">
@@ -266,7 +272,11 @@ function lineups(view: MatchView, board: Board): ReactNode {
                   .join(" · ")}
               </small>
             </span>
-            {totals ? (
+            {totals && rocket && totals.goals !== undefined ? (
+              <em>
+                {totals.goals}–{totals.assists}–{totals.saves}
+              </em>
+            ) : totals && !rocket ? (
               <em>
                 {totals.kills}–{totals.deaths}
                 {lol ? `–${totals.assists}` : ""}
@@ -274,7 +284,9 @@ function lineups(view: MatchView, board: Board): ReactNode {
             ) : (
               <em />
             )}
-            {totals?.rating !== undefined && !lol ? (
+            {rocket && totals?.score !== undefined ? (
+              <em className="bx-mp-rt">{totals.score}</em>
+            ) : totals?.rating !== undefined && !lol ? (
               <em className="bx-mp-rt">{totals.rating.toFixed(2)}</em>
             ) : (
               <em />

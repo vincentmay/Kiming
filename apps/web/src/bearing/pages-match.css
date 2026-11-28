@@ -323,6 +323,72 @@ a.bx-mp-sbn:hover {
   }
 }
 
+/*
+ * A game of Rocket League as each player played it: a small table per side, best score first,
+ * stacked on a narrow panel and side by side on a wide one.
+ */
+.bx-mp-rb {
+  container-type: inline-size;
+}
+.bx-mp-rbs2 {
+  display: grid;
+  gap: 10px;
+}
+.bx-mp-rbr {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+}
+.bx-mp-rbh {
+  min-height: 22px;
+}
+.bx-mp-rbh .bx-mp-sbn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.bx-mp-rbn,
+.bx-mp-rbs {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-mp-rbn[data-lead] {
+  color: var(--ink);
+  font-weight: 800;
+}
+.bx-mp-rbs {
+  width: 40px;
+  text-align: right;
+  color: var(--ink3);
+}
+.bx-mp-rbs[data-top] {
+  color: var(--ink);
+  font-weight: 800;
+}
+.bx-mp-rbn[data-wide] {
+  width: 30px;
+}
+.bx-mp-rbh .bx-mp-rbn,
+.bx-mp-rbh .bx-mp-rbs {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink3);
+}
+@container (min-width: 640px) {
+  .bx-mp-rbs2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+  }
+}
+
 /* A driver or a player in a field: who, the rounds or games they won, their points. */
 .bx-mp-lane {
   grid-template-columns: minmax(0, 38%) minmax(0, 1fr) auto;

@@ -1,0 +1,614 @@
+{
+  "count": 6,
+  "list": [
+    {
+      "id": "r-1",
+      "link": "https://ballchasing.com/api/replays/r-1",
+      "rocket_league_id": "R-1",
+      "replay_title": "",
+      "title": "",
+      "map_code": "stadium_p",
+      "playlist_id": "private",
+      "duration": 320,
+      "overtime": false,
+      "overtime_seconds": 0,
+      "season": 22,
+      "date": "2026-11-21T15:02:00Z",
+      "date_has_tz": true,
+      "visibility": "public",
+      "created": "2026-11-21T15:02:00Z",
+      "groups": [
+        {
+          "id": "kc-vs-r1-uqtk2",
+          "name": "KC vs R1 (Winners Semi)",
+          "link": "https://ballchasing.com/api/groups/kc-vs-r1-uqtk2"
+        }
+      ],
+      "blue": {
+        "name": "KARMINE CORP",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Vatira",
+            "id": {
+              "platform": "epic",
+              "id": "vatira"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Atow.",
+            "id": {
+              "platform": "epic",
+              "id": "atow."
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Juicy",
+            "id": {
+              "platform": "epic",
+              "id": "juicy"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 3
+      },
+      "orange": {
+        "name": "RULE ONE",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Kiileerrz",
+            "id": {
+              "platform": "epic",
+              "id": "kiileerrz"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Rw9",
+            "id": {
+              "platform": "epic",
+              "id": "rw9"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "trk511",
+            "id": {
+              "platform": "epic",
+              "id": "trk511"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 1
+      }
+    },
+    {
+      "id": "r-1b",
+      "link": "https://ballchasing.com/api/replays/r-1b",
+      "rocket_league_id": "R-1",
+      "replay_title": "",
+      "title": "",
+      "map_code": "stadium_p",
+      "playlist_id": "private",
+      "duration": 320,
+      "overtime": false,
+      "overtime_seconds": 0,
+      "season": 22,
+      "date": "2026-11-21T15:02:00Z",
+      "date_has_tz": true,
+      "visibility": "public",
+      "created": "2026-11-21T15:02:00Z",
+      "groups": [
+        {
+          "id": "kc-vs-r1-uqtk2",
+          "name": "KC vs R1 (Winners Semi)",
+          "link": "https://ballchasing.com/api/groups/kc-vs-r1-uqtk2"
+        }
+      ],
+      "blue": {
+        "name": "KARMINE CORP",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Vatira",
+            "id": {
+              "platform": "epic",
+              "id": "vatira"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Atow.",
+            "id": {
+              "platform": "epic",
+              "id": "atow."
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Juicy",
+            "id": {
+              "platform": "epic",
+              "id": "juicy"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 3
+      },
+      "orange": {
+        "name": "RULE ONE",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Kiileerrz",
+            "id": {
+              "platform": "epic",
+              "id": "kiileerrz"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Rw9",
+            "id": {
+              "platform": "epic",
+              "id": "rw9"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "trk511",
+            "id": {
+              "platform": "epic",
+              "id": "trk511"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 1
+      }
+    },
+    {
+      "id": "r-2",
+      "link": "https://ballchasing.com/api/replays/r-2",
+      "rocket_league_id": "R-2",
+      "replay_title": "",
+      "title": "",
+      "map_code": "stadium_p",
+      "playlist_id": "private",
+      "duration": 320,
+      "overtime": false,
+      "overtime_seconds": 0,
+      "season": 22,
+      "date": "2026-11-21T15:12:00Z",
+      "date_has_tz": true,
+      "visibility": "public",
+      "created": "2026-11-21T15:12:00Z",
+      "groups": [
+        {
+          "id": "kc-vs-r1-uqtk2",
+          "name": "KC vs R1 (Winners Semi)",
+          "link": "https://ballchasing.com/api/groups/kc-vs-r1-uqtk2"
+        }
+      ],
+      "blue": {
+        "name": "RULE ONE",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Kiileerrz",
+            "id": {
+              "platform": "epic",
+              "id": "kiileerrz"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Rw9",
+            "id": {
+              "platform": "epic",
+              "id": "rw9"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "trk511",
+            "id": {
+              "platform": "epic",
+              "id": "trk511"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 2
+      },
+      "orange": {
+        "name": "KARMINE CORP",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Vatira",
+            "id": {
+              "platform": "epic",
+              "id": "vatira"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Atow.",
+            "id": {
+              "platform": "epic",
+              "id": "atow."
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Juicy",
+            "id": {
+              "platform": "epic",
+              "id": "juicy"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "r-x",
+      "link": "https://ballchasing.com/api/replays/r-x",
+      "rocket_league_id": "R-X",
+      "replay_title": "",
+      "title": "",
+      "map_code": "stadium_p",
+      "playlist_id": "private",
+      "duration": 20,
+      "overtime": false,
+      "overtime_seconds": 0,
+      "season": 22,
+      "date": "2026-11-21T15:20:00Z",
+      "date_has_tz": true,
+      "visibility": "public",
+      "created": "2026-11-21T15:20:00Z",
+      "groups": [
+        {
+          "id": "kc-vs-r1-uqtk2",
+          "name": "KC vs R1 (Winners Semi)",
+          "link": "https://ballchasing.com/api/groups/kc-vs-r1-uqtk2"
+        }
+      ],
+      "blue": {
+        "name": "KARMINE CORP",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 20,
+            "name": "Vatira",
+            "id": {
+              "platform": "epic",
+              "id": "vatira"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 20,
+            "name": "Atow.",
+            "id": {
+              "platform": "epic",
+              "id": "atow."
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 20,
+            "name": "Juicy",
+            "id": {
+              "platform": "epic",
+              "id": "juicy"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ]
+      },
+      "orange": {
+        "name": "RULE ONE",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 20,
+            "name": "Kiileerrz",
+            "id": {
+              "platform": "epic",
+              "id": "kiileerrz"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 20,
+            "name": "Rw9",
+            "id": {
+              "platform": "epic",
+              "id": "rw9"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 20,
+            "name": "trk511",
+            "id": {
+              "platform": "epic",
+              "id": "trk511"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "r-3",
+      "link": "https://ballchasing.com/api/replays/r-3",
+      "rocket_league_id": "R-3",
+      "replay_title": "",
+      "title": "",
+      "map_code": "stadium_p",
+      "playlist_id": "private",
+      "duration": 320,
+      "overtime": false,
+      "overtime_seconds": 0,
+      "season": 22,
+      "date": "2026-11-21T15:22:00Z",
+      "date_has_tz": true,
+      "visibility": "public",
+      "created": "2026-11-21T15:22:00Z",
+      "groups": [
+        {
+          "id": "kc-vs-r1-uqtk2",
+          "name": "KC vs R1 (Winners Semi)",
+          "link": "https://ballchasing.com/api/groups/kc-vs-r1-uqtk2"
+        }
+      ],
+      "blue": {
+        "name": "RULE ONE",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Kiileerrz",
+            "id": {
+              "platform": "epic",
+              "id": "kiileerrz"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Rw9",
+            "id": {
+              "platform": "epic",
+              "id": "rw9"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "trk511",
+            "id": {
+              "platform": "epic",
+              "id": "trk511"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 1
+      },
+      "orange": {
+        "name": "KARMINE CORP",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Vatira",
+            "id": {
+              "platform": "epic",
+              "id": "vatira"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Atow.",
+            "id": {
+              "platform": "epic",
+              "id": "atow."
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 320,
+            "name": "Juicy",
+            "id": {
+              "platform": "epic",
+              "id": "juicy"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 2
+      }
+    },
+    {
+      "id": "r-4",
+      "link": "https://ballchasing.com/api/replays/r-4",
+      "rocket_league_id": "R-4",
+      "replay_title": "",
+      "title": "",
+      "map_code": "stadium_p",
+      "playlist_id": "private",
+      "duration": 401,
+      "overtime": true,
+      "overtime_seconds": 73,
+      "season": 22,
+      "date": "2026-11-21T15:33:00Z",
+      "date_has_tz": true,
+      "visibility": "public",
+      "created": "2026-11-21T15:33:00Z",
+      "groups": [
+        {
+          "id": "kc-vs-r1-uqtk2",
+          "name": "KC vs R1 (Winners Semi)",
+          "link": "https://ballchasing.com/api/groups/kc-vs-r1-uqtk2"
+        }
+      ],
+      "blue": {
+        "name": "KARMINE CORP",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 401,
+            "name": "Vatira",
+            "id": {
+              "platform": "epic",
+              "id": "vatira"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 401,
+            "name": "Atow.",
+            "id": {
+              "platform": "epic",
+              "id": "atow."
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 401,
+            "name": "Juicy",
+            "id": {
+              "platform": "epic",
+              "id": "juicy"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 5
+      },
+      "orange": {
+        "name": "RULE ONE",
+        "players": [
+          {
+            "start_time": 0,
+            "end_time": 401,
+            "name": "Kiileerrz",
+            "id": {
+              "platform": "epic",
+              "id": "kiileerrz"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 401,
+            "name": "Rw9",
+            "id": {
+              "platform": "epic",
+              "id": "rw9"
+            },
+            "score": 300,
+            "mvp": false
+          },
+          {
+            "start_time": 0,
+            "end_time": 401,
+            "name": "trk511",
+            "id": {
+              "platform": "epic",
+              "id": "trk511"
+            },
+            "score": 300,
+            "mvp": false
+          }
+        ],
+        "goals": 4
+      }
+    }
+  ]
+}

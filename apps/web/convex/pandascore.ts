@@ -324,12 +324,14 @@ export const refresh = internalAction({
     const running = (await get<Listed[]>("/matches/running?per_page=100", key)) ?? [];
     const fresh: Match[] = [];
     const seen = new Set<string>();
+    let rocket = false;
     const take = (m: Listed) => {
       const game = PANDA_GAMES.find((g) => g.videogame === m.videogame?.slug);
       const mapped = game ? mapLiveMatch(m, game.discipline) : null;
       if (!mapped) return;
       fresh.push(mapped);
       seen.add(mapped.id);
+      if (game?.discipline === "rocket-league" && mapped.status === "finished") rocket = true;
     };
     for (const m of running) take(m);
     // A match that has dropped out of the running list has ended: read its result.
@@ -340,6 +342,8 @@ export const refresh = internalAction({
     }
     if (fresh.length)
       await ctx.runMutation(internal.ingest.refreshMatches, { matches: plain(fresh) });
+    // A Rocket League match has just ended: start.gg and ballchasing.com fill in its games later.
+    if (rocket) await ctx.runMutation(internal.rocket.ended, {});
     return null;
   },
 });
