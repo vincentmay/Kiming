@@ -4,6 +4,7 @@ import { type QueryCtx, internalQuery, query } from "./_generated/server";
 import {
   competitor,
   discipline,
+  disciplineId,
   match,
   organization,
   ranking,
@@ -47,6 +48,8 @@ export const frame = query({
   returns: v.object({
     /** False while the store is being loaded: there is nothing to show yet, ask again. */
     ready: v.boolean(),
+    /** The games the store knows anything about (`knownGames`). */
+    known: v.optional(v.array(v.string())),
     clock: v.union(v.null(), v.object({ pinned: v.string(), since: v.number() })),
     disciplines: v.array(discipline),
     organizations: v.array(organization),
@@ -87,6 +90,10 @@ export const frame = query({
       : await peopleOf(ctx, new Set(tournaments.flatMap((t) => t.participantIds)), PEOPLE);
     return {
       ready: true,
+      known: await knownGames(
+        ctx,
+        disciplines.map((d) => d.doc.id),
+      ),
       // Sample data has a pinned instant that moves on from the moment it was loaded. Real data
       // lives in real time and has no clock of its own.
       clock: source.kind === "sample" ? { pinned: SAMPLE_NOW, since: source.loadedAt } : null,
@@ -202,6 +209,23 @@ async function peopleOf(ctx: QueryCtx, keys: Iterable<string>, most: number) {
 
 const people = v.object({ competitors: v.array(competitor), stints: v.array(stint) });
 
+/**
+ * The games the store knows anything about: one team or player of a game is enough. A game whose
+ * season is over has no event in the weeks the screens read, yet its teams, history and search
+ * results are there, so it is still offered; a game with no source at all is not.
+ */
+async function knownGames(ctx: QueryCtx, ids: Infer<typeof disciplineId>[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const id of ids) {
+    const one = await ctx.db
+      .query("competitors")
+      .withIndex("by_doc_discipline", (q) => q.eq("doc.discipline", id))
+      .first();
+    if (one) out.push(id);
+  }
+  return out;
+}
+
 /** Whether the store can be read, which data it holds, and the small tables read whole. */
 export const frameBase = internalQuery({
   args: {},
@@ -210,6 +234,7 @@ export const frameBase = internalQuery({
     v.object({
       sample: v.union(v.null(), v.object({ loadedAt: v.number() })),
       disciplines: v.array(discipline),
+      known: v.array(v.string()),
       organizations: v.array(organization),
       rankings: v.array(ranking),
     }),
@@ -225,6 +250,10 @@ export const frameBase = internalQuery({
     return {
       sample: source.kind === "sample" ? { loadedAt: source.loadedAt } : null,
       disciplines: disciplines.map((d) => d.doc),
+      known: await knownGames(
+        ctx,
+        disciplines.map((d) => d.doc.id),
+      ),
       organizations: organizations.map((d) => d.doc),
       rankings: rankings.map((d) => d.doc),
     };

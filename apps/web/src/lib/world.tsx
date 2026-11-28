@@ -327,16 +327,20 @@ function useStoredWorld(): World {
   return useMemo(() => {
     const { clock, ready: _ready, ...rest } = snapshot.frame;
     setClock(clock);
-    // A game nothing is known about is not offered: on real data Trackmania has no source.
-    // A game whose last event has aged out of the store still has its teams, and they have
-    // pages and turn up in search, so it stays known for as long as anything belongs to it.
+    // A game nothing is known about is not offered. A game between seasons has no event in the
+    // weeks read at once, but the store still has its teams, their history and their search
+    // results, so the store says which games it knows (`known`). Every game stays drawable:
+    // a search can bring up a team of any game.
+    const { known, ...kept } = rest as typeof rest & { known?: string[] };
     const played = new Set([
-      ...rest.tournaments.map((t) => t.discipline),
-      ...rest.competitors.map((c) => c.discipline),
+      ...(known ?? []),
+      ...kept.tournaments.map((t) => t.discipline),
+      ...kept.competitors.map((c) => c.discipline),
     ]);
     return {
-      ...rest,
-      disciplines: rest.disciplines.filter((d) => played.has(d.id)),
+      ...kept,
+      allDisciplines: kept.disciplines,
+      disciplines: kept.disciplines.filter((d) => played.has(d.id)),
       now: clock ? clock.pinned : new Date().toISOString(),
       matches,
       // The sample comes with a few follows so that a first look shows a personal page.

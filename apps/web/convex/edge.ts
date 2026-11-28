@@ -66,6 +66,7 @@ export async function worldSnapshot(ctx: ActionCtx, now: number): Promise<WorldS
       ready: true,
       clock: null,
       disciplines: base.disciplines,
+      known: base.known,
       organizations: base.organizations,
       rankings: base.rankings,
       tournaments,

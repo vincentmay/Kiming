@@ -32,7 +32,7 @@ export class Atlas {
     for (const c of world.competitors) this.competitorById.set(c.id, c);
     for (const t of world.tournaments) this.tournamentById.set(t.id, t);
     for (const m of world.matches) this.matchById.set(m.id, m);
-    for (const d of world.disciplines) this.disciplineById.set(d.id, d);
+    for (const d of world.allDisciplines ?? world.disciplines) this.disciplineById.set(d.id, d);
   }
 
   discipline(id: DisciplineId): Discipline {

@@ -402,7 +402,13 @@ export interface Follow {
 /** A self-contained snapshot of everything Bearing knows. */
 export interface World {
   now: string;
+  /** The games offered: those something is known about. */
   disciplines: Discipline[];
+  /**
+   * Every game, offered or not, for looking one up: a result found by searching the store (an
+   * old team of a game between seasons) must always be drawable. Where absent, `disciplines`.
+   */
+  allDisciplines?: Discipline[];
   organizations: Organization[];
   competitors: Competitor[];
   stints: Stint[];
