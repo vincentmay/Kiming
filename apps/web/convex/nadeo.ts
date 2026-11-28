@@ -445,8 +445,14 @@ async function listed(run: Run, type: CupType, length: number, offset = 0) {
     run,
     `${MEET}/api/cups-of-the-day?type=${type}&length=${length}&offset=${offset}`,
   );
-  return list ? crossplay(list.COTDs ?? []) : null;
+  return list ? { all: (list.COTDs ?? []).length, cups: crossplay(list.COTDs ?? []) } : null;
 }
+
+/**
+ * Nadeo lists each cup once per platform (Luna, Xbox, PlayStation, PC) before the one played
+ * across them all, which is the one Kiming reads; a list of N cups is five times as long.
+ */
+const PLATFORMS = 5;
 
 /** Each cup worth reading now, read; at most `MOST` in a run. */
 async function readListed(
@@ -493,8 +499,8 @@ export const sync = internalAction({
         ["cotd", 6],
         ["cotw", 2],
       ] as const) {
-        const cups = await listed(run, type, length);
-        if (cups) await readListed(ctx, run, type, cups, notes, budget);
+        const listing = await listed(run, type, length * PLATFORMS);
+        if (listing) await readListed(ctx, run, type, listing.cups, notes, budget);
       }
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
@@ -578,10 +584,11 @@ export const backfill = internalAction({
     const budget = { left: wanted };
     try {
       while (budget.left > 0) {
-        const cups = await listed(run, args.type, 10, offset);
-        if (!cups?.length) break;
-        await readListed(ctx, run, args.type, cups, notes, budget);
-        if (budget.left > 0) offset += 10;
+        const listing = await listed(run, args.type, 6 * PLATFORMS, offset);
+        // The end of the list; a page holding only platform copies is not.
+        if (!listing?.all) break;
+        await readListed(ctx, run, args.type, listing.cups, notes, budget);
+        if (budget.left > 0) offset += 6 * PLATFORMS;
       }
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
@@ -608,8 +615,8 @@ export const probe = internalAction({
     if (!account) return { ok: false, why: "NADEO_LOGIN or NADEO_PASSWORD is not set." };
     const run: Run = { ...account, requests: 0, last: 0, once: true };
     try {
-      // A few, since the newest may be a platform-only copy, which is passed over.
-      const cups = await listed(run, "cotd", 5);
+      // The newest cups listed are platform copies; the crossplay ones follow them.
+      const cups = (await listed(run, "cotd", 3 * PLATFORMS))?.cups;
       const cup = cups?.[0];
       const rounds = cup
         ? await get<NadeoRound[]>(run, `${MEET}/api/competitions/${cup.competition.id}/rounds`)
