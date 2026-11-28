@@ -10,13 +10,13 @@ Bearing's own store.
 
 ## What runs today
 
-| Game              | Source                                                 | What Bearing gets                                                                                                                                                                                                                          | What it does not get                                                              |
-| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| Chess             | Lichess broadcasts                                     | Events, rounds, pairings, results, the position and clocks of games in progress, players with title, rating, federation                                                                                                                    | Organiser, prize money, a format Bearing can draw (only "round robin" when named) |
-| Counter-Strike 2  | PandaScore, free, and Valve's standings                | Events with stages, every match with its series score and the winner of each map, bracket links, teams, players, prize; the world ranking with points and places gained                                                                    | Map names, round scores, rounds, player statistics, when a player joined          |
-| League of Legends | PandaScore, free, the lolesports feed, and Leaguepedia | The same, the length of each game, from the feed what happened inside it (kills, towers, dragons and barons by the minute, during the game and afterwards), and from Leaguepedia every game's picks, bans and player lines once it is over | Gold over time as a drawing; player lines while a game is still being played      |
-| Rocket League     | PandaScore, free                                       | The same as Counter-Strike                                                                                                                                                                                                                 | Goals, game scores                                                                |
-| Trackmania        | none                                                   |                                                                                                                                                                                                                                            | Everything                                                                        |
+| Game              | Source                                                 | What Bearing gets                                                                                                                                                                                                                          | What it does not get                                                                                                       |
+| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Chess             | Lichess broadcasts                                     | Events, rounds, pairings, results, the position and clocks of games in progress, players with title, rating, federation                                                                                                                    | Organiser, prize money, a format Bearing can draw (only "round robin" when named)                                          |
+| Counter-Strike 2  | PandaScore, free, and Valve's standings                | Events with stages, every match with its series score and the winner of each map, bracket links, teams, players, prize; the world ranking with points and places gained                                                                    | Map names, round scores, rounds, player statistics, when a player joined                                                   |
+| League of Legends | PandaScore, free, the lolesports feed, and Leaguepedia | The same, the length of each game, from the feed what happened inside it (kills, towers, dragons and barons by the minute, during the game and afterwards), and from Leaguepedia every game's picks, bans and player lines once it is over | Gold over time as a drawing; player lines while a game is still being played                                               |
+| Rocket League     | PandaScore, free                                       | The same as Counter-Strike                                                                                                                                                                                                                 | Goals, game scores                                                                                                         |
+| Trackmania        | Nadeo's own services (Meet API)                        | Cup of the Day and Cup of the Week (the Elite Cup's qualifiers): the qualifier's 64 fastest with their times, Division 1's finishing order, the track, drivers' countries                                                                  | Display names (only through Trackmania's OAuth API), the lower divisions, the round-by-round of a knockout, the LAN events |
 
 Team colours come from no source. The well-known ones are kept by hand in
 `packages/domain/src/sources/colors.ts`; a team that is not listed is drawn in ink.
@@ -112,6 +112,33 @@ game time and takes an objective to have fallen between the two looks where its 
   feed. Asking is free: the developer portal takes product registrations and has a support form.
 - It is one switch. The key is the deployment variable `LOLESPORTS_KEY`; without it nothing is
   asked and League falls back to what PandaScore gives. The match page names the feed as a source.
+
+## Nadeo (Trackmania)
+
+Trackmania's own web services, documented by the community at webservices.openplanet.dev.
+Kiming signs in with a service account the owner made (`NADEO_LOGIN`, `NADEO_PASSWORD`, set on
+production only); without it the job does nothing. Requests carry the User-Agent
+"Kiming esports schedule / https://kiming.vincentmay.com", go out one at a time and a second
+apart (Nadeo's ceiling is about two a second in bursts), and the session is refreshed rather
+than signed in again (`convex/nadeo.ts`, mapped by `packages/domain/src/sources/nadeo.ts`).
+
+- **Which cups.** Cup of the Day (three a day; the evening one is tier B, the night and morning
+  ones tier C and kept out of the shared snapshot) and Cup of the Week (tier B; tier A where its
+  name says Elite Cup or Black, which is unconfirmed). Only the crossplay cup, not the
+  platform-only copies. Of each: the qualifier's 64 fastest and Division 1. The other divisions
+  (dozens a cup) are not read. The LAN events of 2026 (EWC, ENC) are not in these services.
+- **When.** Once an hour at twenty past (`nadeo.sync`): two lists, then each cup whose Division 1
+  has begun, at most four a run. The evening and weekly cups are read as their knockout begins
+  and looked at every five minutes while it runs (`nadeo.refresh`, from `ingest.tick`, one
+  request each); the others once, after they end. A cup is not read again once it is over and
+  read. Older cups by hand: `nadeo:backfill`.
+- **Names.** Nadeo's game services name nobody: the display-name endpoint of the core API was
+  removed in September 2023. Names come only from Trackmania's OAuth API at api.trackmania.com,
+  which needs an app registered there by a Ubisoft account (`TRACKMANIA_OAUTH_ID`,
+  `TRACKMANIA_OAUTH_SECRET`; the job uses them where set). Without it a driver is called by the
+  start of their account id ("Driver 3fa2c1").
+- **Cost.** About 110 requests a day; on Convex one action an hour, one look every five minutes
+  for an hour or so a day, and writes only of what changed (fingerprints in `digests`).
 
 ## Valve's regional standings
 
@@ -236,7 +263,7 @@ replicate core features of Liquipedia." Schedules, brackets and results are what
 itself is, so a free plan is not to be had for Bearing however it is worded. What is left is
 the paid "Enterprise" plan, whose price is not published, and doing without:
 
-- Trackmania has no source. Nadeo's services are the only other candidate.
+- Trackmania: since 2026-11-29 from Nadeo's own services (above).
 - Counter-Strike map names and scores: no free source is known.
 - Rocket League game scores: start.gg, with a token.
 - Prize money by place and transfers: from no source for now.
@@ -247,7 +274,6 @@ the paid "Enterprise" plan, whose price is not published, and doing without:
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | start.gg                     | Free with a token the owner makes in their start.gg account. It carries Rocket League's official brackets and would add game scores. The next source to add                                                                                                                                                  |
 | Octane (octane.gg)           | Was the open source of Rocket League statistics, goals included. Its API no longer answers                                                                                                                                                                                                                   |
-| Nadeo's Trackmania services  | Official, needs a Ubisoft account. Whether third-party professional events are in it is not confirmed. In 2026 the Trackmania World Tour is paused for the Esports World Cup, so there is little to show either way                                                                                          |
 | GRID                         | Had a free "Open Access" programme for Counter-Strike and Dota 2, and since 2025 holds ESL's data exclusively. On 2026-11-16 the programme's address shows commercial plans only, "custom-priced". Asking costs one message through the contact form; a free answer is unlikely                              |
 | BALLDONTLIE (Counter-Strike) | Not free: 39.99 US dollars a month. Has what nothing free has: map names and scores, every round with how it ended, economy, player lines per map. Its terms allow any use, paid products included, without naming it. Where it gets its data is not said. A week's trial needs a card. The owner's decision |
 | ballchasing.com              | Rocket League replays with full statistics, free with a token. Whether the professional matches are there complete was not confirmed                                                                                                                                                                         |

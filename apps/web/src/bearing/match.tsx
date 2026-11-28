@@ -492,13 +492,17 @@ export function MatchPage({ matchId }: { matchId: string }) {
       <Block key="standings" cap="Standings">
         <CupStandings view={view} />
       </Block>,
-      <Block
-        key="places"
-        cap={followed >= 0 ? "The driver you follow" : "The leader, round by round"}
-      >
-        <CupPlaces view={view} index={featured} />
-      </Block>,
     );
+    // Round by round only where the rounds are on record.
+    if (match.games.some((g) => g.cup?.rounds?.length))
+      left.push(
+        <Block
+          key="places"
+          cap={followed >= 0 ? "The driver you follow" : "The leader, round by round"}
+        >
+          <CupPlaces view={view} index={featured} />
+        </Block>,
+      );
   }
   if (started && !chess && (!view.solo || match.games.length > 1)) {
     left.push(

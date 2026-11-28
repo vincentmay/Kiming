@@ -143,6 +143,13 @@ export interface Stage {
     lossesToExit?: number;
     /** Cup matches: how many of each match's competitors advance. */
     advancePerMatch?: number;
+    /**
+     * Trackmania: how a match of many drivers is raced. "time-attack": each sets their best
+     * time on the track within a window, the fastest first. "knockout": rounds on one track,
+     * the slowest out after each, until one is left. Absent for a cup counted in points
+     * (`GameResult.cup`).
+     */
+    race?: "time-attack" | "knockout";
   };
 }
 
@@ -290,6 +297,11 @@ export interface GameResult {
    * finishing order of every round raced so far (side indices, first place first).
    */
   cup?: { limit: number; round: number; finalists: number[]; rounds?: number[][] };
+  /**
+   * Trackmania time attack: each side's best time on the track in milliseconds, aligned with
+   * `Match.sides`; -1 where a side set none.
+   */
+  times?: number[];
   /** The instant the game began, where a source says so. */
   startedAt?: string;
   /** Seconds on the game clock: played so far while live, in total once finished. */
@@ -373,7 +385,10 @@ export interface Match {
   stream?: { label: string; url: string };
   /** Where winner and loser go next, by match id. */
   next?: { winner?: string; loser?: string };
-  /** Cup matches: side indices in finishing order. */
+  /**
+   * Cup matches: side indices in finishing order. In a knockout being raced it lists only those
+   * already out, the best of them first; whoever is not in it is still racing.
+   */
   ranking?: number[];
   /**
    * Sources besides the event's own that filled in part of the match, by name ("Wikipedia"),

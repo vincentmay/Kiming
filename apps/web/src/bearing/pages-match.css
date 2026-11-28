@@ -328,6 +328,9 @@ a.bx-mp-sbn:hover {
   grid-template-columns: minmax(0, 38%) minmax(0, 1fr) auto;
   min-height: 50px;
 }
+.bx-mp-lane.bx-mp-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .bx-mp-lane > span:first-child {
   display: flex;
   align-items: center;

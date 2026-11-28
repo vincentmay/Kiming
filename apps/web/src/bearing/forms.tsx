@@ -1,5 +1,5 @@
 import type { GameResult, PlayerLine } from "@bearing/domain";
-import { formatPoints, seriesScore } from "@bearing/domain";
+import { formatPoints, ordinal, raceTime, seriesScore } from "@bearing/domain";
 import { type CSSProperties, type ReactNode, useId } from "react";
 import {
   type Dot,
@@ -428,37 +428,73 @@ export function GameRow({
   );
 }
 
-/** A field of drivers: a row each, with the rounds they have won and their points. */
+/**
+ * A field of drivers: a row each, with the rounds they have won and their points; in a time
+ * attack their best time, in a knockout the place they went out in.
+ */
 export function CupStandings({ view }: { view: MatchView }) {
   const game = view.game ?? view.match.games.at(-1);
   const rounds = game?.cup?.rounds ?? [];
   const limit = game?.cup?.limit;
   const atLimit = view.standings.filter((s) => s.finalist).map((s) => s.side.name);
+  const race = view.tournament.stages.find((s) => s.id === view.match.stageId)?.rules?.race;
+  const times = game?.times;
+  const out = view.match.ranking ?? [];
+  const left = view.sides.length - out.length;
+  const valueOf = (index: number, points: number): string => {
+    if (times) return raceTime(times[index] ?? -1);
+    if (race === "knockout") {
+      const at = out.indexOf(index);
+      return at < 0 ? "" : ordinal(left + at + 1);
+    }
+    return formatPoints(points);
+  };
   return (
     <>
       <Row
         name={game?.label ?? "Standings"}
         live={game?.status === "live"}
-        score={game?.cup ? `Round ${game.cup.round}` : undefined}
-        line={limit ? `first to ${limit}, then one round` : "points"}
+        score={
+          game?.cup
+            ? `Round ${game.cup.round}`
+            : race === "knockout" && view.live
+              ? `${left} left`
+              : undefined
+        }
+        line={
+          limit
+            ? `first to ${limit}, then one round`
+            : times
+              ? "best time on the track"
+              : race === "knockout"
+                ? "the slowest out after each round"
+                : "points"
+        }
       />
       {view.standings.map(({ side, index, points, finalist }) => (
-        <Go key={index} to={{ kind: "player", id: side.id ?? "" }} className="bx-mp-li bx-mp-lane">
+        <Go
+          key={index}
+          to={{ kind: "player", id: side.id ?? "" }}
+          className={rounds.length ? "bx-mp-li bx-mp-lane" : "bx-mp-li bx-mp-lane bx-mp-plain"}
+        >
           <span>
             <Disc side={side} size={26} />
             <b>{side.name}</b>
           </span>
-          <Dots
-            dots={rounds
-              .filter((order) => order[0] === index)
-              .map((): Dot => ({ k: "won", side: index, label: "Round won" }))}
-            sides={view.sides}
-            size={11}
-            gap={4}
-            fix
-            wrap
-          />
-          <em data-at={finalist ? "" : undefined}>{formatPoints(points)}</em>
+          {/* The rounds each won, where they are on record. */}
+          {rounds.length ? (
+            <Dots
+              dots={rounds
+                .filter((order) => order[0] === index)
+                .map((): Dot => ({ k: "won", side: index, label: "Round won" }))}
+              sides={view.sides}
+              size={11}
+              gap={4}
+              fix
+              wrap
+            />
+          ) : null}
+          <em data-at={finalist ? "" : undefined}>{valueOf(index, points)}</em>
         </Go>
       ))}
       {atLimit.length && view.live ? (

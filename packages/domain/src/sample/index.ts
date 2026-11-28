@@ -11,7 +11,7 @@ import { buildRocketLeague, buildRocketLeagueOpen, rlTeams } from "./rocket-leag
 import { buildSeason, lckTeams } from "./seasons.ts";
 import { cs2Rosters, lolRosters, rlRosters } from "./rosters.ts";
 import { decorateCs2, decorateLol, rosterIndex } from "./stats.ts";
-import { buildTrackmania, tmPlayers } from "./trackmania.ts";
+import { buildCotd, buildTrackmania, tmPlayers } from "./trackmania.ts";
 
 export { SAMPLE_NOW, SAMPLE_PROVENANCE, rng, type Rand } from "./kit.ts";
 export { SAMPLE_FOLLOWS } from "./follows.ts";
@@ -47,6 +47,7 @@ export function buildSampleWorld(): World {
   const lol = buildLol();
   const chess = buildChess();
   const tm = buildTrackmania();
+  const cotd = buildCotd();
   const rl = buildRocketLeague();
   const rlOpen = buildRocketLeagueOpen();
   const season = buildSeason(Date.parse(SAMPLE_NOW));
@@ -60,6 +61,7 @@ export function buildSampleWorld(): World {
     ...lolRosters.players,
     ...chessPlayers,
     ...tmPlayers,
+    ...cotd.players,
     ...rlTeams,
     ...rlRosters.players,
   ]).map((c) => {
@@ -85,6 +87,7 @@ export function buildSampleWorld(): World {
     cs2.tournament,
     chess.tournament,
     tm.tournament,
+    ...cotd.tournaments,
     lol.tournament,
     rl.tournament,
     rlOpen.tournament,
@@ -105,6 +108,7 @@ export function buildSampleWorld(): World {
       ...lol.matches,
       ...chess.matches,
       ...tm.matches,
+      ...cotd.matches,
       ...rl.matches,
       ...rlOpen.matches,
       ...season.matches,

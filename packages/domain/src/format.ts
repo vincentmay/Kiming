@@ -279,10 +279,15 @@ function withoutCopies(units: Unit[]): Unit[] {
  * one part or several side by side.
  */
 function chain(units: Unit[]): Unit[][][] {
+  // A part with no match yet is not told apart by time.
+  const firstOf = (u: Unit) =>
+    units.every((o) => o.matches.length) ? u.matches[0]!.scheduledAt : "";
   const inOrder = [...units].sort(
     (a, b) =>
       a.stage.start.localeCompare(b.stage.start) ||
       late(a.name) - late(b.name) ||
+      // Two parts of one day: the one whose first match comes first.
+      firstOf(a).localeCompare(firstOf(b)) ||
       a.stage.end.localeCompare(b.stage.end) ||
       a.name.localeCompare(b.name, undefined, { numeric: true }),
   );
@@ -991,12 +996,19 @@ function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
   const who = team ? "teams" : "players";
   if (stage.format === "cup" || matches.some((m) => m.sides.length > 2)) {
     const through = stage.rules?.advancePerMatch ?? 1;
+    const race = stage.rules?.race;
+    const field = Math.max(0, ...matches.map((m) => m.sides.length));
     return [
       {
         ...pool,
         shape: "heats",
-        kind: "Heats",
-        how: `the top ${count(through)} of each match go through`,
+        kind: race === "time-attack" ? "Time attack" : race === "knockout" ? "Knockout" : "Heats",
+        how:
+          race === "time-attack"
+            ? `the ${count(through)} fastest go through`
+            : race === "knockout"
+              ? `${count(field)} ${who}, the slowest out after each round`
+              : `the top ${count(through)} of each match go through`,
       },
     ];
   }
@@ -1195,6 +1207,25 @@ function within(pool: Pool, last: boolean): Record<string, Fate> {
       const [won, lost] = [m.sides[w]?.competitorId, m.sides[1 - w]?.competitorId];
       if (won) fates[won] = last ? { state: "won", place: "1st" } : { state: "through" };
       if (lost) fates[lost] = { state: "out" };
+    }
+  }
+  // Heats that are over, in the order they finished: the first few of each go on. A field that
+  // races alone as the event's last step (a Trackmania knockout) gives every place.
+  if (pool.shape === "heats") {
+    const through = pool.stage.rules?.advancePerMatch ?? 1;
+    const alone = pool.matches.length === 1;
+    for (const m of pool.matches) {
+      if (m.status !== "finished" || !m.ranking?.length) continue;
+      m.ranking.forEach((index, place) => {
+        const id = m.sides[index]?.competitorId;
+        if (!id) return;
+        if (last && alone)
+          fates[id] =
+            place === 0
+              ? { state: "won", place: "1st" }
+              : { state: "out", place: ordinal(place + 1) };
+        else if (!last) fates[id] = place < through ? { state: "through" } : { state: "out" };
+      });
     }
   }
   if (pool.table && last && pool.state === "done" && pool.table.kind !== "league") {

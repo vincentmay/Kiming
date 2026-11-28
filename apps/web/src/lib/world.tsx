@@ -327,7 +327,7 @@ function useStoredWorld(): World {
   return useMemo(() => {
     const { clock, ready: _ready, ...rest } = snapshot.frame;
     setClock(clock);
-    // A game nothing is known about is not offered: on real data Trackmania has no source.
+    // A game nothing is known about is not offered: Trackmania, until Nadeo has given a cup.
     // A game whose last event has aged out of the store still has its teams, and they have
     // pages and turn up in search, so it stays known for as long as anything belongs to it.
     const played = new Set([

@@ -175,6 +175,7 @@ const stage = v.object({
       winsToAdvance: v.optional(v.number()),
       lossesToExit: v.optional(v.number()),
       advancePerMatch: v.optional(v.number()),
+      race: v.optional(v.union(v.literal("time-attack"), v.literal("knockout"))),
     }),
   ),
 });
@@ -330,6 +331,7 @@ export const game = v.object({
       rounds: v.optional(v.array(numbers)),
     }),
   ),
+  times: v.optional(numbers),
   startedAt: maybeText,
   clock: v.optional(v.number()),
   events: v.optional(

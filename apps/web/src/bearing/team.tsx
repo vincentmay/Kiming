@@ -9,6 +9,7 @@ import {
   type Tenure,
   type Tournament,
   countryName,
+  ordinal,
   tournamentStatus,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
@@ -23,7 +24,7 @@ import { type Board, useBoard } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
-import { type Dot, type SideView, bestOf, memberOf, sideOf, standIn } from "./model";
+import { type Dot, type SideView, bestOf, fieldPlace, memberOf, sideOf, standIn } from "./model";
 import { TeamMoves, WhoPlayedWhen } from "./roster";
 import { MatchRow } from "./rows";
 import { SeasonStrip } from "./season";
@@ -245,13 +246,21 @@ export function yearOf(board: Board, id: string, discipline: string, all: Match[
           big: place.rank === 1 ? "Won" : place.place,
         };
       const mine = all.filter((m) => m.tournamentId === t.id);
+      // A field of many as the event's last match (a Trackmania knockout): the place in it.
+      const last = t.stages.at(-1)?.rounds.at(-1)?.matchIds ?? [];
+      const field = mine.find(
+        (m) => m.sides.length > 2 && m.status === "finished" && last.includes(m.id),
+      );
+      const at = field ? fieldPlace(board.view(field), id) : undefined;
+      if (at) return { t, kind: at === 1 ? "won" : "done", big: at === 1 ? "Won" : ordinal(at) };
       if (
         tournamentStatus(atlas, t, now) === "upcoming" &&
         !mine.some((m) => m.status !== "scheduled")
       ) {
         return { t, kind: "later", big: times.date(`${t.start}T12:00:00Z`) };
       }
-      const finished = mine.filter((m) => m.status === "finished");
+      // Results of two sides; a field of many has no won or lost.
+      const finished = mine.filter((m) => m.status === "finished" && m.sides.length === 2);
       const won = finished.filter((m) => didWin(m, id) === true).length;
       const lost = finished.filter((m) => didWin(m, id) === false).length;
       const live = mine.some((m) => m.status === "live");

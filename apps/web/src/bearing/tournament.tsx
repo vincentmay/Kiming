@@ -421,6 +421,8 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const at = picked >= 0 ? picked : opening;
   const step = steps[at];
   const places = placesOf(t, event);
+  // A field of dozens (a Trackmania knockout) lists its first places; the match has them all.
+  const shownPlaces = places.length > 12 ? places.slice(0, 8) : places;
   const winner = champion(t) ?? places.find((p) => p.rank === 1 && p.ids.length === 1)?.ids[0];
   const entrants = (whole ? [...new Set(pools.flatMap((p) => p.field))] : t.participantIds).filter(
     (id) => atlas.competitor(id),
@@ -694,7 +696,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
             <>
               <h2 className="bx-h2">{t.prize ? "Places and prize money" : "Places"}</h2>
               <div className="bx-panel">
-                {places.map((p) => (
+                {shownPlaces.map((p) => (
                   <div
                     key={p.place}
                     className="bx-e-place"
@@ -723,6 +725,9 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                     <em>{p.prize && t.prize ? money(p.prize, t.prize.currency) : ""}</em>
                   </div>
                 ))}
+                {places.length > shownPlaces.length ? (
+                  <p className="bx-e-more">and {places.length - shownPlaces.length} more places</p>
+                ) : null}
               </div>
             </>
           ) : null}

@@ -23,12 +23,20 @@ import { CUP_LIMIT, CUP_POINTS } from "./trackmania.ts";
  */
 export function advance(world: World, r: Rand, now: number = Date.parse(world.now)): World {
   const disciplineOf = new Map(world.tournaments.map((t) => [t.id, t.discipline]));
+  // A Trackmania field raced round by round until one is left, or against the clock.
+  const raceOf = new Map(
+    world.tournaments.flatMap((t) =>
+      t.stages.flatMap((s) => (s.rules?.race ? [[`${t.id}|${s.id}`, s.rules.race] as const] : [])),
+    ),
+  );
   const ended: Match[] = [];
   let matches = world.matches.map((m) => {
     const d = disciplineOf.get(m.tournamentId);
     if (!d) return m;
     let next = m;
-    if (m.status === "live") next = STEP[d](m, r);
+    const race = raceOf.get(`${m.tournamentId}|${m.stageId}`);
+    if (m.status === "live")
+      next = race === "knockout" ? stepKnockout(m, r) : race ? m : STEP[d](m, r);
     else if (
       m.status === "scheduled" &&
       Date.parse(m.scheduledAt) <= now &&
@@ -414,6 +422,32 @@ function stepCup(m: Match, r: Rand): Match {
     detail: `Round ${round}`,
     cup: { ...cup, round, finalists, rounds },
   });
+}
+
+// ---------------- Trackmania knockout: a beat is a round, the slowest go out ----------------
+
+function stepKnockout(m: Match, r: Rand): Match {
+  if (r() > 0.3) return m;
+  const out = m.ranking ?? [];
+  const racing = m.sides.map((_, s) => s).filter((s) => !out.includes(s));
+  // Fewer go out a round as the field shrinks; the slower qualifiers more likely.
+  const goes = racing.length > 32 ? 4 : racing.length > 12 ? 2 : 1;
+  const slowest = racing
+    .map((s) => ({ s, roll: s + r() * 24 }))
+    .sort((a, b) => b.roll - a.roll)
+    .slice(0, Math.min(goes, racing.length - 1))
+    .map((x) => x.s);
+  // The last out of this round is the best of them.
+  const ranking = [...slowest.reverse(), ...out];
+  const still = racing.filter((s) => !slowest.includes(s));
+  if (still.length > 1) return { ...m, ranking };
+  const winner = still[0]!;
+  return {
+    ...m,
+    status: "finished",
+    ranking: [winner, ...ranking],
+    games: m.games.map((g) => ({ ...g, status: "finished", winner })),
+  };
 }
 
 // ---------------- The bracket moves on ----------------

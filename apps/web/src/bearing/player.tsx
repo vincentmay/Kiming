@@ -5,6 +5,7 @@ import {
   countryName,
   crestImage,
   inkFor,
+  ordinal,
   playerTotals,
   signatureOf,
 } from "@bearing/domain";
@@ -19,7 +20,7 @@ import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
 import { Back, Go, useVisit } from "./links";
-import { type SideView, memberOf, plainName, sideOf, standIn } from "./model";
+import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "./model";
 import { LaterFor } from "./later";
 import { CareerList } from "./roster";
 import { MatchRow } from "./rows";
@@ -346,8 +347,17 @@ export function PlayerPage({ playerId }: { playerId: string }) {
         (m) => m.tournamentId === current.tournamentId && m.status === "finished" && !m.veiled,
       )
     : [];
-  const standing =
-    current && long && !current.veiled
+  // In a field of many (a Trackmania cup) it is the place, or that they still race.
+  const fieldView = current && current.sides.length > 2 ? board.view(current) : undefined;
+  const placed = fieldView ? fieldPlace(fieldView, player.id) : undefined;
+  const standing = fieldView
+    ? placed || fieldView.live
+      ? {
+          value: placed ? ordinal(placed) : "Racing",
+          label: `In ${fieldView.where}`,
+        }
+      : undefined
+    : current && long && !current.veiled
       ? {
           value: (me
             ? scoreLine(current).split("–").reverse()

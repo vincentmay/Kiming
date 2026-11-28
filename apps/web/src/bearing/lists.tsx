@@ -19,7 +19,7 @@ import { FollowAlerts } from "./alerts";
 import { bundle, didWin, scoreLine, upcomingForYou } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { Go } from "./links";
-import { type Dot, type SideView, heat, inkOn, plainName, sideOf } from "./model";
+import { type Dot, type SideView, heat, inkOn, fieldPlace, plainName, sideOf } from "./model";
 import { MatchRow, RoundLine } from "./rows";
 import { CardSky } from "./sky";
 import { type Times, until } from "./time";
@@ -566,8 +566,12 @@ function lastSaid(board: Board, follow: Follow, m: Match): string {
   if (view.solo || m.sides.length !== 2) {
     const own = ownSide(atlas, follow, m);
     const id = own >= 0 ? m.sides[own]?.competitorId : undefined;
-    const place = id ? view.standings.findIndex((s) => s.side.id === id) : -1;
-    return place >= 0 ? `${ordinal(place + 1)} in ${view.where}` : view.where;
+    const place = id ? fieldPlace(view, id) : undefined;
+    return place
+      ? `${ordinal(place)} in ${view.where}`
+      : id && view.live
+        ? `Racing in ${view.where}`
+        : view.where;
   }
   const own = ownSide(atlas, follow, m);
   const score = scoreLine(m);

@@ -4,6 +4,8 @@ import {
   type Stage,
   type Tournament,
   formatPoints,
+  ordinal,
+  raceTime,
   roundRobinStandings,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
@@ -107,18 +109,53 @@ export function CrossTable({
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cup: heats of four, the top two go through
+// Cup: heats of four, the top two go through; or one field of many, raced against the clock
+// (a time attack) or round by round until one is left (a knockout)
 
-export function Heat({ match, board, through }: { match: Match; board: Board; through: number }) {
+/** A field larger than this shows its first few here; the match's page has everyone. */
+const LANES = 8;
+
+export function Heat({
+  match,
+  board,
+  through,
+  final = false,
+}: {
+  match: Match;
+  board: Board;
+  through: number;
+  /** The event's last match: its first place is the winner, and nobody goes through. */
+  final?: boolean;
+}) {
   const view = board.view(match);
   // A heat kept to watch later is drawn as it stood before it was decided.
   const decided = match.status === "finished" && !view.veiled;
+  const race = board.atlas.stageOf(match).rules?.race;
+  const times = match.games[0]?.times;
+  const out = match.ranking ?? [];
+  // In a knockout being raced, the ranking holds only those already out.
+  const left = match.sides.length - out.length;
+  // Where everyone goes on, nobody is marked as through.
+  const marks = through < match.sides.length;
+  const hidden = match.status === "scheduled" || view.veiled;
+  const lanes = view.standings.length > LANES + 2 ? view.standings.slice(0, LANES) : view.standings;
+  const more = view.standings.length - lanes.length;
+  const valueOf = (index: number, points: number): string => {
+    if (hidden) return "";
+    if (times) return raceTime(times[index] ?? -1);
+    if (race === "knockout") {
+      const at = out.indexOf(index);
+      return at < 0 ? "" : ordinal(left + at + 1);
+    }
+    return formatPoints(points);
+  };
   return (
     <Link
       to="/match/$matchId"
       params={{ matchId: match.id }}
       className="bx-ht"
       data-live={view.live ? "" : undefined}
+      data-field={more ? "" : undefined}
     >
       <span className="bx-ht-head">
         <b>{heat(board.atlas, match)}</b>
@@ -127,7 +164,13 @@ export function Heat({ match, board, through }: { match: Match; board: Board; th
           {view.veiled && match.status !== "scheduled" ? (
             <Later size="s" />
           ) : view.live ? (
-            `Round ${view.game?.cup?.round ?? ""}`
+            race === "knockout" ? (
+              `${left} of ${match.sides.length} left`
+            ) : race === "time-attack" ? (
+              "Racing"
+            ) : (
+              `Round ${view.game?.cup?.round ?? ""}`
+            )
           ) : decided ? (
             "Final"
           ) : (
@@ -135,19 +178,24 @@ export function Heat({ match, board, through }: { match: Match; board: Board; th
           )}
         </span>
       </span>
-      {view.standings.map(({ side, index, points }, place) => (
-        <span
-          key={index}
-          className="bx-ht-lane"
-          data-open={side.id ? undefined : ""}
-          data-through={decided && place < through ? "" : undefined}
-        >
-          <Disc side={side} size={22} />
-          <b>{side.name}</b>
-          <small>{decided && place < through ? "through" : ""}</small>
-          <span>{match.status === "scheduled" || view.veiled ? "" : formatPoints(points)}</span>
-        </span>
-      ))}
+      {lanes.map(({ side, index, points }, place) => {
+        const won = decided && final && place === 0;
+        const on = decided && !final && marks && place < through;
+        return (
+          <span
+            key={index}
+            className="bx-ht-lane"
+            data-open={side.id ? undefined : ""}
+            data-through={won || on ? "" : undefined}
+          >
+            <Disc side={side} size={22} />
+            <b>{side.name}</b>
+            <small>{won ? "winner" : on ? "through" : ""}</small>
+            <span>{valueOf(index, points)}</span>
+          </span>
+        );
+      })}
+      {more ? <span className="bx-ht-more">and {more} more</span> : null}
     </Link>
   );
 }

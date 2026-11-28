@@ -1,0 +1,213 @@
+{
+  "_note": "Hand-made, in the shapes documented at webservices.openplanet.dev (Meet API: cups-of-the-day, competitions/{id}/rounds, rounds/{id}/matches, matches/{id}/results, challenges/{id}/leaderboard). Not a recorded answer: Kiming had no account when this was written.",
+  "cups": {
+    "COTDs": [
+      {
+        "id": 18201,
+        "edition": 1,
+        "competition": {
+          "id": 41890,
+          "liveId": "LID-COMP-aaaabbbbccccddd",
+          "creator": "afe7e1c1-7086-48f7-bde9-a7e320647510",
+          "name": "COTD 2026-11-28 #1",
+          "participantType": "PLAYER",
+          "description": null,
+          "registrationStart": null,
+          "registrationEnd": null,
+          "startDate": 1795889790,
+          "endDate": 1795896990,
+          "matchesGenerationDate": 1795889765,
+          "nbPlayers": 3404,
+          "spotStructure": "{\"version\":1,\"rounds\":[{\"matchGeneratorData\":{\"matchSize\":64,\"matchGeneratorType\":\"daily_cup\"},\"matchGeneratorType\":\"daily_cup\"}]}",
+          "leaderboardId": 101184,
+          "manialink": null,
+          "rulesUrl": null,
+          "streamUrl": null,
+          "websiteUrl": null,
+          "logoUrl": null,
+          "verticalUrl": null,
+          "allowedZones": [],
+          "deletedOn": null,
+          "autoNormalizeSeeds": true,
+          "region": "eu-west",
+          "autoGetParticipantSkillLevel": "DISABLED",
+          "matchAutoMode": "ENABLED",
+          "partition": "crossplay",
+          "clubId": null,
+          "activityId": null
+        },
+        "challenge": {
+          "id": 19095,
+          "uid": "3b006ae1-c4f3-4c98-b7cf-3a1285bc6c4c",
+          "name": "COTD 2026-11-28 #1 - Challenge",
+          "scoreDirection": "ASC",
+          "startDate": 1795888860,
+          "endDate": 1795889760,
+          "status": "HAS_SERVERS",
+          "resultsVisibility": "PUBLIC",
+          "creator": "afe7e1c1-7086-48f7-bde9-a7e320647510",
+          "admins": [],
+          "nbServers": 0,
+          "autoScale": false,
+          "nbMaps": 1,
+          "leaderboardId": 101183,
+          "deletedOn": null,
+          "leaderboardType": "SUM",
+          "completeTimeout": 5
+        },
+        "startDate": 1795888860,
+        "endDate": 1795896990,
+        "deletedOn": null
+      },
+      {
+        "id": 18202,
+        "edition": 1,
+        "competition": {
+          "id": 41891,
+          "liveId": "LID-COMP-eeeeffffgggghhh",
+          "name": "COTD 2026-11-28 #1 luna",
+          "startDate": 1795889790,
+          "endDate": 1795896990,
+          "nbPlayers": 40,
+          "partition": "luna",
+          "deletedOn": null
+        },
+        "challenge": {
+          "id": 19096,
+          "name": "COTD 2026-11-28 #1 luna - Challenge",
+          "startDate": 1795888860,
+          "endDate": 1795889760
+        },
+        "startDate": 1795888860,
+        "endDate": 1795896990,
+        "deletedOn": null
+      }
+    ]
+  },
+  "rounds": [
+    {
+      "id": 90781,
+      "position": 0,
+      "name": "Round 1",
+      "startDate": 1795889790,
+      "endDate": 1795896990,
+      "lockDate": null,
+      "status": null,
+      "isLocked": false,
+      "autoNeedsMatches": true,
+      "matchScoreDirection": "DESC",
+      "leaderboardComputeType": "BRACKET",
+      "teamLeaderboardComputeType": null,
+      "deletedOn": null,
+      "nbMatches": 54,
+      "qualifierChallengeId": 19095,
+      "trainingChallengeId": null
+    }
+  ],
+  "matches": {
+    "matches": [
+      {
+        "id": 384490,
+        "name": "COTD 2026-11-28 #1 - Round 1 - 1",
+        "clubMatchLiveId": "LID-MTCH-x1accvkawhlput1",
+        "position": 0,
+        "isCompleted": true,
+        "tags": [],
+        "deletedOn": null
+      }
+    ]
+  },
+  "qualifier": {
+    "challengeId": 19095,
+    "cardinal": 3404,
+    "scoreUnit": "time",
+    "results": [
+      {
+        "points": 38106,
+        "player": "b90e91eb-bd87-41fd-8c69-6560dbeedd2e",
+        "score": 38106,
+        "rank": 1,
+        "zone": "World|Europe|Poland|Kujawsko-Pomorskie"
+      },
+      {
+        "points": 38156,
+        "player": "dade4799-0761-41b7-8df1-cf413e5c8eef",
+        "score": 38156,
+        "rank": 2,
+        "zone": "World|Asia|Brunei"
+      },
+      {
+        "points": 38206,
+        "player": "d46fb45d-d422-47c9-9785-67270a311e25",
+        "score": 38206,
+        "rank": 3,
+        "zone": "World|Europe|Czechia|Středočeský kraj"
+      },
+      {
+        "points": 38251,
+        "player": "8f08302a-f670-463b-9f71-fbfacffb8bd1",
+        "score": 38251,
+        "rank": 4,
+        "zone": "World|Europe|Germany|Saarland|Saarbrücken"
+      },
+      {
+        "points": 38252,
+        "player": "70bd004b-b948-4a9c-9013-4282487f035b",
+        "score": 38252,
+        "rank": 5,
+        "zone": "World|Europe|France|Nouvelle-Aquitaine|Pyrénées-Atlantiques"
+      },
+      {
+        "points": 38264,
+        "player": "5c78b27a-908e-41f5-bce7-09e4367dbc0d",
+        "score": 38264,
+        "rank": 6,
+        "zone": "World|North America|United States|Wisconsin"
+      }
+    ]
+  },
+  "results": {
+    "matchLiveId": "LID-MTCH-x1accvkawhlput1",
+    "roundPosition": 0,
+    "results": [
+      {
+        "participant": "d46fb45d-d422-47c9-9785-67270a311e25",
+        "rank": 1,
+        "score": 0,
+        "zone": "World"
+      },
+      {
+        "participant": "b90e91eb-bd87-41fd-8c69-6560dbeedd2e",
+        "rank": 2,
+        "score": 0,
+        "zone": "World"
+      },
+      {
+        "participant": "70bd004b-b948-4a9c-9013-4282487f035b",
+        "rank": 3,
+        "score": 0,
+        "zone": "World"
+      },
+      {
+        "participant": "dade4799-0761-41b7-8df1-cf413e5c8eef",
+        "rank": 4,
+        "score": 0,
+        "zone": "World"
+      },
+      {
+        "participant": "5c78b27a-908e-41f5-bce7-09e4367dbc0d",
+        "rank": 5,
+        "score": 0,
+        "zone": "World"
+      },
+      {
+        "participant": "8f08302a-f670-463b-9f71-fbfacffb8bd1",
+        "rank": 6,
+        "score": 0,
+        "zone": "World"
+      }
+    ],
+    "scoreUnit": "point",
+    "teams": []
+  }
+}

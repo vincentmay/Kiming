@@ -14,6 +14,10 @@ crons.interval("pandascore", { hours: 1 }, internal.pandascore.syncAll, {});
 // At a set minute, so that it does not begin together with the jobs above.
 crons.cron("pandascore history", "35 * * * *", internal.pandascore.history, {});
 
+// Trackmania's official cups (Cup of the Day, Cup of the Week, the Elite Cup) from Nadeo's own
+// services, at twenty past, when the evening cup's knockout has just begun (`nadeo.ts`).
+crons.cron("trackmania cups", "20 * * * *", internal.nadeo.sync, {});
+
 // Chess events the hourly look does not follow: the broadcasts of the last weeks and those
 // under way, a few each hour, and only while no round is being played (`lichess.breadth`).
 crons.cron("chess breadth", "50 * * * *", internal.lichess.breadth, {});

@@ -1,5 +1,14 @@
 import type { Match, Player, Tournament } from "../model.ts";
-import { SAMPLE_PROVENANCE, addMinutes, cet } from "./kit.ts";
+import {
+  DIVISION,
+  type NadeoCup,
+  type NadeoLeaderboard,
+  type NadeoMatchResults,
+  driverId,
+  mapCup,
+} from "../sources/nadeo.ts";
+import { SAMPLE_NOW, SAMPLE_PROVENANCE, addMinutes, cet, pick, rng, shuffle } from "./kit.ts";
+import type { Rand } from "./kit.ts";
 
 const p = (handle: string, country: string): Player => ({
   kind: "player",
@@ -173,4 +182,163 @@ export function buildTrackmania() {
     ],
   };
   return { tournament, matches };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cups of the Day, shaped the way Nadeo's Meet API answers and read by the real mapper
+// (`sources/nadeo.ts`): one raced right now, one from the evening before. Sixteen of the drivers
+// are the sample's own; the other forty-eight have no name, as on real data without Trackmania's
+// OAuth API, and are called by the start of their account id.
+
+const ZONES = [
+  "World|Europe|France|Bretagne",
+  "World|Europe|Germany|Bayern",
+  "World|Europe|Netherlands",
+  "World|Europe|Poland|Mazowieckie",
+  "World|Europe|Finland",
+  "World|Europe|Spain|Cataluña",
+  "World|North America|Canada|Québec",
+  "World|North America|United States|Texas",
+  "World|Europe|Czechia",
+  "World|Europe|Belgium|Liège",
+  "World|Europe|United Kingdom|England",
+  "World|Oceania|Australia",
+  "World|South America|Brazil",
+  "World|Europe|Norway",
+  "World|Asia|Japan",
+  "World|Europe|Sweden",
+];
+
+/** Where the sample's own drivers come from, as a zone. */
+const HOME: Record<string, string> = {
+  FR: "World|Europe|France|Île-de-France",
+  DE: "World|Europe|Germany|Nordrhein-Westfalen",
+  CA: "World|North America|Canada|Ontario",
+  NL: "World|Europe|Netherlands",
+  PL: "World|Europe|Poland",
+  BE: "World|Europe|Belgium|Bruxelles",
+};
+
+/** Where in the qualifier the sample's own sixteen finish. */
+const OWN_SLOTS = [0, 1, 2, 4, 5, 7, 9, 12, 15, 19, 24, 29, 35, 42, 50, 59];
+
+function accountOf(r: Rand): string {
+  const hex = Array.from({ length: 32 }, () => Math.floor(r() * 16).toString(16)).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * One Cup of the Day as the Meet API would hand it over, mapped. `out` drivers are already out of
+ * Division 1, the slowest qualifiers likelier first; all of them once it is over.
+ */
+function cotd(opts: {
+  seed: number;
+  competition: number;
+  date: string;
+  out: number;
+  track: string;
+  entrants: number;
+}) {
+  const r = rng(opts.seed);
+  const start = Date.parse(`${opts.date}T18:01:00Z`) / 1000;
+  const cup: NadeoCup = {
+    id: opts.competition - 9000,
+    edition: 1,
+    competition: {
+      id: opts.competition,
+      liveId: `LID-COMP-sample${opts.competition}`,
+      name: `COTD ${opts.date} #1`,
+      startDate: start + 930,
+      endDate: start + 930 + 7200,
+      nbPlayers: opts.entrants,
+      partition: "crossplay",
+    },
+    challenge: {
+      id: opts.competition + 100,
+      name: `COTD ${opts.date} #1 - Challenge`,
+      startDate: start,
+      endDate: start + 900,
+    },
+    startDate: start,
+    endDate: start + 930 + 7200,
+  };
+  // The sample's own drivers spread through the field, the best of them near the top.
+  const own = shuffle(r, tmPlayers);
+  const slots = new Map<number, Player>(own.map((p, i) => [OWN_SLOTS[i]!, p]));
+  const accounts = Array.from({ length: DIVISION }, () => accountOf(r));
+  const names: Record<string, string> = {};
+  const kept = new Map<string, string>();
+  let time = 41_200 + Math.floor(r() * 600);
+  const qualifier: NadeoLeaderboard = {
+    challengeId: cup.challenge.id,
+    cardinal: opts.entrants,
+    scoreUnit: "time",
+    results: accounts.map((player, i) => {
+      time += Math.floor(r() * 40) + (i < 8 ? 15 : 3);
+      const mine = slots.get(i);
+      if (mine) {
+        names[player] = mine.handle;
+        kept.set(player, mine.id);
+      }
+      return {
+        player,
+        rank: i + 1,
+        score: time,
+        points: time,
+        zone: mine ? (HOME[mine.country] ?? "World") : pick(r, ZONES),
+      };
+    }),
+  };
+  // Knocked out from the slow end, with some luck either way.
+  const order = accounts
+    .map((a, i) => ({ a, roll: i + r() * 30 }))
+    .sort((x, y) => y.roll - x.roll)
+    .map((x) => x.a);
+  const division: NadeoMatchResults = {
+    matchLiveId: `LID-MTCH-sample${opts.competition}`,
+    roundPosition: 0,
+    scoreUnit: "point",
+    results: order.map((participant, i) => ({
+      participant,
+      rank: i < opts.out ? DIVISION - i : null,
+      score: null,
+      zone: "World",
+    })),
+  };
+  const mapped = mapCup(
+    { type: "cotd", cup, qualifier, division, track: opts.track, names },
+    Date.parse(SAMPLE_NOW),
+  );
+  // The sample's own drivers keep the ids they have in its other events.
+  let text = JSON.stringify({ ...mapped, players: [] });
+  for (const [account, id] of kept) text = text.split(driverId(account)).join(id);
+  const out = JSON.parse(text) as { tournament: Tournament; matches: Match[] };
+  out.tournament.provenance = SAMPLE_PROVENANCE;
+  const players = mapped.players.filter((p) => !kept.has(p.id.replace(/^nadeo-/, "")));
+  return { ...out, players };
+}
+
+/** Tonight's Cup of the Day, Division 1 under way; and last night's, over. */
+export function buildCotd() {
+  const now = cotd({
+    seed: 1115,
+    competition: 21_405,
+    date: SAMPLE_NOW.slice(0, 10),
+    out: 22,
+    track: "Lunar Spillway",
+    entrants: 3_412,
+  });
+  const before = cotd({
+    seed: 1114,
+    competition: 21_402,
+    date: "2026-11-14",
+    out: DIVISION,
+    track: "Copper Switchback",
+    entrants: 3_168,
+  });
+  return {
+    tournaments: [now.tournament, before.tournament],
+    matches: [...now.matches, ...before.matches],
+    players: [...now.players, ...before.players],
+  };
 }

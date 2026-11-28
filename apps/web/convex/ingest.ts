@@ -350,6 +350,7 @@ export const tick = internalMutation({
     const now = Date.now();
     const esports = await underWay(ctx, "ps-");
     const chess = await underWay(ctx, "lichess-");
+    const cup = await underWay(ctx, "nadeo-");
     // Not yet marked live, but due: scheduled to have begun within the last few hours. Only
     // matches still waiting are read, not every one that ended in those hours.
     const due = await ctx.db
@@ -382,6 +383,9 @@ export const tick = internalMutation({
       if (esports)
         await ctx.scheduler.runAfter(delay + 5_000, internal.lolesports.enrich, { live: true });
     }
+    // A Trackmania knockout is looked at every five minutes, one request each time.
+    if (cup && new Date(now).getUTCMinutes() % 5 === 0)
+      await ctx.scheduler.runAfter(0, internal.nadeo.refresh, {});
     await check(ctx);
   },
 });

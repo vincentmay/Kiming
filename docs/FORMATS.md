@@ -66,6 +66,11 @@ looked at; every drawing marks it while it is picked. An event's own colour, tak
   part that only repeats its sisters ("Group Stage: Combined") is left out.
 - **Who went through** is whoever is in a later step, even one further on. Whoever is in none
   is out, but only once every later step has its field.
+- **A field of many.** A Trackmania cup's stages say how a field is raced (`rules.race`): a
+  time attack (each driver's best time, `GameResult.times`, the fastest first) or a knockout
+  (rounds on one track, the slowest out after each). Both are heats; a knockout that is the
+  event's last step gives every place, and while it runs its `ranking` holds only those already
+  out. A heat of more than ten shows its first eight; the match's page has everyone.
 - **What a match decides** (`stakesOf`): "Round 3 of Stage 2, at 1–1", "Through to Stage 3",
   "Plays on at 1–2", "To the semifinal", "Plays for third place". Shown on the match's page.
 
