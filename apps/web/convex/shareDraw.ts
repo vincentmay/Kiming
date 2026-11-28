@@ -306,9 +306,7 @@ export async function draw(card: ShareCard, pictures: (string | undefined)[]): P
       k: 105,
     });
   }
-  const t0 = Date.now();
   const sky = cardSky(WIDTH, HEIGHT, lights);
-  const t1 = Date.now();
   const tree = h(
     "div",
     {
@@ -366,8 +364,5 @@ export async function draw(card: ShareCard, pictures: (string | undefined)[]): P
     height: HEIGHT,
     fonts: fonts(),
   });
-  const t2 = Date.now();
-  const out = new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } }).render().asPng();
-  console.log(`sky ${t1 - t0} ms, layout ${t2 - t1} ms, raster ${Date.now() - t2} ms`);
-  return out;
+  return new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } }).render().asPng();
 }
