@@ -81,19 +81,32 @@
   margin: 0 2px;
 }
 
-/* The small switch on a row, beside the star. */
+/* The small switch on a row, beside the star. On a touch screen there is none: the match's
+   page has the button, and a row kept back has its chip. With a pointer it shows while the
+   row is pointed at or has the focus, in a place kept for it, so nothing moves. */
 .bx .bx-rw-later {
-  position: relative;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: var(--ink3);
-  transition:
-    color 0.2s,
-    background 0.2s,
-    transform 0.16s var(--out);
+  display: none;
+}
+@media (hover: hover) {
+  .bx .bx-rw-later {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--ink3);
+    opacity: 0;
+    transition:
+      opacity 0.15s,
+      color 0.2s,
+      background 0.2s,
+      transform 0.16s var(--out);
+  }
+  .bx-rw:hover .bx-rw-later,
+  .bx-rw:focus-within .bx-rw-later {
+    opacity: 1;
+  }
 }
 .bx .bx-rw-later:hover {
   background: var(--hover);

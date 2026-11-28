@@ -56,8 +56,8 @@ export function LaterButton({
 }
 
 /**
- * The same on a match's row, as a small icon beside the star: offered where the result is still
- * to come, and shown, pressed, where one is kept back.
+ * The same on a match's row, as a small icon beside the star, for a pointer only (`later.css`):
+ * offered where the result is still to come, and pressed where one is kept back.
  */
 export function LaterToggle({ match, board }: { match: Match; board: Board }) {
   const [on, toggle] = useWatchLater("match", match.id, board.atlas);
