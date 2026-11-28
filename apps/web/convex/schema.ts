@@ -6,6 +6,7 @@ import {
   discipline,
   disciplineId,
   follow,
+  mark,
   match,
   organization,
   ranking,
@@ -212,6 +213,22 @@ export default defineSchema({
     .index("by_user_and_kind_and_target", ["user", "kind", "target"])
     // Who follows a team, a player, an event or a game: asked when an alert is due.
     .index("by_kind_and_target", ["kind", "target"]),
+  /**
+   * What a signed-in viewer keeps to watch later (`watchLater.ts`): a match, or a team, a player
+   * or an event from a moment on, whose results the screens keep from them until they are
+   * watched. Like `follows`, every row is the account's own and nobody else's.
+   */
+  watchLater: defineTable({
+    /** The identity's token identifier, as in `follows`. */
+    user: v.string(),
+    kind: mark.fields.kind,
+    target: v.string(),
+    since: v.string(),
+    open: mark.fields.open,
+    watched: mark.fields.watched,
+  })
+    .index("by_user", ["user"])
+    .index("by_user_and_kind_and_target", ["user", "kind", "target"]),
   /**
    * An account's own calendar: the secret part of its address. Whoever has the address can read
    * what the account follows, so it is random, never made from who the account is, and can be

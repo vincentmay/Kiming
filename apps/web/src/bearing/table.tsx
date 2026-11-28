@@ -47,7 +47,9 @@ function Cell({
           ? `${who} drew with ${other}`
           : result.result === "live"
             ? `${who} against ${other}, being played`
-            : `${who} against ${other}, to come`;
+            : result.result === "hidden"
+              ? `${who} against ${other}, to watch later`
+              : `${who} against ${other}, to come`;
   return (
     <Link
       to="/match/$matchId"

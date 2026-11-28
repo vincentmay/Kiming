@@ -2,6 +2,7 @@ import type {
   Competitor,
   Discipline,
   Follow,
+  Mark,
   Match,
   Organization,
   Ranking,
@@ -141,6 +142,8 @@ export const tournament = v.object({
         prize: v.optional(v.number()),
         competitorIds: v.array(text),
         leadsTo: maybeText,
+        // Only on a viewer's own screen (`@bearing/domain` veil.ts); never stored.
+        withheld: v.optional(v.number()),
       }),
     ),
   ),
@@ -299,6 +302,8 @@ export const match = v.object({
   next: v.optional(v.object({ winner: maybeText, loser: maybeText })),
   ranking: v.optional(numbers),
   also: v.optional(v.array(text)),
+  // Only on a viewer's own screen (`@bearing/domain` veil.ts); never stored.
+  veiled: v.optional(v.boolean()),
 });
 
 export const ranking = v.object({
@@ -326,6 +331,20 @@ export const follow = v.object({
   id: text,
 });
 
+/** A result kept to watch later: one match, or a team, a player or an event from a moment on. */
+export const mark = v.object({
+  kind: v.union(
+    v.literal("match"),
+    v.literal("team"),
+    v.literal("player"),
+    v.literal("tournament"),
+  ),
+  id: text,
+  since: text,
+  open: v.optional(v.array(text)),
+  watched: v.optional(v.boolean()),
+});
+
 /** Which alerts a follow sends: before a match begins, as it begins, and once it is over. */
 export const alertSwitches = v.object({
   soon: v.boolean(),
@@ -344,4 +363,5 @@ export const sameAsDomain: [
   Same<Infer<typeof match>, Match>,
   Same<Infer<typeof ranking>, Ranking>,
   Same<Infer<typeof follow>, Follow>,
-] = [true, true, true, true, true, true, true, true];
+  Same<Infer<typeof mark>, Mark>,
+] = [true, true, true, true, true, true, true, true, true];

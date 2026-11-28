@@ -18,7 +18,7 @@ import { plainName } from "./model";
 import { ListedRow, MatchRow } from "./rows";
 import { Moment } from "./sky";
 import { until } from "./time";
-import { Disc, Ping, Tick } from "./ui";
+import { Disc, Later, Ping, Tick, revealed } from "./ui";
 import { Welcome, welcomed } from "./welcome";
 
 /** How many other live matches stand as cards before the page points to the schedule. */
@@ -143,13 +143,14 @@ function LiveCard({
         .join(", ")
     : [game, where].filter(Boolean).join(", ") || view.where;
   // In a series the card counts games won; the game being played is said in the line below.
-  const marks = view.solo
-    ? []
-    : match.bestOf > 1
-      ? scoreLine(match).split("–")
-      : view.headline.length === 2
-        ? view.headline
-        : [];
+  const marks =
+    view.solo || view.veiled
+      ? []
+      : match.bestOf > 1
+        ? scoreLine(match).split("–")
+        : view.headline.length === 2
+          ? view.headline
+          : [];
   return (
     <button type="button" className="bx-ch" onClick={() => onPick(match.id)}>
       <div className="bx-ch-k">
@@ -165,7 +166,9 @@ function LiveCard({
       {view.solo || !a || !b ? (
         <div>
           <b className="bx-ch-ev">{view.where}</b>
-          {view.standings[0] ? (
+          {view.veiled ? (
+            <Later />
+          ) : view.standings[0] ? (
             <span className="bx-ch-sub">{view.standings[0].side.name} leads</span>
           ) : null}
         </div>
@@ -176,12 +179,13 @@ function LiveCard({
               <Disc side={side} size={26} />
               <span>{side.name}</span>
               {marks[i] !== undefined ? (
-                <b>
+                <b {...revealed(match.id)}>
                   <Tick>{marks[i] ?? ""}</Tick>
                 </b>
               ) : null}
             </div>
           ))}
+          {view.veiled ? <Later /> : null}
         </div>
       )}
       <div className="bx-ch-f">

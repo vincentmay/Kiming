@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { Board } from "../board";
 import type { SideView } from "../model";
-import { Disc, Flag, Ping } from "../ui";
+import { Disc, Flag, Later, Ping } from "../ui";
 
 /** "Game 6 | Rapid" is game 6, a rapid game. */
 export function gameName(label: string, index: number): { number: string; kind?: string } {
@@ -170,11 +170,15 @@ export function SeriesTable({
       </div>
       <div className="bx-series-total">
         <span>{over ? "Final" : match.status === "live" ? "Live" : ""}</span>
-        {[0, 1].map((s) => (
-          <b key={s} className="bx-num" data-lead={lead === s ? "" : undefined}>
-            {formatPoints(total[s] ?? 0)}
-          </b>
-        ))}
+        {match.veiled && match.status !== "scheduled" ? (
+          <Later size="s" />
+        ) : (
+          [0, 1].map((s) => (
+            <b key={s} className="bx-num" data-lead={lead === s ? "" : undefined}>
+              {formatPoints(total[s] ?? 0)}
+            </b>
+          ))
+        )}
       </div>
     </>
   );

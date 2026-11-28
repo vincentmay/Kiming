@@ -5,9 +5,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { type Listed, scoreLine } from "../lib/view";
 import type { Board } from "./board";
 import { Go } from "./links";
+import { LaterToggle } from "./later";
 import { bestOf } from "./model";
 import { until } from "./time";
-import { Disc, Ping, Tick } from "./ui";
+import { Disc, Later, Ping, Tick, revealed } from "./ui";
 
 /** A plain disc with a sign in it, where there is no team to show: a field, a whole round. */
 function Sign({ children }: { children: ReactNode }) {
@@ -45,8 +46,9 @@ export function MatchRow({
   const elsewhen = day && times.dayKey(match.scheduledAt) !== times.dayKey(now);
   const won = done ? winnerOf(match) : undefined;
   // A series is told by its games won; a single game by its own score while it is played.
+  const begun = match.status !== "scheduled" || view.resumes;
   const marks =
-    view.solo || (match.status === "scheduled" && !view.resumes)
+    view.solo || !begun || view.veiled
       ? undefined
       : match.bestOf > 1 || done
         ? scoreLine(match).split("–")
@@ -107,7 +109,11 @@ export function MatchRow({
               <Users size={13} strokeWidth={2.4} />
             </Sign>
             <span>{view.where}</span>
-            {done ? <small>{view.standings[0]?.side.name ?? ""} won</small> : null}
+            {view.veiled && begun ? (
+              <Later />
+            ) : done ? (
+              <small>{view.standings[0]?.side.name ?? ""} won</small>
+            ) : null}
           </div>
         ) : (
           <div className="bx-rw-vs">
@@ -115,8 +121,10 @@ export function MatchRow({
             <span data-lost={lost(0)} data-short={a.name.length < 9 ? "" : undefined}>
               {a.name}
             </span>
-            {marks ? (
-              <b>
+            {view.veiled && begun ? (
+              <Later />
+            ) : marks ? (
+              <b {...revealed(match.id)}>
                 {live ? <Tick>{marks[0] ?? ""}</Tick> : marks[0]}–
                 {live ? <Tick>{marks[1] ?? ""}</Tick> : marks[1]}
               </b>
@@ -135,13 +143,14 @@ export function MatchRow({
             .join(" · ")}
         </div>
       </div>
-      {atlas.isFollowed(match) ? (
-        <span className="bx-rw-star" aria-pressed="true" role="img" aria-label="You follow this">
-          <Star size={19} aria-hidden />
-        </span>
-      ) : (
-        <span />
-      )}
+      <span className="bx-rw-end">
+        <LaterToggle match={match} board={board} />
+        {atlas.isFollowed(match) ? (
+          <span className="bx-rw-star" aria-pressed="true" role="img" aria-label="You follow this">
+            <Star size={19} aria-hidden />
+          </span>
+        ) : null}
+      </span>
     </div>
   );
 }

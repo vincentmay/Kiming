@@ -206,6 +206,8 @@ export interface Placement {
   competitorIds: string[];
   /** What the place earns beyond the prize: a place at another event, in the source's words. */
   leadsTo?: string;
+  /** How many in this place are kept from the viewer, who has a result of theirs to watch. */
+  withheld?: number;
 }
 
 export type MatchStatus = "scheduled" | "live" | "finished";
@@ -357,6 +359,11 @@ export interface Match {
    * so that the page can credit them.
    */
   also?: string[];
+  /**
+   * The viewer keeps this match's result from themselves, to watch later (`veil.ts`): its
+   * games and who won are left out, and only its state is said.
+   */
+  veiled?: boolean;
 }
 
 export interface Follow {

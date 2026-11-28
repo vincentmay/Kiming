@@ -1,7 +1,8 @@
 import { Atlas, type Match, type Tournament } from "@bearing/domain";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { lichessId, roundOf, useRoundGames, withLive } from "../lib/chess-live";
-import { useArchived, useAtlas, useDetailed, useMinute } from "../lib/world";
+import { rawOf } from "../lib/later";
+import { useArchived, useAtlas, useDetailed, useMinute, useVeiled } from "../lib/world";
 import { type MatchView, summarize } from "./model";
 import { type Times, useTimes } from "./time";
 
@@ -97,8 +98,11 @@ export function useBoard(
  * Chess on the page, as Lichess has it this second. A page about one game listens to the
  * round it is part of while it is being played, and reads the round once where the store has
  * the result but not the moves. A page about an event listens to the rounds under way in it.
+ * What is heard goes into the whole world, and the viewer's marks are laid over it again: a
+ * game kept to watch later shows none of its moves.
  */
-function useHeard(atlas: Atlas, match?: string, event?: string): Atlas {
+function useHeard(seen: Atlas, match?: string, event?: string): Atlas {
+  const atlas = rawOf(seen);
   const one = match ? atlas.match(match) : undefined;
   // The round to listen to: the one a game of this match is being played in.
   const round = useMemo(() => {
@@ -129,7 +133,7 @@ function useHeard(atlas: Atlas, match?: string, event?: string): Atlas {
         ? "once"
         : undefined;
   const heard = useRoundGames(round, round ? how : undefined);
-  return useMemo(() => {
+  const whole = useMemo(() => {
     if (!Object.keys(heard).length) return atlas;
     let changed = false;
     const matches = atlas.world.matches.map((m) => {
@@ -140,6 +144,7 @@ function useHeard(atlas: Atlas, match?: string, event?: string): Atlas {
     });
     return changed ? new Atlas({ ...atlas.world, matches }) : atlas;
   }, [atlas, heard]);
+  return useVeiled(whole);
 }
 
 const WIDE = "(min-width: 900px)";

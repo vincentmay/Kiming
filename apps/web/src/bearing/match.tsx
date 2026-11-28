@@ -144,6 +144,12 @@ function target(board: Board, id: string) {
 function FormRow({ side, board }: { side: SideView & { id: string }; board: Board }) {
   const past = useHistory(side.id);
   const own = form(board.atlas, side.id);
+  // Results kept to watch later are left out, and said to be there.
+  const hidden = board.atlas
+    .matchesFor(side.id)
+    .filter((m) => m.status === "finished")
+    .slice(-5)
+    .filter((m) => m.veiled).length;
   // The history has the same series the store has, and the ones before them.
   const earlier = past
     .filter((p) => !board.atlas.match(p.id) && p.won !== undefined)
@@ -163,11 +169,18 @@ function FormRow({ side, board }: { side: SideView & { id: string }; board: Boar
       <span className="bx-mp-t">
         <b>{side.name}</b>
         <small>
-          {results.length > 1
-            ? `Won ${results.filter((r) => r === "W").length} of the last ${results.length}`
-            : results.length
-              ? `${results[0] === "W" ? "Won" : results[0] === "D" ? "Drew" : "Lost"} the one match on record`
-              : "No results on record"}
+          {[
+            results.length > 1
+              ? `Won ${results.filter((r) => r === "W").length} of the last ${results.length}`
+              : results.length
+                ? `${results[0] === "W" ? "Won" : results[0] === "D" ? "Drew" : "Lost"} the one match on record`
+                : hidden
+                  ? ""
+                  : "No results on record",
+            hidden ? `${hidden} hidden` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </small>
       </span>
       <Dots dots={dots} sides={[side, { ...side, color: "var(--surface)" }]} size={11} fix />

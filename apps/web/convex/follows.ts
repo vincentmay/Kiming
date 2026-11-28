@@ -5,8 +5,8 @@ import { follow } from "./validators";
 
 /**
  * What a signed-in viewer follows. This is all an account holds here, with the address of its
- * calendar if it asked for one (`calendars.ts`) and the devices it gets alerts on (`alerts.ts`):
- * no profile, no history. Every function works on the caller's own rows and nobody else's.
+ * calendar if it asked for one (`calendars.ts`), the devices it gets alerts on (`alerts.ts`) and
+ * what it keeps to watch later (`watchLater.ts`): no profile, no history. Every function works on the caller's own rows and nobody else's.
  */
 
 /** More than anyone follows by hand; a ceiling so that an account cannot be used as storage. */
@@ -102,6 +102,12 @@ export const clear = mutation({
       .withIndex("by_user", (q) => q.eq("user", user))
       .take(10);
     for (const row of calendars) await ctx.db.delete("calendars", row._id);
+    // What it kept to watch later.
+    const later = await ctx.db
+      .query("watchLater")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .take(500);
+    for (const row of later) await ctx.db.delete("watchLater", row._id);
     // And the alerts: the devices they went to, the account's own defaults, what was sent.
     const devices = await ctx.db
       .query("devices")

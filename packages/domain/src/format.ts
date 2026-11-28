@@ -93,7 +93,8 @@ export interface RecordsRead {
 export interface TableResult {
   matchId: string;
   opponent: string;
-  result: "W" | "D" | "L" | "live" | "next";
+  /** "hidden": over, with a result the viewer keeps back to watch later. */
+  result: "W" | "D" | "L" | "live" | "next" | "hidden";
 }
 
 export interface TableRow {
@@ -780,8 +781,9 @@ function tableOf(matches: Match[], field: string[], team: boolean): TableRow[] {
   for (const m of matches.filter(paired).sort(byTime)) {
     const [a, b] = sidesOf(m).map((id) => rows.get(id)!);
     if (!a || !b) continue;
-    if (m.status !== "finished") {
-      const result = m.status === "live" ? "live" : "next";
+    if (m.status !== "finished" || m.veiled) {
+      const result =
+        m.veiled && m.status === "finished" ? "hidden" : m.status === "live" ? "live" : "next";
       a.results.push({ matchId: m.id, opponent: b.competitorId, result });
       b.results.push({ matchId: m.id, opponent: a.competitorId, result });
       continue;
