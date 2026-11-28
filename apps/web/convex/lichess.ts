@@ -64,8 +64,8 @@ async function politely(
   job: () => Promise<unknown>,
   /** The longest the job may take; its turn lapses then even if it never says it is done. */
   span = 60_000,
-): Promise<void> {
-  if (!(await ctx.runMutation(internal.lichess.begin, { span }))) return;
+): Promise<boolean> {
+  if (!(await ctx.runMutation(internal.lichess.begin, { span }))) return false;
   turnedAway = false;
   try {
     await job();
@@ -77,6 +77,7 @@ async function politely(
     turnedAway = true;
   }
   await ctx.runMutation(internal.lichess.end, { refused: turnedAway });
+  return true;
 }
 
 const QUIET = "quiet:lichess";
@@ -691,11 +692,14 @@ export const setFace = internalMutation({
   },
 });
 
+/** How often a run of faces that found the turn taken tries again, a few seconds apart. */
+const FACES_TRIES = 20;
+
 export const faces = internalAction({
-  args: {},
+  args: { tries: v.optional(v.number()) },
   returns: v.null(),
-  handler: async (ctx) => {
-    await politely(
+  handler: async (ctx, { tries = 0 }) => {
+    const ran = await politely(
       ctx,
       async () => {
         if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
@@ -737,6 +741,12 @@ export const faces = internalAction({
       },
       120_000,
     );
+    // While rounds are on, the games hold the turn most of the time, between their runs half a
+    // minute apart: the faces wait for a gap.
+    if (!ran && tries < FACES_TRIES)
+      await ctx.scheduler.runAfter(4_000 + Math.random() * 4_000, internal.lichess.faces, {
+        tries: tries + 1,
+      });
     return null;
   },
 });
