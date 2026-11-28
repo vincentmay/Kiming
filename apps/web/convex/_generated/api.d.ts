@@ -10,6 +10,7 @@
 
 import type * as crons from "../crons.js";
 import type * as follows from "../follows.js";
+import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as leaguepedia from "../leaguepedia.js";
 import type * as lichess from "../lichess.js";
@@ -18,6 +19,11 @@ import type * as meetings from "../meetings.js";
 import type * as pandascore from "../pandascore.js";
 import type * as retention from "../retention.js";
 import type * as sample from "../sample.js";
+import type * as share from "../share.js";
+import type * as shareAssets from "../shareAssets.js";
+import type * as shareCard from "../shareCard.js";
+import type * as shareDraw from "../shareDraw.js";
+import type * as shareRender from "../shareRender.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
 import type * as world from "../world.js";
@@ -31,6 +37,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   follows: typeof follows;
+  http: typeof http;
   ingest: typeof ingest;
   leaguepedia: typeof leaguepedia;
   lichess: typeof lichess;
@@ -39,6 +46,11 @@ declare const fullApi: ApiFromModules<{
   pandascore: typeof pandascore;
   retention: typeof retention;
   sample: typeof sample;
+  share: typeof share;
+  shareAssets: typeof shareAssets;
+  shareCard: typeof shareCard;
+  shareDraw: typeof shareDraw;
+  shareRender: typeof shareRender;
   validators: typeof validators;
   valve: typeof valve;
   world: typeof world;

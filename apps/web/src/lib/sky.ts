@@ -537,12 +537,15 @@ export function skyForm(hour: number): SkyForm {
  * beyond that (the low light, the nebula, the colours of who is shown) is drawn over it by the
  * card (bearing/sky.tsx). `seed` moves the clouds and stars, so that two days do not look alike.
  */
-export function skyCard(hour: number, { id = "sky", seed = 5 } = {}): string {
+export function skyCard(
+  hour: number,
+  { id = "sky", seed = 5, width = 1200, height = 440 } = {},
+): string {
   const form = skyForm(hour);
   return draw(hour, {
     key: "dim",
-    width: 1200,
-    height: 440,
+    width,
+    height,
     horizon: 1,
     band: true,
     stars: 150,

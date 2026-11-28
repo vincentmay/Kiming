@@ -10,7 +10,7 @@
 //   icon-maskable-192.png, icon-maskable-512.png  the sky to every edge, the mark in the safe zone
 //   icon-monochrome-512.png  the mark alone in white, for Android's themed icons
 //   mask-icon.svg          one colour, for Safari's pinned tabs
-//   (the picture a shared link shows is scripts/og.mjs's, on the app's own sky)
+//   (the picture a shared link shows is apps/web/share/og.ts's, on the top card's sky)
 // and favicon.svg at the repo root as well, where T3 Code and other tools look for a project's icon.
 import { chromium } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";

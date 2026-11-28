@@ -120,4 +120,16 @@ export default defineSchema({
   })
     .index("by_user", ["user"])
     .index("by_user_and_kind_and_target", ["user", "kind", "target"]),
+  /**
+   * The picture a shared page shows, drawn once for what its card says (`hash`) and kept in
+   * file storage; drawn again when the card changes.
+   */
+  shareImages: defineTable({
+    /** "match:<id>", "team:<id>"… */
+    key: v.string(),
+    hash: v.string(),
+    file: v.id("_storage"),
+    /** When it was drawn. */
+    at: v.number(),
+  }).index("by_key", ["key"]),
 });
