@@ -608,7 +608,8 @@ export const probe = internalAction({
     if (!account) return { ok: false, why: "NADEO_LOGIN or NADEO_PASSWORD is not set." };
     const run: Run = { ...account, requests: 0, last: 0, once: true };
     try {
-      const cups = await listed(run, "cotd", 1);
+      // A few, since the newest may be a platform-only copy, which is passed over.
+      const cups = await listed(run, "cotd", 5);
       const cup = cups?.[0];
       const rounds = cup
         ? await get<NadeoRound[]>(run, `${MEET}/api/competitions/${cup.competition.id}/rounds`)
