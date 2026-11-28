@@ -1,0 +1,175 @@
+{
+  "cargoquery": [
+    {
+      "title": { "team": "Bilibili Gaming", "region": "CN", "page": "2026 Mid-Season Invitational" }
+    },
+    { "title": { "team": "Top Esports", "region": "CN", "page": "2026 Mid-Season Invitational" } },
+    { "title": { "team": "G2 Esports", "region": "EMEA", "page": "2026 Mid-Season Invitational" } },
+    {
+      "title": { "team": "Karmine Corp", "region": "EMEA", "page": "2026 Mid-Season Invitational" }
+    },
+    {
+      "title": {
+        "team": "Hanwha Life Esports",
+        "region": "KR",
+        "page": "2026 Mid-Season Invitational"
+      }
+    },
+    { "title": { "team": "T1", "region": "KR", "page": "2026 Mid-Season Invitational" } },
+    {
+      "title": {
+        "team": "LYON (2024 American Team)",
+        "region": "na",
+        "page": "2026 Mid-Season Invitational"
+      }
+    },
+    { "title": { "team": "Team Liquid", "region": "na", "page": "2026 Mid-Season Invitational" } },
+    {
+      "title": {
+        "team": "Team Secret Whales",
+        "region": "APAC",
+        "page": "2026 Mid-Season Invitational"
+      }
+    },
+    {
+      "title": {
+        "team": "Deep Cross Gaming",
+        "region": "APAC",
+        "page": "2026 Mid-Season Invitational"
+      }
+    },
+    { "title": { "team": "FURIA", "region": "br", "page": "2026 Mid-Season Invitational" } },
+    {
+      "title": {
+        "team": "Gen.G",
+        "region": "KR",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Anyone's Legend",
+        "region": "CN",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Team Liquid",
+        "region": "NA",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "G2 Esports",
+        "region": "EMEA",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Team Secret Whales",
+        "region": "APAC",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "L\u00d8S",
+        "region": "Brazil",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Hanwha Life Esports",
+        "region": "KR",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Bilibili Gaming",
+        "region": "CN",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "LYON (2024 American Team)",
+        "region": "NA",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Movistar KOI",
+        "region": "EMEA",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": { "team": "T1", "region": "KR", "page": "2026 Season World Championship/Main Event" }
+    },
+    {
+      "title": {
+        "team": "Top Esports",
+        "region": "CN",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "CTBC Flying Oyster",
+        "region": "APAC",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Dplus Kia",
+        "region": "KR",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Invictus Gaming",
+        "region": "CN",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Karmine Corp",
+        "region": "EMEA",
+        "page": "2026 Season World Championship/Main Event"
+      }
+    },
+    {
+      "title": {
+        "team": "Cloud9",
+        "region": "NA",
+        "page": "2026 Season World Championship/Play-In"
+      }
+    },
+    {
+      "title": {
+        "team": "Karmine Corp",
+        "region": "EMEA",
+        "page": "2026 Season World Championship/Play-In"
+      }
+    },
+    {
+      "title": {
+        "team": "MVK Esports",
+        "region": "APAC",
+        "page": "2026 Season World Championship/Play-In"
+      }
+    },
+    {
+      "title": { "team": "FURIA", "region": "BR", "page": "2026 Season World Championship/Play-In" }
+    }
+  ]
+}

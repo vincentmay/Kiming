@@ -20,6 +20,7 @@ import { Route as AppFollowingAddRouteImport } from './routes/_app.following_.ad
 import { Route as AppMatchMatchIdRouteImport } from './routes/_app.match.$matchId'
 import { Route as AppPlayerPlayerIdRouteImport } from './routes/_app.player.$playerId'
 import { Route as AppRankingDisciplineRouteImport } from './routes/_app.ranking.$discipline'
+import { Route as AppSeasonSeasonIdRouteImport } from './routes/_app.season.$seasonId'
 import { Route as AppTeamTeamIdRouteImport } from './routes/_app.team.$teamId'
 import { Route as AppTournamentTournamentIdRouteImport } from './routes/_app.tournament.$tournamentId'
 
@@ -77,6 +78,11 @@ const AppRankingDisciplineRoute = AppRankingDisciplineRouteImport.update({
   path: '/ranking/$discipline',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSeasonSeasonIdRoute = AppSeasonSeasonIdRouteImport.update({
+  id: '/season/$seasonId',
+  path: '/season/$seasonId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTeamTeamIdRoute = AppTeamTeamIdRouteImport.update({
   id: '/team/$teamId',
   path: '/team/$teamId',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/match/$matchId': typeof AppMatchMatchIdRoute
   '/player/$playerId': typeof AppPlayerPlayerIdRoute
   '/ranking/$discipline': typeof AppRankingDisciplineRoute
+  '/season/$seasonId': typeof AppSeasonSeasonIdRoute
   '/team/$teamId': typeof AppTeamTeamIdRoute
   '/tournament/$tournamentId': typeof AppTournamentTournamentIdRoute
 }
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/match/$matchId': typeof AppMatchMatchIdRoute
   '/player/$playerId': typeof AppPlayerPlayerIdRoute
   '/ranking/$discipline': typeof AppRankingDisciplineRoute
+  '/season/$seasonId': typeof AppSeasonSeasonIdRoute
   '/team/$teamId': typeof AppTeamTeamIdRoute
   '/tournament/$tournamentId': typeof AppTournamentTournamentIdRoute
 }
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/_app/match/$matchId': typeof AppMatchMatchIdRoute
   '/_app/player/$playerId': typeof AppPlayerPlayerIdRoute
   '/_app/ranking/$discipline': typeof AppRankingDisciplineRoute
+  '/_app/season/$seasonId': typeof AppSeasonSeasonIdRoute
   '/_app/team/$teamId': typeof AppTeamTeamIdRoute
   '/_app/tournament/$tournamentId': typeof AppTournamentTournamentIdRoute
 }
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/match/$matchId'
     | '/player/$playerId'
     | '/ranking/$discipline'
+    | '/season/$seasonId'
     | '/team/$teamId'
     | '/tournament/$tournamentId'
   fileRoutesByTo: FileRoutesByTo
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/match/$matchId'
     | '/player/$playerId'
     | '/ranking/$discipline'
+    | '/season/$seasonId'
     | '/team/$teamId'
     | '/tournament/$tournamentId'
   id:
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/_app/match/$matchId'
     | '/_app/player/$playerId'
     | '/_app/ranking/$discipline'
+    | '/_app/season/$seasonId'
     | '/_app/team/$teamId'
     | '/_app/tournament/$tournamentId'
   fileRoutesById: FileRoutesById
@@ -263,6 +275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRankingDisciplineRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/season/$seasonId': {
+      id: '/_app/season/$seasonId'
+      path: '/season/$seasonId'
+      fullPath: '/season/$seasonId'
+      preLoaderRoute: typeof AppSeasonSeasonIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/team/$teamId': {
       id: '/_app/team/$teamId'
       path: '/team/$teamId'
@@ -290,6 +309,7 @@ interface AppRouteChildren {
   AppMatchMatchIdRoute: typeof AppMatchMatchIdRoute
   AppPlayerPlayerIdRoute: typeof AppPlayerPlayerIdRoute
   AppRankingDisciplineRoute: typeof AppRankingDisciplineRoute
+  AppSeasonSeasonIdRoute: typeof AppSeasonSeasonIdRoute
   AppTeamTeamIdRoute: typeof AppTeamTeamIdRoute
   AppTournamentTournamentIdRoute: typeof AppTournamentTournamentIdRoute
 }
@@ -304,6 +324,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMatchMatchIdRoute: AppMatchMatchIdRoute,
   AppPlayerPlayerIdRoute: AppPlayerPlayerIdRoute,
   AppRankingDisciplineRoute: AppRankingDisciplineRoute,
+  AppSeasonSeasonIdRoute: AppSeasonSeasonIdRoute,
   AppTeamTeamIdRoute: AppTeamTeamIdRoute,
   AppTournamentTournamentIdRoute: AppTournamentTournamentIdRoute,
 }

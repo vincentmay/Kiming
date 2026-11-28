@@ -59,6 +59,8 @@ const team = v.object({
 
 const player = v.object({
   kind: v.literal("player"),
+  orgId: maybeText,
+  orgs: v.optional(v.array(v.object({ orgId: text, from: maybeText, to: maybeText }))),
   id: text,
   discipline: disciplineId,
   handle: text,
@@ -175,6 +177,13 @@ export const tournament = v.object({
     ),
   ),
   links: v.optional(v.object({ website: maybeText, standings: maybeText, regulations: maybeText })),
+  season: v.optional(
+    v.object({
+      id: text,
+      step: text,
+      stages: v.optional(v.array(v.object({ stage: text, step: text }))),
+    }),
+  ),
 });
 
 const status = v.union(v.literal("scheduled"), v.literal("live"), v.literal("finished"));
