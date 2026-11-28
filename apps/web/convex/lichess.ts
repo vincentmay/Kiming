@@ -114,14 +114,15 @@ export const end = internalMutation({
     await remember(ctx, { key: BUSY, hash: "0" });
     if (!refused) return null;
     // Turned away again soon after the last pause: Lichess is still counting, so the pause
-    // doubles, up to a quarter of an hour. Otherwise a little over the minute it asks for.
+    // doubles, up to five minutes. Otherwise a little over the minute it asks for.
     const now = Date.now();
     const row = await ctx.db
       .query("digests")
       .withIndex("by_key", (q) => q.eq("key", QUIET))
       .first();
     const [until = 0, span = 0] = (row?.hash ?? "0").split(":").map(Number);
-    const next = now - until < 5 * 60_000 && span ? Math.min(span * 2, 15 * 60_000) : 70_000;
+    // At most five minutes: games being played are what the pause holds back.
+    const next = now - until < 5 * 60_000 && span ? Math.min(span * 2, 5 * 60_000) : 70_000;
     await remember(ctx, { key: QUIET, hash: `${now + next}:${next}` });
     return null;
   },
@@ -200,9 +201,13 @@ async function fetchBroadcast(
     const answer = await get<{ games?: LichessGame[] }>(`/-/-/${round.id}`);
     if (!answer?.games) continue;
     // The moves are in the round's written games, which is a second address. Once it asks for
-    // a pause, the rest of this run goes without.
-    const pgn = refused ? null : await written(round.id);
-    if (pgn === null) refused = true;
+    // a pause, the rest of this run goes without. While a round is being played the lists need
+    // only where each game stands, which the first address gives, and the page showing a game
+    // listens to Lichess itself; the moves are read once the round is over. That halves what
+    // the half-minutely look asks of Lichess.
+    const later = !!playing && !round.finished;
+    const pgn = refused || later ? null : await written(round.id);
+    if (pgn === null && !later) refused = true;
     const moves = gamesOfPgn(pgn ?? "");
     games[round.id] = answer.games.map((game) => ({ ...game, ...moves[game.id] }));
   }
