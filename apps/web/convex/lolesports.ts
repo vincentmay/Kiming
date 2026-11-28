@@ -82,19 +82,28 @@ export const targets = internalQuery({
     live: v.boolean(),
   },
   handler: async (ctx, { now, live: liveOnly }) => {
-    const tournaments = await ctx.db.query("tournaments").take(1000);
-    const league = new Set(tournaments.filter((t) => t.doc.discipline === "lol").map((t) => t.key));
+    // The League events of the top tiers, by their ids alone (`pandascore.store`); the events
+    // themselves are large and are not read. Tiers C and D keep the series and no more.
+    const named = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
+      .take(4000);
+    const since = new Date(now - BACKFILL - DAY).toISOString().slice(0, 10);
+    const league = new Set(
+      named.filter((row) => row.hash >= since).map((row) => row.key.slice("league:".length)),
+    );
     const live = await ctx.db
       .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", true))
+      .withIndex("by_minor_and_live_and_at", (q) => q.eq("minor", undefined).eq("live", true))
       .take(500);
     // Looking through the days behind is the costly part, and is left to the half-hourly run.
     const recent = liveOnly
       ? []
       : await ctx.db
           .query("matches")
-          .withIndex("by_live_and_at", (q) =>
+          .withIndex("by_minor_and_live_and_at", (q) =>
             q
+              .eq("minor", undefined)
               .eq("live", false)
               .gte("at", now - BACKFILL)
               .lte("at", now),

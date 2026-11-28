@@ -12,6 +12,7 @@ import {
   roundsInPlay,
   roundsToFetch,
 } from "@bearing/domain/lichess";
+import { type Tournament, isMinor } from "@bearing/domain";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
@@ -169,6 +170,8 @@ async function fetchBroadcast(
   playing?: string[],
   /** Rounds to read whatever else is asked: ones the store is missing, found by the backfill. */
   also: string[] = [],
+  /** Whether the written games, with their moves, are read too: not for the lower tiers. */
+  readMoves = true,
 ): Promise<(LichessBroadcast & { over: string[] }) | null> {
   const detail = await get<{
     tour: LichessTour;
@@ -205,7 +208,7 @@ async function fetchBroadcast(
     // only where each game stands, which the first address gives, and the page showing a game
     // listens to Lichess itself; the moves are read once the round is over. That halves what
     // the half-minutely look asks of Lichess.
-    const later = !!playing && !round.finished;
+    const later = (!!playing && !round.finished) || !readMoves;
     const pgn = refused || later ? null : await written(round.id);
     if (pgn === null && !later) refused = true;
     const moves = gamesOfPgn(pgn ?? "");
@@ -254,6 +257,8 @@ async function hand(
   whole = false,
   /** Hand every match over, whatever was handed over before: the store has lost some of them. */
   force = false,
+  /** The event's tier where it is not Lichess's own: the breadth's events are of tier C. */
+  tier?: Tournament["tier"],
 ): Promise<LichessPlay> {
   const scope = `lichess-${broadcast.tour.id}`;
   const held: Record<string, string> = await ctx.runQuery(internal.ingest.digests, { scope });
@@ -261,6 +266,7 @@ async function hand(
   // been seen side by side, and remembered: a look at one round alone cannot tell.
   const play = held[`${scope}:play`] as LichessPlay | undefined;
   const mapped = plain(mapBroadcast(broadcast, Date.now(), play));
+  if (tier) mapped.tournament.tier = tier;
   const fresh: { key: string; hash: string }[] = [];
   const changed = (key: string, value: unknown) => {
     const hash = fingerprint(value);
@@ -394,6 +400,9 @@ export const sync = internalAction({
           read++;
           const broadcast = await fetchBroadcast(id, true);
           if (!broadcast) continue;
+          // A part stands as high as the event it is part of: the screens show it with the rest.
+          const lead = tours.find((tour) => tour.id === parts.get(id))?.tier ?? 0;
+          broadcast.tour = { ...broadcast.tour, tier: Math.max(broadcast.tour.tier ?? 0, lead) };
           await hand(ctx, broadcast, true);
           if (broadcast.rounds.length && broadcast.rounds.every((round) => round.finished))
             await ctx.runMutation(internal.ingest.put, {
@@ -442,8 +451,10 @@ export const gaps = internalQuery({
       .take(500);
     const out = [];
     let reads = 0;
-    for (const { key, doc } of events) {
-      if (!key.startsWith("lichess-") || done.has(key) || reads > BACKFILL_READS) continue;
+    for (const { key, doc, minor } of events) {
+      // The lower tiers are the breadth's to read, a round once it is over (`breadth`).
+      if (!key.startsWith("lichess-") || done.has(key) || minor || reads > BACKFILL_READS)
+        continue;
       const rounds = [];
       for (const stage of doc.stages)
         for (const round of stage.rounds) {
@@ -598,7 +609,9 @@ export const liveTours = internalQuery({
   handler: async (ctx) => {
     const rows = await ctx.db
       .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", true))
+      .withIndex("by_live_and_key", (q) =>
+        q.eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
+      )
       .take(500);
     const tours = new Map<string, Set<string>>();
     for (const { doc } of rows) {
@@ -717,9 +730,11 @@ export const store = internalMutation({
       before &&
       Date.parse(doc.provenance.checkedAt) - Date.parse(before.doc.provenance.checkedAt) <
         30 * 60_000;
-    if (!before) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, doc });
-    else if (!(settled && recent) || before.end !== doc.end)
-      await ctx.db.patch("tournaments", before._id, { end: doc.end, doc });
+    // An event of the lower tiers is kept, but left out of what the screens read at once.
+    const minor = isMinor(doc.tier) || undefined;
+    if (!before) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor, doc });
+    else if (!(settled && recent) || before.end !== doc.end || before.minor !== minor)
+      await ctx.db.patch("tournaments", before._id, { end: doc.end, minor, doc });
 
     for (const m of args.matches) {
       const row = await ctx.db
@@ -729,9 +744,10 @@ export const store = internalMutation({
       const live = m.status === "live";
       const at = Date.parse(m.scheduledAt);
       if (!row) {
-        await ctx.db.insert("matches", { key: m.id, live, at, doc: m });
+        await ctx.db.insert("matches", { key: m.id, live, at, minor, doc: m });
         continue;
       }
+      if (row.minor !== minor) await ctx.db.patch("matches", row._id, { minor });
       // A match of several games: this look saw some of them. Each game is known by the
       // round it was played in; the ones not seen now stay as they are.
       if (m.games.some((one) => one.ref)) {
@@ -863,26 +879,44 @@ const EARLIER_PER_RUN = 3;
 /** Parts of an event read whole in one run. */
 const PARTS_PER_RUN = 3;
 
+/** Events looked through for players without a face, and players read from them at most. */
+const FACES_EVENTS = 30;
+const FACES_READS = 2500;
+
+/**
+ * Players of the chess events of the top tiers that end on `since` or later, without a picture
+ * and not yet asked about; the strongest first. Only those events' players are read: the store
+ * holds far more chess players than any one read could.
+ */
 export const faceless = internalQuery({
-  args: {},
+  args: { since: v.string() },
   returns: v.array(v.string()),
-  handler: async (ctx) => {
-    const asked = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "face:").lt("key", "face:\uffff"))
-      .take(8000);
-    const done = new Set(asked.map((row) => row.key.slice("face:".length)));
-    const players = await ctx.db.query("competitors").take(8000);
-    return players
-      .flatMap((row) =>
-        row.doc.kind === "player" &&
-        row.doc.discipline === "chess" &&
-        row.key.startsWith("fide-") &&
-        !row.doc.image &&
-        !done.has(row.key)
-          ? [{ key: row.key, rating: row.doc.rating?.value ?? 0 }]
-          : [],
+  handler: async (ctx, { since }) => {
+    const events = await ctx.db
+      .query("tournaments")
+      .withIndex("by_doc_discipline_and_end", (q) =>
+        q.eq("doc.discipline", "chess").gte("end", since),
       )
+      .take(FACES_EVENTS);
+    const keys = new Set(
+      events
+        .filter((row) => !row.minor)
+        .flatMap((row) => row.doc.participantIds.filter((id) => id.startsWith("fide-"))),
+    );
+    const out: { key: string; rating: number }[] = [];
+    for (const key of [...keys].slice(0, FACES_READS)) {
+      const row = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      if (row?.doc.kind !== "player" || row.doc.image) continue;
+      const asked = await ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.eq("key", `face:${key}`))
+        .first();
+      if (!asked) out.push({ key, rating: row.doc.rating?.value ?? 0 });
+    }
+    return out
       .sort((x, y) => y.rating - x.rating)
       .slice(0, FACES_PER_RUN)
       .map((p) => p.key);
@@ -922,7 +956,8 @@ export const faces = internalAction({
         // asked about then. Some round is being played nearly always, so none at all would
         // leave the best-known players without a face for good.
         const playing = await ctx.runQuery(internal.lichess.liveTours, {});
-        const all: string[] = await ctx.runQuery(internal.lichess.faceless, {});
+        const since = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
+        const all: string[] = await ctx.runQuery(internal.lichess.faceless, { since });
         const wanted = playing.length ? all.slice(0, FACES_WHILE_PLAYING) : all;
         for (const key of wanted) {
           await pause(1000);
@@ -962,6 +997,168 @@ export const faces = internalAction({
       await ctx.scheduler.runAfter(4_000 + Math.random() * 4_000, internal.lichess.faces, {
         tries: tries + 1,
       });
+    return null;
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// Breadth
+
+/** Broadcasts read in one run of the breadth, and the breath between two of them. */
+const BREADTH_EVENTS = 3;
+const BREADTH_BREATH = 2_000;
+/** A broadcast under way is read again after this long, for the rounds that are over since. */
+const BREADTH_AGAIN = 12 * 60 * 60_000;
+/** Lichess lists past broadcasts back to about its fifth page; later ones are "too old". */
+const BREADTH_PAGES = 5;
+/** A broadcast that runs for longer than this is a league of engines, not an event. */
+const BREADTH_SPAN = 400 * DAY;
+
+/** `/api/broadcast/top`: on its first page what is under way, on every page what is over. */
+interface Listing {
+  active?: { tour: LichessTour }[];
+  past?: { currentPageResults?: { tour: LichessTour }[] };
+}
+
+export interface Pick {
+  id: string;
+  /** Over: read once, whole. Otherwise read again now and then, the rounds that are over. */
+  over: boolean;
+  /** Below the top two tiers of chess: kept as tier C, without the moves. */
+  lower: boolean;
+}
+
+/**
+ * Which broadcasts of one page of the listing to read now: tier 3 and up, none that the hourly
+ * look follows, none read whole before, an event under way only half a day after it was last
+ * read. What is over comes first, the higher tiers first.
+ */
+export function breadthPicks(
+  listing: Listing,
+  /** For each broadcast listed, what is noted of it: `tour:<id>` and `breadth:<id>`. */
+  noted: Record<string, string>,
+  now: number,
+): Pick[] {
+  const tier = (tour: LichessTour) => tour.tier ?? 0;
+  const active = (listing.active ?? []).map((entry) => entry.tour);
+  // What the hourly look follows (`sync`): the top of what is under way.
+  const followed = new Set(
+    active
+      .filter((tour) => tier(tour) >= 4)
+      .sort((a, b) => tier(b) - tier(a))
+      .slice(0, TOURS)
+      .map((tour) => tour.id),
+  );
+  const fit = (tour: LichessTour) => {
+    const [start = 0, end = start] = tour.dates ?? [];
+    return tier(tour) >= 3 && !followed.has(tour.id) && end - start <= BREADTH_SPAN;
+  };
+  const due = (tour: LichessTour) =>
+    fit(tour) &&
+    noted[`tour:${tour.id}`] !== "whole" &&
+    now - Number(noted[`breadth:${tour.id}`] ?? 0) > BREADTH_AGAIN;
+  const over = (listing.past?.currentPageResults ?? [])
+    .map((entry) => entry.tour)
+    .filter(due)
+    .sort((a, b) => tier(b) - tier(a));
+  const going = active
+    .filter(due)
+    .sort(
+      (a, b) =>
+        Number(noted[`breadth:${a.id}`] ?? 0) - Number(noted[`breadth:${b.id}`] ?? 0) ||
+        tier(b) - tier(a),
+    );
+  return [
+    ...over.map((tour) => ({ id: tour.id, over: true, lower: tier(tour) < 4 })),
+    ...going.map((tour) => ({ id: tour.id, over: false, lower: tier(tour) < 4 })),
+  ];
+}
+
+/** What is noted of these broadcasts: read whole (`tour:`), and when last read (`breadth:`). */
+export const breadthNoted = internalQuery({
+  args: { ids: v.array(v.string()) },
+  returns: v.record(v.string(), v.string()),
+  handler: async (ctx, { ids }) => {
+    const out: Record<string, string> = {};
+    for (const id of ids.slice(0, 200))
+      for (const key of [`tour:${id}`, `breadth:${id}`]) {
+        const row = await ctx.db
+          .query("digests")
+          .withIndex("by_key", (q) => q.eq("key", key))
+          .first();
+        if (row) out[key] = row.hash;
+      }
+    const page = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", "breadth-page"))
+      .first();
+    if (page) out["breadth-page"] = page.hash;
+    return out;
+  },
+});
+
+/**
+ * Every hour, and only while no round is being played: chess events the hourly look does not
+ * follow, a few a run, one request at a time under the same turn as every chess job.
+ *
+ * - Broadcasts that are over, tier 3 and up, from the pages Lichess lists (about three weeks
+ *   back; it answers "too old" past the fifth page). Each is read whole, once.
+ * - Broadcasts under way that the hourly look leaves out, the rounds that are over, every half
+ *   day. A round still being played is left for the next read: the lists would otherwise show
+ *   it as under way and the half-minutely look follow it.
+ *
+ * Tier 3 is kept as tier C (`isMinor`): in the store and on its own pages, without the moves
+ * of its games, which are most of a game's weight. The organiser's table comes with each.
+ */
+export const breadth = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const playing = await ctx.runQuery(internal.lichess.liveTours, {});
+    if (playing.length) return null;
+    await politely(
+      ctx,
+      async () => {
+        const at: Record<string, string> = await ctx.runQuery(internal.lichess.breadthNoted, {
+          ids: [],
+        });
+        const page = Math.min(Math.max(Number(at["breadth-page"] ?? 1) || 1, 1), BREADTH_PAGES);
+        const listing = await get<Listing>(`/top?page=${page}`);
+        if (!listing) return;
+        const listed = [
+          ...(listing.active ?? []),
+          ...(listing.past?.currentPageResults ?? []),
+        ].map((entry) => entry.tour.id);
+        const noted: Record<string, string> = await ctx.runQuery(internal.lichess.breadthNoted, {
+          ids: listed,
+        });
+        const picks = breadthPicks(listing, noted, Date.now());
+        for (const pick of picks.slice(0, BREADTH_EVENTS)) {
+          await pause(BREADTH_BREATH);
+          const broadcast = await fetchBroadcast(pick.id, true, undefined, undefined, [], !pick.lower);
+          if (!broadcast) continue;
+          const finished = new Set(broadcast.rounds.filter((r) => r.finished).map((r) => r.id));
+          const whole = broadcast.rounds.length > 0 && finished.size === broadcast.rounds.length;
+          // Only rounds that are over: nothing read here is ever shown as being played.
+          broadcast.games = Object.fromEntries(
+            Object.entries(broadcast.games).filter(([round]) => finished.has(round)),
+          );
+          await hand(ctx, broadcast, true, false, pick.lower ? "C" : undefined);
+          await ctx.runMutation(internal.ingest.put, {
+            digest: whole
+              ? { key: `tour:${pick.id}`, hash: "whole" }
+              : { key: `breadth:${pick.id}`, hash: String(Date.now()) },
+          });
+        }
+        // A page with nothing left after this run: the next run reads the next one.
+        if (picks.length <= BREADTH_EVENTS)
+          await ctx.runMutation(internal.ingest.put, {
+            digest: { key: "breadth-page", hash: String((page % BREADTH_PAGES) + 1) },
+          });
+      },
+      180_000,
+    );
     return null;
   },
 });

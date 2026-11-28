@@ -4,7 +4,6 @@ import { type QueryCtx, query } from "./_generated/server";
 import {
   competitor,
   discipline,
-  disciplineId,
   match,
   organization,
   ranking,
@@ -71,20 +70,21 @@ export const frame = query({
       };
     }
     const whole = source.kind === "sample" || !since;
-    const [disciplines, organizations, rankings, stints, tournaments] = await Promise.all([
+    const [disciplines, organizations, rankings] = await Promise.all([
       ctx.db.query("disciplines").take(50),
       ctx.db.query("organizations").take(2000),
       ctx.db.query("rankings").take(100),
-      ctx.db.query("stints").take(8000),
-      whole ? ctx.db.query("tournaments").take(1000) : recentEvents(ctx, since),
     ]);
-    const competitors = whole
-      ? await ctx.db.query("competitors").take(8000)
-      : await competitorsOf(
-          ctx,
-          disciplines.map((d) => d.doc.id),
-          tournaments.map((t) => t.doc),
-        );
+    // The sample is small and whole, and read whole.
+    const tournaments = whole
+      ? (await ctx.db.query("tournaments").take(1000)).map((row) => row.doc)
+      : await recentEvents(ctx, since);
+    const people = whole
+      ? {
+          competitors: (await ctx.db.query("competitors").take(8000)).map((row) => row.doc),
+          stints: (await ctx.db.query("stints").take(8000)).map((row) => row.doc),
+        }
+      : await peopleOf(ctx, tournaments);
     return {
       ready: true,
       // Sample data has a pinned instant that moves on from the moment it was loaded. Real data
@@ -93,74 +93,105 @@ export const frame = query({
       disciplines: disciplines.map((d) => d.doc),
       organizations: organizations.map((d) => d.doc),
       rankings: rankings.map((d) => d.doc),
-      stints: stints.map((d) => d.doc),
-      competitors: competitors.map((d) => d.doc),
-      tournaments: tournaments.map((d) => d.doc),
+      stints: people.stints,
+      competitors: people.competitors,
+      tournaments,
     };
   },
 });
 
-/** Events that end on `since` or later, and any not yet given an end of their own. */
-async function recentEvents(ctx: QueryCtx, since: string) {
+/** Events of the top three tiers in the window; more than any few weeks have had. */
+const EVENTS = 1000;
+/** Teams and players read at once: the sides of those events, and the players on the teams. */
+const PEOPLE = 8000;
+/** Stints of one team, as far back as the store has them: the players it has ever had. */
+const TEAM_STINTS = 150;
+
+/**
+ * Events of tiers S to B that end on `since` or later, and any not yet given an end of their
+ * own. Those of tiers C and D are kept in the store and read by the pages that show them.
+ */
+async function recentEvents(ctx: QueryCtx, since: string): Promise<Tournament[]> {
   const [recent, unsorted] = await Promise.all([
     ctx.db
       .query("tournaments")
-      .withIndex("by_end", (q) => q.gte("end", since))
-      .take(1000),
+      .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).gte("end", since))
+      .take(EVENTS),
     ctx.db
       .query("tournaments")
-      .withIndex("by_end", (q) => q.eq("end", undefined))
-      .take(1000),
+      .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).eq("end", undefined))
+      .take(EVENTS),
   ]);
-  return [...recent, ...unsorted.filter((row) => row.doc.end >= since)];
+  return [...recent, ...unsorted.filter((row) => row.doc.end >= since)].map((row) => row.doc);
 }
 
 /**
- * The teams and players a screen may need. Teams and their players are few, and are all read:
- * a team keeps its page between its events. Chess players are thousands, and only those of the
- * events read are.
+ * The teams and players a screen may need at once: those who play in the events read, and the
+ * players on those teams now, with their stints. Everyone else (an old team, a player who has
+ * left, an event long over) is read by the page that shows them (`archive`), or found by name
+ * (`search`).
  */
-async function competitorsOf(
-  ctx: QueryCtx,
-  disciplines: Infer<typeof disciplineId>[],
-  events: Tournament[],
-) {
-  const rows = [];
-  for (const discipline of disciplines) {
-    if (discipline === "chess") continue;
-    rows.push(
-      ...(await ctx.db
-        .query("competitors")
-        .withIndex("by_doc_discipline", (q) => q.eq("doc.discipline", discipline))
-        .take(4000)),
-    );
-  }
-  const had = new Set(rows.map((row) => row.key));
-  const wanted = new Set(
-    events.filter((t) => t.discipline === "chess").flatMap((t) => t.participantIds),
-  );
-  for (const key of [...wanted].slice(0, 6000)) {
-    if (had.has(key)) continue;
+async function peopleOf(ctx: QueryCtx, events: Tournament[]) {
+  const competitors: Competitor[] = [];
+  const stints: Stint[] = [];
+  const had = new Set<string>();
+  const read = async (key: string) => {
+    if (had.has(key) || had.size >= PEOPLE) return;
+    had.add(key);
     const row = await ctx.db
       .query("competitors")
       .withIndex("by_key", (q) => q.eq("key", key))
       .first();
-    if (row) rows.push(row);
+    if (row) competitors.push(row.doc);
+  };
+  for (const key of new Set(events.flatMap((t) => t.participantIds))) await read(key);
+  // A chess player has no team; every other side is a team, with its players.
+  const teams = competitors.filter((c) => c.kind === "team").map((c) => c.id);
+  for (const teamId of teams) {
+    const rows = await ctx.db
+      .query("stints")
+      .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", teamId))
+      .take(TEAM_STINTS);
+    for (const row of rows) {
+      // A stint that is over belongs to the page of the player or the team.
+      if (row.doc.to) continue;
+      stints.push(row.doc);
+      await read(row.doc.playerId);
+    }
   }
-  return rows;
+  if (had.size >= PEOPLE)
+    console.warn(`The frame reached its ceiling of ${PEOPLE} teams and players.`);
+  return { competitors, stints };
 }
 
 type Tournament = Infer<typeof tournament>;
+type Competitor = Infer<typeof competitor>;
+type Stint = Infer<typeof stint>;
+
+/** Teams of one organisation; more than any organisation fields. */
+const ORG_TEAMS = 40;
+/** Stints of one player: every team they have played for. */
+const PLAYER_STINTS = 60;
 
 /**
- * Events from before the weeks a screen reads at once, with their players; and teams or players
- * no recent event has. Asked for by the page that shows one of them.
+ * Events from before the weeks a screen reads at once, with their players; teams or players no
+ * recent event has, with their stints, a team's players now and a player's team now; and the
+ * teams of organisations. Asked for by the page that shows one of them, and for what the viewer
+ * follows.
  */
 export const archive = query({
-  args: { tournaments: v.array(v.string()), competitors: v.array(v.string()) },
-  returns: v.object({ tournaments: v.array(tournament), competitors: v.array(competitor) }),
+  args: {
+    tournaments: v.array(v.string()),
+    competitors: v.array(v.string()),
+    organizations: v.optional(v.array(v.string())),
+  },
+  returns: v.object({
+    tournaments: v.array(tournament),
+    competitors: v.array(competitor),
+    stints: v.optional(v.array(stint)),
+  }),
   handler: async (ctx, args) => {
-    if (!(await usable(ctx))) return { tournaments: [], competitors: [] };
+    if (!(await usable(ctx))) return { tournaments: [], competitors: [], stints: [] };
     const tournaments: Tournament[] = [];
     for (const key of args.tournaments.slice(0, 20)) {
       const row = await ctx.db
@@ -169,25 +200,99 @@ export const archive = query({
         .first();
       if (row) tournaments.push(row.doc);
     }
-    const keys = new Set([
-      ...args.competitors.slice(0, 200),
-      ...tournaments.flatMap((t) => t.participantIds),
-    ]);
-    const competitors = [];
-    for (const key of [...keys].slice(0, 1000)) {
+    const competitors: Competitor[] = [];
+    const had = new Set<string>();
+    const read = async (key: string) => {
+      if (had.has(key) || had.size >= 1200) return null;
+      had.add(key);
       const row = await ctx.db
         .query("competitors")
         .withIndex("by_key", (q) => q.eq("key", key))
         .first();
       if (row) competitors.push(row.doc);
+      return row?.doc ?? null;
+    };
+    const stints = new Map<string, Stint>();
+    for (const key of args.competitors.slice(0, 200)) {
+      const doc = await read(key);
+      if (doc?.kind === "team") {
+        const rows = await ctx.db
+          .query("stints")
+          .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", key))
+          .take(TEAM_STINTS);
+        for (const row of rows) {
+          stints.set(row.key, row.doc);
+          if (!row.doc.to) await read(row.doc.playerId);
+        }
+      } else if (doc?.kind === "player") {
+        const rows = await ctx.db
+          .query("stints")
+          .withIndex("by_doc_playerId", (q) => q.eq("doc.playerId", key))
+          .take(PLAYER_STINTS);
+        for (const row of rows) {
+          stints.set(row.key, row.doc);
+          if (!row.doc.to) await read(row.doc.teamId);
+        }
+      }
     }
-    return { tournaments, competitors };
+    for (const org of (args.organizations ?? []).slice(0, 50)) {
+      const rows = await ctx.db
+        .query("competitors")
+        .withIndex("by_doc_orgId", (q) => q.eq("doc.orgId", org))
+        .take(ORG_TEAMS);
+      for (const row of rows)
+        if (!had.has(row.key)) {
+          had.add(row.key);
+          competitors.push(row.doc);
+        }
+    }
+    for (const key of tournaments.flatMap((t) => t.participantIds)) await read(key);
+    return { tournaments, competitors, stints: [...stints.values()] };
+  },
+});
+
+/** What one search returns at most, of each kind. */
+const FOUND = 8;
+
+/**
+ * Teams, players and events by name, for the search: the ones no screen has at hand (a team of
+ * an earlier year, an event long over) are found here. Whole words, the last one as typed so
+ * far: "fnat" finds Fnatic.
+ */
+export const search = query({
+  args: { text: v.string() },
+  returns: v.object({ competitors: v.array(competitor), tournaments: v.array(tournament) }),
+  handler: async (ctx, { text }) => {
+    const words = text.trim().slice(0, 80);
+    if (words.length < 2 || !(await usable(ctx))) return { competitors: [], tournaments: [] };
+    const [names, handles, events] = await Promise.all([
+      ctx.db
+        .query("competitors")
+        .withSearchIndex("search_doc_name", (q) => q.search("doc.name", words))
+        .take(FOUND),
+      ctx.db
+        .query("competitors")
+        .withSearchIndex("search_doc_handle", (q) => q.search("doc.handle", words))
+        .take(FOUND),
+      ctx.db
+        .query("tournaments")
+        .withSearchIndex("search_doc_name", (q) => q.search("doc.name", words))
+        .take(FOUND),
+    ]);
+    const seen = new Set<string>();
+    const competitors = [...handles, ...names].flatMap((row) => {
+      if (seen.has(row.key)) return [];
+      seen.add(row.key);
+      return [row.doc];
+    });
+    return { competitors, tournaments: events.map((row) => row.doc) };
   },
 });
 
 /**
  * Matches that are over or have not begun, from `since` on. The screen passes the start of a
  * day some weeks back, so the window is the same for everyone and only moves once a day.
+ * Matches of events of tiers C and D are left out, as their events are (`frame`).
  */
 export const settled = query({
   args: { since: v.number() },
@@ -196,7 +301,9 @@ export const settled = query({
     if (!(await usable(ctx))) return [];
     const rows = await ctx.db
       .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", false).gte("at", since))
+      .withIndex("by_minor_and_live_and_at", (q) =>
+        q.eq("minor", undefined).eq("live", false).gte("at", since),
+      )
       .take(4000);
     return rows.map((r) => light(r.doc));
   },
@@ -276,7 +383,7 @@ export const live = query({
     if (!(await usable(ctx))) return [];
     const rows = await ctx.db
       .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", true))
+      .withIndex("by_minor_and_live_and_at", (q) => q.eq("minor", undefined).eq("live", true))
       .take(500);
     // The moves of a game of chess are for the page that shows it, which asks for them and
     // listens to the game being played; every other screen is spared them.

@@ -60,6 +60,11 @@ async function stored() {
   const t = convexTest(schema, modules);
   await t.mutation(internal.ingest.put, {
     tournament: event,
+    // As PandaScore's sync names a Major apart when it hands it over (`pandascore.store`).
+    digest: {
+      key: `major:${event.id}`,
+      hash: JSON.stringify({ name: event.name, start: event.start, end: event.end }),
+    },
     competitors: [
       {
         kind: "team",

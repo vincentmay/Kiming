@@ -18,6 +18,7 @@ import {
 } from "@bearing/domain/leaguepedia";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { game, tournament } from "./validators";
 
@@ -88,11 +89,20 @@ export const targets = internalQuery({
     }),
   ),
   handler: async (ctx, { from, to }) => {
-    const tournaments = await ctx.db.query("tournaments").take(1000);
-    const league = new Set(tournaments.filter((t) => t.doc.discipline === "lol").map((t) => t.key));
+    // League events of the top tiers, by id (`pandascore.store`); tiers C and D keep the series.
+    const named = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
+      .take(4000);
+    const since = new Date(from).toISOString().slice(0, 10);
+    const league = new Set(
+      named.filter((row) => row.hash >= since).map((row) => row.key.slice("league:".length)),
+    );
     const rows = await ctx.db
       .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", false).gte("at", from).lte("at", to))
+      .withIndex("by_minor_and_live_and_at", (q) =>
+        q.eq("minor", undefined).eq("live", false).gte("at", from).lte("at", to),
+      )
       .order("desc")
       .take(1500);
     const wanted = rows
@@ -106,11 +116,27 @@ export const targets = internalQuery({
       .slice(0, SERIES_PER_RUN);
     if (!wanted.length) return [];
 
-    const [competitors, stints] = await Promise.all([
-      ctx.db.query("competitors").take(8000),
-      ctx.db.query("stints").take(8000),
-    ]);
-    const byId = new Map(competitors.map((c) => [c.key, c.doc]));
+    // Only the two sides of each series and everyone who has played for them.
+    const byId = new Map<string, Doc<"competitors">["doc"]>();
+    const stints: Doc<"stints">[] = [];
+    const teams = new Set(wanted.flatMap((row) => row.doc.sides.map((s) => s.competitorId ?? "")));
+    const read = async (key: string) => {
+      if (byId.has(key)) return;
+      const row = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      if (row) byId.set(key, row.doc);
+    };
+    for (const teamId of teams) {
+      await read(teamId);
+      const rows = await ctx.db
+        .query("stints")
+        .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", teamId))
+        .take(150);
+      stints.push(...rows);
+      for (const s of rows) await read(s.doc.playerId);
+    }
     return wanted.map((row) => ({
       key: row.key,
       at: row.at,
@@ -331,11 +357,24 @@ export const unplaced = internalQuery({
       .take(1000);
     const done = new Set(asked.map((row) => row.key.slice("placed:".length)));
     const today = new Date(now - DAY).toISOString().slice(0, 10);
-    const events = (await ctx.db.query("tournaments").take(1000)).filter(
-      (row) => row.doc.discipline === "lol" && row.doc.end < today && !done.has(row.key),
-    );
+    // League events the hourly sync has followed, by id and last day (`pandascore.store`):
+    // only the few still to be asked about are read.
+    const named = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
+      .take(4000);
+    const events = [];
+    for (const { key, hash } of named) {
+      const id = key.slice("league:".length);
+      if (hash >= today || done.has(id) || events.length >= 6) continue;
+      const row = await ctx.db
+        .query("tournaments")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      if (row) events.push(row);
+    }
     const out = [];
-    for (const row of events.slice(0, 6)) {
+    for (const row of events) {
       const teams = [];
       for (const id of row.doc.participantIds.slice(0, 64)) {
         const team = await ctx.db
@@ -431,7 +470,7 @@ interface Undated {
 }
 
 export const undated = internalQuery({
-  args: {},
+  args: { now: v.number() },
   returns: v.array(
     v.object({
       id: v.string(),
@@ -440,15 +479,54 @@ export const undated = internalQuery({
       stints: v.array(v.object({ id: v.string(), handle: v.string() })),
     }),
   ),
-  handler: async (ctx) => {
+  handler: async (ctx, { now }) => {
     const asked = await ctx.db
       .query("digests")
       .withIndex("by_key", (q) => q.gte("key", "tenure:").lt("key", "tenure:\uffff"))
       .take(4000);
     const done = new Set(asked.map((row) => row.key.slice("tenure:".length)));
-    const competitors = await ctx.db.query("competitors").take(8000);
-    const byId = new Map(competitors.map((row) => [row.key, row.doc]));
-    const stints = await ctx.db.query("stints").take(8000);
+    // The teams of the League events followed lately (`pandascore.store`), and their stints:
+    // a team that plays no more is not asked about, and the store's thousands of others are
+    // not read.
+    const named = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:\uffff"))
+      .take(4000);
+    const since = new Date(now - 60 * DAY).toISOString().slice(0, 10);
+    const teamIds = new Set<string>();
+    for (const { key } of named.filter((row) => row.hash >= since).slice(0, 60)) {
+      const event = await ctx.db
+        .query("tournaments")
+        .withIndex("by_key", (q) => q.eq("key", key.slice("league:".length)))
+        .first();
+      for (const id of event?.doc.participantIds ?? []) if (!done.has(id)) teamIds.add(id);
+    }
+    const byId = new Map<string, Doc<"competitors">["doc"]>();
+    const competitors: Doc<"competitors">[] = [];
+    const stints: Doc<"stints">[] = [];
+    for (const id of [...teamIds].slice(0, 200)) {
+      const team = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      if (!team) continue;
+      competitors.push(team);
+      byId.set(team.key, team.doc);
+      const rows = await ctx.db
+        .query("stints")
+        .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", id))
+        .take(150);
+      for (const s of rows) {
+        if (s.doc.to || s.doc.from) continue;
+        stints.push(s);
+        const player = await ctx.db
+          .query("competitors")
+          .withIndex("by_key", (q) => q.eq("key", s.doc.playerId))
+          .first();
+        if (player) byId.set(player.key, player.doc);
+      }
+      if (stints.length && competitors.length >= 4 * TEAMS_PER_RUN) break;
+    }
     const out: Undated[] = [];
     for (const row of competitors) {
       const team = row.doc;
@@ -491,7 +569,7 @@ export const tenures = internalAction({
   returns: v.null(),
   handler: async (ctx, { runs = 0 }) => {
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
-    const teams: Undated[] = await ctx.runQuery(internal.leaguepedia.undated, {});
+    const teams: Undated[] = await ctx.runQuery(internal.leaguepedia.undated, { now: Date.now() });
     if (!teams.length) return null;
     await pause(BREATH);
     const rows = await ask<LpTenure>(tenuresUrl(teams.map((t) => t.name)));

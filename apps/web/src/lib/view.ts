@@ -7,7 +7,7 @@ export interface Upcoming {
   conditional?: { competitorId: string; via: Match };
 }
 
-const TIER = { S: 0, A: 1, B: 2 } as const;
+const TIER = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
 
 /** The better of two live matches to lead with: a team game before a single player, then the higher tier. */
 function byWeight(atlas: Atlas) {

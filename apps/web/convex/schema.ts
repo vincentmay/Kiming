@@ -55,7 +55,10 @@ export default defineSchema({
   competitors: defineTable({ key: v.string(), doc: competitor })
     .index("by_key", ["key"])
     .index("by_doc_orgId", ["doc.orgId"])
-    .index("by_doc_discipline", ["doc.discipline"]),
+    .index("by_doc_discipline", ["doc.discipline"])
+    // Teams and players no screen has at hand are found by name (`world.search`).
+    .searchIndex("search_doc_name", { searchField: "doc.name" })
+    .searchIndex("search_doc_handle", { searchField: "doc.handle" }),
   tournaments: defineTable({
     key: v.string(),
     /**
@@ -64,19 +67,35 @@ export default defineSchema({
      * by the page that shows them.
      */
     end: v.optional(v.string()),
+    /**
+     * True for an event of tier C or D. The store holds them and the pages that show them read
+     * them; the screens that read the last few weeks at once leave them out. Absent otherwise.
+     */
+    minor: v.optional(v.boolean()),
     doc: tournament,
   })
     .index("by_key", ["key"])
     .index("by_end", ["end"])
-    .index("by_doc_discipline", ["doc.discipline"]),
+    .index("by_doc_discipline", ["doc.discipline"])
+    .index("by_minor_and_end", ["minor", "end"])
+    // One game's events of the last few weeks, for the jobs that fill them in.
+    .index("by_doc_discipline_and_end", ["doc.discipline", "end"])
+    .searchIndex("search_doc_name", { searchField: "doc.name" }),
   matches: defineTable({
     key: v.string(),
     /** Live matches change every few seconds; the rest hardly ever. They are read apart. */
     live: v.boolean(),
     /** When it is scheduled, in milliseconds, so that a screen can ask for a window of time. */
     at: v.number(),
+    /** True for a match of an event of tier C or D, as on its event's row. Absent otherwise. */
+    minor: v.optional(v.boolean()),
     doc: match,
   })
+    .index("by_minor_and_live_and_at", ["minor", "live", "at"])
+    // Whether one source has anything under way, told from its ids alone (`ingest.tick`).
+    .index("by_live_and_key", ["live", "key"])
+    // Matches still waiting after their time, without reading the ones that are over.
+    .index("by_doc_status_and_at", ["doc.status", "at"])
     .index("by_key", ["key"])
     .index("by_live_and_at", ["live", "at"]),
   /**

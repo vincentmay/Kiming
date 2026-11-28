@@ -155,7 +155,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
     if (recent.length) out.push({ label: "Recently looked at", entries: recent });
     const followed = of(atlas.world.follows).slice(0, 6);
     if (followed.length) out.push({ label: "Following", entries: followed });
-    const tier = { S: 0, A: 1, B: 2 } as const;
+    const tier = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
     const events = of(
       atlas.world.tournaments
         .filter((t) => tournamentStatus(atlas, t, board.now) !== "completed")
