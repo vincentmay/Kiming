@@ -1,13 +1,16 @@
 import "./pages-event.css";
 import type { Ranking } from "@bearing/domain";
+import type { Rated } from "@bearing/domain/rating";
 import { Link } from "@tanstack/react-router";
 import { Star } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
+import { isRated, useTopRatings } from "../lib/ratings";
+import { useArchived } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { Back, Go } from "./links";
 import { plainName, sideOf } from "./model";
 import { CardSky } from "./sky";
-import { Disc, Problem, TopCard } from "./ui";
+import { Disc, Problem, Segmented, TopCard, Waiting } from "./ui";
 
 /** A ranking's name with its day written the way every day in Bearing is. */
 export function rankingTitle(ranking: Ranking, board: Board): string {
@@ -17,7 +20,30 @@ export function rankingTitle(ranking: Ranking, board: Board): string {
   });
 }
 
+/** What Kiming's own table is called wherever it is offered. */
+export const KIMING_RATING = "Kiming rating";
+
+/** Kiming's ratings as a ranking, so that they are drawn as every ranking is. */
+function asRanking(game: string, rated: Rated[]): Ranking {
+  return {
+    discipline: game as Ranking["discipline"],
+    title: KIMING_RATING,
+    entries: rated.map((r) => ({
+      competitorId: r.team,
+      points: r.rating,
+      change: 0,
+      rank: r.rank,
+      name: r.name,
+    })),
+  };
+}
+
 type Entry = Ranking["entries"][number];
+
+/** A place's points, or its rating, which is a figure and is written as one. */
+function amount(entry: Entry, rated: boolean): string {
+  return rated ? String(entry.points) : entry.points.toLocaleString("en");
+}
 
 /** Places gained or lost since the last time: up in the accent, down quietly. */
 function Move({ change }: { change: number }) {
@@ -49,12 +75,15 @@ export function RankingRows({
   board,
   limit,
   from = 0,
+  rated = false,
 }: {
   ranking: Ranking;
   board: Board;
   limit?: number;
   /** Leave out the places before this one: they are shown another way. */
   from?: number;
+  /** The figures are ratings, not points. */
+  rated?: boolean;
 }) {
   const { atlas } = board;
   return (
@@ -68,7 +97,7 @@ export function RankingRows({
             <Who entry={e} board={board} size={30} />
             <b>{known ? plainName(atlas, known.id) : e.name}</b>
             <Move change={e.change} />
-            <span className="bx-rkl-pts">{e.points.toLocaleString("en")}</span>
+            <span className="bx-rkl-pts">{amount(e, rated)}</span>
           </>
         );
         const key = e.competitorId || e.name || i;
@@ -87,7 +116,17 @@ export function RankingRows({
 }
 
 /** One of the first three: the place as a large figure, who, their points and their movement. */
-function Podium({ entry, place, board }: { entry: Entry; place: number; board: Board }) {
+function Podium({
+  entry,
+  place,
+  board,
+  rated,
+}: {
+  entry: Entry;
+  place: number;
+  board: Board;
+  rated: boolean;
+}) {
   const { atlas } = board;
   const known = entry.competitorId ? atlas.competitor(entry.competitorId) : undefined;
   const body = (
@@ -101,7 +140,7 @@ function Podium({ entry, place, board }: { entry: Entry; place: number; board: B
         ) : null}
       </span>
       <span className="bx-pc-p">
-        {entry.points.toLocaleString("en")} points
+        {rated ? `Rating ${amount(entry, true)}` : `${amount(entry, false)} points`}
         <Move change={entry.change} />
       </span>
     </>
@@ -117,25 +156,49 @@ function Podium({ entry, place, board }: { entry: Entry; place: number; board: B
   );
 }
 
-/** A game's whole ranking, as far down as the source is kept. */
+const NONE: string[] = [];
+
+/**
+ * A game's whole ranking, as far down as the source is kept. A game whose makers publish a
+ * ranking shows theirs, with Kiming's own rating beside it; a game without one shows Kiming's.
+ */
 export function RankingPage({ discipline }: { discipline: string }) {
-  const board = useBoard();
+  const own = useBoard();
+  const top = useTopRatings(discipline);
+  const kiming = useMemo(
+    () => (top?.length ? asRanking(discipline, top) : undefined),
+    [discipline, top],
+  );
+  // Kiming rates teams the screens have not read: their pages are looked up by name.
+  const ids = useMemo(() => kiming?.entries.map((e) => e.competitorId) ?? NONE, [kiming]);
+  const archived = useArchived(own.atlas, NONE, ids);
+  const board = { ...own, atlas: archived.atlas };
   const { atlas } = board;
-  const ranking = atlas.world.rankings.find((r) => r.discipline === discipline);
-  if (!ranking?.entries.length) {
+  const [view, setView] = useState<"source" | "kiming">("source");
+  const source = atlas.world.rankings.find((r) => r.discipline === discipline && r.entries.length);
+  const ranking = source && (view === "source" || !kiming) ? source : kiming;
+  if (!ranking) {
+    if (isRated(discipline) && top === undefined) return <Waiting inner at="ranking" />;
     return (
       <>
         <Back />
         <Problem title="There is no ranking for this game.">
-          Kiming has a ranking only where the game's own makers publish one.
+          Kiming has a ranking only where the game's own makers publish one, or where it has enough
+          results to rate the teams itself.
         </Problem>
       </>
     );
   }
+  const rated = ranking === kiming;
   const d = atlas.discipline(ranking.discipline);
   const who = d.competitor === "team" ? "teams" : "players";
-  const all = atlas.world.rankings.filter((r) => r.entries.length);
-  const top = ranking.entries.slice(0, 3);
+  // Every game with a ranking of either kind, in the order the games are listed.
+  const all = atlas.world.disciplines.flatMap((g) => {
+    const theirs = atlas.world.rankings.find((r) => r.discipline === g.id && r.entries.length);
+    if (theirs) return [{ id: g.id, name: theirs.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, "") }];
+    return isRated(g.id) ? [{ id: g.id, name: KIMING_RATING }] : [];
+  });
+  const top3 = ranking.entries.slice(0, 3);
   const mine = ranking.entries
     .map((e, i) => ({ e, place: e.rank ?? i + 1 }))
     .filter(({ e }) => e.competitorId && atlas.followsCompetitor(e.competitorId));
@@ -149,7 +212,7 @@ export function RankingPage({ discipline }: { discipline: string }) {
             <div>
               <h1>World ranking</h1>
               <p>
-                {d.name} · {rankingTitle(ranking, board)}
+                {d.name} · {rated ? KIMING_RATING : rankingTitle(ranking, board)}
               </p>
             </div>
           </div>
@@ -157,14 +220,14 @@ export function RankingPage({ discipline }: { discipline: string }) {
             <nav className="bx-picks bx-e-picks" aria-label="Rankings">
               {all.map((r) => (
                 <Link
-                  key={r.discipline}
+                  key={r.id}
                   to="/ranking/$discipline"
-                  params={{ discipline: r.discipline }}
+                  params={{ discipline: r.id }}
                   replace
-                  aria-current={r.discipline === ranking.discipline ? "page" : undefined}
+                  aria-current={r.id === ranking.discipline ? "page" : undefined}
                 >
-                  <small>{r.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, "")}</small>
-                  {atlas.discipline(r.discipline).name}
+                  <small>{r.name}</small>
+                  {atlas.discipline(r.id).name}
                 </Link>
               ))}
             </nav>
@@ -173,10 +236,29 @@ export function RankingPage({ discipline }: { discipline: string }) {
       </TopCard>
       <div className="bx-e-cols">
         <div>
+          {source && kiming ? (
+            <div className="bx-rk-seg">
+              <Segmented
+                label="Which ranking"
+                value={rated ? "kiming" : "source"}
+                onChange={setView}
+                options={[
+                  { value: "source", label: source.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, "") },
+                  { value: "kiming", label: KIMING_RATING },
+                ]}
+              />
+            </div>
+          ) : null}
           <h2 className="bx-h2">The top three</h2>
           <div className="bx-pod">
-            {top.map((e, i) => (
-              <Podium key={e.competitorId || e.name || i} entry={e} place={i + 1} board={board} />
+            {top3.map((e, i) => (
+              <Podium
+                key={e.competitorId || e.name || i}
+                entry={e}
+                place={i + 1}
+                board={board}
+                rated={rated}
+              />
             ))}
           </div>
           {ranking.entries.length > 3 ? (
@@ -187,7 +269,7 @@ export function RankingPage({ discipline }: { discipline: string }) {
                   of {ranking.entries.length} {who}
                 </small>
               </h2>
-              <RankingRows ranking={ranking} board={board} from={3} />
+              <RankingRows ranking={ranking} board={board} from={3} rated={rated} />
             </>
           ) : null}
         </div>
@@ -210,7 +292,7 @@ export function RankingPage({ discipline }: { discipline: string }) {
                       <div>
                         <b>{plainName(atlas, e.competitorId)}</b>
                         <span>
-                          {e.points.toLocaleString("en")} points
+                          {rated ? `Rating ${amount(e, true)}` : `${amount(e, false)} points`}
                           {e.change > 0
                             ? ` · up ${e.change}`
                             : e.change < 0

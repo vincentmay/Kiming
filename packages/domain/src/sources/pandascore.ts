@@ -582,3 +582,65 @@ export function seriesToFollow(
     .slice(0, limit)
     .map(([id]) => id);
 }
+
+/** A finished match as `/{game}/matches/past` lists it: only what a result needs. */
+export interface PandaPast {
+  id: number;
+  status: string;
+  forfeit?: boolean | null;
+  draw?: boolean | null;
+  begin_at?: string | null;
+  end_at?: string | null;
+  scheduled_at?: string | null;
+  winner_id?: number | null;
+  opponents?: { type?: string; opponent?: { id?: number; name?: string } | null }[];
+  results?: { team_id?: number; score: number }[];
+  tournament?: { tier?: string | null } | null;
+}
+
+/** One finished series between two teams, as Kiming keeps it for its ratings. */
+export interface PandaResult {
+  /** The match's id as the store names it. */
+  key: string;
+  game: DisciplineId;
+  /** When it ended, in milliseconds. */
+  at: number;
+  /** The two teams' ids as the store names them, and their names, in the same order. */
+  teams: [string, string];
+  names: [string, string];
+  /** 0 or 1; absent for a draw. */
+  winner?: number;
+  /** Series score, in the order of the teams. */
+  score: [number, number];
+  /** "s" to "d", where PandaScore says. */
+  tier?: string;
+}
+
+/**
+ * A finished match as a result for the ratings, or null where it says nothing about who is
+ * stronger: a forfeit, a match without two teams, one that did not finish, or one whose winner
+ * is not known and that was not a draw.
+ */
+export function mapResult(m: PandaPast, discipline: DisciplineId): PandaResult | null {
+  if (m.status !== "finished" || m.forfeit) return null;
+  const sides = (m.opponents ?? []).map((o) => o.opponent);
+  const [a, b] = sides;
+  if (sides.length !== 2 || !a?.id || !b?.id || a.id === b.id) return null;
+  if (m.opponents?.some((o) => o.type && o.type !== "Team")) return null;
+  const when = m.end_at ?? m.begin_at ?? m.scheduled_at;
+  const at = when ? Date.parse(when) : Number.NaN;
+  if (!Number.isFinite(at)) return null;
+  const winner = m.winner_id === a.id ? 0 : m.winner_id === b.id ? 1 : undefined;
+  if (winner === undefined && !m.draw) return null;
+  const score = (id: number) => m.results?.find((r) => r.team_id === id)?.score ?? 0;
+  return {
+    key: matchId(m.id),
+    game: discipline,
+    at,
+    teams: [teamId(a.id), teamId(b.id)],
+    names: [a.name ?? "", b.name ?? ""],
+    ...(winner !== undefined && { winner }),
+    score: [score(a.id), score(b.id)],
+    ...(m.tournament?.tier && { tier: m.tournament.tier }),
+  };
+}

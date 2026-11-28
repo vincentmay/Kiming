@@ -12,8 +12,9 @@ import {
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Play, Rows3, Star, Trophy } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useMemo } from "react";
 import { useHistory } from "../lib/meetings";
+import { useRatings } from "../lib/ratings";
 import { achievements, didWin, scoreLine } from "../lib/view";
 import { useAtlas, useFollow } from "../lib/world";
 import { type Board, useBoard } from "./board";
@@ -543,6 +544,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const { atlas, now } = board;
   const team = atlas.team(teamId);
   const past = useHistory(team?.id);
+  const rating = useRatings(useMemo(() => [teamId], [teamId])).get(teamId);
   useVisit("team", teamId, !!team);
   if (!team) {
     // One from before the weeks the screens read at once arrives a moment after the page.
@@ -611,6 +613,10 @@ export function TeamPage({ teamId }: { teamId: string }) {
   );
   const figs = [
     ...(rank ? [{ value: `#${rank}`, label: "World ranking" }] : []),
+    // Kiming's own place and rating, where the rating is sure enough to place the team.
+    ...(rating?.rank
+      ? [{ value: `#${rating.rank} · ${rating.rating}`, label: "Kiming rating" }]
+      : []),
     ...(won + lost ? [{ value: `${won}–${lost}`, label: `Matches in ${thisYear}` }] : []),
     ...(titles
       ? [{ value: String(titles), label: titles === 1 ? "Event won" : "Events won" }]

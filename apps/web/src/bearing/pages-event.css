@@ -1933,6 +1933,10 @@ a.bx-st-cell:hover {
 }
 
 /* The ranking: the first three as cards, the rest as one panel of rows. */
+.bx-rk-seg {
+  max-width: 360px;
+  margin: 10px 0 -6px;
+}
 .bx-pod {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

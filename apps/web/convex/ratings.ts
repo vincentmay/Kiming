@@ -1,0 +1,347 @@
+import { type PandaPast, PANDA_GAMES, mapResult } from "@bearing/domain/pandascore";
+import { Ladder, type Rated, finish } from "@bearing/domain/rating";
+import { paginationOptsValidator } from "convex/server";
+import { type Infer, v } from "convex/values";
+import { internal } from "./_generated/api";
+import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
+import { disciplineId } from "./validators";
+
+/**
+ * Kiming's own team ratings, from every finished series PandaScore lists for the rated games.
+ *
+ * Two jobs. Once an hour `backfill` reads finished matches, the newest first, a hundred to a
+ * page: at first back through two years, a little each hour; once that is done, only the pages
+ * that are new since the last look, which is one request per game on most hours. Once a day
+ * `recompute` works every game's ratings out afresh from the results it has (`rating.ts`).
+ *
+ * The free plan allows 1,000 requests an hour and the hourly sync already uses about 300, so a
+ * run of the backfill spends at most `BUDGET` of them, a second apart: PandaScore refuses bursts.
+ */
+
+const BASE = "https://api.pandascore.co";
+const DAY = 24 * 60 * 60 * 1000;
+/** Requests one run of the backfill may spend, across every game. */
+const BUDGET = 120;
+/** Between two requests. */
+const SPACING = 1000;
+const PER_PAGE = 100;
+/** How far back results are read. */
+const REACH = 730 * DAY;
+/**
+ * Each look at what is new reads back a little past where the last one began, for the matches
+ * that ended in the meantime but were listed late.
+ */
+const OVERLAP = DAY;
+/** Results read at once by the recompute, and ratings written at once. */
+const READ = 2000;
+const WRITE = 200;
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** A result as it is kept. */
+const result = v.object({
+  key: v.string(),
+  game: disciplineId,
+  at: v.number(),
+  teams: v.array(v.string()),
+  names: v.array(v.string()),
+  winner: v.optional(v.number()),
+  score: v.array(v.number()),
+  tier: v.optional(v.string()),
+});
+
+/** A team's rating as it is kept and read. */
+export const rated = v.object({
+  team: v.string(),
+  game: disciplineId,
+  name: v.string(),
+  rating: v.number(),
+  deviation: v.number(),
+  volatility: v.number(),
+  series: v.number(),
+  lastPlayed: v.number(),
+  rank: v.optional(v.number()),
+});
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Where a game's reading stands. A pass reads pages from the newest until it reaches `mark`,
+ * the oldest end it still wants; `top` is the newest end it has seen, where the next pass will
+ * stop. The first pass's mark is two years back, so it is the backfill; every pass after it
+ * reads only what is new.
+ */
+export interface Progress {
+  page: number;
+  mark: number;
+  top: number;
+}
+
+export function progressOf(hash: string | undefined, now: number): Progress {
+  const floor = now - REACH;
+  try {
+    const p = JSON.parse(hash ?? "") as Partial<Progress>;
+    if (typeof p.page === "number" && typeof p.mark === "number" && typeof p.top === "number")
+      return { page: p.page, mark: Math.max(p.mark, floor), top: p.top };
+  } catch {
+    // Nothing kept yet, or something that is not ours: begin a first pass.
+  }
+  return { page: 1, mark: floor, top: 0 };
+}
+
+/**
+ * Where a game's reading stands after one more page: the next page of the same pass, or, when
+ * the page was the last there is or reached back past the mark, the first page of a new pass
+ * that stops where this one began. `ends` are the ends of the page's matches, newest first;
+ * null for a page that PandaScore would not give, which ends the pass too.
+ */
+export function nextProgress(
+  progress: Progress,
+  ends: number[] | null,
+): { progress: Progress; over: boolean } {
+  const top = Math.max(progress.top, ...(ends ?? []));
+  const oldest = ends?.length ? Math.min(...ends) : undefined;
+  const over = !ends || ends.length < PER_PAGE || (oldest !== undefined && oldest < progress.mark);
+  if (!over) return { progress: { ...progress, page: progress.page + 1, top }, over };
+  return {
+    progress: { page: 1, mark: top ? top - OVERLAP : progress.mark, top: 0 },
+    over,
+  };
+}
+
+/** One page of results, and where the reading stands after it; both in one transaction. */
+export const putResults = internalMutation({
+  args: { results: v.array(result), digest: v.object({ key: v.string(), hash: v.string() }) },
+  returns: v.null(),
+  handler: async (ctx, { results, digest }) => {
+    for (const doc of results) {
+      const row = await ctx.db
+        .query("results")
+        .withIndex("by_key", (q) => q.eq("key", doc.key))
+        .first();
+      if (!row) await ctx.db.insert("results", doc);
+      else {
+        const { _id, _creationTime, ...was } = row;
+        // A result read again, as the overlap between looks does, is written only if it changed.
+        if (!same(was, doc)) await ctx.db.replace("results", _id, doc);
+      }
+    }
+    const row = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", digest.key))
+      .first();
+    if (!row) await ctx.db.insert("digests", digest);
+    else if (row.hash !== digest.hash)
+      await ctx.db.patch("digests", row._id, { hash: digest.hash });
+    return null;
+  },
+});
+
+/**
+ * Once an hour: read finished matches for every rated game, as far as the run's allowance goes.
+ * Each game gets an even share of what is left; what one does not need passes to the next.
+ * A refusal for too many requests ends the run; it carries on from there next hour.
+ */
+export const backfill = internalAction({
+  args: { budget: v.optional(v.number()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const token = process.env.PANDASCORE_TOKEN;
+    if (!token || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const kept: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
+      scope: "results",
+    });
+    let left = Math.min(args.budget ?? BUDGET, BUDGET);
+    for (const [i, game] of PANDA_GAMES.entries()) {
+      const key = `results:${game.slug}`;
+      let progress = progressOf(kept[key], Date.now());
+      const share = Math.floor(left / (PANDA_GAMES.length - i));
+      for (let spent = 0; spent < share; spent++) {
+        await pause(SPACING);
+        left--;
+        const response = await fetch(
+          `${BASE}/${game.slug}/matches/past?sort=-end_at&per_page=${PER_PAGE}&page=${progress.page}`,
+          { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+        ).catch(() => null);
+        // The hour's allowance is used up: stop, and carry on next time.
+        if (response?.status === 429) return null;
+        // No answer at all: try this game again next time.
+        if (!response) break;
+        // An answer that is not a page (the plan does not reach this far back, say) ends the
+        // pass, so that a game cannot get stuck asking for the same page every hour.
+        const list = response.ok
+          ? ((await response.json().catch(() => null)) as PandaPast[] | null)
+          : null;
+        const results = (list ?? []).flatMap((m) => mapResult(m, game.discipline) ?? []);
+        const ends = list
+          ? list.flatMap((m) => {
+              const at = Date.parse(m.end_at ?? m.begin_at ?? m.scheduled_at ?? "");
+              return Number.isFinite(at) ? [at] : [];
+            })
+          : null;
+        const next = nextProgress(progress, ends);
+        // Only what is within reach is kept: the page that crosses the mark has some older, which
+        // a first pass does not want and a later one has already.
+        const wanted = results.filter((r) => r.at >= progress.mark);
+        await ctx.runMutation(internal.ratings.putResults, {
+          results: wanted,
+          digest: { key, hash: JSON.stringify(next.progress) },
+        });
+        progress = next.progress;
+        if (next.over) break;
+      }
+    }
+    return null;
+  },
+});
+
+/** One page of a game's results, the oldest first, with only what the ratings need. */
+export const page = internalQuery({
+  args: { game: disciplineId, paginationOpts: paginationOptsValidator },
+  returns: v.object({
+    results: v.array(
+      v.object({
+        at: v.number(),
+        teams: v.array(v.string()),
+        names: v.array(v.string()),
+        winner: v.optional(v.number()),
+      }),
+    ),
+    isDone: v.boolean(),
+    continueCursor: v.string(),
+  }),
+  handler: async (ctx, { game, paginationOpts }) => {
+    const found = await ctx.db
+      .query("results")
+      .withIndex("by_game_and_at", (q) => q.eq("game", game))
+      .paginate(paginationOpts);
+    return {
+      results: found.page.map((r) => ({
+        at: r.at,
+        teams: r.teams,
+        names: r.names,
+        winner: r.winner,
+      })),
+      isDone: found.isDone,
+      continueCursor: found.continueCursor,
+    };
+  },
+});
+
+/** Ratings as worked out; a team's row is written only where a rounded figure has changed. */
+export const putRatings = internalMutation({
+  args: { ratings: v.array(rated) },
+  returns: v.number(),
+  handler: async (ctx, { ratings }) => {
+    let written = 0;
+    for (const doc of ratings) {
+      const row = await ctx.db
+        .query("ratings")
+        .withIndex("by_team", (q) => q.eq("team", doc.team))
+        .first();
+      if (!row) {
+        await ctx.db.insert("ratings", doc);
+        written++;
+        continue;
+      }
+      const { _id, _creationTime, ...was } = row;
+      if (same(fields(was), fields(doc))) continue;
+      // Replaced whole, so that a place the team no longer holds goes with it.
+      await ctx.db.replace("ratings", _id, doc);
+      written++;
+    }
+    return written;
+  },
+});
+
+/** A rating's fields in one order, so that two can be compared as text. */
+function fields(r: Infer<typeof rated>) {
+  return [
+    r.team,
+    r.game,
+    r.name,
+    r.rating,
+    r.deviation,
+    r.volatility,
+    r.series,
+    r.lastPlayed,
+    r.rank ?? null,
+  ];
+}
+
+/**
+ * Once a day: every rated game's ratings, worked out afresh from all its results. The results
+ * are read a page at a time; the ratings are worked out here, in the action, and written in
+ * batches.
+ */
+export const recompute = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const now = Date.now();
+    for (const { discipline: game } of PANDA_GAMES) {
+      const ladder = new Ladder();
+      const names = new Map<string, string>();
+      let cursor: string | null = null;
+      do {
+        const found: {
+          results: Pick<Infer<typeof result>, "at" | "teams" | "names" | "winner">[];
+          isDone: boolean;
+          continueCursor: string;
+        } = await ctx.runQuery(internal.ratings.page, {
+          game,
+          paginationOpts: { numItems: READ, cursor },
+        });
+        for (const r of found.results) {
+          const [a, b] = r.teams;
+          if (!a || !b) continue;
+          ladder.add({ at: r.at, teams: [a, b], winner: r.winner });
+          // The name a team played under last is the one it goes by.
+          if (r.names[0]) names.set(a, r.names[0]);
+          if (r.names[1]) names.set(b, r.names[1]);
+        }
+        cursor = found.isDone ? null : found.continueCursor;
+      } while (cursor);
+      const all: Rated[] = finish(game, ladder, names, now);
+      for (let i = 0; i < all.length; i += WRITE)
+        await ctx.runMutation(internal.ratings.putRatings, { ratings: all.slice(i, i + WRITE) });
+    }
+    return null;
+  },
+});
+
+/** How many teams a page may ask about at once. */
+const NAMED = 60;
+
+/** The ratings of the teams a page names, of those that have one. */
+export const of = query({
+  args: { ids: v.array(v.string()) },
+  returns: v.array(rated),
+  handler: async (ctx, { ids }) => {
+    const out: Infer<typeof rated>[] = [];
+    for (const team of [...new Set(ids)].slice(0, NAMED)) {
+      const row = await ctx.db
+        .query("ratings")
+        .withIndex("by_team", (q) => q.eq("team", team))
+        .first();
+      if (!row) continue;
+      const { _id, _creationTime, ...doc } = row;
+      out.push(doc);
+    }
+    return out;
+  },
+});
+
+/** A game's fifty best-rated teams, in order: only teams with a place. */
+export const top = query({
+  args: { game: disciplineId },
+  returns: v.array(rated),
+  handler: async (ctx, { game }) => {
+    const rows = await ctx.db
+      .query("ratings")
+      .withIndex("by_game_and_rank", (q) => q.eq("game", game).gte("rank", 1))
+      .take(50);
+    return rows.map(({ _id, _creationTime, ...doc }) => doc);
+  },
+});

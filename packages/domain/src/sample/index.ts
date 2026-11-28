@@ -16,6 +16,7 @@ export { SAMPLE_NOW, SAMPLE_PROVENANCE, rng, type Rand } from "./kit.ts";
 export { SAMPLE_FOLLOWS } from "./follows.ts";
 import { SAMPLE_FOLLOWS } from "./follows.ts";
 export { advance } from "./play.ts";
+export { sampleRatings } from "./ratings.ts";
 
 const BLURBS: Record<string, string> = {
   "cs2-copenhagen-masters-2026":

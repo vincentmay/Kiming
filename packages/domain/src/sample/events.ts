@@ -413,14 +413,8 @@ export function rankings(world: World): Ranking[] {
       48,
       [0, 1, -1, 0, 2, 3, -2, -2, 0, 1, -1, 2, -1, 0, -2, 0],
     ),
-    rank(
-      "lol",
-      "Power ranking",
-      ["lol-geng", "lol-blg", "lol-hle", "lol-t1", "lol-al", "lol-tes", "lol-g2", "lol-flyquest"],
-      1000,
-      55,
-      [0, 0, 1, -1, 2, 0, 1, -3],
-    ),
+    // League of Legends and Rocket League have no ranking of their own, as in the real world;
+    // Kiming's ratings stand in for one (`ratings.ts`).
     {
       discipline: "chess",
       title: "Rating list",
@@ -430,14 +424,6 @@ export function rankings(world: World): Ranking[] {
         change: [3, -2, 0, 5, -4, 1, 0, -1][i] ?? 0,
       })),
     },
-    rank(
-      "rocket-league",
-      "Team ranking",
-      ["rl-kc", "rl-falcons", "rl-nrg", "rl-vitality", "rl-furia", "rl-ssg", "rl-gm", "rl-g2"],
-      1000,
-      60,
-      [0, 0, 1, -1, 0, 2, -1, -1],
-    ),
     rank(
       "trackmania",
       "Player ranking",
