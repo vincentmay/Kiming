@@ -35,7 +35,7 @@ crons.interval("valve ranking", { hours: 24 }, internal.valve.sync, {});
 crons.interval("league tenures", { hours: 24 }, internal.leaguepedia.tenures, {});
 
 // Chess players new to the store are looked up for a picture, once each.
-crons.interval("chess faces", { hours: 24 }, internal.lichess.faces, {});
+crons.interval("chess faces", { hours: 2 }, internal.lichess.faces, {});
 
 // Rounds of chess events that the hourly look missed, or that the store has lost, are read again.
 crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});

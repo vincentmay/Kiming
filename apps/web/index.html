@@ -2,10 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <!-- Icons: drawn by scripts/icons.mjs from the mark. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="mask-icon" href="/mask-icon.svg" color="#3140D6" />
     <link rel="manifest" href="/site.webmanifest" />
+    <meta name="application-name" content="Kiming" />
+    <meta name="apple-mobile-web-app-title" content="Kiming" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
     <title>Kiming</title>
@@ -13,7 +20,14 @@
       name="description"
       content="Esports schedule and scores, in your time. Everything you follow, coming into view: Counter-Strike, League of Legends, Rocket League, chess and Trackmania."
     />
-    <meta property="og:image" content="/og.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Kiming" />
+    <meta property="og:title" content="Kiming" />
+    <meta property="og:description" content="Esports and chess, in your time." />
+    <meta property="og:image" content="https://kiming.vincentmay.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#020307" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <!-- The store, and where marks and faces come from: connected to before they are asked. -->
@@ -42,6 +56,26 @@
       .boot {
         display: none;
       }
+      .boot .m1 {
+        fill: #c3d1fe;
+      }
+      .boot .m2 {
+        fill: #6a85fd;
+      }
+      .boot .m3 {
+        fill: #3140d6;
+      }
+      @media (prefers-color-scheme: dark) {
+        .boot .m1 {
+          fill: #2232ae;
+        }
+        .boot .m2 {
+          fill: #4761f0;
+        }
+        .boot .m3 {
+          fill: #9fb5fe;
+        }
+      }
       @media (min-width: 900px) {
         .boot {
           display: flex;
@@ -65,15 +99,12 @@
     <div id="app">
       <div class="boot" aria-hidden="true">
         <svg height="19" viewBox="-1904.8 -769.47 5883 973.47">
-          <path fill="#FEAE43" d="M-1792.8 -56A222 222 0 0 1 -1348.8 -56Z" />
+          <path class="m1" d="M-1792.8 -56A222 222 0 0 1 -1348.8 -56Z" />
           <path
-            fill="#6A85FD"
+            class="m2"
             d="M-1292.8 -278A222 222 0 1 1 -848.8 -278A222 222 0 1 1 -1292.8 -278Z"
           />
-          <path
-            fill="#3140D6"
-            d="M-792.8 -500A222 222 0 1 1 -348.8 -500A222 222 0 1 1 -792.8 -500Z"
-          />
+          <path class="m3" d="M-792.8 -500A222 222 0 1 1 -348.8 -500A222 222 0 1 1 -792.8 -500Z" />
           <path fill="currentColor" d="M-1904.8 0H-236.8V72H-1904.8Z" />
           <path
             fill="currentColor"

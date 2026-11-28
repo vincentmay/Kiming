@@ -130,6 +130,8 @@ const ON_SKY = {
   },
   elements: {
     rootBox: { width: "100%" },
+    // Clerk's box clips what is in it, and with no padding that would cut a field's focus ring
+    // (the code's six boxes at their left and top): nothing here needs clipping.
     cardBox: {
       width: "100%",
       maxWidth: "100%",
@@ -137,8 +139,10 @@ const ON_SKY = {
       borderRadius: "0",
       boxShadow: "none",
       background: "transparent",
+      overflow: "visible",
     },
-    card: { padding: "0", background: "transparent", boxShadow: "none" },
+    card: { padding: "0", background: "transparent", boxShadow: "none", overflow: "visible" },
+    otpCodeFieldInputs: { overflow: "visible" },
     // The page says what this is; the form needs no title of its own.
     header: { display: "none" },
     footer: {

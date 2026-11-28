@@ -66,8 +66,8 @@ async function politely(
   job: () => Promise<unknown>,
   /** The longest the job may take; its turn lapses then even if it never says it is done. */
   span = 60_000,
-): Promise<void> {
-  if (!(await ctx.runMutation(internal.lichess.begin, { span }))) return;
+): Promise<boolean> {
+  if (!(await ctx.runMutation(internal.lichess.begin, { span }))) return false;
   turnedAway = false;
   try {
     await job();
@@ -79,6 +79,7 @@ async function politely(
     turnedAway = true;
   }
   await ctx.runMutation(internal.lichess.end, { refused: turnedAway });
+  return true;
 }
 
 const QUIET = "quiet:lichess";
@@ -814,6 +815,8 @@ export const noteRounds = internalMutation({
 });
 
 const FACES_PER_RUN = 40;
+/** Players asked about in one run while a round is being played. */
+const FACES_WHILE_PLAYING = 8;
 /** Earlier rounds of a running event read in one run. */
 const EARLIER_PER_RUN = 3;
 /** Parts of an event read whole in one run. */
@@ -863,18 +866,23 @@ export const setFace = internalMutation({
   },
 });
 
+/** How often a run of faces that found the turn taken tries again, a few seconds apart. */
+const FACES_TRIES = 20;
+
 export const faces = internalAction({
-  args: {},
+  args: { tries: v.optional(v.number()) },
   returns: v.null(),
-  handler: async (ctx) => {
-    await politely(
+  handler: async (ctx, { tries = 0 }) => {
+    const ran = await politely(
       ctx,
       async () => {
         if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
-        // Not while a round is being played: the turn belongs to the games then.
+        // While a round is being played the turn belongs mostly to the games: only a few are
+        // asked about then. Some round is being played nearly always, so none at all would
+        // leave the best-known players without a face for good.
         const playing = await ctx.runQuery(internal.lichess.liveTours, {});
-        if (playing.length) return null;
-        const wanted: string[] = await ctx.runQuery(internal.lichess.faceless, {});
+        const all: string[] = await ctx.runQuery(internal.lichess.faceless, {});
+        const wanted = playing.length ? all.slice(0, FACES_WHILE_PLAYING) : all;
         for (const key of wanted) {
           await pause(1000);
           const response = await fetch(
@@ -901,12 +909,18 @@ export const faces = internalAction({
           });
         }
         // More may be waiting; a full run books the next.
-        if (wanted.length >= FACES_PER_RUN)
+        if (!playing.length && wanted.length >= FACES_PER_RUN)
           await ctx.scheduler.runAfter(30_000, internal.lichess.faces, {});
         return null;
       },
       120_000,
     );
+    // While rounds are on, the games hold the turn most of the time, between their runs half a
+    // minute apart: the faces wait for a gap.
+    if (!ran && tries < FACES_TRIES)
+      await ctx.scheduler.runAfter(4_000 + Math.random() * 4_000, internal.lichess.faces, {
+        tries: tries + 1,
+      });
     return null;
   },
 });

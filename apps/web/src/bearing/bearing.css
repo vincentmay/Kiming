@@ -2,10 +2,10 @@
  * Kiming identity, brand book v1.1 (brand/brand-book.html; tokens in
  * brand/tokens/kiming.tokens.json). Everything is scoped to .bx.
  *
- * One indigo carries everything: a tonal scale on one hue (OKLCH), neutrals tinted with it, and
- * Sunrise amber, its complement, for a few jobs only. The accent's jobs are a closed list: live,
- * the main action, selection, focus. Sunrise's: the mark's rising disc, the sky's sun, Soon (a
- * match within the hour) and Following. Neither is ever a status colour.
+ * One indigo carries everything: a tonal scale on one hue (OKLCH) and neutrals tinted with it.
+ * There is no second colour: the amber Sunrise once had is gone (the owner, 28 November 2026).
+ * Its jobs (Soon, a match within the hour, and Following) are the accent's now, beside live,
+ * the main action, selection and focus. None of them is ever a status colour.
  */
 .bx {
   /* The scales (brand/system/palette.mjs). */
@@ -20,8 +20,6 @@
   --k-indigo-800: #172881;
   --k-indigo-900: #0d1c52;
   --k-indigo-950: #050f2f;
-  --k-amber-400: #feae43;
-  --k-amber-700: #bd4d07;
   /* Roles, light. */
   --ground: #fff;
   --surface: #fff;
@@ -39,7 +37,7 @@
   --hover: rgb(19 22 31 / 0.045);
   --accent: var(--k-indigo-600);
   --on-accent: #fff;
-  --sunrise: var(--k-amber-700);
+  --sunrise: var(--k-indigo-600);
   --night: var(--k-indigo-950);
   --face: "Zalando Sans Variable", system-ui, sans-serif;
   /* One family: figures, clocks and small labels are set in the same face. Tabular digits are
@@ -76,7 +74,7 @@
     --nav: rgb(29 32 41 / 0.8);
     --accent: var(--k-indigo-300);
     --on-accent: #020307;
-    --sunrise: var(--k-amber-400);
+    --sunrise: var(--k-indigo-300);
     color-scheme: dark;
   }
 }
@@ -95,7 +93,7 @@
   --hover: rgb(255 255 255 / 0.07);
   --accent: var(--k-indigo-300);
   --on-accent: #020307;
-  --sunrise: var(--k-amber-400);
+  --sunrise: var(--k-indigo-300);
   color-scheme: dark;
 }
 /* The page behind the app, for overscroll. */
@@ -885,14 +883,18 @@ body {
  * Kiming, brand book v1.2: the mark's colours, the sky band, the accent's jobs, the match states
  * and the Now line.
  */
+/* Three exposures of one rise, in indigo alone: the lowest faintest, the highest strongest. */
 .bx-m1 {
-  fill: var(--k-amber-400);
+  fill: var(--k-indigo-200);
 }
 .bx-m2 {
   fill: var(--k-indigo-400);
 }
 .bx-m3 {
   fill: var(--k-indigo-600);
+}
+.bx[data-theme="dark"] .bx-m1 {
+  fill: var(--k-indigo-700);
 }
 .bx[data-theme="dark"] .bx-m2 {
   fill: var(--k-indigo-500);
@@ -901,6 +903,9 @@ body {
   fill: var(--k-indigo-300);
 }
 @media (prefers-color-scheme: dark) {
+  .bx:not([data-theme="light"]) .bx-m1 {
+    fill: var(--k-indigo-700);
+  }
   .bx:not([data-theme="light"]) .bx-m2 {
     fill: var(--k-indigo-500);
   }
@@ -929,7 +934,7 @@ body {
   }
 }
 
-/* Following is one of Sunrise's jobs. */
+/* Following takes the accent. */
 .bx-star[aria-pressed="true"] {
   color: var(--sunrise);
 }
@@ -1020,6 +1025,9 @@ body {
   }
 }
 /* On the sky the mark takes its colours for dark grounds, and the word is white. */
+.bx-onsky .bx-m1 {
+  fill: var(--k-indigo-600);
+}
 .bx-onsky .bx-m2 {
   fill: var(--k-indigo-500);
 }

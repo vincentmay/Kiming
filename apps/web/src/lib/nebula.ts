@@ -120,7 +120,7 @@ void main(){
     float lit = st * smoothstep(.1, .95, yb);
     em += (hc * (glow * .7 + lit * .3) + vec3(1., .88, .74) * pow(yb, 8.) * .16) * uTwi * (.45 + .55 * sum);
     al += st * .26 * (1. - yb) * uTwi;
-    em += vec3(1., .56, .22) * pow(yb, 2.4) * .5 * uFirst * (1. - uTwi);
+    em += vec3(.62, .71, 1.) * pow(yb, 2.4) * .5 * uFirst * (1. - uTwi);
   }
   if (uDay > 0. && E > .002) {
     // Cumulus near whoever is shown: white on top, their colour in its shade.

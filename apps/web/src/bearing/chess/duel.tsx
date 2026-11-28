@@ -30,7 +30,7 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
     const player = s?.id ? atlas.player(s.id) : undefined;
     return (
       <div
-        className="bx-tm-side"
+        className="bx-tmatch-side"
         data-mirror={index ? "" : undefined}
         data-lost={typeof won === "number" && won !== index ? "" : undefined}
       >
@@ -46,10 +46,10 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
     );
   };
   return (
-    <div className="bx-tm">
-      <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-tm-top">
+    <div className="bx-tmatch">
+      <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-tmatch-top">
         {side(0)}
-        <div className="bx-tm-score">
+        <div className="bx-tmatch-score">
           <b className="bx-num">
             {formatPoints(total[0] ?? 0)}
             <i>–</i>
@@ -70,7 +70,7 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
       </Link>
       {target ? (
         <div
-          className="bx-tm-race"
+          className="bx-tmatch-race"
           role="img"
           aria-label={`${formatPoints(target)} points win the match`}
           style={
@@ -85,9 +85,9 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
           <i data-side="b" />
         </div>
       ) : null}
-      <div className="bx-tm-track" style={{ "--n": games } as CSSProperties}>
+      <div className="bx-tmatch-track" style={{ "--n": games } as CSSProperties}>
         {[0, 1].map((lane) => (
-          <div key={lane} className="bx-tm-lane">
+          <div key={lane} className="bx-tmatch-lane">
             {view.sides[lane] ? <Disc side={view.sides[lane]} size={22} /> : <span />}
             {Array.from({ length: games }, (_, i) => {
               const game = match.games[i];
@@ -105,7 +105,7 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
               return (
                 <span
                   key={i}
-                  className="bx-tm-cell bx-num"
+                  className="bx-tmatch-cell bx-num"
                   data-piece={white === undefined ? undefined : white ? "white" : "black"}
                   data-won={done && game.winner === lane ? "" : undefined}
                   data-open={game && game.status !== "scheduled" ? undefined : ""}
@@ -127,7 +127,7 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
             })}
           </div>
         ))}
-        <div className="bx-tm-lane" data-k="numbers" aria-hidden>
+        <div className="bx-tmatch-lane" data-k="numbers" aria-hidden>
           <span />
           {Array.from({ length: games }, (_, i) => (
             <small key={i}>{i + 1}</small>
@@ -135,7 +135,7 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
         </div>
       </div>
       {played.length ? (
-        <ol className="bx-tm-games">
+        <ol className="bx-tmatch-games">
           {match.games.map((game, i) => {
             if (game.status === "scheduled") return null;
             const name = gameName(game.label, i);
