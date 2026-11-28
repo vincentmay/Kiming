@@ -24,8 +24,9 @@ Team colours come from no source. The well-known ones are kept by hand in
 How often: schedules every hour; anything live or due every thirty seconds, and only then;
 League games that are over and still lack their detail every half hour, three games a run. Which
 events: Lichess broadcasts of tier 4 and 5 (up to five at once, the top tier first); PandaScore
-tiers S, A and B (up to ten editions per game). On real data, what ended more than sixty days ago
-is removed.
+tiers S, A and B (up to ten editions per game). Nothing is removed once it is over (since
+2026-11-28, the owner's decision): screens read the events of the last sixty days at once, and an
+older event, team or player when a page asks for it.
 
 Because of the gaps in the right-hand column, a Counter-Strike map on real data shows who won it
 and nothing more, where the sample shows every round. League is the one team game whose full form

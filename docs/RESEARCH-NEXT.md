@@ -414,6 +414,85 @@ with its rights caveat.
 
 ---
 
+## 6. Further, without paying
+
+The owner's answer to this report (2026-11-28): go ahead with the first steps, go far beyond
+them, and pay for nothing unless it is really reasonable. This section is the plan for that.
+
+### 6.1 Built the same day
+
+On branch `research/next-steps`, tested, not yet deployed:
+
+- **Chess from the organiser.** Standings, places with the organiser's tie-breaks, and scores as
+  the organiser counts them come from Lichess (`/broadcast/{id}/players`); team competitions get
+  the teams' table (`/teams/standings`), a team opens to its players; the organiser's site,
+  official standings and rules are linked. Everyone in the table is a participant.
+- **Nothing lost.** Retention is gone: no match, event or player is removed any more. The screens
+  read the last sixty days at once; an older event, team or player is read by the page that shows
+  it (`world:archive`). `repair:forgetLost` makes the sources hand over again every event whose
+  matches were lost (the Dutch league's round 1, Rocket League's Worlds).
+- **Nothing missing.** A chess backfill every six hours reads again what a round lacks.
+- **Health.** `health:report` and a daily log: stuck, late, unchecked, missing.
+- **Counter-Strike depth.** Map names and round scores for Majors from Wikipedia (credited); the
+  playoff with a third-place match is no longer read as double elimination; Valve's lineup files
+  date when each player started playing in their lineup.
+- **Calendar feeds.** Per team, player, event, and a private one per account; spoiler-free.
+- **Six emails drafted** in the owner's mailbox, unsent: GRID (public display of Riot Open
+  Access), HLTV (non-commercial licence for map data or demos), BLAST (RLCS data), chess-results
+  (reading standings), trackmania.io (its robots rule), PandaScore (a hobby rate for map data).
+
+### 6.2 Depth Kiming can make itself
+
+The richest free source is the results Kiming already has. Numbers it derives are its own; no
+licence covers them and nobody can withdraw them.
+
+| What                       | From                                                                                                                      | Gives                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| A rating for every team    | Every series PandaScore's free plan returns, years back (`/{game}/matches/past`, 100 a page) [read: in use for histories] | A ranking for League and Rocket League, which have no official one; one comparable across regions |
+| A chance before each match | The rating                                                                                                                | "64 % Vitality", no odds, no betting                                                              |
+| Form, streaks, upsets      | Results in the store and `histories`                                                                                      | Why a match matters, said in a mark, not a paragraph                                              |
+| Chess accuracy per game    | Lichess's evaluations, already kept in `records`                                                                          | Who played well, not only who won                                                                 |
+| What a result means        | The format reader (`format.ts`) and organisers' slots                                                                     | "Wins this and they are through"; what a place leads to                                           |
+
+The rating is the largest piece: about a week. It needs a one-off read of past series per game
+(about a hundred requests each at PandaScore's free allowance [assume: two years of tiers S–B])
+and a job that updates it as results come in.
+
+### 6.3 Free sources that need only an account
+
+Each is free; each needs the owner to make an account or a key, because terms must be accepted
+by a person:
+
+| Source                 | Needs                       | Unlocks                                                                                                    |
+| ---------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Riot Games Open Access | GRID account; GRID's answer | Official League data, replacing the unofficial feed                                                        |
+| FACEIT Data API        | Developer key; terms read   | Map scores and player statistics for FACEIT-run Counter-Strike (ESL Challenger League, ESEA), tier 2 and 3 |
+| start.gg               | Personal token              | Rocket League Opens and community events: brackets and game scores                                         |
+| ballchasing.com        | Key                         | Rocket League goals and player statistics where replays are uploaded                                       |
+| Nadeo services         | A separate Ubisoft account  | Trackmania Cup of the Day and weekly cups                                                                  |
+| Leaguepedia            | Fandom bot password         | Dated transfers (`RosterChanges`), steadier queries                                                        |
+
+### 6.4 What is worth paying for, if anything
+
+A rule that matches "really reasonable": pay only for something no free source has, at most
+about the price of a streaming subscription, month to month.
+
+- **Convex's paid plan**, when the free plan's limits are reached; it keeps everything else
+  running. [assume: price to read on convex.dev/pricing before deciding]
+- **A hobby rate from PandaScore** for Counter-Strike map data, if the drafted email gets one.
+- Not BALLDONTLIE (declined at 39.99 $ on 2026-11-16) and nothing at 400 € or more.
+
+### 6.5 Next, in order
+
+1. Deploy what is built (backend first, then the app), run `repair:forgetLost` and
+   `lichess:backfill '{"days":30}'` once, and check `health:report`.
+2. The owner sends the six emails and makes the accounts of 6.3.
+3. Team ratings and match chances (6.2).
+4. Spoiler mode, then push alerts: designs shown first, then built.
+5. FACEIT, start.gg and Nadeo as their keys arrive.
+
+---
+
 ## Appendix A: what was run today, and what came back
 
 All on 2026-11-28, from this machine, one request at a time, with the client name
