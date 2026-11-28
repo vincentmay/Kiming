@@ -1,0 +1,692 @@
+import { ConvexError, type Infer, v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import {
+  type MutationCtx,
+  type QueryCtx,
+  internalAction,
+  internalMutation,
+  mutation,
+  query,
+} from "./_generated/server";
+import { caller, signedIn } from "./follows";
+import { fingerprint } from "./ingest";
+import { alertSwitches, follow } from "./validators";
+import { type VapidKeys, pushRequest } from "./webpush";
+
+/**
+ * Alerts: a push message to the devices of whoever follows a match's team, player, event or
+ * game, when the match is about to begin, as it begins, and (only when asked for) once it is
+ * over. Each follow has its own three switches; without them the account's defaults count.
+ *
+ * Once a minute `tick` looks at the matches about to begin or just begun, by the time they are
+ * scheduled, and at the few that someone is waiting on. It asks who follows a match only once
+ * per kind of alert, sends one alert per account per match per kind, and makes one of all the
+ * boards of a round of chess, which begin together. Without KIMING_VAPID_* nothing at all is
+ * done, and the screens do not offer the switch.
+ */
+
+type Switches = Infer<typeof alertSwitches>;
+type Kind = keyof Switches;
+type MatchRow = Doc<"matches">;
+
+/** What a follow sends until the account says otherwise. A result is a spoiler: it is asked for. */
+export const DEFAULTS: Switches = { soon: true, live: true, result: false };
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+/** How long before its time a match is announced. */
+const SOON = 15 * MINUTE;
+/**
+ * How long after its time a match is still looked at by its time: a round of chess whose
+ * pairings come out only as it begins is found here, and so is a match that begins late.
+ */
+const LATE = 10 * MINUTE;
+/** More matches than begin in any half hour. */
+const WINDOW_LIMIT = 300;
+/** A match someone waits on to begin or to end, for at most this long after its time. */
+const GIVE_UP = 12 * 60 * MINUTE;
+/** A match under way whose result someone waits for is looked at this often. */
+const RESULT_EVERY = 5 * MINUTE;
+const WAITING_LIMIT = 100;
+/** A ceiling on the followers of one thing, read when an alert is due. */
+const FOLLOWERS = 1000;
+/** The devices one account can switch on; the oldest goes when another is added. */
+const DEVICES = 10;
+/** No account hears more than this many alerts in one minute; the rest are left out. */
+const PER_MINUTE = 3;
+/** How long sent alerts are remembered, so that none is sent twice. */
+const KEEP_SENT = 3 * DAY;
+const KEEP_MARKS = 2 * DAY;
+/** How long a push service keeps an alert for a device that is off: no use once it is stale. */
+const TTL: Record<Kind, number> = { soon: 15 * 60, live: 60 * 60, result: 6 * 60 * 60 };
+
+/** The keys from the deployment's environment, or null when alerts are not set up. */
+function vapidKeys(): VapidKeys | null {
+  const publicKey = process.env.KIMING_VAPID_PUBLIC_KEY?.trim();
+  const privateKey = process.env.KIMING_VAPID_PRIVATE_KEY?.trim();
+  if (!publicKey || !privateKey) return null;
+  // Apple wants a way to reach whoever sends; the site's address is one.
+  const subject = process.env.KIMING_VAPID_SUBJECT?.trim() || "https://kiming.vincentmay.com";
+  return { publicKey, privateKey, subject };
+}
+
+async function defaultsOf(ctx: QueryCtx | MutationCtx, user: string): Promise<Switches> {
+  const row = await ctx.db
+    .query("alertDefaults")
+    .withIndex("by_user", (q) => q.eq("user", user))
+    .first();
+  return row ? { soon: row.soon, live: row.live, result: row.result } : DEFAULTS;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The account's side
+
+const own = v.object({ kind: follow.fields.kind, id: v.string(), ...alertSwitches.fields });
+
+/**
+ * What the screens need: the key a device subscribes with, the account's defaults, and the
+ * follows that have switches of their own. Null when alerts are not set up or nobody is signed in.
+ */
+export const setup = query({
+  args: {},
+  returns: v.union(
+    v.null(),
+    v.object({ publicKey: v.string(), defaults: alertSwitches, follows: v.array(own) }),
+  ),
+  handler: async (ctx) => {
+    const keys = vapidKeys();
+    const user = await caller(ctx);
+    if (!keys || !user) return null;
+    const rows = await ctx.db
+      .query("follows")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .take(500);
+    return {
+      publicKey: keys.publicKey,
+      defaults: await defaultsOf(ctx, user),
+      follows: rows.flatMap((r) => (r.alerts ? [{ kind: r.kind, id: r.target, ...r.alerts }] : [])),
+    };
+  },
+});
+
+/**
+ * Whether this device, by its endpoint, gets the caller's alerts. A browser may still hold a
+ * subscription that the server has forgotten, or that another account made here.
+ */
+export const device = query({
+  args: { endpoint: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { endpoint }) => {
+    const user = await caller(ctx);
+    if (!user) return false;
+    const row = await ctx.db
+      .query("devices")
+      .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
+      .first();
+    return row?.user === user;
+  },
+});
+
+const ENDPOINT = /^https:\/\/[^\s/]+\/\S{1,2000}$/;
+const KEY = /^[A-Za-z0-9_-]{16,200}$/;
+
+/** This device gets the caller's alerts from now on. A device belongs to one account at a time. */
+export const subscribe = mutation({
+  args: { endpoint: v.string(), p256dh: v.string(), auth: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await signedIn(ctx);
+    if (!ENDPOINT.test(args.endpoint) || !KEY.test(args.p256dh) || !KEY.test(args.auth))
+      throw new ConvexError("This device cannot take alerts.");
+    const same = await ctx.db
+      .query("devices")
+      .withIndex("by_endpoint", (q) => q.eq("endpoint", args.endpoint))
+      .take(10);
+    for (const row of same) await ctx.db.delete("devices", row._id);
+    // The index keeps them in the order they were made: the oldest go first.
+    const mine = await ctx.db
+      .query("devices")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .take(DEVICES + 5);
+    for (const row of mine.slice(0, Math.max(0, mine.length - DEVICES + 1)))
+      await ctx.db.delete("devices", row._id);
+    await ctx.db.insert("devices", { user, ...args, createdAt: Date.now() });
+    return null;
+  },
+});
+
+/** This device gets no more of the caller's alerts. */
+export const unsubscribe = mutation({
+  args: { endpoint: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { endpoint }) => {
+    const user = await signedIn(ctx);
+    const rows = await ctx.db
+      .query("devices")
+      .withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint))
+      .take(10);
+    for (const row of rows) if (row.user === user) await ctx.db.delete("devices", row._id);
+    return null;
+  },
+});
+
+/** The switches of every follow that has none of its own. */
+export const setDefaults = mutation({
+  args: { switches: alertSwitches },
+  returns: v.null(),
+  handler: async (ctx, { switches }) => {
+    const user = await signedIn(ctx);
+    const row = await ctx.db
+      .query("alertDefaults")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .first();
+    if (row) await ctx.db.patch("alertDefaults", row._id, switches);
+    else await ctx.db.insert("alertDefaults", { user, ...switches });
+    return null;
+  },
+});
+
+/** The switches of one follow. */
+export const setFollow = mutation({
+  args: { follow, switches: alertSwitches },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await signedIn(ctx);
+    const row = await ctx.db
+      .query("follows")
+      .withIndex("by_user_and_kind_and_target", (q) =>
+        q.eq("user", user).eq("kind", args.follow.kind).eq("target", args.follow.id),
+      )
+      .first();
+    if (!row) throw new ConvexError("Follow it first, then choose its alerts.");
+    await ctx.db.patch("follows", row._id, { alerts: args.switches });
+    return null;
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// Who hears about a match
+
+/** What one account hears about one match: its switches put together, and the players it follows there. */
+interface Listener {
+  switches: Switches;
+  players: Set<string>;
+}
+
+/**
+ * The reads of one run of the job, each made once: the followers of a thing, a team or an
+ * event, a team's players, an account's defaults and devices.
+ */
+class Reader {
+  private memo = new Map<string, Promise<unknown>>();
+  constructor(private ctx: MutationCtx) {}
+
+  private once<T>(key: string, read: () => Promise<T>): Promise<T> {
+    if (!this.memo.has(key)) this.memo.set(key, read());
+    return this.memo.get(key) as Promise<T>;
+  }
+
+  followers(kind: Doc<"follows">["kind"], target: string) {
+    return this.once(`f:${kind}:${target}`, () =>
+      this.ctx.db
+        .query("follows")
+        .withIndex("by_kind_and_target", (q) => q.eq("kind", kind).eq("target", target))
+        .take(FOLLOWERS),
+    );
+  }
+
+  competitor(id: string) {
+    return this.once(`c:${id}`, async () => {
+      const row = await this.ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      return row?.doc ?? null;
+    });
+  }
+
+  tournament(id: string) {
+    return this.once(`t:${id}`, async () => {
+      const row = await this.ctx.db
+        .query("tournaments")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      return row?.doc ?? null;
+    });
+  }
+
+  /** The players on a team now. */
+  roster(teamId: string) {
+    return this.once(`r:${teamId}`, async () => {
+      const stints = await this.ctx.db
+        .query("stints")
+        .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", teamId))
+        .take(60);
+      return stints.filter((s) => !s.doc.to).map((s) => s.doc.playerId);
+    });
+  }
+
+  /** The games' names, by id: five rows. */
+  disciplines() {
+    return this.once("d", async () => {
+      const rows = await this.ctx.db.query("disciplines").take(20);
+      return new Map(rows.map((r) => [r.doc.id as string, r.doc.name]));
+    });
+  }
+
+  defaults(user: string) {
+    return this.once(`a:${user}`, () => defaultsOf(this.ctx, user));
+  }
+
+  devices(user: string) {
+    return this.once(`v:${user}`, () =>
+      this.ctx.db
+        .query("devices")
+        .withIndex("by_user", (q) => q.eq("user", user))
+        .take(DEVICES),
+    );
+  }
+
+  /**
+   * Every account with a device that follows what a match touches, the way the app reads a
+   * follow (`Atlas.touches`): a side, the organisation of a team, a player on a team, the
+   * event, the game.
+   */
+  async listeners(row: MatchRow): Promise<Map<string, Listener>> {
+    const reached: { follow: Doc<"follows">; player?: string }[] = [];
+    const add = (rows: Doc<"follows">[], player?: string) => {
+      for (const f of rows) reached.push({ follow: f, player });
+    };
+    for (const side of row.doc.sides) {
+      const id = side.competitorId;
+      if (!id) continue;
+      const c = await this.competitor(id);
+      if (c?.kind !== "team") add(await this.followers("player", id), id);
+      if (c?.kind === "player") continue;
+      add(await this.followers("team", id));
+      if (c?.orgId) add(await this.followers("organization", c.orgId));
+      for (const player of await this.roster(id)) add(await this.followers("player", player));
+    }
+    add(await this.followers("tournament", row.doc.tournamentId));
+    const event = await this.tournament(row.doc.tournamentId);
+    if (event) add(await this.followers("discipline", event.discipline));
+
+    const out = new Map<string, Listener>();
+    for (const { follow: f, player } of reached) {
+      if (!(await this.devices(f.user)).length) continue;
+      const s = f.alerts ?? (await this.defaults(f.user));
+      const was = out.get(f.user);
+      const l: Listener = was ?? {
+        switches: { soon: false, live: false, result: false },
+        players: new Set(),
+      };
+      l.switches = {
+        soon: l.switches.soon || s.soon,
+        live: l.switches.live || s.live,
+        result: l.switches.result || s.result,
+      };
+      if (player) l.players.add(player);
+      out.set(f.user, l);
+    }
+    return out;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The words
+
+type Event = Doc<"tournaments">["doc"];
+
+/** A game of chess between two players: its round is announced as one, and white is named first. */
+function isBoard(row: MatchRow, event: Event | null): boolean {
+  return event?.discipline === "chess" && row.doc.sides.length === 2 && row.doc.games.length <= 1;
+}
+
+function roundName(row: MatchRow, event: Event | null): string | undefined {
+  const stage = event?.stages.find((s) => s.id === row.doc.stageId);
+  return stage?.rounds.find((r) => r.id === row.doc.roundId)?.name;
+}
+
+/** Points as chess writes them: ½ for a half. */
+function points(n: number): string {
+  const whole = Math.floor(n);
+  return n === whole ? String(n) : whole ? `${whole}½` : "½";
+}
+
+/** Series score per side: games won, or points where a game gives them, ½ each for a draw. */
+function scoreOf(row: MatchRow): number[] {
+  const score = row.doc.sides.map(() => 0);
+  for (const g of row.doc.games) {
+    if (g.status !== "finished" || g.winner === undefined) continue;
+    if (g.points) for (let i = 0; i < score.length; i++) score[i]! += g.points[i] ?? 0;
+    else if (g.winner === "draw") for (let i = 0; i < score.length; i++) score[i]! += 0.5;
+    else score[g.winner]! += 1;
+  }
+  return score;
+}
+
+interface Item {
+  row: MatchRow;
+  players: Set<string>;
+}
+
+/** The line under the title, for one account: one match, or several of one round at once. */
+async function bodyOf(reader: Reader, kind: Kind, items: Item[], now: number): Promise<string> {
+  const first = items[0]!.row;
+  const event = await reader.tournament(first.doc.tournamentId);
+  const name = async (row: MatchRow, i: number) => {
+    const side = row.doc.sides[i];
+    const c = side?.competitorId ? await reader.competitor(side.competitorId) : null;
+    return c ? (c.kind === "team" ? c.name : c.handle) : (side?.placeholder ?? "To be decided");
+  };
+  const minutes = Math.max(1, Math.ceil((first.at - now) / MINUTE));
+  const round = roundName(first, event);
+
+  if (isBoard(first, event)) {
+    const one = async (row: MatchRow) => {
+      const white = row.doc.games[0]?.firstSide ?? 0;
+      const w = await name(row, white);
+      const b = await name(row, 1 - white);
+      const r = roundName(row, event) ?? "The round";
+      if (kind === "soon") return `${r} starts in ${minutes} min: ${w} has white against ${b}`;
+      if (kind === "live") return `${r} is live: ${w} has white against ${b}`;
+      const won = row.doc.games[0]?.winner;
+      const said = won === "draw" ? "½–½" : won === white ? "1–0" : won === undefined ? "" : "0–1";
+      return said ? `${r} is over: ${w} ${said} ${b}` : `${r} is over: ${w} against ${b}`;
+    };
+    // The boards of players the account follows say more than the rest of the round.
+    const theirs = items.filter((i) => i.players.size);
+    if (theirs.length === 1) return one(theirs[0]!.row);
+    if (items.length === 1) return one(first);
+    const r = round ?? "The round";
+    const count = theirs.length ? `${theirs.length} players you follow` : `${items.length} games`;
+    if (kind === "soon") return `${r} starts in ${minutes} min · ${count}`;
+    if (kind === "live") return `${r} is live · ${count}`;
+    return `${r} · ${theirs.length || items.length} games are over`;
+  }
+
+  const one = async (row: MatchRow) => {
+    if (row.doc.sides.length !== 2) {
+      const what = roundName(row, event) ?? "A match";
+      return kind === "soon"
+        ? `${what} starts in ${minutes} min`
+        : kind === "live"
+          ? `${what} is live`
+          : `${what} is over`;
+    }
+    const pair = `${await name(row, 0)} vs ${await name(row, 1)}`;
+    if (kind === "soon") return `${pair} starts in ${minutes} min`;
+    if (kind === "live") return `${pair} is live`;
+    const [a = 0, b = 0] = scoreOf(row);
+    return `${pair} ended ${points(a)}–${points(b)}`;
+  };
+  const head = await one(first);
+  if (items.length === 1) return head;
+  const more = items.length - 1;
+  if (kind === "result") return `${head} · ${more} more ${more === 1 ? "result" : "results"}`;
+  // "A vs B starts in 15 min" becomes "A vs B and 2 more start in 15 min".
+  return head
+    .replace(/ starts in /, ` and ${more} more start in `)
+    .replace(/ is live$/, ` and ${more} more are live`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The job
+
+const message = v.object({
+  devices: v.array(
+    v.object({ id: v.id("devices"), endpoint: v.string(), p256dh: v.string(), auth: v.string() }),
+  ),
+  title: v.string(),
+  body: v.string(),
+  path: v.string(),
+  tag: v.string(),
+  ttl: v.number(),
+});
+type Message = Infer<typeof message>;
+
+/** One alert due to one account: a kind, and the matches it is about. */
+interface Due {
+  user: string;
+  kind: Kind;
+  row: MatchRow;
+  players: Set<string>;
+}
+
+/**
+ * Once a minute: which matches are about to begin, have begun or are over, and who wants to
+ * hear it. When nothing is about to begin and nobody waits on anything this is one small read
+ * and a few empty ranges of indexes.
+ */
+export const tick = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (!vapidKeys()) return null;
+    const source = await ctx.db.query("source").first();
+    // The sample's matches keep a clock of their own; alerts are for real ones.
+    if (source?.kind !== "live" || source.loading) return null;
+    const now = Date.now();
+    const from = now - LATE;
+    const to = now + SOON;
+
+    // The matches of the next quarter of an hour and of the last ten minutes, begun or not.
+    const found = new Map<string, MatchRow>();
+    for (const live of [false, true]) {
+      const rows = await ctx.db
+        .query("matches")
+        .withIndex("by_live_and_at", (q) => q.eq("live", live).gte("at", from).lte("at", to))
+        .take(WINDOW_LIMIT);
+      for (const row of rows) found.set(row.key, row);
+    }
+    const marks = new Map<string, Doc<"alertMatches">>();
+    const near = await ctx.db
+      .query("alertMatches")
+      .withIndex("by_at", (q) => q.gte("at", from).lte("at", to))
+      .take(WINDOW_LIMIT * 2);
+    for (const mark of near) marks.set(mark.key, mark);
+    // And the ones someone waits on, which may have been due long ago and begun late.
+    const waiting = await ctx.db
+      .query("alertMatches")
+      .withIndex("by_next", (q) => q.gte("next", 0).lte("next", now))
+      .take(WAITING_LIMIT);
+    for (const mark of waiting) {
+      marks.set(mark.key, mark);
+      if (found.has(mark.key)) continue;
+      const row = await ctx.db
+        .query("matches")
+        .withIndex("by_key", (q) => q.eq("key", mark.key))
+        .first();
+      if (row) found.set(row.key, row);
+      else await ctx.db.delete("alertMatches", mark._id);
+    }
+
+    const reader = new Reader(ctx);
+    const dues: Due[] = [];
+    for (const row of found.values()) {
+      const mark =
+        marks.get(row.key) ??
+        (await ctx.db
+          .query("alertMatches")
+          .withIndex("by_key", (q) => q.eq("key", row.key))
+          .first());
+      const status = row.doc.status;
+      const over = now > row.at + GIVE_UP;
+      const kinds: Kind[] = [];
+      if (status === "scheduled" && row.at > now && !mark?.soon) kinds.push("soon");
+      if (status === "live" && !mark?.live) kinds.push("live");
+      if (status === "finished" && !mark?.result) kinds.push("result");
+      if (mark && !kinds.length) {
+        // Nothing new. A match under way whose result is awaited is looked at again later.
+        if (mark.next === undefined || mark.next > now) continue;
+        if (over) await ctx.db.patch("alertMatches", mark._id, { next: undefined });
+        else if (status === "live") {
+          await ctx.db.patch("alertMatches", mark._id, { next: now + RESULT_EVERY });
+        }
+        continue;
+      }
+      // First seen, or something new: who hears it, and what is still to be waited for.
+      const listeners = await reader.listeners(row);
+      for (const kind of kinds)
+        for (const [user, l] of listeners)
+          if (l.switches[kind]) dues.push({ user, kind, row, players: l.players });
+      const all = [...listeners.values()];
+      const begun = status !== "scheduled";
+      const next =
+        status === "finished" || over
+          ? undefined
+          : !begun && all.some((l) => l.switches.live || l.switches.result)
+            ? now
+            : all.some((l) => l.switches.result)
+              ? now + RESULT_EVERY
+              : undefined;
+      const fields = { at: row.at, soon: true, live: begun, result: status === "finished", next };
+      if (mark) await ctx.db.patch("alertMatches", mark._id, fields);
+      else await ctx.db.insert("alertMatches", { key: row.key, ...fields });
+    }
+
+    const messages = dues.length ? await compose(ctx, reader, dues, now) : [];
+    if (messages.length) await ctx.scheduler.runAfter(0, internal.alerts.deliver, { messages });
+
+    // What is old enough to be forgotten, a little at a time.
+    for (const row of await ctx.db
+      .query("alerts")
+      .withIndex("by_at", (q) => q.lt("at", now - KEEP_SENT))
+      .take(100))
+      await ctx.db.delete("alerts", row._id);
+    for (const row of await ctx.db
+      .query("alertMatches")
+      .withIndex("by_at", (q) => q.lt("at", now - KEEP_MARKS))
+      .take(100))
+      await ctx.db.delete("alertMatches", row._id);
+    return null;
+  },
+});
+
+/**
+ * The alerts due, as messages: per account, the matches of one round and one kind make one
+ * message, and none goes out that went out before.
+ */
+async function compose(
+  ctx: MutationCtx,
+  reader: Reader,
+  dues: Due[],
+  now: number,
+): Promise<Message[]> {
+  const groups = new Map<string, { user: string; kind: Kind; items: Item[]; board: boolean }>();
+  for (const due of dues) {
+    const { doc } = due.row;
+    const event = await reader.tournament(doc.tournamentId);
+    const board = isBoard(due.row, event);
+    const key = `${due.user}\n${due.kind}\n${doc.tournamentId}\n${doc.roundId || doc.stageId}`;
+    const group = groups.get(key) ?? { user: due.user, kind: due.kind, items: [], board };
+    group.items.push({ row: due.row, players: due.players });
+    groups.set(key, group);
+  }
+
+  const messages: Message[] = [];
+  const count = new Map<string, number>();
+  // Boards of followed players first, so that they are the ones named.
+  const ordered = [...groups.values()].sort(
+    (a, b) =>
+      Number(b.items.some((i) => i.players.size)) - Number(a.items.some((i) => i.players.size)),
+  );
+  for (const { user, kind, items, board } of ordered) {
+    const { tournamentId, stageId, roundId } = items[0]!.row.doc;
+    // A round of chess is announced once; any other match, and any result, once each.
+    const round = `${tournamentId}/${roundId || stageId}`;
+    const unitOf = (row: MatchRow) => (board && kind !== "result" ? round : row.key);
+    const fresh: Item[] = [];
+    const checked = new Map<string, boolean>();
+    for (const item of items) {
+      const key = `${unitOf(item.row)}:${kind}`;
+      if (!checked.has(key)) {
+        const sent = await ctx.db
+          .query("alerts")
+          .withIndex("by_user_and_key", (q) => q.eq("user", user).eq("key", key))
+          .first();
+        checked.set(key, !sent);
+        if (!sent) await ctx.db.insert("alerts", { user, key, at: now });
+      }
+      if (checked.get(key)) fresh.push(item);
+    }
+    if (!fresh.length) continue;
+    // Left out past the ceiling: marked as sent all the same, so that it does not come later.
+    const n = (count.get(user) ?? 0) + 1;
+    count.set(user, n);
+    if (n > PER_MINUTE) continue;
+    fresh.sort((a, b) => b.players.size - a.players.size || a.row.at - b.row.at);
+    const lead = fresh[0]!.row;
+    const event = await reader.tournament(tournamentId);
+    const game = event ? ((await reader.disciplines()).get(event.discipline) ?? "") : "";
+    const devices = await reader.devices(user);
+    // One match, or one round, keeps one notification on the phone: "is live" replaces
+    // "starts in 15 min" there. The tag is also the push service's topic, which allows only
+    // letters, digits, - and _.
+    const unit = fresh.length > 1 || board ? unitOf(lead) : lead.key;
+    messages.push({
+      devices: devices.map((d) => ({
+        id: d._id,
+        endpoint: d.endpoint,
+        p256dh: d.p256dh,
+        auth: d.auth,
+      })),
+      title: [game, event?.short].filter(Boolean).join(" · ") || "Kiming",
+      body: await bodyOf(reader, kind, fresh, now),
+      path: `/match/${encodeURIComponent(lead.key)}`,
+      tag: `k${fingerprint(fresh.length > 1 ? round : unit).replace(/\./g, "")}`,
+      ttl: TTL[kind],
+    });
+  }
+  return messages;
+}
+
+/** Devices whose push service no longer knows them: the browser was reset, or the app removed. */
+export const forget = internalMutation({
+  args: { ids: v.array(v.id("devices")) },
+  returns: v.null(),
+  handler: async (ctx, { ids }) => {
+    for (const id of ids) if (await ctx.db.get("devices", id)) await ctx.db.delete("devices", id);
+    return null;
+  },
+});
+
+/**
+ * Encrypts and sends each message to each of its devices. A device that the push service says
+ * is gone (404, 410) is forgotten. Failures are counted, never written with their endpoint,
+ * which is as good as a password to the device.
+ */
+export const deliver = internalAction({
+  args: { messages: v.array(message) },
+  returns: v.object({ sent: v.number(), gone: v.number(), failed: v.number() }),
+  handler: async (ctx, { messages }) => {
+    const keys = vapidKeys();
+    if (!keys) return { sent: 0, gone: 0, failed: 0 };
+    const gone: Message["devices"][number]["id"][] = [];
+    const reasons: string[] = [];
+    let sent = 0;
+    await Promise.all(
+      messages.flatMap(({ devices, title, body, path, tag, ttl }) => {
+        const payload = JSON.stringify({ title, body, path, tag });
+        return devices.map(async (device) => {
+          try {
+            const { url, init } = await pushRequest(device, payload, keys, {
+              ttlSeconds: ttl,
+              topic: tag,
+            });
+            const response = await fetch(url, init);
+            if (response.status === 404 || response.status === 410) gone.push(device.id);
+            else if (response.ok) sent++;
+            else reasons.push(`HTTP ${response.status}`);
+          } catch (error) {
+            reasons.push(error instanceof Error ? error.name : "unknown");
+          }
+        });
+      }),
+    );
+    if (gone.length) await ctx.runMutation(internal.alerts.forget, { ids: gone });
+    if (reasons.length) console.warn(`alerts: ${reasons.length} not sent (${reasons.join(", ")})`);
+    return { sent, gone: gone.length, failed: reasons.length };
+  },
+});

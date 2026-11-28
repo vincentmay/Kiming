@@ -61,6 +61,11 @@
   font-weight: 550;
   color: var(--ink2);
 }
+/* An icon named in the line, such as the Share button that adding to the Home Screen starts from. */
+.bx-set-row > div:first-child > span svg {
+  display: inline;
+  vertical-align: -2px;
+}
 .bx-set .bx-seg {
   margin-top: 0;
 }
@@ -550,6 +555,10 @@
   .bx-set-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+  /* A switch is small enough to stay beside its name. */
+  .bx-set-row:has(> .bx-switch) {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .bx-set .bx-seg {
     width: 100%;

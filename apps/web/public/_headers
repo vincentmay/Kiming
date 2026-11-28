@@ -11,7 +11,8 @@
 # and by the browser, under the name of a script. The same went for the chess pieces and
 # the engine. The code now lives under /static/, the pieces under /chessmen/ and the engine
 # under /stockfish/, so that nothing kept under the old addresses can be used again. Do not
-# put a long-lived rule on any of them.
+# put a long-lived rule on any of them, nor on the alerts' service worker (/sw.js), which a
+# browser must always be able to replace with a newer one.
 
 # The app is not meant to be shown inside another site's page, and asks for nothing of the
 # device it runs on.

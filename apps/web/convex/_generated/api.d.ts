@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as alerts from "../alerts.js";
 import type * as calendars from "../calendars.js";
 import type * as crons from "../crons.js";
 import type * as follows from "../follows.js";
@@ -23,6 +24,7 @@ import type * as repair from "../repair.js";
 import type * as sample from "../sample.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
+import type * as webpush from "../webpush.js";
 import type * as wikipedia from "../wikipedia.js";
 import type * as world from "../world.js";
 
@@ -33,6 +35,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  alerts: typeof alerts;
   calendars: typeof calendars;
   crons: typeof crons;
   follows: typeof follows;
@@ -48,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   sample: typeof sample;
   validators: typeof validators;
   valve: typeof valve;
+  webpush: typeof webpush;
   wikipedia: typeof wikipedia;
   world: typeof world;
 }>;

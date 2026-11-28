@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
+  alertSwitches,
   competitor,
   discipline,
   follow,
@@ -44,9 +45,12 @@ export default defineSchema({
   // events are found for the calendars (`calendars.ts`) without reading the whole table; teams
   // and their players, few and always read, apart from chess players, of whom there are
   // thousands and who are read only through the events they play in.
+  // A team's players, by team, are asked for by the alerts (`alerts.ts`): whoever follows a
+  // player hears when the player's team plays.
   stints: defineTable({ key: v.string(), doc: stint })
     .index("by_key", ["key"])
-    .index("by_doc_playerId", ["doc.playerId"]),
+    .index("by_doc_playerId", ["doc.playerId"])
+    .index("by_doc_teamId", ["doc.teamId"]),
   competitors: defineTable({ key: v.string(), doc: competitor })
     .index("by_key", ["key"])
     .index("by_doc_orgId", ["doc.orgId"])
@@ -132,15 +136,22 @@ export default defineSchema({
       }),
     ),
   }).index("by_key", ["key"]),
-  /** What a signed-in viewer follows. An account holds this and nothing else. */
+  /**
+   * What a signed-in viewer follows. With the account's calendar address and its alerts (the
+   * tables below) this is all an account holds.
+   */
   follows: defineTable({
     /** The identity's token identifier, as issued by the sign-in provider. */
     user: v.string(),
     kind: follow.fields.kind,
     target: v.string(),
+    /** Which alerts this follow sends. Without it, the account's defaults (`alertDefaults`). */
+    alerts: v.optional(alertSwitches),
   })
     .index("by_user", ["user"])
-    .index("by_user_and_kind_and_target", ["user", "kind", "target"]),
+    .index("by_user_and_kind_and_target", ["user", "kind", "target"])
+    // Who follows a team, a player, an event or a game: asked when an alert is due.
+    .index("by_kind_and_target", ["kind", "target"]),
   /**
    * An account's own calendar: the secret part of its address. Whoever has the address can read
    * what the account follows, so it is random, never made from who the account is, and can be
@@ -153,4 +164,54 @@ export default defineSchema({
   })
     .index("by_token", ["token"])
     .index("by_user", ["user"]),
+  /**
+   * The devices an account has switched alerts on for: where the browser's push service takes
+   * a message for it, and the browser's keys to encrypt it with (`webpush.ts`). The endpoint is
+   * a capability, so it is never written to the log.
+   */
+  devices: defineTable({
+    /** The identity's token identifier, as in `follows`. */
+    user: v.string(),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["user"])
+    .index("by_endpoint", ["endpoint"]),
+  /** An account's own defaults for the alerts of what it follows, once it has changed them. */
+  alertDefaults: defineTable({ user: v.string(), ...alertSwitches.fields }).index("by_user", [
+    "user",
+  ]),
+  /**
+   * Every alert sent, kept for a few days so that none is sent twice: to one account, about one
+   * match (or one round of chess, whose boards begin together), of one kind.
+   */
+  alerts: defineTable({
+    user: v.string(),
+    /** The match's id or the round's, and the kind: `cs2-123:live`. */
+    key: v.string(),
+    at: v.number(),
+  })
+    .index("by_user_and_key", ["user", "key"])
+    .index("by_at", ["at"]),
+  /**
+   * How far the alerts of one match have got. The job that sends them looks at the matches
+   * about to begin or just begun every minute; this row tells it what it has already dealt
+   * with, without asking again who follows the match. A match someone waits on to begin or to
+   * end is looked at again from `next` on, by itself.
+   */
+  alertMatches: defineTable({
+    /** The match's id. */
+    key: v.string(),
+    /** When the match is scheduled, as on its row in `matches`. */
+    at: v.number(),
+    soon: v.boolean(),
+    live: v.boolean(),
+    result: v.boolean(),
+    next: v.optional(v.number()),
+  })
+    .index("by_key", ["key"])
+    .index("by_at", ["at"])
+    .index("by_next", ["next"]),
 });
