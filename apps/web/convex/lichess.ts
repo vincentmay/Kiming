@@ -95,7 +95,7 @@ export const begin = internalMutation({
       .query("digests")
       .withIndex("by_key", (q) => q.eq("key", QUIET))
       .first();
-    if (Number(quiet?.hash ?? 0) > now) return false;
+    if (Number((quiet?.hash ?? "0").split(":")[0]) > now) return false;
     const busy = await ctx.db
       .query("digests")
       .withIndex("by_key", (q) => q.eq("key", BUSY))
@@ -112,7 +112,17 @@ export const end = internalMutation({
   returns: v.null(),
   handler: async (ctx, { refused }) => {
     await remember(ctx, { key: BUSY, hash: "0" });
-    if (refused) await remember(ctx, { key: QUIET, hash: String(Date.now() + 70_000) });
+    if (!refused) return null;
+    // Turned away again soon after the last pause: Lichess is still counting, so the pause
+    // doubles, up to a quarter of an hour. Otherwise a little over the minute it asks for.
+    const now = Date.now();
+    const row = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", QUIET))
+      .first();
+    const [until = 0, span = 0] = (row?.hash ?? "0").split(":").map(Number);
+    const next = now - until < 5 * 60_000 && span ? Math.min(span * 2, 15 * 60_000) : 70_000;
+    await remember(ctx, { key: QUIET, hash: `${now + next}:${next}` });
     return null;
   },
 });
@@ -487,6 +497,8 @@ export const backfill = internalAction({
           if (looked >= BACKFILL_EVENTS && tables >= BACKFILL_TABLES) break;
           const due = tabled[`table:${event.tour}`] !== today && tables < BACKFILL_TABLES;
           if (looked >= BACKFILL_EVENTS && !due) continue;
+          // The backfill is never urgent; it leaves Lichess room for the games being played.
+          await pause(1500);
           const detail = await get<{ tour: LichessTour; rounds: LichessRound[] }>(`/${event.tour}`);
           if (!detail) continue;
           const whole = new Set(event.rounds.filter((r) => r.whole).map((r) => r.id));
