@@ -160,7 +160,9 @@ export const backfill = internalAction({
         await pause(SPACING);
         left--;
         const response = await fetch(
-          `${BASE}/${game.slug}/matches/past?sort=-end_at&per_page=${PER_PAGE}&page=${progress.page}`,
+          // Finished only: "past" also lists matches called off, which have no end and would sort
+          // among the newest, so that a page would seem to reach back further than it does.
+          `${BASE}/${game.slug}/matches/past?filter[status]=finished&sort=-end_at&per_page=${PER_PAGE}&page=${progress.page}`,
           { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
         ).catch(() => null);
         // The hour's allowance is used up: stop, and carry on next time.
