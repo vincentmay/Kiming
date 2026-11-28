@@ -70,3 +70,21 @@ export const setEnds = internalMutation({
     return rows.length;
   },
 });
+
+/**
+ * Editions the history import read before line-ups were kept (2026-11-28) are read again, so
+ * that they get theirs: their notes of having been read are taken away. Run once:
+ * `npx convex run repair:forgetHistory`.
+ */
+export const forgetHistory = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "history:0").lt("key", "history::"))
+      .take(1000);
+    for (const row of rows) await ctx.db.delete("digests", row._id);
+    return rows.length;
+  },
+});
