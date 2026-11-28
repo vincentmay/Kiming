@@ -10,6 +10,7 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { unread, withPicture } from "./ingest";
 
 /**
  * Pictures of players that no other source has, from Wikidata and Wikimedia Commons: chess
@@ -119,17 +120,21 @@ export const setPictures = internalMutation({
       if (!row) await ctx.db.insert("digests", { key: note, hash });
       else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
     }
+    const fresh: string[] = [];
     for (const { key, image, credit } of found) {
       const row = await ctx.db
         .query("competitors")
         .withIndex("by_key", (q) => q.eq("key", key))
         .first();
       // A picture another source found is kept: Lichess's, PandaScore's.
-      if (row?.doc.kind === "player" && !row.doc.image)
-        await ctx.db.patch("competitors", row._id, {
-          doc: { ...row.doc, image, imageCredit: credit },
-        });
+      if (row?.doc.kind !== "player" || row.doc.image) continue;
+      const doc = withPicture(row.doc, image, credit);
+      await ctx.db.patch("competitors", row._id, { doc });
+      if (unread(doc)) fresh.push(key);
     }
+    // The new pictures have their colour read straight away.
+    if (fresh.length)
+      await ctx.scheduler.runAfter(0, internal.photoColoursRead.read, { keys: fresh });
     return null;
   },
 });

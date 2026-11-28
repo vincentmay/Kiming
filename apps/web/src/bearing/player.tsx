@@ -1,5 +1,13 @@
 import "./pages-people.css";
-import { type Match, type Player, countryName, playerTotals } from "@bearing/domain";
+import {
+  type Match,
+  type Player,
+  countryName,
+  crestImage,
+  inkFor,
+  playerTotals,
+  signatureOf,
+} from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -10,9 +18,10 @@ import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
 import { Back, Go, useVisit } from "./links";
-import { type SideView, plainName, sideOf, standIn } from "./model";
+import { type SideView, memberOf, plainName, sideOf, standIn } from "./model";
 import { LaterFor } from "./later";
 import { MatchRow } from "./rows";
+import { ClubChip } from "./season";
 import { CardSky, light } from "./sky";
 import { Figures, FollowButton, NowStrip, PersonRow, Year, points, rankOf, yearOf } from "./team";
 import { Champ, Disc, Flag, Later, Ping, Problem, positionOf, TopCard, Waiting } from "./ui";
@@ -196,9 +205,16 @@ function Pool({
 }
 
 /** The player's picture, large, lighting the card's sky in their colour. */
-function Face({ side }: { side: SideView }) {
+/**
+ * The face on a player's top card. It lights the sky in its colour, and a second light a little
+ * beyond it, in `second`, blends the card from one tone into the other.
+ */
+function Face({ side, second }: { side: SideView; second?: string }) {
   return (
     <span className="bx-pp-mark" {...light(side.color, 620, 1)}>
+      {second && second !== side.color ? (
+        <span className="bx-pp-glow" {...light(second, 460, 0.8)} />
+      ) : null}
       <Disc side={side} size={84} />
     </span>
   );
@@ -228,6 +244,8 @@ function Listed({ id }: { id: string }) {
     player.title,
     player.born ? `born ${player.born}` : undefined,
   ].filter(Boolean);
+  // The same id, and so the same colour, as once they play at an event Kiming follows.
+  const pair = signatureOf({ id, country: player.country });
   return (
     <>
       <Back />
@@ -236,12 +254,19 @@ function Listed({ id }: { id: string }) {
         <div className="bx-ent-in">
           <div className="bx-eh">
             <Face
-              side={standIn({
-                name: player.name,
-                short: player.family.slice(0, 2).toUpperCase(),
-                image: player.imageLarge ?? player.image,
-                person: true,
-              })}
+              side={{
+                ...standIn({
+                  name: player.name,
+                  short: player.family.slice(0, 2).toUpperCase(),
+                  image: player.imageLarge ?? player.image,
+                  person: true,
+                }),
+                color: pair.primary,
+                ink: inkFor(pair.primary),
+                own: pair.primary,
+                crest: crestImage(id, pair),
+              }}
+              second={pair.secondary}
             />
             <div>
               <h1>{player.family}</h1>
@@ -308,15 +333,16 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   }
   const stint = atlas.world.stints.find((s) => s.playerId === player.id && !s.to);
   const team = stint ? atlas.team(stint.teamId) : undefined;
-  // A player in a team wears the team's colour; someone who plays alone has none and takes ink.
+  // A player in a team, or signed to an organisation, wears its colour with their own beside
+  // it; someone who plays for nobody wears their own pair.
   const side: SideView = {
-    ...sideOf(atlas, team?.id ?? player.id),
+    ...memberOf(atlas, player.id, team?.id),
     name: player.handle,
     short: player.handle.slice(0, 2).toUpperCase(),
-    // The colour is the team's; the picture is the player's own.
-    image: player.image,
-    person: true,
   };
+  // The second light of the top card: the player's own colour beside their house's, or the
+  // second of their own pair.
+  const second = side.own !== side.color ? side.own : atlas.signature(player).secondary;
   const teamSide = team ? sideOf(atlas, team.id) : undefined;
   const discipline = atlas.discipline(player.discipline);
   const own = atlas.matchesFor(player.id);
@@ -429,13 +455,14 @@ export function PlayerPage({ playerId }: { playerId: string }) {
         <CardSky />
         <div className="bx-ent-in">
           <div className="bx-eh">
-            <Face side={side} />
+            <Face side={side} second={second} />
             <div>
               <h1>{player.handle}</h1>
               <p>
                 <Flag country={player.country} />
                 {facts.join(" · ")}
               </p>
+              {player.discipline === "chess" ? <ClubChip player={player} atlas={atlas} /> : null}
               {team && teamSide ? (
                 <Go to={{ kind: "team", id: team.id }} className="bx-pp-team">
                   <Disc side={teamSide} size={24} />

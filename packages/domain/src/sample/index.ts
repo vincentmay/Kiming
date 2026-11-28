@@ -8,6 +8,7 @@ import { playHistory } from "./history.ts";
 import { sampleImage } from "./images.ts";
 import { buildLol, lolPlayers, lolStints, lolTeams } from "./lol.ts";
 import { buildRocketLeague, buildRocketLeagueOpen, rlTeams } from "./rocket-league.ts";
+import { buildSeason, lckTeams } from "./seasons.ts";
 import { cs2Rosters, lolRosters, rlRosters } from "./rosters.ts";
 import { decorateCs2, decorateLol, rosterIndex } from "./stats.ts";
 import { buildTrackmania, tmPlayers } from "./trackmania.ts";
@@ -17,6 +18,7 @@ export { SAMPLE_FOLLOWS } from "./follows.ts";
 import { SAMPLE_FOLLOWS } from "./follows.ts";
 export { advance } from "./play.ts";
 export { sampleRatings } from "./ratings.ts";
+export { SAMPLE_SEASONS } from "./seasons.ts";
 
 const BLURBS: Record<string, string> = {
   "cs2-copenhagen-masters-2026":
@@ -46,11 +48,13 @@ export function buildSampleWorld(): World {
   const tm = buildTrackmania();
   const rl = buildRocketLeague();
   const rlOpen = buildRocketLeagueOpen();
+  const season = buildSeason(Date.parse(SAMPLE_NOW));
   const competitors: Competitor[] = unique<Competitor>([
     ...cs2Teams,
     ...cs2Players,
     ...cs2Rosters.players,
     ...lolTeams,
+    ...lckTeams,
     ...lolPlayers,
     ...lolRosters.players,
     ...chessPlayers,
@@ -74,7 +78,7 @@ export function buildSampleWorld(): World {
   const history = playHistory(past);
   const of = (prefix: string) => history.filter((m) => m.tournamentId.startsWith(prefix));
   decorateCs2([...cs2.matches, ...of("cs2-")], rosters);
-  decorateLol([...lol.matches, ...of("lol-")], rosters);
+  decorateLol([...lol.matches, ...season.matches, ...of("lol-")], rosters);
 
   const tournaments = [
     cs2.tournament,
@@ -83,6 +87,7 @@ export function buildSampleWorld(): World {
     lol.tournament,
     rl.tournament,
     rlOpen.tournament,
+    ...season.tournaments,
     ...past,
   ];
   for (const t of tournaments) t.blurb ??= BLURBS[t.id];
@@ -101,6 +106,7 @@ export function buildSampleWorld(): World {
       ...tm.matches,
       ...rl.matches,
       ...rlOpen.matches,
+      ...season.matches,
       ...history,
     ],
     follows: SAMPLE_FOLLOWS,

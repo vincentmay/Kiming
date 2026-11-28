@@ -57,6 +57,7 @@ export default defineSchema({
     .index("by_key", ["key"])
     .index("by_doc_orgId", ["doc.orgId"])
     .index("by_doc_discipline", ["doc.discipline"])
+    .index("by_photo", ["doc.kind", "doc.photoColour.from", "doc.image"])
     // Teams and players no screen has at hand are found by name (`world.search`).
     .searchIndex("search_doc_name", { searchField: "doc.name" })
     .searchIndex("search_doc_handle", { searchField: "doc.handle" }),
@@ -180,6 +181,26 @@ export default defineSchema({
   })
     .index("by_key", ["key"])
     .index("by_game_and_at", ["game", "at"]),
+  /**
+   * One row per season Kiming describes (`seasons.ts`): its events by step, so that a season's
+   * page can ask for steps older than the weeks the screens read at once, and what sources
+   * outside the events say of it: who is listed at an international event, and the standings
+   * a Major invited its teams from. Written once a day; read a row at a time by a season's page.
+   */
+  seasons: defineTable({
+    key: v.string(),
+    checkedAt: v.number(),
+    events: v.array(v.object({ step: v.string(), tournament: v.string() })),
+    listed: v.array(
+      v.object({
+        step: v.string(),
+        name: v.string(),
+        region: v.string(),
+        team: v.optional(v.string()),
+      }),
+    ),
+    places: v.array(v.object({ step: v.string(), place: v.number(), team: v.string() })),
+  }).index("by_key", ["key"]),
   /**
    * Kiming's rating of every team in `results`, worked out afresh once a day. A team's place in
    * its game is there only where the rating is sure enough to rank.

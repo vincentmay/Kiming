@@ -4,6 +4,7 @@ import { cs2Teams } from "./cs2.ts";
 import { SAMPLE_NOW, rng, winChance } from "./kit.ts";
 import { lolTeams } from "./lol.ts";
 import { rlTeams } from "./rocket-league.ts";
+import { lckTeams } from "./seasons.ts";
 
 /**
  * Kiming's ratings for the sample's teams, so that the screens that show them have something to
@@ -38,8 +39,24 @@ const FIELDS: { game: DisciplineId; teams: Team[]; order: string[] }[] = [
   },
   {
     game: "lol",
-    teams: lolTeams,
-    order: ["geng", "blg", "hle", "t1", "al", "tes", "g2", "flyquest"],
+    teams: [...lolTeams, ...lckTeams],
+    order: [
+      "geng",
+      "blg",
+      "hle",
+      "t1",
+      "al",
+      "tes",
+      "dk",
+      "g2",
+      "kt",
+      "bfx",
+      "flyquest",
+      "bro",
+      "ns",
+      "drx",
+      "dns",
+    ],
   },
   {
     game: "rocket-league",

@@ -441,3 +441,29 @@ export function joinedOf(
   );
   return row && /^\d{4}-\d{2}-\d{2}$/.test(row.joined) ? row.joined : undefined;
 }
+
+/** One row of the table of who played at an event, with the names asked for in `rostersUrl`. */
+export interface LpRoster {
+  team: string;
+  /** The team's region as the wiki writes it: "KR", "EMEA", "na", "Brazil". */
+  region: string;
+  page: string;
+}
+
+/**
+ * The teams of these events, by the wiki's pages for them: who is at an international event
+ * once it is drawn up, which confirms the slot each holds. One request holds every page.
+ */
+export function rostersUrl(pages: string[]): string {
+  return url(
+    "TournamentRosters",
+    { team: "Team", region: "Region", page: "OverviewPage" },
+    `OverviewPage IN (${pages.map(quoted).join(",")})`,
+    "OverviewPage",
+  );
+}
+
+/** A team's name without the wiki's note on which team of that name it is: "LYON (2024 American Team)". */
+export function plainTeam(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+}

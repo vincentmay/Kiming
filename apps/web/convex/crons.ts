@@ -57,10 +57,17 @@ crons.interval("results", { hours: 1 }, internal.ratings.backfill, {});
 // Kiming's ratings, worked out afresh from those results.
 crons.interval("ratings", { hours: 24 }, internal.ratings.recompute, {});
 
+// Which step of which season each event is, and who is listed at the international events
+// and invited to a Major (`seasons.ts`): one Leaguepedia request, and three files once per Major.
+crons.interval("seasons", { hours: 24 }, internal.seasons.sync, {});
+
 // What the store says that cannot be right, written to the log once a day (`health.ts`).
 crons.interval("health", { hours: 24 }, internal.health.log, {});
 
 // Pictures of players no other source has, from Wikidata and Wikimedia Commons (`wikidata.ts`).
 crons.interval("player pictures", { hours: 24 }, internal.wikidata.pictures, {});
+
+// The colour of each new picture of a player, for their signature (`photoColours.ts`).
+crons.interval("picture colours", { hours: 24 }, internal.photoColoursRead.read, {});
 
 export default crons;

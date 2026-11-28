@@ -72,6 +72,20 @@ export interface Player {
   image?: string;
   /** Who took the picture and under which licence, where it has to be said. */
   imageCredit?: string;
+  /**
+   * The esports organisation the player plays for now, where one has signed them: chess
+   * players at the Esports World Cup. Its colours are the organisation's.
+   */
+  orgId?: string;
+  /** Every organisation the player has played for, with the days where they are known. */
+  orgs?: { orgId: string; from?: string; to?: string }[];
+  /**
+   * The most vivid colour in the picture, read once by the backend. `from` is the key of the
+   * picture it was read from (`pictureKey`); where it is not the picture's now, the colour
+   * counts for nothing. `colour` is absent where the picture has no colour to speak of (a grey
+   * ground, a black suit) or could not be read.
+   */
+  photoColour?: { from: string; colour?: string };
 }
 
 export type Competitor = Team | Player;
@@ -169,6 +183,13 @@ export interface Tournament {
   teams?: TeamStanding[];
   /** Where the organiser publishes the event: its site, its own standings, its rules. */
   links?: { website?: string; standings?: string; regulations?: string };
+  /**
+   * The season the event is a step of, where it is one: `lol-lck-2026` and its step `rounds-1-2`.
+   * Worked out from Kiming's own rules (`seasons/`) by a daily job and kept across the source's
+   * rewrites of the event. A source that keeps two steps as one event (a split and its playoffs)
+   * has its stages marked one by one in `stages`; `step` is then the first of them.
+   */
+  season?: { id: string; step: string; stages?: { stage: string; step: string }[] };
 }
 
 /** One line of an organiser's table. */

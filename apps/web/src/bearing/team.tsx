@@ -21,8 +21,9 @@ import { type Board, useBoard } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
-import { type Dot, type SideView, bestOf, sideOf, standIn } from "./model";
+import { type Dot, type SideView, bestOf, memberOf, sideOf, standIn } from "./model";
 import { MatchRow } from "./rows";
+import { SeasonStrip } from "./season";
 import { CardSky, light } from "./sky";
 import { LaterFor } from "./later";
 import {
@@ -341,7 +342,7 @@ export function PersonRow({
 }) {
   return (
     <Go to={{ kind: "player", id: player.id }} className="bx-pp-li">
-      <Disc side={sideOf(atlas, player.id)} size={34} />
+      <Disc side={memberOf(atlas, player.id, stint.teamId)} size={34} />
       <span>
         <b>{player.handle}</b>
         <span>{player.name || countryName(player.country)}</span>
@@ -695,6 +696,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
       </TopCard>
 
       <Year cards={year} side={side} now={now} />
+      <SeasonStrip teamId={team.id} board={board} />
 
       <div className="bx-cols2">
         <div>

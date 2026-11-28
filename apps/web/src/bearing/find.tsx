@@ -14,8 +14,7 @@ import { useFideSearch } from "../lib/fide";
 import { useRecents } from "../lib/recents";
 import { useFollow, useFound } from "../lib/world";
 import { type Board, useBoard } from "./board";
-import { GROUPS, type Target, defined, everything, standing, target } from "./lists";
-import { standIn } from "./model";
+import { GROUPS, type Target, defined, everything, fideSide, standing, target } from "./lists";
 import { isRated } from "../lib/ratings";
 import { KIMING_RATING, rankingTitle } from "./ranking";
 import { Disc } from "./ui";
@@ -133,12 +132,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
           disc: (
             <Disc
               size={32}
-              side={standIn({
-                name: p.name,
-                short: p.family.slice(0, 2).toUpperCase(),
-                image: p.image,
-                person: true,
-              })}
+              side={{ ...fideSide(p.id, p.name, p), short: p.family.slice(0, 2).toUpperCase() }}
             />
           ),
           name: p.name,
