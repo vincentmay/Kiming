@@ -92,16 +92,18 @@ export function progressOf(hash: string | undefined, now: number): Progress {
 /**
  * Where a game's reading stands after one more page: the next page of the same pass, or, when
  * the page was the last there is or reached back past the mark, the first page of a new pass
- * that stops where this one began. `ends` are the ends of the page's matches, newest first;
+ * that stops where this one began. `ends` are when the page's matches began, newest first;
  * null for a page that PandaScore would not give, which ends the pass too.
  */
 export function nextProgress(
   progress: Progress,
   ends: number[] | null,
+  /** How many matches the page had, dated or not; a short page is the last. */
+  count = ends?.length ?? 0,
 ): { progress: Progress; over: boolean } {
   const top = Math.max(progress.top, ...(ends ?? []));
   const oldest = ends?.length ? Math.min(...ends) : undefined;
-  const over = !ends || ends.length < PER_PAGE || (oldest !== undefined && oldest < progress.mark);
+  const over = !ends || count < PER_PAGE || (oldest !== undefined && oldest < progress.mark);
   if (!over) return { progress: { ...progress, page: progress.page + 1, top }, over };
   return {
     progress: { page: 1, mark: top ? top - OVERLAP : progress.mark, top: 0 },
@@ -160,9 +162,10 @@ export const backfill = internalAction({
         await pause(SPACING);
         left--;
         const response = await fetch(
-          // Finished only: "past" also lists matches called off, which have no end and would sort
-          // among the newest, so that a page would seem to reach back further than it does.
-          `${BASE}/${game.slug}/matches/past?filter[status]=finished&sort=-end_at&per_page=${PER_PAGE}&page=${progress.page}`,
+          // Finished only: "past" also lists matches called off. In order of when they began, the
+          // one time nearly every finished match has; the few without come first, and are not
+          // taken for how far back a page reaches.
+          `${BASE}/${game.slug}/matches/past?filter[status]=finished&sort=-begin_at&per_page=${PER_PAGE}&page=${progress.page}`,
           { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
         ).catch(() => null);
         // The hour's allowance is used up: stop, and carry on next time.
@@ -177,11 +180,11 @@ export const backfill = internalAction({
         const results = (list ?? []).flatMap((m) => mapResult(m, game.discipline) ?? []);
         const ends = list
           ? list.flatMap((m) => {
-              const at = Date.parse(m.end_at ?? m.begin_at ?? m.scheduled_at ?? "");
+              const at = Date.parse(m.begin_at ?? "");
               return Number.isFinite(at) ? [at] : [];
             })
           : null;
-        const next = nextProgress(progress, ends);
+        const next = nextProgress(progress, ends, list?.length);
         // Only what is within reach is kept: the page that crosses the mark has some older, which
         // a first pass does not want and a later one has already.
         const wanted = results.filter((r) => r.at >= progress.mark);

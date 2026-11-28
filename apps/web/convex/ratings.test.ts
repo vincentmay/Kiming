@@ -124,7 +124,7 @@ describe("the backfill", () => {
     // One short page per game ends its first pass; the next pass begins where it did.
     expect(asked).toHaveLength(3);
     expect(asked[0]).toContain(
-      "/csgo/matches/past?filter[status]=finished&sort=-end_at&per_page=100&page=1",
+      "/csgo/matches/past?filter[status]=finished&sort=-begin_at&per_page=100&page=1",
     );
     const digests = await t.query(internal.ingest.digests, { scope: "results" });
     expect(JSON.parse(digests["results:csgo"]!)).toEqual({ page: 1, mark: NOW - 2 * DAY, top: 0 });
