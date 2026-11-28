@@ -1,0 +1,109 @@
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import { internalAction, internalQuery } from "./_generated/server";
+
+/**
+ * What the store says that cannot be right, found by rules that hold for every game: a match
+ * still waiting long after its time, one "being played" for longer than any match lasts, an
+ * event under way that no source has looked at for hours, a round that lists a match the store
+ * does not have. Each finding names the thing, so it can be looked at.
+ *
+ *     npx convex run health:report
+ *
+ * Once a day it is also written to the deployment's log, where a finding stands out as a
+ * warning. Some findings mend themselves: the chess backfill reads again what a round lacks.
+ */
+
+const HOUR = 60 * 60_000;
+
+const finding = v.object({ rule: v.string(), what: v.string(), id: v.string() });
+
+export const report = internalQuery({
+  args: {},
+  returns: v.object({ checkedAt: v.string(), findings: v.array(finding) }),
+  handler: async (ctx) => {
+    const now = Date.now();
+    const findings: { rule: string; what: string; id: string }[] = [];
+    const source = await ctx.db.query("source").first();
+    if (source?.kind !== "live") return { checkedAt: new Date(now).toISOString(), findings };
+
+    // Being played for longer than any match lasts: the source has moved on without us.
+    const live = await ctx.db
+      .query("matches")
+      .withIndex("by_live_and_at", (q) => q.eq("live", true).lt("at", now - 12 * HOUR))
+      .take(200);
+    for (const { key, doc } of live) {
+      // A chess match of several games is played over days, and stands "under way" between
+      // them; what counts there is that its latest game began within the last two days.
+      const began = Math.max(
+        Date.parse(doc.scheduledAt),
+        ...doc.games.map((g) => (g.startedAt ? Date.parse(g.startedAt) : 0)),
+      );
+      const days = doc.bestOf > 1 && key.startsWith("lichess-");
+      if (now - began > (days ? 48 : 12) * HOUR)
+        findings.push({ rule: "live for too long", what: doc.scheduledAt, id: key });
+    }
+
+    // Still waiting six hours after its time, in the last three days.
+    const late = await ctx.db
+      .query("matches")
+      .withIndex("by_live_and_at", (q) =>
+        q
+          .eq("live", false)
+          .gte("at", now - 72 * HOUR)
+          .lt("at", now - 6 * HOUR),
+      )
+      .take(3000);
+    for (const { key, doc } of late)
+      if (doc.status === "scheduled")
+        findings.push({
+          rule: "still scheduled 6 hours after its time",
+          what: doc.scheduledAt,
+          id: key,
+        });
+
+    // Events under way: looked at lately, and every match they list is in the store.
+    const today = new Date(now).toISOString().slice(0, 10);
+    const events = await ctx.db
+      .query("tournaments")
+      .withIndex("by_end", (q) => q.gte("end", today))
+      .take(500);
+    for (const { key, doc } of events) {
+      if (doc.start > today) continue;
+      const age = (now - Date.parse(doc.provenance.checkedAt)) / HOUR;
+      if (age > 3)
+        findings.push({ rule: "under way, not checked for 3 hours", what: doc.name, id: key });
+      let lost = 0;
+      for (const id of doc.stages
+        .flatMap((s) => s.rounds.flatMap((r) => r.matchIds))
+        .slice(0, 600)) {
+        const row = await ctx.db
+          .query("matches")
+          .withIndex("by_key", (q) => q.eq("key", id))
+          .first();
+        if (!row) lost++;
+      }
+      if (lost)
+        findings.push({
+          rule: "lists matches the store lacks",
+          what: `${doc.name}: ${lost}`,
+          id: key,
+        });
+    }
+    return { checkedAt: new Date(now).toISOString(), findings };
+  },
+});
+
+/** Once a day, into the log: a summary, and each finding as a warning. */
+export const log = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const { findings } = await ctx.runQuery(internal.health.report, {});
+    const count: Record<string, number> = {};
+    for (const f of findings) count[f.rule] = (count[f.rule] ?? 0) + 1;
+    console.log(`health: ${findings.length} findings ${JSON.stringify(count)}`);
+    for (const f of findings.slice(0, 50)) console.warn(`health: ${f.rule}: ${f.what} (${f.id})`);
+    return null;
+  },
+});

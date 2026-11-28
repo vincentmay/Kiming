@@ -37,4 +37,7 @@ crons.interval("chess faces", { hours: 24 }, internal.lichess.faces, {});
 // Rounds of chess events that the hourly look missed, or that the store has lost, are read again.
 crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
 
+// What the store says that cannot be right, written to the log once a day (`health.ts`).
+crons.interval("health", { hours: 24 }, internal.health.log, {});
+
 export default crons;
