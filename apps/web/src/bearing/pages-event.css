@@ -543,6 +543,8 @@
   min-width: 0;
 }
 .bx-rg-bh b {
+  flex: none;
+  white-space: nowrap;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.02em;
