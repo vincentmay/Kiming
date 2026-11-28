@@ -27,13 +27,20 @@ The line of steps is drawn in the event's top card (`path.tsx`) with the number 
 between two steps; the fates mark every drawing the same way (indigo for through, stepped back
 for out).
 
+Through and out are said with a colour and a mark, not a sentence: green with a tick or an
+arrow up, red with a cross (`--go`, `--stop`; nothing else on a page is green or red). A
+competitor can be picked in any drawing and is then followed through the whole event
+(`way.tsx`): its stages in a line with how it did in each, and its results in the stage being
+looked at; every drawing marks it while it is picked. An event's own colour, taken from its mark
+(`tint.ts`), lights the sky of its top card.
+
 ## What is read, and from what
 
 - **Swiss by record.** The matches are walked in the order they were played. Where both sides
   of nearly every match have the same record, later matches wait to be drawn and teams stop at
   a number of wins or losses, it is a Swiss. The rules (three wins, three losses) are found
   from the field and the number of matches listed. Matches not yet drawn fill the rounds in
-  the order they are due, so the grid shows the places still open.
+  the order they are due, so the grid shows the places still open. Whoever has already got to a record stands there before the round is drawn: a team that has just gone 1–1 is shown at 1–1 while its opponent is not known yet.
 - **A stage with nothing drawn** that lists as many matches as the Swiss before it is played
   the same way.
 - **Groups.** A stage in which the competitors fall into sets that each play everyone is that

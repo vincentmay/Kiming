@@ -25,7 +25,7 @@ import {
   Tv,
   Users,
 } from "lucide-react";
-import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, Fragment, type ReactNode, useMemo, useState } from "react";
 import { scoreLine } from "../lib/view";
 import { useFollow } from "../lib/world";
 import { type Board, useBoard, useWide } from "./board";
@@ -38,7 +38,9 @@ import { PoolDrawing } from "./pool";
 import { MatchRow, RoundLine } from "./rows";
 import { CardSky, light } from "./sky";
 import { until } from "./time";
+import { useEventColour } from "./tint";
 import { Disc, EventMark, Flag, Ping, Problem, TopCard } from "./ui";
+import { Way } from "./way";
 
 const DAY = 86_400_000;
 
@@ -343,6 +345,9 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const { atlas, now, times } = board;
   const t = atlas.tournament(tournamentId);
   const [chosen, setChosen] = useState<string>();
+  // The competitor being followed through the event's stages, if one was picked.
+  const [followed, setFocus] = useState<string>();
+  const colour = useEventColour(t);
   // The event read whole: its stages in order, each in the shape it is played in.
   const event = useMemo(() => (t ? readEvent(atlas, t.id, now) : undefined), [atlas, t, now]);
   useVisit("tournament", tournamentId, !!t);
@@ -508,8 +513,11 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const broad =
     !!step &&
     (step.pools.length > 1 || ["records", "tree", "heats"].includes(step.pools[0]?.shape ?? ""));
+  // Someone picked on another event is not followed here.
+  const focus = followed && pools.some((p) => p.field.includes(followed)) ? followed : undefined;
+  const tint = colour ? ({ "--event": colour } as CSSProperties) : undefined;
   const stage = step ? (
-    <div key={step.key} className="bx-view bx-e-stagearea">
+    <div key={step.key} className="bx-view bx-e-stagearea" style={tint}>
       <h2 className="bx-h2">
         {/* A stage its source calls "Rounds" or "Matches" is named for the way it is played. */}
         {/^(rounds|matches)$/i.test(step.name) ? (step.pools[0]?.kind ?? step.name) : step.name}
@@ -520,7 +528,14 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
           {step.pools.map((pool) => (
             <section key={pool.key}>
               {pool.name ? <h3 className="bx-pool-h">{groupName(pool.name, step.name)}</h3> : null}
-              <PoolDrawing pool={pool} last={at === steps.length - 1} board={board} wide={false} />
+              <PoolDrawing
+                pool={pool}
+                last={at === steps.length - 1}
+                board={board}
+                wide={false}
+                focus={focus}
+                onFocus={setFocus}
+              />
             </section>
           ))}
         </div>
@@ -530,6 +545,8 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
           last={at === steps.length - 1}
           board={board}
           wide={wide}
+          focus={focus}
+          onFocus={setFocus}
         />
       ) : null}
       {note ? <p className="bx-e-note">{note}</p> : null}
@@ -539,7 +556,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   return (
     <>
       <Back />
-      <TopCard className="bx-stage bx-e-card" data-live={lead ? "" : undefined}>
+      <TopCard className="bx-stage bx-e-card" data-live={lead ? "" : undefined} style={tint}>
         <CardSky />
         <div className="bx-ent-in">
           <div className="bx-eh">
@@ -548,7 +565,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                 {tag}
                 <span>{said}</span>
               </div>
-              <h1 className="bx-e-name">
+              <h1 className="bx-e-name" {...light(colour, 560, 0.9)}>
                 {t.image ? (
                   <span className="bx-e-mark">
                     <EventMark image={t.image} size={52} />
@@ -565,7 +582,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                 ))}
               </p>
             </div>
-            <div className="bx-eh-acts">
+            <div className="bx-eh-acts" {...light(colour, 420, 0.6)}>
               <FollowEvent id={t.id} name={name} />
             </div>
           </div>
@@ -583,6 +600,16 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
         </div>
       </TopCard>
 
+      {event && focus ? (
+        <Way
+          event={event}
+          id={focus}
+          at={at}
+          onStep={(i) => setChosen(steps[i]?.key)}
+          onClose={() => setFocus(undefined)}
+          board={board}
+        />
+      ) : null}
       {broad ? stage : null}
 
       <div key={t.id} className="bx-view bx-e-cols">

@@ -214,6 +214,14 @@ describe("a Swiss by record, read from a flat list of matches", () => {
     expect(read.steps[1]!.through).toBe(8);
   });
 
+  test("whoever has a record already waits there before the next round is drawn", () => {
+    const [top, middle, bottom] = read.steps[1]!.pools[0]!.records!.columns[2]!.buckets;
+    expect(top!.waiting).toHaveLength(4);
+    expect(middle!.waiting).toHaveLength(8);
+    expect(bottom!.waiting).toHaveLength(4);
+    expect(top!.waiting).toContain("T1");
+  });
+
   test("a stage with nothing drawn is played like the one before it", () => {
     const pool = read.steps[2]!.pools[0]!;
     expect(pool.size).toBe(16);
@@ -432,7 +440,7 @@ describe("a chess event its source keeps in several broadcasts", () => {
 
   test("semifinals and finals are brackets that play for places", () => {
     const pool = read.steps[1]!.pools[0]!;
-    expect(pool.trees.map((t) => t.title)).toEqual(["1st to 4th place", "5th to 8th place"]);
+    expect(pool.trees.map((t) => t.title)).toEqual(["Places 1 to 4", "Places 5 to 8"]);
     const top = pool.trees[0]!;
     expect(top.upper.map((r) => r.name)).toEqual(["Semifinals", "Final"]);
     expect(top.third).toBe(finals[1]!.id);
@@ -452,7 +460,7 @@ describe("a chess event its source keeps in several broadcasts", () => {
       "7th",
       "8th",
     ]);
-    expect(read.steps[0]!.pools[0]!.fates.P1).toEqual({ state: "through", to: "1st to 4th place" });
+    expect(read.steps[0]!.pools[0]!.fates.P1).toEqual({ state: "through", to: "Places 1 to 4" });
   });
 });
 

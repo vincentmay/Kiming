@@ -1,10 +1,9 @@
-import { type Bucket, type Match, type Pool, type RecordLine, winnerOf } from "@bearing/domain";
+import { type Bucket, type Match, type Pool, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ArrowUp, Check, X } from "lucide-react";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "./board";
-import { Go } from "./links";
-import { plainName, sideOf } from "./model";
+import { sideOf } from "./model";
 import { Disc, Ping, Tick } from "./ui";
 
 /** The width an element has been given, kept up to date. Zero until it has been measured. */
@@ -25,12 +24,31 @@ export function useWidth(ref: RefObject<HTMLElement | null>): number {
 const COLUMN = 150;
 const GAP = 10;
 
-const SAYS: Record<Bucket["says"], string> = {
-  "": "",
-  through: "Winner goes through",
-  out: "Loser goes out",
-  both: "Winner through, loser out",
-};
+/**
+ * What a match at a record decides, as marks and not as a sentence: an arrow up where its
+ * winner goes through, a cross where its loser goes out.
+ */
+function Says({ says }: { says: Bucket["says"] }) {
+  if (!says) return null;
+  const up = says === "through" || says === "both";
+  const down = says === "out" || says === "both";
+  return (
+    <span className="bx-rg-says">
+      {up ? (
+        <i data-k="go" title="The winner goes through" aria-label="The winner goes through">
+          <ArrowUp size={12} strokeWidth={3} aria-hidden />
+          Through
+        </i>
+      ) : null}
+      {down ? (
+        <i data-k="out" title="The loser goes out" aria-label="The loser goes out">
+          <X size={12} strokeWidth={3} aria-hidden />
+          Out
+        </i>
+      ) : null}
+    </span>
+  );
+}
 
 /** One match of a round: both teams, and the score or the time. */
 function Tie({
@@ -38,12 +56,15 @@ function Tie({
   board,
   roomy,
   pointed,
+  dimmed,
   onPoint,
 }: {
   match: Match;
   board: Board;
   roomy: boolean;
   pointed?: string;
+  /** Someone is being pointed at, and it is neither of these two. */
+  dimmed: boolean;
   onPoint: (id: string | undefined) => void;
 }) {
   const view = board.view(match);
@@ -56,6 +77,7 @@ function Tie({
       params={{ matchId: match.id }}
       className="bx-rg-tie"
       data-on={on ? "" : undefined}
+      data-dim={dimmed ? "" : undefined}
       data-live={view.live ? "" : undefined}
     >
       {view.sides.map((side, i) => (
@@ -89,43 +111,6 @@ function Tie({
   );
 }
 
-/** A team that has finished the stage, in the box of those through or of those out. */
-function Chip({
-  line,
-  board,
-  roomy,
-  on,
-  pinned,
-  onPoint,
-  onPin,
-}: {
-  line: RecordLine;
-  board: Board;
-  roomy: boolean;
-  on: boolean;
-  pinned: boolean;
-  onPoint: (id: string | undefined) => void;
-  onPin: (id: string) => void;
-}) {
-  const side = sideOf(board.atlas, line.competitorId);
-  return (
-    <button
-      type="button"
-      className="bx-rg-chip"
-      data-on={on ? "" : undefined}
-      aria-pressed={pinned}
-      aria-label={`${side.name}, ${line.wins} won, ${line.losses} lost`}
-      onPointerEnter={(e) => {
-        if (e.pointerType === "mouse") onPoint(line.competitorId);
-      }}
-      onClick={() => onPin(line.competitorId)}
-    >
-      <Disc side={side} size={18} />
-      <b>{roomy ? side.name : side.short || side.label}</b>
-    </button>
-  );
-}
-
 /**
  * A Swiss stage by record: a column for every round, and in it the matches of each record, the
  * best record on top. Whoever has the wins to go through leaves the grid upwards into the box
@@ -133,21 +118,33 @@ function Chip({
  * leaves it downwards. So the stage reads from left to right as it was played, and where
  * everyone ended is where they stand.
  *
- * Point at a team and its way through the rounds is drawn out; press it and the way is told.
+ * A round that has not been drawn yet already holds whoever has got to each record: a team
+ * that has just won its second match stands at 2–0 before anyone knows whom it plays there.
+ *
+ * Point at a team and its way through the rounds is drawn out; press it to keep it picked.
  */
-export function RecordsGrid({ pool, board }: { pool: Pool; board: Board }) {
+export function RecordsGrid({
+  pool,
+  board,
+  focus,
+  onFocus,
+}: {
+  pool: Pool;
+  board: Board;
+  /** The competitor being followed through the event. */
+  focus?: string;
+  onFocus: (id: string | undefined) => void;
+}) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
   const [hovered, setHovered] = useState<string>();
-  const [pinned, setPinned] = useState<string>();
   const records = pool.records;
   const columns = records?.columns ?? [];
   const fits = width >= columns.length * COLUMN + (columns.length - 1) * GAP;
   const each = fits ? (width - (columns.length - 1) * GAP) / columns.length : COLUMN + 18;
   const roomy = each >= 190;
   const byId = new Map(pool.matches.map((m) => [m.id, m]));
-  const lines = new Map(records?.lines.map((l) => [l.competitorId, l]));
-  const pointed = hovered ?? pinned;
+  const pointed = hovered ?? focus;
 
   // The round being played: the first with a match under way or still to come.
   const open = (m?: Match) => !!m && m.status !== "finished";
@@ -162,76 +159,84 @@ export function RecordsGrid({ pool, board }: { pool: Pool; board: Board }) {
   }, [fits, current, each, width]);
 
   if (!records) return null;
-  const pin = (id: string) => setPinned(pinned === id ? undefined : id);
-  const chips = (ids: string[]) =>
-    ids.flatMap((id) => {
-      const line = lines.get(id);
-      return line ? (
-        <Chip
-          key={id}
-          line={line}
-          board={board}
-          roomy={roomy}
-          on={pointed === id}
-          pinned={pinned === id}
-          onPoint={setHovered}
-          onPin={pin}
-        />
-      ) : (
-        []
-      );
-    });
+  const chip = (id: string, waits = false) => {
+    const side = sideOf(board.atlas, id);
+    return (
+      <button
+        key={id}
+        type="button"
+        className="bx-rg-chip"
+        data-on={pointed === id ? "" : undefined}
+        data-dim={pointed && pointed !== id ? "" : undefined}
+        data-waits={waits ? "" : undefined}
+        aria-pressed={focus === id}
+        aria-label={waits ? `${side.name}, waiting to be drawn` : side.name}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") setHovered(id);
+        }}
+        onClick={() => onFocus(focus === id ? undefined : id)}
+      >
+        <Disc side={side} size={18} />
+        <b>{roomy ? side.name : side.short || side.label}</b>
+      </button>
+    );
+  };
   const to = Object.values(pool.fates).find((f) => f.state === "through" && f.to)?.to;
-  const told = pinned ? lines.get(pinned) : undefined;
-  const fate = told ? pool.fates[told.competitorId] : undefined;
 
   return (
-    <>
+    <div
+      ref={frame}
+      className="bx-rg-frame"
+      data-wider={fits || !width ? undefined : ""}
+      onPointerLeave={() => setHovered(undefined)}
+    >
       <div
-        ref={frame}
-        className="bx-rg-frame"
-        data-wider={fits || !width ? undefined : ""}
-        onPointerLeave={() => setHovered(undefined)}
+        className="bx-rg"
+        style={{
+          width: fits ? "100%" : undefined,
+          gridTemplateColumns: `repeat(${columns.length}, ${fits ? "minmax(0, 1fr)" : `${each}px`})`,
+        }}
       >
-        <div
-          className="bx-rg"
-          data-tracing={pointed ? "" : undefined}
-          style={{
-            width: fits ? "100%" : undefined,
-            gridTemplateColumns: `repeat(${columns.length}, ${fits ? "minmax(0, 1fr)" : `${each}px`})`,
-          }}
-        >
-          {columns.map((column, at) => {
-            const last = at === columns.length - 1;
-            return (
-              <section
-                key={column.round}
-                className="bx-rg-col"
-                data-now={at === current ? "" : undefined}
-              >
-                <h3 className="bx-rg-h">
-                  <b>{last ? "Decided" : `Round ${column.round}`}</b>
-                  <span>{column.at ? board.times.date(column.at).replace(",", "") : ""}</span>
-                </h3>
-                {column.through.length ? (
-                  <div className="bx-rg-box" data-k="in">
-                    <div className="bx-rg-bh">
-                      <b>
-                        {records.wins}–{column.round - 1 - records.wins}
-                      </b>
-                      <span>{to ? `Through to ${to}` : "Through"}</span>
-                    </div>
-                    <div className="bx-rg-chips">{chips(column.through)}</div>
+        {columns.map((column, at) => {
+          const last = at === columns.length - 1;
+          return (
+            <section
+              key={column.round}
+              className="bx-rg-col"
+              data-now={at === current ? "" : undefined}
+            >
+              <h3 className="bx-rg-h">
+                <b>{last ? "Decided" : `Round ${column.round}`}</b>
+                <span>{column.at ? board.times.date(column.at).replace(",", "") : ""}</span>
+              </h3>
+              {column.through.length ? (
+                <div className="bx-rg-box" data-k="in">
+                  <div className="bx-rg-bh">
+                    <b>
+                      {records.wins}–{column.round - 1 - records.wins}
+                    </b>
+                    <span className="bx-rg-says">
+                      <i data-k="go">
+                        <Check size={12} strokeWidth={3} aria-hidden />
+                        {to ? `To ${to}` : "Through"}
+                      </i>
+                    </span>
                   </div>
-                ) : null}
-                <div className="bx-rg-mid">
-                  {column.buckets.map((bucket) => (
+                  <div className="bx-rg-chips">{column.through.map((id) => chip(id))}</div>
+                </div>
+              ) : null}
+              <div className="bx-rg-mid">
+                {column.buckets.map((bucket) => {
+                  // Places for whoever is not known yet: the matches still to be drawn, less
+                  // the teams that already wait here.
+                  const unknown = Math.max(0, bucket.open * 2 - bucket.waiting.length);
+                  return (
                     <div key={`${bucket.wins}-${bucket.losses}`} className="bx-rg-bucket">
                       <div className="bx-rg-bh">
                         <b>
                           {bucket.wins}–{bucket.losses}
                         </b>
-                        <span>{SAYS[bucket.says]}</span>
+                        <Says says={bucket.says} />
                       </div>
                       {bucket.matchIds.map((id) => {
                         const match = byId.get(id);
@@ -242,62 +247,48 @@ export function RecordsGrid({ pool, board }: { pool: Pool; board: Board }) {
                             board={board}
                             roomy={roomy}
                             pointed={pointed}
+                            dimmed={
+                              !!pointed && !match.sides.some((s) => s.competitorId === pointed)
+                            }
                             onPoint={setHovered}
                           />
                         ) : null;
                       })}
-                      {Array.from({ length: bucket.open }, (_, i) => (
+                      {bucket.waiting.length ? (
+                        <div className="bx-rg-chips">
+                          {bucket.waiting.map((id) => chip(id, true))}
+                        </div>
+                      ) : null}
+                      {Array.from({ length: Math.ceil(unknown / 2) }, (_, i) => (
                         <span key={i} className="bx-rg-tie" data-open="" aria-label="To come">
                           <span className="bx-rg-side" />
                           <span className="bx-rg-side" />
                         </span>
                       ))}
                     </div>
-                  ))}
-                </div>
-                {column.out.length ? (
-                  <div className="bx-rg-box" data-k="out">
-                    <div className="bx-rg-bh">
-                      <b>
-                        {column.round - 1 - records.losses}–{records.losses}
-                      </b>
-                      <span>Out</span>
-                    </div>
-                    <div className="bx-rg-chips">{chips(column.out)}</div>
+                  );
+                })}
+              </div>
+              {column.out.length ? (
+                <div className="bx-rg-box" data-k="out">
+                  <div className="bx-rg-bh">
+                    <b>
+                      {column.round - 1 - records.losses}–{records.losses}
+                    </b>
+                    <span className="bx-rg-says">
+                      <i data-k="out">
+                        <X size={12} strokeWidth={3} aria-hidden />
+                        Out
+                      </i>
+                    </span>
                   </div>
-                ) : null}
-              </section>
-            );
-          })}
-        </div>
+                  <div className="bx-rg-chips">{column.out.map((id) => chip(id))}</div>
+                </div>
+              ) : null}
+            </section>
+          );
+        })}
       </div>
-      {told ? (
-        <div className="bx-rg-story" aria-live="polite">
-          <Go to={{ kind: "team", id: told.competitorId }} className="bx-rg-who">
-            <Disc side={sideOf(board.atlas, told.competitorId)} size={30} />
-            <b>{plainName(board.atlas, told.competitorId)}</b>
-            <span>
-              {told.wins}–{told.losses}
-              {fate?.state === "through"
-                ? ` · through${fate.to ? ` to ${fate.to}` : ""}`
-                : fate?.state === "out"
-                  ? " · out"
-                  : ""}
-            </span>
-            <ChevronRight size={16} aria-hidden />
-          </Go>
-          <ol>
-            {told.path.map((step, i) => (
-              <li key={step.matchId} data-won={step.won ? "" : undefined}>
-                <Link to="/match/$matchId" params={{ matchId: step.matchId }}>
-                  <small>Round {i + 1}</small>
-                  {step.won ? "Beat" : "Lost to"} {plainName(board.atlas, step.other)}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : null}
-    </>
+    </div>
   );
 }

@@ -7,9 +7,12 @@ import { plainName, sideOf } from "./model";
 import { CrossTable } from "./stages";
 import { useWidth } from "./swiss";
 import { Disc, Flag, Ping, Segmented } from "./ui";
+import { FateMark } from "./way";
 
 /** How many rows of a long table are shown before the rest is asked for. */
 const TOP = 12;
+/** The width one result takes in a row's strip. */
+const CELL = 22;
 
 /** One result in a row's strip: a dot that says won, drawn or lost, and leads to the match. */
 function Cell({
@@ -46,6 +49,7 @@ function Cell({
       className="bx-st-cell"
       title={words}
       aria-label={words}
+      onClick={(e) => e.stopPropagation()}
     >
       {result.result === "live" ? <Ping /> : <i data-k={result.result} />}
     </Link>
@@ -58,9 +62,20 @@ function Cell({
  * Rows that are through are marked, and say where to; rows that are out step back.
  *
  * It serves a round robin, a league season and a Swiss counted in points alike. Where everyone
- * meets everyone once, the same results can be read head to head instead.
+ * meets everyone once, the same results can be read head to head instead. A row is pressed to
+ * follow whoever it is through the event.
  */
-export function StandingsTable({ pool, board }: { pool: Pool; board: Board }) {
+export function StandingsTable({
+  pool,
+  board,
+  focus,
+  onFocus,
+}: {
+  pool: Pool;
+  board: Board;
+  focus?: string;
+  onFocus: (id: string | undefined) => void;
+}) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
   const [all, setAll] = useState(false);
@@ -70,10 +85,6 @@ export function StandingsTable({ pool, board }: { pool: Pool; board: Board }) {
   const { atlas } = board;
   const team = table.by === "wins";
   const unit = atlas.discipline(pool.tournament.discipline).unit.many;
-  // Where there is no room for every result, the strip holds the latest few.
-  const wide = width >= 520;
-  const room = Math.max(5, Math.floor((width - 330) / 22));
-  const cells = Math.min(table.rounds, wide ? room : 5);
   const fates = pool.fates;
   const through = table.rows.filter((r) => fates[r.competitorId]?.state === "through");
   const places = new Set(through.map((r) => fates[r.competitorId]?.to));
@@ -82,10 +93,21 @@ export function StandingsTable({ pool, board }: { pool: Pool; board: Board }) {
   const each = through.length > 0 && places.size > 1;
   const versus =
     !team && table.kind === "round-robin" && table.times === 1 && table.rows.length <= 14;
+  // The name comes first: the strip of results takes the room that is left. Every result
+  // where they fit, in smaller dots if need be; else the latest few.
+  const wide = width >= 560;
+  const room = width - (30 + 130 + 48 + (wide ? 76 : 0) + (each ? 100 : 30) + 72);
+  const cell =
+    table.rounds * CELL <= room ? CELL : table.rounds * 18 <= room ? 18 : wide ? CELL : 19;
+  const cells = Math.max(3, Math.min(table.rounds, Math.floor(room / cell) || 5));
 
   const long = table.rows.length > TOP + 4;
   const shown = (row: TableRow, index: number) =>
-    !long || all || index < TOP || atlas.followsCompetitor(row.competitorId);
+    !long ||
+    all ||
+    index < TOP ||
+    row.competitorId === focus ||
+    atlas.followsCompetitor(row.competitorId);
   const rows = table.rows
     .map((row, index) => ({ row, index }))
     .filter((x) => shown(x.row, x.index));
@@ -93,24 +115,17 @@ export function StandingsTable({ pool, board }: { pool: Pool; board: Board }) {
 
   return (
     <div className="bx-st-wrap" ref={frame}>
-      {versus || (sifted && !each) ? (
+      {versus ? (
         <div className="bx-st-top">
-          <span>
-            {sifted && !each
-              ? `${through.length} ${through.length === 1 ? "goes" : "go"} through${[...places][0] ? ` to ${[...places][0]}` : ""}`
-              : ""}
-          </span>
-          {versus ? (
-            <Segmented
-              label="How the results are laid out"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "rounds", label: "By round" },
-                { value: "versus", label: "Head to head" },
-              ]}
-            />
-          ) : null}
+          <Segmented
+            label="How the results are laid out"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "rounds", label: "By round" },
+              { value: "versus", label: "Head to head" },
+            ]}
+          />
         </div>
       ) : null}
       {versus && view === "versus" ? (
@@ -121,13 +136,14 @@ export function StandingsTable({ pool, board }: { pool: Pool; board: Board }) {
         <div
           className="bx-st"
           data-team={team ? "" : undefined}
-          style={{ "--cells": cells } as CSSProperties}
+          data-narrow={wide ? undefined : ""}
+          style={{ "--cells": cells, "--cell": `${cell}px` } as CSSProperties}
         >
           <div className="bx-st-head">
             <span />
             <span />
             <span>{team ? "W–L" : "Pts"}</span>
-            <span className="bx-st-wide">{team ? unit : "W D L"}</span>
+            <span className="bx-st-wide">{team ? unit : ""}</span>
             <span className="bx-st-strip">{cells < table.rounds ? "Latest" : ""}</span>
             <span />
           </div>
@@ -152,39 +168,41 @@ export function StandingsTable({ pool, board }: { pool: Pool; board: Board }) {
                         : undefined
                 }
                 data-gap={gap ? "" : undefined}
+                data-on={focus === id ? "" : undefined}
+                onClick={() => onFocus(focus === id ? undefined : id)}
               >
                 <span className="bx-st-n">{played ? row.rank : ""}</span>
-                <Go to={{ kind: c?.kind ?? "team", id }} className="bx-st-who">
+                <span className="bx-st-who">
                   {c?.kind === "player" ? (
                     <Flag country={c.country} keep />
                   ) : (
                     <Disc side={sideOf(atlas, id)} size={24} />
                   )}
-                  <b>{who}</b>
-                  {c?.kind === "player" && c.title ? <i>{c.title}</i> : null}
-                  {c?.kind === "player" && c.rating && wide ? (
-                    <small>{c.rating.value}</small>
-                  ) : null}
-                </Go>
+                  <Go to={{ kind: c?.kind ?? "team", id }}>
+                    <b>{who}</b>
+                  </Go>
+                  {c?.kind === "player" && c.title && wide ? <i>{c.title}</i> : null}
+                </span>
                 <span className="bx-st-pts bx-num">
                   {team ? `${row.wins}–${row.losses}` : formatPoints(row.points)}
                 </span>
                 <span className="bx-st-sub bx-st-wide bx-num">
                   {team
                     ? `${formatPoints(row.gamesFor)}–${formatPoints(row.gamesAgainst)}`
-                    : `${row.wins} ${row.draws} ${row.losses}`}
+                    : `+${row.wins} =${row.draws} −${row.losses}`}
                 </span>
                 <span className="bx-st-strip">
                   {Array.from({ length: cells }, (_, i) => (
                     <Cell key={i} result={results[i]} who={who} board={board} />
                   ))}
                 </span>
-                <span className="bx-st-to">
+                <span className="bx-st-to" data-k={fate?.state === "out" ? "out" : undefined}>
                   {fate?.state === "won"
                     ? "Winner"
                     : each && fate?.state === "through"
                       ? fate.to
                       : (fate?.place ?? "")}
+                  {sifted || fate?.state === "won" ? <FateMark fate={fate} /> : null}
                 </span>
               </div>
             );

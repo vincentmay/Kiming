@@ -256,10 +256,21 @@ await step(
     expect(columns >= 4, "no grid of rounds");
     await page.locator("a.bx-rg-tie .bx-rg-side").first().hover();
     await page.waitForTimeout(250);
-    expect((await page.locator(".bx-rg[data-tracing]").count()) > 0, "nothing was traced");
+    expect((await page.locator(".bx-rg-tie[data-dim]").count()) > 0, "nothing was traced");
     return `${columns} columns`;
   },
 );
+await step("event: a team is picked and followed through every stage", async () => {
+  await page.locator(".bx-rg-box .bx-rg-chip").first().click();
+  await page.waitForSelector(".bx-way");
+  const legs = await page.locator(".bx-way-legs button").count();
+  expect(legs >= 1, "no stages in the way");
+  expect((await page.locator(".bx-way-games li").count()) > 0, "no results in the way");
+  await page.locator(".bx-way-x").click();
+  await page.waitForTimeout(200);
+  expect((await page.locator(".bx-way").count()) === 0, "the way did not close");
+  return `${legs} stages`;
+});
 await step("event: pointing at a team traces it through the bracket", async () => {
   await stages.last().click();
   await page.waitForTimeout(400);

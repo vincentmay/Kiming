@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { scoreLine } from "../lib/view";
 import type { Board } from "./board";
 import { TreeDrawing } from "./bracket";
+import { Duel } from "./chess/duel";
 import { SeriesList } from "./chess/series";
 import { Go } from "./links";
 import { plainName, sideOf } from "./model";
@@ -11,6 +12,7 @@ import { Heat } from "./stages";
 import { RecordsGrid } from "./swiss";
 import { StandingsTable } from "./table";
 import { Disc, Flag, Ping, Waiting } from "./ui";
+import { FateMark } from "./way";
 
 /** A pairing on one line, for rounds with many games: who played whom, and how it stands. */
 function PairRow({ match, board }: { match: Match; board: Board }) {
@@ -160,7 +162,10 @@ function Outcome({ pool, board }: { pool: Pool; board: Board }) {
     <div className="bx-oc">
       {list.map(({ fate, ids }) => (
         <div key={`${fate.state}${fate.to ?? ""}`} className="bx-oc-row" data-k={fate.state}>
-          <span>{fate.state === "through" ? (fate.to ? `To ${fate.to}` : "Through") : "Out"}</span>
+          <span>
+            <FateMark fate={fate} />
+            {fate.state === "through" ? (fate.to ? `To ${fate.to}` : "Through") : "Out"}
+          </span>
           <div>
             {ids.map((id) => (
               <Go key={id} to={{ kind: atlas.competitor(id)?.kind ?? "team", id }}>
@@ -181,19 +186,26 @@ export function PoolDrawing({
   last,
   board,
   wide,
+  focus,
+  onFocus,
 }: {
   pool: Pool;
   /** The last step of its event: what comes of it is the final places, said elsewhere. */
   last: boolean;
   board: Board;
   wide: boolean;
+  /** The competitor being followed through the event, marked in every drawing. */
+  focus?: string;
+  onFocus: (id: string | undefined) => void;
 }) {
   const { matches, stage } = pool;
   // The stage's matches may be on their way: an event from weeks back asks for them by name.
   if (!matches.length && board.loading) return <Waiting inner at="tournament" />;
-  if (pool.shape === "records") return <RecordsGrid pool={pool} board={board} />;
+  if (pool.shape === "records")
+    return <RecordsGrid pool={pool} board={board} focus={focus} onFocus={onFocus} />;
   if (!matches.length) return <p className="bx-e-empty">This stage has not been drawn yet.</p>;
-  if (pool.shape === "table") return <StandingsTable pool={pool} board={board} />;
+  if (pool.shape === "table")
+    return <StandingsTable pool={pool} board={board} focus={focus} onFocus={onFocus} />;
   if (pool.shape === "tree") {
     const many = pool.trees.length > 1;
     return (
@@ -202,7 +214,13 @@ export function PoolDrawing({
           {pool.trees.map((tree, i) => (
             <div key={i} className="bx-panel bx-e-pad">
               {tree.title ? <h3 className="bx-tree-h">{tree.title}</h3> : null}
-              <TreeDrawing pool={pool} tree={tree} board={board} wide={wide && !many} />
+              <TreeDrawing
+                pool={pool}
+                tree={tree}
+                board={board}
+                wide={wide && !many}
+                focus={focus}
+              />
             </div>
           ))}
         </div>
@@ -228,7 +246,10 @@ export function PoolDrawing({
       </div>
     );
   }
-  // A match of several games, or an event played as matches: each written the way chess writes one.
+  // One match that is the whole stage: a title match, drawn large.
+  if (pool.shape === "duel" && matches[0] && board.view(matches[0]).discipline.id === "chess")
+    return <Duel match={matches[0]} board={board} />;
+  // An event played as matches: each written the way chess writes one.
   if (stage.id === "matches") return <SeriesList matches={matches} board={board} />;
   if (pool.shape === "duel") {
     return (

@@ -58,6 +58,8 @@ export interface Bucket {
   matchIds: string[];
   /** Matches of this record still to be drawn. */
   open: number;
+  /** Who is already at this record and waits to be drawn against someone. */
+  waiting: string[];
   /** What a match at this record decides. */
   says: "" | "through" | "out" | "both";
 }
@@ -712,11 +714,15 @@ function recordsOf(unit: Unit, like?: RecordsRead): RecordsRead | undefined {
         if (!at || m.scheduledAt < at) at = m.scheduledAt;
       const up = w === wins - 1;
       const down = l === losses - 1;
+      const drawn = new Set(ids.flatMap(sidesOf));
       buckets.push({
         wins: w,
         losses: l,
         matchIds: ids.map((m) => m.id),
         open: missing,
+        waiting: lines
+          .filter((x) => x.wins === w && x.losses === l && !drawn.has(x.competitorId))
+          .map((x) => x.competitorId),
         says: up && down ? "both" : up ? "through" : down ? "out" : "",
       });
     }
@@ -1284,7 +1290,7 @@ export function readEvent(atlas: Atlas, tournamentId: string, now: number): Even
     let place = 1;
     for (const tree of pool.trees) {
       const n = members(tree).length;
-      tree.title = n > 1 ? `${ordinal(place)} to ${ordinal(place + n - 1)} place` : "";
+      tree.title = n > 1 ? `Places ${place} to ${place + n - 1}` : "";
       place += n;
     }
   });
