@@ -1,0 +1,115 @@
+{
+  "data": {
+    "tournaments": {
+      "pageInfo": {
+        "totalPages": 1
+      },
+      "nodes": [
+        {
+          "id": 801,
+          "name": "RLCS 2027 - Open 1 - Europe",
+          "slug": "tournament/rlcs-2027-open-1-europe",
+          "startAt": 1795273200,
+          "endAt": 1795446000,
+          "isOnline": true,
+          "countryCode": null,
+          "city": null,
+          "venueName": null,
+          "events": [
+            {
+              "id": 1201,
+              "name": "Open Qualifier",
+              "slug": "tournament/rlcs-2027-open-1-europe/event/open-qualifier",
+              "startAt": 1795273200,
+              "state": "ACTIVE",
+              "numEntrants": 256
+            },
+            {
+              "id": 1202,
+              "name": "Closed Qualifier",
+              "slug": "tournament/rlcs-2027-open-1-europe/event/closed-qualifier",
+              "startAt": 1795359600,
+              "state": "CREATED",
+              "numEntrants": 16
+            }
+          ]
+        },
+        {
+          "id": 802,
+          "name": "Salt Mine Weekly 3v3",
+          "slug": "tournament/salt-mine-weekly-3v3",
+          "startAt": 1795273200,
+          "endAt": 1795359600,
+          "isOnline": true,
+          "events": [
+            {
+              "id": 1301,
+              "name": "3v3 Main",
+              "slug": "tournament/salt-mine-weekly-3v3/event/3v3-main",
+              "startAt": 1795273200,
+              "state": "ACTIVE",
+              "numEntrants": 96
+            }
+          ]
+        },
+        {
+          "id": 803,
+          "name": "Tiny Cup",
+          "slug": "tournament/tiny-cup",
+          "startAt": 1795273200,
+          "endAt": 1795359600,
+          "isOnline": true,
+          "events": [
+            {
+              "id": 1401,
+              "name": "Main Event",
+              "slug": "tournament/tiny-cup/event/main-event",
+              "startAt": 1795273200,
+              "state": "ACTIVE",
+              "numEntrants": 12
+            }
+          ]
+        },
+        {
+          "id": 804,
+          "name": "Duos Showdown",
+          "slug": "tournament/duos-showdown",
+          "startAt": 1795273200,
+          "endAt": 1795359600,
+          "isOnline": true,
+          "events": [
+            {
+              "id": 1501,
+              "name": "2v2 Bracket",
+              "slug": "tournament/duos-showdown/event/2v2-bracket",
+              "startAt": 1795273200,
+              "state": "ACTIVE",
+              "numEntrants": 128
+            }
+          ]
+        },
+        {
+          "id": 805,
+          "name": "Lan Clash Lyon",
+          "slug": "tournament/lan-clash-lyon",
+          "startAt": 1795273200,
+          "endAt": 1795359600,
+          "isOnline": false,
+          "countryCode": "FR",
+          "city": "Lyon",
+          "venueName": "Halle Tony Garnier",
+          "events": [
+            {
+              "id": 1601,
+              "name": "Rocket League",
+              "slug": "tournament/lan-clash-lyon/event/rocket-league",
+              "startAt": 1795273200,
+              "state": "COMPLETED",
+              "numEntrants": 48
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

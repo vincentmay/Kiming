@@ -3,6 +3,7 @@ import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
 import { pictureKey, readablePicture } from "@bearing/domain";
+import { readWatch } from "@bearing/domain/startgg";
 import { check } from "./alerts";
 import { seasonPart } from "./seasons";
 import { competitor, lineup, match, stint, tournament } from "./validators";
@@ -371,6 +372,23 @@ export const tick = internalMutation({
       const at = Number(row.hash);
       return at > 0 && at <= now + 30_000;
     });
+    // Rocket League events made from start.gg, while one is on (`startgg.live`): every five
+    // minutes while one of their matches is under way or due, or any of PandaScore's is,
+    // every fifteen otherwise. Nothing is asked between its events.
+    const brackets = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "sgg-watch:").lt("key", "sgg-watch:￿"))
+      .take(50);
+    const bracketOn = brackets.some((row) => {
+      const w = readWatch(row.hash);
+      return !!w && !w.done && w.mode !== "fill" && w.from <= now && now <= w.until;
+    });
+    if (bracketOn) {
+      const busy =
+        !!esports || !!(await underWay(ctx, "sgg-")) || due.some((r) => r.key.startsWith("sgg-"));
+      if (Math.floor(now / MINUTE) % (busy ? 5 : 15) === 0)
+        await ctx.scheduler.runAfter(0, internal.startgg.live, {});
+    }
     const panda = esports || due.some((r) => r.key.startsWith("ps-"));
     const lichess = chess || round || due.some((r) => r.key.startsWith("lichess-"));
     for (const delay of [0, 30_000]) {

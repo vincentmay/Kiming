@@ -1,0 +1,45 @@
+{
+  "count": 4,
+  "list": [
+    {
+      "id": "rlcs-27-eu-open-1-day-1-xyz",
+      "link": "https://ballchasing.com/api/groups/rlcs-27-eu-open-1-day-1-xyz",
+      "name": "RLCS 27 EU Open 1 Day 1",
+      "created": "2026-11-21T20:00:00Z",
+      "player_identification": "by-id",
+      "team_identification": "by-distinct-players",
+      "shared": true,
+      "creator": {
+        "steam_id": "1",
+        "name": "RLCS Referee"
+      }
+    },
+    {
+      "id": "kc-vs-r1-uqtk2",
+      "link": "https://ballchasing.com/api/groups/kc-vs-r1-uqtk2",
+      "name": "KC vs R1 (Winners Semi)",
+      "created": "2026-11-21T20:05:00Z",
+      "player_identification": "by-id",
+      "team_identification": "by-distinct-players",
+      "shared": true,
+      "creator": {
+        "steam_id": "1",
+        "name": "RLCS Referee"
+      }
+    },
+    {
+      "id": "kc-vs-g2-abcd",
+      "link": "https://ballchasing.com/api/groups/kc-vs-g2-abcd",
+      "name": "KC vs G2",
+      "created": "2026-11-21T20:06:00Z",
+      "shared": true
+    },
+    {
+      "id": "karmine-scrims",
+      "link": "https://ballchasing.com/api/groups/karmine-scrims",
+      "name": "Karmine Corp scrims",
+      "created": "2026-11-21T21:00:00Z",
+      "shared": true
+    }
+  ]
+}

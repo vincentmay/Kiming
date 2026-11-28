@@ -1,0 +1,292 @@
+{
+  "id": "r-4",
+  "link": "https://ballchasing.com/api/replays/r-4",
+  "created": "2026-11-21T15:40:00Z",
+  "status": "ok",
+  "rocket_league_id": "R-4",
+  "match_guid": "ABC",
+  "title": "",
+  "map_code": "stadium_p",
+  "match_type": "Private",
+  "team_size": 3,
+  "playlist_id": "private",
+  "duration": 401,
+  "overtime": true,
+  "overtime_seconds": 73,
+  "season": 22,
+  "date": "2026-11-21T15:33:00Z",
+  "date_has_timezone": true,
+  "visibility": "public",
+  "blue": {
+    "color": "blue",
+    "name": "KARMINE CORP",
+    "players": [
+      {
+        "start_time": 0,
+        "end_time": 401,
+        "name": "Vatira",
+        "id": {
+          "platform": "epic",
+          "id": "vatira"
+        },
+        "car_id": 23,
+        "car_name": "Octane",
+        "stats": {
+          "core": {
+            "shots": 5,
+            "shots_against": 3,
+            "goals": 2,
+            "goals_against": 4,
+            "saves": 3,
+            "assists": 1,
+            "score": 642,
+            "mvp": false,
+            "shooting_percentage": 0
+          },
+          "boost": {
+            "bpm": 412.7,
+            "bcpm": 425.09999999999997,
+            "avg_amount": 48.2,
+            "amount_collected": 2800,
+            "amount_stolen": 410
+          },
+          "movement": {
+            "avg_speed": 1530
+          },
+          "positioning": {
+            "time_defensive_third": 120
+          },
+          "demo": {
+            "inflicted": 1,
+            "taken": 0
+          }
+        }
+      },
+      {
+        "start_time": 0,
+        "end_time": 401,
+        "name": "Atow.",
+        "id": {
+          "platform": "epic",
+          "id": "atow."
+        },
+        "car_id": 23,
+        "car_name": "Octane",
+        "stats": {
+          "core": {
+            "shots": 4,
+            "shots_against": 3,
+            "goals": 2,
+            "goals_against": 4,
+            "saves": 1,
+            "assists": 2,
+            "score": 588,
+            "mvp": false,
+            "shooting_percentage": 0
+          },
+          "boost": {
+            "bpm": 389.1,
+            "bcpm": 401.5,
+            "avg_amount": 48.2,
+            "amount_collected": 2800,
+            "amount_stolen": 410
+          },
+          "movement": {
+            "avg_speed": 1530
+          },
+          "positioning": {
+            "time_defensive_third": 120
+          },
+          "demo": {
+            "inflicted": 0,
+            "taken": 2
+          }
+        }
+      },
+      {
+        "start_time": 0,
+        "end_time": 401,
+        "name": "Juicy",
+        "id": {
+          "platform": "epic",
+          "id": "juicy"
+        },
+        "car_id": 23,
+        "car_name": "Octane",
+        "stats": {
+          "core": {
+            "shots": 2,
+            "shots_against": 3,
+            "goals": 1,
+            "goals_against": 4,
+            "saves": 2,
+            "assists": 2,
+            "score": 470,
+            "mvp": false,
+            "shooting_percentage": 0
+          },
+          "boost": {
+            "bpm": 401.3,
+            "bcpm": 413.7,
+            "avg_amount": 48.2,
+            "amount_collected": 2800,
+            "amount_stolen": 410
+          },
+          "movement": {
+            "avg_speed": 1530
+          },
+          "positioning": {
+            "time_defensive_third": 120
+          },
+          "demo": {
+            "inflicted": 2,
+            "taken": 1
+          }
+        }
+      }
+    ],
+    "stats": {
+      "core": {
+        "goals": 5,
+        "shots": 11,
+        "saves": 6,
+        "assists": 5,
+        "score": 1700
+      }
+    }
+  },
+  "orange": {
+    "color": "orange",
+    "name": "RULE ONE",
+    "players": [
+      {
+        "start_time": 0,
+        "end_time": 401,
+        "name": "Rw9",
+        "id": {
+          "platform": "epic",
+          "id": "rw9"
+        },
+        "car_id": 23,
+        "car_name": "Octane",
+        "stats": {
+          "core": {
+            "shots": 4,
+            "shots_against": 3,
+            "goals": 2,
+            "goals_against": 4,
+            "saves": 2,
+            "assists": 1,
+            "score": 560,
+            "mvp": false,
+            "shooting_percentage": 0
+          },
+          "boost": {
+            "bpm": 377.8,
+            "bcpm": 390.2,
+            "avg_amount": 48.2,
+            "amount_collected": 2800,
+            "amount_stolen": 410
+          },
+          "movement": {
+            "avg_speed": 1530
+          },
+          "positioning": {
+            "time_defensive_third": 120
+          },
+          "demo": {
+            "inflicted": 1,
+            "taken": 1
+          }
+        }
+      },
+      {
+        "start_time": 0,
+        "end_time": 401,
+        "name": "Kiileerrz",
+        "id": {
+          "platform": "epic",
+          "id": "kiileerrz"
+        },
+        "car_id": 23,
+        "car_name": "Octane",
+        "stats": {
+          "core": {
+            "shots": 3,
+            "shots_against": 3,
+            "goals": 1,
+            "goals_against": 4,
+            "saves": 1,
+            "assists": 1,
+            "score": 402,
+            "mvp": false,
+            "shooting_percentage": 0
+          },
+          "boost": {
+            "bpm": 360.2,
+            "bcpm": 372.59999999999997,
+            "avg_amount": 48.2,
+            "amount_collected": 2800,
+            "amount_stolen": 410
+          },
+          "movement": {
+            "avg_speed": 1530
+          },
+          "positioning": {
+            "time_defensive_third": 120
+          },
+          "demo": {
+            "inflicted": 0,
+            "taken": 1
+          }
+        }
+      },
+      {
+        "start_time": 0,
+        "end_time": 401,
+        "name": "Sub Guy",
+        "id": {
+          "platform": "epic",
+          "id": "sub guy"
+        },
+        "car_id": 23,
+        "car_name": "Octane",
+        "stats": {
+          "core": {
+            "shots": 2,
+            "shots_against": 3,
+            "goals": 1,
+            "goals_against": 4,
+            "saves": 0,
+            "assists": 0,
+            "score": 220,
+            "mvp": false,
+            "shooting_percentage": 0
+          },
+          "boost": {
+            "bpm": 280.0,
+            "bcpm": 292.4,
+            "avg_amount": 48.2,
+            "amount_collected": 2800,
+            "amount_stolen": 410
+          },
+          "movement": {
+            "avg_speed": 1530
+          },
+          "positioning": {
+            "time_defensive_third": 120
+          },
+          "demo": {
+            "inflicted": 1,
+            "taken": 0
+          }
+        }
+      }
+    ],
+    "stats": {
+      "core": {
+        "goals": 4
+      }
+    }
+  }
+}

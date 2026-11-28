@@ -271,3 +271,62 @@ export function decorateLol(matches: Match[], rosters: Map<string, string[]>) {
     }
   }
 }
+
+// ---------------- Rocket League ----------------
+
+/**
+ * Every player's line of each finished game, as ballchasing.com's replays give them: the
+ * side's goals shared out, an assist on most of them, saves, shots, the game's own score
+ * (a hundred a goal, fifty an assist or a save, and a little for everything else), boost and
+ * demolitions. The matches credit ballchasing.com, as the real ones do.
+ */
+export function decorateRocketLeague(matches: Match[], rosters: Map<string, string[]>) {
+  const r = rng(7373);
+  for (const m of matches) {
+    const sideRosters = m.sides.map((s) =>
+      s.competitorId ? rosters.get(s.competitorId)?.slice(0, 3) : undefined,
+    );
+    if (sideRosters.some((x) => !x || x.length < 3)) continue;
+    let any = false;
+    for (const g of m.games) {
+      if (g.status !== "finished" || !g.scores) continue;
+      const lines: PlayerLine[] = [];
+      sideRosters.forEach((roster, side) => {
+        const scored = g.scores![side]!;
+        const conceded = g.scores![1 - side]!;
+        const goals = split(
+          scored,
+          roster!.map((id) => impact(id) * (0.5 + r()) ** 2),
+        );
+        const assists = split(
+          Math.round(scored * (0.45 + r() * 0.4)),
+          roster!.map(() => 0.6 + r()),
+        );
+        roster!.forEach((playerId, i) => {
+          const saves = Math.floor(r() * 4);
+          const shots = goals[i]! + Math.floor(r() * 4);
+          lines.push({
+            playerId,
+            side,
+            kills: Math.floor(r() * 3),
+            deaths: Math.floor(r() * 2),
+            assists: assists[i]!,
+            goals: goals[i]!,
+            saves,
+            shots,
+            score:
+              goals[i]! * 100 +
+              assists[i]! * 50 +
+              saves * 50 +
+              shots * 20 +
+              Math.round(60 + r() * 140 - conceded * 8),
+            boost: Math.round(340 + r() * 120),
+          });
+        });
+      });
+      g.lines = lines;
+      any = true;
+    }
+    if (any) m.also = ["ballchasing.com"];
+  }
+}

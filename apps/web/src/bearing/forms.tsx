@@ -229,6 +229,110 @@ function Scoreboard({ game, sides }: { game: GameResult; sides: SideView[] }) {
   );
 }
 
+/** A Rocket League line's figures, in the order the board shows them, and what each is. */
+const ROCKET: {
+  key: "goals" | "assists" | "saves" | "shots" | "boost";
+  short: string;
+  one: string;
+  many: string;
+  /** A figure of three digits, which needs a wider column. */
+  wide?: true;
+}[] = [
+  { key: "goals", short: "G", one: "goal", many: "goals" },
+  { key: "assists", short: "A", one: "assist", many: "assists" },
+  { key: "saves", short: "SV", one: "save", many: "saves" },
+  { key: "shots", short: "SH", one: "shot", many: "shots", wide: true },
+  { key: "boost", short: "BPM", one: "boost a minute", many: "boost a minute", wide: true },
+];
+
+/** A line written out, for whoever holds the pointer over it or reads the page aloud. */
+function rocketWords(line: PlayerLine): string {
+  const parts = ROCKET.flatMap(({ key, one, many }) => {
+    const n = line[key];
+    return n === undefined
+      ? []
+      : [key === "boost" ? `${n} ${one}` : `${n} ${n === 1 ? one : many}`];
+  });
+  return [...parts, line.score !== undefined ? `score ${line.score}` : ""]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * A game of Rocket League as each player played it: a small table per side, best score first,
+ * with their goals, assists, saves, shots and boost a minute. The game's own score closes each
+ * line, and the game's best is marked.
+ */
+function RocketBoard({ game, sides }: { game: GameResult; sides: SideView[] }) {
+  const atlas = useAtlas();
+  const lines = (game.lines ?? []).filter((l) => l.goals !== undefined);
+  if (!lines.length) return null;
+  const idOf = (line: PlayerLine) => {
+    if (line.playerId) return line.playerId;
+    const team = sides[line.side]?.id;
+    const name = line.handle?.toLowerCase();
+    return team && name
+      ? atlas.roster(team).find((r) => r.player.handle.toLowerCase() === name)?.player.id
+      : undefined;
+  };
+  // The best score of the game, whichever side it is on.
+  const top = Math.max(...lines.map((l) => l.score ?? 0));
+  const row = (line: PlayerLine, i: number) => {
+    const id = idOf(line);
+    const who = (id ? atlas.player(id)?.handle : undefined) ?? line.handle ?? "";
+    return (
+      <div key={i} className="bx-mp-rbr" title={`${who}: ${rocketWords(line)}`}>
+        {id ? (
+          <Go to={{ kind: "player", id }} className="bx-mp-sbn">
+            {who}
+          </Go>
+        ) : (
+          <span className="bx-mp-sbn">{who}</span>
+        )}
+        {ROCKET.map(({ key, wide }) => (
+          <span
+            key={key}
+            className="bx-mp-rbn"
+            data-wide={wide ? "" : undefined}
+            data-lead={key === "goals" ? "" : undefined}
+          >
+            {line[key] ?? "–"}
+          </span>
+        ))}
+        <span className="bx-mp-rbs" data-top={line.score === top && top > 0 ? "" : undefined}>
+          {line.score ?? "–"}
+        </span>
+      </div>
+    );
+  };
+  return (
+    <div className="bx-mp-x bx-mp-rb">
+      <div className="bx-mp-rbs2">
+        {sides.slice(0, 2).map((side, s) => (
+          <div key={s} className="bx-mp-rbt">
+            <div className="bx-mp-rbr bx-mp-rbh">
+              <span className="bx-mp-sbn">
+                <i className="bx-mp-dot" style={{ background: side.color }} aria-hidden />
+                {side.label}
+              </span>
+              {ROCKET.map(({ key, short, wide }) => (
+                <span key={key} className="bx-mp-rbn" data-wide={wide ? "" : undefined}>
+                  {short}
+                </span>
+              ))}
+              <span className="bx-mp-rbs">Score</span>
+            </div>
+            {lines
+              .filter((l) => l.side === s)
+              .sort((x, y) => (y.score ?? 0) - (x.score ?? 0))
+              .map(row)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Every round of a Counter-Strike map on one line: the halves, then each overtime, apart. */
 function roundLine(game: GameResult, sides: SideView[]): { dots: Dot[]; parts: string[] } {
   const slots = roundSlots(game);
@@ -271,7 +375,7 @@ export function GameRow({
   }
 
   // Only the result of the game is known, not what happened in it.
-  if (!game.rounds && !game.events && !game.scores && !game.chess && !game.cup) {
+  if (!game.rounds && !game.events && !game.scores && !game.chess && !game.cup && !game.lines) {
     const length = game.clock ? ` · ${Math.round(game.clock / 60)} min` : "";
     return (
       <Row
@@ -395,8 +499,10 @@ export function GameRow({
         name={game.label}
         score={score}
         line={said(winner && `won by ${winner}`, game.detail)}
-        aside={<Dots dots={goals} sides={sides} size={10} gap={3} fix />}
-      />
+        aside={goals.length ? <Dots dots={goals} sides={sides} size={10} gap={3} fix /> : undefined}
+      >
+        <RocketBoard game={game} sides={sides} />
+      </Row>
     );
   }
 

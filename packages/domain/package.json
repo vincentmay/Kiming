@@ -21,7 +21,9 @@
     "./leaguepedia": "./src/sources/leaguepedia.ts",
     "./valve": "./src/sources/valve.ts",
     "./wikidata": "./src/sources/wikidata.ts",
-    "./wikipedia": "./src/sources/wikipedia.ts"
+    "./wikipedia": "./src/sources/wikipedia.ts",
+    "./startgg": "./src/sources/startgg.ts",
+    "./ballchasing": "./src/sources/ballchasing.ts"
   },
   "scripts": {
     "test": "vp test"

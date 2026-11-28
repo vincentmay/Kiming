@@ -6,6 +6,7 @@ import type {
   Follow,
   Match,
   Player,
+  PlayerLine,
   Stage,
   Stint,
   Team,
@@ -405,6 +406,11 @@ export interface PlayerTotals {
   assists: number;
   adr?: number;
   rating?: number;
+  /** Rocket League, where the lines have them: goals, saves and shots, and the average score. */
+  goals?: number;
+  saves?: number;
+  shots?: number;
+  score?: number;
 }
 
 /** Totals for one player across a set of matches (all games with per-player lines). */
@@ -425,6 +431,21 @@ export function playerTotals(matches: Match[], playerId: string): PlayerTotals |
     rating: withRating.length
       ? withRating.reduce((s, l) => s + l.rating!, 0) / withRating.length
       : undefined,
+    ...rocketTotals(lines),
+  };
+}
+
+/** Goals, saves and shots summed over the lines that have them, and the score per game. */
+function rocketTotals(lines: PlayerLine[]): Partial<PlayerTotals> {
+  const rocket = lines.filter((l) => l.goals !== undefined);
+  if (!rocket.length) return {};
+  const sum = (f: (l: (typeof rocket)[number]) => number | undefined) =>
+    rocket.reduce((s, l) => s + (f(l) ?? 0), 0);
+  return {
+    goals: sum((l) => l.goals),
+    saves: sum((l) => l.saves),
+    shots: sum((l) => l.shots),
+    score: Math.round(sum((l) => l.score) / rocket.length),
   };
 }
 

@@ -337,6 +337,7 @@ export interface PlayerLine {
   /** The player's name as the source of the line writes it. */
   handle?: string;
   side: number;
+  /** Rocket League: demolitions made and suffered. */
   kills: number;
   deaths: number;
   assists: number;
@@ -350,6 +351,12 @@ export interface PlayerLine {
   champion?: string;
   cs?: number;
   damage?: number;
+  /** Rocket League: goals, saves and shots, the game's own score, and boost collected a minute. */
+  goals?: number;
+  saves?: number;
+  shots?: number;
+  score?: number;
+  boost?: number;
 }
 
 export interface Veto {

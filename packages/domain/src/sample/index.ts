@@ -10,7 +10,7 @@ import { buildLol, lolPlayers, lolStints, lolTeams } from "./lol.ts";
 import { buildRocketLeague, buildRocketLeagueOpen, rlTeams } from "./rocket-league.ts";
 import { buildSeason, lckTeams } from "./seasons.ts";
 import { cs2Rosters, lolRosters, rlRosters } from "./rosters.ts";
-import { decorateCs2, decorateLol, rosterIndex } from "./stats.ts";
+import { decorateCs2, decorateLol, decorateRocketLeague, rosterIndex } from "./stats.ts";
 import { buildTrackmania, tmPlayers } from "./trackmania.ts";
 
 export { SAMPLE_NOW, SAMPLE_PROVENANCE, rng, type Rand } from "./kit.ts";
@@ -80,6 +80,7 @@ export function buildSampleWorld(): World {
   const of = (prefix: string) => history.filter((m) => m.tournamentId.startsWith(prefix));
   decorateCs2([...cs2.matches, ...of("cs2-")], rosters);
   decorateLol([...lol.matches, ...season.matches, ...of("lol-")], rosters);
+  decorateRocketLeague([...rlOpen.matches, ...of("rl-")], rosters);
 
   const tournaments = [
     cs2.tournament,

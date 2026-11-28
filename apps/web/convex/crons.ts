@@ -68,6 +68,15 @@ crons.interval("seasons", { hours: 24 }, internal.seasons.sync, {});
 // What the store says that cannot be right, written to the log once a day (`health.ts`).
 crons.interval("health", { hours: 24 }, internal.health.log, {});
 
+// Rocket League from start.gg: the RLCS open qualifiers and the largest community events, read
+// once a day; between the daily runs `ingest.tick` and `rocket.ended` look again only while
+// something is being played (`startgg.ts`).
+crons.cron("rocket league brackets", "40 5 * * *", internal.startgg.daily, {});
+
+// Every player's line of the Rocket League series Kiming shows, from the replays on
+// ballchasing.com; also three hours after a Rocket League match has ended (`ballchasing.ts`).
+crons.cron("rocket league lines", "10 7 * * *", internal.ballchasing.enrich, {});
+
 // Pictures of players no other source has, from Wikidata and Wikimedia Commons (`wikidata.ts`).
 crons.interval("player pictures", { hours: 24 }, internal.wikidata.pictures, {});
 
