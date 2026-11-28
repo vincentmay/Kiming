@@ -1,4 +1,4 @@
-import { isTeam, type LpRoster, plainTeam, rostersUrl, rowsOf } from "@bearing/domain/leaguepedia";
+import { isTeam, type LpRoster, plainTeam, rostersUrl } from "@bearing/domain/leaguepedia";
 import {
   CHESS_MEMBERS,
   CLUB_ORGS,
@@ -21,6 +21,7 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
+import { ask } from "./leaguepedia";
 import { disciplineId, type tournament } from "./validators";
 
 /**
@@ -323,21 +324,8 @@ export function readWikidata(body: unknown): Infer<typeof member>[] {
   });
 }
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** The rows of a Leaguepedia answer; null when it failed or kept saying to wait. */
-async function askWiki<T>(url: string): Promise<T[] | null> {
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const response = await fetch(url, { headers: AGENT }).catch(() => null);
-    if (!response?.ok) return null;
-    const body = (await response.json().catch(() => null)) as { error?: { code?: string } } | null;
-    if (!body) return null;
-    if (!body.error) return rowsOf<T>(body);
-    if (body.error.code !== "ratelimited") return null;
-    await pause(attempt * 6000);
-  }
-  return null;
-}
+/** The rows of a Leaguepedia answer, signed in where Kiming has an account (`leaguepedia.ts`). */
+const askWiki = ask;
 
 /** Match a source's team to one the store has. */
 function idOf(teams: { id: string; name: string; short: string }[], name: string) {
