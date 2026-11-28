@@ -1104,6 +1104,11 @@ export const breadthNoted = internalQuery({
       .withIndex("by_key", (q) => q.eq("key", "breadth-page"))
       .first();
     if (page) out["breadth-page"] = page.hash;
+    const written = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", "historybytes"))
+      .first();
+    if (written) out.historybytes = written.hash;
     return out;
   },
 });
@@ -1134,6 +1139,11 @@ export const breadth = internalAction({
         const at: Record<string, string> = await ctx.runQuery(internal.lichess.breadthNoted, {
           ids: [],
         });
+        // What the history of every source may write into the store, shared with PandaScore's
+        // (`pandascore.history`): live data must always have room on the free plan.
+        let written = Number(at.historybytes ?? 0);
+        const cap = Number(process.env.KIMING_HISTORY_MB || 200) * 1_000_000;
+        if (written >= cap) return;
         const page = Math.min(Math.max(Number(at["breadth-page"] ?? 1) || 1, 1), BREADTH_PAGES);
         const listing = await get<Listing>(`/top?page=${page}`);
         if (!listing) return;
@@ -1167,6 +1177,11 @@ export const breadth = internalAction({
               ? { key: `tour:${pick.id}`, hash: "whole" }
               : { key: `breadth:${pick.id}`, hash: String(Date.now()) },
           });
+          written += JSON.stringify(broadcast.games).length;
+          await ctx.runMutation(internal.ingest.put, {
+            digest: { key: "historybytes", hash: String(written) },
+          });
+          if (written >= cap) break;
         }
         // A page with nothing left after this run: the next run reads the next one.
         if (picks.length <= BREADTH_EVENTS)
