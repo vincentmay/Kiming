@@ -53,3 +53,20 @@ export const forgetLost = internalMutation({
     return null;
   },
 });
+
+/**
+ * Events written before their last day was copied out of `doc` (2026-11-28) get it, so that the
+ * jobs that ask for the events under way find them. Run once: `npx convex run repair:setEnds`.
+ */
+export const setEnds = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("tournaments")
+      .withIndex("by_end", (q) => q.eq("end", undefined))
+      .take(500);
+    for (const row of rows) await ctx.db.patch("tournaments", row._id, { end: row.doc.end });
+    return rows.length;
+  },
+});
