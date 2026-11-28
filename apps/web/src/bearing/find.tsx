@@ -16,7 +16,8 @@ import { useFollow } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { GROUPS, type Target, defined, everything, standing, target } from "./lists";
 import { standIn } from "./model";
-import { rankingTitle } from "./ranking";
+import { isRated } from "../lib/ratings";
+import { KIMING_RATING, rankingTitle } from "./ranking";
 import { Disc } from "./ui";
 
 /** Where a followable thing's page is; organisations and whole games have none. */
@@ -163,23 +164,35 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
         .map((t) => ({ kind: "tournament", id: t.id }) satisfies Follow),
     );
     if (events.length) out.push({ label: "Events on now and coming", entries: events });
-    const rankings = atlas.world.rankings
-      .filter((r) => r.entries.length)
-      .map((r): Entry => ({
+    const disc = (
+      <span
+        className="bx-disc bx-disc-plain"
+        style={{ "--s": "32px" } as CSSProperties}
+        aria-hidden
+      >
+        <ListOrdered size={15} />
+      </span>
+    );
+    const listed = atlas.world.rankings.filter((r) => r.entries.length);
+    const rankings = [
+      ...listed.map((r): Entry => ({
         key: `ranking:${r.discipline}`,
         href: `/ranking/${encodeURIComponent(r.discipline)}`,
-        disc: (
-          <span
-            className="bx-disc bx-disc-plain"
-            style={{ "--s": "32px" } as CSSProperties}
-            aria-hidden
-          >
-            <ListOrdered size={15} />
-          </span>
-        ),
+        disc,
         name: rankingTitle(r, board),
         line: `${r.entries.length} places`,
-      }));
+      })),
+      // A game without a ranking of its own has Kiming's.
+      ...atlas.world.disciplines
+        .filter((d) => isRated(d.id) && !listed.some((r) => r.discipline === d.id))
+        .map((d): Entry => ({
+          key: `ranking:${d.id}`,
+          href: `/ranking/${encodeURIComponent(d.id)}`,
+          disc,
+          name: KIMING_RATING,
+          line: d.name,
+        })),
+    ];
     if (rankings.length) out.push({ label: "Rankings", entries: rankings });
     return out;
   }, [atlas, board, q, recents, fide]);

@@ -40,6 +40,13 @@ crons.interval("chess faces", { hours: 2 }, internal.lichess.faces, {});
 // Rounds of chess events that the hourly look missed, or that the store has lost, are read again.
 crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
 
+// Finished series for Kiming's own ratings: two years back at first, a little each hour, then
+// only what is new (`ratings.ts`).
+crons.interval("results", { hours: 1 }, internal.ratings.backfill, {});
+
+// Kiming's ratings, worked out afresh from those results.
+crons.interval("ratings", { hours: 24 }, internal.ratings.recompute, {});
+
 // What the store says that cannot be right, written to the log once a day (`health.ts`).
 crons.interval("health", { hours: 24 }, internal.health.log, {});
 

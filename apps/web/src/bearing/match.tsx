@@ -19,7 +19,9 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { confident, winChance } from "@bearing/domain/rating";
 import { useHistory, useMeetings } from "../lib/meetings";
+import { useRatings } from "../lib/ratings";
 import { type Board, useBoard } from "./board";
 import { ChessStage } from "./chess/stage";
 import { Front, useRoom } from "./front";
@@ -310,6 +312,41 @@ function Meetings({ view, board }: { view: MatchView; board: Board }) {
 }
 
 /**
+ * Before the start: each side's chance to win, from Kiming's own ratings. Shown only where both
+ * ratings are sure enough to go by.
+ */
+function Chance({ view, board }: { view: MatchView; board: Board }) {
+  const [a, b] = view.sides;
+  const ids = useMemo(() => (a?.id && b?.id ? [a.id, b.id] : []), [a?.id, b?.id]);
+  const ratings = useRatings(ids);
+  const ra = a?.id ? ratings.get(a.id) : undefined;
+  const rb = b?.id ? ratings.get(b.id) : undefined;
+  if (view.sides.length !== 2 || !a || !b || !ra || !rb) return null;
+  if (!confident(ra, board.now) || !confident(rb, board.now)) return null;
+  const first = Math.round(winChance(ra, rb) * 100);
+  // Two sides drawn in the same ink are told apart by the second one stepping back.
+  const second = b.color === a.color || b.color.includes("--surface") ? "var(--ink3)" : b.color;
+  return (
+    <Block cap="Chance to win">
+      <div className="bx-mp-h2h bx-mp-odds">
+        <b aria-label={`${a.name} ${first}%`}>
+          <Disc side={a} size={26} />
+          {first}%
+        </b>
+        <span aria-hidden>
+          <i style={{ flexGrow: first, background: a.color }} />
+          <i style={{ flexGrow: 100 - first, background: second }} />
+        </span>
+        <b aria-label={`${b.name} ${100 - first}%`}>
+          {100 - first}%
+          <Disc side={b} size={26} />
+        </b>
+      </div>
+    </Block>
+  );
+}
+
+/**
  * Where the match sits in its event: in a sentence, then the event itself, the match the winner
  * goes on to, and where to watch.
  */
@@ -468,6 +505,7 @@ export function MatchPage({ matchId }: { matchId: string }) {
 
   const event = <InEvent key="event" view={view} board={board} />;
   const around = [
+    scheduled ? <Chance key="chance" view={view} board={board} /> : null,
     <Meetings key="meetings" view={view} board={board} />,
     scheduled || bare ? <Form key="form" view={view} board={board} /> : null,
   ];

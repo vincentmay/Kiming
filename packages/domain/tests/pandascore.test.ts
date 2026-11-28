@@ -5,7 +5,9 @@ import { disciplines } from "../src/sample/disciplines.ts";
 import { teamColors } from "../src/sources/colors.ts";
 import {
   type PandaMatch,
+  type PandaPast,
   type PandaSerie,
+  mapResult,
   mapSerie,
   prizeOf,
   seriesToFollow,
@@ -218,5 +220,49 @@ describe("a single-elimination bracket with a match for third place", () => {
     expect(pool.how).toBe("8 teams, single elimination");
     expect(pool.trees[0]!.lower).toEqual([]);
     expect(pool.trees[0]!.third).toBe("ps-match-7");
+  });
+});
+
+describe("results for the ratings", () => {
+  const base: PandaPast = {
+    id: 1201,
+    status: "finished",
+    forfeit: false,
+    draw: false,
+    begin_at: "2026-11-20T15:00:00Z",
+    end_at: "2026-11-20T17:42:10Z",
+    winner_id: 7,
+    opponents: [
+      { type: "Team", opponent: { id: 3, name: "MOUZ" } },
+      { type: "Team", opponent: { id: 7, name: "Team Vitality" } },
+    ],
+    results: [
+      { team_id: 3, score: 1 },
+      { team_id: 7, score: 2 },
+    ],
+    tournament: { tier: "s" },
+  };
+
+  test("a finished series becomes a result, named as the store names its teams", () => {
+    expect(mapResult(base, "cs2")).toEqual({
+      key: "ps-match-1201",
+      game: "cs2",
+      at: Date.parse("2026-11-20T17:42:10Z"),
+      teams: ["ps-team-3", "ps-team-7"],
+      names: ["MOUZ", "Team Vitality"],
+      winner: 1,
+      score: [1, 2],
+      tier: "s",
+    });
+  });
+
+  test("a draw is kept without a winner; what says nothing about strength is left out", () => {
+    expect(mapResult({ ...base, winner_id: null, draw: true }, "cs2")?.winner).toBeUndefined();
+    expect(mapResult({ ...base, winner_id: null, draw: true }, "cs2")?.key).toBe("ps-match-1201");
+    expect(mapResult({ ...base, winner_id: null }, "cs2")).toBeNull();
+    expect(mapResult({ ...base, forfeit: true }, "cs2")).toBeNull();
+    expect(mapResult({ ...base, status: "canceled" }, "cs2")).toBeNull();
+    expect(mapResult({ ...base, opponents: base.opponents!.slice(0, 1) }, "cs2")).toBeNull();
+    expect(mapResult({ ...base, end_at: null, begin_at: null }, "cs2")).toBeNull();
   });
 });

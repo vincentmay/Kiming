@@ -19,6 +19,7 @@ import type * as lichess from "../lichess.js";
 import type * as lolesports from "../lolesports.js";
 import type * as meetings from "../meetings.js";
 import type * as pandascore from "../pandascore.js";
+import type * as ratings from "../ratings.js";
 import type * as repair from "../repair.js";
 import type * as sample from "../sample.js";
 import type * as share from "../share.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   lolesports: typeof lolesports;
   meetings: typeof meetings;
   pandascore: typeof pandascore;
+  ratings: typeof ratings;
   repair: typeof repair;
   sample: typeof sample;
   share: typeof share;

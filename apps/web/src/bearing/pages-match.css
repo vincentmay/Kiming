@@ -401,6 +401,13 @@ a.bx-mp-sbn:hover {
   flex: 0 0 0;
   min-width: 0;
 }
+/* The chance to win: each side's mark beside its share. */
+.bx-mp-odds > b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
 .bx-mp-even {
   width: 30px;
   height: 30px;
