@@ -32,33 +32,60 @@ const ASKED = "wd:";
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** The players without a picture who have not been looked up on Wikidata yet. */
+/** Players of one game read in one run, onwards from where the last run stopped. */
+const SCAN = 3000;
+const CURSOR = "wd-cursor:";
+
+/**
+ * The players without a picture who have not been looked up on Wikidata yet. Each game's
+ * players are read in the order they came into the store, from where the last run stopped
+ * (`wd-cursor:<game>`), a few thousand at a time: the store holds far more than one read can.
+ */
 export const wanting = internalQuery({
   args: {},
-  returns: v.array(v.object({ key: v.string(), kind: v.string(), id: v.string() })),
+  returns: v.object({
+    wanted: v.array(v.object({ key: v.string(), kind: v.string(), id: v.string() })),
+    cursors: v.array(v.object({ game: v.string(), at: v.number() })),
+  }),
   handler: async (ctx) => {
-    const asked = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", ASKED).lt("key", `${ASKED}￿`))
-      .take(16000);
-    const done = new Set(asked.map((row) => row.key.slice(ASKED.length)));
     const out: { key: string; kind: string; id: string }[] = [];
+    const cursors: { game: string; at: number }[] = [];
     for (const game of ["chess", "cs2", "lol", "rocket-league", "trackmania"] as const) {
+      const held = await ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.eq("key", `${CURSOR}${game}`))
+        .first();
+      const from = Number(held?.hash ?? 0);
       const rows = await ctx.db
         .query("competitors")
-        .withIndex("by_doc_discipline", (q) => q.eq("doc.discipline", game))
-        .take(6000);
-      for (const { key, doc } of rows) {
-        if (doc.kind !== "player" || doc.image || done.has(key)) continue;
-        if (game === "chess") {
-          if (key.startsWith("fide-")) out.push({ key, kind: "fide", id: key.slice(5) });
-          continue;
-        }
-        const page = liquipediaPage(game, doc.handle);
-        if (page) out.push({ key, kind: "liquipedia", id: page });
+        .withIndex("by_doc_discipline", (q) =>
+          q.eq("doc.discipline", game).gt("_creationTime", from),
+        )
+        .take(SCAN);
+      let reached = from;
+      for (const { key, doc, _creationTime } of rows) {
+        if (out.length >= PER_RUN) break;
+        reached = _creationTime;
+        if (doc.kind !== "player" || doc.image) continue;
+        const wanted =
+          game === "chess"
+            ? key.startsWith("fide-")
+              ? { key, kind: "fide", id: key.slice(5) }
+              : null
+            : (() => {
+                const page = liquipediaPage(game, doc.handle);
+                return page ? { key, kind: "liquipedia", id: page } : null;
+              })();
+        if (!wanted) continue;
+        const asked = await ctx.db
+          .query("digests")
+          .withIndex("by_key", (q) => q.eq("key", `${ASKED}${key}`))
+          .first();
+        if (!asked) out.push(wanted);
       }
+      if (reached !== from) cursors.push({ game, at: reached });
     }
-    return out.slice(0, PER_RUN);
+    return { wanted: out, cursors };
   },
 });
 
@@ -67,9 +94,20 @@ export const setPictures = internalMutation({
   args: {
     found: v.array(v.object({ key: v.string(), image: v.string(), credit: v.string() })),
     asked: v.array(v.string()),
+    /** Each game's players have been read up to here: the next run carries on after it. */
+    cursors: v.optional(v.array(v.object({ game: v.string(), at: v.number() }))),
   },
   returns: v.null(),
-  handler: async (ctx, { found, asked }) => {
+  handler: async (ctx, { found, asked, cursors }) => {
+    for (const { game, at } of cursors ?? []) {
+      const key = `${CURSOR}${game}`;
+      const row = await ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      if (!row) await ctx.db.insert("digests", { key, hash: String(at) });
+      else await ctx.db.patch("digests", row._id, { hash: String(at) });
+    }
     const hit = new Map(found.map((f) => [f.key, f]));
     for (const key of asked) {
       const note = `${ASKED}${key}`;
@@ -101,10 +139,7 @@ export const pictures = internalAction({
   returns: v.null(),
   handler: async (ctx) => {
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
-    const wanted: { key: string; kind: string; id: string }[] = await ctx.runQuery(
-      internal.wikidata.wanting,
-      {},
-    );
+    const { wanted, cursors } = await ctx.runQuery(internal.wikidata.wanting, {});
     for (let i = 0; i < wanted.length; i += BATCH) {
       const batch = wanted.slice(i, i + BATCH);
       const keys = batch.map((w) => ({ kind: w.kind, id: w.id }) as WikidataKey);
@@ -137,6 +172,8 @@ export const pictures = internalAction({
         asked: batch.map((w) => w.key),
       });
     }
+    // Everyone read was asked about: the next run reads on from here.
+    await ctx.runMutation(internal.wikidata.setPictures, { found: [], asked: [], cursors });
     return null;
   },
 });

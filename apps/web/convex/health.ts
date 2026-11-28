@@ -66,10 +66,11 @@ export const report = internalQuery({
     const today = new Date(now).toISOString().slice(0, 10);
     const events = await ctx.db
       .query("tournaments")
-      .withIndex("by_end", (q) => q.gte("end", today))
+      .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).gte("end", today))
       .take(500);
-    for (const { key, doc } of events) {
-      if (doc.start > today) continue;
+    for (const { key, doc, minor } of events) {
+      // Tiers C and D are read every few hours, in turn (`pandascore.sync`).
+      if (doc.start > today || minor) continue;
       const age = (now - Date.parse(doc.provenance.checkedAt)) / HOUR;
       if (age > 3)
         findings.push({ rule: "under way, not checked for 3 hours", what: doc.name, id: key });

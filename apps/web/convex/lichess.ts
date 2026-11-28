@@ -453,8 +453,7 @@ export const gaps = internalQuery({
     let reads = 0;
     for (const { key, doc, minor } of events) {
       // The lower tiers are the breadth's to read, a round once it is over (`breadth`).
-      if (!key.startsWith("lichess-") || done.has(key) || minor || reads > BACKFILL_READS)
-        continue;
+      if (!key.startsWith("lichess-") || done.has(key) || minor || reads > BACKFILL_READS) continue;
       const rounds = [];
       for (const stage of doc.stages)
         for (const round of stage.rounds) {
@@ -1126,17 +1125,23 @@ export const breadth = internalAction({
         const page = Math.min(Math.max(Number(at["breadth-page"] ?? 1) || 1, 1), BREADTH_PAGES);
         const listing = await get<Listing>(`/top?page=${page}`);
         if (!listing) return;
-        const listed = [
-          ...(listing.active ?? []),
-          ...(listing.past?.currentPageResults ?? []),
-        ].map((entry) => entry.tour.id);
+        const listed = [...(listing.active ?? []), ...(listing.past?.currentPageResults ?? [])].map(
+          (entry) => entry.tour.id,
+        );
         const noted: Record<string, string> = await ctx.runQuery(internal.lichess.breadthNoted, {
           ids: listed,
         });
         const picks = breadthPicks(listing, noted, Date.now());
         for (const pick of picks.slice(0, BREADTH_EVENTS)) {
           await pause(BREADTH_BREATH);
-          const broadcast = await fetchBroadcast(pick.id, true, undefined, undefined, [], !pick.lower);
+          const broadcast = await fetchBroadcast(
+            pick.id,
+            true,
+            undefined,
+            undefined,
+            [],
+            !pick.lower,
+          );
           if (!broadcast) continue;
           const finished = new Set(broadcast.rounds.filter((r) => r.finished).map((r) => r.id));
           const whole = broadcast.rounds.length > 0 && finished.size === broadcast.rounds.length;

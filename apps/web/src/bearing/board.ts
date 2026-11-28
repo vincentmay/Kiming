@@ -83,7 +83,7 @@ export function useBoard(
     };
   }, [detailed.atlas, ids]);
   const theirs = useArchived(detailed.atlas, named2.events, named2.people);
-  const atlas = useHeard(theirs.atlas, match, event);
+  const atlas = useHeard(theirs.atlas, match, event, !detailed.loading);
   const loading = own.loading || detailed.loading || theirs.loading;
   const now = useMinute();
   const times = useTimes();
@@ -101,14 +101,28 @@ export function useBoard(
  * What is heard goes into the whole world, and the viewer's marks are laid over it again: a
  * game kept to watch later shows none of its moves.
  */
-function useHeard(seen: Atlas, match?: string, event?: string): Atlas {
+function useHeard(
+  seen: Atlas,
+  match?: string,
+  event?: string,
+  /** The match has been read whole: what it lacks now, the store does not have. */
+  read = true,
+): Atlas {
   const atlas = rawOf(seen);
   const one = match ? atlas.match(match) : undefined;
+  // A game of the lower tiers, kept without its moves: its round is read once, here.
+  const bare =
+    read &&
+    one?.status === "finished" &&
+    one.games.length === 1 &&
+    !!one.games[0]?.ref &&
+    !one.games[0].moves?.length;
   // The round to listen to: the one a game of this match is being played in.
   const round = useMemo(() => {
     if (one) {
       const playing = one.games.find((g) => g.status === "live" && g.ref);
       if (playing) return roundOf(playing);
+      if (bare) return roundOf(one.games[0]);
       return one.games[0]?.ref || !lichessId(one.id) ? undefined : lichessId(one.roundId);
     }
     if (!event || !lichessId(event)) return undefined;
@@ -121,7 +135,7 @@ function useHeard(seen: Atlas, match?: string, event?: string): Atlas {
       if (id) rounds.add(id);
     }
     return [...rounds].sort().at(-1);
-  }, [atlas, one, event]);
+  }, [atlas, one, event, bare]);
   const game = one?.games[0];
   const how = !one
     ? round
@@ -129,7 +143,7 @@ function useHeard(seen: Atlas, match?: string, event?: string): Atlas {
       : undefined
     : one.status === "live"
       ? "live"
-      : one.status === "finished" && !game?.ref && !game?.moves?.length
+      : bare || (one.status === "finished" && !game?.ref && !game?.moves?.length)
         ? "once"
         : undefined;
   const heard = useRoundGames(round, round ? how : undefined);

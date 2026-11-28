@@ -58,7 +58,11 @@ export const events = internalQuery({
       .take(2000);
     return rows.flatMap(({ key, hash }) => {
       try {
-        const { name, start, end } = JSON.parse(hash) as { name: string; start: string; end: string };
+        const { name, start, end } = JSON.parse(hash) as {
+          name: string;
+          start: string;
+          end: string;
+        };
         return [{ key: key.slice("major:".length), name, start, end }];
       } catch {
         return [];

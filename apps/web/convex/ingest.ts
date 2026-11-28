@@ -179,7 +179,8 @@ export const put = internalMutation({
         Date.parse(doc.provenance.checkedAt) - Date.parse(row.doc.provenance.checkedAt) >
           30 * 60_000;
       const small = isMinor(doc.tier) || undefined;
-      if (!row) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor: small, doc });
+      if (!row)
+        await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor: small, doc });
       else if (!unchanged || stale || row.end !== doc.end || row.minor !== small)
         await ctx.db.patch("tournaments", row._id, { end: doc.end, minor: small, doc });
     }
