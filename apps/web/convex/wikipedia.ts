@@ -38,20 +38,36 @@ const SCOPE = "wikipedia";
 const SOURCE = "Wikipedia";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Events whose article is looked for in one run; each is a search and a page or two. */
+const SEARCHES = 4;
 
-/** The Counter-Strike events worth an article: the top tier, and anything called a Major. */
+/**
+ * The Counter-Strike events worth an article: the top tier, and anything called a Major, of any
+ * year. PandaScore's sync names each apart as it hands it over (`pandascore.store`), so that the
+ * store's thousands of events are not read to find the few.
+ */
 export const events = internalQuery({
   args: {},
   returns: v.array(
     v.object({ key: v.string(), name: v.string(), start: v.string(), end: v.string() }),
   ),
   handler: async (ctx) => {
-    const rows = await ctx.db.query("tournaments").take(1000);
-    return rows.flatMap(({ key, doc }) =>
-      doc.discipline === "cs2" && (doc.tier === "S" || /\bmajor\b/i.test(doc.name))
-        ? [{ key, name: doc.name, start: doc.start, end: doc.end }]
-        : [],
-    );
+    const rows = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "major:").lt("key", "major:￿"))
+      .take(2000);
+    return rows.flatMap(({ key, hash }) => {
+      try {
+        const { name, start, end } = JSON.parse(hash) as {
+          name: string;
+          start: string;
+          end: string;
+        };
+        return [{ key: key.slice("major:".length), name, start, end }];
+      } catch {
+        return [];
+      }
+    });
   },
 });
 
@@ -248,6 +264,7 @@ export const sync = internalAction({
     const note = (key: string, hash: string) =>
       ctx.runMutation(internal.ingest.put, { digest: { key, hash } });
 
+    let searched = 0;
     for (const event of list) {
       const keys = {
         title: `${SCOPE}:${event.key}:title`,
@@ -263,6 +280,8 @@ export const sync = internalAction({
       let read: WikiMatch[] | undefined;
       const none = title?.startsWith("none:");
       if (!title || (none && now - Number(title.slice("none:".length)) > DAY)) {
+        // Years of Majors wait their turn: a few articles are looked for a run.
+        if (searched++ >= SEARCHES) continue;
         const found = await find(event);
         if (found === null) continue;
         title = found ? found.title : `none:${now}`;

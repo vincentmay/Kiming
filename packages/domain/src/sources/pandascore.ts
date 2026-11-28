@@ -346,6 +346,16 @@ function explain(
   return parts.join(" ");
 }
 
+/**
+ * An edition's tier: the highest of its stages'. PandaScore names them "s" (the top of the game)
+ * to "d"; an edition whose stages name none counts as "B", as it always has.
+ */
+export function tierOf(tiers: (string | null | undefined)[]): Tournament["tier"] {
+  for (const tier of ["s", "a", "b", "c", "d"] as const)
+    if (tiers.includes(tier)) return tier.toUpperCase() as Tournament["tier"];
+  return "B";
+}
+
 /** One edition of a competition as a tournament with its stages, teams, players and matches. */
 export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: number): Mapped {
   const { league, serie } = source;
@@ -526,7 +536,7 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
     short: league.name,
     series: league.name,
     image: league.image_url ?? undefined,
-    tier: tiers.includes("s") ? "S" : tiers.includes("a") ? "A" : "B",
+    tier: tierOf(tiers),
     organizer: "",
     location: offline?.country ? { city: "", country: offline.country } : null,
     start: day(start),

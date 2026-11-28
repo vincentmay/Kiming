@@ -121,7 +121,7 @@ export function Schedule() {
   const shown = atlas.world.tournaments.filter(
     (t) => scope === "all" || followed.has(t.id) || wanted.some((m) => m.tournamentId === t.id),
   );
-  const tier = (t: Tournament) => "SAB".indexOf(t.tier);
+  const tier = (t: Tournament) => "SABCD".indexOf(t.tier);
   const running = shown
     .filter((t) => t.start <= key && key <= t.end)
     .sort((x, y) => tier(x) - tier(y) || x.start.localeCompare(y.start));

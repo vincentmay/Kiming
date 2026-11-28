@@ -215,13 +215,15 @@ async function scopeOf(
         break;
       }
       case "discipline": {
+        // The game's latest events, of the top tiers: the store holds every year of them.
         const rows = await ctx.db
           .query("tournaments")
-          .withIndex("by_doc_discipline", (q) =>
+          .withIndex("by_doc_discipline_and_end", (q) =>
             q.eq("doc.discipline", f.id as Infer<typeof disciplineId>),
           )
+          .order("desc")
           .take(GAME_EVENTS);
-        for (const t of rows) tournaments.add(t.key);
+        for (const t of rows) if (!t.minor) tournaments.add(t.key);
         break;
       }
     }

@@ -30,18 +30,27 @@ const DEPTH = 60;
 
 /** The Counter-Strike teams the store has, and the day of the ranking it holds. */
 export const state = internalQuery({
-  args: {},
+  args: { names: v.array(v.string()) },
   returns: v.object({
     title: v.optional(v.string()),
     teams: v.array(v.object({ id: v.string(), name: v.string(), short: v.string() })),
   }),
-  handler: async (ctx) => {
+  handler: async (ctx, { names }) => {
     const rankings = await ctx.db.query("rankings").take(100);
-    const teams = (await ctx.db.query("competitors").take(8000)).flatMap((row) =>
-      row.doc.kind === "team" && row.doc.discipline === "cs2"
-        ? [{ id: row.doc.id, name: row.doc.name, short: row.doc.short }]
-        : [],
-    );
+    // The ranked teams, found by name: the store holds thousands of teams of every year.
+    const seen = new Set<string>();
+    const teams = [];
+    for (const name of names.slice(0, 100)) {
+      const rows = await ctx.db
+        .query("competitors")
+        .withSearchIndex("search_doc_name", (q) => q.search("doc.name", name))
+        .take(8);
+      for (const row of rows)
+        if (row.doc.kind === "team" && row.doc.discipline === "cs2" && !seen.has(row.key)) {
+          seen.add(row.key);
+          teams.push({ id: row.doc.id, name: row.doc.name, short: row.doc.short });
+        }
+    }
     return { title: rankings.find((r) => r.doc.discipline === "cs2")?.doc.title, teams };
   },
 });
@@ -99,7 +108,15 @@ export const setSince = internalMutation({
   returns: v.null(),
   handler: async (ctx, { teams }) => {
     const wanted = new Map(teams.map((t) => [t.teamId, t.since]));
-    for (const row of await ctx.db.query("stints").take(8000)) {
+    const rows = [];
+    for (const teamId of wanted.keys())
+      rows.push(
+        ...(await ctx.db
+          .query("stints")
+          .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", teamId))
+          .take(150)),
+      );
+    for (const row of rows) {
       const since = wanted.get(row.doc.teamId);
       if (!since || row.doc.from || row.doc.to) continue;
       const player = await ctx.db
@@ -135,7 +152,9 @@ export const sync = internalAction({
     const latest = found[0];
     if (!latest) return null;
     const title = `Valve world ranking · ${latest.date}`;
-    const { teams } = await ctx.runQuery(internal.valve.state, {});
+    const { teams } = await ctx.runQuery(internal.valve.state, {
+      names: latest.rows.slice(0, DEPTH).map((row) => row.team),
+    });
     await lineups(ctx, latest, teams);
     const now = latest.rows;
     const was = new Map((found[1]?.rows ?? []).map((row) => [row.team, row.rank]));

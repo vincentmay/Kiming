@@ -1,7 +1,9 @@
+import { isMinor } from "@bearing/domain";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, internalQuery } from "./_generated/server";
+import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
 import { pictureKey, readablePicture } from "@bearing/domain";
+import { check } from "./alerts";
 import { seasonPart } from "./seasons";
 import { competitor, match, stint, tournament } from "./validators";
 
@@ -134,8 +136,16 @@ export const put = internalMutation({
     matches: v.optional(v.array(match)),
     /** The fingerprint of this piece, kept so that the same piece need not be sent again. */
     digest: v.optional(v.object({ key: v.string(), hash: v.string() })),
+    /** The matches belong to an event of tier C or D (`isMinor`). */
+    minor: v.optional(v.boolean()),
+    /**
+     * An event long over, read for the record. Teams, players and stints already in the store
+     * describe them as they are now and are left alone; only those it lacks are written.
+     */
+    past: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
+    const minor = args.minor || undefined;
     if (args.digest) {
       const { key, hash } = args.digest;
       const row = await ctx.db
@@ -155,7 +165,8 @@ export const put = internalMutation({
       // source has none, and so is the colour read from the picture.
       const kept =
         doc.kind === "player" ? keepPicture(doc, row?.doc.kind === "player" ? row.doc : doc) : doc;
-      const written = !row || !same(row.doc, kept);
+      // An event long over leaves a team or player already here as it is now.
+      const written = !row || (!args.past && !same(row.doc, kept));
       if (!row) await ctx.db.insert("competitors", { key: doc.id, doc: kept });
       else if (written) await ctx.db.patch("competitors", row._id, { doc: kept });
       if (written && unread(kept)) fresh.push(doc.id);
@@ -171,7 +182,8 @@ export const put = internalMutation({
       // Since when, where another source has found it out, is kept.
       const kept = row && !doc.from && row.doc.from ? { ...doc, from: row.doc.from } : doc;
       if (!row) await ctx.db.insert("stints", { key: doc.id, doc });
-      else if (!same(row.doc, kept)) await ctx.db.patch("stints", row._id, { doc: kept });
+      else if (!args.past && !same(row.doc, kept))
+        await ctx.db.patch("stints", row._id, { doc: kept });
     }
     for (const fresh of args.matches ?? []) {
       const row = await ctx.db
@@ -181,8 +193,9 @@ export const put = internalMutation({
       const doc = keepDetail(row?.doc, fresh);
       const live = doc.status === "live";
       const at = Date.parse(doc.scheduledAt);
-      if (!row) await ctx.db.insert("matches", { key: doc.id, live, at, doc });
-      else if (!same(row.doc, doc)) await ctx.db.patch("matches", row._id, { live, at, doc });
+      if (!row) await ctx.db.insert("matches", { key: doc.id, live, at, minor, doc });
+      else if (!same(row.doc, doc) || row.minor !== minor)
+        await ctx.db.patch("matches", row._id, { live, at, minor, doc });
     }
     const doc = args.tournament;
     if (doc) {
@@ -210,9 +223,11 @@ export const put = internalMutation({
         row &&
         Date.parse(doc.provenance.checkedAt) - Date.parse(row.doc.provenance.checkedAt) >
           30 * 60_000;
-      if (!row) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, doc });
-      else if (!unchanged || stale || row.end !== doc.end)
-        await ctx.db.patch("tournaments", row._id, { end: doc.end, doc });
+      const small = isMinor(doc.tier) || undefined;
+      if (!row)
+        await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor: small, doc });
+      else if (!unchanged || stale || row.end !== doc.end || row.minor !== small)
+        await ctx.db.patch("tournaments", row._id, { end: doc.end, minor: small, doc });
     }
   },
 });
@@ -256,18 +271,33 @@ export const liveKeys = internalQuery({
   handler: async (ctx, { prefix }) => {
     const rows = await ctx.db
       .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", true))
+      .withIndex("by_live_and_key", (q) =>
+        q.eq("live", true).gte("key", prefix).lt("key", `${prefix}\uffff`),
+      )
       .take(500);
-    return rows.filter((r) => r.key.startsWith(prefix)).map((r) => r.key);
+    return rows.map((r) => r.key);
   },
 });
 
 const MINUTE = 60_000;
 
+/** One match of a source being played, told by the start of its id: `ps-`, `lichess-`. */
+async function underWay(ctx: MutationCtx, prefix: string) {
+  return ctx.db
+    .query("matches")
+    .withIndex("by_live_and_key", (q) =>
+      q.eq("live", true).gte("key", prefix).lt("key", `${prefix}\uffff`),
+    )
+    .first();
+}
+
 /**
  * Once a minute: is anything being played, or about to be? Only then are the sources asked
  * again, now and half a minute from now, so a live match is never more than thirty seconds
- * behind. When nothing is on this is one cheap read and nothing else.
+ * behind; and only the source that has it. When nothing is on this is a few reads of one row.
+ *
+ * The alerts ride on the same minute (`alerts.check`), so that one job wakes once a minute
+ * and not two.
  */
 export const tick = internalMutation({
   args: {},
@@ -275,24 +305,19 @@ export const tick = internalMutation({
     const source = await ctx.db.query("source").first();
     if (source?.kind !== "live" || source.loading) return;
     const now = Date.now();
-    const live = await ctx.db
+    const esports = await underWay(ctx, "ps-");
+    const chess = await underWay(ctx, "lichess-");
+    // Not yet marked live, but due: scheduled to have begun within the last few hours. Only
+    // matches still waiting are read, not every one that ended in those hours.
+    const due = await ctx.db
       .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", true))
-      .first();
-    // Not yet marked live, but due: scheduled to have begun within the last few hours.
-    const due = live
-      ? null
-      : (
-          await ctx.db
-            .query("matches")
-            .withIndex("by_live_and_at", (q) =>
-              q
-                .eq("live", false)
-                .gte("at", now - 240 * MINUTE)
-                .lte("at", now + MINUTE),
-            )
-            .take(200)
-        ).find((r) => r.doc.status === "scheduled");
+      .withIndex("by_doc_status_and_at", (q) =>
+        q
+          .eq("doc.status", "scheduled")
+          .gte("at", now - 240 * MINUTE)
+          .lte("at", now + MINUTE),
+      )
+      .take(20);
     // A chess event whose next round is due is looked at even though the store knows of no
     // game in it yet: the pairings of a round are often out only as it begins.
     const watched = await ctx.db
@@ -303,17 +328,15 @@ export const tick = internalMutation({
       const at = Number(row.hash);
       return at > 0 && at <= now + 30_000;
     });
-    if (!live && !due) {
-      if (round)
-        for (const delay of [0, 30_000])
-          await ctx.scheduler.runAfter(delay, internal.lichess.refresh, {});
-      return;
-    }
+    const panda = esports || due.some((r) => r.key.startsWith("ps-"));
+    const lichess = chess || round || due.some((r) => r.key.startsWith("lichess-"));
     for (const delay of [0, 30_000]) {
-      await ctx.scheduler.runAfter(delay, internal.pandascore.refresh, {});
-      await ctx.scheduler.runAfter(delay, internal.lichess.refresh, {});
+      if (panda) await ctx.scheduler.runAfter(delay, internal.pandascore.refresh, {});
+      if (lichess) await ctx.scheduler.runAfter(delay, internal.lichess.refresh, {});
       // After the scores, what is happening inside the League games under way.
-      await ctx.scheduler.runAfter(delay + 5_000, internal.lolesports.enrich, { live: true });
+      if (esports)
+        await ctx.scheduler.runAfter(delay + 5_000, internal.lolesports.enrich, { live: true });
     }
+    await check(ctx);
   },
 });

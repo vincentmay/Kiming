@@ -12,7 +12,7 @@ import {
 } from "react";
 import { useFideSearch } from "../lib/fide";
 import { useRecents } from "../lib/recents";
-import { useFollow } from "../lib/world";
+import { useFollow, useFound } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { GROUPS, type Target, defined, everything, fideSide, standing, target } from "./lists";
 import { isRated } from "../lib/ratings";
@@ -90,12 +90,16 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
   const q = query.trim().toLowerCase();
   const recents = useRecents();
   const fide = useFideSearch(query);
+  // Teams, players and events of every year, found in the store by name: the screens have
+  // only the last few weeks at hand.
+  const found = useFound(atlas, query);
 
   const groups = useMemo(() => {
     const out: { label: string; entries: Entry[] }[] = [];
     if (q) {
+      const wide = { ...board, atlas: found };
       // A name that starts with what was typed comes before one that only contains it.
-      const hits = everything(atlas)
+      const hits = everything(found)
         .map((x) => {
           const words = x.words.toLowerCase();
           const rank = words.startsWith(q)
@@ -113,14 +117,14 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
         const entries = hits
           .filter((h) => h.group === label)
           .slice(0, 5)
-          .map((h) => target(atlas, h.follow))
+          .map((h) => target(found, h.follow))
           .filter(defined)
-          .map((t) => entryOf(board, t));
+          .map((t) => entryOf(wide, t));
         if (entries.length) out.push({ label, entries });
       }
       // Chess players who are in no event Kiming has, from FIDE's own list.
       const others = fide
-        .filter((p) => !atlas.player(p.id))
+        .filter((p) => !found.player(p.id))
         .slice(0, 5)
         .map((p): Entry => ({
           key: `fide:${p.id}`,
@@ -149,7 +153,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
     if (recent.length) out.push({ label: "Recently looked at", entries: recent });
     const followed = of(atlas.world.follows).slice(0, 6);
     if (followed.length) out.push({ label: "Following", entries: followed });
-    const tier = { S: 0, A: 1, B: 2 } as const;
+    const tier = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
     const events = of(
       atlas.world.tournaments
         .filter((t) => tournamentStatus(atlas, t, board.now) !== "completed")
@@ -189,7 +193,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
     ];
     if (rankings.length) out.push({ label: "Rankings", entries: rankings });
     return out;
-  }, [atlas, board, q, recents, fide]);
+  }, [atlas, board, found, q, recents, fide]);
 
   const flat = groups.flatMap((g) => g.entries);
   const [at, setAt] = useState(0);

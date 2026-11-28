@@ -84,11 +84,11 @@ describe("the world in the store", () => {
     expect(whole.tournaments.some((x) => x.id === old.id)).toBe(true);
     expect(recent.tournaments.some((x) => x.id === old.id)).toBe(false);
     expect(recent.tournaments.length).toBe(whole.tournaments.length - 1);
-    // Teams are always there; a chess player only through a recent event.
-    const kept = new Set(recent.competitors.map((c) => c.id));
-    expect(whole.competitors.filter((c) => c.kind === "team").every((c) => kept.has(c.id))).toBe(
-      true,
-    );
+    // A team or a chess player through a recent event it plays in; a player through their team.
+    const sides = new Set(recent.tournaments.flatMap((x) => x.participantIds));
+    const rostered = new Set(recent.stints.map((s) => s.playerId));
+    expect(recent.competitors.every((c) => sides.has(c.id) || rostered.has(c.id))).toBe(true);
+    expect(recent.stints.every((s) => sides.has(s.teamId) && !s.to)).toBe(true);
     const events = recent.tournaments.filter((x) => x.discipline === "chess");
     const playing = new Set(events.flatMap((x) => x.participantIds));
     expect(

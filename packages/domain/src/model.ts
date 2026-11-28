@@ -152,7 +152,11 @@ export interface Tournament {
   name: string;
   short: string;
   series?: string;
-  tier: "S" | "A" | "B";
+  /**
+   * How high the event stands in its game: "S" is the top, "D" the bottom. Events of tiers C and
+   * D are kept in the store but not read by every screen at once (`isMinor`).
+   */
+  tier: "S" | "A" | "B" | "C" | "D";
   organizer: string;
   location: { city: string; country: string; venue?: string } | null;
   start: string;
@@ -409,4 +413,9 @@ export interface Ranking {
    * `rank` is the place the source gives, which the position in this list need not be.
    */
   entries: { competitorId: string; points: number; change: number; rank?: number; name?: string }[];
+}
+
+/** The tiers below the top three: kept in the store, read only by the pages that show them. */
+export function isMinor(tier: Tournament["tier"]): boolean {
+  return tier === "C" || tier === "D";
 }

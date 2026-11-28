@@ -10,7 +10,7 @@ import {
 import { SAMPLE_FOLLOWS, SAMPLE_NOW } from "@bearing/domain/sample/follows";
 import { convexQuery } from "@convex-dev/react-query";
 import { type QueryClient, queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "../../convex/_generated/api";
 import { useAccountFollows, useAccountMarks, useMarkWriter, useToggleFollow } from "./account";
 import { reader, storeName } from "./backend";
@@ -196,6 +196,8 @@ export function useArchived(
   seen: Atlas,
   tournaments: string[],
   competitors: string[],
+  /** Organisations whose teams are all wanted, whether the screens have them or not. */
+  organizations: string[] = NONE,
 ): { atlas: Atlas; loading: boolean } {
   // Read into the whole world, and the viewer's marks laid over it again.
   const atlas = rawOf(seen);
@@ -203,26 +205,65 @@ export function useArchived(
     () => ({
       tournaments: [...new Set(tournaments)].filter((id) => !atlas.tournament(id)).sort(),
       competitors: [...new Set(competitors)].filter((id) => !atlas.competitor(id)).sort(),
+      organizations: [...new Set(organizations)].sort(),
     }),
-    [atlas, tournaments, competitors],
+    [atlas, tournaments, competitors, organizations],
   );
-  const on = !!reader && wanted.tournaments.length + wanted.competitors.length > 0;
+  const on =
+    !!reader &&
+    wanted.tournaments.length + wanted.competitors.length + wanted.organizations.length > 0;
   const { data, isPending } = useQuery({
     ...convexQuery(api.world.archive, wanted),
     enabled: on,
   });
   const merged = useMemo(() => {
     if (!on || !data) return atlas;
-    const events = data.tournaments.filter((t) => !atlas.tournament(t.id));
-    const people = data.competitors.filter((c) => !atlas.competitor(c.id));
-    if (!events.length && !people.length) return atlas;
-    return new Atlas({
-      ...atlas.world,
-      tournaments: [...atlas.world.tournaments, ...events],
-      competitors: [...atlas.world.competitors, ...(people as World["competitors"])],
-    });
+    return withRead(atlas, data);
   }, [atlas, data, on]);
   return { atlas: useVeiled(merged), loading: on && isPending };
+}
+
+const NONE: string[] = [];
+
+/** The world with what was read by name put in: whatever of it the world does not have yet. */
+function withRead(
+  atlas: Atlas,
+  read: {
+    tournaments: World["tournaments"];
+    competitors: unknown[];
+    stints?: World["stints"];
+  },
+): Atlas {
+  const events = read.tournaments.filter((t) => !atlas.tournament(t.id));
+  const people = (read.competitors as World["competitors"]).filter((c) => !atlas.competitor(c.id));
+  const had = new Set(atlas.world.stints.map((s) => s.id));
+  const stints = (read.stints ?? []).filter((s) => !had.has(s.id));
+  if (!events.length && !people.length && !stints.length) return atlas;
+  return new Atlas({
+    ...atlas.world,
+    tournaments: [...atlas.world.tournaments, ...events],
+    competitors: [...atlas.world.competitors, ...people],
+    stints: [...atlas.world.stints, ...stints],
+  });
+}
+
+/**
+ * The same world with the teams, players and events whose names match what was typed, from
+ * the whole store: the screens have only the last few weeks at hand. Asked once typing has
+ * paused.
+ */
+export function useFound(atlas: Atlas, typed: string): Atlas {
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const on = !!reader && term.length >= 2;
+  const { data } = useQuery({
+    ...convexQuery(api.world.search, { text: term.toLowerCase() }),
+    enabled: on,
+  });
+  return useMemo(() => (on && data ? withRead(atlas, data) : atlas), [atlas, data, on]);
 }
 
 /**
@@ -277,11 +318,21 @@ export function useVeiled(raw: Atlas): Atlas {
   return useMemo(() => veilAtlas(raw, marks), [raw, marks]);
 }
 
-/** The indexed world, with the viewer's own follows and marks applied. */
+/**
+ * The indexed world, with the viewer's own follows and marks applied, and what they follow
+ * read in where the screens do not have it at hand: a team between its events, a player who has
+ * left one, an event long over, every team of a followed organisation.
+ */
 export function useAtlas(): Atlas {
   const world = useWorld();
   const follows = useMine(world);
-  return useVeiled(useMemo(() => new Atlas({ ...world, follows }), [world, follows]));
+  const seen = useVeiled(useMemo(() => new Atlas({ ...world, follows }), [world, follows]));
+  const named = useMemo(() => {
+    const of = (...kinds: Follow["kind"][]) =>
+      follows.filter((f) => kinds.includes(f.kind)).map((f) => f.id);
+    return { events: of("tournament"), people: of("team", "player"), orgs: of("organization") };
+  }, [follows]);
+  return useArchived(seen, named.events, named.people, named.orgs).atlas;
 }
 
 /**

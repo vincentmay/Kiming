@@ -9,6 +9,15 @@ const crons = cronJobs();
 crons.interval("lichess broadcasts", { hours: 1 }, internal.lichess.sync, {});
 crons.interval("pandascore", { hours: 1 }, internal.pandascore.syncAll, {});
 
+// Every edition PandaScore has that is over, this year first and the top tier first, a few
+// hundred requests an hour until all of it is in (`pandascore.history`).
+// At a set minute, so that it does not begin together with the jobs above.
+crons.cron("pandascore history", "35 * * * *", internal.pandascore.history, {});
+
+// Chess events the hourly look does not follow: the broadcasts of the last weeks and those
+// under way, a few each hour, and only while no round is being played (`lichess.breadth`).
+crons.cron("chess breadth", "50 * * * *", internal.lichess.breadth, {});
+
 // Finished League games that still lack what happened in them are filled in.
 crons.interval("league detail", { minutes: 30 }, internal.lolesports.enrich, {});
 
@@ -16,12 +25,9 @@ crons.interval("league detail", { minutes: 30 }, internal.lolesports.enrich, {})
 crons.interval("league lines", { hours: 6 }, internal.leaguepedia.enrich, {});
 
 // A live match is at most thirty seconds behind: once a minute, if anything is on or due, the
-// sources are asked now and again half a minute later.
+// sources are asked now and again half a minute later. The same minute sends the alerts to the
+// phones of whoever follows a match about to begin, begun or over (`alerts.check`).
 crons.interval("live", { minutes: 1 }, internal.ingest.tick, {});
-
-// Alerts to the phones of whoever follows a match about to begin, begun or over. Without the
-// KIMING_VAPID_* keys it returns at once.
-crons.interval("alerts", { minutes: 1 }, internal.alerts.tick, {});
 
 // League events that are over get their final places and what each paid, once each.
 crons.interval("league places", { hours: 24 }, internal.leaguepedia.places, {});
@@ -39,7 +45,7 @@ crons.interval("valve ranking", { hours: 24 }, internal.valve.sync, {});
 crons.interval("league tenures", { hours: 24 }, internal.leaguepedia.tenures, {});
 
 // Chess players new to the store are looked up for a picture, once each.
-crons.interval("chess faces", { hours: 2 }, internal.lichess.faces, {});
+crons.interval("chess faces", { hours: 6 }, internal.lichess.faces, {});
 
 // Rounds of chess events that the hourly look missed, or that the store has lost, are read again.
 crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});

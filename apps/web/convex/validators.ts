@@ -121,7 +121,7 @@ export const tournament = v.object({
   name: text,
   short: text,
   series: maybeText,
-  tier: v.union(v.literal("S"), v.literal("A"), v.literal("B")),
+  tier: v.union(v.literal("S"), v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
   organizer: text,
   location: v.union(v.null(), v.object({ city: text, country: text, venue: maybeText })),
   start: text,
