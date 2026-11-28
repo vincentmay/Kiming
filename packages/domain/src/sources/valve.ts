@@ -9,6 +9,8 @@ export interface ValveStanding {
   points: number;
   team: string;
   roster: string[];
+  /** The file, next to the table, with every match that counted for this lineup. */
+  details?: string;
 }
 
 const REPO = "ValveSoftware/counter-strike_regional_standings";
@@ -38,8 +40,9 @@ export function readStandings(markdown: string): ValveStanding[] {
   const out: ValveStanding[] = [];
   for (const line of markdown.split("\n")) {
     const cells = line.split("|").map((cell) => cell.trim());
-    const [, rank, points, team, roster] = cells;
+    const [, rank, points, team, roster, link] = cells;
     if (!rank || !/^\d+$/.test(rank) || !points || !/^\d+$/.test(points) || !team) continue;
+    const details = /\]\(([^)]+\.md)\)/.exec(link ?? "")?.[1];
     out.push({
       rank: Number(rank),
       points: Number(points),
@@ -48,7 +51,67 @@ export function readStandings(markdown: string): ValveStanding[] {
         .split(",")
         .map((name) => name.trim())
         .filter(Boolean),
+      ...(details && { details }),
     });
+  }
+  return out;
+}
+
+/** The address of a lineup's file, from the table's link to it. */
+export function detailsUrl(year: number, details: string): string {
+  return standingsUrl(year, details);
+}
+
+/** One match that counted for a lineup: its day and who played it. */
+export interface ValveLineupMatch {
+  date: string;
+  roster: string[];
+}
+
+/**
+ * The matches in a lineup's file, newest first, as the file lists them: the day each was played
+ * and the five who played it.
+ */
+export function readLineupMatches(markdown: string): ValveLineupMatch[] {
+  const out: ValveLineupMatch[] = [];
+  for (const line of markdown.split("\n")) {
+    const cells = line.split("|").map((cell) => cell.trim());
+    // | Match Played | Match ID | Date | Opponent | W/L | ... | Roster |
+    const date = cells[3];
+    const roster = cells.at(-2);
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !roster) continue;
+    out.push({
+      date,
+      roster: roster
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean),
+    });
+  }
+  return out.sort((x, y) => y.date.localeCompare(x.date));
+}
+
+/**
+ * Since when each player of the current lineup has played in it: the day of the first match of
+ * theirs in an unbroken run up to the latest. Where the run reaches back to the oldest match
+ * the file lists, the file cannot say when it began, and nothing is said.
+ */
+export function playingSince(matches: ValveLineupMatch[]): Record<string, string> {
+  const latest = matches[0];
+  if (!latest) return {};
+  const out: Record<string, string> = {};
+  for (const name of latest.roster) {
+    const key = name.toLowerCase();
+    let since: string | undefined;
+    let broken = false;
+    for (const m of matches) {
+      if (!m.roster.some((n) => n.toLowerCase() === key)) {
+        broken = true;
+        break;
+      }
+      since = m.date;
+    }
+    if (since && broken) out[key] = since;
   }
   return out;
 }
