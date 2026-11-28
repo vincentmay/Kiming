@@ -319,9 +319,11 @@ export function pictureKey(image: string | undefined): string | undefined {
 }
 
 /**
- * Whether the backend can read a picture's colour. Lichess serves its pictures as WebP only
- * (its addresses are signed, so another format cannot be asked for) and resvg, which reads the
- * pictures, does not decode WebP.
+ * Whether the backend can read a picture's colour. Not Lichess's: its picture host turns away
+ * requests that are not a browser's (403 to the backend's own fetch, checked 2026-11-28), and
+ * that is respected rather than worked around. Its pictures are WebP only besides, and their
+ * addresses are signed, so no other kind can be asked for. Those players' colours come from
+ * their id and country.
  */
 export function readablePicture(image: string): boolean {
   return !LICHESS_PICTURES.test(image);
