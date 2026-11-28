@@ -1,6 +1,6 @@
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { type Infer, v } from "convex/values";
-import { type QueryCtx, query } from "./_generated/server";
+import { type QueryCtx, internalQuery, query } from "./_generated/server";
 import {
   competitor,
   discipline,
@@ -84,7 +84,7 @@ export const frame = query({
           competitors: (await ctx.db.query("competitors").take(8000)).map((row) => row.doc),
           stints: (await ctx.db.query("stints").take(8000)).map((row) => row.doc),
         }
-      : await peopleOf(ctx, tournaments);
+      : await peopleOf(ctx, new Set(tournaments.flatMap((t) => t.participantIds)), PEOPLE);
     return {
       ready: true,
       // Sample data has a pinned instant that moves on from the moment it was loaded. Real data
@@ -112,17 +112,46 @@ const TEAM_STINTS = 150;
  * own. Those of tiers C and D are kept in the store and read by the pages that show them.
  */
 async function recentEvents(ctx: QueryCtx, since: string): Promise<Tournament[]> {
-  const [recent, unsorted] = await Promise.all([
-    ctx.db
-      .query("tournaments")
-      .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).gte("end", since))
-      .take(EVENTS),
+  const [ended, open] = await Promise.all([
+    endedEvents(ctx, since, undefined),
+    openEvents(ctx, since, undefined),
+  ]);
+  return [...ended, ...open];
+}
+
+/**
+ * Events that end on `since` or later and before `today`; without `today`, every one that ends
+ * on `since` or later.
+ */
+async function endedEvents(ctx: QueryCtx, since: string, today: string | undefined) {
+  const rows = await ctx.db
+    .query("tournaments")
+    .withIndex("by_minor_and_end", (q) => {
+      const from = q.eq("minor", undefined).gte("end", since);
+      return today ? from.lt("end", today) : from;
+    })
+    .take(EVENTS);
+  return rows.map((row) => row.doc);
+}
+
+/**
+ * Events not given an end of their own, of the weeks read; with `today`, also those that end
+ * today or later.
+ */
+async function openEvents(ctx: QueryCtx, since: string, today: string | undefined) {
+  const [later, unsorted] = await Promise.all([
+    today
+      ? ctx.db
+          .query("tournaments")
+          .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).gte("end", today))
+          .take(EVENTS)
+      : [],
     ctx.db
       .query("tournaments")
       .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).eq("end", undefined))
       .take(EVENTS),
   ]);
-  return [...recent, ...unsorted.filter((row) => row.doc.end >= since)].map((row) => row.doc);
+  return [...later, ...unsorted.filter((row) => row.doc.end >= since)].map((row) => row.doc);
 }
 
 /**
@@ -131,12 +160,12 @@ async function recentEvents(ctx: QueryCtx, since: string): Promise<Tournament[]>
  * left, an event long over) is read by the page that shows them (`archive`), or found by name
  * (`search`).
  */
-async function peopleOf(ctx: QueryCtx, events: Tournament[]) {
+async function peopleOf(ctx: QueryCtx, keys: Iterable<string>, most: number) {
   const competitors: Competitor[] = [];
   const stints: Stint[] = [];
   const had = new Set<string>();
   const read = async (key: string) => {
-    if (had.has(key) || had.size >= PEOPLE) return;
+    if (had.has(key) || had.size >= most) return;
     had.add(key);
     const row = await ctx.db
       .query("competitors")
@@ -144,7 +173,7 @@ async function peopleOf(ctx: QueryCtx, events: Tournament[]) {
       .first();
     if (row) competitors.push(row.doc);
   };
-  for (const key of new Set(events.flatMap((t) => t.participantIds))) await read(key);
+  for (const key of keys) await read(key);
   // A chess player has no team; every other side is a team, with its players.
   const teams = competitors.filter((c) => c.kind === "team").map((c) => c.id);
   for (const teamId of teams) {
@@ -159,10 +188,95 @@ async function peopleOf(ctx: QueryCtx, events: Tournament[]) {
       await read(row.doc.playerId);
     }
   }
-  if (had.size >= PEOPLE)
-    console.warn(`The frame reached its ceiling of ${PEOPLE} teams and players.`);
+  if (had.size >= most) console.warn(`The frame reached its ceiling of ${most} teams and players.`);
   return { competitors, stints };
 }
+
+// ---- The snapshot's parts ----
+//
+// The snapshot the edge keeps (`edge.ts`, `functions/data/world.json.ts`) is put together from
+// these parts. The store keeps the answer of each and works one out afresh only when something
+// it read has changed, so the parts are cut along the lines where things change: what hardly
+// ever does (games, organisations, rankings; events that are over; the people) apart from what
+// does (events under way). Being internal, only the snapshot asks for them.
+
+const people = v.object({ competitors: v.array(competitor), stints: v.array(stint) });
+
+/** Whether the store can be read, which data it holds, and the small tables read whole. */
+export const frameBase = internalQuery({
+  args: {},
+  returns: v.union(
+    v.null(),
+    v.object({
+      sample: v.union(v.null(), v.object({ loadedAt: v.number() })),
+      disciplines: v.array(discipline),
+      organizations: v.array(organization),
+      rankings: v.array(ranking),
+    }),
+  ),
+  handler: async (ctx) => {
+    const source = await usable(ctx);
+    if (!source) return null;
+    const [disciplines, organizations, rankings] = await Promise.all([
+      ctx.db.query("disciplines").take(50),
+      ctx.db.query("organizations").take(2000),
+      ctx.db.query("rankings").take(100),
+    ]);
+    return {
+      sample: source.kind === "sample" ? { loadedAt: source.loadedAt } : null,
+      disciplines: disciplines.map((d) => d.doc),
+      organizations: organizations.map((d) => d.doc),
+      rankings: rankings.map((d) => d.doc),
+    };
+  },
+});
+
+/**
+ * Events of tiers S to B of the weeks read: those over before `today` (`open: false`), which
+ * hardly change, or those that end today or later or have no end yet (`open: true`), which do.
+ */
+export const frameEvents = internalQuery({
+  args: { since: v.string(), today: v.string(), open: v.boolean() },
+  returns: v.array(tournament),
+  handler: async (ctx, { since, today, open }) => {
+    if (!(await usable(ctx))) return [];
+    return open ? await openEvents(ctx, since, today) : await endedEvents(ctx, since, today);
+  },
+});
+
+/**
+ * The teams and players of the events read, one share of them (see `edge.ts`): each by its
+ * key, the players on the teams now, and their stints. Asked with the same keys, the store
+ * answers from what it kept for as long as none of these people has changed.
+ */
+export const framePeople = internalQuery({
+  args: { keys: v.array(v.string()) },
+  returns: people,
+  handler: async (ctx, { keys }) => {
+    if (!(await usable(ctx))) return { competitors: [], stints: [] };
+    return await peopleOf(ctx, keys, PEOPLE);
+  },
+});
+
+/** Matches of tiers S to B that are over or have not begun, due in a span of time. */
+export const matchSpan = internalQuery({
+  args: { from: v.number(), to: v.optional(v.number()) },
+  returns: v.array(match),
+  handler: async (ctx, { from, to }) => {
+    if (!(await usable(ctx))) return [];
+    const rows = await ctx.db
+      .query("matches")
+      .withIndex("by_minor_and_live_and_at", (q) => {
+        const after = q.eq("minor", undefined).eq("live", false).gte("at", from);
+        return to === undefined ? after : after.lt("at", to);
+      })
+      .take(SPAN);
+    return rows.map((r) => light(r.doc));
+  },
+});
+
+/** Matches of one span at most: more than any two weeks have had. */
+const SPAN = 3000;
 
 type Tournament = Infer<typeof tournament>;
 type Competitor = Infer<typeof competitor>;
@@ -391,5 +505,31 @@ export const live = query({
       ...r.doc,
       games: r.doc.games.map(({ moves: _moves, evals: _evals, clocks: _clocks, ...game }) => game),
     }));
+  },
+});
+
+/**
+ * Matches around now that are not being played: those due within the next half hour, and those
+ * that began in the last hours and are over. Read live beside `live`, so that a match that ends,
+ * or is moved just before it begins, is shown as it is at once and not when the next snapshot
+ * comes (see `recentWindow` in the domain's `freshness.ts`, which sets the window).
+ *
+ * Apart from `live`, which changes with every point scored: this changes only when one of these
+ * few matches does. The window is passed in, as a query does not read the clock.
+ */
+export const recent = query({
+  args: { from: v.number(), to: v.number() },
+  returns: v.array(match),
+  handler: async (ctx, { from, to }) => {
+    if (!(await usable(ctx))) return [];
+    // A window wider than a day is not what this is for.
+    const start = Math.max(from, to - 24 * 60 * 60 * 1000);
+    const rows = await ctx.db
+      .query("matches")
+      .withIndex("by_minor_and_live_and_at", (q) =>
+        q.eq("minor", undefined).eq("live", false).gte("at", start).lt("at", to),
+      )
+      .take(500);
+    return rows.map((r) => light(r.doc));
   },
 });

@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/match/*", "/team/*", "/player/*", "/tournament/*", "/og/*"],
+  "include": ["/match/*", "/team/*", "/player/*", "/tournament/*", "/og/*", "/data/*"],
   "exclude": []
 }

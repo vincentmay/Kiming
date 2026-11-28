@@ -1,7 +1,8 @@
 // A link to a match, a team, a player or an event shows that page in a preview: its own title,
 // its own line and its own picture, drawn by the backend (convex/http.ts, /share/). Everything
 // else about the page is the app, as before. _routes.json keeps every other address away from
-// here, so that the site's files are served without this step.
+// here, so that the site's files are served without this step; the data addresses (/data/,
+// see data/) pass through it untouched.
 //
 // The work done here is waiting, not computing: Cloudflare's free plan allows a few
 // milliseconds of CPU for each request, and the pictures are drawn by the backend.

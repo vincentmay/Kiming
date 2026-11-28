@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
+import { worldSnapshot } from "./edge";
 import type { ShareCard, ShareKind } from "./shareCard";
 
 /**
@@ -14,7 +15,8 @@ import type { ShareCard, ShareKind } from "./shareCard";
  *   /ics/event/<id>.ics    an event's matches, and the event over its days
  *   /ics/me/<secret>.ics   everything an account follows
  *
- * and what a shared page shows in a preview (/share/, see below).
+ * what a shared page shows in a preview (/share/), and the snapshot of the world that the
+ * edge keeps for everyone (/world.json); see below.
  *
  * Nobody signs in to read one: a calendar app cannot. The account's calendar is found by its
  * secret, which only the account has (see `calendars.ts`).
@@ -135,6 +137,39 @@ http.route({
     const blob = await ctx.storage.get(file);
     if (!blob) return new Response("Not found", { status: 404 });
     return new Response(blob, { headers: { ...headers, "Content-Type": "image/png" } });
+  }),
+});
+
+// ---- The world, for the edge ----
+
+/**
+ * GET /world.json: the snapshot of the world every screen starts from (`edge.ts`). Asked for by
+ * the app's own server at Cloudflare (`functions/data/world.json.ts`), which keeps the answer for
+ * everyone for a few minutes; nothing else should keep it, hence `no-store` here.
+ */
+http.route({
+  path: "/world.json",
+  method: "GET",
+  handler: httpAction(async (ctx) => {
+    const now = Date.now();
+    const snapshot = await worldSnapshot(ctx, now);
+    if (!snapshot) {
+      return new Response("Kiming is being updated. Ask again in a moment.", {
+        status: 503,
+        headers: {
+          "Retry-After": "5",
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    return new Response(JSON.stringify(snapshot), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Generated-At": String(snapshot.generatedAt),
+      },
+    });
   }),
 });
 

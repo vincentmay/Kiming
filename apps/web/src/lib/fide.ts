@@ -1,11 +1,12 @@
 import { countryOfFederation } from "@bearing/domain/lichess";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { askEdge, json } from "./edge";
 
 /**
  * Chess players Bearing does not have in an event right now, from the list FIDE keeps of every
- * rated player, as Lichess serves it (lichess.org/api, open to any page). A search here is the
- * viewer's own browser asking Lichess; nothing is stored.
+ * rated player, as Lichess serves it (lichess.org/api, open to any page). Lichess is asked by
+ * Kiming's edge, once for everyone (see `ask`); nothing is stored.
  */
 export interface FidePlayer {
   /** The id Bearing uses for chess players everywhere: `fide-<number>`. */
@@ -55,9 +56,17 @@ function read(raw: Raw): FidePlayer {
 
 const BASE = "https://lichess.org/api/fide/player";
 
-async function ask<T>(url: string): Promise<T | null> {
-  const response = await fetch(url, { headers: { Accept: "application/json" } }).catch(() => null);
-  return response?.ok ? ((await response.json().catch(() => null)) as T | null) : null;
+/**
+ * Lichess's answer, kept by Kiming's edge for everyone (`functions/data/fide/`): a player for a
+ * week, a search for a day. Where there is no edge, this browser asks Lichess itself.
+ */
+async function ask<T>(edge: string, source: string): Promise<T | null> {
+  const kept = await askEdge(edge);
+  if (kept) return json<T>(kept);
+  const response = await fetch(source, { headers: { Accept: "application/json" } }).catch(
+    () => null,
+  );
+  return json<T>(response);
 }
 
 /** Players whose name matches what was typed, strongest first. Asked once typing has paused. */
@@ -69,7 +78,11 @@ export function useFideSearch(typed: string): FidePlayer[] {
   }, [typed]);
   const { data } = useQuery({
     queryKey: ["fide-search", term.toLowerCase()],
-    queryFn: async () => (await ask<Raw[]>(`${BASE}?q=${encodeURIComponent(term)}`)) ?? [],
+    queryFn: async () =>
+      (await ask<Raw[]>(
+        `/data/fide/search?q=${encodeURIComponent(term)}`,
+        `${BASE}?q=${encodeURIComponent(term)}`,
+      )) ?? [],
     enabled: term.length >= 3,
     staleTime: 10 * 60_000,
   });
@@ -85,7 +98,7 @@ export function useFidePlayer(id: string): { player: FidePlayer | null; waiting:
   const number = id.startsWith("fide-") ? id.slice("fide-".length) : "";
   const { data, isPending } = useQuery({
     queryKey: ["fide-player", number],
-    queryFn: async () => ask<Raw>(`${BASE}/${number}`),
+    queryFn: async () => ask<Raw>(`/data/fide/player/${number}`, `${BASE}/${number}`),
     enabled: /^\d+$/.test(number),
     staleTime: 60 * 60_000,
   });
