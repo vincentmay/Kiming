@@ -72,8 +72,9 @@ export const report = internalQuery({
       // Tiers C and D are read every few hours, in turn (`pandascore.sync`).
       if (doc.start > today || minor) continue;
       const age = (now - Date.parse(doc.provenance.checkedAt)) / HOUR;
-      if (age > 3)
-        findings.push({ rule: "under way, not checked for 3 hours", what: doc.name, id: key });
+      // The time of checking is written every six hours when nothing else changes.
+      if (age > 8)
+        findings.push({ rule: "under way, not checked for 8 hours", what: doc.name, id: key });
       let lost = 0;
       for (const id of doc.stages
         .flatMap((s) => s.rounds.flatMap((r) => r.matchIds))

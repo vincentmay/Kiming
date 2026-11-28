@@ -22,7 +22,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { fingerprint, keepPicture, unread, withPicture } from "./ingest";
+import { CHECKED_EVERY, fingerprint, keepPicture, unread, withPicture } from "./ingest";
 import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
 
@@ -299,17 +299,18 @@ async function hand(
   const { standings, teams, ...rest } = mapped.tournament;
   const event = changed("event", { ...rest, provenance: null });
   const table = broadcast.standings ? changed("table", { standings, teams }) : false;
-  const halfHour = String(Math.floor(Date.now() / (30 * 60_000)));
+  // The time of checking alone is written at most every six hours (`CHECKED_EVERY`).
+  const sixHours = String(Math.floor(Date.now() / CHECKED_EVERY));
   if (!matches.length && !people && !event && !table && !records.length) {
-    if (held[`${scope}:seen`] === halfHour) return mapped.play;
+    if (held[`${scope}:seen`] === sixHours) return mapped.play;
     await ctx.runMutation(internal.lichess.checked, {
       key: mapped.tournament.id,
       at: mapped.tournament.provenance.checkedAt,
-      note: { key: `${scope}:seen`, hash: halfHour },
+      note: { key: `${scope}:seen`, hash: sixHours },
     });
     return mapped.play;
   }
-  fresh.push({ key: `${scope}:seen`, hash: halfHour });
+  fresh.push({ key: `${scope}:seen`, hash: sixHours });
   // Which starting times to look at for games that are in no round any more. Played in
   // rounds: the rounds read on this run. Played as matches: every round, on the hourly look,
   // which is how the games kept one by one before the matches were known are cleared out.
@@ -730,14 +731,14 @@ export const store = internalMutation({
         ),
       })),
     };
-    // The time of checking differs on every run. Alone it is a reason to write only every
-    // half hour: the event is read by every open screen, and each write sends it to all of them.
+    // The time of checking differs on every run. Alone it is a reason to write only every six
+    // hours: the event is read by every open screen, and each write sends it to all of them.
     const settled =
       before && same({ ...before.doc, provenance: null }, { ...doc, provenance: null });
     const recent =
       before &&
       Date.parse(doc.provenance.checkedAt) - Date.parse(before.doc.provenance.checkedAt) <
-        30 * 60_000;
+        CHECKED_EVERY;
     // An event of the lower tiers is kept, but left out of what the screens read at once.
     const minor = isMinor(doc.tier) || undefined;
     if (!before) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor, doc });

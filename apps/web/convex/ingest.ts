@@ -14,6 +14,9 @@ import { competitor, match, stint, tournament } from "./validators";
  * A row that has not changed is not rewritten, because every write wakes the screens that read it.
  */
 
+/** How often an event that has not changed has the time it was last checked written. */
+export const CHECKED_EVERY = 6 * 60 * 60_000;
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 type Doc = Infer<typeof match>;
@@ -217,12 +220,14 @@ export const put = internalMutation({
       }
       // The time of checking differs on every run; alone it is no reason to write.
       const unchanged = row && same({ ...row.doc, provenance: null }, { ...doc, provenance: null });
-      // Unchanged, but checked: the time of checking is written at most every half hour, so the
+      // Unchanged, but checked: the time of checking is written at most every six hours, so the
       // page can say when its facts were last confirmed without waking every screen each run.
+      // Every write of an event re-sends what the screens read at once to all of them; on the
+      // free plan's allowance for reading, that was the largest cost left.
       const stale =
         row &&
         Date.parse(doc.provenance.checkedAt) - Date.parse(row.doc.provenance.checkedAt) >
-          30 * 60_000;
+          CHECKED_EVERY;
       const small = isMinor(doc.tier) || undefined;
       if (!row)
         await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor: small, doc });
@@ -332,7 +337,9 @@ export const tick = internalMutation({
     const lichess = chess || round || due.some((r) => r.key.startsWith("lichess-"));
     for (const delay of [0, 30_000]) {
       if (panda) await ctx.scheduler.runAfter(delay, internal.pandascore.refresh, {});
-      if (lichess) await ctx.scheduler.runAfter(delay, internal.lichess.refresh, {});
+      // Chess once a minute: a game's own page follows Lichess's stream move by move, and the
+      // lists need only where each game stands. It halves what is asked of Lichess and Convex.
+      if (lichess && delay === 0) await ctx.scheduler.runAfter(delay, internal.lichess.refresh, {});
       // After the scores, what is happening inside the League games under way.
       if (esports)
         await ctx.scheduler.runAfter(delay + 5_000, internal.lolesports.enrich, { live: true });
