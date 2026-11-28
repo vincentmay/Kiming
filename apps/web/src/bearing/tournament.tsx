@@ -44,7 +44,8 @@ import { CardSky, light } from "./sky";
 import { TeamTable } from "./table";
 import { until } from "./time";
 import { useEventColour } from "./tint";
-import { Disc, EventMark, Flag, Ping, Problem, TopCard, Waiting } from "./ui";
+import { LaterFor } from "./later";
+import { Disc, EventMark, Flag, Later, Ping, Problem, TopCard, Waiting, revealed } from "./ui";
 import { Way } from "./way";
 
 const DAY = 86_400_000;
@@ -95,7 +96,13 @@ function NowStrip({ view, others }: { view: MatchView; others: number }) {
             <i>{a.name}</i>
             <i>{a.label}</i>
           </span>
-          <b>{match.bestOf > 1 ? scoreLine(match) : view.headline.join("–")}</b>
+          {view.veiled ? (
+            <Later />
+          ) : (
+            <b {...revealed(match.id)}>
+              {match.bestOf > 1 ? scoreLine(match) : view.headline.join("–")}
+            </b>
+          )}
           <span>
             <i>{b.name}</i>
             <i>{b.label}</i>
@@ -279,7 +286,7 @@ function Yours({
                   live ? (
                     <em className="bx-e-live">
                       <Ping />
-                      {scoreLine(live)}
+                      {live.veiled ? <Later size="s" /> : scoreLine(live)}
                     </em>
                   ) : undefined
                 }
@@ -298,6 +305,8 @@ interface Place {
   ids: string[];
   prize?: number;
   leadsTo?: string;
+  /** How many in the place are kept from the viewer, who has a result of theirs to watch. */
+  withheld?: number;
 }
 
 /**
@@ -314,6 +323,7 @@ function placesOf(t: Tournament, event: EventRead | undefined): Place[] {
       ids: [...p.competitorIds],
       prize: p.prize,
       leadsTo: p.leadsTo,
+      withheld: p.withheld,
     });
   const last = event?.steps.at(-1);
   for (const pool of last?.pools ?? []) {
@@ -596,6 +606,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                 what={name}
                 line="Every match and the event's days in your calendar. Times only, no results."
               />
+              <LaterFor kind="tournament" id={t.id} name={name} board={board} />
             </div>
           </div>
           {lead ? <NowStrip view={board.view(lead)} others={live.length - 1} /> : null}
@@ -679,6 +690,9 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                   >
                     <b>{p.place}</b>
                     <span>
+                      {Array.from({ length: p.withheld ?? 0 }, (_, i) => (
+                        <Later key={`kept${i}`} size="s" />
+                      ))}
                       {p.ids.length ? (
                         p.ids.map((id) => {
                           const kind = atlas.competitor(id)?.kind ?? "team";
@@ -689,7 +703,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                             </Go>
                           );
                         })
-                      ) : (
+                      ) : p.withheld ? null : (
                         <small>Not decided yet</small>
                       )}
                       {p.leadsTo ? <small className="bx-e-leads">{p.leadsTo}</small> : null}

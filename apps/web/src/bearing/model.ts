@@ -48,6 +48,8 @@ export type Dot =
   | { k: "shared"; label: string }
   | { k: "now"; label: string }
   | { k: "open" }
+  /** A result kept back to watch later: hatched. */
+  | { k: "later"; label: string }
   /** A space in the line: the half-time break in a Counter-Strike map. */
   | { k: "gap" };
 
@@ -87,6 +89,11 @@ export interface MatchView {
   /** One dot per map or game, for a row. */
   series: Dot[];
   standings: { side: SideView; index: number; points: number; finalist: boolean }[];
+  /**
+   * The viewer keeps the result to watch later: there is no score, no winner and nobody ahead,
+   * only the state. The standings keep the sides in the order they are named, with no points.
+   */
+  veiled: boolean;
 }
 
 function rgb(hex: string): [number, number, number] | undefined {
@@ -352,6 +359,7 @@ export function summarize(
   const points = (game ?? last)?.scores ?? series;
   const finalists = (game ?? last)?.cup?.finalists ?? [];
   const order = match.ranking;
+  const veiled = !!match.veiled;
   const standings = sides
     .map((side, index) => ({
       side,
@@ -360,11 +368,16 @@ export function summarize(
       finalist: finalists.includes(index),
     }))
     .sort((x, y) =>
-      order ? order.indexOf(x.index) - order.indexOf(y.index) : y.points - x.points,
+      veiled
+        ? x.index - y.index
+        : order
+          ? order.indexOf(x.index) - order.indexOf(y.index)
+          : y.points - x.points,
     );
 
   let status: string;
-  if (live) {
+  if (live && veiled) status = "Live";
+  else if (live) {
     if (solo) status = `Live · ${standings[0]?.side.name ?? ""} leads`;
     else if (!game) {
       // Between two games: say what has just been decided.
@@ -441,6 +454,11 @@ export function summarize(
   } else if (single && last?.status === "finished") {
     subs = ["", last.label, ""];
   }
+  // Kept to watch later: nothing that the games would say.
+  if (veiled) {
+    headline = [];
+    subs = ["", single ? "" : bestOf(match.bestOf), ""];
+  }
 
   const games = match.games.map((g, i) => gameDot(g, i, sides, unit));
   const seriesDots = match.status === "finished" ? games.filter((x) => x.k !== "open") : games;
@@ -466,6 +484,7 @@ export function summarize(
     rows,
     series: solo ? (rows[0] ?? []) : seriesDots,
     standings,
+    veiled,
   };
 }
 

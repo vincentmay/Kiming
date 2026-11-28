@@ -220,7 +220,8 @@ export function seriesScore(match: Match): number[] {
 }
 
 export function winnerOf(match: Match): number | "draw" | undefined {
-  if (match.status !== "finished") return undefined;
+  // A result the viewer keeps back is not known here, whatever is left of it.
+  if (match.status !== "finished" || match.veiled) return undefined;
   if (match.ranking) return match.ranking[0];
   // A match that went to an armageddon is won there, whatever the points before it say: by
   // whoever wins that game, and by Black if it is drawn.
@@ -329,7 +330,7 @@ export function roundRobinStandings(
     ]),
   );
   for (const m of atlas.stageMatches(stage)) {
-    if (m.status !== "finished") continue;
+    if (m.status !== "finished" || m.veiled) continue;
     const [a, b] = m.sides.map((s) => s.competitorId);
     if (!a || !b) continue;
     const [sa, sb] = seriesScore(m);
@@ -368,11 +369,11 @@ export function roundRobinStandings(
   return rows;
 }
 
-/** Recent form, newest first: W, L or D for each finished match. */
+/** Recent form, newest first: W, L or D for each finished match whose result is not kept back. */
 export function form(atlas: Atlas, competitorId: string, count = 5): ("W" | "L" | "D")[] {
   return atlas
     .matchesFor(competitorId)
-    .filter((m) => m.status === "finished")
+    .filter((m) => m.status === "finished" && !m.veiled)
     .reverse()
     .slice(0, count)
     .map((m) => {

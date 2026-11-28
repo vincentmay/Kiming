@@ -31,6 +31,7 @@ import type * as shareRender from "../shareRender.js";
 import type * as shareSky from "../shareSky.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
+import type * as watchLater from "../watchLater.js";
 import type * as webpush from "../webpush.js";
 import type * as wikipedia from "../wikipedia.js";
 import type * as world from "../world.js";
@@ -65,6 +66,7 @@ declare const fullApi: ApiFromModules<{
   shareSky: typeof shareSky;
   validators: typeof validators;
   valve: typeof valve;
+  watchLater: typeof watchLater;
   webpush: typeof webpush;
   wikipedia: typeof wikipedia;
   world: typeof world;

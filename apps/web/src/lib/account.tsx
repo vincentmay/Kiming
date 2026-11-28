@@ -1,11 +1,19 @@
-import type { Follow } from "@bearing/domain";
+import type { Follow, Mark } from "@bearing/domain";
 import { ClerkProvider, SignIn, useAuth, useClerk, useUser } from "@clerk/react";
 import { ConvexProvider, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import { clerkKey, convex } from "./backend";
 import { storedFollows, toggleFollow } from "./follows";
+import {
+  accountCopy,
+  keepAccountCopy,
+  removeDeviceMark,
+  same,
+  setDeviceMark,
+  storedMarks,
+} from "./later";
 import { usePrefs } from "./prefs";
 
 /**
@@ -206,25 +214,32 @@ function ClerkSignIn({ back, note }: { back: string; note?: ReactNode }) {
 }
 
 /**
- * Follows made on this device before signing in are carried into the account the first time
- * that account is used here. After that the account's list is the one that counts.
+ * Follows and marks to watch later made on this device before signing in are carried into the
+ * account the first time that account is used here. After that the account's lists count.
  */
 function CarryOver() {
   const { isAuthenticated } = useConvexAuth();
   const { user } = useUser();
   const merge = useMutation(api.follows.merge);
+  const mergeMarks = useMutation(api.watchLater.merge);
   const id = user?.id;
   useEffect(() => {
     if (!isAuthenticated || !id) return;
     const flag = `bearing.carried.${id}`;
+    const later = `bearing.carried.later.${id}`;
     try {
-      if (localStorage.getItem(flag)) return;
-      const mine = storedFollows();
-      void merge({ follows: mine ?? [] }).then(() => localStorage.setItem(flag, "1"));
+      if (!localStorage.getItem(flag)) {
+        const mine = storedFollows();
+        void merge({ follows: mine ?? [] }).then(() => localStorage.setItem(flag, "1"));
+      }
+      if (!localStorage.getItem(later)) {
+        const marks = storedMarks();
+        void mergeMarks({ marks: marks ?? [] }).then(() => localStorage.setItem(later, "1"));
+      }
     } catch {
       // Storage unavailable: there is nothing on this device to carry over.
     }
-  }, [isAuthenticated, id, merge]);
+  }, [isAuthenticated, id, merge, mergeMarks]);
   return null;
 }
 
@@ -264,6 +279,59 @@ function useAccountToggle(): (f: Follow) => void {
 export const useToggleFollow: () => (f: Follow) => void = accounts
   ? useAccountToggle
   : () => toggleFollow;
+
+function useSignedInMarks(): Mark[] | null {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const data = useQuery(api.watchLater.list, isAuthenticated ? {} : "skip");
+  // Kept on the device as well, so that a result stays hidden in the moment before the account
+  // answers on the next visit; and let go of once nobody is signed in here.
+  useEffect(() => {
+    if (isAuthenticated && data) keepAccountCopy(data);
+    else if (!isAuthenticated && !isLoading) keepAccountCopy(null);
+  }, [isAuthenticated, isLoading, data]);
+  if (isAuthenticated) return data ?? accountCopy();
+  return isLoading ? accountCopy() : null;
+}
+
+/** The account's marks to watch later, or null when nobody is signed in or there are no accounts. */
+export const useAccountMarks: () => Mark[] | null = accounts ? useSignedInMarks : () => null;
+
+/** How marks to watch later are written: one thing kept, or let go of. */
+export interface MarkWriter {
+  set: (mark: Mark) => void;
+  remove: (kind: Mark["kind"], id: string) => void;
+}
+
+const ON_DEVICE: MarkWriter = { set: setDeviceMark, remove: removeDeviceMark };
+
+function useAccountMarkWriter(): MarkWriter {
+  const { isAuthenticated } = useConvexAuth();
+  // The page changes at once; the server confirms a moment later.
+  const set = useMutation(api.watchLater.set).withOptimisticUpdate((store, { mark }) => {
+    const list = store.getQuery(api.watchLater.list, {});
+    if (list)
+      store.setQuery(api.watchLater.list, {}, [...list.filter((m) => !same(m, mark)), mark]);
+  });
+  const remove = useMutation(api.watchLater.remove).withOptimisticUpdate((store, gone) => {
+    const list = store.getQuery(api.watchLater.list, {});
+    if (list)
+      store.setQuery(
+        api.watchLater.list,
+        {},
+        list.filter((m) => !same(m, gone)),
+      );
+  });
+  return useMemo(
+    () =>
+      isAuthenticated
+        ? { set: (mark) => void set({ mark }), remove: (kind, id) => void remove({ kind, id }) }
+        : ON_DEVICE,
+    [isAuthenticated, set, remove],
+  );
+}
+
+/** Keep to watch later or let go: in the account when signed in, on this device otherwise. */
+export const useMarkWriter: () => MarkWriter = accounts ? useAccountMarkWriter : () => ON_DEVICE;
 
 /** The account's own calendar: its secret once there is one, and the ways to make or renew it. */
 export interface OwnCalendar {

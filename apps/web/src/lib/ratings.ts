@@ -4,6 +4,8 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
+import { withheldOf } from "./later";
+import { useAtlas } from "./world";
 
 /**
  * Kiming's own team ratings: from the store, or on the sample world from the sample's own,
@@ -25,8 +27,25 @@ export function isRated(game: string): boolean {
   return RATED.some((g) => g === game);
 }
 
+/**
+ * The teams whose rating is not shown: a rating moves with every result, so a team with a result
+ * kept to watch later has none to show until it is watched.
+ */
+function useWithheld(): Set<string> {
+  return withheldOf(useAtlas());
+}
+
 /** A game's best-rated teams, in order; undefined while they are on their way. */
 export function useTopRatings(game: string): Rated[] | undefined {
+  const withheld = useWithheld();
+  const top = useTopRated(game);
+  return useMemo(
+    () => (top && withheld.size ? top.filter((r) => !withheld.has(r.team)) : top),
+    [top, withheld],
+  );
+}
+
+function useTopRated(game: string): Rated[] | undefined {
   const rated = isRated(game);
   const stored = useQuery({
     ...convexQuery(api.ratings.top, { game: rated ? (game as Rated["game"]) : "cs2" }),
@@ -47,8 +66,14 @@ export function useRatings(ids: string[]): Map<string, Rated> {
   });
   const sample = useQuery({ ...sampleQuery, enabled: !reader && wanted.length > 0 });
   const list = reader ? stored.data : sample.data;
+  const withheld = useWithheld();
   return useMemo(
-    () => new Map((list ?? []).filter((r) => wanted.includes(r.team)).map((r) => [r.team, r])),
-    [list, wanted],
+    () =>
+      new Map(
+        (list ?? [])
+          .filter((r) => wanted.includes(r.team) && !withheld.has(r.team))
+          .map((r) => [r.team, r]),
+      ),
+    [list, wanted, withheld],
   );
 }

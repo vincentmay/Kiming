@@ -4,7 +4,7 @@ import { ArrowUp, Check, X } from "lucide-react";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "./board";
 import { sideOf } from "./model";
-import { Disc, Ping, Tick } from "./ui";
+import { Disc, Later, Ping, Tick, revealed } from "./ui";
 
 /** The width an element has been given, kept up to date. Zero until it has been measured. */
 export function useWidth(ref: RefObject<HTMLElement | null>): number {
@@ -92,19 +92,23 @@ function Tie({
         >
           <Disc side={side} size={18} />
           <b>{roomy ? side.name : side.short || side.label}</b>
-          {match.status === "scheduled" ? null : (
-            <span className="bx-num">
+          {match.status === "scheduled" || view.veiled ? null : (
+            <span className="bx-num" {...revealed(match.id)}>
               <Tick>{score[i] ?? ""}</Tick>
             </span>
           )}
         </span>
       ))}
-      {match.status === "finished" ? null : (
+      {match.status === "finished" && !view.veiled ? null : (
         <span className="bx-rg-foot">
           {view.live ? <Ping /> : null}
-          {view.live
-            ? "Live"
-            : `${board.times.weekday(match.scheduledAt)} ${board.times.clock(match.scheduledAt)}`}
+          {view.veiled && match.status !== "scheduled" ? (
+            <Later size="s" />
+          ) : view.live ? (
+            "Live"
+          ) : (
+            `${board.times.weekday(match.scheduledAt)} ${board.times.clock(match.scheduledAt)}`
+          )}
         </span>
       )}
     </Link>

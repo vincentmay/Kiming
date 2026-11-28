@@ -448,6 +448,74 @@ describe("alerts", () => {
     expect(sent).toEqual([]);
   });
 
+  test("a result kept to watch later is not sent; starting soon and live still are", async () => {
+    const t = await setup();
+    const all = { soon: true, live: true, result: true };
+    const ada = await account(t, "ada", [{ kind: "team", id: "cs2-vitality" }]);
+    const ben = await account(t, "ben", [{ kind: "team", id: "cs2-vitality" }]);
+    for (const who of [ada.who, ben.who])
+      await who.mutation(api.alerts.setFollow, {
+        follow: { kind: "team", id: "cs2-vitality" },
+        switches: all,
+      });
+    const semi = game("cs2-semi", cologne, NOW + 10 * MINUTE, ["cs2-vitality", "cs2-faze"]);
+    await ada.who.mutation(api.watchLater.set, {
+      mark: { kind: "match", id: semi.id, since: iso(NOW) },
+    });
+    // Starting soon and live are no spoilers: both hear them.
+    await put(t, semi);
+    await tick(t);
+    expect(sent).toHaveLength(2);
+    vi.setSystemTime(NOW + 11 * MINUTE);
+    await put(t, { ...semi, status: "live" });
+    await tick(t);
+    expect(sent).toHaveLength(2);
+
+    // The result goes to Ben only.
+    vi.setSystemTime(NOW + 100 * MINUTE);
+    const over = {
+      ...semi,
+      status: "finished" as const,
+      games: [
+        { label: "Mirage", status: "finished" as const, winner: 0 },
+        { label: "Nuke", status: "finished" as const, winner: 0 },
+      ],
+    };
+    await put(t, over);
+    await tick(t);
+    expect(sent.map((s) => s.url)).toEqual([ben.device!.target.endpoint]);
+
+    await tick(t);
+    expect(sent).toEqual([]);
+
+    // Once she has watched it, nothing comes late: the result was dealt with as it came in.
+    await ada.who.mutation(api.watchLater.remove, { kind: "match", id: semi.id });
+    await tick(t);
+    expect(sent).toEqual([]);
+  });
+
+  test("a team kept to watch later sends no result of what it plays after the mark", async () => {
+    const t = await setup();
+    const ada = await account(t, "ada", [{ kind: "tournament", id: "cs2-cologne" }]);
+    await ada.who.mutation(api.alerts.setDefaults, {
+      switches: { soon: false, live: false, result: true },
+    });
+    await ada.who.mutation(api.watchLater.set, {
+      mark: { kind: "team", id: "cs2-faze", since: iso(NOW - 60 * MINUTE) },
+    });
+    const m = game("cs2-4", cologne, NOW - 30 * MINUTE, ["cs2-vitality", "cs2-faze"], "live");
+    await put(t, m);
+    await tick(t);
+    vi.setSystemTime(NOW + 5 * MINUTE);
+    await put(t, {
+      ...m,
+      status: "finished",
+      games: [{ label: "Mirage", status: "finished", winner: 1 }],
+    });
+    await tick(t);
+    expect(sent).toEqual([]);
+  });
+
   test("followers are found through the organisation, the player on the team and the game", async () => {
     const t = await setup();
     const org = await account(t, "org", [{ kind: "organization", id: "vitality" }]);

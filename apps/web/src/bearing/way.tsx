@@ -75,6 +75,8 @@ export function Way({
   const result = (match: Match, trees: EventRead["steps"][number]["pools"][number]["trees"]) => {
     const mine = match.sides.findIndex((s) => s.competitorId === id);
     const other = plainName(atlas, match.sides.find((s) => s.competitorId !== id)?.competitorId);
+    if (match.veiled && match.status !== "scheduled")
+      return { k: "next", text: `Against ${other} · watch later` };
     if (match.status === "live") return { k: "live", text: `Against ${other} now` };
     if (match.status !== "finished")
       return {

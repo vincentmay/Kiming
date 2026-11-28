@@ -1,13 +1,22 @@
-import { Atlas, type Follow, type Match, type World } from "@bearing/domain";
+import {
+  Atlas,
+  type Follow,
+  type Mark,
+  type Match,
+  type World,
+  hides,
+  openAt,
+} from "@bearing/domain";
 import { SAMPLE_FOLLOWS, SAMPLE_NOW } from "@bearing/domain/sample/follows";
 import { convexQuery } from "@convex-dev/react-query";
 import { type QueryClient, queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { api } from "../../convex/_generated/api";
-import { useAccountFollows, useToggleFollow } from "./account";
+import { useAccountFollows, useAccountMarks, useMarkWriter, useToggleFollow } from "./account";
 import { reader, storeName } from "./backend";
 import { type Snapshot, readSnapshot, writeSnapshot } from "./snapshot";
 import { isFollowing, useFollows } from "./follows";
+import { causesOf, rawOf, reveal, same, useDeviceMarks, veilAtlas } from "./later";
 
 /**
  * The world every screen reads. It comes through TanStack Query from one of two places: the
@@ -184,10 +193,12 @@ export const useWorld: () => World = reader ? useStoredWorld : useLocalWorld;
  * weeks at once; a page about something from before then asks for it here, by name.
  */
 export function useArchived(
-  atlas: Atlas,
+  seen: Atlas,
   tournaments: string[],
   competitors: string[],
 ): { atlas: Atlas; loading: boolean } {
+  // Read into the whole world, and the viewer's marks laid over it again.
+  const atlas = rawOf(seen);
   const wanted = useMemo(
     () => ({
       tournaments: [...new Set(tournaments)].filter((id) => !atlas.tournament(id)).sort(),
@@ -211,7 +222,7 @@ export function useArchived(
       competitors: [...atlas.world.competitors, ...(people as World["competitors"])],
     });
   }, [atlas, data, on]);
-  return { atlas: merged, loading: on && isPending };
+  return { atlas: useVeiled(merged), loading: on && isPending };
 }
 
 /**
@@ -219,7 +230,9 @@ export function useArchived(
  * of its games; a page about one match, or about one team's games, asks for those here. Until
  * they arrive the page stands on what the list has, and nothing waits.
  */
-export function useDetailed(atlas: Atlas, ids: string[]): { atlas: Atlas; loading: boolean } {
+export function useDetailed(seen: Atlas, ids: string[]): { atlas: Atlas; loading: boolean } {
+  // A match read whole is whole: the viewer's marks are laid over it again.
+  const atlas = rawOf(seen);
   const wanted = useMemo(() => [...new Set(ids)].sort().slice(0, 200), [ids]);
   const on = !!reader && wanted.length > 0;
   const { data, isPending } = useQuery({
@@ -239,7 +252,7 @@ export function useDetailed(atlas: Atlas, ids: string[]): { atlas: Atlas; loadin
       ],
     });
   }, [atlas, data]);
-  return { atlas: detailed, loading: on && isPending };
+  return { atlas: useVeiled(detailed), loading: on && isPending };
 }
 
 /** What the viewer follows: their account's list when signed in, this device's otherwise. */
@@ -248,11 +261,81 @@ function useMine(world: World): Follow[] {
   return useAccountFollows() ?? device;
 }
 
-/** The indexed world, with the viewer's own follows applied. */
+/** What the viewer keeps to watch later: their account's marks when signed in, this device's otherwise. */
+export function useMarks(): Mark[] {
+  const device = useDeviceMarks();
+  return useAccountMarks() ?? device;
+}
+
+/**
+ * The world as the viewer sees it: with the results they keep to watch later taken out, and
+ * everything those results decided. Whatever is read into the world later goes through here
+ * again, so that nothing comes back by another way.
+ */
+export function useVeiled(raw: Atlas): Atlas {
+  const marks = useMarks();
+  return useMemo(() => veilAtlas(raw, marks), [raw, marks]);
+}
+
+/** The indexed world, with the viewer's own follows and marks applied. */
 export function useAtlas(): Atlas {
   const world = useWorld();
   const follows = useMine(world);
-  return useMemo(() => new Atlas({ ...world, follows }), [world, follows]);
+  return useVeiled(useMemo(() => new Atlas({ ...world, follows }), [world, follows]));
+}
+
+/**
+ * Keep a match, or a team, a player or an event, to watch later; and let it go once watched.
+ * A match is "on" while anything keeps its result back; a team, player or event while it is
+ * marked itself. Letting a match go shows it however it was kept back; letting a team or event
+ * go shows everything it kept.
+ */
+export function useWatchLater(
+  kind: Mark["kind"],
+  id: string,
+  /** The world the page reads, where it has read more into it than the screens have. */
+  seen?: Atlas,
+): [boolean, () => void] {
+  const base = useAtlas();
+  const atlas = seen ?? base;
+  const marks = useMarks();
+  const writer = useMarkWriter();
+  const raw = rawOf(atlas);
+  const causes = causesOf(atlas);
+  const on = kind === "match" ? causes.has(id) : marks.some((m) => same(m, { kind, id }));
+  const toggle = () => {
+    const since = new Date(nowMs()).toISOString();
+    if (kind === "match") {
+      if (!on) {
+        writer.set({ kind, id, since });
+        return;
+      }
+      reveal([id, ...[...causes].flatMap(([shown, by]) => (by.includes(id) ? [shown] : []))]);
+      const rest = marks.filter((m) => !same(m, { kind, id }));
+      const match = raw.match(id);
+      // Kept back through its team or its event, or by an earlier match it follows from: it is
+      // noted as watched; kept back by itself, it is simply let go.
+      const still = !!match && (hides(rest, match) || (causes.get(id) ?? []).some((c) => c !== id));
+      if (still) writer.set({ kind, id, since, watched: true });
+      else writer.remove(kind, id);
+      return;
+    }
+    if (!on) {
+      writer.set({ kind, id, since, open: openAt(raw.world.matches, { kind, id }, since) });
+      return;
+    }
+    reveal(causes.keys());
+    writer.remove(kind, id);
+    // The matches noted as watched because this kept them back need no note any more.
+    const rest = marks.filter((m) => !same(m, { kind, id }));
+    for (const m of rest) {
+      if (m.kind !== "match" || !m.watched) continue;
+      const match = raw.match(m.id);
+      const others = rest.filter((x) => x !== m);
+      if (match && !hides(others, match)) writer.remove("match", m.id);
+    }
+  };
+  return [on, toggle];
 }
 
 export function useFollow(f: Follow): [boolean, () => void] {

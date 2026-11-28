@@ -8,7 +8,8 @@ import { Go } from "./links";
 import { type MatchView, type SideView, bestOf } from "./model";
 import { CardSky, light } from "./sky";
 import { until } from "./time";
-import { Disc, Ping, Score, Tick, TopCard } from "./ui";
+import { LaterButton } from "./later";
+import { Disc, Later, Ping, Score, Tick, TopCard, revealed } from "./ui";
 
 const ROOM = "(min-width: 1100px) and (min-height: 720px)";
 
@@ -168,6 +169,7 @@ function figure(view: MatchView, board: Board): { kind?: "time" | "words"; node:
   const { match } = view;
   if (match.status === "scheduled" && !view.resumes)
     return { kind: "time", node: board.times.clock(match.scheduledAt) };
+  if (view.veiled) return { kind: "words", node: <Later size="l" /> };
   if (view.headline.length === 2) {
     // While it is played, a number that changes rises into place.
     const part = (text: string | undefined) => (view.live ? <Tick>{text ?? ""}</Tick> : text);
@@ -317,7 +319,10 @@ export function Front({
               <small>{view.subs.filter(Boolean).join(" · ") || line}</small>
             </div>
           </div>
-          <div className="bx-hfoot">{watch}</div>
+          <div className="bx-hfoot">
+            {watch}
+            {page ? <LaterButton match={match} board={board} /> : null}
+          </div>
         </div>
       </TopCard>
     );
@@ -345,7 +350,9 @@ export function Front({
                 </span>,
                 true,
               )}
-              <b data-k={fig.kind}>{fig.node}</b>
+              <b data-k={fig.kind} {...revealed(match.id)}>
+                {fig.node}
+              </b>
               {team(
                 b,
                 <span {...light(b.color, reach * lb[0], lb[1])}>
@@ -362,6 +369,7 @@ export function Front({
             {stars.slice(0, 1).map((s) => (
               <FollowSide key={s.follow.id} follow={s.follow} name={s.name} short />
             ))}
+            {page ? <LaterButton match={match} board={board} short /> : null}
           </div>
         </div>
       </TopCard>
@@ -398,7 +406,9 @@ export function Front({
             </span>,
           )}
           <div className="bx-fig">
-            <b data-k={fig.kind}>{fig.node}</b>
+            <b data-k={fig.kind} {...revealed(match.id)}>
+              {fig.node}
+            </b>
             <small>{line}</small>
           </div>
           {team(
@@ -424,6 +434,7 @@ export function Front({
           {stars.map((s) => (
             <FollowSide key={s.follow.id} follow={s.follow} name={s.name} />
           ))}
+          {page ? <LaterButton match={match} board={board} /> : null}
           {way}
           <Chips view={view} />
         </div>
