@@ -24,12 +24,26 @@ import { Back, Go, useVisit } from "./links";
 import { type Dot, type SideView, bestOf, sideOf, standIn } from "./model";
 import { MatchRow } from "./rows";
 import { CardSky, light } from "./sky";
-import { Disc, Dots, Flag, Ping, Problem, Role, positionOf, TopCard, Waiting } from "./ui";
+import { LaterFor } from "./later";
+import {
+  Disc,
+  Dots,
+  Flag,
+  Later,
+  Ping,
+  Problem,
+  Role,
+  positionOf,
+  revealed,
+  TopCard,
+  Waiting,
+} from "./ui";
 
 /** A team's or player's matches as dots: filled for a win, open for a loss, a ring for one on. */
 function resultDots(matches: Match[], id: string): Dot[] {
   return matches.flatMap((m): Dot[] => {
     if (m.status === "live") return [{ k: "now", label: "Live" }];
+    if (m.veiled && m.status === "finished") return [{ k: "later", label: "Watch later" }];
     const won = didWin(m, id);
     if (won === undefined) return [];
     if (won === "draw") return [{ k: "shared", label: "Draw" }];
@@ -134,7 +148,15 @@ export function NowStrip({
   const game = live && match.bestOf > 1 ? view.game : undefined;
   const gameScore =
     game?.scores && game.scores.length === 2 ? turn(game.scores.map(String)) : undefined;
-  const big = started ? (series ?? view.headline.join(" ")) : times.clock(match.scheduledAt);
+  const big: ReactNode = started ? (
+    view.veiled ? (
+      <Later />
+    ) : (
+      (series ?? view.headline.join(" "))
+    )
+  ) : (
+    times.clock(match.scheduledAt)
+  );
   const small = started
     ? game
       ? [game.label, gameScore].filter(Boolean).join(" ")
@@ -157,7 +179,7 @@ export function NowStrip({
         <span>{where}</span>
       </Link>
       {big ? (
-        <div className="bx-enow-sc">
+        <div className="bx-enow-sc" {...revealed(match.id)}>
           {big}
           {small ? <small>{small}</small> : null}
         </div>
@@ -601,6 +623,8 @@ export function TeamPage({ teamId }: { teamId: string }) {
     ? `${pastYear.filter((p) => p.won === true).length} won, ${pastYear.filter((p) => p.won === false).length} lost in ${thisYear}`
     : "";
   const front = live[0] ?? next[0];
+  // Results kept to watch later: left out of every count, and said to be there.
+  const hidden = done.filter((m) => m.veiled).length;
   const follow = (
     <>
       <FollowButton follow={{ kind: "team", id: team.id }} name={team.name} />
@@ -609,6 +633,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
         what={team.name}
         line="Every match in your calendar. Times only, no results."
       />
+      <LaterFor kind="team" id={team.id} name={team.name} board={board} />
     </>
   );
   const figs = [
@@ -689,6 +714,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
                 Results
                 <small>
                   {games[0]}–{games[1]} in {d.unit.many.toLowerCase()}
+                  {hidden ? ` · ${hidden} hidden` : ""}
                 </small>
               </h2>
               <div className="bx-rows">

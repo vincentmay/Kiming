@@ -4,16 +4,18 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useFidePlayer } from "../lib/fide";
+import { withheldOf } from "../lib/later";
 import { useChampionPool } from "../lib/pool";
 import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, plainName, sideOf, standIn } from "./model";
+import { LaterFor } from "./later";
 import { MatchRow } from "./rows";
 import { CardSky, light } from "./sky";
 import { Figures, FollowButton, NowStrip, PersonRow, Year, points, rankOf, yearOf } from "./team";
-import { Champ, Disc, Flag, Ping, Problem, positionOf, TopCard, Waiting } from "./ui";
+import { Champ, Disc, Flag, Later, Ping, Problem, positionOf, TopCard, Waiting } from "./ui";
 
 function age(born: string | undefined, now: number): string | undefined {
   if (!born) return undefined;
@@ -66,7 +68,8 @@ function Run({ board, player, own }: { board: Board; player: Player; own: Match[
   const games = own.filter((m) => m.tournamentId === event && m.sides.length === 2);
   if (!games.length || !event) return null;
   const tournament = atlas.tournament(event);
-  const finished = games.filter((m) => m.status === "finished");
+  // A game kept to watch later counts for nothing here, and is drawn hatched.
+  const finished = games.filter((m) => m.status === "finished" && !m.veiled);
   return (
     <>
       <h2 className="bx-h2">
@@ -81,9 +84,12 @@ function Run({ board, player, own }: { board: Board; player: Player; own: Match[
           const other = m.sides.find((s) => s.competitorId !== player.id)?.competitorId;
           const round = atlas.roundOf(m)?.short ?? "";
           const won = didWin(m, player.id);
+          const kept = m.veiled && m.status === "finished";
           const mark =
             m.status === "live" ? (
               <Ping />
+            ) : kept ? (
+              <Later size="s" />
             ) : won === true ? (
               "1"
             ) : won === "draw" ? (
@@ -121,10 +127,22 @@ function Run({ board, player, own }: { board: Board; player: Player; own: Match[
  * The champions a League player has played this year, most played first, each with how many
  * games and how many of them were won.
  */
-function Pool({ handle, team, board }: { handle: string; team: string; board: Board }) {
+function Pool({
+  handle,
+  team,
+  teamId,
+  board,
+}: {
+  handle: string;
+  team: string;
+  teamId: string;
+  board: Board;
+}) {
   const year = new Date(board.now).getFullYear();
   const pool = useChampionPool(handle, team, year);
-  if (!pool.length) return null;
+  // The wiki counts every game of the year: with a result of the team's kept to watch later,
+  // its wins would tell it.
+  if (!pool.length || withheldOf(board.atlas).has(teamId)) return null;
   // Where a champion's picture is filed is known from the drafts Bearing already has.
   const filed = new Map<string, { key?: string; patch?: string }>();
   for (const m of board.atlas.world.matches)
@@ -329,10 +347,12 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   const me = current ? current.sides.findIndex((s) => s.competitorId === player.id) : -1;
   const event = current ? atlas.tournamentOf(current) : undefined;
   const run = current
-    ? own.filter((m) => m.tournamentId === current.tournamentId && m.status === "finished")
+    ? own.filter(
+        (m) => m.tournamentId === current.tournamentId && m.status === "finished" && !m.veiled,
+      )
     : [];
   const standing =
-    current && long
+    current && long && !current.veiled
       ? {
           value: (me
             ? scoreLine(current).split("–").reverse()
@@ -385,6 +405,8 @@ export function PlayerPage({ playerId }: { playerId: string }) {
             : "Every match in your calendar. Times only, no results."
         }
       />
+      {/* A player who plays for a team is kept to watch later through the team. */}
+      {team ? null : <LaterFor kind="player" id={player.id} name={player.handle} board={board} />}
     </>
   );
   // Someone who plays alone has no team beside the results: what is coming stands there instead.
@@ -519,7 +541,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
             </>
           ) : null}
           {team && player.discipline === "lol" ? (
-            <Pool handle={player.handle} team={team.name} board={board} />
+            <Pool handle={player.handle} team={team.name} teamId={team.id} board={board} />
           ) : null}
           {mates.length ? (
             <>

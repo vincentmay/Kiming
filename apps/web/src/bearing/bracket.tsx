@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { Board } from "./board";
 import { useWidth } from "./swiss";
-import { Disc, Dots, Ping, Tick } from "./ui";
+import { Disc, Dots, Later, Ping, Tick, revealed } from "./ui";
 
 interface Placed {
   match: Match;
@@ -143,7 +143,8 @@ export function Bracket({
       {
         key: p.match.id,
         d,
-        done: p.match.status === "finished",
+        // A result kept to watch later leaves the line as it stood before the match.
+        done: p.match.status === "finished" && !p.match.veiled,
         on: !!pointed && through === pointed && has(ahead.match, pointed),
       },
     ];
@@ -168,7 +169,7 @@ export function Bracket({
       {
         key: `${p.match.id}-drop`,
         d: `M${x1},${y1}H${lane - r}Q${lane},${y1} ${lane},${y1 + r}V${y2 - r}Q${lane},${y2} ${lane + r},${y2}H${ahead.x}`,
-        done: p.match.status === "finished",
+        done: p.match.status === "finished" && !p.match.veiled,
         on: !!pointed && lost === pointed,
       },
     ];
@@ -254,8 +255,8 @@ export function Bracket({
                             ? side.name
                             : "To come"}
                       </b>
-                      {match.status === "scheduled" ? null : (
-                        <span className="bx-num">
+                      {match.status === "scheduled" || view.veiled ? null : (
+                        <span className="bx-num" {...revealed(match.id)}>
                           <Tick>{score[i] ?? ""}</Tick>
                         </span>
                       )}
@@ -264,6 +265,11 @@ export function Bracket({
                   <span className="bx-bk-foot">
                     {match.status === "scheduled" ? (
                       `${board.times.weekday(match.scheduledAt)} ${board.times.clock(match.scheduledAt)}`
+                    ) : view.veiled ? (
+                      <>
+                        {view.live ? <Ping /> : null}
+                        <Later size="s" />
+                      </>
                     ) : (
                       <>
                         {view.live ? <Ping /> : null}

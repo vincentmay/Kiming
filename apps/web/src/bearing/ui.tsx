@@ -1,10 +1,12 @@
 import "./pages-you.css";
+import "./later.css";
 import type { Champion, Follow, GameEvent } from "@bearing/domain";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   ClipboardList,
   Crosshair,
   Eye,
+  EyeOff,
   LogIn,
   LogOut,
   Megaphone,
@@ -27,6 +29,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useAccount } from "../lib/account";
+import { revealing } from "../lib/later";
 import { usePrefs } from "../lib/prefs";
 import { useAtlas, useFollow } from "../lib/world";
 import type { Dot, MatchView, SideView } from "./model";
@@ -623,11 +626,30 @@ export function Dots({
   );
 }
 
+/**
+ * A result the viewer keeps to watch later, where the score would be: a quiet hatched chip.
+ * Small, it is the hatch and the sign alone.
+ */
+export function Later({ size = "m" }: { size?: "s" | "m" | "l" }) {
+  return (
+    <span className="bx-later" data-size={size}>
+      <EyeOff aria-hidden />
+      {size === "s" ? <span className="bx-only">Watch later</span> : <span>Watch later</span>}
+    </span>
+  );
+}
+
+/** For a score just shown again: it arrives, instead of being there. */
+export function revealed(id: string): { "data-reveal"?: "" } {
+  return revealing(id) ? { "data-reveal": "" } : {};
+}
+
 /** The score to lead with: two numbers and a dash, or the start time, or a few words. */
 export function Score({ view, times }: { view: MatchView; times: Times }) {
   // A match still to begin leads with its time; one that has begun, with how it stands.
   if (view.match.status === "scheduled" && !view.resumes)
     return <>{times.clock(view.match.scheduledAt)}</>;
+  if (view.veiled) return <Later size="l" />;
   const [a, b] = view.headline;
   if (b === undefined) return <Tick>{a ?? ""}</Tick>;
   return (

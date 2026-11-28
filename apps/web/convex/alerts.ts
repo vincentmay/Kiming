@@ -1,3 +1,4 @@
+import { hides } from "@bearing/domain/veil";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -12,12 +13,14 @@ import {
 import { caller, signedIn } from "./follows";
 import { fingerprint } from "./ingest";
 import { alertSwitches, follow } from "./validators";
+import { markOf, marksOf } from "./watchLater";
 import { type VapidKeys, pushRequest } from "./webpush";
 
 /**
  * Alerts: a push message to the devices of whoever follows a match's team, player, event or
  * game, when the match is about to begin, as it begins, and (only when asked for) once it is
- * over. Each follow has its own three switches; without them the account's defaults count.
+ * over. Each follow has its own three switches; without them the account's defaults count. A
+ * result the account keeps to watch later (`watchLater.ts`) is never sent.
  *
  * Once a minute `tick` looks at the matches about to begin or just begun, by the time they are
  * scheduled, and at the few that someone is waiting on. It asks who follows a match only once
@@ -288,6 +291,20 @@ class Reader {
     );
   }
 
+  /** What an account keeps to watch later. */
+  marks(user: string) {
+    return this.once(`w:${user}`, async () => (await marksOf(this.ctx, user)).map(markOf));
+  }
+
+  /**
+   * Whether an account keeps this match's result to watch later: the match is marked, or its
+   * team, player or event. Asked only of a result about to be sent, and one read of the
+   * account's few marks answers it for the whole run.
+   */
+  async keeps(user: string, row: MatchRow): Promise<boolean> {
+    return hides(await this.marks(user), row.doc);
+  }
+
   /**
    * Every account with a device that follows what a match touches, the way the app reads a
    * follow (`Atlas.touches`): a side, the organisation of a team, a player on a team, the
@@ -529,8 +546,12 @@ export const tick = internalMutation({
       // First seen, or something new: who hears it, and what is still to be waited for.
       const listeners = await reader.listeners(row);
       for (const kind of kinds)
-        for (const [user, l] of listeners)
-          if (l.switches[kind]) dues.push({ user, kind, row, players: l.players });
+        for (const [user, l] of listeners) {
+          if (!l.switches[kind]) continue;
+          // A result the account keeps to watch later is not sent.
+          if (kind === "result" && (await reader.keeps(user, row))) continue;
+          dues.push({ user, kind, row, players: l.players });
+        }
       const all = [...listeners.values()];
       const begun = status !== "scheduled";
       const next =

@@ -12,7 +12,7 @@ import type { Board } from "./board";
 import { Go } from "./links";
 import { heat } from "./model";
 import { until } from "./time";
-import { Disc, Flag, Ping } from "./ui";
+import { Disc, Flag, Later, Ping } from "./ui";
 
 /** One stop on a line: an event in a team's year, a team in a player's career. */
 export interface LineStop {
@@ -111,7 +111,8 @@ export function CrossTable({
 
 export function Heat({ match, board, through }: { match: Match; board: Board; through: number }) {
   const view = board.view(match);
-  const decided = match.status === "finished";
+  // A heat kept to watch later is drawn as it stood before it was decided.
+  const decided = match.status === "finished" && !view.veiled;
   return (
     <Link
       to="/match/$matchId"
@@ -123,11 +124,15 @@ export function Heat({ match, board, through }: { match: Match; board: Board; th
         <b>{heat(board.atlas, match)}</b>
         <span>
           {view.live ? <Ping /> : null}
-          {view.live
-            ? `Round ${view.game?.cup?.round ?? ""}`
-            : decided
-              ? "Final"
-              : `${board.times.clock(match.scheduledAt)} · ${until(match.scheduledAt, board.now)}`}
+          {view.veiled && match.status !== "scheduled" ? (
+            <Later size="s" />
+          ) : view.live ? (
+            `Round ${view.game?.cup?.round ?? ""}`
+          ) : decided ? (
+            "Final"
+          ) : (
+            `${board.times.clock(match.scheduledAt)} · ${until(match.scheduledAt, board.now)}`
+          )}
         </span>
       </span>
       {view.standings.map(({ side, index, points }, place) => (
@@ -140,7 +145,7 @@ export function Heat({ match, board, through }: { match: Match; board: Board; th
           <Disc side={side} size={22} />
           <b>{side.name}</b>
           <small>{decided && place < through ? "through" : ""}</small>
-          <span>{match.status === "scheduled" ? "" : formatPoints(points)}</span>
+          <span>{match.status === "scheduled" || view.veiled ? "" : formatPoints(points)}</span>
         </span>
       ))}
     </Link>

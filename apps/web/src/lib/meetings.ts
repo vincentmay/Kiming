@@ -27,14 +27,16 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
     enabled: both && !!reader,
   });
   if (!both) return [];
-  const own: Meeting[] = atlas.world.matches
-    .filter(
-      (m) =>
-        m.status === "finished" &&
-        m.sides.length === 2 &&
-        m.sides.some((s) => s.competitorId === a) &&
-        m.sides.some((s) => s.competitorId === b),
-    )
+  const met = atlas.world.matches.filter(
+    (m) =>
+      m.status === "finished" &&
+      m.sides.length === 2 &&
+      m.sides.some((s) => s.competitorId === a) &&
+      m.sides.some((s) => s.competitorId === b),
+  );
+  // A meeting kept to watch later is left out, here and as the store has it.
+  const own: Meeting[] = met
+    .filter((m) => !m.veiled)
     .map((m) => {
       const first = m.sides[0]?.competitorId === a ? 0 : 1;
       const score = seriesScore(m);
@@ -47,7 +49,7 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
         winner: typeof won === "number" ? (won === first ? 0 : 1) : undefined,
       };
     });
-  const have = new Set(own.map((m) => m.matchId));
+  const have = new Set(met.map((m) => m.id));
   const older: Meeting[] = (data ?? [])
     .filter((g) => !have.has(g.id))
     .map((g) => ({ at: g.at, event: g.event, score: g.score, winner: g.winner }));

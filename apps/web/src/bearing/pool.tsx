@@ -11,7 +11,7 @@ import { MatchRow } from "./rows";
 import { Heat } from "./stages";
 import { RecordsGrid } from "./swiss";
 import { StandingsTable } from "./table";
-import { Disc, Flag, Ping, Waiting } from "./ui";
+import { Disc, Flag, Later, Ping, Waiting } from "./ui";
 import { FateMark } from "./way";
 
 /** A pairing on one line, for rounds with many games: who played whom, and how it stands. */
@@ -56,13 +56,19 @@ function PairRow({ match, board }: { match: Match; board: Board }) {
       {side(order[0]!, false)}
       <span className="bx-e-pmid" data-live={view.live ? "" : undefined}>
         {view.live ? <Ping /> : null}
-        {view.live
-          ? move
-            ? `move ${move}`
-            : "live"
-          : match.status === "finished"
-            ? result
-            : board.times.clock(match.scheduledAt)}
+        {view.veiled && match.status !== "scheduled" ? (
+          <Later size="s" />
+        ) : view.live ? (
+          move ? (
+            `move ${move}`
+          ) : (
+            "live"
+          )
+        ) : match.status === "finished" ? (
+          result
+        ) : (
+          board.times.clock(match.scheduledAt)
+        )}
       </span>
       {side(order[1]!, true)}
     </Link>

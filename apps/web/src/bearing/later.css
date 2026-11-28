@@ -1,0 +1,188 @@
+/*
+ * Watch later: a result the viewer keeps back is a hatched chip where the score would be, in
+ * the colours of the surface it sits on; a result shown again arrives out of a blur.
+ */
+
+.bx-later {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  /* Fine diagonal lines in the colour of the words, faint enough to read as a texture on
+     either ground, and on the sky of a top card. */
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, currentColor 16%, transparent) 0 1.5px,
+      transparent 1.5px 6px
+    ),
+    var(--chip, var(--sunk));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+  color: var(--ink2);
+  font: 700 12.5px/1 var(--face);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.bx .bx-later svg {
+  position: static;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  stroke-width: 2.2;
+}
+.bx-later[data-size="l"] {
+  height: 40px;
+  padding: 0 18px 0 15px;
+  gap: 8px;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.bx .bx-later[data-size="l"] svg {
+  width: 18px;
+  height: 18px;
+}
+.bx-later[data-size="s"] {
+  width: 30px;
+  height: 18px;
+  padding: 0;
+}
+.bx .bx-later[data-size="s"] svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* On the sky of a top card, in the card's own words colour. */
+.bx-stage .bx-later {
+  color: inherit;
+}
+/* Where the card is one row, there is room for the sign only; the words are still read out. */
+.bx-cduel .bx-later[data-size="l"] {
+  width: 52px;
+  height: 34px;
+  padding: 0;
+}
+.bx-cduel .bx-later > span,
+.bx-later[data-size="s"] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* In a row, the chip stands where the score would, between the two names. */
+.bx-rw-vs .bx-later {
+  flex: none;
+  margin: 0 2px;
+}
+
+/* The small switch on a row, beside the star. On a touch screen there is none: the match's
+   page has the button, and a row kept back has its chip. With a pointer it shows while the
+   row is pointed at or has the focus, in a place kept for it, so nothing moves. */
+.bx .bx-rw-later {
+  display: none;
+}
+@media (hover: hover) {
+  .bx .bx-rw-later {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--ink3);
+    opacity: 0;
+    transition:
+      opacity 0.15s,
+      color 0.2s,
+      background 0.2s,
+      transform 0.16s var(--out);
+  }
+  .bx-rw:hover .bx-rw-later,
+  .bx-rw:focus-within .bx-rw-later {
+    opacity: 1;
+  }
+}
+.bx .bx-rw-later:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.bx .bx-rw-later:active {
+  transform: scale(0.88);
+}
+.bx .bx-rw-later[aria-pressed="true"] {
+  color: var(--accent);
+}
+.bx-rw-end {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* Kept: the sign in the accent, never filled like the star. */
+.bx .bx-btn[data-later][aria-pressed="true"] svg {
+  fill: none;
+  color: var(--accent);
+}
+
+/* A result kept back among dots and in a table's strip: a hatched dot. */
+.bx-dots .bx-dot-later,
+.bx-st-cell i[data-k="hidden"] {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--ink) 34%, transparent) 0 1px,
+      transparent 1px 3px
+    ),
+    var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+/* Places kept back: a hatched stand-in for each name. */
+.bx-e-place .bx-later {
+  height: 22px;
+  margin-right: 6px;
+}
+
+.bx-later-list .bx-panel + .bx-rows {
+  margin-top: 10px;
+}
+.bx-later-done {
+  height: 36px;
+}
+
+@keyframes bx-reveal {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    animation: bx-reveal 0.6s var(--out) both;
+  }
+}
+@media (max-width: 899.98px) {
+  .bx .bx-rw-later {
+    width: 32px;
+  }
+  /* On a phone a row has room for the sign only, as for a score. */
+  .bx-rw-vs .bx-later {
+    width: 36px;
+    padding: 0;
+  }
+  .bx-rw-vs .bx-later > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

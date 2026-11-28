@@ -2,7 +2,7 @@ import { type Match, formatPoints, seriesScore, winnerOf } from "@bearing/domain
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import type { Board } from "../board";
-import { Disc, Flag, Ping } from "../ui";
+import { Disc, Flag, Later, Ping } from "../ui";
 import { gameName } from "./series";
 
 /**
@@ -22,7 +22,7 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
     (g.points ?? []).every((p) => p === 0 || p === 0.5 || p === 1),
   );
   const games = Math.max(match.bestOf, match.games.length);
-  const target = plain && match.bestOf > 1 ? match.bestOf / 2 + 0.5 : undefined;
+  const target = plain && match.bestOf > 1 && !view.veiled ? match.bestOf / 2 + 0.5 : undefined;
   const played = match.games.filter((g) => g.status !== "scheduled");
   const next = match.games.find((g) => g.status === "scheduled" && g.startedAt);
   const side = (index: number) => {
@@ -50,11 +50,15 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
       <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-tmatch-top">
         {side(0)}
         <div className="bx-tmatch-score">
-          <b className="bx-num">
-            {formatPoints(total[0] ?? 0)}
-            <i>–</i>
-            {formatPoints(total[1] ?? 0)}
-          </b>
+          {view.veiled && match.status !== "scheduled" ? (
+            <Later size="l" />
+          ) : (
+            <b className="bx-num">
+              {formatPoints(total[0] ?? 0)}
+              <i>–</i>
+              {formatPoints(total[1] ?? 0)}
+            </b>
+          )}
           <span>
             {view.live ? <Ping /> : null}
             {over

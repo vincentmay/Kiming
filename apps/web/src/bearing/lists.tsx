@@ -20,7 +20,8 @@ import { type Dot, type SideView, heat, inkOn, plainName, sideOf } from "./model
 import { MatchRow, RoundLine } from "./rows";
 import { CardSky } from "./sky";
 import { type Times, until } from "./time";
-import { Disc, Dots, EventMark, Flag, FollowStar, Ping, Tick, TopCard } from "./ui";
+import { Disc, Dots, EventMark, Flag, FollowStar, Later, Ping, Tick, TopCard } from "./ui";
+import { WatchLaterList } from "./later";
 import { useFidePlayer } from "../lib/fide";
 import "./pages-lists.css";
 
@@ -537,7 +538,7 @@ function byState(x: Watch, y: Watch): number {
 /** The score of a match that has begun, the followed side's first. */
 function scoreOf(board: Board, m: Match, own: number): string | undefined {
   const view = board.view(m);
-  if (view.solo || (m.status === "scheduled" && !view.resumes)) return undefined;
+  if (view.solo || view.veiled || (m.status === "scheduled" && !view.resumes)) return undefined;
   const marks =
     m.bestOf > 1 || m.status === "finished"
       ? scoreLine(m).split("–")
@@ -552,6 +553,12 @@ function scoreOf(board: Board, m: Match, own: number): string | undefined {
 function lastSaid(board: Board, follow: Follow, m: Match): string {
   const { atlas } = board;
   const view = board.view(m);
+  if (view.veiled) {
+    // Kept to watch later: who it was against, and nothing of how it went.
+    const own = ownSide(atlas, follow, m);
+    const other = own >= 0 && m.sides.length === 2 ? m.sides[1 - own]?.competitorId : undefined;
+    return other ? `v ${plainName(atlas, other)}, to watch` : `${view.where}, to watch`;
+  }
   if (view.solo || m.sides.length !== 2) {
     const own = ownSide(atlas, follow, m);
     const id = own >= 0 ? m.sides[own]?.competitorId : undefined;
@@ -632,7 +639,7 @@ function FocusLine({ board, w }: { board: Board; w: Watch & { focus: Match } }) 
           </Sign>
           <b>{view.where}</b>
           <em>
-            {view.standings[0] && live
+            {view.standings[0] && live && !view.veiled
               ? `${view.standings[0].side.name} leads`
               : item.follow.kind === "tournament"
                 ? ""
@@ -655,7 +662,11 @@ function FocusLine({ board, w }: { board: Board; w: Watch & { focus: Match } }) 
           <em>{detail}</em>
         </>
       )}
-      {score ? <span className="bx-fc-sc">{live ? <Tick>{score}</Tick> : score}</span> : null}
+      {view.veiled && focus.status !== "scheduled" ? (
+        <Later />
+      ) : score ? (
+        <span className="bx-fc-sc">{live ? <Tick>{score}</Tick> : score}</span>
+      ) : null}
     </Link>
   );
 }
@@ -908,27 +919,32 @@ export function Following() {
     .filter(Boolean)
     .join(", ");
 
+  // What is kept to watch later, under everything followed.
+  const later = <WatchLaterList board={board} />;
   if (nothing)
     return (
-      <TopCard className="bx-stage bx-fhead">
-        <CardSky />
-        <div className="bx-ent-in">
-          <div className="bx-eh">
-            <div>
-              <h1>Following</h1>
-              <p>
-                Tap the star on a team, a player or an event. It shows up here and on Live, first.
-              </p>
-            </div>
-            <div className="bx-eh-acts">
-              <Link to="/following/add" className="bx-btn" data-k="main">
-                <Plus size={17} aria-hidden />
-                Find a team or a player
-              </Link>
+      <>
+        <TopCard className="bx-stage bx-fhead">
+          <CardSky />
+          <div className="bx-ent-in">
+            <div className="bx-eh">
+              <div>
+                <h1>Following</h1>
+                <p>
+                  Tap the star on a team, a player or an event. It shows up here and on Live, first.
+                </p>
+              </div>
+              <div className="bx-eh-acts">
+                <Link to="/following/add" className="bx-btn" data-k="main">
+                  <Plus size={17} aria-hidden />
+                  Find a team or a player
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </TopCard>
+        </TopCard>
+        {later}
+      </>
     );
 
   const side = wider.length > 0 || listed.length > 0;
@@ -979,6 +995,7 @@ export function Following() {
               </div>
             </>
           ) : null}
+          {later}
         </div>
         {side ? (
           <div>
