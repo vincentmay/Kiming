@@ -110,8 +110,10 @@
   pointer-events: none;
   color: var(--ink2);
 }
-.bx-set-sel:hover {
-  background: color-mix(in srgb, var(--sunk) 86%, var(--ink));
+@media (hover: hover) {
+  .bx-set-sel:hover {
+    background: color-mix(in srgb, var(--sunk) 86%, var(--ink));
+  }
 }
 /* The four boards: each a disc of its two squares. */
 .bx-set-sws {
@@ -149,8 +151,10 @@
     transform 0.16s var(--out),
     box-shadow 0.2s var(--out);
 }
-.bx .bx-set-sws button:hover {
-  transform: scale(1.08);
+@media (hover: hover) {
+  .bx .bx-set-sws button:hover {
+    transform: scale(1.08);
+  }
 }
 .bx .bx-set-sws button:active {
   transform: scale(0.92);
@@ -203,9 +207,13 @@
   font-weight: 700;
   color: var(--ink2);
 }
-.bx .bx-seg button:hover,
 .bx .bx-seg [aria-pressed="true"] {
   color: var(--ink);
+}
+@media (hover: hover) {
+  .bx .bx-seg button:hover {
+    color: var(--ink);
+  }
 }
 .bx .bx-seg button:focus-visible {
   outline: 2px solid var(--accent);
@@ -251,13 +259,17 @@
   font-size: 14px;
   font-weight: 650;
 }
-.bx .bx-menu > a:hover,
-.bx .bx-menu > button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx .bx-menu > a:hover,
+  .bx .bx-menu > button:hover {
+    background: var(--hover);
+  }
 }
-.bx .bx-menu > a:hover svg,
-.bx .bx-menu > button:hover svg {
-  color: var(--ink);
+@media (hover: hover) {
+  .bx .bx-menu > a:hover svg,
+  .bx .bx-menu > button:hover svg {
+    color: var(--ink);
+  }
 }
 .bx .bx-menu > a:focus-visible,
 .bx .bx-menu > button:focus-visible {
@@ -427,8 +439,10 @@
     background 0.16s var(--out),
     transform 0.16s var(--out);
 }
-.bx .bx-sin-x:hover {
-  background: rgb(255 255 255 / 0.24);
+@media (hover: hover) {
+  .bx .bx-sin-x:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
 }
 .bx .bx-sin-x:active {
   transform: scale(0.9);
@@ -514,8 +528,10 @@
     transform 0.16s var(--out),
     filter 0.2s;
 }
-.bx .bx-sin-go:hover {
-  filter: brightness(0.94);
+@media (hover: hover) {
+  .bx .bx-sin-go:hover {
+    filter: brightness(0.94);
+  }
 }
 .bx .bx-sin-go:active {
   transform: scale(0.97);
@@ -529,8 +545,10 @@
   color: #fff;
   transition: opacity 0.16s var(--out);
 }
-.bx .bx-sin-alt:hover {
-  opacity: 0.78;
+@media (hover: hover) {
+  .bx .bx-sin-alt:hover {
+    opacity: 0.78;
+  }
 }
 .bx .bx-sin-alt:active {
   opacity: 0.6;

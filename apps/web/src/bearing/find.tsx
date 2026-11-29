@@ -19,13 +19,56 @@ import { isRated } from "../lib/ratings";
 import { KIMING_RATING, rankingTitle } from "./ranking";
 import { Disc } from "./ui";
 
-/** Where a followable thing's page is; organisations and whole games have none. */
+/** Where a followable thing's page is; whole games have none. */
 function hrefOf(follow: Pick<Follow, "kind" | "id">): string | undefined {
   const id = encodeURIComponent(follow.id);
   if (follow.kind === "team") return `/team/${id}`;
   if (follow.kind === "player") return `/player/${id}`;
   if (follow.kind === "tournament") return `/tournament/${id}`;
+  if (follow.kind === "organization") return `/org/${id}`;
   return undefined;
+}
+
+/**
+ * A name as search compares it: small letters without accents, and the marks between the
+ * parts of a handle ("G2.huNter-", "Marius89..") as spaces.
+ */
+export function fold(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Whether two words are at most one edit apart: a letter more, less, other or swapped. */
+function near(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (i === a.length || i === b.length) return Math.abs(a.length - b.length) <= 1;
+  const swapped = a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+  return (
+    swapped ||
+    a.slice(i + 1) === b.slice(i + 1) ||
+    a.slice(i + 1) === b.slice(i) ||
+    a.slice(i) === b.slice(i + 1)
+  );
+}
+
+/** How well a name answers what was typed, both folded: 0 best, 4 not at all. */
+function rankOf(words: string, typed: string): number {
+  if (!typed) return 4;
+  if (words.startsWith(typed)) return 0;
+  if (words.includes(` ${typed}`)) return 1;
+  if (words.includes(typed) || words.replace(/ /g, "").includes(typed.replace(/ /g, ""))) return 2;
+  // One slip of the finger, in a word long enough for that to be likely.
+  if (typed.length >= 4 && !typed.includes(" "))
+    for (const word of words.split(" ")) {
+      if (near(word, typed) || near(word.slice(0, typed.length), typed)) return 3;
+    }
+  return 4;
 }
 
 /** The name with what was typed picked out in it. */
@@ -98,20 +141,12 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
     const out: { label: string; entries: Entry[] }[] = [];
     if (q) {
       const wide = { ...board, atlas: found };
-      // A name that starts with what was typed comes before one that only contains it.
+      // A name that starts with what was typed comes before one with a word that does, then
+      // one that only contains it, then one a letter away from it (a typo, a missing accent).
+      const typed = fold(q);
       const hits = everything(found)
-        .map((x) => {
-          const words = x.words.toLowerCase();
-          const rank = words.startsWith(q)
-            ? 0
-            : words.includes(` ${q}`)
-              ? 1
-              : words.includes(q)
-                ? 2
-                : 3;
-          return { ...x, rank };
-        })
-        .filter((x) => x.rank < 3)
+        .map((x) => ({ ...x, rank: rankOf(fold(x.words), typed) }))
+        .filter((x) => x.rank < 4)
         .sort((a, b) => a.rank - b.rank);
       for (const label of GROUPS) {
         const entries = hits
@@ -173,6 +208,14 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
     );
     const listed = atlas.world.rankings.filter((r) => r.entries.length);
     const rankings = [
+      // Every game's at a glance, and the clubs across games.
+      {
+        key: "rankings",
+        href: "/rankings",
+        disc,
+        name: "All rankings",
+        line: "Every game · Club Championship",
+      } satisfies Entry,
       ...listed.map((r): Entry => ({
         key: `ranking:${r.discipline}`,
         href: `/ranking/${encodeURIComponent(r.discipline)}`,
@@ -227,20 +270,30 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
         } else if (e.key === "Escape") onClose?.();
       }}
     >
-      <label className="bx-pal-inp">
-        <SearchIcon size={20} aria-hidden />
-        <span className="bx-only">Search for a team, player or event</span>
-        <input
-          type="search"
-          placeholder="Team, player or event"
-          value={query}
-          autoFocus={!page}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {page ? null : <kbd className="bx-kbd">Esc</kbd>}
-      </label>
+      <div className="bx-pal-top">
+        <label className="bx-pal-inp">
+          <SearchIcon size={20} aria-hidden />
+          <span className="bx-only">Search for a team, player or event</span>
+          <input
+            type="search"
+            placeholder="Team, player or event"
+            value={query}
+            autoFocus={!page}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {page ? null : <kbd className="bx-kbd">Esc</kbd>}
+        </label>
+        {/* On a phone search fills the screen, and leaves by a word, as it does in any app. */}
+        <button
+          type="button"
+          className="bx-pal-x"
+          onClick={() => (onClose ? onClose() : router.history.back())}
+        >
+          Cancel
+        </button>
+      </div>
       <div className="bx-pal-list" ref={list} aria-live="polite">
         {groups.map((g) => (
           <div key={g.label} role="group" aria-label={g.label}>

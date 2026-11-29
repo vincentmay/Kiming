@@ -1,8 +1,7 @@
-import { type Follow, seriesScore, winnerOf } from "@bearing/domain";
+import { seriesScore, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Play, Rows3, Star, Zap } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
-import { useAtlas, useFollow } from "../lib/world";
 import type { Board } from "./board";
 import { Go } from "./links";
 import { type MatchView, type SideView, bestOf } from "./model";
@@ -103,40 +102,6 @@ export function StateTag({ view, now }: { view: MatchView; now: number }) {
   );
 }
 
-function follows(side: SideView, view: MatchView): Follow | undefined {
-  if (!side.id) return undefined;
-  return { kind: view.discipline.competitor === "team" ? "team" : "player", id: side.id };
-}
-
-/** Follow one side of the match, or stop: said in words, since two sides share the card. */
-function FollowSide({ follow, name, short }: { follow: Follow; name: string; short?: boolean }) {
-  const atlas = useAtlas();
-  const [direct, toggle] = useFollow(follow);
-  // Followed through something wider, such as the organisation: shown as followed, changed there.
-  const inherited = !direct && atlas.followsCompetitor(follow.id);
-  const on = direct || inherited;
-  const says = inherited
-    ? `${name} is followed through its organisation`
-    : on
-      ? `Stop following ${name}`
-      : `Follow ${name}`;
-  return (
-    <button
-      type="button"
-      className="bx-btn"
-      data-k={short ? "icon" : "quiet"}
-      aria-pressed={on}
-      aria-label={says}
-      title={short || inherited ? says : undefined}
-      disabled={inherited}
-      onClick={toggle}
-    >
-      <Star size={short ? 18 : 17} aria-hidden />
-      {short ? null : on ? `Following ${name}` : `Follow ${name}`}
-    </button>
-  );
-}
-
 /** The maps or games of the series, as small chips: what is done, what is on, what may come. */
 function Chips({ view }: { view: MatchView }) {
   const { match, sides } = view;
@@ -195,7 +160,7 @@ function under(view: MatchView, board: Board): string {
     if (view.headline.length === 1 && view.headline[0]?.toLowerCase() === where.toLowerCase())
       return view.subs[1] || view.where;
     const label = view.discipline.id === "cs2" ? view.game?.label : undefined;
-    return [label, where].filter(Boolean).join(" · ") || "Live";
+    return [label, where].filter(Boolean).join(" · ");
   }
   if (match.status === "finished")
     return `${board.times.day(match.scheduledAt, board.now)}, ${board.times.clock(match.scheduledAt)}`;
@@ -235,7 +200,20 @@ export function Front({
   const live = view.live;
   const over = match.status === "finished";
   const [la, lb] = lights(view);
-  const reach = size === "stage" ? 560 : 360;
+  // One row on a phone is small: its lights reach as far as a stage's, or the sky stays plain.
+  const reach = size === "stage" ? 560 : 520;
+  /**
+   * The colour a side gives the sky. A player's own signature, since in chess a side's colour
+   * is that of its pieces; a team's own colour, even one too pale or too dark to draw on the
+   * page's ground, since the sky is neither.
+   */
+  const tone = (side: SideView): string | undefined => {
+    const c = side.id ? board.atlas.competitor(side.id) : undefined;
+    if (c?.kind === "player") return board.atlas.signature(c).primary;
+    const own = c?.colors?.primary;
+    if (own?.startsWith("#")) return own;
+    return side.color.startsWith("#") ? side.color : undefined;
+  };
   const fig = figure(view, board);
   const line = under(view, board);
   const won = over ? winnerOf(match) : undefined;
@@ -263,13 +241,6 @@ export function Front({
         "main",
       )
     );
-  // The side the viewer follows keeps its star in words; with none followed, each side offers one.
-  const stars = view.solo
-    ? []
-    : (followed.length ? followed.slice(0, 1) : sides).flatMap((s) => {
-        const f = follows(s, view);
-        return f ? [{ follow: f, name: s.name }] : [];
-      });
   const way =
     page || !(live && stream)
       ? null
@@ -303,6 +274,14 @@ export function Front({
     return (
       <TopCard className="bx-stage" data-size="stage" data-live={live ? "" : undefined}>
         {sky}
+        {page ? null : (
+          <Link
+            to="/match/$matchId"
+            params={{ matchId: match.id }}
+            className="bx-stretch"
+            aria-label={`${view.tournament.name}, ${view.where}`}
+          />
+        )}
         <div className="bx-stage-in">
           <div className="bx-hrow">
             <StateTag view={view} now={board.now} />
@@ -332,6 +311,16 @@ export function Front({
     return (
       <TopCard className="bx-stage" data-size="row" data-live={live ? "" : undefined}>
         {sky}
+        {/* On a phone the whole card is the way into the match, as any card is; the buttons
+            and the teams' marks on it keep their own ways. */}
+        {page ? null : (
+          <Link
+            to="/match/$matchId"
+            params={{ matchId: match.id }}
+            className="bx-stretch"
+            aria-label={`${a.name} v ${b.name}`}
+          />
+        )}
         <div className="bx-stage-in">
           <div className="bx-cl">
             <StateTag view={view} now={board.now} />
@@ -345,7 +334,7 @@ export function Front({
               <span data-long={a.label.length > 12 ? "" : undefined}>{a.label}</span>
               {team(
                 a,
-                <span {...light(a.color, reach * la[0], la[1])}>
+                <span {...light(tone(a), reach * la[0], la[1])}>
                   <Disc side={a} size={44} />
                 </span>,
                 true,
@@ -355,7 +344,7 @@ export function Front({
               </b>
               {team(
                 b,
-                <span {...light(b.color, reach * lb[0], lb[1])}>
+                <span {...light(tone(b), reach * lb[0], lb[1])}>
                   <Disc side={b} size={44} />
                 </span>,
                 true,
@@ -364,12 +353,11 @@ export function Front({
             </div>
             <small>{line}</small>
           </div>
+          {/* A star for one of two sides could not say whose it was: following a side is
+              done on its line-up, its page or in search. */}
           <div className="bx-cr">
             {watch}
-            {stars.slice(0, 1).map((s) => (
-              <FollowSide key={s.follow.id} follow={s.follow} name={s.name} short />
-            ))}
-            {page ? <LaterButton match={match} board={board} short /> : null}
+            {page ? <LaterButton match={match} board={board} /> : null}
           </div>
         </div>
       </TopCard>
@@ -379,6 +367,14 @@ export function Front({
   return (
     <TopCard className="bx-stage" data-size="stage" data-live={live ? "" : undefined}>
       {sky}
+      {page ? null : (
+        <Link
+          to="/match/$matchId"
+          params={{ matchId: match.id }}
+          className="bx-stretch"
+          aria-label={`${a.name} v ${b.name}`}
+        />
+      )}
       <div className="bx-stage-in">
         <div className="bx-hrow">
           <StateTag view={view} now={board.now} />
@@ -396,7 +392,7 @@ export function Front({
               data-long={a.name.length > 14 ? "" : undefined}
               data-lost={over && won === 1 ? "" : undefined}
             >
-              <span {...light(a.color, reach * la[0], la[1])}>
+              <span {...light(tone(a), reach * la[0], la[1])}>
                 <Disc side={a} size={68} />
               </span>
               <span>
@@ -419,7 +415,7 @@ export function Front({
               data-long={b.name.length > 14 ? "" : undefined}
               data-lost={over && won === 0 ? "" : undefined}
             >
-              <span {...light(b.color, reach * lb[0], lb[1])}>
+              <span {...light(tone(b), reach * lb[0], lb[1])}>
                 <Disc side={b} size={68} />
               </span>
               <span>
@@ -431,9 +427,6 @@ export function Front({
         </div>
         <div className="bx-hfoot">
           {watch}
-          {stars.map((s) => (
-            <FollowSide key={s.follow.id} follow={s.follow} name={s.name} />
-          ))}
           {page ? <LaterButton match={match} board={board} /> : null}
           {way}
           <Chips view={view} />

@@ -2,6 +2,7 @@ import type { Atlas } from "@bearing/domain";
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { plainName } from "./model";
+import { orgById } from "./orgs";
 
 /**
  * Where the viewer has been, step by step, so that "back" can lead to the page they came from
@@ -66,6 +67,8 @@ export function nameOf(atlas: Atlas, path: string): string {
   if (kind === "team" || kind === "player") return plainName(atlas, id) || "Back";
   if (kind === "tournament") return atlas.tournament(id)?.name ?? "Back";
   if (kind === "ranking") return "World ranking";
+  if (kind === "rankings") return "Rankings";
+  if (kind === "org") return orgById(atlas, id)?.name ?? "Back";
   if (kind === "settings") return "Settings";
   if (kind === "match") {
     const match = atlas.match(id);

@@ -283,7 +283,8 @@ function StepView({
         <small>{whenOf(step)}</small>
       </h2>
       <LeadChips step={step} />
-      {body}
+      {/* The way into the step's events comes first: what is drawn below may be a bracket still
+          to be filled, as tall as a phone, while the event itself is being played. */}
       {step.events.length ? (
         <div className="bx-se-evs">
           {step.events.map((t) => (
@@ -299,6 +300,7 @@ function StepView({
           ))}
         </div>
       ) : null}
+      {body}
     </section>
   );
 }

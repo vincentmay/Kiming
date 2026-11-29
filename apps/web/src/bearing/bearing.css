@@ -362,7 +362,7 @@ body {
     opacity: 0.9;
   }
   100% {
-    transform: scale(3);
+    transform: scale(2.25);
     opacity: 0;
   }
 }
@@ -396,19 +396,28 @@ body {
 }
 
 /* Live: a dot that sends out a ring. */
+/* The ring is drawn inside the dot's own box, so that a row or card that cuts off what reaches
+   past its edge (a name too long for it) does not cut the ring in half. */
 .bx-ping {
   position: relative;
+  width: 18px;
+  height: 18px;
+  margin: -5px -3px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.bx-ping::before {
+  content: "";
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: currentColor;
-  display: inline-block;
-  flex: none;
 }
 .bx-ping::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 5px;
   border-radius: 50%;
   border: 1.5px solid currentColor;
   animation: bx-ping 1.8s ease-out infinite;
@@ -588,8 +597,10 @@ body {
   box-shadow: inset 0 0 0 1px var(--edge);
   transition: scale 0.15s;
 }
-.bx-dots i:hover {
-  scale: 1.45;
+@media (hover: hover) {
+  .bx-dots i:hover {
+    scale: 1.45;
+  }
 }
 .bx-dots.bx-fix i {
   flex: none;
@@ -978,8 +989,10 @@ body {
     fill: var(--k-indigo-300);
   }
 }
-.bx .bx-brand:hover svg {
-  transform: none;
+@media (hover: hover) {
+  .bx .bx-brand:hover svg {
+    transform: none;
+  }
 }
 
 /* The sky at the viewer's hour, behind the top of Today, fading into the page. */

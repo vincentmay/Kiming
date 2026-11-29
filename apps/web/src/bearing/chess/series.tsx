@@ -2,9 +2,10 @@ import "./chess.css";
 
 import { type Match, formatPoints, seriesScore } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Board } from "../board";
 import type { SideView } from "../model";
+import { ShowAll } from "../stages";
 import { Disc, Flag, Later, Ping } from "../ui";
 
 /** "Game 6 | Rapid" is game 6, a rapid game. */
@@ -184,18 +185,29 @@ export function SeriesTable({
   );
 }
 
+/** How many matches an event's list shows before the rest is asked for. */
+const SHOWN = 6;
+
 /**
- * The matches of an event played as matches: the ones being played first, then the ones to
- * come, then the ones that are over, each in the order the event lists them.
+ * The matches of an event played as matches: the ones with someone the viewer follows first,
+ * then the ones being played, then the ones to come, then the ones that are over, each in the
+ * order the event lists them. A long list shows its first few, and the rest at a press.
  */
 export function SeriesList({ matches, board }: { matches: Match[]; board: Board }) {
-  const rank = (m: Match) => (m.status === "live" ? 0 : m.status === "scheduled" ? 1 : 2);
+  const [all, setAll] = useState(false);
+  const { atlas } = board;
+  const followed = (m: Match) =>
+    m.sides.some((s) => !!s.competitorId && atlas.followsCompetitor(s.competitorId));
+  const rank = (m: Match) =>
+    (followed(m) ? 0 : 3) + (m.status === "live" ? 0 : m.status === "scheduled" ? 1 : 2);
   const inOrder = matches
     .map((match, index) => ({ match, index }))
     .sort((x, y) => rank(x.match) - rank(y.match) || x.index - y.index);
+  const long = inOrder.length > SHOWN + 2;
+  const shown = long && !all ? inOrder.slice(0, SHOWN) : inOrder;
   return (
     <div className="bx-serieslist">
-      {inOrder.map(({ match }) => (
+      {shown.map(({ match }) => (
         <Link
           key={match.id}
           to="/match/$matchId"
@@ -206,6 +218,7 @@ export function SeriesList({ matches, board }: { matches: Match[]; board: Board 
           <SeriesTable match={match} sides={board.view(match).sides} board={board} />
         </Link>
       ))}
+      {long ? <ShowAll open={all} onChange={setAll} count={inOrder.length} what="matches" /> : null}
     </div>
   );
 }

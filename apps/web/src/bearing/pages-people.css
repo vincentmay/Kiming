@@ -41,8 +41,10 @@
     background 0.2s,
     transform 0.16s var(--out);
 }
-.bx-pp-also a:hover {
-  background: rgb(255 255 255 / 0.24);
+@media (hover: hover) {
+  .bx-pp-also a:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
 }
 .bx-pp-also a:active {
   transform: scale(0.96);
@@ -65,8 +67,10 @@
     background 0.2s,
     transform 0.16s var(--out);
 }
-.bx-pp-team:hover {
-  background: rgb(255 255 255 / 0.24);
+@media (hover: hover) {
+  .bx-pp-team:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
 }
 .bx-pp-team:active {
   transform: scale(0.97);
@@ -99,10 +103,12 @@
 .bx-enow .bx-pp-nowt {
   border-radius: 12px;
 }
-.bx-enow .bx-pp-nowt:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1.5px;
+@media (hover: hover) {
+  .bx-enow .bx-pp-nowt:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+  }
 }
 
 /* The year as cards, one per event. */
@@ -125,9 +131,11 @@
     border-color 0.2s,
     transform 0.2s var(--out);
 }
-.bx .bx-pp-yc:hover {
-  border-color: var(--edge);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .bx .bx-pp-yc:hover {
+    border-color: var(--edge);
+    transform: translateY(-2px);
+  }
 }
 .bx .bx-pp-yc:active {
   transform: scale(0.98);
@@ -180,8 +188,10 @@
   background: var(--accent-soft);
   border-color: transparent;
 }
-.bx .bx-pp-yc:has(> small[data-k="now"]):hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .bx .bx-pp-yc:has(> small[data-k="now"]):hover {
+    border-color: var(--accent);
+  }
 }
 
 /* A row in a panel: a disc, a name with a line under it, something on the right. */
@@ -206,8 +216,10 @@ a.bx-pp-li {
 a.bx-pp-li + a.bx-pp-li {
   border-top-color: var(--hair);
 }
-a.bx-pp-li:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  a.bx-pp-li:hover {
+    background: var(--hover);
+  }
 }
 .bx-pp-li > span:nth-child(2) {
   min-width: 0;
@@ -308,8 +320,10 @@ a.bx-pp-li:hover {
   border-radius: 10px;
   transition: background 0.2s;
 }
-a.bx-pp-st:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  a.bx-pp-st:hover {
+    background: var(--hover);
+  }
 }
 .bx-pp-st > b {
   font-size: 13.5px;
@@ -379,8 +393,10 @@ a.bx-pp-st:hover {
     transform 0.16s var(--out),
     box-shadow 0.2s;
 }
-.bx .bx-pp-g:hover {
-  box-shadow: inset 0 0 0 1px var(--edge);
+@media (hover: hover) {
+  .bx .bx-pp-g:hover {
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
 }
 .bx .bx-pp-g:active {
   transform: scale(0.95);
@@ -462,8 +478,10 @@ a.bx-pp-st:hover {
     border-color 0.2s,
     transform 0.2s var(--out);
 }
-.bx .bx-pp-tcard:hover {
-  border-color: var(--edge);
+@media (hover: hover) {
+  .bx .bx-pp-tcard:hover {
+    border-color: var(--edge);
+  }
 }
 .bx .bx-pp-tcard:active {
   transform: scale(0.99);
@@ -500,8 +518,10 @@ a.bx-pp-st:hover {
   color: var(--ink2);
   font-weight: 700;
 }
-.bx-pp-src a:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .bx-pp-src a:hover {
+    color: var(--ink);
+  }
 }
 
 @media (max-width: 899.98px) {
@@ -570,4 +590,13 @@ a.bx-pp-st:hover {
     width: 44px;
     padding: 0;
   }
+}
+/* The chips under a team's name stay small to look at, and are a thumb's size to press. */
+.bx-pp-also a {
+  position: relative;
+}
+.bx-pp-also a::after {
+  content: "";
+  position: absolute;
+  inset: -8px -3px;
 }

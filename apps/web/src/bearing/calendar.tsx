@@ -69,7 +69,8 @@ export function AddToCalendar({
   path,
   what,
   line,
-  label,
+  // An icon alone was not understood: the button always says what it does.
+  label = "Calendar",
   prepare,
   children,
 }: {
@@ -117,11 +118,10 @@ export function AddToCalendar({
         ref={button}
         type="button"
         className="bx-btn"
-        data-k={label ? "quiet" : "icon"}
+        data-k="quiet"
         aria-haspopup="menu"
         aria-expanded={shown}
-        aria-label={label ? undefined : `Add ${what} to your calendar`}
-        title={label ? undefined : "Add to calendar"}
+        aria-label={`Add ${what} to your calendar`}
         onClick={(event) => {
           // The pane goes into the app's own frame, so that it is drawn in the app's colours.
           setRoot(event.currentTarget.closest<HTMLElement>(".bx") ?? document.body);

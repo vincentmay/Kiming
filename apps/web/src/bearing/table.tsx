@@ -11,7 +11,7 @@ import type { Board } from "./board";
 import { LeadsOfPlace } from "./leads";
 import { Go } from "./links";
 import { plainName, sideOf } from "./model";
-import { CrossTable } from "./stages";
+import { CrossTable, ShowAll } from "./stages";
 import { useWidth } from "./swiss";
 import { Disc, Flag, Ping, Segmented } from "./ui";
 import { FateMark } from "./way";
@@ -107,7 +107,10 @@ export function StandingsTable({
   // The name comes first: the strip of results takes the room that is left. Every result
   // where they fit, in smaller dots if need be; else the latest few.
   const wide = width >= 560;
-  const room = width - (30 + 130 + 48 + (wide ? 76 : 0) + (each ? 100 : 30) + 72);
+  // On a phone the name has its row to itself, and the strip goes under it, as wide as the name.
+  const room = wide
+    ? width - (30 + 130 + 48 + 76 + (each ? 100 : 30) + 72)
+    : width - (24 + 8 + 20 + (each ? 100 : 0));
   const cell =
     table.rounds * CELL <= room ? CELL : table.rounds * 18 <= room ? 18 : wide ? CELL : 19;
   const cells = Math.max(3, Math.min(table.rounds, Math.floor(room / cell) || 5));
@@ -225,11 +228,7 @@ export function StandingsTable({
               </div>
             );
           })}
-          {long ? (
-            <button type="button" className="bx-st-more" onClick={() => setAll(!all)}>
-              {all ? "Show fewer" : `Show all ${table.rows.length}`}
-            </button>
-          ) : null}
+          {long ? <ShowAll open={all} onChange={setAll} count={table.rows.length} /> : null}
         </div>
       )}
     </div>
@@ -250,7 +249,11 @@ export function TeamTable({ tournament, board }: { tournament: Tournament; board
   const { atlas } = board;
   const wide = width >= 560;
   const rounds = Math.max(...teams.map((t) => t.matches.length));
-  const cells = Math.max(1, Math.min(rounds, wide ? 11 : 7));
+  // On a phone the strip goes under the team's name, and has the width of the row.
+  const cells = Math.max(
+    1,
+    Math.min(rounds, wide ? 11 : width ? Math.floor((width - 52) / CELL) : 7),
+  );
   // A match won counts the most a match can count, whatever the organiser makes that.
   const most = Math.max(0, ...teams.flatMap((t) => t.matches.map((m) => m.matchPoints)));
   const scores = new Map((tournament.standings ?? []).map((s) => [s.competitorId, s]));

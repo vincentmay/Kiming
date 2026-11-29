@@ -62,8 +62,10 @@
     background 0.2s,
     transform 0.16s var(--out);
 }
-.bx-e-duos:hover {
-  background: rgb(255 255 255 / 0.1);
+@media (hover: hover) {
+  .bx-e-duos:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
 }
 .bx-e-duos:active {
   transform: scale(0.98);
@@ -105,8 +107,10 @@
   padding: 0 18px;
   text-align: left;
 }
-.bx .bx-stage .bx-e-picks > :not([aria-current]):not([aria-pressed="true"]):hover {
-  background: rgb(255 255 255 / 0.24);
+@media (hover: hover) {
+  .bx .bx-stage .bx-e-picks > :not([aria-current]):not([aria-pressed="true"]):hover {
+    background: rgb(255 255 255 / 0.24);
+  }
 }
 
 /* Small parts of the columns below. */
@@ -194,8 +198,10 @@
   border-radius: 16px;
   transition: background 0.2s;
 }
-.bx-e-lgo:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx-e-lgo:hover {
+    background: var(--hover);
+  }
 }
 .bx-e-lgo + .bx-e-lgo .bx-e-li,
 .bx-e-lgo + .bx-e-li,
@@ -237,9 +243,11 @@
   height: 24px;
   border-radius: 8px;
 }
-.bx-e-place > span > a:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .bx-e-place > span > a:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .bx-e-place > span > a b {
   font-weight: 700;
@@ -253,13 +261,6 @@
   font-weight: 600;
   color: var(--ink3);
   line-height: 24px;
-}
-.bx-e-more {
-  margin: 0;
-  padding: 10px 2px 2px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--ink3);
 }
 .bx-e-place > em {
   font-style: normal;
@@ -290,8 +291,10 @@
     background 0.2s,
     transform 0.16s var(--out);
 }
-.bx-e-ent:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx-e-ent:hover {
+    background: var(--hover);
+  }
 }
 .bx-e-ent:active {
   transform: scale(0.97);
@@ -371,8 +374,10 @@
     color 0.2s,
     transform 0.16s var(--out);
 }
-.bx .bx-path > button:hover {
-  background: rgb(255 255 255 / 0.22);
+@media (hover: hover) {
+  .bx .bx-path > button:hover {
+    background: rgb(255 255 255 / 0.22);
+  }
 }
 .bx .bx-path > button:active {
   transform: scale(0.97);
@@ -585,8 +590,10 @@
     box-shadow 0.2s var(--out),
     transform 0.16s var(--out);
 }
-a.bx-rg-tie:hover {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+@media (hover: hover) {
+  a.bx-rg-tie:hover {
+    box-shadow: inset 0 0 0 1.5px var(--edge);
+  }
 }
 a.bx-rg-tie:active {
   transform: scale(0.97);
@@ -665,8 +672,10 @@ a.bx-rg-tie:active {
     box-shadow 0.2s var(--out),
     transform 0.16s var(--out);
 }
-.bx .bx-rg-chip:hover {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+@media (hover: hover) {
+  .bx .bx-rg-chip:hover {
+    box-shadow: inset 0 0 0 1.5px var(--edge);
+  }
 }
 .bx .bx-rg-chip:active {
   transform: scale(0.97);
@@ -830,8 +839,10 @@ a.bx-rg-tie:active {
   border-radius: 22px;
   transition: background 0.2s;
 }
-.bx-way-who:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx-way-who:hover {
+    background: var(--hover);
+  }
 }
 .bx-way-who b {
   font-size: 17px;
@@ -903,8 +914,10 @@ a.bx-rg-tie:active {
   color: var(--ink2);
   transition: background 0.2s;
 }
-.bx .bx-way-x:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx .bx-way-x:hover {
+    background: var(--hover);
+  }
 }
 .bx-way-games {
   display: flex;
@@ -1006,8 +1019,10 @@ a.bx-rg-tie:active {
     background 0.2s,
     box-shadow 0.2s;
 }
-.bx-st-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx-st-row:hover {
+    background: var(--hover);
+  }
 }
 .bx-st-head + .bx-st-row {
   box-shadow: none;
@@ -1044,8 +1059,10 @@ a.bx-rg-tie:active {
   box-shadow: none;
   cursor: default;
 }
-.bx-st-row[data-sub]:hover {
-  background: none;
+@media (hover: hover) {
+  .bx-st-row[data-sub]:hover {
+    background: none;
+  }
 }
 .bx-st-row[data-sub] .bx-st-who {
   height: 38px;
@@ -1091,9 +1108,11 @@ a.bx-rg-tie:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bx-st-who a:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .bx-st-who a:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .bx-st-who i {
   flex: none;
@@ -1136,8 +1155,10 @@ a.bx-rg-tie:active {
   place-items: center;
   border-radius: 8px;
 }
-a.bx-st-cell:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  a.bx-st-cell:hover {
+    background: var(--hover);
+  }
 }
 .bx-st-cell i {
   width: 12px;
@@ -1176,19 +1197,6 @@ a.bx-st-cell:hover {
 }
 .bx-st-to:empty {
   display: none;
-}
-.bx .bx-st-more {
-  grid-column: 1 / -1;
-  height: 42px;
-  margin-top: 6px;
-  border-radius: 14px;
-  font-size: 13.5px;
-  font-weight: 750;
-  color: var(--ink2);
-  transition: background 0.2s;
-}
-.bx .bx-st-more:hover {
-  background: var(--hover);
 }
 
 /* What came of a pool: who went where, and who went out. */
@@ -1575,8 +1583,10 @@ a.bx-st-cell:hover {
     box-shadow 0.2s var(--out),
     transform 0.16s var(--out);
 }
-.bx-bk-tie:hover {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+@media (hover: hover) {
+  .bx-bk-tie:hover {
+    box-shadow: inset 0 0 0 1.5px var(--edge);
+  }
 }
 .bx-bk[data-tracing] .bx-bk-tie:not([data-on]) {
   opacity: 0.4;
@@ -1670,8 +1680,10 @@ a.bx-st-cell:hover {
   box-shadow: inset 0 1px 0 var(--hair);
   transition: background 0.2s;
 }
-.bx-xt-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx-xt-row:hover {
+    background: var(--hover);
+  }
 }
 .bx-xt-n {
   padding-left: 4px;
@@ -1766,8 +1778,10 @@ a.bx-st-cell:hover {
     border-color 0.2s,
     transform 0.16s var(--out);
 }
-.bx-ht:hover {
-  border-color: var(--edge);
+@media (hover: hover) {
+  .bx-ht:hover {
+    border-color: var(--edge);
+  }
 }
 .bx-ht:active {
   transform: scale(0.99);
@@ -1865,8 +1879,10 @@ a.bx-st-cell:hover {
 .bx-e-fold summary::-webkit-details-marker {
   display: none;
 }
-.bx-e-fold summary:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx-e-fold summary:hover {
+    background: var(--hover);
+  }
 }
 .bx-e-fold summary b {
   display: inline-flex;
@@ -1894,8 +1910,10 @@ a.bx-st-cell:hover {
   box-shadow: inset 0 1px 0 var(--hair);
   transition: background 0.2s;
 }
-.bx-e-pair:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx-e-pair:hover {
+    background: var(--hover);
+  }
 }
 .bx-e-pside {
   display: flex;
@@ -1973,8 +1991,10 @@ a.bx-st-cell:hover {
     border-color 0.2s,
     transform 0.16s var(--out);
 }
-a.bx-pc:hover {
-  border-color: var(--edge);
+@media (hover: hover) {
+  a.bx-pc:hover {
+    border-color: var(--edge);
+  }
 }
 a.bx-pc:active {
   transform: scale(0.98);
@@ -2044,8 +2064,10 @@ a.bx-pc:active {
 .bx-rkl-row:first-child {
   box-shadow: none;
 }
-a.bx-rkl-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  a.bx-rkl-row:hover {
+    background: var(--hover);
+  }
 }
 .bx-rkl-n {
   font-size: 16px;
@@ -2169,5 +2191,185 @@ a.bx-rkl-row:hover {
   .bx-e-place {
     grid-template-columns: 76px minmax(0, 1fr) auto;
     gap: 8px;
+  }
+}
+
+/*
+ * The end of a list that shows its first few: a quiet bar across it that opens the rest in
+ * place. In a row of chips it takes a line of its own.
+ */
+.bx .bx-e-all {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ink2);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-e-all svg {
+  transition: transform 0.2s var(--out);
+}
+.bx .bx-e-all[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.bx .bx-e-all:active {
+  transform: scale(0.98);
+  background: var(--hover);
+}
+.bx .bx-e-all:focus-visible {
+  outline-offset: -2px;
+}
+/* Under a list of panels it is a panel of its own; inside a fold or a panel it is a line. */
+.bx-e-ents > .bx-e-all,
+.bx-serieslist > .bx-e-all {
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: 22px;
+}
+.bx-e-pairs > .bx-e-all {
+  width: calc(100% - 16px);
+  margin: 4px 8px 0;
+}
+.bx-panel > .bx-e-all {
+  margin-top: 6px;
+}
+
+/* A fold says it opens: a chevron at its end that turns when it is open. */
+.bx-e-fold summary > svg {
+  flex: none;
+  margin-left: -4px;
+  color: var(--ink3);
+  transition: transform 0.2s var(--out);
+}
+.bx-e-fold[open] summary > svg {
+  transform: rotate(180deg);
+}
+.bx-e-fold summary > span {
+  margin-left: auto;
+}
+.bx-e-fold summary:active {
+  background: var(--hover);
+}
+.bx-e-fold summary:focus-visible,
+.bx-e-pair:focus-visible,
+.bx-st-row a:focus-visible {
+  outline-offset: -2px;
+}
+.bx-e-foldrows {
+  padding: 0 10px 10px;
+}
+.bx-e-pair:active {
+  background: var(--hover);
+}
+/* A board with someone the viewer follows: their names in the accent. */
+.bx-e-pair[data-on] .bx-e-pside b {
+  color: var(--accent);
+}
+
+/* Matches of several games on an event's page: the same writing, a little tighter. */
+.bx-serieslist .bx-series {
+  padding: 6px 14px 8px;
+}
+.bx-serieslist .bx-series-who,
+.bx-serieslist .bx-series-total {
+  grid-template-rows: 24px 32px 32px;
+}
+
+/* The parts and the stages of an event: a press is felt, the keyboard's place is seen. */
+.bx .bx-e-picks > a:active,
+.bx .bx-e-picks > button:active {
+  transform: scale(0.97);
+}
+.bx .bx-path > button:focus-visible {
+  outline-offset: 2px;
+}
+.bx-e-stagearea {
+  scroll-margin-top: 12px;
+}
+
+/*
+ * Standings on a phone: the name has the row to itself, on two lines where it needs them, and
+ * the strip of results runs under it. Readable beats complete.
+ */
+.bx-st[data-narrow] {
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+}
+.bx-st[data-narrow] .bx-st-n {
+  grid-column: 1;
+  grid-row: 1;
+}
+.bx-st[data-narrow] .bx-st-who {
+  grid-column: 2;
+  grid-row: 1;
+  height: auto;
+  min-height: 36px;
+  padding: 8px 0 0;
+}
+.bx-st[data-narrow] .bx-st-who b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  line-height: 1.2;
+}
+.bx-st[data-narrow] .bx-st-pts {
+  grid-column: 3;
+  grid-row: 1;
+}
+.bx-st[data-narrow] .bx-st-to {
+  grid-column: 4;
+  grid-row: 1 / span 2;
+}
+.bx-st[data-narrow] .bx-st-strip {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  margin: -2px 0 6px -4px;
+}
+.bx-st[data-narrow] .bx-st-cell {
+  height: 26px;
+}
+.bx-st > .bx-e-all {
+  margin-top: 4px;
+}
+.bx-st[data-narrow] .bx-st-strip:empty,
+.bx-st[data-narrow] .bx-st-head .bx-st-strip {
+  display: none;
+}
+.bx-st[data-narrow] .bx-st-row[data-sub] .bx-st-who {
+  min-height: 38px;
+  padding: 0;
+}
+.bx-st-row:active {
+  background: var(--hover);
+}
+
+/* Presses: what a finger feels, where a pointer has its hover. */
+.bx-e-lgo:active,
+.bx-way-who:active,
+.bx .bx-way-x:active,
+a.bx-st-cell:active,
+.bx-xt-row:active {
+  background: var(--hover);
+}
+.bx-e-place > span > a:active {
+  opacity: 0.6;
+}
+@media (max-width: 899.98px) {
+  /* A finger's room for closing the way, without making the mark any larger. */
+  .bx .bx-way-x {
+    width: 44px;
+    height: 44px;
+    margin: -5px;
   }
 }

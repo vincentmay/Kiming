@@ -53,8 +53,10 @@
 .bx-mp-cols .bx-panel > .bx-mp-li + :not(.bx-mp-li) {
   border-top: 1px solid var(--hair);
 }
-.bx-mp-cols .bx-panel > a.bx-mp-li:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .bx-mp-cols .bx-panel > a.bx-mp-li:hover {
+    background: var(--hover);
+  }
 }
 .bx-mp-cols .bx-panel > a.bx-mp-li:active {
   transform: scale(0.985);
@@ -109,8 +111,10 @@
   color: var(--ink3);
   transition: color 0.18s;
 }
-a.bx-mp-li:hover .bx-mp-go {
-  color: var(--ink);
+@media (hover: hover) {
+  a.bx-mp-li:hover .bx-mp-go {
+    color: var(--ink);
+  }
 }
 
 /* Where the match sits in its event, in a sentence. */
@@ -287,9 +291,11 @@ a.bx-mp-li:hover .bx-mp-go {
   font-size: 14px;
   font-weight: 700;
 }
-a.bx-mp-sbn:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  a.bx-mp-sbn:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .bx-mp-sbk,
 .bx-mp-sbg {
@@ -499,8 +505,10 @@ a.bx-mp-sbn:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.bx-src a:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .bx-src a:hover {
+    color: var(--ink);
+  }
 }
 .bx-src b {
   color: var(--ink);
@@ -554,5 +562,30 @@ a.bx-mp-sbn:hover {
   }
   .bx-mp-note {
     font-size: 14.5px;
+  }
+}
+/* A line-up's side over its panel: its name leads to its page, the star follows it. */
+.bx .bx-mp-side {
+  color: var(--ink);
+  border-radius: 6px;
+}
+.bx-mp-cap .bx-star {
+  margin: -8px 0;
+  width: 36px;
+  height: 36px;
+}
+.bx-mp-cap .bx-star[aria-pressed="true"] {
+  color: var(--sunrise);
+}
+@media (hover: hover) {
+  .bx .bx-mp-side:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (max-width: 899.98px) {
+  .bx-mp-cap .bx-star {
+    width: 44px;
+    height: 44px;
   }
 }

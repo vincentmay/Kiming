@@ -2,13 +2,14 @@ import type { Follow } from "@bearing/domain";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { visit } from "../lib/recents";
 import { useAtlas } from "../lib/world";
-import { useOrigin } from "./shell";
+import { useBarSlot, useOrigin } from "./shell";
 import { nameOf, usePrevious } from "./trail";
 
 /**
- * A link to the page of a team, a player or an event. Organisations and whole games have no
+ * A link to the page of a team, a player, an event or an organisation. Whole games have no
  * page of their own, so for those it is plain text.
  */
 export function Go({
@@ -44,6 +45,12 @@ export function Go({
         {children}
       </Link>
     );
+  if (to.kind === "organization")
+    return (
+      <Link to="/org/$orgId" params={{ orgId: to.id }} {...rest}>
+        {children}
+      </Link>
+    );
   return <span {...rest}>{children}</span>;
 }
 
@@ -53,6 +60,19 @@ export function Go({
  * to its event, a player to their team), and failing that to the tab it sits in.
  */
 export function Back({ parent }: { parent?: Pick<Follow, "kind" | "id"> }) {
+  const slot = useBarSlot();
+  const way = <Way parent={parent} />;
+  // On a phone the copy in the top bar is the one shown (`kiming.css`), so that the way back
+  // does not scroll away with the page.
+  return (
+    <>
+      {way}
+      {slot ? createPortal(way, slot) : null}
+    </>
+  );
+}
+
+function Way({ parent }: { parent?: Pick<Follow, "kind" | "id"> }) {
   const origin = useOrigin();
   const router = useRouter();
   const atlas = useAtlas();

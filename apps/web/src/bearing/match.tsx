@@ -30,7 +30,7 @@ import { lineupOf } from "./team";
 import { CupPlaces, CupStandings, GameRow } from "./forms";
 import { type Dot, type MatchView, type SideView, bestOf, memberOf, placeOf } from "./model";
 import type { Times } from "./time";
-import { Disc, Dots, Problem, Waiting } from "./ui";
+import { Disc, Dots, FollowStar, Problem, Waiting } from "./ui";
 
 /**
  * Where a fact comes from and when it was last checked, for every match and event: one quiet
@@ -256,7 +256,12 @@ function lineups(view: MatchView, board: Board): ReactNode {
         cap={
           <>
             <Mark side={side} />
-            {side.name}
+            {/* The side's own page, and following it: said beside its name, where it is clear
+                whose it is. */}
+            <Go to={{ kind: "team", id: side.id }} className="bx-mp-side">
+              {side.name}
+            </Go>
+            <FollowStar follow={{ kind: "team", id: side.id }} name={side.name} />
           </>
         }
         aside={any ? (lol ? "K–D–A" : rocket ? "G–A–SV · Score" : "K–D · Rating") : undefined}

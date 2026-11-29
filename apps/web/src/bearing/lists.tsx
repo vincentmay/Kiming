@@ -1,7 +1,9 @@
 import {
   type Atlas,
+  type DisciplineId,
   type Follow,
   type Match,
+  type Move,
   type Tournament,
   champion,
   dateRange,
@@ -12,20 +14,43 @@ import {
   winnerOf,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Gamepad2, Plus, Trophy, Users } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Gamepad2,
+  Plus,
+  Star,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { usePrefs } from "../lib/prefs";
 import { FollowAlerts } from "./alerts";
-import { bundle, didWin, scoreLine, upcomingForYou } from "../lib/view";
+import {
+  type Listed,
+  bundle,
+  didWin,
+  gamesOf as followedGames,
+  scoreLine,
+  upcomingForYou,
+} from "../lib/view";
+import { useMoves } from "../lib/rosters";
+import { useFollow } from "../lib/world";
+import { useAccount, useOwnCalendar } from "../lib/account";
+import { siteUrl } from "../lib/backend";
+import { AddToCalendar } from "./calendar";
 import { type Board, useBoard, useWide } from "./board";
 import { Go } from "./links";
-import { type Dot, type SideView, heat, inkOn, fieldPlace, plainName, sideOf } from "./model";
+import { type Dot, type SideView, heat, fieldPlace, plainName, sideOf } from "./model";
+import { orgById, orgSide, teamsOf } from "./orgs";
 import { MatchRow, RoundLine } from "./rows";
 import { CardSky } from "./sky";
 import { type Times, until } from "./time";
 import { Disc, Dots, EventMark, Flag, FollowStar, Later, Ping, Tick, TopCard } from "./ui";
 import { WatchLaterList } from "./later";
-import { FollowedMoves } from "./roster";
+import { MoveRow } from "./roster";
 import { type FidePlayer, useFidePlayer } from "../lib/fide";
 import "./pages-lists.css";
 
@@ -45,10 +70,63 @@ const dayNumber = (date: string) => Math.round(Date.parse(`${date}T12:00:00Z`) /
 const busy = (count: number) => (count === 0 ? 0 : count <= 2 ? 1 : count <= 6 ? 2 : 3);
 
 /**
+ * An event's name in two parts where it is one section of a series: "London Chess Classic 2026"
+ * and "Masters". Several sections play on one day, and their names differ only at the end, which
+ * a narrow row would cut off; the part is said on its own line so that it is never lost.
+ */
+function nameParts(t: Tournament): { head: string; part?: string } {
+  const series = t.series?.trim();
+  // Only where a mark sets the part off: "PGL Major Singapore 2026" is one name, not two.
+  const after = series && t.name.startsWith(series) ? t.name.slice(series.length) : "";
+  if (series && /^\s*[:–—\-|,(]/.test(after)) {
+    const part = after
+      .replace(/^[\s:–—\-|,]+/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (part) return { head: series, part };
+  }
+  return { head: t.name };
+}
+
+/** The small line under an event's name: its part first, in bold, then what else is said. */
+function EventLine({ part, rest }: { part?: string; rest: string[] }) {
+  return (
+    <small>
+      {part ? <strong>{part}</strong> : null}
+      {part && rest.length ? " · " : ""}
+      {rest.join(" · ")}
+    </small>
+  );
+}
+
+/** The matches one list line holds: one match, or a whole round. */
+const held = (item: Listed): Match[] => (item.kind === "match" ? [item.match] : item.matches);
+
+/** "Round 9", "Rounds 1–6", or "6 rounds" where they are not numbered in a run. */
+function roundsSaid(names: string[]): string {
+  // A stage that is not told in rounds ("Matches") says nothing a count of games does not.
+  if (!names.some((n) => n.startsWith("Round"))) return "";
+  const numbers = names.map((n) => /^Round (\d+)$/.exec(n)?.[1]).map(Number);
+  if (names.length === 1) return names[0] || "1 round";
+  const run = numbers.every((n, i) => n > 0 && (i === 0 || n === numbers[i - 1]! + 1));
+  return run ? `Rounds ${numbers[0]}–${numbers.at(-1)}` : `${names.length} rounds`;
+}
+
+/** "30 games" of chess, "8 matches" of anything else. */
+function gamesOf(t: Tournament, n: number): string {
+  return t.discipline === "chess" ? counted(n, "game", "games") : counted(n, "match", "matches");
+}
+
+/** How many of what is next an event shows before the rest waits behind "Show all". */
+const NEXT_SHOWN = 2;
+
+/**
  * The chosen day on the sky, large, with a strip of days under it that can be moved a week at a
- * time, as far as anyone likes. Under the card each event that plays that day with its matches
- * in time order, and beside them the events that are running or about to begin, since an event
- * is longer than its matches.
+ * time, as far as anyone likes. Under the card each event that plays that day, what the viewer
+ * follows first, then what is live, then what is still to come, then what is over. An event
+ * shows what is live and next and folds the rest behind one button, so that a day of three
+ * hundred chess games stays a page. The events running that day, and those about to begin,
+ * stand beside the matches on a wide screen and over them, as a row to swipe, on a phone.
  */
 export function Schedule() {
   const board = useBoard();
@@ -57,6 +135,8 @@ export function Schedule() {
   const wide = useWide();
   const [scope, setScope] = useState<(typeof SCOPES)[number]["value"]>("all");
   const [offset, setOffset] = useState(0);
+  // The events opened with "Show all", by day, so that another day starts folded again.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const span = wide ? 10 : 7;
   // The first day shown; today sits a few days in, so that yesterday is at hand.
   const lead = wide ? 3 : 2;
@@ -77,12 +157,18 @@ export function Schedule() {
     setFirst(undefined);
     setOffset(0);
   };
+  const toggle = (id: string) => {
+    const next = new Set(opened);
+    const k = `${key}|${id}`;
+    if (!next.delete(k)) next.add(k);
+    setOpened(next);
+  };
   const longDay = useMemo(
     () => new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: zone ?? undefined }),
     [zone],
   );
 
-  // The chosen day stays in sight in the strip, which scrolls on a phone.
+  // The chosen day stays in sight in the strip, which scrolls where it does not fit.
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = strip.current;
@@ -112,23 +198,59 @@ export function Schedule() {
   // On a day with nothing, the way to the next day that has something.
   const later = [...perDay.keys()].filter((k) => k > key).sort()[0];
 
-  // The day's matches, event by event, in the order the events begin their day.
-  const groups = new Map<string, Match[]>();
-  for (const m of matches) groups.set(m.tournamentId, [...(groups.get(m.tournamentId) ?? []), m]);
-
   const followed = new Set(
     atlas.world.follows.filter((f) => f.kind === "tournament").map((f) => f.id),
   );
+  // The viewer's own games come before the rest, as their own leagues do in a football app;
+  // within them, and then among the rest, the bigger events first.
+  const games = followedGames(atlas);
+  const tier = (t: Tournament) =>
+    (games.size && !games.has(t.discipline) ? 5 : 0) + "SABCD".indexOf(t.tier);
+
+  // The day's matches, event by event, the way a sports app lists its leagues: what the viewer
+  // follows, then the biggest events, and among events of a size what is live, then what is
+  // still to come, then what is over.
+  const groups = new Map<string, Match[]>();
+  for (const m of matches) groups.set(m.tournamentId, [...(groups.get(m.tournamentId) ?? []), m]);
+  const blocks = [...groups]
+    .flatMap(([id, list]) => {
+      const t = atlas.tournament(id);
+      if (!t) return [];
+      const own = followed.has(id) || list.some(mine);
+      const state = list.some((m) => m.status === "live")
+        ? 0
+        : list.some((m) => m.status === "scheduled")
+          ? 1
+          : 2;
+      return [{ t, list, own, state }];
+    })
+    .sort(
+      (x, y) =>
+        Number(y.own) - Number(x.own) ||
+        tier(x.t) - tier(y.t) ||
+        x.state - y.state ||
+        x.list[0]!.scheduledAt.localeCompare(y.list[0]!.scheduledAt),
+    );
+  // What leads the day in full: what the viewer follows and the top events, and on a day without
+  // either the first two. Every other event is one line, opened in place.
+  const leads = blocks.filter((b, i) => b.own || tier(b.t) === 0 || i < 2);
+  const others = blocks.filter((b) => !leads.includes(b));
+
+  // The events with nothing on this day, which no block leads to: those running, and those
+  // about to begin. The events that play today are under their own names above.
   const shown = atlas.world.tournaments.filter(
-    (t) => scope === "all" || followed.has(t.id) || wanted.some((m) => m.tournamentId === t.id),
+    (t) =>
+      !groups.has(t.id) &&
+      (scope === "all" || followed.has(t.id) || wanted.some((m) => m.tournamentId === t.id)),
   );
-  const tier = (t: Tournament) => "SABCD".indexOf(t.tier);
   const running = shown
     .filter((t) => t.start <= key && key <= t.end)
     .sort((x, y) => tier(x) - tier(y) || x.start.localeCompare(y.start));
   const soon = shown
     .filter((t) => t.start > key && dayNumber(t.start) - dayNumber(key) <= 14)
-    .sort((x, y) => x.start.localeCompare(y.start) || tier(x) - tier(y));
+    .sort((x, y) => tier(x) - tier(y) || x.start.localeCompare(y.start))
+    .slice(0, 8)
+    .sort((x, y) => x.start.localeCompare(y.start));
 
   /** Where an event stands on the chosen day: its stage, and which of its days this is. */
   const standingOn = (t: Tournament) => {
@@ -139,16 +261,163 @@ export function Schedule() {
       days > 1 ? `Day ${dayNumber(key) - dayNumber(t.start) + 1} of ${days}` : undefined,
     ].filter((x): x is string => !!x);
   };
-  const eventRow = (t: Tournament, note: string[]) => (
-    <Go key={t.id} to={{ kind: "tournament", id: t.id }} className="bx-evl">
-      <EventFace image={t.image} size={30} />
-      <span>
-        <b>{t.name}</b>
-        <small>{[atlas.discipline(t.discipline).short, ...note].join(" · ")}</small>
-      </span>
-      <em>{dateRange(t.start, t.end)}</em>
-    </Go>
-  );
+  const eventRow = (t: Tournament, note: string[]) => {
+    const { head, part } = nameParts(t);
+    return (
+      <Go key={t.id} to={{ kind: "tournament", id: t.id }} className="bx-evl">
+        <EventFace image={t.image} size={30} />
+        <span>
+          <b>{head}</b>
+          <EventLine part={part} rest={[atlas.discipline(t.discipline).short, ...note]} />
+        </span>
+      </Go>
+    );
+  };
+
+  const startsOf = (t: Tournament) => {
+    const day = times.day(`${t.start}T12:00:00Z`, now);
+    return [`Starts ${/^(Today|Tomorrow)$/.test(day) ? day.toLowerCase() : day}`];
+  };
+
+  /** One event's matches of the day: what matters in rows, the rest behind one button. */
+  const block = (t: Tournament, list: Match[]) => {
+    const items = bundle(atlas, list);
+    let next = 0;
+    const kept = items.map((item) => {
+      const ms = held(item);
+      if (ms.some(mine) || ms.some((m) => m.status === "live")) return true;
+      if (ms.some((m) => m.status === "scheduled") && next < NEXT_SHOWN) {
+        next += 1;
+        return true;
+      }
+      return false;
+    });
+    const hidden = items.filter((_, i) => !kept[i]);
+    const rest = hidden.flatMap(held);
+    const played = rest.filter((m) => m.status === "finished").length;
+    const ahead = rest.length - played;
+    const games = (n: number) => gamesOf(t, n);
+    // An event whose whole day is played rounds says so under its name: each round would only
+    // lead to the event's page, which the name already does.
+    const rounds = hidden.flatMap((item) => (item.kind === "round" ? [item] : []));
+    const quiet = !hidden.some((item) => item.kind === "match") && kept.every((k) => !k);
+    const over = quiet
+      ? [
+          roundsSaid(rounds.map((r) => atlas.roundOf(r.matches[0]!)?.name ?? "")),
+          `${games(played)} played`,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+    // One row behind a button is no shorter than the row itself.
+    const folds = !quiet && hidden.length > 1;
+    const open = !folds || opened.has(`${key}|${t.id}`);
+    const rows = quiet ? [] : open ? items : items.filter((_, i) => kept[i]);
+    const summary =
+      played && ahead
+        ? `${played} played · ${ahead} later`
+        : played
+          ? `${games(played)} played`
+          : `${ahead} later`;
+    const { head, part } = nameParts(t);
+    return (
+      <section key={t.id} className="bx-sev" data-quiet={rows.length ? undefined : ""}>
+        <Go to={{ kind: "tournament", id: t.id }} className="bx-sev-h">
+          <EventFace image={t.image} size={30} />
+          <span>
+            <b>{head}</b>
+            <EventLine
+              part={part}
+              rest={
+                quiet
+                  ? [over, atlas.discipline(t.discipline).name]
+                  : [atlas.discipline(t.discipline).name, ...standingOn(t)]
+              }
+            />
+          </span>
+          <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
+        </Go>
+        {rows.length ? (
+          <div className="bx-rows">
+            {rows.map((item) =>
+              item.kind === "match" ? (
+                <MatchRow key={item.match.id} match={item.match} board={board} inEvent />
+              ) : (
+                <RoundLine key={item.key} matches={item.matches} board={board} inEvent />
+              ),
+            )}
+          </div>
+        ) : null}
+        {folds ? (
+          <button
+            type="button"
+            className="bx-sev-more"
+            aria-expanded={open}
+            onClick={() => toggle(t.id)}
+          >
+            <span>{open ? "" : summary}</span>
+            <b>
+              {open ? "Show less" : `Show all ${list.length}`}
+              <ChevronDown size={16} strokeWidth={2.6} aria-hidden />
+            </b>
+          </button>
+        ) : null}
+      </section>
+    );
+  };
+
+  /** A smaller event of the day as one line: its name, and how its day stands, opened in place. */
+  const brief = (t: Tournament, list: Match[]) => {
+    const open = opened.has(`${key}|${t.id}`);
+    const live = list.filter((m) => m.status === "live").length;
+    const next = list.find((m) => m.status === "scheduled");
+    const played = list.filter((m) => m.status === "finished").length;
+    const state = live ? `${live} live` : next ? times.clock(next.scheduledAt) : "Final";
+    const { head, part } = nameParts(t);
+    return (
+      <section key={t.id} className="bx-sevl" data-open={open ? "" : undefined}>
+        <div className="bx-sevl-h">
+          <Go to={{ kind: "tournament", id: t.id }} className="bx-sevl-go">
+            <EventFace image={t.image} size={30} />
+            <span>
+              <b>{head}</b>
+              <EventLine
+                part={part}
+                rest={[
+                  atlas.discipline(t.discipline).short,
+                  ...(live || next ? [] : [`${gamesOf(t, played)} played`]),
+                ]}
+              />
+            </span>
+          </Go>
+          <button
+            type="button"
+            className="bx-sevl-t"
+            aria-expanded={open}
+            aria-label={`${gamesOf(t, list.length)} of ${t.name}`}
+            onClick={() => toggle(t.id)}
+          >
+            <span data-live={live ? "" : undefined}>
+              {live ? <Ping /> : null}
+              {state}
+            </span>
+            <ChevronDown size={18} strokeWidth={2.6} aria-hidden />
+          </button>
+        </div>
+        {open ? (
+          <div className="bx-rows">
+            {bundle(atlas, list).map((item) =>
+              item.kind === "match" ? (
+                <MatchRow key={item.match.id} match={item.match} board={board} inEvent />
+              ) : (
+                <RoundLine key={item.key} matches={item.matches} board={board} inEvent />
+              ),
+            )}
+          </div>
+        ) : null}
+      </section>
+    );
+  };
 
   const said = times.day(day, now);
   const name = /^(Today|Tomorrow|Yesterday)$/.test(said) ? said : longDay.format(day);
@@ -196,6 +465,7 @@ export function Schedule() {
             <button
               type="button"
               className="bx-wk"
+              data-to="back"
               aria-label="A week earlier"
               onClick={() => move(-7)}
             >
@@ -230,6 +500,7 @@ export function Schedule() {
             <button
               type="button"
               className="bx-wk"
+              data-to="on"
               aria-label="A week later"
               onClick={() => move(7)}
             >
@@ -238,35 +509,18 @@ export function Schedule() {
           </div>
         </div>
       </TopCard>
-      <div className="bx-one">
+      <div className="bx-one bx-sched">
         <div>
-          {[...groups].map(([id, list]) => {
-            const t = atlas.tournament(id);
-            if (!t) return null;
-            return (
-              <section key={id} className="bx-sev">
-                <Go to={{ kind: "tournament", id }} className="bx-sev-h">
-                  <EventFace image={t.image} size={30} />
-                  <span>
-                    <b>{t.name}</b>
-                    <small>
-                      {[atlas.discipline(t.discipline).name, ...standingOn(t)].join(" · ")}
-                    </small>
-                  </span>
-                  <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
-                </Go>
-                <div className="bx-rows">
-                  {bundle(atlas, list).map((item) =>
-                    item.kind === "match" ? (
-                      <MatchRow key={item.match.id} match={item.match} board={board} inEvent />
-                    ) : (
-                      <RoundLine key={item.key} matches={item.matches} board={board} inEvent />
-                    ),
-                  )}
-                </div>
-              </section>
-            );
-          })}
+          {leads.map(({ t, list }) => block(t, list))}
+          {others.length ? (
+            <>
+              <div className="bx-cap">
+                <span>{leads.length ? "More events" : "Events"}</span>
+                <span>{others.length}</span>
+              </div>
+              <div className="bx-sevls">{others.map(({ t, list }) => brief(t, list))}</div>
+            </>
+          ) : null}
           {matches.length ? null : (
             <div className="bx-none">
               <p>
@@ -288,27 +542,38 @@ export function Schedule() {
             </div>
           )}
         </div>
-        <div>
-          {running.length ? (
-            <>
-              <div className="bx-cap">
-                <span>Events · {said}</span>
-                <span>{running.length}</span>
-              </div>
-              <div className="bx-panel">{running.map((t) => eventRow(t, standingOn(t)))}</div>
-            </>
-          ) : null}
-          {soon.length ? (
-            <>
-              <div className="bx-cap">
-                <span>Beginning soon</span>
-              </div>
-              <div className="bx-panel">
-                {soon.map((t) => eventRow(t, [`Starts ${times.day(`${t.start}T12:00:00Z`, now)}`]))}
-              </div>
-            </>
-          ) : null}
-        </div>
+        {wide ? (
+          <div>
+            {running.length ? (
+              <>
+                <div className="bx-cap">
+                  <span>Also running</span>
+                </div>
+                <div className="bx-panel">{running.map((t) => eventRow(t, standingOn(t)))}</div>
+              </>
+            ) : null}
+            {soon.length ? (
+              <>
+                <div className="bx-cap">
+                  <span>Beginning soon</span>
+                </div>
+                <div className="bx-panel">{soon.map((t) => eventRow(t, startsOf(t)))}</div>
+              </>
+            ) : null}
+          </div>
+        ) : running.length || soon.length ? (
+          // On a phone one row to swipe, under the day: the events running with nothing on it,
+          // then those about to begin, each saying when.
+          <div className="bx-sched-evs">
+            <div className="bx-cap">
+              <span>{running.length ? "Also running" : "Beginning soon"}</span>
+            </div>
+            <div className="bx-panel">
+              {running.map((t) => eventRow(t, standingOn(t)))}
+              {soon.map((t) => eventRow(t, startsOf(t)))}
+            </div>
+          </div>
+        ) : null}
       </div>
     </>
   );
@@ -352,20 +617,12 @@ export function target(atlas: Atlas, follow: Follow): Target | undefined {
       };
     }
     case "organization": {
-      const o = atlas.world.organizations.find((x) => x.id === follow.id);
+      const o = orgById(atlas, follow.id);
       if (!o) return undefined;
-      const games = atlas.world.competitors
-        .filter((c) => c.kind === "team" && c.orgId === o.id)
-        .map((c) => atlas.discipline(c.discipline).short);
-      const side: SideView = {
-        id: null,
-        name: o.name,
-        label: o.name,
-        short: "",
-        color: o.colors.primary,
-        ink: inkOn(o.colors.primary),
-        plural: true,
-      };
+      // An organisation has no mark of its own: its best team's stands for it (`orgs.ts`).
+      const teams = teamsOf(atlas, o);
+      const games = [...new Set(teams.map((c) => atlas.discipline(c.discipline).short))];
+      const side: SideView = { ...orgSide(atlas, o, teams), short: "" };
       return {
         follow,
         name: o.name,
@@ -711,24 +968,73 @@ function Badge({ board, w }: { board: Board; w: Watch }) {
   return null;
 }
 
-/** One followed team, player or event as a card: who, how it stands, what it plays now or next. */
+/** The last match of a followed team or player, on one line that leads to it: how it ended. */
+function LastLine({ board, w }: { board: Board; w: Watch & { last: Match } }) {
+  const { atlas, now, times } = board;
+  const { last, item } = w;
+  return (
+    <Link to="/match/$matchId" params={{ matchId: last.id }} className="bx-fc-now">
+      <small>Last</small>
+      <b>{lastSaid(board, item.follow, last)}</b>
+      <em>
+        {[atlas.tournamentOf(last).short, times.day(last.scheduledAt, now)]
+          .filter(Boolean)
+          .join(" · ")}
+      </em>
+    </Link>
+  );
+}
+
+/**
+ * The star on the Following page. Unfollowing takes the card off the page, so the first press
+ * only asks, and the second, within a few seconds, does it. Something followed through its
+ * organisation is changed there, as everywhere else.
+ */
+function StopFollowing({ follow, name }: { follow: Follow; name: string }) {
+  const [direct, toggle] = useFollow(follow);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(() => setAsking(false), 4000);
+    return () => clearTimeout(timer);
+  }, [asking]);
+  if (!direct) return <FollowStar follow={follow} name={name} />;
+  return (
+    <button
+      type="button"
+      className="bx-unf"
+      data-ask={asking ? "" : undefined}
+      aria-label={asking ? `Unfollow ${name}` : `Stop following ${name}`}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (asking) toggle();
+        else setAsking(true);
+      }}
+      onBlur={() => setAsking(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setAsking(false);
+      }}
+    >
+      <Star size={17} aria-hidden />
+      {asking ? <span>Unfollow</span> : null}
+    </button>
+  );
+}
+
+/**
+ * One followed team, player or event as a card: who, how it stands, and one line on it: what it
+ * plays now or next, or else how its last match ended, or else that nothing is on.
+ */
 function FollowCard({ board, w }: { board: Board; w: Watch }) {
   const { atlas, now, times } = board;
   const { item } = w;
   const t = item.follow.kind === "tournament" ? atlas.tournament(item.follow.id) : undefined;
   const side = item.side;
-  const foot: [string, string][] = [];
-  if (t) {
-    foot.push(["Dates", dateRange(t.start, t.end)]);
-  } else if (w.last) {
-    foot.push(["Last", lastSaid(board, item.follow, w.last)]);
-  }
-  if (w.focus && w.after) {
-    foot.push([
-      "Then",
-      `${against(atlas, item.follow, w.after)}, ${when(times, w.after.scheduledAt, now)}`,
-    ]);
-  }
+  const then =
+    w.focus && w.after
+      ? `${against(atlas, item.follow, w.after)}, ${when(times, w.after.scheduledAt, now)}`
+      : undefined;
   return (
     <div className="bx-fc" data-s={w.state}>
       <Go to={item.follow} className="bx-fc-go">
@@ -744,79 +1050,100 @@ function FollowCard({ board, w }: { board: Board; w: Watch }) {
         )}
         <div>
           <b>{item.name}</b>
-          <span>{item.kind}</span>
+          <span>{t ? dateRange(t.start, t.end) : item.kind}</span>
         </div>
         <Badge board={board} w={w} />
       </div>
       {w.focus ? (
         <FocusLine board={board} w={{ ...w, focus: w.focus }} />
+      ) : w.last && !t ? (
+        <LastLine board={board} w={{ ...w, last: w.last }} />
       ) : (
         <p className="bx-fc-quiet">{standing(board, item.follow)}</p>
       )}
       <div className="bx-fc-foot">
         <span>
-          {foot.map(([k, v]) => (
-            <span key={k}>
-              {k}: <b>{v}</b>
+          {side?.id ? <LastFive atlas={atlas} side={{ ...side, id: side.id }} /> : null}
+          {then ? (
+            <span>
+              Then: <b>{then}</b>
             </span>
-          ))}
+          ) : null}
         </span>
         <span className="bx-fc-end">
-          {side?.id ? <LastFive atlas={atlas} side={{ ...side, id: side.id }} /> : null}
           <FollowAlerts follow={item.follow} name={item.name} />
-          <FollowStar follow={item.follow} name={item.name} />
+          <StopFollowing follow={item.follow} name={item.name} />
         </span>
       </div>
     </div>
   );
 }
 
-/** A followed thing as a glass chip on the card: its mark, its name, and how it stands. */
-function Chip({ board, w }: { board: Board; w: Watch }) {
-  const { now, times } = board;
-  const { item, focus } = w;
-  const t = item.follow.kind === "tournament" ? board.atlas.tournament(item.follow.id) : undefined;
-  const own = focus ? ownSide(board.atlas, item.follow, focus) : -1;
-  const score = focus && w.state === "live" ? scoreOf(board, focus, Math.max(own, 0)) : undefined;
-  const state =
-    w.state === "live" ? (
-      <>
-        <Ping />
-        {w.live.length > 1 ? `${w.live.length} live` : (score ?? "Live")}
-      </>
-    ) : w.state === "soon" && focus ? (
-      until(focus.scheduledAt, now)
-    ) : w.state === "next" && focus ? (
-      times.dayKey(focus.scheduledAt) === times.dayKey(now) ? (
-        times.clock(focus.scheduledAt)
-      ) : (
-        times.weekday(focus.scheduledAt)
-      )
-    ) : null;
+/**
+ * The latest moves that concern what the viewer follows: those of their teams, and of the teams
+ * their players play for. A move of a team nobody here follows is news for that team's page.
+ */
+function FollowingMoves({ board }: { board: Board }) {
+  const { now } = board;
+  const followed = useMemo(() => {
+    const teams = new Set<string>();
+    const players = new Set<string>();
+    for (const c of board.atlas.world.competitors) {
+      if (!board.atlas.followsCompetitor(c.id)) continue;
+      (c.kind === "team" ? teams : players).add(c.id);
+    }
+    for (const s of board.atlas.world.stints)
+      if (players.has(s.playerId) && !s.to) teams.add(s.teamId);
+    const games = [
+      ...new Set(
+        [...teams].flatMap((id) => {
+          const team = board.atlas.team(id);
+          return team ? [team.discipline] : [];
+        }),
+      ),
+    ];
+    return { games: games as DisciplineId[], teams: [...teams], players };
+  }, [board.atlas]);
+  const { moves, atlas } = useMoves(board.atlas, followed.games, followed.teams);
+  const concerns = (m: Move) =>
+    followed.players.has(m.player) ||
+    followed.teams.includes(m.team) ||
+    (!!m.other && followed.teams.includes(m.other));
+  const lists = followed.games
+    .map((game) => {
+      const all = (moves.get(game) ?? []).filter(
+        (m) => concerns(m) && atlas.player(m.player) && atlas.team(m.team),
+      );
+      // A transfer is one row: the join, which shows where the player came from, says the leave.
+      const list = all.filter(
+        (m) =>
+          m.kind === "join" ||
+          !all.some(
+            (j) =>
+              j.kind === "join" &&
+              j.player === m.player &&
+              j.other === m.team &&
+              j.team === m.other,
+          ),
+      );
+      return { game, list: list.slice(0, 5) };
+    })
+    .filter((g) => g.list.length);
+  if (!lists.length) return null;
   return (
-    <Go to={item.follow} className="bx-tok">
-      {t ? (
-        <EventFace image={t.image} size={28} />
-      ) : item.side ? (
-        <Disc side={item.side} size={28} />
-      ) : (
-        item.disc
-      )}
-      {item.name}
-      {state ? <small data-s={w.state}>{state}</small> : null}
-    </Go>
-  );
-}
-
-/** A followed chess player who is in no event Kiming has, as a chip. */
-function ListedChip({ id }: { id: string }) {
-  const { player } = useFidePlayer(id);
-  const name = player?.name ?? "Chess player";
-  return (
-    <Link to="/player/$playerId" params={{ playerId: id }} className="bx-tok">
-      <Disc size={28} side={fideSide(id, name, player)} />
-      {name}
-    </Link>
+    <>
+      <h2 className="bx-h2">Latest moves</h2>
+      <div className="bx-mv-games">
+        {lists.map(({ game, list }) => (
+          <div key={game} className="bx-panel">
+            {lists.length > 1 ? <h3 className="bx-mv-h">{atlas.discipline(game).name}</h3> : null}
+            {list.map((m) => (
+              <MoveRow key={m.id} move={m} atlas={atlas} now={now} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -864,7 +1191,7 @@ function ListedRow({ id }: { id: string }) {
       </Link>
       <span className="bx-fc-end">
         <FollowAlerts follow={{ kind: "player", id }} name={name} />
-        <FollowStar follow={{ kind: "player", id }} name={name} />
+        <StopFollowing follow={{ kind: "player", id }} name={name} />
       </span>
     </div>
   );
@@ -883,9 +1210,35 @@ function WiderRow({ item, board }: { item: Target; board: Board }) {
       </span>
       <span className="bx-fc-end">
         <FollowAlerts follow={item.follow} name={item.name} />
-        <FollowStar follow={item.follow} name={item.name} />
+        <StopFollowing follow={item.follow} name={item.name} />
       </span>
     </div>
+  );
+}
+
+/**
+ * Everything followed as one calendar to subscribe to. An account is what keeps that calendar,
+ * so without one the button leads to signing in, and back here. Without accounts there is none.
+ */
+function OwnCalendarButton() {
+  const account = useAccount();
+  const calendar = useOwnCalendar();
+  if (!siteUrl) return null;
+  if (account.state === "in" && calendar)
+    return (
+      <AddToCalendar
+        path={calendar.token ? `me/${calendar.token}` : null}
+        what="What you follow"
+        line="Every match of what you follow in your calendar. Times only, no results."
+        prepare={calendar.open}
+      />
+    );
+  if (account.state !== "out") return null;
+  return (
+    <Link to="/sign-in" search={{ from: "/following" }} className="bx-btn" data-k="quiet">
+      <CalendarPlus size={17} aria-hidden />
+      Calendar
+    </Link>
   );
 }
 
@@ -978,17 +1331,12 @@ export function Following() {
               <h1>Following</h1>
               <p>{[line, liveNow ? `${liveNow} live now` : ""].filter(Boolean).join(" · ")}</p>
             </div>
-            <div className="bx-toks">
-              {all.map((w) => (
-                <Chip key={`${w.item.follow.kind}${w.item.follow.id}`} board={board} w={w} />
-              ))}
-              {listed.map((f) => (
-                <ListedChip key={f.id} id={f.id} />
-              ))}
-              <Link to="/following/add" className="bx-tok" data-k="add">
-                <Plus size={16} aria-hidden />
+            <div className="bx-eh-acts">
+              <Link to="/following/add" className="bx-btn" data-k="main">
+                <Plus size={17} aria-hidden />
                 Follow more
               </Link>
+              <OwnCalendarButton />
             </div>
           </div>
         </div>
@@ -1015,7 +1363,7 @@ export function Following() {
               </div>
             </>
           ) : null}
-          <FollowedMoves board={board} />
+          <FollowingMoves board={board} />
           {later}
         </div>
         {side ? (

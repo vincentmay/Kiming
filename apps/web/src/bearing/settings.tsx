@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import {
   Check,
   ChevronDown,
-  ChevronLeft,
   LogIn,
   RotateCw,
   Settings as Gear,
@@ -26,7 +25,7 @@ import {
 import { pinned, useMinute } from "../lib/world";
 import { KINDS, Switch } from "./alerts";
 import { AddToCalendar } from "./calendar";
-import { useOrigin } from "./shell";
+import { Back } from "./links";
 import { CardSky } from "./sky";
 import { useTimes } from "./time";
 import { Segmented, TopCard } from "./ui";
@@ -214,17 +213,13 @@ export function Settings() {
   const prefs = usePrefs();
   const times = useTimes();
   const now = useMinute();
-  const origin = useOrigin();
   const account = useAccount();
   const calendar = useOwnCalendar();
   const alerts = useAlerts();
   const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <div className="bx-page-set bx-set">
-      <Link to={origin.to} className="bx-back">
-        <ChevronLeft size={18} />
-        {origin.label}
-      </Link>
+      <Back />
 
       <TopCard className="bx-stage">
         <CardSky />

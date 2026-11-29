@@ -114,9 +114,13 @@ html:has(.bx[data-theme="dark"]) {
 .bx-tabs a svg {
   display: none;
 }
-.bx-tabs a[data-on],
-.bx-tabs a:hover {
+.bx-tabs a[data-on] {
   color: var(--ink);
+}
+@media (hover: hover) {
+  .bx-tabs a:hover {
+    color: var(--ink);
+  }
 }
 .bx-tabs a small {
   min-width: 18px;
@@ -144,8 +148,10 @@ html:has(.bx[data-theme="dark"]) {
     color 0.2s,
     background 0.2s;
 }
-.bx .bx-find:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .bx .bx-find:hover {
+    color: var(--ink);
+  }
 }
 .bx-kbd {
   font: inherit;
@@ -221,8 +227,10 @@ html:has(.bx[data-theme="dark"]) {
     filter 0.2s,
     background 0.2s;
 }
-.bx .bx-btn:hover {
-  filter: brightness(1.08);
+@media (hover: hover) {
+  .bx .bx-btn:hover {
+    filter: brightness(1.08);
+  }
 }
 .bx .bx-btn:active {
   transform: scale(0.97);
@@ -273,9 +281,11 @@ html:has(.bx[data-theme="dark"]) {
   align-items: center;
   gap: 2px;
 }
-.bx-h2 a:hover,
-.bx .bx-h2 button:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .bx-h2 a:hover,
+  .bx .bx-h2 button:hover {
+    color: var(--ink);
+  }
 }
 .bx .bx-h2 [data-k="find"] {
   gap: 6px;
@@ -648,10 +658,12 @@ html:has(.bx[data-theme="dark"]) {
     transform 0.2s var(--out),
     border-color 0.2s;
 }
-.bx a.bx-ch:hover,
-.bx button.bx-ch:hover {
-  border-color: var(--edge);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .bx a.bx-ch:hover,
+  .bx button.bx-ch:hover {
+    border-color: var(--edge);
+    transform: translateY(-2px);
+  }
 }
 .bx a.bx-ch:active,
 .bx button.bx-ch:active {
@@ -661,11 +673,11 @@ html:has(.bx[data-theme="dark"]) {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--ink2);
   white-space: nowrap;
-  overflow: hidden;
 }
 .bx-ch-k > span:first-child {
   color: var(--accent);
@@ -675,6 +687,7 @@ html:has(.bx[data-theme="dark"]) {
   flex: none;
 }
 .bx-ch-k > span:nth-child(2) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -806,8 +819,10 @@ html:has(.bx[data-theme="dark"]) {
     border-color 0.2s,
     transform 0.2s var(--out);
 }
-.bx-rw:has(> a.bx-rw-go:hover) {
-  border-color: var(--edge);
+@media (hover: hover) {
+  .bx-rw:has(> a.bx-rw-go:hover) {
+    border-color: var(--edge);
+  }
 }
 .bx-rw:has(> a.bx-rw-go:active) {
   transform: scale(0.99);
@@ -898,9 +913,11 @@ html:has(.bx[data-theme="dark"]) {
     background 0.2s,
     transform 0.16s var(--out);
 }
-.bx .bx-rw-star:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) {
+  .bx .bx-rw-star:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .bx .bx-rw-star:active {
   transform: scale(0.88);
@@ -1357,8 +1374,10 @@ html:has(.bx[data-theme="dark"]) {
   font-weight: 700;
   color: var(--ink2);
 }
-.bx-page .bx-back:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .bx-page .bx-back:hover {
+    color: var(--ink);
+  }
 }
 
 /* A panel: one rounded card of content on the page. Panels never nest. */
@@ -1642,8 +1661,10 @@ html:has(.bx[data-theme="dark"]) {
     border-color 0.2s,
     transform 0.16s var(--out);
 }
-.bx .bx-pk:hover {
-  border-color: var(--edge);
+@media (hover: hover) {
+  .bx .bx-pk:hover {
+    border-color: var(--edge);
+  }
 }
 .bx .bx-pk:active {
   transform: scale(0.97);
@@ -1797,5 +1818,295 @@ html:has(.bx[data-theme="dark"]) {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+/*
+ * The phone as an app (added to the Home screen it has no browser around it): the bar stays at
+ * the top under the status bar, with the way back in it; the tabs and the foot of each page keep
+ * clear of the home indicator; search fills the screen.
+ */
+.bx-bar-back {
+  display: none;
+}
+.bx-pal-top {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.bx-pal-top > .bx-pal-inp {
+  flex: 1;
+  min-width: 0;
+}
+.bx .bx-pal-x {
+  display: none;
+}
+/* A card that is a way in as a whole: one link laid over it, under its own buttons and links. */
+.bx-stretch {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+.bx-stage:has(> .bx-stretch) .bx-stage-in :is(a, button) {
+  position: relative;
+  z-index: 2;
+}
+.bx-stage:has(> .bx-stretch) {
+  transition: transform 0.18s var(--out);
+}
+.bx-stage:has(> .bx-stretch:active) {
+  transform: scale(0.985);
+}
+html {
+  scroll-padding-top: 72px;
+}
+@media (max-width: 899.98px) {
+  html {
+    scroll-padding-top: calc(64px + env(safe-area-inset-top));
+  }
+  .bx-bar {
+    position: sticky;
+    top: 0;
+    height: calc(56px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0
+      max(16px, env(safe-area-inset-left));
+    gap: 12px;
+  }
+  /* The frosted ground is drawn by a layer of its own: a filter on the bar itself would make it
+     the frame of the tabs, which are fixed to the screen. */
+  .bx-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--ground) 76%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+  }
+  .bx-bar-back:not(:empty) {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+  .bx-bar:has(.bx-bar-back:not(:empty)) .bx-brand {
+    display: none;
+  }
+  /* The way back lives in the bar: the copy at the top of the page is not shown. */
+  .bx-page .bx-back {
+    display: none;
+  }
+  .bx-bar-back .bx-back {
+    height: 44px;
+    margin-left: -8px;
+    padding: 0 8px 0 2px;
+    border-radius: 22px;
+    gap: 2px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .bx-bar-back .bx-back svg {
+    width: 24px;
+    height: 24px;
+  }
+  .bx-bar-back .bx-back span {
+    max-width: none;
+  }
+  .bx-tabs {
+    bottom: max(14px, calc(env(safe-area-inset-bottom) - 6px));
+  }
+  .bx-page {
+    padding: 4px max(12px, env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  /* Search: the whole screen, the field at the top with Cancel beside it. */
+  .bx-veil {
+    background: var(--ground);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bx-pal,
+  .bx-pal[data-page] {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-height: none;
+    transform: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--ground);
+    padding-top: env(safe-area-inset-top);
+    z-index: 40;
+    animation: bx-sheet-in 0.22s var(--out);
+  }
+  .bx-pal-top {
+    gap: 4px;
+    padding: 8px 6px 8px 12px;
+  }
+  .bx-pal-inp {
+    height: 44px;
+    padding: 0 14px;
+    gap: 10px;
+    border-radius: 14px;
+    border-bottom: 0;
+    background: var(--sunk);
+  }
+  /* Sixteen pixels or more, or the phone zooms into the field. */
+  .bx-pal-inp input {
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .bx-pal-inp .bx-kbd,
+  .bx-pal footer {
+    display: none;
+  }
+  .bx .bx-pal-x {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .bx .bx-pal-x:active {
+    opacity: 0.55;
+  }
+  .bx-pal-list {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .bx-res {
+    margin: 0 4px;
+  }
+}
+@keyframes bx-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+/* The match in front, as one row on a phone: each side's name under its mark, so that a name
+   has the width of its side and is never broken inside a word. */
+@media (max-width: 899.98px) {
+  .bx-cduel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas:
+      "da sc db"
+      "na sc nb";
+    align-items: center;
+    justify-items: center;
+    gap: 6px 8px;
+  }
+  .bx-cduel > :nth-child(1) {
+    grid-area: na;
+  }
+  .bx-cduel > :nth-child(2) {
+    grid-area: da;
+  }
+  .bx-cduel > :nth-child(3) {
+    grid-area: sc;
+  }
+  .bx-cduel > :nth-child(4) {
+    grid-area: db;
+  }
+  .bx-cduel > :nth-child(5) {
+    grid-area: nb;
+  }
+  .bx-cduel > span:first-child,
+  .bx-cduel > span:last-child,
+  .bx-cduel > span[data-long] {
+    max-width: 100%;
+    font-size: 15px;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-align: center;
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+}
+/* A page's own actions (follow, calendar, watch later) on a phone: side by side in equal parts,
+   each a sign over its word, as the actions on a contact card are; they always fit one line. */
+@media (max-width: 899.98px) {
+  .bx-eh-acts:has(> [aria-haspopup="menu"]) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .bx .bx-eh-acts:has(> [aria-haspopup="menu"]) .bx-btn,
+  .bx .bx-eh-acts:has(> [aria-haspopup="menu"]) .bx-btn[data-k="quiet"],
+  .bx .bx-eh-acts:has(> [aria-haspopup="menu"]) .bx-btn[data-k="icon"] {
+    width: auto;
+    height: 58px;
+    padding: 0 6px;
+    border-radius: 18px;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12.5px;
+    font-weight: 750;
+    letter-spacing: -0.005em;
+  }
+  .bx .bx-eh-acts:has(> [aria-haspopup="menu"]) .bx-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+/* A name on a card to pick may take two lines: events that share a beginning ("London Chess
+   Classic 2026: …") differ at their end. */
+.bx-pk b {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+
+/* A card that is a way in as a whole answers the pointer as the other cards do. */
+@media (hover: hover) {
+  .bx-stage:has(> .bx-stretch) {
+    transition:
+      transform 0.25s var(--out),
+      box-shadow 0.25s var(--out);
+  }
+  .bx-stage:has(> .bx-stretch:hover) {
+    transform: translateY(-2px);
+    box-shadow: 0 30px 60px -28px rgb(5 15 47 / 0.85);
+  }
+  .bx-stage:has(> .bx-stretch:hover) .bx-fig b,
+  .bx-stage:has(> .bx-stretch:hover) .bx-cduel > b {
+    text-shadow: 0 0 24px rgb(255 255 255 / 0.25);
+  }
+}
+/* The games over Live: a quiet row of choices, the chosen one in ink. */
+.bx .bx-games {
+  margin: 0 -6px 8px;
+}
+.bx .bx-games > button {
+  min-width: 0;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  font-size: 14px;
+  font-weight: 750;
+}
+@media (hover: hover) {
+  .bx .bx-games > button:not([aria-pressed="true"]):hover {
+    background: var(--hover);
+  }
+}
+@media (max-width: 899.98px) {
+  .bx .bx-games {
+    margin: 0 -18px 6px;
+    padding: 6px 18px;
+    scroll-padding-inline: 18px;
   }
 }

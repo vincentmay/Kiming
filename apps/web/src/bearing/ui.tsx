@@ -11,6 +11,7 @@ import {
   LogOut,
   Megaphone,
   RotateCw,
+  ListOrdered,
   Settings,
   Star,
   Target,
@@ -557,6 +558,10 @@ export function AccountLink({ className }: { className?: string }) {
               Sign in or create an account
             </Link>
           )}
+          <Link to="/rankings" role="menuitem" onClick={() => setOpen(false)}>
+            <ListOrdered size={16} aria-hidden />
+            Rankings
+          </Link>
           <Link to="/settings" role="menuitem" onClick={() => setOpen(false)}>
             <Settings size={16} aria-hidden />
             Settings

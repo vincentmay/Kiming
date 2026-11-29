@@ -1,0 +1,226 @@
+/*
+ * An organisation across games: its teams as cards, its place among the clubs, its players as
+ * chips. The top card and the panels are the team page's (`pages-people.css`).
+ */
+
+/* The teams, one card each: three abreast where there is room, one under another on a phone. */
+.bx-og-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+}
+.bx .bx-og-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "disc name place"
+    "st st st";
+  align-items: center;
+  gap: 12px 14px;
+  min-width: 0;
+  padding: 16px 18px 14px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  transition:
+    border-color 0.2s,
+    transform 0.2s var(--out);
+}
+@media (hover: hover) {
+  .bx .bx-og-card:hover {
+    border-color: var(--edge);
+    transform: translateY(-2px);
+  }
+}
+.bx .bx-og-card:active {
+  transform: scale(0.98);
+}
+.bx-og-card > .bx-disc {
+  grid-area: disc;
+}
+.bx-og-ct {
+  grid-area: name;
+  min-width: 0;
+}
+.bx-og-ct > b {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-og-ct > span {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-og-card > .bx-pp-out,
+.bx-og-chev {
+  grid-area: place;
+}
+.bx-og-chev {
+  color: var(--ink3);
+}
+/* What the team is doing, on a line of its own across the foot of the card. */
+.bx-og-st {
+  grid-area: st;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-og-st[data-k="live"] {
+  color: var(--accent);
+  font-weight: 750;
+}
+.bx-og-st[data-k="next"] {
+  color: var(--ink);
+}
+.bx-og-st[data-k="none"] {
+  color: var(--ink3);
+}
+
+/* The place among the clubs: the place large, the prize and the points beside it, the games. */
+.bx .bx-og-cup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 36px;
+  padding: 18px 22px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  transition:
+    border-color 0.2s,
+    transform 0.2s var(--out);
+}
+@media (hover: hover) {
+  .bx .bx-og-cup:hover {
+    border-color: var(--edge);
+  }
+}
+.bx .bx-og-cup:active {
+  transform: scale(0.99);
+}
+.bx-og-cup-n,
+.bx-og-cup-f {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  column-gap: 8px;
+}
+.bx-og-cup-n svg {
+  color: var(--sunrise);
+}
+.bx-og-cup-n b {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.bx-og-cup-f b {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.bx-og-cup-n small,
+.bx-og-cup-f small {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-og-cup-g {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bx-og-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--hover);
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.bx-og-chip[data-k="won"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* The players: a row per game, faces with names, wrapping. */
+.bx-og-lus {
+  padding: 4px 18px;
+}
+.bx-og-lu {
+  padding: 14px 0;
+  border-top: 1px solid var(--hair);
+}
+.bx-og-lu:first-child {
+  border-top: 0;
+}
+.bx-og-lu > small {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-og-lu > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 -6px;
+}
+.bx .bx-og-pl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 6px;
+  border-radius: 22px;
+  font-size: 14.5px;
+  font-weight: 750;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  .bx .bx-og-pl:hover {
+    background: var(--hover);
+  }
+}
+.bx .bx-og-pl:active {
+  transform: scale(0.96);
+  background: var(--hover);
+}
+
+@media (max-width: 899.98px) {
+  .bx-og-cup-n b {
+    font-size: 34px;
+  }
+  .bx .bx-og-cup {
+    gap: 14px 28px;
+    padding: 16px 18px;
+  }
+}

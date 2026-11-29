@@ -1,4 +1,5 @@
 import "./pages-people.css";
+import "./pages-rank.css";
 import {
   type Atlas,
   type Follow,
@@ -26,6 +27,7 @@ import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { type Dot, type SideView, bestOf, fieldPlace, memberOf, sideOf, standIn } from "./model";
 import { TeamMoves, WhoPlayedWhen } from "./roster";
+import { orgIdOfTeam, useOrgWorld } from "./orgs";
 import { MatchRow } from "./rows";
 import { SeasonStrip } from "./season";
 import { CardSky, light } from "./sky";
@@ -99,17 +101,44 @@ export function FollowButton({ follow, name }: { follow: Follow; name: string })
   );
 }
 
-/** The large figures on a top card. */
-export function Figures({ figs }: { figs: { value: ReactNode; label: string }[] }) {
+/**
+ * The large figures on a top card. A place in a ranking leads to the ranking: Kiming's rating
+ * opens on Kiming's table where the game has another.
+ */
+export function Figures({
+  figs,
+}: {
+  figs: { value: ReactNode; label: string; to?: { discipline: string; kiming?: boolean } }[];
+}) {
   if (!figs.length) return null;
   return (
     <div className="bx-figs">
-      {figs.map((f) => (
-        <div key={f.label}>
-          <b>{f.value}</b>
-          <span>{f.label}</span>
-        </div>
-      ))}
+      {figs.map((f) =>
+        f.to ? (
+          <Link
+            key={f.label}
+            to="/ranking/$discipline"
+            params={{ discipline: f.to.discipline }}
+            search={f.to.kiming ? { by: "kiming" } : {}}
+            className="bx-fig-go"
+          >
+            <b>{f.value}</b>
+            <span>
+              {/* The chevron keeps to the label's last word, however the label wraps. */}
+              {f.label.slice(0, f.label.lastIndexOf(" ") + 1)}
+              <em className="bx-fig-end">
+                {f.label.slice(f.label.lastIndexOf(" ") + 1)}
+                <ChevronRight size={13} aria-hidden />
+              </em>
+            </span>
+          </Link>
+        ) : (
+          <div key={f.label}>
+            <b>{f.value}</b>
+            <span>{f.label}</span>
+          </div>
+        ),
+      )}
     </div>
   );
 }
@@ -517,6 +546,8 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const past = useHistory(team?.id);
   const roster = useTeamHistory(atlas, team?.id);
   const rating = useRatings(useMemo(() => [teamId], [teamId])).get(teamId);
+  // The organisation the team plays for, with its teams in the other games.
+  const house = useOrgWorld(atlas, team ? orgIdOfTeam(atlas, team) : undefined);
   useVisit("team", teamId, !!team);
   if (!team) {
     // One from before the weeks the screens read at once arrives a moment after the page.
@@ -536,10 +567,9 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const live = all.filter((m) => m.status === "live");
   const next = all.filter((m) => m.status === "scheduled").slice(0, 3);
   const done = all.filter((m) => m.status === "finished").reverse();
-  const siblings = atlas.world.competitors.filter(
-    (c): c is Team =>
-      c.kind === "team" && !!team.orgId && c.orgId === team.orgId && c.id !== team.id,
-  );
+  const siblings = house.teams.filter((t) => t.id !== team.id);
+  // An organisation of one team is the team: it is named only where it has more to show.
+  const org = house.org && (siblings.length || house.org.colors) ? house.org : undefined;
   const rank = rankOf(atlas, team.discipline, team.id);
   const lineup = lineupOf(atlas.roster(team.id), all);
   // The roster history, or until it has arrived (or where there is none), the stints at hand.
@@ -605,10 +635,18 @@ export function TeamPage({ teamId }: { teamId: string }) {
     </>
   );
   const figs = [
-    ...(rank ? [{ value: `#${rank}`, label: "World ranking" }] : []),
+    ...(rank
+      ? [{ value: `#${rank}`, label: "World ranking", to: { discipline: team.discipline } }]
+      : []),
     // Kiming's own place and rating, where the rating is sure enough to place the team.
     ...(rating?.rank
-      ? [{ value: `#${rating.rank} · ${rating.rating}`, label: "Kiming rating" }]
+      ? [
+          {
+            value: `#${rating.rank} · ${rating.rating}`,
+            label: "Kiming rating",
+            to: { discipline: team.discipline, kiming: true },
+          },
+        ]
       : []),
     ...(won + lost ? [{ value: `${won}–${lost}`, label: `Matches in ${thisYear}` }] : []),
     ...(titles
@@ -639,12 +677,16 @@ export function TeamPage({ teamId }: { teamId: string }) {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              {siblings.length ? (
+              {org ? (
                 <p className="bx-pp-also">
-                  Also plays
+                  <Go to={{ kind: "organization", id: org.id }}>
+                    {org.name}
+                    <ChevronRight size={14} aria-hidden />
+                  </Go>
+                  {siblings.length ? "Also plays" : null}
                   {siblings.map((s) => (
                     <Go key={s.id} to={{ kind: "team", id: s.id }}>
-                      {atlas.discipline(s.discipline).name}
+                      {atlas.discipline(s.discipline).short}
                       <ChevronRight size={14} aria-hidden />
                     </Go>
                   ))}
@@ -652,13 +694,9 @@ export function TeamPage({ teamId }: { teamId: string }) {
               ) : null}
             </div>
             <Figures figs={figs} />
-            {front ? null : <div className="bx-eh-acts">{follow}</div>}
+            <div className="bx-eh-acts">{follow}</div>
           </div>
-          {front ? (
-            <NowStrip match={front} board={board} subject={team.id}>
-              {follow}
-            </NowStrip>
-          ) : null}
+          {front ? <NowStrip match={front} board={board} subject={team.id} /> : null}
         </div>
       </TopCard>
 

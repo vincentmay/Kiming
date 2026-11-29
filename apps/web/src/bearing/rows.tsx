@@ -201,7 +201,11 @@ export function RoundLine({
             ? `since ${times.clock(first.scheduledAt)}`
             : done === matches.length
               ? "Final"
-              : until(first.scheduledAt, board.now)}
+              : // Begun and not over, with no game being played right now: a short word, not
+                // a time ago that runs into the line beside it.
+                Date.parse(first.scheduledAt) <= board.now
+                ? "Under way"
+                : until(first.scheduledAt, board.now)}
         </span>
       </div>
       <div>

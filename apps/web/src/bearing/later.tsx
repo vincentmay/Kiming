@@ -111,13 +111,12 @@ export function LaterFor({
         ref={button}
         type="button"
         className="bx-btn"
-        data-k="icon"
+        data-k="quiet"
         data-later=""
         aria-pressed={on}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Watch later: ${name}`}
-        title="Watch later"
         onClick={(event) => {
           // The pane goes into the app's own frame, so that it is drawn in the app's colours.
           setRoot(event.currentTarget.closest<HTMLElement>(".bx") ?? document.body);
@@ -125,6 +124,8 @@ export function LaterFor({
         }}
       >
         <EyeOff size={17} aria-hidden />
+        {/* An eye alone was not understood: the button says what it does. */}
+        Watch later
       </button>
       {open && root
         ? createPortal(

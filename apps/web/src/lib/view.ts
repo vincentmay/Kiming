@@ -28,18 +28,58 @@ function byWeight(atlas: Atlas) {
 }
 
 /**
+ * The games the viewer cares for: those of everything they follow. Empty when they follow
+ * nothing, and then every game counts the same.
+ */
+export function gamesOf(atlas: Atlas): Set<string> {
+  const games = new Set<string>();
+  for (const f of atlas.world.follows) {
+    if (f.kind === "discipline") games.add(f.id);
+    else if (f.kind === "tournament") {
+      const t = atlas.tournament(f.id);
+      if (t) games.add(t.discipline);
+    } else if (f.kind === "organization") {
+      for (const c of atlas.world.competitors)
+        if (c.kind === "team" && c.orgId === f.id) games.add(c.discipline);
+    } else {
+      const c = atlas.competitor(f.id);
+      if (c) games.add(c.discipline);
+    }
+  }
+  return games;
+}
+
+/**
+ * Of two matches, the one of a game the viewer follows comes first, as their own leagues come
+ * first in a football app; then the better of the two (`byWeight`).
+ */
+export function byInterest(atlas: Atlas) {
+  const games = gamesOf(atlas);
+  const weight = byWeight(atlas);
+  const theirs = (m: Match) => (!games.size || games.has(atlas.tournamentOf(m).discipline) ? 0 : 1);
+  return (a: Match, b: Match) =>
+    Number(atlas.isFollowed(b)) - Number(atlas.isFollowed(a)) ||
+    theirs(a) - theirs(b) ||
+    weight(a, b);
+}
+
+/**
  * The match to look at first. Something the viewer follows that is live; failing that, a live
- * match at the very top of its game; failing that, the next thing the viewer follows; and only
- * then whatever else is live or coming.
+ * match at the very top of a game they follow; failing that, the next thing the viewer follows;
+ * then a live match at the top of any game; and only then whatever else is live or coming.
  */
 export function leadMatch(atlas: Atlas, mine: Upcoming[]): Match | undefined {
   const live = atlas.live();
   const followed = live.filter((m) => atlas.isFollowed(m)).sort(byWeight(atlas))[0];
   if (followed) return followed;
-  const top = live.filter((m) => atlas.tournamentOf(m).tier === "S").sort(byWeight(atlas))[0];
-  if (top) return top;
+  const games = gamesOf(atlas);
+  const tops = live.filter((m) => atlas.tournamentOf(m).tier === "S").sort(byWeight(atlas));
+  const ours = tops.find((m) => !games.size || games.has(atlas.tournamentOf(m).discipline));
+  if (ours) return ours;
   const next = mine.find((u) => !u.conditional)?.match;
   if (next) return next;
+  const top = tops[0];
+  if (top) return top;
   if (live.length) return [...live].sort(byWeight(atlas))[0];
   // Nothing is on: of what begins within a day of the next match, the one that matters most.
   const coming = atlas.upcoming().filter((m) => m.sides.every((s) => s.competitorId));
@@ -86,11 +126,15 @@ export function bundle(atlas: Atlas, matches: Match[]): Listed[] {
 
 /** What is coming up that the viewer does not follow: the top of each game first, then by time. */
 export function elsewhere(atlas: Atlas, skip: Set<string>, limit: number): Match[] {
+  // The viewer's own games first, then the top of every game.
+  const games = gamesOf(atlas);
+  const theirs = (m: Match) => (!games.size || games.has(atlas.tournamentOf(m).discipline) ? 0 : 1);
   return atlas
     .upcoming()
     .filter((m) => !skip.has(m.id) && !atlas.isFollowed(m) && m.sides.every((s) => s.competitorId))
     .sort(
       (a, b) =>
+        theirs(a) - theirs(b) ||
         TIER[atlas.tournamentOf(a).tier] - TIER[atlas.tournamentOf(b).tier] ||
         a.scheduledAt.localeCompare(b.scheduledAt),
     )

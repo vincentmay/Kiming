@@ -13,11 +13,13 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppFollowingRouteImport } from './routes/_app.following'
+import { Route as AppRankingsRouteImport } from './routes/_app.rankings'
 import { Route as AppScheduleRouteImport } from './routes/_app.schedule'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppFollowingAddRouteImport } from './routes/_app.following_.add'
 import { Route as AppMatchMatchIdRouteImport } from './routes/_app.match.$matchId'
+import { Route as AppOrgOrgIdRouteImport } from './routes/_app.org.$orgId'
 import { Route as AppPlayerPlayerIdRouteImport } from './routes/_app.player.$playerId'
 import { Route as AppRankingDisciplineRouteImport } from './routes/_app.ranking.$discipline'
 import { Route as AppSeasonSeasonIdRouteImport } from './routes/_app.season.$seasonId'
@@ -43,6 +45,11 @@ const AppFollowingRoute = AppFollowingRouteImport.update({
   path: '/following',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRankingsRoute = AppRankingsRouteImport.update({
+  id: '/rankings',
+  path: '/rankings',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppScheduleRoute = AppScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
@@ -66,6 +73,11 @@ const AppFollowingAddRoute = AppFollowingAddRouteImport.update({
 const AppMatchMatchIdRoute = AppMatchMatchIdRouteImport.update({
   id: '/match/$matchId',
   path: '/match/$matchId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOrgOrgIdRoute = AppOrgOrgIdRouteImport.update({
+  id: '/org/$orgId',
+  path: '/org/$orgId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPlayerPlayerIdRoute = AppPlayerPlayerIdRouteImport.update({
@@ -99,11 +111,13 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/sign-in': typeof SignInRoute
   '/following': typeof AppFollowingRoute
+  '/rankings': typeof AppRankingsRoute
   '/schedule': typeof AppScheduleRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/following/add': typeof AppFollowingAddRoute
   '/match/$matchId': typeof AppMatchMatchIdRoute
+  '/org/$orgId': typeof AppOrgOrgIdRoute
   '/player/$playerId': typeof AppPlayerPlayerIdRoute
   '/ranking/$discipline': typeof AppRankingDisciplineRoute
   '/season/$seasonId': typeof AppSeasonSeasonIdRoute
@@ -113,12 +127,14 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/following': typeof AppFollowingRoute
+  '/rankings': typeof AppRankingsRoute
   '/schedule': typeof AppScheduleRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
   '/following/add': typeof AppFollowingAddRoute
   '/match/$matchId': typeof AppMatchMatchIdRoute
+  '/org/$orgId': typeof AppOrgOrgIdRoute
   '/player/$playerId': typeof AppPlayerPlayerIdRoute
   '/ranking/$discipline': typeof AppRankingDisciplineRoute
   '/season/$seasonId': typeof AppSeasonSeasonIdRoute
@@ -130,12 +146,14 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/_app/following': typeof AppFollowingRoute
+  '/_app/rankings': typeof AppRankingsRoute
   '/_app/schedule': typeof AppScheduleRoute
   '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/following_/add': typeof AppFollowingAddRoute
   '/_app/match/$matchId': typeof AppMatchMatchIdRoute
+  '/_app/org/$orgId': typeof AppOrgOrgIdRoute
   '/_app/player/$playerId': typeof AppPlayerPlayerIdRoute
   '/_app/ranking/$discipline': typeof AppRankingDisciplineRoute
   '/_app/season/$seasonId': typeof AppSeasonSeasonIdRoute
@@ -148,11 +166,13 @@ export interface FileRouteTypes {
     | '/'
     | '/sign-in'
     | '/following'
+    | '/rankings'
     | '/schedule'
     | '/search'
     | '/settings'
     | '/following/add'
     | '/match/$matchId'
+    | '/org/$orgId'
     | '/player/$playerId'
     | '/ranking/$discipline'
     | '/season/$seasonId'
@@ -162,12 +182,14 @@ export interface FileRouteTypes {
   to:
     | '/sign-in'
     | '/following'
+    | '/rankings'
     | '/schedule'
     | '/search'
     | '/settings'
     | '/'
     | '/following/add'
     | '/match/$matchId'
+    | '/org/$orgId'
     | '/player/$playerId'
     | '/ranking/$discipline'
     | '/season/$seasonId'
@@ -178,12 +200,14 @@ export interface FileRouteTypes {
     | '/_app'
     | '/sign-in'
     | '/_app/following'
+    | '/_app/rankings'
     | '/_app/schedule'
     | '/_app/search'
     | '/_app/settings'
     | '/_app/'
     | '/_app/following_/add'
     | '/_app/match/$matchId'
+    | '/_app/org/$orgId'
     | '/_app/player/$playerId'
     | '/_app/ranking/$discipline'
     | '/_app/season/$seasonId'
@@ -226,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFollowingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/rankings': {
+      id: '/_app/rankings'
+      path: '/rankings'
+      fullPath: '/rankings'
+      preLoaderRoute: typeof AppRankingsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/schedule': {
       id: '/_app/schedule'
       path: '/schedule'
@@ -259,6 +290,13 @@ declare module '@tanstack/react-router' {
       path: '/match/$matchId'
       fullPath: '/match/$matchId'
       preLoaderRoute: typeof AppMatchMatchIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/org/$orgId': {
+      id: '/_app/org/$orgId'
+      path: '/org/$orgId'
+      fullPath: '/org/$orgId'
+      preLoaderRoute: typeof AppOrgOrgIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/player/$playerId': {
@@ -301,12 +339,14 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppFollowingRoute: typeof AppFollowingRoute
+  AppRankingsRoute: typeof AppRankingsRoute
   AppScheduleRoute: typeof AppScheduleRoute
   AppSearchRoute: typeof AppSearchRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppFollowingAddRoute: typeof AppFollowingAddRoute
   AppMatchMatchIdRoute: typeof AppMatchMatchIdRoute
+  AppOrgOrgIdRoute: typeof AppOrgOrgIdRoute
   AppPlayerPlayerIdRoute: typeof AppPlayerPlayerIdRoute
   AppRankingDisciplineRoute: typeof AppRankingDisciplineRoute
   AppSeasonSeasonIdRoute: typeof AppSeasonSeasonIdRoute
@@ -316,12 +356,14 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppFollowingRoute: AppFollowingRoute,
+  AppRankingsRoute: AppRankingsRoute,
   AppScheduleRoute: AppScheduleRoute,
   AppSearchRoute: AppSearchRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppFollowingAddRoute: AppFollowingAddRoute,
   AppMatchMatchIdRoute: AppMatchMatchIdRoute,
+  AppOrgOrgIdRoute: AppOrgOrgIdRoute,
   AppPlayerPlayerIdRoute: AppPlayerPlayerIdRoute,
   AppRankingDisciplineRoute: AppRankingDisciplineRoute,
   AppSeasonSeasonIdRoute: AppSeasonSeasonIdRoute,

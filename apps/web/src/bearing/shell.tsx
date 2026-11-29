@@ -3,7 +3,7 @@ import "./bearing.css";
 import "./kiming.css";
 
 import type { Atlas } from "@bearing/domain";
-import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { CalendarDays, Radio, Search, Star } from "lucide-react";
 import {
   type ReactNode,
@@ -11,13 +11,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { usePrefs } from "../lib/prefs";
 import { useSamplePlayer } from "./live";
 import { useAtlas } from "../lib/world";
-import { moveOf, placeOf } from "./moves";
+import { PLACES, moveOf, placeOf } from "./moves";
 import { nameOf, useTrail } from "./trail";
 import { FinderOver } from "./find";
 import { AccountLink, Logo, Waiting } from "./ui";
@@ -46,6 +47,30 @@ export function useFind(): () => void {
 
 /** Which tab an address belongs to, or none for a page further in. */
 const tabOf = placeOf;
+
+/**
+ * The place in the top bar where a page further in puts its way back, on a phone: there the bar
+ * stays at the top of the screen, so the way back is always a thumb away, as in any app. With
+ * room, the way back stays at the top of the page.
+ */
+const BarSlot = createContext<HTMLElement | null>(null);
+
+export function useBarSlot(): HTMLElement | null {
+  return useContext(BarSlot);
+}
+
+/**
+ * Each tab is kept as it was left, as the tabs of an app are: how far down it was scrolled and
+ * what it showed (the day of the schedule). Kept for as long as the page is open.
+ */
+const kept = new Map<string, { href: string; y: number }>();
+/** The tab being returned to, whose place is put back once it stands. */
+let returning: string | null = null;
+
+/** The address of the tab's own page, or null for anything else. */
+function tabRoot(path: string): string | null {
+  return (PLACES as readonly string[]).includes(path) ? path : null;
+}
 
 /** Search opens over any page: from its button, with Ctrl K (or Cmd K), or with a plain "/". */
 function useFinder(): [boolean, (open: boolean) => void] {
@@ -91,6 +116,24 @@ function Chrome({
   const { theme } = usePrefs();
   const [finding, setFinding] = useFinder();
   const open = useCallback(() => setFinding(true), [setFinding]);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const navigate = useNavigate();
+  // A tab pressed: the one you are on goes back to its top, and from there to its start (today
+  // on the schedule); from a page further in it goes back to the tab's own page; another tab
+  // opens as it was left.
+  const press = (event: React.MouseEvent, to: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    const here = window.location.pathname;
+    if (here === to) {
+      if (window.scrollY > 2) window.scrollTo({ top: 0, behavior: "smooth" });
+      else if (window.location.search) void navigate({ to });
+      return;
+    }
+    returning = to;
+    const back = kept.get(to);
+    void navigate({ href: back?.href ?? to, resetScroll: false });
+  };
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   return (
     <div className="bx" data-theme={theme === "system" ? undefined : theme}>
@@ -102,6 +145,7 @@ function Chrome({
         <Link to="/" className="bx-brand" aria-label="Kiming: what is live">
           <Logo height={19} label="Kiming" />
         </Link>
+        <div className="bx-bar-back" ref={setSlot} />
         <nav className="bx-tabs" aria-label="Main">
           <i style={{ transform: `translateX(${active * 100}%)` }} />
           {TABS.map((tab, i) => (
@@ -110,6 +154,7 @@ function Chrome({
               to={tab.to}
               aria-current={i === active && !inner ? "page" : undefined}
               data-on={i === active ? "" : undefined}
+              onClick={(event) => press(event, tab.to)}
             >
               <tab.icon size={21} strokeWidth={2} aria-hidden />
               {tab.label}
@@ -132,7 +177,9 @@ function Chrome({
           <AccountLink />
         </div>
       </header>
-      <Find value={open}>{children}</Find>
+      <Find value={open}>
+        <BarSlot value={slot}>{children}</BarSlot>
+      </Find>
       {finding && find ? <FinderOver onClose={() => setFinding(false)} /> : null}
     </div>
   );
@@ -193,7 +240,19 @@ export function Shell() {
     return () => clearTimeout(timer);
   }, [router]);
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const href = useRouterState({ select: (s) => s.location.href });
   const found = tabOf(path);
+  // Where each tab was left: noted as it is scrolled, and as what it shows changes.
+  useEffect(() => {
+    const root = tabRoot(path);
+    if (!root) return;
+    kept.set(root, { href, y: kept.get(root)?.y ?? 0 });
+    const note = () => {
+      if (window.location.pathname === root) kept.set(root, { href, y: window.scrollY });
+    };
+    window.addEventListener("scroll", note, { passive: true });
+    return () => window.removeEventListener("scroll", note);
+  }, [path, href]);
   // A page further in (a match, a team) belongs to the tab it was opened from.
   const last = useRef(0);
   useEffect(() => {
@@ -213,6 +272,30 @@ export function Shell() {
   // The first page of a visit comes in over its loading shape: `bx-first` fades the content in
   // and leaves the sky, which was there already, alone.
   const [move, setMove] = useState({ path: shown, how: "bx-first" });
+  // A tab returned to stands where it was left, before it is drawn.
+  useLayoutEffect(() => {
+    if (returning !== shown) return;
+    returning = null;
+    const y = kept.get(shown)?.y ?? 0;
+    window.scrollTo(0, y);
+    if (window.scrollY >= y - 2) return;
+    // Part of the page may still be on its way, so that it is not yet long enough: it is put
+    // in place as it grows, for a moment, unless the viewer moves it first.
+    const grow = new ResizeObserver(() => {
+      window.scrollTo(0, y);
+      if (window.scrollY >= y - 2) stop();
+    });
+    const stop = () => {
+      grow.disconnect();
+      clearTimeout(timer);
+      removeEventListener("touchstart", stop);
+      removeEventListener("wheel", stop);
+    };
+    const timer = setTimeout(stop, 1500);
+    addEventListener("touchstart", stop, { passive: true });
+    addEventListener("wheel", stop, { passive: true });
+    grow.observe(document.body);
+  }, [shown]);
   if (move.path !== shown) {
     const how = { tab: "bx-view", in: "bx-view-in", out: "bx-view-out" }[moveOf(move.path, shown)];
     setMove({ path: shown, how });

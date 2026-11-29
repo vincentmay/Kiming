@@ -24,7 +24,7 @@ export function rankingTitle(ranking: Ranking, board: Board): string {
 export const KIMING_RATING = "Kiming rating";
 
 /** Kiming's ratings as a ranking, so that they are drawn as every ranking is. */
-function asRanking(game: string, rated: Rated[]): Ranking {
+export function asRanking(game: string, rated: Rated[]): Ranking {
   return {
     discipline: game as Ranking["discipline"],
     title: KIMING_RATING,
@@ -162,7 +162,7 @@ const NONE: string[] = [];
  * A game's whole ranking, as far down as the source is kept. A game whose makers publish a
  * ranking shows theirs, with Kiming's own rating beside it; a game without one shows Kiming's.
  */
-export function RankingPage({ discipline }: { discipline: string }) {
+export function RankingPage({ discipline, by }: { discipline: string; by?: "kiming" }) {
   const own = useBoard();
   const top = useTopRatings(discipline);
   const kiming = useMemo(
@@ -174,7 +174,7 @@ export function RankingPage({ discipline }: { discipline: string }) {
   const archived = useArchived(own.atlas, NONE, ids);
   const board = { ...own, atlas: archived.atlas };
   const { atlas } = board;
-  const [view, setView] = useState<"source" | "kiming">("source");
+  const [view, setView] = useState<"source" | "kiming">(by ?? "source");
   const source = atlas.world.rankings.find((r) => r.discipline === discipline && r.entries.length);
   const ranking = source && (view === "source" || !kiming) ? source : kiming;
   if (!ranking) {
@@ -216,8 +216,12 @@ export function RankingPage({ discipline }: { discipline: string }) {
               </p>
             </div>
           </div>
-          {all.length > 1 ? (
+          {all.length ? (
             <nav className="bx-picks bx-e-picks" aria-label="Rankings">
+              <Link to="/rankings">
+                <small>Every game</small>
+                All rankings
+              </Link>
               {all.map((r) => (
                 <Link
                   key={r.id}

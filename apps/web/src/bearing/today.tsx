@@ -1,11 +1,12 @@
-import type { Atlas, Match } from "@bearing/domain";
+import { Atlas, type Match } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Play, Star } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   type Listed,
   type Upcoming,
   bundle,
+  byInterest,
   elsewhere,
   leadMatch,
   recentForYou,
@@ -89,7 +90,10 @@ function reason(atlas: Atlas, match: Match, picked: boolean): { why?: string; mi
   return { why: "Next big match", mine: false };
 }
 
-/** Another live match, as a card: a tap brings it to the front. */
+/**
+ * Another live match, as a card. With room beside a large front, a tap brings it to the front;
+ * on a phone, where the front is one row far above, a tap opens the match, as any card does.
+ */
 function LiveCard({
   item,
   board,
@@ -97,7 +101,7 @@ function LiveCard({
 }: {
   item: Listed;
   board: Board;
-  onPick: (id: string) => void;
+  onPick?: (id: string) => void;
 }) {
   const { atlas } = board;
   if (item.kind === "round") {
@@ -151,8 +155,18 @@ function LiveCard({
         : view.headline.length === 2
           ? view.headline
           : [];
-  return (
-    <button type="button" className="bx-ch" onClick={() => onPick(match.id)}>
+  const card = (children: ReactNode) =>
+    onPick ? (
+      <button type="button" className="bx-ch" onClick={() => onPick(match.id)}>
+        {children}
+      </button>
+    ) : (
+      <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-ch">
+        {children}
+      </Link>
+    );
+  return card(
+    <>
       <div className="bx-ch-k">
         <span>
           <Ping />
@@ -196,7 +210,7 @@ function LiveCard({
           </span>
         ) : null}
       </div>
-    </button>
+    </>,
   );
 }
 
@@ -240,8 +254,56 @@ function NextCard({ item, board }: { item: Upcoming; board: Board }) {
   );
 }
 
+/** The game the viewer narrowed Live to, kept on this device. */
+const GAME = "kiming.live.game";
+
+function useGame(): [string | undefined, (game: string | undefined) => void] {
+  const [game, setGame] = useState<string | undefined>(() => {
+    try {
+      return localStorage.getItem(GAME) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  const pick = (next: string | undefined) => {
+    setGame(next);
+    try {
+      if (next) localStorage.setItem(GAME, next);
+      else localStorage.removeItem(GAME);
+    } catch {
+      // Not remembered: it still holds while the page is open.
+    }
+  };
+  return [game, pick];
+}
+
+/** The same world with only one game's matches in it. */
+function only(atlas: Atlas, game: string): Atlas {
+  return new Atlas({
+    ...atlas.world,
+    matches: atlas.world.matches.filter(
+      (m) => atlas.tournament(m.tournamentId)?.discipline === game,
+    ),
+  });
+}
+
 export function Today() {
-  const board = useBoard();
+  const whole = useBoard();
+  // Live narrowed to one game, with a row of games over the page: only the games that have
+  // something on now or still to come are offered.
+  const [wanted, choose] = useGame();
+  const games = useMemo(() => {
+    const on = new Set<string>();
+    for (const m of whole.atlas.world.matches)
+      if (m.status !== "finished") {
+        const d = whole.atlas.tournament(m.tournamentId)?.discipline;
+        if (d) on.add(d);
+      }
+    return whole.atlas.world.disciplines.filter((d) => on.has(d.id));
+  }, [whole.atlas]);
+  const game = games.some((d) => d.id === wanted) ? wanted : undefined;
+  const narrowed = useMemo(() => (game ? only(whole.atlas, game) : undefined), [whole.atlas, game]);
+  const board = narrowed ? { ...whole, atlas: narrowed } : whole;
   const { atlas, now, times } = board;
   const wide = useWide();
   const room = useRoom();
@@ -250,7 +312,6 @@ export function Today() {
   const [asking, setAsking] = useState(() => !following && !welcomed());
 
   const mine = upcomingForYou(atlas);
-  const open = atlas.upcoming().filter((m) => m.sides.every((s) => s.competitorId));
   // A live match the viewer tapped stands in front for as long as it is live.
   const [picked, setPicked] = useState<string>();
   const chosen = picked ? atlas.match(picked) : undefined;
@@ -259,9 +320,13 @@ export function Today() {
   const alsoLive = atlas
     .live()
     .filter((m) => m.id !== lead?.id)
-    .sort((x, y) => Number(atlas.isFollowed(y)) - Number(atlas.isFollowed(x)));
+    .sort(byInterest(atlas));
   const live = bundle(atlas, alsoLive);
-  const next: Upcoming[] = (mine.length ? mine : open.map((match) => ({ match })))
+  // With nothing of their own coming, what matters most of the viewer's games, and then of
+  // every game: not merely whatever starts first.
+  const next: Upcoming[] = (
+    mine.length ? mine : elsewhere(atlas, new Set([lead?.id ?? ""]), 7).map((match) => ({ match }))
+  )
     .filter((u) => u.match.id !== lead?.id)
     .slice(0, 6);
   // The viewer's very next match gets its own card beside the live ones, if it is today.
@@ -286,11 +351,28 @@ export function Today() {
     ? reason(atlas, lead, lead.id === picked)
     : { why: undefined, mine: false };
 
-  if (asking) return <Welcome board={board} onDone={() => setAsking(false)} />;
+  if (asking) return <Welcome board={whole} onDone={() => setAsking(false)} />;
 
   return (
     <>
       <h1 className="bx-only">Live</h1>
+      {games.length > 1 ? (
+        <div className="bx-picks bx-games" role="group" aria-label="Game">
+          <button type="button" aria-pressed={!game} onClick={() => choose(undefined)}>
+            All games
+          </button>
+          {games.map((d) => (
+            <button
+              type="button"
+              key={d.id}
+              aria-pressed={game === d.id}
+              onClick={() => choose(game === d.id ? undefined : d.id)}
+            >
+              {d.short}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {lead ? (
         <Front
           key={lead.id}
@@ -324,7 +406,7 @@ export function Today() {
         <>
           <h2 className="bx-h2">
             {cards.length ? (lead?.status === "live" ? "Also live" : "Live now") : "Next for you"}
-            {cards.some((c) => c.kind === "match") ? (
+            {room && cards.some((c) => c.kind === "match") ? (
               <small>tap one to bring it to the front</small>
             ) : null}
             {live.length > cards.length ? (
@@ -340,10 +422,14 @@ export function Today() {
                 key={item.kind === "match" ? item.match.id : item.key}
                 item={item}
                 board={board}
-                onPick={(id) => {
-                  setPicked(id);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
+                onPick={
+                  room
+                    ? (id) => {
+                        setPicked(id);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }
+                    : undefined
+                }
               />
             ))}
             {soonest ? <NextCard item={soonest} board={board} /> : null}

@@ -46,9 +46,6 @@
     color 0.2s,
     transform 0.16s var(--out);
 }
-.bx .bx-scope button:hover {
-  color: #fff;
-}
 .bx .bx-scope button:active {
   transform: scale(0.96);
 }
@@ -72,9 +69,6 @@
 .bx .bx-strip .bx-picks > button {
   height: 60px;
   gap: 1px;
-}
-.bx .bx-picks > button:not([aria-pressed="true"]):hover {
-  background: rgb(255 255 255 / 0.24);
 }
 .bx-pdots {
   display: flex;
@@ -107,9 +101,6 @@
     background 0.2s,
     transform 0.16s var(--out);
 }
-.bx .bx-wk:hover {
-  background: rgb(255 255 255 / 0.24);
-}
 .bx .bx-wk:active {
   transform: scale(0.92);
 }
@@ -119,35 +110,51 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  min-height: 52px;
   margin: 30px 0 12px;
   padding: 6px 10px 6px 6px;
   border-radius: 20px;
-  transition: background 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
 }
-.bx-sev-h:hover {
+.bx-sev-h:active {
+  transform: scale(0.985);
   background: var(--hover);
 }
 .bx-sev-h > span:nth-child(2) {
   min-width: 0;
   flex: 1;
 }
+/* A long name takes two lines rather than being cut to a stub. */
 .bx-sev-h b {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   font-size: 22px;
   font-weight: 800;
+  line-height: 1.15;
   letter-spacing: -0.03em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
-.bx-sev-h small {
+.bx-sev-h small,
+.bx-evl small {
   display: block;
+  margin-top: 2px;
   font-size: 13px;
   font-weight: 600;
   color: var(--ink2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* The part of a series, "Masters" or "1. B HŠL": what tells two sections of one event apart. */
+.bx-sev-h small strong,
+.bx-evl small strong {
+  font-weight: 800;
+  color: var(--ink);
 }
 .bx-sev-h > svg {
   flex: none;
@@ -156,9 +163,165 @@
     color 0.2s,
     transform 0.2s var(--out);
 }
-.bx-sev-h:hover > svg {
+/* An event whose day is all behind it: its name, smaller, and the button to its results. */
+.bx-sev[data-quiet] .bx-sev-h {
+  margin: 18px 0 6px;
+}
+.bx-sev[data-quiet] .bx-sev-h b {
+  font-size: 18px;
+}
+.bx-sev[data-quiet] .bx-sev-h small {
+  white-space: normal;
+}
+
+/* What an event folds away: what it holds on the left, the way to it on the right. */
+.bx .bx-sev-more {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 0 16px 0 20px;
+  border-radius: var(--r-row);
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink2);
+  text-align: left;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx-sev[data-quiet] .bx-sev-more {
+  margin-top: 0;
+}
+.bx .bx-sev-more:active {
+  transform: scale(0.985);
+  background: var(--hover);
+}
+.bx-sev-more > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-sev-more > b {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
   color: var(--ink);
-  transform: translateX(2px);
+}
+.bx-sev-more svg {
+  transition: transform 0.25s var(--out);
+}
+.bx-sev-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* A smaller event of the day on one line: its name leads to it, how its day stands opens it. */
+.bx-sevls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.bx-sevl-h {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 64px;
+  padding-right: 8px;
+  border-radius: var(--r-row);
+  border: 1px solid var(--hair);
+  background: var(--surface);
+}
+.bx-sevl-go {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px 10px 14px;
+  border-radius: var(--r-row);
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx-sevl-go:active {
+  background: var(--hover);
+  transform: scale(0.985);
+}
+.bx-sevl-go > span {
+  min-width: 0;
+}
+.bx-sevl-go b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.bx-sevl-go small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-sevl-go small strong {
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx .bx-sevl-t {
+  flex: none;
+  height: 44px;
+  padding: 0 10px 0 14px;
+  border-radius: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink2);
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-sevl-t:active {
+  background: var(--hover);
+  transform: scale(0.95);
+}
+.bx-sevl-t > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.bx-sevl-t > span[data-live] {
+  color: var(--accent);
+}
+.bx-sevl-t svg {
+  color: var(--ink3);
+  transition: transform 0.25s var(--out);
+}
+.bx-sevl-t[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.bx-sevl .bx-rows {
+  margin: 10px 0 10px;
 }
 
 /* A day with nothing on, and the way to the next one that has something. */
@@ -182,9 +345,6 @@
   padding: 0 14px 0 18px;
   color: var(--ink);
 }
-.bx .bx-none .bx-btn:hover {
-  background: var(--hover);
-}
 
 /* The events of the day in a panel: one row each, the whole row the way in. */
 .bx-one > div > .bx-cap:first-child {
@@ -192,14 +352,17 @@
 }
 .bx-evl {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 30px minmax(0, 1fr);
   gap: 12px;
   align-items: center;
+  min-height: 56px;
   margin: 0 -10px;
-  padding: 12px 10px;
+  padding: 10px;
   border-radius: 16px;
   position: relative;
-  transition: background 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
 }
 .bx-evl + .bx-evl::before {
   content: "";
@@ -209,37 +372,57 @@
   right: 10px;
   border-top: 1px solid var(--hair);
 }
-.bx-evl:hover {
+.bx-evl:active {
   background: var(--hover);
-}
-.bx-evl:hover::before,
-.bx-evl:hover + .bx-evl::before {
-  opacity: 0;
+  transform: scale(0.985);
 }
 .bx-evl > span {
   min-width: 0;
 }
 .bx-evl b {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   font-size: 15px;
   font-weight: 750;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 .bx-evl small {
-  display: block;
   font-size: 12.5px;
-  color: var(--ink2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.bx-evl em {
-  font-style: normal;
-  font-size: 13px;
-  font-weight: 750;
-  white-space: nowrap;
+
+@media (hover: hover) {
+  .bx .bx-scope button:not([aria-pressed="true"]):hover {
+    color: #fff;
+  }
+  .bx .bx-picks > button:not([aria-pressed="true"]):hover,
+  .bx .bx-wk:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
+  .bx-sev-h:hover,
+  .bx .bx-sev-more:hover,
+  .bx .bx-none .bx-btn:hover {
+    background: var(--hover);
+  }
+  .bx-sev-h:hover > svg {
+    color: var(--ink);
+    transform: translateX(2px);
+  }
+  .bx .bx-sev-more:hover {
+    border-color: var(--edge);
+  }
+  .bx-evl:hover,
+  .bx-sevl-go:hover,
+  .bx .bx-sevl-t:hover {
+    background: var(--hover);
+  }
+  .bx-evl:hover::before,
+  .bx-evl:hover + .bx-evl::before {
+    opacity: 0;
+  }
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -247,57 +430,6 @@
 
 .bx-fhead .bx-eh {
   align-items: flex-end;
-}
-/* One glass chip per followed thing, with how it stands. */
-.bx-toks {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  min-width: 0;
-}
-.bx-tok {
-  height: 46px;
-  padding: 0 16px 0 9px;
-  border-radius: 23px;
-  background: var(--chip);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  flex: none;
-  font-weight: 750;
-  font-size: 14.5px;
-  white-space: nowrap;
-  transition:
-    background 0.2s,
-    transform 0.16s var(--out);
-}
-a.bx-tok:hover {
-  background: rgb(255 255 255 / 0.24);
-}
-a.bx-tok:active {
-  transform: scale(0.96);
-}
-.bx-tok small {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 800;
-  font-size: 12.5px;
-  color: var(--soft);
-  font-variant-numeric: tabular-nums;
-}
-.bx-tok small[data-s="live"] {
-  color: #fff;
-}
-.bx-tok small[data-s="soon"] {
-  color: var(--amber);
-}
-.bx-tok[data-k="add"] {
-  padding: 0 16px 0 12px;
 }
 
 /* A card per followed team, player or event. The card leads to its page; the match line on it
@@ -313,7 +445,7 @@ a.bx-tok:active {
 .bx-fc {
   position: relative;
   display: grid;
-  gap: 14px;
+  gap: 6px;
   align-content: start;
   padding: 18px 20px 14px;
   border-radius: var(--r-card);
@@ -324,9 +456,6 @@ a.bx-tok:active {
     border-color 0.2s,
     transform 0.2s var(--out);
 }
-.bx-fc:has(> .bx-fc-go:hover) {
-  border-color: var(--edge);
-}
 .bx-fc:has(> .bx-fc-go:active) {
   transform: scale(0.99);
 }
@@ -335,11 +464,14 @@ a.bx-tok:active {
   inset: 0;
   border-radius: inherit;
 }
+/* Who it is over a hairline, and under it one line on how it stands. */
 .bx-fc-who {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   gap: 14px;
   align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
   pointer-events: none;
 }
 .bx-fc-who > div {
@@ -386,7 +518,8 @@ a.bx-tok:active {
   color: var(--ink2);
 }
 
-/* What it plays now or next: one line over a hairline, leading to the match. */
+/* What it plays now or next, or how its last match ended: one line over a hairline, leading to
+   the match. */
 .bx-fc-now {
   position: relative;
   display: flex;
@@ -400,22 +533,17 @@ a.bx-tok:active {
   font-weight: 750;
   white-space: nowrap;
   overflow: hidden;
-  transition: background 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
 }
-.bx-fc-now::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  left: 10px;
-  right: 10px;
-  border-top: 1px solid var(--hair);
-}
-.bx-fc-now:hover {
+.bx-fc-now:active {
   background: var(--hover);
+  transform: scale(0.985);
 }
 .bx-fc-now > b {
   flex: none;
-  max-width: 50%;
+  max-width: 60%;
   font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -448,8 +576,9 @@ a.bx-tok:active {
 }
 .bx-fc-quiet {
   position: relative;
-  padding-top: 14px;
-  border-top: 1px solid var(--hair);
+  min-height: 48px;
+  display: flex;
+  align-items: center;
   font-size: 14px;
   font-weight: 600;
   color: var(--ink2);
@@ -467,7 +596,8 @@ a.bx-tok:active {
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
+  align-items: center;
+  gap: 4px 16px;
   pointer-events: none;
 }
 .bx-fc-foot b {
@@ -480,6 +610,41 @@ a.bx-tok:active {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Stop following: the filled star, which on the first press opens into a word to confirm. */
+.bx .bx-unf {
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--sunrise);
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.15s var(--out);
+}
+.bx-unf svg {
+  fill: currentColor;
+}
+.bx .bx-unf:active {
+  transform: scale(0.9);
+}
+.bx .bx-unf[data-ask] {
+  padding: 0 14px 0 11px;
+  background: var(--sunk);
+  color: var(--ink);
+}
+.bx-unf[data-ask] svg {
+  fill: none;
 }
 
 /* Organisations, whole games and players in no event: rows in a panel, with the star. */
@@ -504,10 +669,13 @@ a.bx-tok:active {
   border-radius: 14px;
 }
 .bx-prow > a:first-child {
-  transition: background 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
 }
-.bx-prow > a:first-child:hover {
+.bx-prow > a:first-child:active {
   background: var(--hover);
+  transform: scale(0.985);
 }
 .bx-prow > :first-child > span {
   min-width: 0;
@@ -521,6 +689,19 @@ a.bx-tok:active {
   display: block;
   font-size: 12.5px;
   color: var(--ink2);
+}
+
+@media (hover: hover) {
+  .bx-fc:has(> .bx-fc-go:hover) {
+    border-color: var(--edge);
+  }
+  .bx-fc-now:hover,
+  .bx-prow > a:first-child:hover {
+    background: var(--hover);
+  }
+  .bx .bx-unf:hover {
+    background: var(--hover);
+  }
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -546,41 +727,105 @@ a.bx-tok:active {
   }
   .bx .bx-scope button {
     flex: 1;
+    height: 40px;
     padding: 0 10px;
   }
-  .bx-strip {
-    gap: 6px;
+
+  /* The week back and on sit by the day's name; the seven days fill the card's width whole,
+     so that none is half hidden under a button. */
+  .bx-dayc .bx-ent-in {
+    position: relative;
   }
-  .bx .bx-wk {
-    width: 36px;
-    height: 36px;
+  .bx-dayc .bx-eh h1 {
+    padding-right: 104px;
+  }
+  .bx-dayc .bx-wk {
+    position: absolute;
+    top: 18px;
+    right: 16px;
+  }
+  .bx-dayc .bx-wk[data-to="back"] {
+    right: 68px;
+  }
+  .bx-strip .bx-picks {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    overflow: visible;
   }
   .bx .bx-strip .bx-picks > button {
-    min-width: 56px;
-    padding: 0 8px;
+    min-width: 0;
+    height: 62px;
+    padding: 0;
+    border-radius: 16px;
+  }
+  .bx-strip .bx-picks small {
+    font-size: 10.5px;
+  }
+
+  .bx-sev-h {
+    gap: 12px;
+    margin: 24px -6px 10px;
   }
   .bx-sev-h b {
-    font-size: 20px;
+    font-size: 19px;
   }
-  .bx-one > div > .bx-cap:first-child {
-    margin-top: 26px;
+  .bx-sev[data-quiet] .bx-sev-h {
+    margin: 14px -6px 6px;
   }
-  /* The chips run off the card's edges and scroll, rather than piling up. */
-  .bx-toks {
-    margin: -6px -16px;
-    padding: 6px 16px;
-    width: calc(100% + 32px);
-    flex-wrap: nowrap;
-    justify-content: flex-start;
+  .bx-sev[data-quiet] .bx-sev-h b {
+    font-size: 17px;
+  }
+
+  /* On a phone the events with nothing on the day are one row to swipe, under it. */
+  .bx-sched-evs > .bx-cap {
+    margin: 22px 6px 8px;
+  }
+  .bx-sched-evs > .bx-panel {
+    display: flex;
+    gap: 10px;
+    margin: 0 -12px;
+    padding: 2px 12px 6px;
+    border: 0;
+    border-radius: 0;
+    background: none;
     overflow-x: auto;
     scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 12px;
   }
+  .bx-sched-evs > .bx-panel::-webkit-scrollbar {
+    display: none;
+  }
+  .bx-sched-evs .bx-evl {
+    flex: none;
+    width: 248px;
+    min-height: 66px;
+    margin: 0;
+    padding: 10px 14px 10px 12px;
+    border-radius: 18px;
+    border: 1px solid var(--hair);
+    background: var(--surface);
+    scroll-snap-align: start;
+  }
+  .bx-sched-evs .bx-evl::before {
+    display: none;
+  }
+  .bx-sched-evs .bx-evl b {
+    font-size: 14.5px;
+  }
+
   .bx-fgrid,
   .bx-fgrid[data-wide] {
     grid-template-columns: minmax(0, 1fr);
   }
   .bx-fc {
-    padding: 16px 16px 12px;
+    padding: 16px 16px 8px;
+  }
+  /* The buttons are a finger high; the row gives back what they add above the line. */
+  .bx-fc-foot {
+    margin-top: -6px;
   }
   .bx-fc-who {
     gap: 12px;
@@ -590,5 +835,18 @@ a.bx-tok:active {
   }
   .bx-fc-now {
     font-size: 15px;
+  }
+  /* A finger's room for the buttons on a card. */
+  .bx-fc-end {
+    gap: 2px;
+    margin-right: -6px;
+  }
+  .bx-fc-end .bx-star,
+  .bx-prow .bx-star,
+  .bx .bx-fc-end .bx-unf,
+  .bx .bx-prow .bx-unf {
+    min-width: 44px;
+    height: 44px;
+    border-radius: 22px;
   }
 }

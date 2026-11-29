@@ -372,7 +372,9 @@ export function PlayerPage({ playerId }: { playerId: string }) {
     ...(player.rating
       ? [{ value: player.rating.value, label: `${player.rating.system} rating` }]
       : []),
-    ...(rank ? [{ value: `#${rank}`, label: "World ranking" }] : []),
+    ...(rank
+      ? [{ value: `#${rank}`, label: "World ranking", to: { discipline: player.discipline } }]
+      : []),
     ...(standing ? [standing] : []),
     ...(totals?.rating !== undefined
       ? [
@@ -459,13 +461,9 @@ export function PlayerPage({ playerId }: { playerId: string }) {
               ) : null}
             </div>
             <Figures figs={figs.slice(0, 3)} />
-            {front ? null : <div className="bx-eh-acts">{follow}</div>}
+            <div className="bx-eh-acts">{follow}</div>
           </div>
-          {front ? (
-            <NowStrip match={front} board={board} subject={subject}>
-              {follow}
-            </NowStrip>
-          ) : null}
+          {front ? <NowStrip match={front} board={board} subject={subject} /> : null}
         </div>
       </TopCard>
 

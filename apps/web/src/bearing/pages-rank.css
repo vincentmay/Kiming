@@ -1,0 +1,94 @@
+/*
+ * Rankings at a glance (`/rankings`), and a place in a ranking on a top card as the way to it.
+ */
+
+/* A figure on a top card that leads to its ranking: the figure, and the label with a chevron. */
+.bx .bx-figs > .bx-fig-go {
+  display: block;
+  margin: -8px -10px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  color: inherit;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx-fig-end {
+  display: inline;
+  margin: 0;
+  font-style: normal;
+  white-space: nowrap;
+}
+.bx-figs > .bx-fig-go svg {
+  display: inline-block;
+  margin-left: 2px;
+  vertical-align: -2px;
+  opacity: 0.7;
+}
+@media (hover: hover) {
+  .bx .bx-figs > .bx-fig-go:hover {
+    background: var(--chip);
+  }
+}
+.bx .bx-figs > .bx-fig-go:active {
+  transform: scale(0.96);
+  background: var(--chip);
+}
+
+/* The page: one panel per game, two or three abreast where there is room. */
+.bx-rx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 0 24px;
+  align-items: start;
+}
+.bx-rx-game {
+  min-width: 0;
+}
+.bx .bx-rkl > a.bx-rkl-row:active {
+  background: var(--hover);
+}
+.bx-rx-game .bx-rkl-row > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.bx-rx-cup {
+  flex: none;
+  color: var(--sunrise);
+}
+/* The other table of a game that has two: a row under the panel. */
+.bx .bx-rx-more {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px 0 18px;
+  border-radius: var(--r-row);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  font-size: 15px;
+  font-weight: 750;
+  transition:
+    border-color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx-rx-more small {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-rx-more svg {
+  color: var(--ink3);
+}
+@media (hover: hover) {
+  .bx .bx-rx-more:hover {
+    border-color: var(--edge);
+  }
+}
+.bx .bx-rx-more:active {
+  transform: scale(0.99);
+}

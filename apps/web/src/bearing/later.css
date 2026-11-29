@@ -108,9 +108,11 @@
     opacity: 1;
   }
 }
-.bx .bx-rw-later:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) {
+  .bx .bx-rw-later:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .bx .bx-rw-later:active {
   transform: scale(0.88);

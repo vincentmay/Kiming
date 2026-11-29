@@ -1,5 +1,7 @@
 import { type Fate, type Match, type Pool, type Stage, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { scoreLine } from "../lib/view";
 import type { Board } from "./board";
 import { TreeDrawing } from "./bracket";
@@ -8,7 +10,7 @@ import { SeriesList } from "./chess/series";
 import { Go } from "./links";
 import { plainName, sideOf } from "./model";
 import { MatchRow } from "./rows";
-import { Heat } from "./stages";
+import { Heat, ShowAll } from "./stages";
 import { RecordsGrid } from "./swiss";
 import { StandingsTable } from "./table";
 import { Disc, Flag, Later, Ping, Waiting } from "./ui";
@@ -52,7 +54,12 @@ function PairRow({ match, board }: { match: Match; board: Board }) {
     );
   };
   return (
-    <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-e-pair">
+    <Link
+      to="/match/$matchId"
+      params={{ matchId: match.id }}
+      className="bx-e-pair"
+      data-on={followedAt(board, match) ? "" : undefined}
+    >
       {side(order[0]!, false)}
       <span className="bx-e-pmid" data-live={view.live ? "" : undefined}>
         {view.live ? <Ping /> : null}
@@ -75,74 +82,171 @@ function PairRow({ match, board }: { match: Match; board: Board }) {
   );
 }
 
+/** A round as it is listed: its name and its matches, in the order the round has them. */
+interface Listed {
+  id: string;
+  name: string;
+  matches: Match[];
+}
+
+/** How many boards of a round are listed before the rest is asked for. */
+const BOARDS = 10;
+/** A stage of more rounds than this, or of long ones, lists each as a fold to open. */
+const OPEN_ROUNDS = 3;
+
+/** Whether the viewer follows someone at the board. */
+function followedAt(board: Board, match: Match): boolean {
+  return match.sides.some((s) => !!s.competitorId && board.atlas.followsCompetitor(s.competitorId));
+}
+
 /**
- * The rounds of a stage, in the order they are played. A short round lists its matches in full.
- * A long one (a chess open has dozens of boards) lists pairings a line each, and only the round
- * being played, or the latest one, is open; the others open at a tap.
+ * The boards of a round, a line each: the ones with someone the viewer follows first, then the
+ * ones being played, then the rest in the round's order. A round of dozens shows its first few.
  */
-export function Rounds({ stage, board }: { stage: Stage; board: Board }) {
-  const rounds = stage.rounds
-    .map((round) => ({
-      round,
-      matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
-    }))
-    .filter((r) => r.matches.length);
-  const long = rounds.some((r) => r.matches.length > 6);
-  if (!long) {
-    return (
-      <>
-        {rounds.map(({ round, matches }) => (
-          <div key={round.id} className="bx-e-round">
-            <h3 className="bx-cap">
-              <span>{round.name}</span>
-              <span>{matches.length} games</span>
-            </h3>
-            <div className="bx-rows">
-              {matches.map((m) => (
-                <MatchRow key={m.id} match={m} board={board} day inEvent />
-              ))}
-            </div>
-          </div>
-        ))}
-      </>
-    );
-  }
+function Boards({ matches, board }: { matches: Match[]; board: Board }) {
+  const [all, setAll] = useState(false);
+  const rank = (m: Match) => (followedAt(board, m) ? 0 : 2) + (m.status === "live" ? 0 : 1);
+  const ordered = matches
+    .map((match, index) => ({ match, index }))
+    .sort((x, y) => rank(x.match) - rank(y.match) || x.index - y.index)
+    .map((x) => x.match);
+  const long = ordered.length > BOARDS + 4;
+  const shown = long && !all ? ordered.slice(0, BOARDS) : ordered;
+  return (
+    <div className="bx-e-pairs">
+      {shown.map((m) => (
+        <PairRow key={m.id} match={m} board={board} />
+      ))}
+      {long ? <ShowAll open={all} onChange={setAll} count={ordered.length} what="games" /> : null}
+    </div>
+  );
+}
+
+/**
+ * Rounds as folds: the round that matters now first and open, then the others, latest first,
+ * each opened at a tap. What a fold holds is drawn only once it is open.
+ */
+function RoundFolds({ rounds, board, pairs }: { rounds: Listed[]; board: Board; pairs: boolean }) {
   const current =
     rounds.find((r) => r.matches.some((m) => m.status === "live")) ??
     rounds.findLast((r) => r.matches.some((m) => m.status === "finished")) ??
     rounds[0];
-  // The round that matters now first, then the rest, latest first.
+  const [opened, setOpened] = useState(() => new Set(current ? [current.id] : []));
   const ordered = [
     ...rounds.filter((r) => r === current),
     ...rounds.filter((r) => r !== current).reverse(),
   ];
   return (
     <div className="bx-e-folds">
-      {ordered.map(({ round, matches }) => {
+      {ordered.map(({ id, name, matches }) => {
         const live = matches.filter((m) => m.status === "live").length;
         const done = matches.filter((m) => m.status === "finished").length;
+        const open = opened.has(id);
         return (
-          <details key={round.id} className="bx-e-fold" open={round === current?.round}>
+          <details
+            key={id}
+            className="bx-e-fold"
+            open={open}
+            onToggle={(e) => {
+              const now = e.currentTarget.open;
+              if (now === open) return;
+              setOpened((was) => {
+                const next = new Set(was);
+                if (now) next.add(id);
+                else next.delete(id);
+                return next;
+              });
+            }}
+          >
             <summary>
               <b>
                 {live ? <Ping /> : null}
-                {round.name}
+                {name}
               </b>
               <span>
                 {matches.length} games
                 {live ? `, ${live} being played` : done === matches.length ? ", all played" : ""}
               </span>
+              <ChevronDown size={18} aria-hidden />
             </summary>
-            <div className="bx-e-pairs">
-              {matches.map((m) => (
-                <PairRow key={m.id} match={m} board={board} />
-              ))}
-            </div>
+            {!open ? null : pairs ? (
+              <Boards matches={matches} board={board} />
+            ) : (
+              <div className="bx-rows bx-e-foldrows">
+                {matches.map((m) => (
+                  <MatchRow key={m.id} match={m} board={board} day inEvent />
+                ))}
+              </div>
+            )}
           </details>
         );
       })}
     </div>
   );
+}
+
+/**
+ * The rounds of a stage, in the order they are played. A few short rounds list their matches in
+ * full. More of them, or long ones (a chess open has dozens of boards), are folds, and only the
+ * round being played, or the latest one, is open; a long round lists its pairings a line each.
+ */
+export function Rounds({ stage, board }: { stage: Stage; board: Board }) {
+  const rounds: Listed[] = stage.rounds
+    .map((round) => ({
+      id: round.id,
+      name: round.name,
+      matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
+    }))
+    .filter((r) => r.matches.length);
+  const long = rounds.some((r) => r.matches.length > 6);
+  if (long || rounds.length > OPEN_ROUNDS)
+    return <RoundFolds rounds={rounds} board={board} pairs={long} />;
+  return (
+    <>
+      {rounds.map(({ id, name, matches }) => (
+        <div key={id} className="bx-e-round">
+          <h3 className="bx-cap">
+            <span>{name}</span>
+            <span>{matches.length} games</span>
+          </h3>
+          <div className="bx-rows">
+            {matches.map((m) => (
+              <MatchRow key={m.id} match={m} board={board} day inEvent />
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/**
+ * An event played as matches whose matches are mostly a single game: a team league read board
+ * by board, where now and then two players meet again in a later round. Its games are listed
+ * by the round they were played in, as the rounds of an open are, each game a board of its own
+ * that leads to its match. Where the matches are of several games, undefined.
+ */
+function roundsOfGames(matches: Match[]): Listed[] | undefined {
+  const single = matches.filter((m) => Math.max(m.bestOf, m.games.length) <= 1).length;
+  if (!matches.length || single < matches.length * 0.6) return undefined;
+  const rounds = new Map<string, Listed & { at: string }>();
+  for (const m of matches) {
+    for (const game of m.games) {
+      const key = game.ref?.split("/")[0] ?? game.label;
+      const round = rounds.get(key) ?? {
+        id: key || m.id,
+        name: game.label || "Games",
+        matches: [],
+        at: game.startedAt ?? m.scheduledAt,
+      };
+      // The game as a match of one, for its line: its own state and result, the match's sides.
+      const status =
+        game.status === "live" ? "live" : game.status === "finished" ? "finished" : "scheduled";
+      round.matches.push(m.games.length === 1 ? m : { ...m, games: [game], bestOf: 1, status });
+      rounds.set(key, round);
+    }
+  }
+  return [...rounds.values()].sort((x, y) => x.at.localeCompare(y.at));
 }
 
 /**
@@ -264,7 +368,11 @@ export function PoolDrawing({
   if (pool.shape === "duel" && matches[0] && board.view(matches[0]).discipline.id === "chess")
     return <Duel match={matches[0]} board={board} />;
   // An event played as matches: each written the way chess writes one.
-  if (stage.id === "matches") return <SeriesList matches={matches} board={board} />;
+  if (stage.id === "matches") {
+    const games = roundsOfGames(matches);
+    if (games) return <RoundFolds rounds={games} board={board} pairs />;
+    return <SeriesList matches={matches} board={board} />;
+  }
   if (pool.shape === "duel") {
     return (
       <div className="bx-rows">
