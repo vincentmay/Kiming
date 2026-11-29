@@ -37,8 +37,6 @@ import {
 } from "./forecast.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
-/** Each Newton step is taken this far: a full step on every team at once can overshoot. */
-const DAMP = 0.7;
 
 export interface StrengthOptions {
   /** §4.5: after how many days a map counts for half. */
@@ -57,20 +55,21 @@ export interface StrengthOptions {
   recent: number;
   /** When the fit has settled: the largest step of any part, on the logistic scale. */
   tolerance: number;
-  maxSweeps: number;
+  /** Newton steps at most; from the last fit one or two are enough, from nothing about ten. */
+  maxSteps: number;
 }
 
 /** The settings the study chose (RATINGS.md §7). */
 export const STRENGTH_MODEL: StrengthOptions = {
   halfLife: 120,
-  teamSd: 2,
-  playerSd: 1,
+  teamSd: 1,
+  playerSd: 2,
   tierPrior: true,
   tierWeight: {},
   firm: FIRM,
   recent: RECENT,
-  tolerance: 1e-4,
-  maxSweeps: 400,
+  tolerance: 1e-5,
+  maxSteps: 50,
 };
 
 /** One finished series. Maps are what is counted; a series without a map score counts as one. */
@@ -104,7 +103,6 @@ export interface PlayerStrength {
   weight: number;
 }
 
-
 interface Rec {
   a: number;
   b: number;
@@ -119,7 +117,7 @@ interface Rec {
 /**
  * Strengths of one game. Results are added in any order; `fit` works them out as of a moment,
  * from the results before it. Each fit starts from the last one, so refitting day after day
- * is quick; from nothing it takes a few hundred quick sweeps.
+ * is quick.
  */
 export class Strengths {
   readonly options: StrengthOptions;
@@ -215,29 +213,43 @@ export class Strengths {
     }
   }
 
-  /** Work the strengths out as of `now`, from the results before it. */
+  /**
+   * Work the strengths out as of `now`, from the results before it: the most likely parts
+   * given every map, found by Newton's method with each step solved by preconditioned
+   * conjugate gradients (Nocedal & Wright 2006, ch. 7). The problem is convex, so the answer is
+   * one and the same whether the fit starts from the last one or from nothing; starting from the
+   * last makes it a step or two.
+   */
   fit(now: number): void {
     this.grow();
     const o = this.options;
     const n = this.teamIds.length;
     const m = this.playerIds.length;
+    const K = TIERS.length;
+    const size = n + m + K;
     const lambda = Math.LN2 / (o.halfLife * DAY);
     const recs = this.recs.filter((r) => r.at < now);
-    const weights = recs.map(
+    const R = recs.length;
+    const weights = Float64Array.from(
+      recs,
       (r) => Math.exp(-lambda * (now - r.at)) * (o.tierWeight[TIERS[r.tier]!] ?? 1),
     );
     const precT = 1 / (o.teamSd * o.teamSd);
     const precP = o.playerSd > 0 ? 1 / (o.playerSd * o.playerSd) : 0;
+    // A tier's middle is held to 0 as firmly as a team to its middle: as if one more team of
+    // the tier stood at 0.
+    const precM = precT;
+    const tiered = o.tierPrior;
 
     // Each team's usual tier: the one most of its weighted maps were played at.
-    const byTier = new Float64Array(n * TIERS.length);
+    const byTier = new Float64Array(n * K);
     const wTeam = new Float64Array(n);
     const wPlayer = new Float64Array(m);
-    for (let k = 0; k < recs.length; k++) {
+    for (let k = 0; k < R; k++) {
       const r = recs[k]!;
       const w = weights[k]! * (r.wa + r.wb);
-      byTier[r.a * TIERS.length + r.tier]! += w;
-      byTier[r.b * TIERS.length + r.tier]! += w;
+      byTier[r.a * K + r.tier]! += w;
+      byTier[r.b * K + r.tier]! += w;
       wTeam[r.a]! += w;
       wTeam[r.b]! += w;
       for (const p of r.la) wPlayer[p]! += w / r.la.length;
@@ -245,100 +257,196 @@ export class Strengths {
     }
     const home = new Int8Array(n);
     for (let t = 0; t < n; t++) {
-      let best = TIERS.length - 1;
-      for (let k = 0; k < TIERS.length; k++)
-        if (byTier[t * TIERS.length + k]! > byTier[t * TIERS.length + best]!) best = k;
+      let best = K - 1;
+      for (let k = 0; k < K; k++) if (byTier[t * K + k]! > byTier[t * K + best]!) best = k;
       home[t] = best;
     }
 
-    const theta = (side: number, lineup: Int32Array) => {
-      let x = this.gamma[side]!;
-      if (lineup.length) {
-        let s = 0;
-        for (const p of lineup) s += this.beta[p]!;
-        x += s / lineup.length;
+    // All parts in one vector: teams, then players, then the tiers' middles.
+    const x = new Float64Array(size);
+    x.set(this.gamma.subarray(0, n), 0);
+    x.set(this.beta.subarray(0, m), n);
+    if (tiered) x.set(this.middle, n + m);
+
+    const sideOf = (v: Float64Array, t: number, l: Int32Array) => {
+      let s = v[t]!;
+      if (l.length) {
+        let sum = 0;
+        for (const q of l) sum += v[n + q]!;
+        s += sum / l.length;
       }
-      return x;
+      return s;
+    };
+    const curv = new Float64Array(R);
+
+    /** The objective (minus the log posterior), its gradient, and each map's curvature. */
+    const evaluate = (v: Float64Array, grad?: Float64Array): number => {
+      let f = 0;
+      grad?.fill(0);
+      for (let k = 0; k < R; k++) {
+        const r = recs[k]!;
+        const w = weights[k]!;
+        const d = sideOf(v, r.a, r.la) - sideOf(v, r.b, r.lb);
+        // −log σ(d) and −log σ(−d), computed without overflow.
+        const softA = d > 0 ? Math.log1p(Math.exp(-d)) : -d + Math.log1p(Math.exp(d));
+        const softB = softA + d;
+        f += w * (r.wa * softA + r.wb * softB);
+        if (!grad) continue;
+        const p = 1 / (1 + Math.exp(-d));
+        const total = r.wa + r.wb;
+        const res = w * (total * p - r.wa);
+        curv[k] = w * total * p * (1 - p);
+        grad[r.a]! += res;
+        grad[r.b]! -= res;
+        for (const q of r.la) grad[n + q]! += res / r.la.length;
+        for (const q of r.lb) grad[n + q]! -= res / r.lb.length;
+      }
+      for (let t = 0; t < n; t++) {
+        const gap = v[t]! - (tiered ? v[n + m + home[t]!]! : 0);
+        f += 0.5 * precT * gap * gap;
+        if (grad) {
+          grad[t]! += precT * gap;
+          if (tiered) grad[n + m + home[t]!]! -= precT * gap;
+        }
+      }
+      for (let q = 0; q < m; q++) {
+        f += 0.5 * precP * v[n + q]! ** 2;
+        if (grad) grad[n + q]! += precP * v[n + q]!;
+      }
+      if (tiered)
+        for (let k = 0; k < K; k++) {
+          f += 0.5 * precM * v[n + m + k]! ** 2;
+          if (grad) grad[n + m + k]! += precM * v[n + m + k]!;
+        }
+      return f;
     };
 
-    if (this.hGamma.length !== n) this.hGamma = new Float64Array(n);
-    if (this.hBeta.length !== m) this.hBeta = new Float64Array(m);
-    const gGrad = new Float64Array(n);
-    const gHess = new Float64Array(n);
-    const bGrad = new Float64Array(m);
-    const bHess = new Float64Array(m);
-    const middle = this.middle;
-    for (let sweep = 0; sweep < o.maxSweeps; sweep++) {
-      // The middles of the tiers, given the teams' parts: the average part of the teams of each
-      // tier, pulled towards 0 as if by one more team there.
-      if (o.tierPrior) {
-        const sum = new Float64Array(TIERS.length);
-        const count = new Float64Array(TIERS.length);
-        for (let t = 0; t < n; t++) {
-          if (!wTeam[t]) continue;
-          sum[home[t]!]! += this.gamma[t]!;
-          count[home[t]!]!++;
-        }
-        for (let k = 0; k < TIERS.length; k++) middle[k] = sum[k]! / (count[k]! + 1);
-      } else middle.fill(0);
-
-      let step = 0;
-      // Teams' parts, then players' parts, each a damped Newton step per part.
-      for (const block of o.playerSd > 0 ? (["team", "player"] as const) : (["team"] as const)) {
-        gGrad.fill(0);
-        gHess.fill(0);
-        bGrad.fill(0);
-        bHess.fill(0);
-        for (let k = 0; k < recs.length; k++) {
-          const r = recs[k]!;
-          const w = weights[k]!;
-          const p = 1 / (1 + Math.exp(-(theta(r.a, r.la) - theta(r.b, r.lb))));
-          const total = r.wa + r.wb;
-          const res = w * (r.wa - total * p);
-          const h = w * total * p * (1 - p);
-          if (block === "team") {
-            gGrad[r.a]! += res;
-            gGrad[r.b]! -= res;
-            gHess[r.a]! += h;
-            gHess[r.b]! += h;
-          } else {
-            const na = r.la.length;
-            const nb = r.lb.length;
-            // The curvature of an average of n parts is at most h/n for each of them, which is
-            // what each one's step is taken against: teammates move together, so a step of h/n²
-            // each would move their average n times too far.
-            for (const q of r.la) {
-              bGrad[q]! += res / na;
-              bHess[q]! += h / na;
-            }
-            for (const q of r.lb) {
-              bGrad[q]! -= res / nb;
-              bHess[q]! += h / nb;
-            }
-          }
-        }
-        if (block === "team")
-          for (let t = 0; t < n; t++) {
-            const prior = o.tierPrior ? middle[home[t]!]! : 0;
-            const grad = gGrad[t]! - precT * (this.gamma[t]! - prior);
-            const hess = gHess[t]! + precT;
-            const d = (DAMP * grad) / hess;
-            this.gamma[t] = this.gamma[t]! + d;
-            step = Math.max(step, Math.abs(d));
-            this.hGamma[t] = hess;
-          }
-        else
-          for (let q = 0; q < m; q++) {
-            const grad = bGrad[q]! - precP * this.beta[q]!;
-            const hess = bHess[q]! + precP;
-            const d = (0.7 * grad) / hess;
-            this.beta[q] = this.beta[q]! + d;
-            step = Math.max(step, Math.abs(d));
-            this.hBeta[q] = hess;
-          }
+    /** The curvature (Hessian) times a vector, from the maps' curvatures of the last evaluate. */
+    const times = (v: Float64Array, out: Float64Array) => {
+      out.fill(0);
+      for (let k = 0; k < R; k++) {
+        const r = recs[k]!;
+        const hs = curv[k]! * (sideOf(v, r.a, r.la) - sideOf(v, r.b, r.lb));
+        out[r.a]! += hs;
+        out[r.b]! -= hs;
+        for (const q of r.la) out[n + q]! += hs / r.la.length;
+        for (const q of r.lb) out[n + q]! -= hs / r.lb.length;
       }
-      if (step < o.tolerance) break;
+      for (let t = 0; t < n; t++) {
+        const gap = v[t]! - (tiered ? v[n + m + home[t]!]! : 0);
+        out[t]! += precT * gap;
+        if (tiered) out[n + m + home[t]!]! -= precT * gap;
+      }
+      for (let q = 0; q < m; q++) out[n + q]! += precP * v[n + q]!;
+      if (tiered) for (let k = 0; k < K; k++) out[n + m + k]! += precM * v[n + m + k]!;
+      // Middles of a fit without them stay where they are: give them a curvature of one.
+      if (!tiered) for (let k = 0; k < K; k++) out[n + m + k] = v[n + m + k]!;
+    };
+
+    /** The diagonal of the curvature, for the preconditioner and for how sure each part is. */
+    const diagonal = () => {
+      const dg = new Float64Array(size);
+      const mm = new Float64Array(m);
+      for (let k = 0; k < R; k++) {
+        const r = recs[k]!;
+        const h = curv[k]!;
+        dg[r.a]! += h;
+        dg[r.b]! += h;
+        const na = r.la.length;
+        const nb = r.lb.length;
+        for (const q of r.la) {
+          dg[n + q]! += h / (na * na);
+          mm[q]! += h / na;
+        }
+        for (const q of r.lb) {
+          dg[n + q]! += h / (nb * nb);
+          mm[q]! += h / nb;
+        }
+      }
+      for (let t = 0; t < n; t++) {
+        dg[t]! += precT;
+        if (tiered) dg[n + m + home[t]!]! += precT;
+      }
+      for (let q = 0; q < m; q++) {
+        dg[n + q]! += precP;
+        mm[q]! += precP;
+      }
+      for (let k = 0; k < K; k++) dg[n + m + k]! += tiered ? precM : 1;
+      return { dg, mm };
+    };
+
+    const grad = new Float64Array(size);
+    const step = new Float64Array(size);
+    const res = new Float64Array(size);
+    const z = new Float64Array(size);
+    const dir = new Float64Array(size);
+    const hd = new Float64Array(size);
+    const trial = new Float64Array(size);
+    let f = evaluate(x, grad);
+    for (let iter = 0; iter < o.maxSteps; iter++) {
+      const { dg } = diagonal();
+      // Solve (curvature) · step = −gradient by preconditioned conjugate gradients.
+      step.fill(0);
+      for (let i = 0; i < size; i++) {
+        res[i] = -grad[i]!;
+        z[i] = res[i]! / dg[i]!;
+        dir[i] = z[i]!;
+      }
+      let rz = 0;
+      let rr0 = 0;
+      for (let i = 0; i < size; i++) {
+        rz += res[i]! * z[i]!;
+        rr0 += res[i]! * res[i]!;
+      }
+      for (let cg = 0; cg < 250 && rr0 > 0; cg++) {
+        times(dir, hd);
+        let dHd = 0;
+        for (let i = 0; i < size; i++) dHd += dir[i]! * hd[i]!;
+        if (dHd <= 0) break;
+        const alpha = rz / dHd;
+        let rr = 0;
+        for (let i = 0; i < size; i++) {
+          step[i]! += alpha * dir[i]!;
+          res[i]! -= alpha * hd[i]!;
+          rr += res[i]! * res[i]!;
+        }
+        if (rr < 1e-10 * rr0) break;
+        let rzNext = 0;
+        for (let i = 0; i < size; i++) {
+          z[i] = res[i]! / dg[i]!;
+          rzNext += res[i]! * z[i]!;
+        }
+        const beta = rzNext / rz;
+        rz = rzNext;
+        for (let i = 0; i < size; i++) dir[i] = z[i]! + beta * dir[i]!;
+      }
+      // Backtrack until the objective falls enough (Armijo).
+      let slope = 0;
+      for (let i = 0; i < size; i++) slope += grad[i]! * step[i]!;
+      let t = 1;
+      let next = f;
+      for (let tries = 0; tries < 30; tries++) {
+        for (let i = 0; i < size; i++) trial[i] = x[i]! + t * step[i]!;
+        next = evaluate(trial);
+        if (next <= f + 1e-4 * t * slope) break;
+        t /= 2;
+      }
+      let biggest = 0;
+      for (let i = 0; i < size; i++) biggest = Math.max(biggest, Math.abs(t * step[i]!));
+      x.set(trial);
+      f = evaluate(x, grad);
+      if (biggest < o.tolerance) break;
     }
+
+    const { dg, mm } = diagonal();
+    this.gamma = x.slice(0, n);
+    this.beta = x.slice(n, n + m);
+    this.middle = tiered ? x.slice(n + m) : new Float64Array(K);
+    this.hGamma = dg.slice(0, n);
+    // A player's sureness is the information of their team's maps shared among its players
+    // (each gets h/n of a map of curvature h), not the h/n² of the exact diagonal, which would
+    // count teammates who always play together as if nothing at all were known of each.
+    this.hBeta = mm;
     this.wTeam = wTeam;
     this.wPlayer = wPlayer;
     this.home = home;
@@ -482,7 +590,9 @@ export function placesOf(
 ): Map<string, number> {
   const kept = list
     .filter((s) => s.deviation < settled && now - s.lastPlayed <= recent)
-    .sort((x, y) => y.rating - x.rating || x.deviation - y.deviation || x.team.localeCompare(y.team));
+    .sort(
+      (x, y) => y.rating - x.rating || x.deviation - y.deviation || x.team.localeCompare(y.team),
+    );
   return new Map(kept.map((s, i) => [s.team, i + 1]));
 }
 

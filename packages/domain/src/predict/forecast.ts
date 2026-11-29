@@ -28,8 +28,13 @@ export interface RatingLike {
   deviation: number;
 }
 
-/** §5: when a chance is shown plainly. */
+/** §5: below this spread (both deviations together, in points) a chance is shown plainly. */
 export const FIRM = 160;
+/**
+ * §5: from this spread on, the backtest found the chances no longer calibrated (the favourite
+ * won less often than said), so no chance is shown: "too little known".
+ */
+export const UNKNOWN = 280;
 /** §5: a side not seen for this long makes a chance rough, whatever its deviation. */
 export const RECENT = 180 * DAY;
 
@@ -46,6 +51,8 @@ export interface Forecast {
   spread: number;
   /** Whether the chance is sure enough to show plainly; otherwise it is shown as rough. */
   firm: boolean;
+  /** Whether a chance should be shown at all: false where too little is known (`UNKNOWN`). */
+  shown: boolean;
 }
 
 /**
@@ -103,5 +110,13 @@ export function forecastOf(
   const map = overStrength(a, b, (p) => p);
   const spread = Math.hypot(a.deviation, b.deviation);
   const isRecent = !away || Math.max(away.a, away.b) <= recent;
-  return { win, draw, loss: 1 - win - draw, map, spread, firm: spread < firm && isRecent };
+  return {
+    win,
+    draw,
+    loss: 1 - win - draw,
+    map,
+    spread,
+    firm: spread < firm && isRecent,
+    shown: spread < UNKNOWN,
+  };
 }
