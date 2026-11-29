@@ -299,9 +299,23 @@ async function hand(
   const { standings, teams, ...rest } = mapped.tournament;
   const event = changed("event", { ...rest, provenance: null });
   const table = broadcast.standings ? changed("table", { standings, teams }) : false;
+  // Which starting times to look at for games that are in no round any more. Played in
+  // rounds: the rounds read on this run. Played as matches: every round, on the hourly look,
+  // which is how the games kept one by one before the matches were known are cleared out.
+  // Only a round whose games are not the ones it had last time can have left any behind:
+  // looking costs a read of every game the round has, once a minute while it is played.
+  const swept = (
+    mapped.play === "games"
+      ? broadcast.rounds.filter((round) => broadcast.games[round.id]?.length)
+      : whole
+        ? broadcast.rounds
+        : []
+  ).filter((round) =>
+    changed(`r:${round.id}`, (broadcast.games[round.id] ?? []).map((game) => game.id).sort()),
+  );
   // The time of checking alone is written at most every six hours (`CHECKED_EVERY`).
   const sixHours = String(Math.floor(Date.now() / CHECKED_EVERY));
-  if (!matches.length && !people && !event && !table && !records.length) {
+  if (!matches.length && !people && !event && !table && !records.length && !swept.length) {
     if (held[`${scope}:seen`] === sixHours) return mapped.play;
     await ctx.runMutation(internal.lichess.checked, {
       key: mapped.tournament.id,
@@ -311,15 +325,6 @@ async function hand(
     return mapped.play;
   }
   fresh.push({ key: `${scope}:seen`, hash: sixHours });
-  // Which starting times to look at for games that are in no round any more. Played in
-  // rounds: the rounds read on this run. Played as matches: every round, on the hourly look,
-  // which is how the games kept one by one before the matches were known are cleared out.
-  const swept =
-    mapped.play === "games"
-      ? broadcast.rounds.filter((round) => broadcast.games[round.id]?.length)
-      : whole
-        ? broadcast.rounds
-        : [];
   await ctx.runMutation(internal.lichess.store, {
     tournament: mapped.tournament,
     competitors: people ? mapped.competitors : [],

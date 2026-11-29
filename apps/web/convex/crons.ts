@@ -22,8 +22,9 @@ crons.cron("trackmania cups", "20 * * * *", internal.nadeo.sync, {});
 // under way, a few each hour, and only while no round is being played (`lichess.breadth`).
 crons.cron("chess breadth", "50 * * * *", internal.lichess.breadth, {});
 
-// Finished League games that still lack what happened in them are filled in.
-crons.interval("league detail", { minutes: 30 }, internal.lolesports.enrich, {});
+// Finished League games that still lack what happened in them are filled in. Every three
+// hours: it looks through five days of matches, and the games under way are followed apart.
+crons.interval("league detail", { hours: 3 }, internal.lolesports.enrich, {});
 
 // Riot's official record of League series, from GRID: the start times, and each series once
 // it is over (`grid.ts`). At a minute of its own, apart from the hourly jobs above.

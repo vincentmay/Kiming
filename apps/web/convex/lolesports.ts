@@ -88,20 +88,31 @@ export const targets = internalQuery({
     live: v.boolean(),
   },
   handler: async (ctx, { now, live: liveOnly }) => {
-    // The League events of the top tiers, by their ids alone (`pandascore.store`); the events
-    // themselves are large and are not read. Tiers C and D keep the series and no more.
-    const named = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
-      .take(4000);
     const since = new Date(now - BACKFILL - DAY).toISOString().slice(0, 10);
-    const league = new Set(
-      named.filter((row) => row.hash >= since).map((row) => row.key.slice("league:".length)),
-    );
-    const live = await ctx.db
-      .query("matches")
-      .withIndex("by_minor_and_live_and_at", (q) => q.eq("minor", undefined).eq("live", true))
-      .take(500);
+    // Whether an event is one of League's top tiers, by its id alone (`pandascore.store`): the
+    // events themselves are large and are not read. Tiers C and D keep the series and no more.
+    // Asked of each event in question, and not of the whole list, which grows every season.
+    const league = new Map<string, boolean>();
+    const isLeague = async (id: string) => {
+      let known = league.get(id);
+      if (known === undefined) {
+        const row = await ctx.db
+          .query("digests")
+          .withIndex("by_key", (q) => q.eq("key", `league:${id}`))
+          .first();
+        known = !!row && row.hash >= since;
+        league.set(id, known);
+      }
+      return known;
+    };
+    // Only PandaScore's matches can be League's; told by their ids, so that the chess games
+    // being played, which are most of what is live, are not read once a minute.
+    const live = (
+      await ctx.db
+        .query("matches")
+        .withIndex("by_live_and_key", (q) => q.eq("live", true).gte("key", "ps-").lt("key", "ps-￿"))
+        .take(500)
+    ).filter((row) => !row.minor);
     // Looking through the days behind is the costly part, and is left to the half-hourly run.
     const recent = liveOnly
       ? []
@@ -115,16 +126,18 @@ export const targets = internalQuery({
               .lte("at", now),
           )
           .take(2000);
-    const wanted = [...live, ...recent].filter(
+    const wanted = [];
+    for (const row of [...live, ...recent])
+      if (row.key.startsWith("ps-") && (await isLeague(row.doc.tournamentId))) wanted.push(row);
+    const filled = wanted.filter(
       (row) =>
-        league.has(row.doc.tournamentId) &&
         row.doc.sides.length === 2 &&
         row.doc.sides.every((s) => s.competitorId) &&
         (row.doc.status === "live" ||
           row.doc.games.some((g) => g.status === "finished" && (!g.events || !g.lead))),
     );
     const out = [];
-    for (const row of wanted.slice(0, 40)) {
+    for (const row of filled.slice(0, 40)) {
       const sides = [];
       for (const side of row.doc.sides) {
         const team = await ctx.db
