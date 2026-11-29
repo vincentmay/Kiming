@@ -71,7 +71,15 @@ export default defineConfig({
   // Where the built code goes. Not `assets`: see `public/_headers` for why that address is
   // not used again.
   build: { assetsDir: "static" },
-  server: { port: 5810, strictPort: true },
+  server: {
+    port: 5810,
+    strictPort: true,
+    // The shared data comes from the live site's edge, as it does for everyone else. Without
+    // this each load in development read the whole world from the backend: about 10 MB, more
+    // than a day of visitors. An app run against another backend sees that the snapshot is not
+    // its own (`X-Store`) and asks its backend, as before.
+    proxy: { "/data/": { target: "https://kiming.vincentmay.com", changeOrigin: true } },
+  },
   preview: { port: 5811, strictPort: true },
   // The backend's functions are tested in the runtime they run in.
   test: {
