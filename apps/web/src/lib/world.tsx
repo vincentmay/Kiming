@@ -337,12 +337,17 @@ function useStoredWorld(): World {
       ...kept.tournaments.map((t) => t.discipline),
       ...kept.competitors.map((c) => c.discipline),
     ]);
+    // A match is drawn inside its event's stage. One whose event does not list that stage (an
+    // event a source has since laid out anew) has nowhere to be drawn, and is left out rather
+    // than break every page that lists it.
+    const stages = new Set(kept.tournaments.flatMap((t) => t.stages.map((s) => `${t.id} ${s.id}`)));
+    const placed = matches.filter((m) => stages.has(`${m.tournamentId} ${m.stageId}`));
     return {
       ...kept,
       allDisciplines: kept.disciplines,
       disciplines: kept.disciplines.filter((d) => played.has(d.id)),
       now: clock ? clock.pinned : new Date().toISOString(),
-      matches,
+      matches: placed.length === matches.length ? matches : placed,
       // The sample comes with a few follows so that a first look shows a personal page.
       follows: clock ? SAMPLE_FOLLOWS : [],
     };

@@ -55,6 +55,42 @@ export const forgetLost = internalMutation({
 });
 
 /**
+ * Games written alone for an event that was later found to be played as matches, before that
+ * change took them away (2026-11-29, `lichess.write`). They name a stage the event no longer
+ * has, so no page can place them, and the ones of a round that was under way stayed "being
+ * played". A round's games share its starting time, so they are found by the times of the
+ * event's rounds (from Lichess):
+ *
+ *     npx convex run --prod repair:forgetUnplaced '{"tournament":"lichess-…","ats":[…]}'
+ */
+export const forgetUnplaced = internalMutation({
+  args: { tournament: v.string(), ats: v.array(v.number()) },
+  returns: v.number(),
+  handler: async (ctx, { tournament, ats }) => {
+    const event = await ctx.db
+      .query("tournaments")
+      .withIndex("by_key", (q) => q.eq("key", tournament))
+      .first();
+    if (!event) return 0;
+    const stages = new Set(event.doc.stages.map((s) => s.id));
+    let gone = 0;
+    for (const at of ats)
+      for (const live of [true, false]) {
+        const rows = await ctx.db
+          .query("matches")
+          .withIndex("by_live_and_at", (q) => q.eq("live", live).eq("at", at))
+          .take(1000);
+        for (const row of rows)
+          if (row.doc.tournamentId === tournament && !stages.has(row.doc.stageId)) {
+            await ctx.db.delete("matches", row._id);
+            gone++;
+          }
+      }
+    return gone;
+  },
+});
+
+/**
  * Events written before their last day was copied out of `doc` (2026-11-28) get it, so that the
  * jobs that ask for the events under way find them. Run once: `npx convex run repair:setEnds`.
  */

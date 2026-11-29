@@ -745,6 +745,21 @@ export const store = internalMutation({
     else if (!(settled && recent) || before.end !== doc.end || before.minor !== minor)
       await ctx.db.patch("tournaments", before._id, { end: doc.end, minor, doc });
 
+    // An event read game by game until it turned out to be played as matches (`mapBroadcast`)
+    // has its games written twice: alone, and inside the matches. The ones alone belong to a
+    // stage the event no longer has; left in the store they would stay "being played" for ever.
+    const stages = new Set(doc.stages.map((stage) => stage.id));
+    for (const stage of before?.doc.stages ?? []) {
+      if (stages.has(stage.id)) continue;
+      for (const id of stage.rounds.flatMap((r) => r.matchIds)) {
+        const row = await ctx.db
+          .query("matches")
+          .withIndex("by_key", (q) => q.eq("key", id))
+          .first();
+        if (row && row.doc.stageId === stage.id) await ctx.db.delete("matches", row._id);
+      }
+    }
+
     for (const m of args.matches) {
       const row = await ctx.db
         .query("matches")
