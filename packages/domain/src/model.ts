@@ -498,6 +498,13 @@ export interface Match {
    * say the result is pending.
    */
   lapsed?: boolean;
+  /**
+   * The organiser took it out of the event before it was over: Lichess listed the game, then
+   * a later read of its round no longer had it, and no game of the same players took its place.
+   * Neither live nor over; stored so (`status` "scheduled"), and the screens say it was
+   * withdrawn, not when it begins.
+   */
+  withdrawn?: boolean;
 }
 
 export interface Follow {

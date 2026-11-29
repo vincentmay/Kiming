@@ -1,13 +1,33 @@
+import { type Match, seriesScore, winnerOf } from "@bearing/domain";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
+import {
+  type MutationCtx,
+  type QueryCtx,
+  internalAction,
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
 
 /**
- * How two teams have done against each other before: every series between them that PandaScore
- * has on record, which reaches back years. It is asked for a pair when they are about to meet,
- * are playing, or have just played, and then kept; the store's own matches only go back weeks.
+ * How two sides have done against each other before, for any two the screens ask about: two
+ * teams, or two chess players.
  *
- * One pair costs up to three requests to PandaScore, a breath apart.
+ * Read from what the store holds first, which costs no request to anyone (`between`):
+ * - every game and match of the two the store has (`matches`, by the pair of sides): chess
+ *   above all, whose players no source is asked about;
+ * - what was looked up for the pair before (`meetings`), which reaches back years;
+ * - each team's latest hundred series (`histories`);
+ * - every series of the rated games of the last two years (`results`, by the pair).
+ * The cold history of earlier years will be kept outside Convex (docs/research/HISTORY-PLAN.md:
+ * `team/<id>/<year>` shards on R2, read through the cache without a Convex call). A screen
+ * adds what those shards hold to what this gives, as one more layer of `mergeMeetings`.
+ *
+ * For two teams the store has not looked up within a week, a screen asks for them (`want`):
+ * one request to PandaScore for the pair, a breath apart from any other, within a budget a
+ * day, and kept. Pairs that meet around now are looked up every three hours besides (`sync`).
  */
 
 const BASE = "https://api.pandascore.co";
@@ -18,17 +38,31 @@ const PAIRS_PER_RUN = 8;
 const FRESH = 3 * DAY;
 /** How far back one team's matches are read: a hundred a page. */
 const PAGES = 3;
+/** Pairs screens may have looked up in one day, every viewer together. */
+export const WANTS_A_DAY = 60;
+/** A pair a screen asked for is not looked up again within this long. */
+const WANT_FRESH = 7 * DAY;
+/** Pairs looked up by one run of `drain`, a breath apart. */
+const DRAIN = 10;
+/** Rows read from each layer for one pair, at most. */
+const LAYER = 200;
 
 const meeting = v.object({
   /** The match as the store would name it, so that one it has can be linked. */
   id: v.string(),
   at: v.string(),
+  /** The event's name where it is known, else empty. */
   event: v.string(),
+  /** The event's id in the store, where the match is one the store has. */
+  eventId: v.optional(v.string()),
   /** Series score, in the order of the pair's two ids. */
   score: v.array(v.number()),
   /** Which of the two won: 0 or 1; absent for a draw or an unknown end. */
   winner: v.optional(v.number()),
 });
+export type Meeting = typeof meeting.type;
+/** A meeting as kept for a pair that was looked up (`meetings`). */
+const looked = meeting.omit("eventId");
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -37,26 +71,307 @@ export function pairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
-/** What is on record between two competitors, the latest first, as `a` and `b` were given. */
+/**
+ * Meetings from several layers as one list, the latest first: one entry per match, taken from
+ * the first layer that has it (the layers go from the most to the least detailed), with the
+ * event's name filled in from a later layer where the first lacks it.
+ */
+export function mergeMeetings(...layers: Meeting[][]): Meeting[] {
+  const out = new Map<string, Meeting>();
+  for (const layer of layers)
+    for (const m of layer) {
+      const had = out.get(m.id);
+      if (!had) out.set(m.id, m);
+      else if (!had.event && m.event) out.set(m.id, { ...had, event: m.event });
+    }
+  return [...out.values()].sort((x, y) => y.at.localeCompare(x.at));
+}
+
+/** A stored match between `a` and another as a meeting, told from `a`'s side; null if not over. */
+export function meetingOfMatch(m: Match, a: string): Meeting | null {
+  if (m.status !== "finished" || m.sides.length !== 2 || m.withdrawn) return null;
+  const first = m.sides[0]?.competitorId === a ? 0 : 1;
+  const score = seriesScore(m);
+  const won = winnerOf(m);
+  return {
+    id: m.id,
+    at: m.scheduledAt,
+    event: "",
+    eventId: m.tournamentId,
+    score: first === 0 ? score : [...score].reverse(),
+    winner: typeof won === "number" ? (won === first ? 0 : 1) : undefined,
+  };
+}
+
+/** Everything the store holds on the pair, told from `a`'s side. */
+async function stored(ctx: QueryCtx, a: string, b: string): Promise<Meeting[]> {
+  const played: Meeting[] = [];
+  for (const sides of [
+    [{ competitorId: a }, { competitorId: b }],
+    [{ competitorId: b }, { competitorId: a }],
+  ]) {
+    const rows = await ctx.db
+      .query("matches")
+      .withIndex("by_doc_sides_and_at", (q) => q.eq("doc.sides", sides))
+      .order("desc")
+      .take(LAYER);
+    for (const row of rows) {
+      const m = meetingOfMatch(row.doc, a);
+      if (m) played.push(m);
+    }
+  }
+  const row = await ctx.db
+    .query("meetings")
+    .withIndex("by_key", (q) => q.eq("key", pairKey(a, b)))
+    .first();
+  const turned = a > b;
+  const cached: Meeting[] = (row?.games ?? []).map((g) =>
+    turned
+      ? {
+          ...g,
+          score: [...g.score].reverse(),
+          winner: g.winner === undefined ? undefined : 1 - g.winner,
+        }
+      : g,
+  );
+  const own: Meeting[] = [];
+  for (const [team, other, flip] of [
+    [a, b, false],
+    [b, a, true],
+  ] as const) {
+    const history = await ctx.db
+      .query("histories")
+      .withIndex("by_key", (q) => q.eq("key", team))
+      .first();
+    for (const g of history?.games ?? []) {
+      if (g.opponentId !== other) continue;
+      const won = g.won === undefined ? undefined : g.won !== flip;
+      own.push({
+        id: g.id,
+        at: g.at,
+        event: g.event,
+        score: flip ? [...g.score].reverse() : g.score,
+        winner: won === undefined ? undefined : won ? 0 : 1,
+      });
+    }
+  }
+  // The rated games' series, by the pair as PandaScore listed it, either way round.
+  const results: Meeting[] = [];
+  for (const [teams, flip] of [
+    [[a, b], false],
+    [[b, a], true],
+  ] as const) {
+    const rows = await ctx.db
+      .query("results")
+      .withIndex("by_teams_and_at", (q) => q.eq("teams", [...teams]))
+      .order("desc")
+      .take(LAYER);
+    for (const r of rows)
+      results.push({
+        id: r.key,
+        at: new Date(r.at).toISOString(),
+        event: "",
+        score: flip ? [...r.score].reverse() : r.score,
+        winner: r.winner === undefined ? undefined : flip ? 1 - r.winner : r.winner,
+      });
+  }
+  return mergeMeetings(played, cached, own, results);
+}
+
+/**
+ * What is on record between two competitors, the latest first, as `a` and `b` were given;
+ * null where the store holds nothing on them. Reads only the store.
+ */
 export const between = query({
   args: { a: v.string(), b: v.string() },
   returns: v.union(v.null(), v.array(meeting)),
   handler: async (ctx, { a, b }) => {
-    const row = await ctx.db
+    if (!a || !b || a === b) return null;
+    const found = await stored(ctx, a, b);
+    return found.length ? found : null;
+  },
+});
+
+const isTeam = (id: string) => /^ps-team-\d+$/.test(id);
+
+/**
+ * A screen showing two teams asks for their record to be looked up, where it has not been
+ * within a week. At most `WANTS_A_DAY` pairs a day for everyone together; a pair already
+ * waiting is not counted twice; both must be teams the store has. Nothing is asked of any
+ * source here: the pair waits for `drain`, which asks one at a time. True if it now waits.
+ */
+export const want = mutation({
+  args: { a: v.string(), b: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { a, b }) => {
+    if (a === b || !isTeam(a) || !isTeam(b)) return false;
+    const key = pairKey(a, b);
+    const now = Date.now();
+    const held = await ctx.db
       .query("meetings")
-      .withIndex("by_key", (q) => q.eq("key", pairKey(a, b)))
+      .withIndex("by_key", (q) => q.eq("key", key))
       .first();
-    if (!row) return null;
-    const turned = a > b;
-    return row.games.map((g) =>
-      turned
-        ? {
-            ...g,
-            score: [...g.score].reverse(),
-            winner: g.winner === undefined ? undefined : 1 - g.winner,
-          }
-        : g,
-    );
+    if (held && now - held.checkedAt < WANT_FRESH) return false;
+    const note = (k: string) =>
+      ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.eq("key", k))
+        .first();
+    if (await note(`h2h-q:${key}`)) return false;
+    for (const id of [a, b]) {
+      const row = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      if (row?.doc.kind !== "team") return false;
+    }
+    const day = `h2h-day:${new Date(now).toISOString().slice(0, 10)}`;
+    const spent = await note(day);
+    const count = Number(spent?.hash ?? 0);
+    if (count >= WANTS_A_DAY) return false;
+    if (spent) await ctx.db.patch("digests", spent._id, { hash: String(count + 1) });
+    else await ctx.db.insert("digests", { key: day, hash: "1" });
+    await ctx.db.insert("digests", { key: `h2h-q:${key}`, hash: String(now) });
+    // One run at a time works through what waits (`h2h-drain`: when the run booked began, or 0
+    // for none). A run that never said it was done is taken as gone after ten minutes.
+    const drain = await note("h2h-drain");
+    const booked = Number(drain?.hash ?? 0);
+    if (!booked || booked < now - 10 * 60_000) await book(ctx, 0);
+    return true;
+  },
+});
+
+/** Book the next run of `drain`, and note that one is booked. */
+async function book(ctx: MutationCtx, after: number) {
+  const row = await ctx.db
+    .query("digests")
+    .withIndex("by_key", (q) => q.eq("key", "h2h-drain"))
+    .first();
+  const hash = String(Date.now() + after);
+  if (row) await ctx.db.patch("digests", row._id, { hash });
+  else await ctx.db.insert("digests", { key: "h2h-drain", hash });
+  await ctx.scheduler.runAfter(after, internal.meetings.drain, {});
+}
+
+/**
+ * A run of `drain` is over: another is booked if pairs still wait (a while later if the source
+ * asked for a pause), else none is noted as booked. In one transaction with `want`'s check, so
+ * a pair asked for meanwhile is never left without a run.
+ */
+export const drained = internalMutation({
+  args: { pause: v.optional(v.boolean()) },
+  returns: v.null(),
+  handler: async (ctx, { pause }) => {
+    const left = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "h2h-q:").lt("key", "h2h-q:\uffff"))
+      .first();
+    if (left) {
+      await book(ctx, pause ? 15 * 60_000 : 5_000);
+      return null;
+    }
+    const row = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", "h2h-drain"))
+      .first();
+    if (row) await ctx.db.patch("digests", row._id, { hash: "0" });
+    return null;
+  },
+});
+
+/** Pairs waiting to be looked up, the longest waiting first. */
+export const waiting = internalQuery({
+  args: {},
+  returns: v.array(v.string()),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "h2h-q:").lt("key", "h2h-q:\uffff"))
+      .take(200);
+    return rows
+      .sort((x, y) => Number(x.hash) - Number(y.hash))
+      .slice(0, DRAIN)
+      .map((r) => r.key.slice("h2h-q:".length));
+  },
+});
+
+/** A pair looked up: it no longer waits. */
+export const unqueue = internalMutation({
+  args: { key: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { key }) => {
+    const row = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", `h2h-q:${key}`))
+      .first();
+    if (row) await ctx.db.delete("digests", row._id);
+    return null;
+  },
+});
+
+/** The series of a page that are between the two teams, in the order of `idA`, `idB`. */
+export function meetingsOfPage(list: Listed[], idA: number, idB: number): Meeting[] {
+  return list.flatMap((m) => {
+    const ids = (m.opponents ?? []).map((o) => o.opponent?.id);
+    if (!ids.includes(idA) || !ids.includes(idB)) return [];
+    const at = m.begin_at ?? m.scheduled_at;
+    if (!at) return [];
+    return [
+      {
+        id: `ps-match-${m.id}`,
+        at,
+        event: [m.league?.name, m.serie?.full_name ?? m.serie?.name].filter(Boolean).join(" "),
+        score: [idA, idB].map((id) => m.results?.find((r) => r.team_id === id)?.score ?? 0),
+        winner: m.winner_id === idA ? 0 : m.winner_id === idB ? 1 : undefined,
+      },
+    ];
+  });
+}
+
+/**
+ * The pairs screens asked for, one request each, a second apart: the first team's finished
+ * series against the second (`filter[opponent_id]`), a hundred at most, the newest first.
+ * What comes back is checked to be between the two, whatever the filter did, so a page of the
+ * team's other series is never taken for meetings. Up to `DRAIN` pairs a run, and another run
+ * while more wait (`drained`). No answer, or "too many", ends the run; the pairs wait a quarter
+ * of an hour.
+ */
+export const drain = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const token = process.env.PANDASCORE_TOKEN;
+    if (!token || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const pairs: string[] = await ctx.runQuery(internal.meetings.waiting, {});
+    for (const key of pairs) {
+      const [a, b] = key.split("|") as [string, string];
+      const [idA, idB] = [a, b].map((id) => Number(id.slice("ps-team-".length))) as [
+        number,
+        number,
+      ];
+      await pause(1000);
+      const response = await fetch(
+        `${BASE}/teams/${idA}/matches?filter[status]=finished&filter[opponent_id]=${idB}&sort=-begin_at&per_page=100`,
+        { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+      ).catch(() => null);
+      if (!response || response.status === 429) {
+        await ctx.runMutation(internal.meetings.drained, { pause: true });
+        return null;
+      }
+      if (response.ok) {
+        const list = (await response.json().catch(() => null)) as Listed[] | null;
+        if (Array.isArray(list))
+          await ctx.runMutation(internal.meetings.put, {
+            a,
+            b,
+            games: meetingsOfPage(list, idA, idB),
+          });
+      }
+      // Answered, or refused for good (a team PandaScore no longer has): it waits no more.
+      await ctx.runMutation(internal.meetings.unqueue, { key });
+    }
+    await ctx.runMutation(internal.meetings.drained, {});
+    return null;
   },
 });
 
@@ -161,7 +476,7 @@ export const putHistory = internalMutation({
 });
 
 export const put = internalMutation({
-  args: { a: v.string(), b: v.string(), games: v.array(meeting) },
+  args: { a: v.string(), b: v.string(), games: v.array(looked) },
   returns: v.null(),
   handler: async (ctx, { a, b, games }) => {
     const key = pairKey(a, b);
@@ -201,7 +516,7 @@ export const sync = internalAction({
         number,
         number,
       ];
-      const games = [];
+      const games: Meeting[] = [];
       /** One page of a team's finished series, the newest first; null when PandaScore says stop. */
       const pageOf = async (team: number, page: number): Promise<Listed[] | null> => {
         await pause(700);
@@ -247,21 +562,7 @@ export const sync = internalAction({
         const list = await pageOf(idA, page);
         if (!list) return null;
         if (page === 1) await keep(a, idA, list);
-        for (const m of list) {
-          if (!m.opponents?.some((o) => o.opponent?.id === idB)) continue;
-          const at = m.begin_at ?? m.scheduled_at;
-          if (!at) continue;
-          const score = [idA, idB].map(
-            (id) => m.results?.find((r) => r.team_id === id)?.score ?? 0,
-          );
-          games.push({
-            id: `ps-match-${m.id}`,
-            at,
-            event: [m.league?.name, m.serie?.full_name ?? m.serie?.name].filter(Boolean).join(" "),
-            score,
-            winner: m.winner_id === idA ? 0 : m.winner_id === idB ? 1 : undefined,
-          });
-        }
+        games.push(...meetingsOfPage(list, idA, idB));
         if (list.length < 100) break;
       }
       await ctx.runMutation(internal.meetings.put, { a, b, games });

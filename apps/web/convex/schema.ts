@@ -111,6 +111,13 @@ export default defineSchema({
     .index("by_minor_and_live_and_at", ["minor", "live", "at"])
     // Whether one source has anything under way, told from its ids alone (`ingest.tick`).
     .index("by_live_and_key", ["live", "key"])
+    // The same for the tiers the half-minutely looks follow, without the lower tiers' games
+    // (`lichess.liveTours`): those are looked at gently, on their own (`lichess.minor`).
+    .index("by_minor_and_live_and_key", ["minor", "live", "key"])
+    // Every game two players or two sides played against each other, by the sides as stored,
+    // in either order (`meetings.between`), and the game that took the place of one an
+    // organiser set up anew (`lichess.store`). The whole array is the key, not its elements.
+    .index("by_doc_sides_and_at", ["doc.sides", "at"])
     // Matches still waiting after their time, without reading the ones that are over.
     .index("by_doc_status_and_at", ["doc.status", "at"])
     .index("by_key", ["key"])
@@ -283,7 +290,9 @@ export default defineSchema({
     tier: v.optional(v.string()),
   })
     .index("by_key", ["key"])
-    .index("by_game_and_at", ["game", "at"]),
+    .index("by_game_and_at", ["game", "at"])
+    // Two teams' series against each other, by the pair in either order (`meetings.between`).
+    .index("by_teams_and_at", ["teams", "at"]),
   /**
    * One row per season Kiming describes (`seasons.ts`): its events by step, so that a season's
    * page can ask for steps older than the weeks the screens read at once, and what sources

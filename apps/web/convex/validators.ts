@@ -484,6 +484,8 @@ export const match = v.object({
   replay: v.optional(v.array(recording)),
   // Only on a viewer's screen as well (`lapse` in the domain's freshness.ts); never stored.
   lapsed: v.optional(v.boolean()),
+  // Stored: the organiser took the game out of the event before it was over (`lichess.store`).
+  withdrawn: v.optional(v.boolean()),
 });
 
 export const ranking = v.object({

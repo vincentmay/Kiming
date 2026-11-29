@@ -252,6 +252,57 @@ describe("Trackmania's cups from Nadeo", () => {
     expect(done.doc.ranking).toEqual([2, 0, 4, 1, 5, 3]);
   });
 
+  test("a division read before everyone was placed is read again until they are", async () => {
+    account();
+    // Hours after the end, Nadeo's results still leave the two best without a place.
+    let results: unknown = {
+      ...fixture.results,
+      results: fixture.results.results.map((r) => ({ ...r, rank: r.rank > 2 ? r.rank : null })),
+    };
+    const asked: Asked[] = [];
+    vi.stubGlobal(
+      "fetch",
+      nadeo(asked, () => results),
+    );
+    const t = await live();
+    const state = () =>
+      t.run(async (ctx) => {
+        const row = await ctx.db
+          .query("matches")
+          .withIndex("by_key", (q) => q.eq("key", "nadeo-41890-d1"))
+          .unique();
+        const note = await ctx.db
+          .query("digests")
+          .withIndex("by_key", (q) => q.eq("key", "nadeo:cup:41890"))
+          .unique();
+        return { doc: row!.doc, done: JSON.parse(note!.hash).done as boolean | undefined };
+      });
+    await settle(t.action(internal.nadeo.sync, {}));
+    const first = await state();
+    // Over by now, but with only the places known: no winner, and not done with.
+    expect(first.doc.status).toBe("finished");
+    expect(first.doc.ranking).toHaveLength(first.doc.sides.length - 2);
+    expect(first.done).toBeFalsy();
+
+    // The next hour, the last two are placed.
+    vi.setSystemTime(NOW + 3_600_000);
+    results = fixture.results;
+    asked.length = 0;
+    await settle(t.action(internal.nadeo.sync, {}));
+    expect(cupRequests(asked).map((a) => new URL(a.url).pathname)).toContain(
+      "/api/matches/384490/results",
+    );
+    const second = await state();
+    expect(second.doc.ranking).toEqual([2, 0, 4, 1, 5, 3]);
+    expect(second.done).toBe(true);
+
+    // Done with: not asked about again.
+    vi.setSystemTime(NOW + 2 * 3_600_000);
+    asked.length = 0;
+    await settle(t.action(internal.nadeo.sync, {}));
+    expect(cupRequests(asked).filter((a) => a.url.includes("384490"))).toEqual([]);
+  });
+
   test("the probe asks three times at most and writes nothing", async () => {
     account();
     const asked: Asked[] = [];

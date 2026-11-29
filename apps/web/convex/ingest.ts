@@ -391,7 +391,14 @@ export const tick = internalMutation({
     if (source?.kind !== "live" || source.loading) return;
     const now = Date.now();
     const esports = await underWay(ctx, "ps-");
-    const chess = await underWay(ctx, "lichess-");
+    // Chess of the tiers followed half-minutely; the lower tiers are looked at on their own
+    // (`lichess.minor`), so a game of theirs under way does not wake the half-minutely look.
+    const chess = await ctx.db
+      .query("matches")
+      .withIndex("by_minor_and_live_and_key", (q) =>
+        q.eq("minor", undefined).eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
+      )
+      .first();
     const cup = await underWay(ctx, "nadeo-");
     // Not yet marked live, but due: scheduled to have begun within the last few hours. Only
     // matches still waiting are read, not every one that ended in those hours.
@@ -432,7 +439,11 @@ export const tick = internalMutation({
         await ctx.scheduler.runAfter(0, internal.startgg.live, {});
     }
     const panda = esports || due.some((r) => r.key.startsWith("ps-"));
-    const lichess = chess || round || due.some((r) => r.key.startsWith("lichess-"));
+    // A game withdrawn by its organiser stays "scheduled" in the past; it is due for nothing.
+    const lichess =
+      chess ||
+      round ||
+      due.some((r) => r.key.startsWith("lichess-") && !r.minor && !r.doc.withdrawn);
     for (const delay of [0, 30_000]) {
       if (panda) await ctx.scheduler.runAfter(delay, internal.pandascore.refresh, {});
       // Chess once a minute: a game's own page follows Lichess's stream move by move, and the

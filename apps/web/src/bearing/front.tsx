@@ -95,6 +95,12 @@ export function StateTag({ view, now }: { view: MatchView; now: number }) {
         Final
       </span>
     );
+  if (match.withdrawn)
+    return (
+      <span className="bx-tag" data-k="done">
+        Withdrawn
+      </span>
+    );
   if (match.lapsed)
     return (
       <span className="bx-tag" data-k="done">

@@ -71,8 +71,14 @@ export function MatchRow({
     .replaceAll(" | ", " · ");
   const left = Date.parse(match.scheduledAt) - now;
   // Starting within the hour is one of Sunrise's jobs.
-  const soon = !live && !done && left <= 3_600_000 && left > -900_000;
-  const state = live ? "live" : done || match.lapsed ? "done" : soon ? "soon" : "next";
+  const soon = !live && !done && !match.withdrawn && left <= 3_600_000 && left > -900_000;
+  const state = live
+    ? "live"
+    : done || match.lapsed || match.withdrawn
+      ? "done"
+      : soon
+        ? "soon"
+        : "next";
   const [a, b] = view.sides;
   const known = view.sides.filter((s) => s.id).map((s) => s.name);
   const lost = (i: number) => (typeof won === "number" && won !== i ? "" : undefined);
@@ -102,11 +108,13 @@ export function MatchRow({
             ? `since ${times.clock(match.scheduledAt)}`
             : done
               ? "Final"
-              : match.lapsed
-                ? "Result pending"
-                : elsewhen
-                  ? times.clock(match.scheduledAt)
-                  : until(match.scheduledAt, now)}
+              : match.withdrawn
+                ? "Withdrawn"
+                : match.lapsed
+                  ? "Result pending"
+                  : elsewhen
+                    ? times.clock(match.scheduledAt)
+                    : until(match.scheduledAt, now)}
         </span>
       </div>
       <div>

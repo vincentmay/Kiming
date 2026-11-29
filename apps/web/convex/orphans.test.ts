@@ -1,0 +1,266 @@
+/// <reference types="vite/client" />
+import type { LichessRound } from "@bearing/domain/lichess";
+import type { Match, Tournament } from "@bearing/domain";
+import { convexTest } from "convex-test";
+import { describe, expect, test } from "vite-plus/test";
+import { internal } from "./_generated/api";
+import { droppedGames, minorNext, minorPicks, minorRounds } from "./lichess";
+import schema from "./schema";
+
+/**
+ * Games an organiser set up anew under other names (1. Bundesliga Austria, 2026-11-29: 19
+ * boards "live" for 33 hours under names Lichess no longer answered), and the lower tiers'
+ * rounds while they are played.
+ */
+
+const modules = import.meta.glob("./**/*.ts");
+const START = Date.parse("2026-11-29T09:00:00Z");
+
+async function live() {
+  const t = convexTest(schema, modules);
+  await t.run(async (ctx) => {
+    await ctx.db.insert("source", { kind: "live", loadedAt: START, generation: 1, loading: false });
+  });
+  return t;
+}
+
+function game(
+  id: string,
+  white: string,
+  black: string,
+  status: Match["status"],
+  round = "r1",
+): Match {
+  return {
+    id: `lichess-${id}`,
+    tournamentId: "lichess-tour",
+    stageId: "rounds",
+    roundId: `lichess-${round}`,
+    scheduledAt: "2026-11-29T09:00:00Z",
+    bestOf: 1,
+    status,
+    sides: [{ competitorId: white }, { competitorId: black }],
+    games: [
+      {
+        label: "Board 1",
+        status,
+        firstSide: 0,
+        ...(status === "finished" && { winner: 0, scores: [1, 0] }),
+      },
+    ],
+  };
+}
+
+function event(rounds: { id: string; ids: string[] }[]): Tournament {
+  return {
+    id: "lichess-tour",
+    discipline: "chess",
+    name: "1. Bundesliga",
+    short: "1. Bundesliga",
+    tier: "B",
+    organizer: "",
+    location: null,
+    start: "2026-11-29",
+    end: "2026-11-30",
+    participantIds: [],
+    stages: [
+      {
+        id: "rounds",
+        name: "Rounds",
+        format: "rounds",
+        start: "2026-11-29",
+        end: "2026-11-30",
+        explainer: "",
+        rounds: rounds.map((r, i) => ({
+          id: `lichess-${r.id}`,
+          name: `Round ${i + 1}`,
+          short: `R${i + 1}`,
+          matchIds: r.ids.map((id) => `lichess-${id}`),
+        })),
+      },
+    ],
+    provenance: { source: "Lichess broadcasts", checkedAt: "2026-11-29T09:00:00Z" },
+  };
+}
+
+const row = (t: Awaited<ReturnType<typeof live>>, key: string) =>
+  t.run(async (ctx) =>
+    ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.eq("key", key))
+      .first(),
+  );
+
+describe("games an organiser set up anew", () => {
+  test("a round read again without some games: replaced ones go, the rest are withdrawn", async () => {
+    const t = await live();
+    const first = [
+      game("a1", "fide-1", "fide-2", "live"),
+      game("a2", "fide-3", "fide-4", "live"),
+      game("a3", "fide-5", "fide-6", "finished"),
+    ];
+    await t.mutation(internal.lichess.store, {
+      tournament: event([{ id: "r1", ids: ["a1", "a2", "a3"] }]),
+      competitors: [],
+      matches: first,
+    });
+    // The organiser set the round up anew: the first board under a new name, the second gone,
+    // the third (over) gone as well.
+    await t.mutation(internal.lichess.store, {
+      tournament: event([{ id: "r1", ids: ["b1"] }]),
+      competitors: [],
+      matches: [game("b1", "fide-1", "fide-2", "live")],
+    });
+    expect(await row(t, "lichess-a1")).toBeNull();
+    expect((await row(t, "lichess-b1"))?.live).toBe(true);
+    const gone = await row(t, "lichess-a2");
+    expect(gone?.live).toBe(false);
+    expect(gone?.doc).toMatchObject({ status: "scheduled", withdrawn: true });
+    expect(gone?.doc.games[0]?.status).toBe("scheduled");
+    // Played before it was taken out: left as it was.
+    const played = await row(t, "lichess-a3");
+    expect(played?.doc.status).toBe("finished");
+    expect(played?.doc.withdrawn).toBeUndefined();
+  });
+
+  test("a round the event no longer has: its games are settled the same way", async () => {
+    const t = await live();
+    await t.mutation(internal.lichess.store, {
+      tournament: event([{ id: "r1", ids: ["a1", "a2"] }]),
+      competitors: [],
+      matches: [game("a1", "fide-1", "fide-2", "live"), game("a2", "fide-3", "fide-4", "live")],
+    });
+    // A new round in its place, with the first pair (Black and White the other way round).
+    await t.mutation(internal.lichess.store, {
+      tournament: event([{ id: "r9", ids: ["c1"] }]),
+      competitors: [],
+      matches: [game("c1", "fide-2", "fide-1", "live", "r9")],
+    });
+    expect(await row(t, "lichess-a1")).toBeNull();
+    expect((await row(t, "lichess-a2"))?.doc.withdrawn).toBe(true);
+  });
+
+  test("a round not read on this look keeps its games", async () => {
+    const t = await live();
+    await t.mutation(internal.lichess.store, {
+      tournament: event([
+        { id: "r1", ids: ["a1"] },
+        { id: "r2", ids: ["a2"] },
+      ]),
+      competitors: [],
+      matches: [
+        game("a1", "fide-1", "fide-2", "live"),
+        game("a2", "fide-3", "fide-4", "live", "r2"),
+      ],
+    });
+    await t.mutation(internal.lichess.store, {
+      tournament: event([
+        { id: "r1", ids: [] },
+        { id: "r2", ids: ["a2"] },
+      ]),
+      competitors: [],
+      matches: [],
+    });
+    expect((await row(t, "lichess-a1"))?.live).toBe(true);
+  });
+
+  test("the hourly look settles games left over from before, with no request", async () => {
+    const t = await live();
+    await t.mutation(internal.lichess.store, {
+      tournament: event([{ id: "r1", ids: ["b1", "b2"] }]),
+      competitors: [],
+      matches: [game("b1", "fide-1", "fide-2", "live"), game("b2", "fide-3", "fide-4", "live")],
+    });
+    // Left behind by an earlier version: under way, and in no round of the event.
+    await t.run(async (ctx) => {
+      for (const m of [
+        game("a1", "fide-1", "fide-2", "live"),
+        game("a2", "fide-7", "fide-8", "live"),
+      ])
+        await ctx.db.insert("matches", { key: m.id, live: true, at: START, doc: m });
+    });
+    expect(await t.mutation(internal.lichess.orphans, {})).toBe(2);
+    expect(await row(t, "lichess-a1")).toBeNull();
+    expect((await row(t, "lichess-a2"))?.doc.withdrawn).toBe(true);
+    expect((await row(t, "lichess-b1"))?.live).toBe(true);
+    // Nothing more to do the next hour.
+    expect(await t.mutation(internal.lichess.orphans, {})).toBe(0);
+  });
+
+  test("an answer without any round drops nothing", () => {
+    const before = event([{ id: "r1", ids: ["a1"] }]);
+    const empty = { ...before, stages: [{ ...before.stages[0]!, rounds: [] }] };
+    expect(droppedGames(before, empty, empty)).toEqual([]);
+    expect(droppedGames(undefined, before, before)).toEqual([]);
+  });
+});
+
+describe("the lower tiers while they are played", () => {
+  const HOUR = 60 * 60_000;
+  const round = (id: string, extra: Partial<LichessRound>): LichessRound => ({
+    id,
+    name: id,
+    url: `https://lichess.org/broadcast/x/${id}/${id}`,
+    ...extra,
+  });
+
+  test("only tier 3 under way is looked at here", () => {
+    const tour = (id: string, tier: number) => ({
+      tour: { id, name: id, slug: id, tier, dates: [START, START + 2 * 24 * HOUR] },
+    });
+    const listing = { active: [tour("top", 5), tour("open", 3), tour("club", 2)] };
+    expect(minorPicks(listing as never)).toEqual(["open"]);
+  });
+
+  test("the pairings of a round begun, the results of one just over, never an old one", () => {
+    const now = START + 5 * HOUR;
+    const rounds = [
+      round("r1", { startsAt: START - 24 * HOUR, finished: true, finishedAt: START - 20 * HOUR }),
+      round("r2", { startsAt: START, finished: true, finishedAt: now - HOUR }),
+      round("r3", { startsAt: now - 10 * 60_000, ongoing: true }),
+      round("r4", { startsAt: now + 4 * HOUR }),
+    ];
+    expect(minorRounds(rounds, () => false, now).map((r) => r.id)).toEqual(["r2", "r3"]);
+    // Taken down over before: not read again.
+    expect(minorRounds(rounds, (id) => id === "r2", now).map((r) => r.id)).toEqual(["r3"]);
+  });
+
+  test("looked at again forty minutes on while a round is played, at the next round otherwise", () => {
+    const now = START;
+    expect(minorNext([round("r1", { startsAt: now - HOUR, ongoing: true })], now)).toBe(
+      now + 40 * 60_000,
+    );
+    expect(
+      minorNext(
+        [
+          round("r1", { startsAt: now - 5 * HOUR, finished: true }),
+          round("r2", { startsAt: now + 3 * HOUR }),
+        ],
+        now,
+      ),
+    ).toBe(now + 3 * HOUR);
+    expect(minorNext([round("r1", { finished: true })], now)).toBe(0);
+  });
+
+  test("their games under way are kept out of the half-minutely look", async () => {
+    const t = await live();
+    await t.run(async (ctx) => {
+      const m = game("m1", "fide-1", "fide-2", "live");
+      await ctx.db.insert("matches", {
+        key: m.id,
+        live: true,
+        at: START,
+        minor: true,
+        doc: { ...m, tournamentId: "lichess-open" },
+      });
+    });
+    expect(await t.query(internal.lichess.liveTours, {})).toEqual([]);
+    await t.mutation(internal.ingest.tick, {});
+    const refreshes = await t.run(async (ctx) =>
+      (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) =>
+        f.name.includes("lichess"),
+      ),
+    );
+    expect(refreshes).toEqual([]);
+  });
+});

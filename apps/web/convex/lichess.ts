@@ -255,7 +255,6 @@ async function standingsOf(
 async function hand(
   ctx: ActionCtx,
   broadcast: LichessBroadcast,
-  whole = false,
   /** Hand every match over, whatever was handed over before: the store has lost some of them. */
   force = false,
   /** The event's tier where it is not Lichess's own: the breadth's events are of tier C. */
@@ -299,23 +298,11 @@ async function hand(
   const { standings, teams, ...rest } = mapped.tournament;
   const event = changed("event", { ...rest, provenance: null });
   const table = broadcast.standings ? changed("table", { standings, teams }) : false;
-  // Which starting times to look at for games that are in no round any more. Played in
-  // rounds: the rounds read on this run. Played as matches: every round, on the hourly look,
-  // which is how the games kept one by one before the matches were known are cleared out.
-  // Only a round whose games are not the ones it had last time can have left any behind:
-  // looking costs a read of every game the round has, once a minute while it is played.
-  const swept = (
-    mapped.play === "games"
-      ? broadcast.rounds.filter((round) => broadcast.games[round.id]?.length)
-      : whole
-        ? broadcast.rounds
-        : []
-  ).filter((round) =>
-    changed(`r:${round.id}`, (broadcast.games[round.id] ?? []).map((game) => game.id).sort()),
-  );
+  // A round whose games are not the ones it had changes the event's lists, and so the event:
+  // the games it no longer has are settled where it is written (`droppedGames`).
   // The time of checking alone is written at most every six hours (`CHECKED_EVERY`).
   const sixHours = String(Math.floor(Date.now() / CHECKED_EVERY));
-  if (!matches.length && !people && !event && !table && !records.length && !swept.length) {
+  if (!matches.length && !people && !event && !table && !records.length) {
     if (held[`${scope}:seen`] === sixHours) return mapped.play;
     await ctx.runMutation(internal.lichess.checked, {
       key: mapped.tournament.id,
@@ -331,9 +318,6 @@ async function hand(
     matches,
     records,
     notes: fresh,
-    read: swept.flatMap((round) =>
-      round.startsAt ? [{ round: `lichess-${round.id}`, at: round.startsAt }] : [],
-    ),
   });
   return mapped.play;
 }
@@ -377,14 +361,14 @@ export const sync = internalAction({
         for (const tour of tours) {
           const broadcast = await fetchBroadcast(tour.id, false, have);
           if (!broadcast) continue;
-          const play = await hand(ctx, broadcast, true);
+          const play = await hand(ctx, broadcast);
           await noteNext(ctx, broadcast, watched);
           // Found to be played as matches: its earlier rounds, read before that was known,
           // are read once more, so that every match has all its games.
           if (play !== "games" && !gathered[`series:${tour.id}`]) {
             const all = await fetchBroadcast(tour.id, true);
             if (all) {
-              await hand(ctx, all, true);
+              await hand(ctx, all);
               await ctx.runMutation(internal.ingest.put, {
                 digest: { key: `series:${tour.id}`, hash: "whole" },
               });
@@ -410,12 +394,14 @@ export const sync = internalAction({
           // A part stands as high as the event it is part of: the screens show it with the rest.
           const lead = tours.find((tour) => tour.id === parts.get(id))?.tier ?? 0;
           broadcast.tour = { ...broadcast.tour, tier: Math.max(broadcast.tour.tier ?? 0, lead) };
-          await hand(ctx, broadcast, true);
+          await hand(ctx, broadcast);
           if (broadcast.rounds.length && broadcast.rounds.every((round) => round.finished))
             await ctx.runMutation(internal.ingest.put, {
               digest: { key: `tour:${id}`, hash: "whole" },
             });
         }
+        // Games still said to be played that their event no longer lists: no request.
+        await ctx.runMutation(internal.lichess.orphans, {});
       },
       240_000,
     );
@@ -546,7 +532,7 @@ export const backfill = internalAction({
                   lacking.slice(0, BACKFILL_ROUNDS).map((r) => r.id),
                 );
             if (!broadcast) continue;
-            await hand(ctx, broadcast, true, true);
+            await hand(ctx, broadcast, true);
             if (broadcast.over.length)
               await ctx.runMutation(internal.lichess.noteRounds, { ids: broadcast.over });
             await ctx.runMutation(internal.ingest.put, {
@@ -613,10 +599,12 @@ export const liveTours = internalQuery({
   args: {},
   returns: v.array(v.object({ tour: v.string(), rounds: v.array(v.string()) })),
   handler: async (ctx) => {
+    // The lower tiers' games are left to their own gentle look (`minor`): asking Lichess
+    // about them every half minute is not what they are kept for.
     const rows = await ctx.db
       .query("matches")
-      .withIndex("by_live_and_key", (q) =>
-        q.eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
+      .withIndex("by_minor_and_live_and_key", (q) =>
+        q.eq("minor", undefined).eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
       )
       .take(500);
     const tours = new Map<string, Set<string>>();
@@ -679,8 +667,6 @@ export const store = internalMutation({
         }),
       ),
     ),
-    /** The rounds whose games were all read on this run. */
-    read: v.optional(v.array(v.object({ round: v.string(), at: v.number() }))),
   },
   handler: async (ctx, args) => {
     for (const note of args.notes ?? []) await remember(ctx, note);
@@ -847,22 +833,143 @@ export const store = internalMutation({
       if (!same(row.doc, doc)) await ctx.db.patch("matches", row._id, { live, at, doc });
     }
 
-    // Lichess now and then sets a round's games up anew, under new names. The games under the
-    // old names are then in no round any more, and would stay "being played" for ever. A
-    // round's games all share its starting time, which is how the ones left behind are found.
-    const listed = new Set(doc.stages.flatMap((stage) => stage.rounds.flatMap((r) => r.matchIds)));
-    for (const { at } of listed.size ? (args.read ?? []) : []) {
-      for (const live of [true, false]) {
-        const rows = await ctx.db
-          .query("matches")
-          .withIndex("by_live_and_at", (q) => q.eq("live", live).eq("at", at))
-          .take(300);
-        for (const row of rows) {
-          if (row.doc.tournamentId !== doc.id || listed.has(row.key)) continue;
-          await ctx.db.delete("matches", row._id);
-        }
-      }
+    // Organisers now and then set a round's games up anew, under new names, or a round anew
+    // under a new name; the old names then answer nothing. Their games are in no round any
+    // more and would stay "being played" for ever. They are what an earlier read listed and
+    // this one does not: in a round read now, or in a round the event no longer has.
+    await settleDropped(ctx, doc.id, droppedGames(before?.doc, doc, args.tournament));
+  },
+});
+
+type StoredTournament = Infer<typeof tournament>;
+
+/**
+ * The games an earlier read listed in a round of the event and this read does not: in a
+ * round read now (its list is the one Lichess gives today), or in a round the event no longer
+ * has. A round not read now keeps its list, so it drops nothing; neither does a read that
+ * finds the event without any round, which is a fault of the answer, not of the event.
+ * Matches of a broadcast played as matches only ever gather games, so they drop nothing here.
+ */
+export function droppedGames(
+  before: StoredTournament | undefined,
+  after: StoredTournament,
+  read: StoredTournament,
+): string[] {
+  if (!before) return [];
+  const now = new Map(after.stages.map((stage) => [stage.id, stage] as const));
+  const fresh = new Map(
+    read.stages.flatMap((stage) => stage.rounds.map((round) => [round.id, round] as const)),
+  );
+  const listed = new Set(after.stages.flatMap((stage) => stage.rounds.flatMap((r) => r.matchIds)));
+  const out = new Set<string>();
+  for (const stage of before.stages) {
+    if (stage.id !== "rounds") continue;
+    const kept = now.get(stage.id);
+    if (!kept?.rounds.length) continue;
+    const rounds = new Set(kept.rounds.map((round) => round.id));
+    for (const round of stage.rounds) {
+      const gone = !rounds.has(round.id);
+      const reread = !!fresh.get(round.id)?.matchIds.length;
+      if (!gone && !reread) continue;
+      for (const id of round.matchIds) if (!listed.has(id)) out.add(id);
     }
+  }
+  return [...out];
+}
+
+/**
+ * Games an organiser took out of an event. A game of the same two players in the event, under
+ * another name, took its place: it is deleted, and the event's page and every list show the
+ * new one (who sat at which board goes with the players). A game nobody took the place of is
+ * kept, as withdrawn: neither live nor over, so no screen calls it under way or gives it a
+ * result. A game that was over before it was taken out is left as it was: it was played.
+ */
+async function settleDropped(ctx: MutationCtx, tournamentId: string, ids: string[]) {
+  if (!ids.length) return;
+  const event = await ctx.db
+    .query("tournaments")
+    .withIndex("by_key", (q) => q.eq("key", tournamentId))
+    .first();
+  const listed = new Set(
+    (event?.doc.stages ?? []).flatMap((stage) => stage.rounds.flatMap((r) => r.matchIds)),
+  );
+  for (const id of ids.slice(0, ORPHANS_AT_ONCE)) {
+    if (listed.has(id)) continue;
+    const row = await ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.eq("key", id))
+      .first();
+    if (!row || row.doc.tournamentId !== tournamentId) continue;
+    let replaced = false;
+    for (const sides of [row.doc.sides, [...row.doc.sides].reverse()]) {
+      const same = await ctx.db
+        .query("matches")
+        .withIndex("by_doc_sides_and_at", (q) => q.eq("doc.sides", sides))
+        .take(50);
+      if (
+        same.some((m) => m.key !== id && m.doc.tournamentId === tournamentId && listed.has(m.key))
+      )
+        replaced = true;
+      if (replaced) break;
+    }
+    if (replaced) {
+      await ctx.db.delete("matches", row._id);
+      continue;
+    }
+    if (row.doc.status === "finished" || row.doc.withdrawn) continue;
+    await ctx.db.patch("matches", row._id, {
+      live: false,
+      doc: {
+        ...row.doc,
+        status: "scheduled",
+        withdrawn: true,
+        games: row.doc.games.map((g) =>
+          g.status === "live" ? { ...g, status: "scheduled" as const } : g,
+        ),
+      },
+    });
+  }
+}
+
+/** Games settled in one transaction; the rest at the next read or the hourly look. */
+const ORPHANS_AT_ONCE = 200;
+
+/**
+ * Every hour, after the hourly look: chess games the store holds as being played that their
+ * event no longer lists, whatever left them so (a round set up anew before this check was
+ * made on every read, a round whose games were read under other names). No request to
+ * Lichess: the store's live games of chess and their events are read, nothing else.
+ */
+export const orphans = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("matches")
+      .withIndex("by_live_and_key", (q) =>
+        q.eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
+      )
+      .take(500);
+    const byEvent = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = byEvent.get(row.doc.tournamentId) ?? [];
+      list.push(row.key);
+      byEvent.set(row.doc.tournamentId, list);
+    }
+    let settled = 0;
+    for (const [tournamentId, ids] of byEvent) {
+      const event = await ctx.db
+        .query("tournaments")
+        .withIndex("by_key", (q) => q.eq("key", tournamentId))
+        .first();
+      // An event the store does not have cannot say which of its games it lists.
+      if (!event) continue;
+      const listed = new Set(event.doc.stages.flatMap((s) => s.rounds.flatMap((r) => r.matchIds)));
+      const left = ids.filter((id) => !listed.has(id));
+      settled += left.length;
+      await settleDropped(ctx, tournamentId, left);
+    }
+    return settled;
   },
 });
 
@@ -1239,7 +1346,7 @@ export const breadth = internalAction({
           broadcast.games = Object.fromEntries(
             Object.entries(broadcast.games).filter(([round]) => finished.has(round)),
           );
-          await hand(ctx, broadcast, true, false, pick.lower ? "C" : undefined);
+          await hand(ctx, broadcast, false, pick.lower ? "C" : undefined);
           await ctx.runMutation(internal.ingest.put, {
             digest: whole
               ? { key: `tour:${pick.id}`, hash: "whole" }
@@ -1258,6 +1365,157 @@ export const breadth = internalAction({
           });
       },
       180_000,
+    );
+    return null;
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// The lower tiers while they are played
+
+/** Lower-tier events looked at in one run, and rounds read for each at most. */
+const MINOR_EVENTS = 3;
+const MINOR_ROUNDS = 4;
+/** While a round is being played, its event is looked at again after this long. */
+const MINOR_AGAIN = 40 * 60_000;
+/** Lichess's list of what is under way is read at most this often for them. */
+const MINOR_LIST = 60 * 60_000;
+/** A round over for longer than this before it was seen over is the breadth's to read. */
+const MINOR_LATE = 3 * 60 * 60_000;
+/** Between two requests of this look: it is never urgent. */
+const MINOR_BREATH = 1_000;
+
+/**
+ * The broadcasts under way of the lower tier (tier 3, kept as tier C), from the first page of
+ * Lichess's list: none the hourly look follows, none that runs for more than a year.
+ */
+export function minorPicks(listing: Listing): string[] {
+  return (listing.active ?? [])
+    .map((entry) => entry.tour)
+    .filter((tour) => {
+      const tier = tour.tier ?? 0;
+      const [start = 0, end = start] = tour.dates ?? [];
+      return tier >= 3 && tier < 4 && end - start <= BREADTH_SPAN;
+    })
+    .map((tour) => tour.id);
+}
+
+/**
+ * The rounds of a lower-tier event to read now: those begun and not over (their pairings, and
+ * where each game stands), and those over since the last look that the store has not taken
+ * down over (`round2:` notes), for their results. The moves are never read for them.
+ */
+export function minorRounds(
+  rounds: LichessRound[],
+  over: (id: string) => boolean,
+  now: number,
+): LichessRound[] {
+  const begun = rounds.filter(
+    (r) => !r.finished && (r.ongoing || (r.startsAt !== undefined && r.startsAt <= now)),
+  );
+  const ended = rounds.filter(
+    (r) => r.finished && !over(r.id) && now - (r.finishedAt ?? r.startsAt ?? 0) < MINOR_LATE,
+  );
+  return [...ended.slice(-2), ...begun.slice(-2)].slice(0, MINOR_ROUNDS);
+}
+
+/**
+ * When a lower-tier event is next looked at, or 0 for not again: a while later while a round
+ * is being played (its results once it is over), when its next round begins otherwise.
+ */
+export function minorNext(rounds: LichessRound[], now: number): number {
+  const next = nextLook(rounds, now);
+  if (!next) return 0;
+  if (next <= now) return now + MINOR_AGAIN;
+  return Math.max(next, now + 5 * 60_000);
+}
+
+/**
+ * Every ten minutes: the rounds of lower-tier chess events while they are played, which the
+ * breadth reads only once they are over. A round's pairings when it begins, where its games
+ * stand every forty minutes while it is played, its results once it is over; never the moves.
+ * Their games are kept apart from what the half-minutely look follows (`liveTours`), so a game
+ * under way here costs Lichess nothing more than this.
+ *
+ * Requests: Lichess's list once an hour, then for at most three events due a run, one for the
+ * event and one for each round read (four at most), a second apart: at most fifteen a run,
+ * under the turn every chess job shares (`politely`).
+ */
+export const minor = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    await politely(
+      ctx,
+      async () => {
+        const now = Date.now();
+        const notes: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
+          scope: "minor",
+        });
+        if (now - Number(notes["minor:listed"] ?? 0) > MINOR_LIST) {
+          const listing = await get<Listing>("/top?page=1");
+          if (listing) {
+            for (const id of minorPicks(listing)) {
+              // An event looked at before is due already, or waits for its next round; one
+              // whose rounds were all over is looked at again while Lichess still lists it,
+              // for the rounds an organiser adds day by day.
+              const note = notes[`minor:${id}`];
+              if (note !== undefined && note !== "0") continue;
+              notes[`minor:${id}`] = String(now);
+              await ctx.runMutation(internal.ingest.put, {
+                digest: { key: `minor:${id}`, hash: String(now) },
+              });
+            }
+            await ctx.runMutation(internal.ingest.put, {
+              digest: { key: "minor:listed", hash: String(now) },
+            });
+          }
+        }
+        const due = Object.entries(notes)
+          .filter(([key, at]) => key !== "minor:listed" && Number(at) > 0 && Number(at) <= now)
+          .sort((a, b) => Number(a[1]) - Number(b[1]))
+          .slice(0, MINOR_EVENTS)
+          .map(([key]) => key.slice("minor:".length));
+        const overNotes: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
+          scope: "round2",
+        });
+        for (const id of due) {
+          await pause(MINOR_BREATH);
+          const detail = await get<{
+            tour: LichessTour;
+            rounds: LichessRound[];
+            group?: LichessBroadcast["group"];
+          }>(`/${id}`);
+          // Not answered: tried again in two hours; the breadth reads it once it is over anyway.
+          if (!detail) {
+            await ctx.runMutation(internal.ingest.put, {
+              digest: { key: `minor:${id}`, hash: String(now + 2 * 60 * 60_000) },
+            });
+            continue;
+          }
+          const wanted = minorRounds(detail.rounds, (r) => !!overNotes[`round2:${r}`], now);
+          const games: Record<string, LichessGame[]> = {};
+          for (const round of wanted) {
+            await pause(MINOR_BREATH);
+            const answer = await get<{ games?: LichessGame[] }>(`/-/-/${round.id}`);
+            if (answer?.games) games[round.id] = answer.games;
+          }
+          if (Object.keys(games).length)
+            await hand(
+              ctx,
+              { tour: detail.tour, rounds: detail.rounds, games, group: detail.group },
+              false,
+              "C",
+            );
+          const over = wanted.filter((r) => r.finished && games[r.id]).map((r) => r.id);
+          if (over.length) await ctx.runMutation(internal.lichess.noteRounds, { ids: over });
+          await ctx.runMutation(internal.ingest.put, {
+            digest: { key: `minor:${id}`, hash: String(minorNext(detail.rounds, Date.now())) },
+          });
+        }
+      },
+      60_000,
     );
     return null;
   },

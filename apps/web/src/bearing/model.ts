@@ -449,6 +449,7 @@ export function summarize(
   const single = match.bestOf === 1;
   const resumes =
     !match.lapsed &&
+    !match.withdrawn &&
     match.status === "scheduled" &&
     match.games.some((g) => g.status === "finished");
 
@@ -500,6 +501,9 @@ export function summarize(
         ? `Live · move ${game.chess?.move ?? 1}`
         : `Live · game ${gameIndex + 1} · move ${game.chess?.move ?? 1}`;
     else status = `Live · ${discipline.unit.one} ${gameIndex + 1}`;
+  } else if (match.withdrawn) {
+    // The organiser took it out of the event before it was over (`lichess.store`).
+    status = "Withdrawn by the organiser";
   } else if (match.lapsed) {
     // Said to be under way long past when it can have ended: how it went is not known.
     status = "Result pending";

@@ -439,10 +439,21 @@ async function readCup(
   );
   await store(ctx, mapped, isMinor(tierOf(type, cup)));
   const d1 = mapped.matches.find((m) => m.id === divisionId(cid));
-  // Over and read; or over for a day and still empty, which it then stays.
+  // Over and read with every driver placed; or over for a day, with what is known by then,
+  // which it then stays. A division whose results still leave some without a place is read
+  // again on every hourly run until then: the clock alone does not end it (`stateAt`).
   const long = now > cup.competition.endDate * 1000 + 24 * 60 * 60_000;
-  next.done = (d1?.status === "finished" && !!d1.ranking?.length) || long;
+  next.done = placedAll(d1) || long;
   return next;
+}
+
+/** Whether a race is over with every driver in it placed. */
+export function placedAll(match: Match | undefined): boolean {
+  return (
+    match?.status === "finished" &&
+    match.sides.length > 0 &&
+    (match.ranking?.length ?? 0) === match.sides.length
+  );
 }
 
 /** The cups listed, the latest first. */

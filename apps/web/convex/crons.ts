@@ -22,6 +22,10 @@ crons.cron("trackmania cups", "20 * * * *", internal.nadeo.sync, {});
 // under way, a few each hour, and only while no round is being played (`lichess.breadth`).
 crons.cron("chess breadth", "50 * * * *", internal.lichess.breadth, {});
 
+// The rounds of lower-tier chess events while they are played: the pairings as a round
+// begins, its results once it is over, never the moves (`lichess.minor`).
+crons.interval("chess lower tiers", { minutes: 10 }, internal.lichess.minor, {});
+
 // Finished League games that still lack what happened in them are filled in. Every three
 // hours: it looks through five days of matches, and the games under way are followed apart.
 crons.interval("league detail", { hours: 3 }, internal.lolesports.enrich, {});

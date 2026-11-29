@@ -2,6 +2,7 @@ import type { Atlas } from "@bearing/domain";
 import { seriesScore, winnerOf } from "@bearing/domain";
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
 
@@ -18,9 +19,9 @@ export interface Meeting {
 
 /**
  * Every meeting on record between two sides, the latest first: the matches Bearing has, and
- * for teams whatever the store has looked up from further back. The pair's own record is
- * looked up only for teams that meet around now; for any other pair, the series each team has
- * on record (`useHistory`) that were against the other.
+ * whatever the store holds on the pair from further back (`meetings.between`: two years of
+ * series, each team's latest hundred, the chess games it has, what was looked up). Two teams
+ * the store has not looked up are asked for once (`meetings.want`), within a budget a day.
  */
 export function useMeetings(atlas: Atlas, a: string | null, b: string | null, not?: string) {
   const both = !!a && !!b;
@@ -28,6 +29,11 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
     ...convexQuery(api.meetings.between, { a: a ?? "", b: b ?? "" }),
     enabled: both && !!reader,
   });
+  useEffect(() => {
+    if (!a || !b || !reader || !/^ps-team-/.test(a) || !/^ps-team-/.test(b)) return;
+    // Nothing waits on the answer: what is looked up arrives through `between`.
+    reader.mutation(api.meetings.want, { a, b }).catch(() => undefined);
+  }, [a, b]);
   const pastA = useHistory(both ? a : undefined);
   const pastB = useHistory(both ? b : undefined);
   if (!both) return [];
@@ -62,7 +68,14 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
     older.push(meeting);
   };
   for (const g of data ?? [])
-    add(g.id, { at: g.at, event: g.event, score: g.score, winner: g.winner });
+    add(g.id, {
+      // A match the store has can be opened; its event is named from the atlas where it is there.
+      matchId: g.eventId ? g.id : undefined,
+      at: g.at,
+      event: g.event || (g.eventId ? (atlas.tournament(g.eventId)?.name ?? "") : ""),
+      score: g.score,
+      winner: g.winner,
+    });
   // A team's own series are told from its side: the score turned round where it is `b`'s.
   for (const [past, other, turned] of [
     [pastA, b, false],

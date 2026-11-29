@@ -293,11 +293,30 @@ export function webAddress(text: string | null | undefined): string | undefined 
   return t && /^https:\/\/\S+$/.test(t) ? t : undefined;
 }
 
-/** A match's state from the clock and what is known of it. */
-function stateAt(now: number, start: number, end: number, over: boolean): MatchStatus {
+/**
+ * How long a race is taken as still being raced past the end Nadeo planned for it, while its
+ * results do not yet place everyone. A knockout of 64 runs over its planned end whenever a
+ * round is replayed; a field called over by the clock alone kept a Cup of the Day of
+ * 2026-11-29 with 59 of 64 placed. Past this, it is over with only the places known
+ * (`fieldPlaces` in derive.ts says the rest are not confirmed).
+ */
+export const OVERRUN = 2 * 60 * 60_000;
+
+/**
+ * A match's state from the clock and what is known of it. A race (`placing`) is over when its
+ * results place everyone, or once it is past its planned end by more than `OVERRUN`; a time
+ * attack, whose times stand when its clock stops, is over at its end.
+ */
+export function stateAt(
+  now: number,
+  start: number,
+  end: number,
+  over: boolean,
+  placing = false,
+): MatchStatus {
   if (over) return "finished";
   if (now < start * 1000) return "scheduled";
-  return now < end * 1000 ? "live" : "finished";
+  return now < end * 1000 + (placing ? OVERRUN : 0) ? "live" : "finished";
 }
 
 /**
@@ -338,7 +357,7 @@ export function updateKnockout(
   const { order, ranking, over } = knockout(accounts, division.results);
   // A driver who was not there when the match was first written waits for the next full read.
   if (order.length !== accounts.length || order.some((id, i) => id !== accounts[i])) return stored;
-  const status = stateAt(now, Date.parse(stored.scheduledAt) / 1000, end, over);
+  const status = stateAt(now, Date.parse(stored.scheduledAt) / 1000, end, over, true);
   return {
     ...stored,
     status,
@@ -407,7 +426,7 @@ export function mapCup(read: CupRead, now: number): CupMapped {
   }
 
   if (ko.order.length) {
-    const status = stateAt(now, competition.startDate, competition.endDate, ko.over);
+    const status = stateAt(now, competition.startDate, competition.endDate, ko.over, true);
     matches.push({
       id: divisionId(competition.id),
       tournamentId: id,
@@ -642,7 +661,7 @@ export function mapCompetition(read: ProRead, now: number): CupMapped {
       );
       if (!order.length) continue;
       const over = m.isCompleted && order.every((r) => typeof r.rank === "number");
-      const status = stateAt(now, round.startDate, round.endDate, over);
+      const status = stateAt(now, round.startDate, round.endDate, over, true);
       const ranked = order.filter((r) => typeof r.rank === "number");
       matches.push({
         id: matchId,
