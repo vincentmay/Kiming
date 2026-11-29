@@ -18,7 +18,9 @@ export interface Meeting {
 
 /**
  * Every meeting on record between two sides, the latest first: the matches Bearing has, and
- * for teams whatever the store has looked up from further back.
+ * for teams whatever the store has looked up from further back. The pair's own record is
+ * looked up only for teams that meet around now; for any other pair, the series each team has
+ * on record (`useHistory`) that were against the other.
  */
 export function useMeetings(atlas: Atlas, a: string | null, b: string | null, not?: string) {
   const both = !!a && !!b;
@@ -26,6 +28,8 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
     ...convexQuery(api.meetings.between, { a: a ?? "", b: b ?? "" }),
     enabled: both && !!reader,
   });
+  const pastA = useHistory(both ? a : undefined);
+  const pastB = useHistory(both ? b : undefined);
   if (!both) return [];
   const met = atlas.world.matches.filter(
     (m) =>
@@ -50,9 +54,30 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
       };
     });
   const have = new Set(met.map((m) => m.id));
-  const older: Meeting[] = (data ?? [])
-    .filter((g) => !have.has(g.id))
-    .map((g) => ({ at: g.at, event: g.event, score: g.score, winner: g.winner }));
+  const older: Meeting[] = [];
+  const add = (id: string, meeting: Meeting) => {
+    // The match on the page is not an earlier meeting, however it was found.
+    if (have.has(id) || id === not) return;
+    have.add(id);
+    older.push(meeting);
+  };
+  for (const g of data ?? [])
+    add(g.id, { at: g.at, event: g.event, score: g.score, winner: g.winner });
+  // A team's own series are told from its side: the score turned round where it is `b`'s.
+  for (const [past, other, turned] of [
+    [pastA, b, false],
+    [pastB, a, true],
+  ] as const)
+    for (const g of past) {
+      if (g.opponentId !== other) continue;
+      const won = g.won === undefined ? undefined : g.won !== turned;
+      add(g.id, {
+        at: g.at,
+        event: g.event,
+        score: turned ? [...g.score].reverse() : g.score,
+        winner: won === undefined ? undefined : won ? 0 : 1,
+      });
+    }
   return [...own, ...older]
     .filter((m) => m.matchId !== not)
     .sort((x, y) => y.at.localeCompare(x.at));

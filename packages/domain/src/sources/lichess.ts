@@ -498,7 +498,12 @@ export function countryOfFederation(fed: string | undefined): string {
 }
 
 /** The home nations play chess under federations of their own, and have flags of their own. */
-const NATIONS: Record<string, string> = { ENG: "gb-eng", SCO: "gb-sct", WLS: "gb-wls", NIR: "gb-nir" };
+const NATIONS: Record<string, string> = {
+  ENG: "gb-eng",
+  SCO: "gb-sct",
+  WLS: "gb-wls",
+  NIR: "gb-nir",
+};
 
 /**
  * The flag a country is shown with, as the lower-case code flag pictures are filed under
