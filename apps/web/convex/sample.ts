@@ -55,6 +55,7 @@ const TABLES = [
   "rankings",
   "stints",
   "competitors",
+  "finds",
   "tournaments",
   "matches",
   "records",
@@ -177,6 +178,8 @@ export const fill = internalMutation({
     for (const doc of args.organizations ?? []) await ctx.db.insert("organizations", { doc });
     for (const doc of args.rankings ?? []) await ctx.db.insert("rankings", { doc });
     for (const doc of args.stints ?? []) await ctx.db.insert("stints", { key: doc.id, doc });
+    // The sample's names are plain and few; it is found by the name and handle indexes, and
+    // writing its search words (`finds`) would slow every load of it.
     for (const doc of args.competitors ?? [])
       await ctx.db.insert("competitors", { key: doc.id, doc });
     for (const doc of args.tournaments ?? [])

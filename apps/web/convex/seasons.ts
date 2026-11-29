@@ -295,6 +295,172 @@ export const setClubs = internalMutation({
   },
 });
 
+// ---- Organisations: their teams and their marks ----
+
+/** Teams read for one organisation's name at most. */
+const ORG_CANDIDATES = 40;
+
+/**
+ * Whether a team plays for an organisation, by the name it plays under made plain the way the
+ * Club Championship reads it (`clubKey`): "Liquid" and "Team Liquid" are Team Liquid's;
+ * "Spirit Academy" and "Vitality.Bee" are not their organisations'. The same rule as the
+ * screens' (`apps/web/src/bearing/orgs.ts`).
+ */
+export function teamOfOrg(org: { id: string; name: string }, teamName: string): boolean {
+  const key = clubKey(teamName);
+  return !!key && (key === clubKey(org.name) || key === clubKey(org.id));
+}
+
+/** The words an organisation's teams are looked for by in the search index: "Team Liquid" is "Liquid". */
+export function orgSearchText(name: string): string {
+  const plain = name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/\b(team|esports?|e-sports|gaming|club|estar|clan|gg)\b/gi, " ")
+    .replace(/[^A-Za-z0-9]+/g, " ")
+    .trim();
+  return plain || name;
+}
+
+/**
+ * The mark an organisation is shown with: that of the team that plays under the organisation's
+ * own name, or else of any of its teams with one, the first found.
+ */
+export function orgMark(
+  org: { name: string },
+  teams: { name: string; image?: string; imageDark?: string }[],
+): { image: string; imageDark?: string } | undefined {
+  const marked = teams.filter((t) => t.image);
+  const own = marked.find((t) => t.name.trim().toLowerCase() === org.name.trim().toLowerCase());
+  const pick = own ?? marked[0];
+  return pick?.image
+    ? { image: pick.image, ...(pick.imageDark && { imageDark: pick.imageDark }) }
+    : undefined;
+}
+
+/**
+ * Teams are linked to the organisations the store knows by the names they play under, and each
+ * organisation without a mark is given one of its teams'. Only what changes is written. The
+ * sources say nothing of organisations (PandaScore's teams carry no organisation), so the name is
+ * all there is to go on; a link set here is kept when a source writes the team again
+ * (`ingest.put`). Returns the organisations still without a mark.
+ */
+export const linkOrgs = internalMutation({
+  args: {},
+  returns: v.object({
+    linked: v.number(),
+    unmarked: v.array(v.object({ id: v.string(), name: v.string() })),
+  }),
+  handler: async (ctx) => {
+    const orgs = await ctx.db.query("organizations").take(200);
+    let linked = 0;
+    const unmarked: { id: string; name: string }[] = [];
+    for (const org of orgs) {
+      const found = await ctx.db
+        .query("competitors")
+        .withSearchIndex("search_doc_name", (q) =>
+          q.search("doc.name", orgSearchText(org.doc.name)),
+        )
+        .take(ORG_CANDIDATES);
+      const teams = found.filter(
+        (row) => row.doc.kind === "team" && teamOfOrg(org.doc, row.doc.name),
+      );
+      for (const row of teams) {
+        if (row.doc.kind !== "team" || row.doc.orgId) continue;
+        await ctx.db.patch("competitors", row._id, { doc: { ...row.doc, orgId: org.doc.id } });
+        linked++;
+      }
+      if (org.doc.image) continue;
+      const mark = orgMark(
+        org.doc,
+        teams.flatMap((row) => (row.doc.kind === "team" ? [row.doc] : [])),
+      );
+      if (mark) await ctx.db.patch("organizations", org._id, { doc: { ...org.doc, ...mark } });
+      else unmarked.push({ id: org.doc.id, name: org.doc.name });
+    }
+    return { linked, unmarked };
+  },
+});
+
+/** A mark found for an organisation elsewhere (PandaScore), and that it was asked for. */
+export const setOrgMark = internalMutation({
+  args: { id: v.string(), image: v.optional(v.string()), imageDark: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { id, image, imageDark }) => {
+    const key = `orgmark:${id}`;
+    const note = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", key))
+      .first();
+    const hash = String(Date.now());
+    if (!note) await ctx.db.insert("digests", { key, hash });
+    else await ctx.db.patch("digests", note._id, { hash });
+    if (!image) return null;
+    const orgs = await ctx.db.query("organizations").take(200);
+    const org = orgs.find((o) => o.doc.id === id);
+    if (org && !org.doc.image)
+      await ctx.db.patch("organizations", org._id, {
+        doc: { ...org.doc, image, ...(imageDark && { imageDark }) },
+      });
+    return null;
+  },
+});
+
+/** When each organisation's mark was last asked for elsewhere, in milliseconds. */
+export const orgMarksAsked = internalQuery({
+  args: { ids: v.array(v.string()) },
+  returns: v.record(v.string(), v.number()),
+  handler: async (ctx, { ids }) => {
+    const out: Record<string, number> = {};
+    for (const id of ids.slice(0, 200)) {
+      const note = await ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.eq("key", `orgmark:${id}`))
+        .first();
+      if (note) out[id] = Number(note.hash) || note._creationTime;
+    }
+    return out;
+  },
+});
+
+/** An organisation without a mark is asked for one on PandaScore again after this long. */
+const ORG_MARK_AGAIN = 30 * DAY;
+
+/**
+ * Marks for the organisations none of whose teams Kiming has, from PandaScore's teams in every
+ * game it covers (Valorant, Dota 2, mobile games…), found by the organisation's name: one
+ * request per organisation, at most once a month.
+ */
+async function orgMarksElsewhere(
+  ask: (path: string) => Promise<unknown>,
+  orgs: { id: string; name: string }[],
+): Promise<{ id: string; image?: string; imageDark?: string }[]> {
+  const out: { id: string; image?: string; imageDark?: string }[] = [];
+  for (const org of orgs) {
+    const teams = (await ask(
+      `/teams?search[name]=${encodeURIComponent(orgSearchText(org.name))}&per_page=20`,
+    )) as
+      | { name?: string; image_url?: string | null; dark_mode_image_url?: string | null }[]
+      | null;
+    if (!Array.isArray(teams)) {
+      out.push({ id: org.id });
+      continue;
+    }
+    const mark = orgMark(
+      org,
+      teams
+        .filter((t) => typeof t.name === "string" && teamOfOrg(org, t.name))
+        .map((t) => ({
+          name: t.name!,
+          ...(t.image_url && { image: t.image_url }),
+          ...(t.dark_mode_image_url && { imageDark: t.dark_mode_image_url }),
+        })),
+    );
+    out.push({ id: org.id, ...mark });
+  }
+  return out;
+}
+
 /** Wikidata: chess players (by FIDE number) who are members of an esports team, and when. */
 const WIKIDATA = `SELECT ?fide ?teamLabel ?start ?end WHERE {
   ?p wdt:P1440 ?fide; p:P54 ?st. ?st ps:P54 ?team. ?team wdt:P641 wd:Q300920.
@@ -435,6 +601,27 @@ export const sync = internalAction({
     ];
     // A day on which Wikidata did not answer writes the list alone; it is fingerprinted too.
     await ctx.runMutation(internal.seasons.setClubs, { members, hash: JSON.stringify(members) });
+
+    // Organisations: their teams linked by name, and a mark for each, from one of its teams in
+    // the store, or else from PandaScore's teams of other games, once a month at most.
+    const { unmarked } = await ctx.runMutation(internal.seasons.linkOrgs, {});
+    const token = process.env.PANDASCORE_TOKEN;
+    if (token && unmarked.length) {
+      const asked: Record<string, number> = await ctx.runQuery(internal.seasons.orgMarksAsked, {
+        ids: unmarked.map((o) => o.id),
+      });
+      const due = unmarked.filter((o) => !asked[o.id] || now - asked[o.id]! > ORG_MARK_AGAIN);
+      const marks = await orgMarksElsewhere(
+        (path) =>
+          fetch(`https://api.pandascore.co${path}`, {
+            headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+        due,
+      );
+      for (const mark of marks) await ctx.runMutation(internal.seasons.setOrgMark, mark);
+    }
     return null;
   },
 });

@@ -1,5 +1,6 @@
 /*
- * Rankings at a glance (`/rankings`), and a place in a ranking on a top card as the way to it.
+ * Rankings: the tab (`/rankings`), a game's whole table (`/ranking/:game`), the pictures drawn
+ * from them, and a place in a ranking on a top card as the way to it.
  */
 
 /* A figure on a top card that leads to its ranking: the figure, and the label with a chevron. */
@@ -35,7 +36,12 @@
   background: var(--chip);
 }
 
-/* The page: one panel per game, two or three abreast where there is room. */
+/* ---- The tab ---- */
+
+.bx .bx-rx-games {
+  margin-top: 14px;
+}
+/* Every game: one panel per game, two or three abreast where there is room. */
 .bx-rx-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
@@ -45,26 +51,38 @@
 .bx-rx-game {
   min-width: 0;
 }
-.bx .bx-rkl > a.bx-rkl-row:active {
-  background: var(--hover);
+/* Under the games, every heading of the first row starts at the same height. */
+.bx-rx-grid > .bx-rx-game > .bx-h2 {
+  margin-top: 18px;
 }
-.bx-rx-game .bx-rkl-row > b {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.bx-rx-grid > .bx-rx-game {
+  padding-bottom: 14px;
+}
+.bx-rx-games + .bx-rx-one .bx-h2:first-child {
+  margin-top: 18px;
+}
+/* One game: its table beside what is drawn from it, or above it on a phone. */
+.bx-rx-one {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 28px;
+  align-items: start;
+}
+.bx-rx-stats {
   min-width: 0;
+  padding-top: 18px;
 }
 .bx-rx-cup {
   flex: none;
   color: var(--sunrise);
 }
-/* The other table of a game that has two: a row under the panel. */
+/* The way to the whole table: a row under the panel. */
 .bx .bx-rx-more {
   margin-top: 10px;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: 50px;
   padding: 0 14px 0 18px;
   border-radius: var(--r-row);
   background: var(--surface);
@@ -73,6 +91,7 @@
   font-weight: 750;
   transition:
     border-color 0.2s,
+    background 0.2s,
     transform 0.16s var(--out);
 }
 .bx-rx-more small {
@@ -91,4 +110,586 @@
 }
 .bx .bx-rx-more:active {
   transform: scale(0.99);
+  background: var(--hover);
+}
+
+/* ---- The places ---- */
+
+.bx-rr-seg {
+  max-width: 420px;
+  margin: 0 0 12px;
+}
+.bx .bx-rr-seg .bx-seg {
+  height: 44px;
+  margin: 0;
+}
+.bx .bx-rr-seg .bx-seg button {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.bx-stage + .bx-rr-seg {
+  margin-top: 16px;
+}
+.bx .bx-rr {
+  padding: 6px 0;
+  overflow: hidden;
+}
+.bx-rr-row {
+  display: grid;
+  grid-template-columns: 30px 30px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 54px;
+  padding: 6px 18px;
+  box-shadow: inset 0 1px 0 var(--hair);
+  transition: background 0.2s;
+}
+.bx-rr[data-moves] .bx-rr-row {
+  grid-template-columns: 30px 30px minmax(0, 1fr) 40px auto;
+}
+.bx-rr-row:first-child {
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .bx a.bx-rr-row:hover {
+    background: var(--hover);
+  }
+}
+.bx a.bx-rr-row:active {
+  background: var(--hover);
+}
+.bx a.bx-rr-row:focus-visible {
+  outline-offset: -3px;
+  border-radius: 14px;
+}
+.bx-rr-n {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.bx-rr-who {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.bx-rr-who b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-rr-who b > svg {
+  flex: none;
+}
+.bx-rr-who small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-rr-v {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  font-size: 14.5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+/* How far a rating may be off: there, but quiet. */
+.bx-rr-v small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx .bx-rr-all {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--r-row);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  font-size: 14.5px;
+  font-weight: 750;
+  color: var(--ink2);
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-rr-all svg {
+  transition: transform 0.2s var(--out);
+}
+.bx .bx-rr-all[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .bx .bx-rr-all:hover {
+    border-color: var(--edge);
+    color: var(--ink);
+  }
+}
+.bx .bx-rr-all:active {
+  transform: scale(0.99);
+  background: var(--hover);
+}
+.bx-rr-wait {
+  height: calc(var(--rows, 5) * 54px + 12px);
+}
+.bx-rr-wait[data-n="10"] {
+  --rows: 10;
+}
+.bx-rr-side {
+  min-width: 0;
+}
+.bx-rr-side > .bx-panel + .bx-viz {
+  margin-top: 18px;
+}
+/* Under the tabs of the systems, the table and what is beside it begin closer. */
+.bx-rr-seg + .bx-rr-cols > div > .bx-h2:first-child,
+.bx-rr-seg + .bx-rr-cols > .bx-rr-side > .bx-viz:first-child {
+  margin-top: 22px;
+}
+.bx-rr-side > .bx-viz:first-child,
+.bx-rr-side > .bx-h2:first-child {
+  margin-top: 32px;
+}
+
+/* ---- The pictures ---- */
+
+.bx-viz {
+  margin: 0 0 18px;
+  padding: 18px 18px 14px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  min-width: 0;
+}
+.bx-viz > figcaption,
+.bx-viz-cap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.bx-viz > figcaption b,
+.bx-viz-cap b {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bx-viz > figcaption small,
+.bx-viz-cap small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+.bx-viz-cap {
+  margin-bottom: 8px;
+}
+/* What is pointed at, read out: the name, then its figures. */
+.bx-viz-read {
+  margin: 6px 0 10px;
+  min-height: 20px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.bx-viz-read b {
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-viz-read span {
+  white-space: nowrap;
+}
+
+/* How close the top is: a dot for each rating on one scale, its range as a line through it. */
+.bx-span {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 104px) minmax(0, 1fr);
+  padding-top: 22px;
+}
+.bx-span-grid {
+  position: absolute;
+  inset: 0 6px 0 calc(22px + 104px + 6px);
+  pointer-events: none;
+}
+@media (max-width: 899.98px) {
+  .bx-span {
+    grid-template-columns: 22px minmax(0, 92px) minmax(0, 1fr);
+  }
+  .bx-span-grid {
+    left: calc(22px + 92px + 6px);
+  }
+}
+.bx-span-grid i {
+  position: absolute;
+  top: 18px;
+  bottom: 0;
+  width: 1px;
+  background: var(--hair);
+}
+.bx-span-grid span {
+  position: absolute;
+  top: -18px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+}
+.bx .bx-span-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 28px;
+  border-radius: 8px;
+  text-align: left;
+  transition: background 0.2s;
+}
+@media (hover: hover) {
+  .bx .bx-span-row:hover {
+    background: var(--hover);
+  }
+}
+.bx .bx-span-row:active {
+  background: var(--hover);
+}
+.bx .bx-span-row:focus-visible {
+  outline-offset: -2px;
+}
+.bx-span-n {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ink3);
+  text-align: right;
+  padding-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.bx-span-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 6px;
+}
+.bx-span-row[aria-pressed="true"] .bx-span-name {
+  color: var(--ink);
+}
+.bx-span-track {
+  position: relative;
+  height: 28px;
+  margin: 0 6px;
+}
+.bx-span-track i {
+  position: absolute;
+  top: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.bx-span-track b {
+  position: absolute;
+  top: 9px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+  transition: transform 0.2s var(--out);
+}
+.bx-span-row[aria-pressed="true"] .bx-span-track i {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.bx-span-row[aria-pressed="true"] .bx-span-track b {
+  transform: scale(1.3);
+}
+
+/* Two systems side by side: a line from each place in one to the same team in the other. */
+.bx-slope {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+  font-family: var(--face);
+}
+.bx-slope text {
+  font-size: 12.5px;
+  font-weight: 700;
+  fill: var(--ink2);
+}
+.bx-slope .bx-slope-head {
+  font-size: 11.5px;
+  font-weight: 750;
+  fill: var(--ink3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.bx-slope .bx-slope-n {
+  fill: var(--ink3);
+  font-weight: 750;
+}
+.bx-slope-row {
+  cursor: pointer;
+  outline: none;
+}
+.bx-slope-hit {
+  fill: transparent;
+  rx: 8px;
+}
+.bx-slope-row line {
+  stroke: var(--rest);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transition:
+    stroke 0.2s,
+    opacity 0.2s;
+}
+.bx-slope-row circle {
+  fill: var(--ink3);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.bx-slope-row[data-gone] text {
+  opacity: 0.5;
+}
+.bx-slope-row[data-away] {
+  opacity: 0.35;
+}
+.bx-slope-row[data-on] line {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.bx-slope-row[data-on] circle {
+  fill: var(--accent);
+}
+.bx-slope-row[data-on] text {
+  fill: var(--ink);
+}
+.bx-slope-row:focus-visible .bx-slope-hit {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+@media (hover: hover) {
+  .bx-slope-row:hover .bx-slope-hit {
+    fill: var(--hover);
+  }
+}
+
+/* Moved most: one bar each from the middle, up to the right in the accent, down to the left. */
+.bx-mvs {
+  display: grid;
+  margin: 0 -8px;
+}
+.bx .bx-mvs-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 62px;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  transition: background 0.2s;
+}
+@media (hover: hover) {
+  .bx a.bx-mvs-row:hover {
+    background: var(--hover);
+  }
+}
+.bx a.bx-mvs-row:active {
+  background: var(--hover);
+}
+.bx-mvs-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bx-mvs-name b {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mvs-bar {
+  position: relative;
+  height: 10px;
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 50%;
+  background: linear-gradient(var(--edge), var(--edge)) 50% 0 / 1px 100% no-repeat;
+}
+.bx-mvs-bar[data-up] {
+  justify-content: flex-start;
+  padding: 0 0 0 50%;
+}
+.bx-mvs-bar i {
+  display: block;
+  max-width: 100%;
+  height: 10px;
+  border-radius: 4px 0 0 4px;
+  background: var(--ink3);
+}
+.bx-mvs-bar[data-up] i {
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+.bx-mvs-v {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bx-mvs-v[data-up] {
+  color: var(--accent);
+}
+.bx-mvs-v small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+
+/* Most wins lately: the record, and the latest results as marks, the latest on the right. */
+.bx-frm {
+  display: grid;
+  margin: 0 -8px;
+}
+.bx .bx-frm-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto minmax(40px, auto);
+  gap: 10px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 8px;
+  border-radius: 12px;
+  transition: background 0.2s;
+}
+@media (hover: hover) {
+  .bx a.bx-frm-row:hover {
+    background: var(--hover);
+  }
+}
+.bx a.bx-frm-row:active {
+  background: var(--hover);
+}
+.bx-frm-row > b {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-frm-dots {
+  display: flex;
+  gap: 3px;
+}
+.bx-frm-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1.5px var(--ink3);
+}
+.bx-frm-dots i[data-r="W"] {
+  background: var(--accent);
+  box-shadow: none;
+}
+.bx-frm-dots i[data-r="D"] {
+  background: linear-gradient(90deg, var(--ink3) 50%, transparent 50%);
+}
+.bx-frm-rec {
+  text-align: right;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 899.98px) {
+  .bx-rx-one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bx-rx-stats {
+    padding-top: 8px;
+  }
+  .bx-rr-row,
+  .bx-rr[data-moves] .bx-rr-row {
+    gap: 10px;
+    padding: 6px 16px;
+  }
+  .bx-rr-row {
+    grid-template-columns: 24px 30px minmax(0, 1fr) auto;
+  }
+  .bx-rr[data-moves] .bx-rr-row {
+    grid-template-columns: 24px 30px minmax(0, 1fr) 36px auto;
+  }
+  .bx-viz {
+    padding: 16px 14px 12px;
+  }
+  .bx-rr-side > .bx-viz:first-child,
+  .bx-rr-side > .bx-h2:first-child {
+    margin-top: 24px;
+  }
+}
+
+/* On Live, one game picked: the way to its rankings, quiet, at the end of the games. */
+.bx .bx-games > .bx-games-rank {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  white-space: nowrap;
+  padding: 0 10px 0 14px;
+  gap: 5px;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 700;
+}
+.bx .bx-games > .bx-games-rank svg:last-child {
+  color: var(--ink3);
+}
+@media (hover: hover) {
+  .bx .bx-games > .bx-games-rank:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+.bx .bx-games > .bx-games-rank:active {
+  background: var(--hover);
 }

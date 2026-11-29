@@ -1,4 +1,5 @@
-import type { Champion, GameEvent, GameResult, PlayerLine } from "../model.ts";
+import { recordingOf } from "../broadcasts.ts";
+import type { Champion, GameEvent, GameResult, PlayerLine, Recording } from "../model.ts";
 
 /**
  * What happens inside a League of Legends game, from the feed behind lolesports.com: kills,
@@ -63,8 +64,28 @@ export interface LolEvent {
 export interface LolDetails {
   match: {
     teams: { id: string; name: string; code: string }[];
-    games: { id: string; number: number; state: string; teams: { id: string; side: string }[] }[];
+    games: {
+      id: string;
+      number: number;
+      state: string;
+      teams: { id: string; side: string }[];
+      /** The recordings of the game, one per broadcast that kept one. */
+      vods?: LolVod[];
+    }[];
   };
+}
+
+/**
+ * One recording of a game as lolesports lists it: the video's id on its platform
+ * ("youtube", "twitch", "afreecatv"), the broadcast's language, and where in the video the
+ * game begins and ends, in milliseconds; null where it was not marked.
+ */
+export interface LolVod {
+  parameter: string;
+  provider: string;
+  locale?: string | null;
+  startMillis?: number | null;
+  endMillis?: number | null;
 }
 
 const HOURS = 60 * 60 * 1000;
@@ -279,4 +300,24 @@ export function playersOf(
       ? { patch: patch ? `${patch}.1` : undefined, picks, bans: [[], []] }
       : undefined,
   };
+}
+
+const PROVIDERS = { youtube: "youtube", twitch: "twitch", afreecatv: "soop" } as const;
+
+/**
+ * The recordings of one game of a match, by the game's number in the series: each from the
+ * moment the game begins where lolesports marked it, from the start of the video where not.
+ * A platform Kiming cannot make an address for is left out.
+ */
+export function recordingsOf(details: LolDetails, gameNumber: number): Recording[] {
+  const game = details.match.games.find((g) => g.number === gameNumber);
+  const out: Recording[] = [];
+  for (const vod of game?.vods ?? []) {
+    const platform = PROVIDERS[vod.provider as keyof typeof PROVIDERS];
+    if (!platform || !vod.parameter) continue;
+    const start = typeof vod.startMillis === "number" ? vod.startMillis / 1000 : undefined;
+    const made = recordingOf(platform, vod.parameter, start, vod.locale ?? undefined);
+    if (made) out.push(made);
+  }
+  return out;
 }

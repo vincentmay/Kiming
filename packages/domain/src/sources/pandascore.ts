@@ -10,6 +10,7 @@ import type {
   Team,
   Tournament,
 } from "../model.ts";
+import { broadcastOf, orderBroadcasts } from "../broadcasts.ts";
 import { teamColors } from "./colors.ts";
 
 /**
@@ -71,6 +72,7 @@ export interface PandaMatch {
   opponents?: { type?: string; opponent: PandaTeam }[];
   games?: PandaGame[];
   results?: { team_id?: number; score: number }[];
+  /** Where the match is shown: live channels and live videos only, never a recording. */
   streams_list?: { main?: boolean; official?: boolean; language?: string; raw_url?: string }[];
   /** Brackets only: the matches whose winner or loser plays this one. */
   previous_matches?: { /** "winner" or "loser". */ type: string; match_id: number }[];
@@ -314,6 +316,15 @@ function toMatch(
     m.streams_list?.find((s) => s.main && s.raw_url) ??
     m.streams_list?.find((s) => s.official && s.raw_url) ??
     m.streams_list?.find((s) => s.raw_url);
+  // Every broadcast besides, for the page about the match: the main one, the organiser's own,
+  // then the co-streams, each with its language.
+  const streams = orderBroadcasts(
+    (m.streams_list ?? []).flatMap((s) =>
+      s.raw_url
+        ? [broadcastOf(s.raw_url, { language: s.language, official: s.official, main: s.main })]
+        : [],
+    ),
+  );
   return {
     id: matchId(m.id),
     tournamentId,
@@ -327,6 +338,7 @@ function toMatch(
     stream: stream?.raw_url
       ? { label: streamName(stream.raw_url), url: stream.raw_url }
       : undefined,
+    streams: streams.length ? streams : undefined,
   };
 }
 

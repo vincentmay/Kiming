@@ -1,6 +1,8 @@
+import { searchTerms, searchText } from "@bearing/domain";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { type Infer, v } from "convex/values";
-import { type QueryCtx, internalQuery, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { type QueryCtx, internalMutation, internalQuery, query } from "./_generated/server";
 import {
   competitor,
   discipline,
@@ -401,6 +403,13 @@ const FOUND = 8;
  * Teams, players and events by name, for the search: the ones no screen has at hand (a team of
  * an earlier year, an event long over) are found here. Whole words, the last one as typed so
  * far: "fnat" finds Fnatic.
+ *
+ * Teams and players are found by the words Kiming writes for them (`terms`, `searchTerms`):
+ * accents and case folded on both sides ("liem" finds Lê Quang Liêm), a handle split where its
+ * case changes or punctuation joins it, and every ending of a handle's words, so that the
+ * middle of a handle is found too ("olive" finds EvenOliveTM, "massa" finds MASSA_). Convex
+ * itself has no fuzzy matching: a word typed wrong finds nothing. Rows not yet given their words
+ * are still found by name and handle as before.
  */
 export const search = query({
   args: { text: v.string() },
@@ -408,7 +417,14 @@ export const search = query({
   handler: async (ctx, { text }) => {
     const words = text.trim().slice(0, 80);
     if (words.length < 2 || !(await usable(ctx))) return { competitors: [], tournaments: [] };
-    const [names, handles, events] = await Promise.all([
+    const folded = searchText(words);
+    const [finds, names, handles, events] = await Promise.all([
+      folded
+        ? ctx.db
+            .query("finds")
+            .withSearchIndex("search_terms", (q) => q.search("terms", folded))
+            .take(FOUND)
+        : [],
       ctx.db
         .query("competitors")
         .withSearchIndex("search_doc_name", (q) => q.search("doc.name", words))
@@ -423,12 +439,60 @@ export const search = query({
         .take(FOUND),
     ]);
     const seen = new Set<string>();
-    const competitors = [...handles, ...names].flatMap((row) => {
+    const terms = [];
+    for (const find of finds) {
+      const row = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", find.key))
+        .first();
+      if (row) terms.push(row);
+    }
+    const competitors = [...terms, ...handles, ...names].flatMap((row) => {
       if (seen.has(row.key)) return [];
       seen.add(row.key);
       return [row.doc];
     });
-    return { competitors, tournaments: events.map((row) => row.doc) };
+    return {
+      competitors: competitors.slice(0, 2 * FOUND),
+      tournaments: events.map((row) => row.doc),
+    };
+  },
+});
+
+/** Rows given their search words in one run of `fillTerms`. */
+const FILL = 200;
+
+/**
+ * Gives every team and player the words it is found by (`finds`), a page at a time, each page
+ * booking the next; words already right are not written again. Once, after the deploy that adds
+ * them; teams and players written since are given theirs as they are written. It reads the
+ * competitors table once through, and writes only the small `finds` rows, which no screen
+ * reads whole.
+ *
+ *     npx convex run world:fillTerms --prod
+ */
+export const fillTerms = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  returns: v.object({ written: v.number(), done: v.boolean() }),
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db
+      .query("competitors")
+      .paginate({ numItems: FILL, cursor: cursor ?? null });
+    let written = 0;
+    for (const row of page.page) {
+      const terms = searchTerms(row.doc);
+      const find = await ctx.db
+        .query("finds")
+        .withIndex("by_key", (q) => q.eq("key", row.key))
+        .first();
+      if (find?.terms === terms) continue;
+      if (!find) await ctx.db.insert("finds", { key: row.key, terms });
+      else await ctx.db.patch("finds", find._id, { terms });
+      written++;
+    }
+    if (!page.isDone)
+      await ctx.scheduler.runAfter(0, internal.world.fillTerms, { cursor: page.continueCursor });
+    return { written, done: page.isDone };
   },
 });
 
@@ -469,11 +533,15 @@ const INSIDE = [
   "evals",
   "clocks",
   "objectives",
+  "vods",
 ] as const;
 
 function light(doc: Doc): Doc {
+  // Every broadcast of a match is for its own page; a list offers the main one, `stream`.
+  const slim = { ...doc };
+  delete slim.streams;
   return {
-    ...doc,
+    ...slim,
     games: doc.games.map((game) => {
       const rest = { ...game };
       for (const part of INSIDE) delete rest[part];
@@ -529,10 +597,13 @@ export const live = query({
       .withIndex("by_minor_and_live_and_at", (q) => q.eq("minor", undefined).eq("live", true))
       .take(500);
     // The moves of a game of chess are for the page that shows it, which asks for them and
-    // listens to the game being played; every other screen is spared them.
-    return rows.map((r) => ({
-      ...r.doc,
-      games: r.doc.games.map(({ moves: _moves, evals: _evals, clocks: _clocks, ...game }) => game),
+    // listens to the game being played; every other screen is spared them. So is every
+    // broadcast but the main one (`stream`), which is sent again with every point scored.
+    return rows.map(({ doc: { streams: _streams, ...doc } }) => ({
+      ...doc,
+      games: doc.games.map(
+        ({ moves: _moves, evals: _evals, clocks: _clocks, vods: _vods, ...game }) => game,
+      ),
     }));
   },
 });

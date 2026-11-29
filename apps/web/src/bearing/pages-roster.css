@@ -89,29 +89,161 @@
   transform: rotate(180deg);
 }
 
-/* A player's career: the years on the right, the current team's in the accent. */
-.bx-cr-role {
+/* A player's career, season by season: the year, the numbers, each team with its events. */
+.bx-ss-list {
+  display: grid;
+  gap: 10px;
+}
+.bx-ss {
+  padding: 14px 18px 16px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+}
+.bx-ss > header {
   display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.bx-ss > header > b {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.bx-ss-stats {
+  display: flex;
+  gap: 16px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.bx-ss-stats b {
+  margin-right: 4px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.bx-ss-team + .bx-ss-team {
+  margin-top: 6px;
+}
+.bx .bx-ss-who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+  min-height: 52px;
+  margin: 0 -10px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
 }
-.bx-pp-li > span:nth-child(2) > .bx-cr-role:empty {
-  display: none;
+@media (hover: hover) {
+  .bx .bx-ss-who:hover {
+    background: var(--hover);
+  }
 }
-/* Where the stretch falls in the whole career, in the colours the player wore there. */
-.bx-pp-li > span:nth-child(2) > .bx-cr-bar {
-  position: relative;
-  height: 4px;
-  margin-top: 7px;
-  border-radius: 2px;
-  background: var(--sunk);
+.bx .bx-ss-who:active {
+  transform: scale(0.985);
+}
+.bx-ss-who > span {
+  min-width: 0;
+}
+.bx-ss-who > span > b {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
-.bx-cr-bar > i {
+.bx-ss-who > svg {
+  color: var(--ink3);
+}
+.bx-ss-evs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.bx .bx-ss-ev {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px 0 8px;
+  border-radius: 18px;
+  background: var(--sunk);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+  position: relative;
+}
+/* A thumb's height to press, though the chip is smaller to look at. */
+.bx .bx-ss-ev::after {
+  content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 2px;
+  inset: -4px 0;
+}
+@media (hover: hover) {
+  .bx .bx-ss-ev:hover {
+    background: var(--hover);
+  }
+}
+.bx .bx-ss-ev:active {
+  transform: scale(0.96);
+}
+.bx-ss-ev > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-ss-ev > b {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-ss-ev[data-k="won"] > b svg {
+  color: var(--sunrise);
+}
+.bx-ss-ev[data-k="later"] > b {
+  font-weight: 650;
+  color: var(--ink3);
+}
+/* Years Kiming has nothing for: said, quietly. */
+.bx-ss-gap {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: transparent;
+  border-style: dashed;
+}
+.bx-ss-gap > b {
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.bx-ss-gap > span {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink3);
 }
 
 /* Who played when: a first or last day played is a smaller dot than a dated join or leave. */
@@ -122,6 +254,13 @@
 }
 .bx-pp-td[data-p][data-end] {
   box-shadow: inset 0 0 0 1.5px var(--ink3);
+}
+/* A stretch that began before the team's records: it fades in, with no day to mark. */
+.bx-pp-tl[data-open] {
+  background: linear-gradient(90deg, transparent, var(--ink3) 18px);
+}
+.bx-pp-tl[data-open][data-on] {
+  background: linear-gradient(90deg, transparent, var(--ink) 18px);
 }
 
 /* The latest moves of each game followed, side by side where there is room. */
@@ -136,4 +275,193 @@
   font-weight: 750;
   letter-spacing: 0.02em;
   color: var(--ink2);
+}
+
+/* A League career from Leaguepedia: the season's numbers in a grid of small cells, its best
+   place beside the year, and every event as a line with the place first. */
+.bx-cr-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-cr-best > b {
+  flex: none;
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-cr-best > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-cr-best[data-k="won"] > svg {
+  flex: none;
+  color: var(--sunrise);
+}
+.bx-cr-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 4px 0 10px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--hair);
+}
+.bx-cr-nums > span {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  background: var(--sunk);
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.bx-cr-nums b {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 720px) {
+  .bx-cr-nums {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+/* A team the career names that Kiming does not have: the same line, not pressable. */
+.bx .bx-ss-who[data-flat] {
+  transition: none;
+}
+@media (hover: hover) {
+  .bx .bx-ss-who[data-flat]:hover {
+    background: none;
+  }
+}
+.bx .bx-ss-who[data-flat]:active {
+  transform: none;
+}
+.bx-cr-evs {
+  margin-top: 4px;
+  border-top: 1px solid var(--hair);
+}
+.bx .bx-cr-ev {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+}
+.bx .bx-cr-ev:first-child {
+  border-top: 0;
+}
+.bx a.bx-cr-ev {
+  margin: 0 -10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  .bx a.bx-cr-ev:hover {
+    background: var(--hover);
+  }
+}
+.bx a.bx-cr-ev:active {
+  transform: scale(0.985);
+}
+.bx a.bx-cr-ev:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.bx-cr-pl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.bx-cr-pl[data-k="top"] {
+  color: var(--ink);
+}
+.bx-cr-pl[data-k="won"] {
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-cr-pl[data-k="won"] svg {
+  color: var(--sunrise);
+}
+.bx-cr-ev > span:nth-child(2) {
+  min-width: 0;
+}
+.bx-cr-ev > span:nth-child(2) > b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-cr-ev > span:nth-child(2) > small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-cr-n {
+  display: grid;
+  justify-items: end;
+  white-space: nowrap;
+}
+.bx-cr-n b {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bx-cr-n small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+/* The rest of a season's events, asked for at the foot of the season. */
+.bx .bx-cr-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  margin: 2px -10px -6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  .bx .bx-cr-more:hover {
+    background: var(--hover);
+  }
+}
+.bx .bx-cr-more:active {
+  transform: scale(0.97);
 }

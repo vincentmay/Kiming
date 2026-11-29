@@ -1,52 +1,44 @@
 import "./pages-event.css";
+import "./pages-rank.css";
 import type { Ranking } from "@bearing/domain";
-import type { Rated } from "@bearing/domain/rating";
-import { Link } from "@tanstack/react-router";
-import { Star } from "lucide-react";
-import { type CSSProperties, useMemo, useState } from "react";
-import { isRated, useTopRatings } from "../lib/ratings";
-import { useArchived } from "../lib/world";
-import { type Board, useBoard } from "./board";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDown, Star } from "lucide-react";
+import { useState } from "react";
+import type { Board } from "./board";
+import { useBoard } from "./board";
+import { Mark, Movers, RatingRange, SideBySide, nameOfPlace } from "./charts";
 import { Back, Go } from "./links";
-import { plainName, sideOf } from "./model";
 import { CardSky } from "./sky";
-import { Disc, Problem, Segmented, TopCard, Waiting } from "./ui";
+import {
+  KIMING_RATING,
+  type Place,
+  type System,
+  type SystemId,
+  keepersOf,
+  rankedGames,
+  useSystems,
+} from "./systems";
+import { Problem, Segmented, TopCard, Waiting } from "./ui";
+
+export { KIMING_RATING };
 
 /** A ranking's name with its day written the way every day in Bearing is. */
 export function rankingTitle(ranking: Ranking, board: Board): string {
-  return ranking.title.replace(/\d{4}-\d{2}-\d{2}$/, (day) => {
-    const at = `${day}T12:00:00Z`;
-    return `${board.times.date(at)} ${day.slice(0, 4)}`;
-  });
+  return ranking.title.replace(/\d{4}-\d{2}-\d{2}$/, (day) => dayOf(day, board));
 }
 
-/** What Kiming's own table is called wherever it is offered. */
-export const KIMING_RATING = "Kiming rating";
-
-/** Kiming's ratings as a ranking, so that they are drawn as every ranking is. */
-export function asRanking(game: string, rated: Rated[]): Ranking {
-  return {
-    discipline: game as Ranking["discipline"],
-    title: KIMING_RATING,
-    entries: rated.map((r) => ({
-      competitorId: r.team,
-      points: r.rating,
-      change: 0,
-      rank: r.rank,
-      name: r.name,
-    })),
-  };
+/** A day the way every day in Kiming is written, with its year. */
+export function dayOf(day: string, board: Board): string {
+  return `${board.times.date(`${day}T12:00:00Z`)} ${day.slice(0, 4)}`;
 }
 
-type Entry = Ranking["entries"][number];
-
-/** A place's points, or its rating, which is a figure and is written as one. */
-function amount(entry: Entry, rated: boolean): string {
-  return rated ? String(entry.points) : entry.points.toLocaleString("en");
+/** A place's figure: a rating is a figure, points are counted. */
+function amount(place: Place, system: System): string {
+  return system.unit === "rating" ? String(place.value) : place.value.toLocaleString("en");
 }
 
-/** Places gained or lost since the last time: up in the accent, down quietly. */
-function Move({ change }: { change: number }) {
+/** Places gained or lost since the last update: up in the accent, down quietly. */
+export function Move({ change }: { change?: number }) {
   if (!change) return <span className="bx-mv" />;
   return (
     <span
@@ -59,54 +51,63 @@ function Move({ change }: { change: number }) {
   );
 }
 
-/** Who holds a place: their mark, or a plain disc for someone Kiming does not know. */
-function Who({ entry, board, size }: { entry: Entry; board: Board; size: number }) {
-  const known = entry.competitorId ? board.atlas.competitor(entry.competitorId) : undefined;
-  return known ? (
-    <Disc side={sideOf(board.atlas, known.id)} size={size} />
-  ) : (
-    <span className="bx-disc bx-disc-plain" style={{ "--s": `${size}px` } as CSSProperties} />
-  );
-}
-
-/** The places of a ranking, as many as asked for: the number, who, places gained, points. */
-export function RankingRows({
-  ranking,
+/**
+ * The places of a system, as many as asked for: the number, who, places moved where the system
+ * says, and the figure. `full` adds under each name what the figure rests on (series, the last
+ * one played, a chess title) and under each rating how far it may be off.
+ */
+export function PlaceRows({
+  system,
   board,
   limit,
-  from = 0,
-  rated = false,
+  full = false,
 }: {
-  ranking: Ranking;
+  system: System;
   board: Board;
   limit?: number;
-  /** Leave out the places before this one: they are shown another way. */
-  from?: number;
-  /** The figures are ratings, not points. */
-  rated?: boolean;
+  full?: boolean;
 }) {
-  const { atlas } = board;
+  const { atlas, times } = board;
   return (
-    <div className="bx-panel bx-rkl">
-      {ranking.entries.slice(from, limit).map((e, at) => {
-        const i = at + from;
-        const known = e.competitorId ? atlas.competitor(e.competitorId) : undefined;
+    <div className="bx-panel bx-rr" data-moves={system.moves ? "" : undefined}>
+      {system.places.slice(0, limit).map((p) => {
+        const known = p.id ? atlas.competitor(p.id) : undefined;
+        const sub = full
+          ? [
+              p.note,
+              p.series ? `${p.series} series` : undefined,
+              p.lastPlayed ? `last ${times.date(p.lastPlayed)}` : undefined,
+            ].filter(Boolean)
+          : [];
         const body = (
           <>
-            <span className="bx-rkl-n">{e.rank ?? i + 1}</span>
-            <Who entry={e} board={board} size={30} />
-            <b>{known ? plainName(atlas, known.id) : e.name}</b>
-            <Move change={e.change} />
-            <span className="bx-rkl-pts">{amount(e, rated)}</span>
+            <span className="bx-rr-n">{p.rank}</span>
+            <Mark place={p} board={board} size={30} />
+            <span className="bx-rr-who">
+              <b>
+                {nameOfPlace(board, p)}
+                {known && atlas.followsCompetitor(known.id) ? (
+                  <Star size={13} className="bx-starred" aria-label="You follow this" />
+                ) : null}
+              </b>
+              {sub.length ? <small>{sub.join(" · ")}</small> : null}
+            </span>
+            {system.moves ? <Move change={p.change} /> : null}
+            <span className="bx-rr-v">
+              {amount(p, system)}
+              {full && p.deviation ? (
+                <small aria-label={`give or take ${p.deviation}`}>± {p.deviation}</small>
+              ) : null}
+            </span>
           </>
         );
-        const key = e.competitorId || e.name || i;
+        const key = p.id || p.name;
         return known ? (
-          <Go key={key} to={{ kind: known.kind, id: known.id }} className="bx-rkl-row">
+          <Go key={key} to={{ kind: known.kind, id: known.id }} className="bx-rr-row">
             {body}
           </Go>
         ) : (
-          <div key={key} className="bx-rkl-row">
+          <div key={key} className="bx-rr-row">
             {body}
           </div>
         );
@@ -115,93 +116,73 @@ export function RankingRows({
   );
 }
 
-/** One of the first three: the place as a large figure, who, their points and their movement. */
-function Podium({
-  entry,
-  place,
-  board,
-  rated,
+/** The systems of a game as tabs, where it has more than one. */
+export function SystemTabs({
+  systems,
+  value,
+  onChange,
 }: {
-  entry: Entry;
-  place: number;
-  board: Board;
-  rated: boolean;
+  systems: System[];
+  value: SystemId;
+  onChange: (id: SystemId) => void;
 }) {
-  const { atlas } = board;
-  const known = entry.competitorId ? atlas.competitor(entry.competitorId) : undefined;
-  const body = (
-    <>
-      <span className="bx-pc-n">{entry.rank ?? place}</span>
-      <span className="bx-pc-w">
-        <Who entry={entry} board={board} size={36} />
-        <b>{known ? plainName(atlas, known.id) : entry.name}</b>
-        {known && atlas.followsCompetitor(known.id) ? (
-          <Star size={16} className="bx-starred" aria-label="You follow this" />
-        ) : null}
-      </span>
-      <span className="bx-pc-p">
-        {rated ? `Rating ${amount(entry, true)}` : `${amount(entry, false)} points`}
-        <Move change={entry.change} />
-      </span>
-    </>
-  );
-  return known ? (
-    <Go to={{ kind: known.kind, id: known.id }} className="bx-pc" data-n={place}>
-      {body}
-    </Go>
-  ) : (
-    <div className="bx-pc" data-n={place}>
-      {body}
+  if (systems.length < 2) return null;
+  return (
+    <div className="bx-rr-seg">
+      <Segmented
+        label="Which ranking"
+        value={value}
+        onChange={onChange}
+        options={systems.map((s) => ({ value: s.id, label: s.tab }))}
+      />
     </div>
   );
 }
 
-const NONE: string[] = [];
+/** How many places a long table shows before it is opened. */
+const FIRST = 20;
 
 /**
- * A game's whole ranking, as far down as the source is kept. A game whose makers publish a
- * ranking shows theirs, with Kiming's own rating beside it; a game without one shows Kiming's.
+ * A game's whole table in one of its systems, as far down as the system is kept, with what can
+ * be drawn from it beside. Without a choice it opens on the table somebody else keeps, where
+ * there is one: a team's "World ranking" figure leads here.
  */
-export function RankingPage({ discipline, by }: { discipline: string; by?: "kiming" }) {
+export function RankingPage({ discipline, by }: { discipline: string; by?: SystemId }) {
   const own = useBoard();
-  const top = useTopRatings(discipline);
-  const kiming = useMemo(
-    () => (top?.length ? asRanking(discipline, top) : undefined),
-    [discipline, top],
-  );
-  // Kiming rates teams the screens have not read: their pages are looked up by name.
-  const ids = useMemo(() => kiming?.entries.map((e) => e.competitorId) ?? NONE, [kiming]);
-  const archived = useArchived(own.atlas, NONE, ids);
-  const board = { ...own, atlas: archived.atlas };
+  const { systems, board, waiting } = useSystems(own, discipline);
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const { atlas } = board;
-  const [view, setView] = useState<"source" | "kiming">(by ?? "source");
-  const source = atlas.world.rankings.find((r) => r.discipline === discipline && r.entries.length);
-  const ranking = source && (view === "source" || !kiming) ? source : kiming;
-  if (!ranking) {
-    if (isRated(discipline) && top === undefined) return <Waiting inner at="ranking" />;
+  if (!systems.length) {
+    if (waiting) return <Waiting inner at="ranking" />;
     return (
       <>
         <Back />
         <Problem title="There is no ranking for this game.">
-          Kiming has a ranking only where the game's own makers publish one, or where it has enough
+          Kiming has a ranking only where somebody keeps one for the game, or where it has enough
           results to rate the teams itself.
         </Problem>
       </>
     );
   }
-  const rated = ranking === kiming;
-  const d = atlas.discipline(ranking.discipline);
+  const system =
+    systems.find((s) => s.id === by) ?? systems.find((s) => s.id === "official") ?? systems[0]!;
+  const kiming = systems.find((s) => s.id === "kiming");
+  const official = systems.find((s) => s.id === "official");
+  const d = atlas.discipline(discipline as Ranking["discipline"]);
   const who = d.competitor === "team" ? "teams" : "players";
-  // Every game with a ranking of either kind, in the order the games are listed.
-  const all = atlas.world.disciplines.flatMap((g) => {
-    const theirs = atlas.world.rankings.find((r) => r.discipline === g.id && r.entries.length);
-    if (theirs) return [{ id: g.id, name: theirs.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, "") }];
-    return isRated(g.id) ? [{ id: g.id, name: KIMING_RATING }] : [];
-  });
-  const top3 = ranking.entries.slice(0, 3);
-  const mine = ranking.entries
-    .map((e, i) => ({ e, place: e.rank ?? i + 1 }))
-    .filter(({ e }) => e.competitorId && atlas.followsCompetitor(e.competitorId));
+  const count = system.places.length;
+  const games = rankedGames(own.atlas);
+  const mine = system.places.filter((p) => p.id && atlas.followsCompetitor(p.id));
+  const choose = (id: SystemId) =>
+    void navigate({
+      to: "/ranking/$discipline",
+      params: { discipline },
+      search: { by: id },
+      replace: true,
+      resetScroll: false,
+    });
+  const rest = count - FIRST;
   return (
     <>
       <Back />
@@ -210,106 +191,66 @@ export function RankingPage({ discipline, by }: { discipline: string; by?: "kimi
         <div className="bx-ent-in">
           <div className="bx-eh">
             <div>
-              <h1>World ranking</h1>
+              <h1>{system.title}</h1>
               <p>
-                {d.name} · {rated ? KIMING_RATING : rankingTitle(ranking, board)}
+                {d.name} · {count} {who}
+                {system.day ? ` · ${dayOf(system.day, board)}` : ""}
               </p>
             </div>
           </div>
-          {all.length ? (
-            <nav className="bx-picks bx-e-picks" aria-label="Rankings">
-              <Link to="/rankings">
-                <small>Every game</small>
-                All rankings
-              </Link>
-              {all.map((r) => (
+          {games.length > 1 ? (
+            <nav className="bx-picks bx-e-picks" aria-label="Game">
+              {games.map((g) => (
                 <Link
-                  key={r.id}
+                  key={g}
                   to="/ranking/$discipline"
-                  params={{ discipline: r.id }}
+                  params={{ discipline: g }}
                   replace
-                  aria-current={r.id === ranking.discipline ? "page" : undefined}
+                  aria-current={g === discipline ? "page" : undefined}
                 >
-                  <small>{r.name}</small>
-                  {atlas.discipline(r.id).name}
+                  <small>{keepersOf(own.atlas, g)}</small>
+                  {atlas.discipline(g).short}
                 </Link>
               ))}
             </nav>
           ) : null}
         </div>
       </TopCard>
-      <div className="bx-e-cols">
+      <SystemTabs systems={systems} value={system.id} onChange={choose} />
+      <div className="bx-e-cols bx-rr-cols">
         <div>
-          {source && kiming ? (
-            <div className="bx-rk-seg">
-              <Segmented
-                label="Which ranking"
-                value={rated ? "kiming" : "source"}
-                onChange={setView}
-                options={[
-                  { value: "source", label: source.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, "") },
-                  { value: "kiming", label: KIMING_RATING },
-                ]}
-              />
-            </div>
-          ) : null}
-          <h2 className="bx-h2">The top three</h2>
-          <div className="bx-pod">
-            {top3.map((e, i) => (
-              <Podium
-                key={e.competitorId || e.name || i}
-                entry={e}
-                place={i + 1}
-                board={board}
-                rated={rated}
-              />
-            ))}
-          </div>
-          {ranking.entries.length > 3 ? (
-            <>
-              <h2 className="bx-h2">
-                4 to {ranking.entries.length}
-                <small>
-                  of {ranking.entries.length} {who}
-                </small>
-              </h2>
-              <RankingRows ranking={ranking} board={board} from={3} rated={rated} />
-            </>
+          <h2 className="bx-h2">
+            {system.unit === "rating" ? "By rating" : "By points"}
+            <small>
+              {count} {who}
+            </small>
+          </h2>
+          <PlaceRows system={system} board={board} full limit={open ? undefined : FIRST} />
+          {rest > 0 ? (
+            <button
+              type="button"
+              className="bx-rr-all"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
+              {open ? "Show fewer" : `Show all ${count}`}
+              <ChevronDown size={16} aria-hidden />
+            </button>
           ) : null}
         </div>
-        <div>
+        <div className="bx-rr-side">
           {mine.length ? (
             <>
               <h2 className="bx-h2">Yours</h2>
-              <div className="bx-panel">
-                {mine.map(({ e, place }) => (
-                  <Go
-                    key={e.competitorId}
-                    to={{
-                      kind: atlas.competitor(e.competitorId)?.kind ?? "team",
-                      id: e.competitorId,
-                    }}
-                    className="bx-e-lgo"
-                  >
-                    <div className="bx-e-li">
-                      <Who entry={e} board={board} size={30} />
-                      <div>
-                        <b>{plainName(atlas, e.competitorId)}</b>
-                        <span>
-                          {rated ? `Rating ${amount(e, true)}` : `${amount(e, false)} points`}
-                          {e.change > 0
-                            ? ` · up ${e.change}`
-                            : e.change < 0
-                              ? ` · down ${-e.change}`
-                              : ""}
-                        </span>
-                      </div>
-                      <em>#{place}</em>
-                    </div>
-                  </Go>
-                ))}
-              </div>
+              <PlaceRows system={{ ...system, places: mine }} board={board} />
             </>
+          ) : null}
+          {system.places.some((p) => p.deviation) ? (
+            <RatingRange system={system} board={board} />
+          ) : null}
+          {system.moves ? <Movers system={system} board={board} /> : null}
+          {kiming && official && official.unit === "points" ? (
+            <SideBySide left={official} right={kiming} board={board} />
           ) : null}
         </div>
       </div>

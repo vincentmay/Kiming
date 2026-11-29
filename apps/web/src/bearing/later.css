@@ -1,78 +1,122 @@
 /*
- * Watch later: a result the viewer keeps back is a hatched chip where the score would be, in
- * the colours of the surface it sits on; a result shown again arrives out of a blur.
+ * Hidden scores: where a score would be, the shape of one, blurred, in the colours of the
+ * surface it sits on; a score revealed arrives out of the same blur.
  */
 
 .bx-later {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 11px 0 9px;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
   border-radius: 999px;
-  /* Fine diagonal lines in the colour of the words, faint enough to read as a texture on
-     either ground, and on the sky of a top card. */
-  background:
-    repeating-linear-gradient(
-      -45deg,
-      color-mix(in srgb, currentColor 16%, transparent) 0 1.5px,
-      transparent 1.5px 6px
-    ),
-    var(--chip, var(--sunk));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+  background: var(--chip, var(--sunk));
   color: var(--ink2);
-  font: 700 12.5px/1 var(--face);
-  letter-spacing: -0.005em;
   white-space: nowrap;
   vertical-align: middle;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.bx .bx-later svg {
-  position: static;
-  width: 14px;
-  height: 14px;
-  flex: none;
-  stroke-width: 2.2;
+/* The score's shape: two figures and a dash, too soft to read. */
+.bx-later-blur {
+  font: 800 16px/1 var(--face);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  filter: blur(4px);
+  opacity: 0.75;
 }
+.bx-later small {
+  font: 750 11px/1 var(--face);
+  letter-spacing: 0.01em;
+  color: var(--ink3);
+}
+/* A finger taps, a pointer clicks: the word says which. */
+.bx-later-point {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bx-later-touch {
+    display: none;
+  }
+  .bx-later-point {
+    display: inline;
+  }
+}
+
 .bx-later[data-size="l"] {
-  height: 40px;
-  padding: 0 18px 0 15px;
-  gap: 8px;
-  font-size: 16px;
-  letter-spacing: -0.01em;
+  height: 46px;
+  padding: 0 18px;
+  gap: 10px;
 }
-.bx .bx-later[data-size="l"] svg {
-  width: 18px;
-  height: 18px;
+.bx-later[data-size="l"] .bx-later-blur {
+  font-size: 30px;
+  filter: blur(7px);
+}
+.bx-later[data-size="l"] small {
+  font-size: 12.5px;
 }
 .bx-later[data-size="s"] {
   width: 30px;
   height: 18px;
   padding: 0;
 }
-.bx .bx-later[data-size="s"] svg {
-  width: 11px;
-  height: 11px;
+.bx-later[data-size="s"] .bx-later-blur {
+  font-size: 11px;
+  filter: blur(2.5px);
+}
+
+/* A score that reveals itself takes the tap, even in a row that is one link underneath. */
+.bx-later[data-tap] {
+  z-index: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    background 0.16s var(--out),
+    transform 0.16s var(--out);
+}
+/* A finger's worth to aim at, beyond the chip's own outline. */
+.bx-later[data-tap]::before {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
+}
+@media (hover: hover) {
+  .bx-later[data-tap]:hover {
+    background: var(--hover, var(--sunk));
+  }
+  .bx-later[data-tap]:hover .bx-later-blur {
+    opacity: 0.9;
+  }
+}
+.bx-later[data-tap]:active {
+  transform: scale(0.93);
+}
+.bx-later[data-tap]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* On the sky of a top card, in the card's own words colour. */
-.bx-stage .bx-later {
+.bx-stage .bx-later,
+.bx-stage .bx-later-blur,
+.bx-stage .bx-later small {
   color: inherit;
 }
-/* Where the card is one row, there is room for the sign only; the words are still read out. */
-.bx-cduel .bx-later[data-size="l"] {
-  width: 52px;
-  height: 34px;
-  padding: 0;
+.bx-stage .bx-later {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
-.bx-cduel .bx-later > span,
-.bx-later[data-size="s"] > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.bx-stage .bx-later small {
+  opacity: 0.7;
+}
+/* Where the card is one row, the chip is a little lower. */
+.bx-cduel .bx-later[data-size="l"] {
+  height: 40px;
+  padding: 0 14px;
+  gap: 8px;
 }
 
 /* In a row, the chip stands where the score would, between the two names. */
@@ -80,59 +124,13 @@
   flex: none;
   margin: 0 2px;
 }
-
-/* The small switch on a row, beside the star. On a touch screen there is none: the match's
-   page has the button, and a row kept back has its chip. With a pointer it shows while the
-   row is pointed at or has the focus, in a place kept for it, so nothing moves. */
-.bx .bx-rw-later {
-  display: none;
-}
-@media (hover: hover) {
-  .bx .bx-rw-later {
-    position: relative;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    color: var(--ink3);
-    opacity: 0;
-    transition:
-      opacity 0.15s,
-      color 0.2s,
-      background 0.2s,
-      transform 0.16s var(--out);
-  }
-  .bx-rw:hover .bx-rw-later,
-  .bx-rw:focus-within .bx-rw-later {
-    opacity: 1;
-  }
-}
-@media (hover: hover) {
-  .bx .bx-rw-later:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
-}
-.bx .bx-rw-later:active {
-  transform: scale(0.88);
-}
-.bx .bx-rw-later[aria-pressed="true"] {
-  color: var(--accent);
-}
 .bx-rw-end {
   position: relative;
   display: flex;
   align-items: center;
 }
 
-/* Kept: the sign in the accent, never filled like the star. */
-.bx .bx-btn[data-later][aria-pressed="true"] svg {
-  fill: none;
-  color: var(--accent);
-}
-
-/* A result kept back among dots and in a table's strip: a hatched dot. */
+/* A result hidden among dots and in a table's strip: a hatched dot. */
 .bx-dots .bx-dot-later,
 .bx-st-cell i[data-k="hidden"] {
   background:
@@ -145,17 +143,63 @@
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 
-/* Places kept back: a hatched stand-in for each name. */
+/* Places hidden: a blurred stand-in for each name. */
 .bx-e-place .bx-later {
   height: 22px;
   margin-right: 6px;
 }
 
-.bx-later-list .bx-panel + .bx-rows {
-  margin-top: 10px;
+/* The pill in the top bar while scores are hidden, and the choice under it. */
+.bx .bx-hide-pill {
+  height: 40px;
+  padding: 0 14px 0 12px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 13.5px;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.16s var(--out),
+    transform 0.16s var(--out);
 }
-.bx-later-done {
-  height: 36px;
+.bx .bx-hide-pill svg {
+  flex: none;
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .bx .bx-hide-pill:hover {
+    background: var(--hover);
+  }
+}
+.bx .bx-hide-pill:active {
+  transform: scale(0.95);
+}
+.bx .bx-hide-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bx-hide-pill[aria-expanded="true"] {
+  background: var(--hover);
+}
+.bx .bx-menu-head {
+  padding: 8px 14px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx .bx-menu .bx-menu-on {
+  margin-left: auto;
+  color: var(--accent);
+}
+.bx .bx-menu-val {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--ink3);
 }
 
 @keyframes bx-reveal {
@@ -170,21 +214,25 @@
     animation: bx-reveal 0.6s var(--out) both;
   }
 }
+
 @media (max-width: 899.98px) {
-  .bx .bx-rw-later {
-    width: 32px;
-  }
-  /* On a phone a row has room for the sign only, as for a score. */
+  /* On a phone a row is tight: the blur and its word sit closer. */
   .bx-rw-vs .bx-later {
-    width: 36px;
-    padding: 0;
+    gap: 5px;
+    padding: 0 9px;
   }
-  .bx-rw-vs .bx-later > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  /* The bar has room for the sign and a word. */
+  .bx .bx-hide-pill {
+    padding: 0 12px 0 11px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .bx-hide-long {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .bx-hide-short {
+    display: none;
   }
 }

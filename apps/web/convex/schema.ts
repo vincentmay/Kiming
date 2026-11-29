@@ -2,6 +2,8 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
   alertSwitches,
+  careerEvent,
+  careerSpan,
   competitor,
   discipline,
   disciplineId,
@@ -64,6 +66,16 @@ export default defineSchema({
     // Teams and players no screen has at hand are found by name (`world.search`).
     .searchIndex("search_doc_name", { searchField: "doc.name" })
     .searchIndex("search_doc_handle", { searchField: "doc.handle" }),
+  /**
+   * The words each team and player is found by, folded and split (`searchTerms` in the domain
+   * package), by the competitor's key: the search index cannot fold accents, split a handle or
+   * find the middle of a word itself. Kept apart from `competitors`, which the screens read
+   * whole, so that the words cost nothing there. Written with the competitor; rows older than
+   * the table are given theirs by `world.fillTerms`.
+   */
+  finds: defineTable({ key: v.string(), terms: v.string() })
+    .index("by_key", ["key"])
+    .searchIndex("search_terms", { searchField: "terms" }),
   tournaments: defineTable({
     key: v.string(),
     /**
@@ -187,7 +199,27 @@ export default defineSchema({
     .index("by_team_and_to", ["team", "to"])
     .index("by_player_and_from", ["player", "from"])
     .index("by_game_and_minor_and_from", ["game", "minor", "from"])
-    .index("by_game_and_minor_and_to", ["game", "minor", "to"]),
+    .index("by_game_and_minor_and_to", ["game", "minor", "to"])
+    // Stretches known only from play begin on their first day played (`first`), never `from`.
+    .index("by_team_and_first", ["team", "first"])
+    .index("by_game_and_minor_and_first", ["game", "minor", "first"]),
+  /**
+   * A player's whole career as a source has it (`rosters.careers`): every team with the days
+   * they joined and left and the role, and every event played with the sums of their games and
+   * their team's place. League only, from Leaguepedia, one row per player, written when the
+   * wiki's answer changes. Read by the player's page alone (`rosters.career`).
+   */
+  careers: defineTable({
+    player: v.string(),
+    game: disciplineId,
+    src: v.literal("leaguepedia"),
+    /** The player's page on the wiki ("Bin (Chen Ze-Bin)"). */
+    page: v.string(),
+    spans: v.array(careerSpan),
+    events: v.array(careerEvent),
+    /** The day the source was last asked. */
+    checked: v.string(),
+  }).index("by_player", ["player"]),
   /**
    * Every series two teams have played against each other, as far back as a source has them.
    * Kept apart from the matches: it is asked for by pair, and reaches back years.

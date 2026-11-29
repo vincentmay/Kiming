@@ -30,40 +30,101 @@ function dayOf(day: string, now: number): string {
     : MONTH.format(noon(day));
 }
 
-/** How the day of a move is known, in a word or two. */
+/**
+ * How the day of a move is known, in a word or two. Only a source that dates joins and leaves
+ * makes a join or a leave; a day worked out from Kiming's own matches is the first or last match
+ * the player played for the team, and says no more than that.
+ */
 function verb(m: Move): string {
   if (isDated(m.by)) return m.kind === "join" ? "Joined" : "Left";
-  return m.kind === "join" ? "First played" : "Last played";
+  return m.kind === "join" ? "First match" : "Last match";
 }
 
-/** A stretch's days, in words, for its title: "joined Mar 2022, left Dec 2024". */
-function spanWords(t: Tenure): string {
-  const from = t.from
-    ? `${isDated(t.fromBy) ? "joined" : "first played"} ${MONTH.format(noon(t.from))}`
-    : "";
+const DAY = 86_400_000;
+const days = (a: string, b: string) =>
+  (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY;
+/** How close to the start of the records a first match is still only where the records begin. */
+const EDGE_SLACK = 45;
+
+/**
+ * Where a stretch begins on the page: the day a source dates the join, or else the first day
+ * the player is seen playing. Rows written before `first` was kept have the day played in `from`.
+ */
+export function startDay(t: Tenure): string | undefined {
+  return t.from ?? t.first;
+}
+
+/** Whether a stretch's start is a join a source dates, not a day played. */
+export function joinDated(t: Tenure): boolean {
+  return !!t.from && isDated(t.fromBy);
+}
+
+/**
+ * The first day a team's own records of play reach back to: the earliest stretch whose start is
+ * a day played rather than a day a source dates. Kiming keeps matches for a window of time, and
+ * a player who was in the team before it shows up there on its first day.
+ */
+export function recordStart(tenures: Tenure[]): string | undefined {
+  let edge: string | undefined;
+  for (const t of tenures) {
+    const day = startDay(t);
+    if (day && !joinDated(t) && (!edge || day < edge)) edge = day;
+  }
+  return edge;
+}
+
+/**
+ * Whether a stretch's start is not known: no source dates it, and nothing shows the player
+ * arriving. The roster history marks a first day that is only where Kiming's records begin
+ * (`firstEdge`); for rows written before it, a first match no later than where the team's
+ * records begin (`edge`), with no team the player came from, is taken the same way. Such a
+ * stretch began some time before its first day on record.
+ */
+export function startUnknown(t: Tenure, came: boolean, edge?: string): boolean {
+  if (joinDated(t)) return false;
+  const day = startDay(t);
+  if (!day || t.firstEdge) return true;
+  if (came || t.first) return false;
+  return !edge || days(edge, day) <= EDGE_SLACK;
+}
+
+/**
+ * The stretches of a team whose start is not known, by id, from the team's moves (a join that
+ * says where the player came from shows them arriving).
+ */
+export function unknownStarts(tenures: Tenure[], moves: Move[]): Set<string> {
+  const edge = recordStart(tenures);
+  const came = new Set(
+    moves.filter((m) => m.kind === "join" && (m.other || m.otherName)).map((m) => m.id),
+  );
+  return new Set(
+    tenures.filter((t) => startUnknown(t, came.has(`${t.id}|join`), edge)).map((t) => t.id),
+  );
+}
+
+/**
+ * A stretch's days, in words, for its title: "joined Mar 2022, left Dec 2024". A start that is
+ * only where the records begin is said as no more than that: "playing since at least May 2026".
+ */
+function spanWords(t: Tenure, open = false): string {
+  const day = startDay(t);
+  const from = !day
+    ? ""
+    : open
+      ? `playing since at least ${MONTH.format(noon(day))}`
+      : `${joinDated(t) ? "joined" : "first match"} ${MONTH.format(noon(day))}`;
   const to = t.to
-    ? `${isDated(t.toBy) ? "left" : "last played"} ${MONTH.format(noon(t.to))}`
+    ? `${isDated(t.toBy) ? "left" : "last match"} ${MONTH.format(noon(t.to))}`
     : "still in the team";
   return [t.role, from, to].filter(Boolean).join(", ");
 }
 
-/** A stretch's years: "2022–2024", "Mar–Dec 2024", "since 2025". */
-function rangeOf(t: Tenure): string {
-  const y = (d: string) => d.slice(0, 4);
-  if (!t.to) return t.from ? `since ${MONTH.format(noon(t.from))}` : "Now";
-  if (!t.from) return `until ${MONTH.format(noon(t.to))}`;
-  if (y(t.from) === y(t.to)) {
-    const m = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
-    return `${m.format(noon(t.from))}–${m.format(noon(t.to))} ${y(t.to)}`;
-  }
-  return `${y(t.from)}–${y(t.to)}`;
-}
-
-/** Whether a stretch's days are only days played: no source dates its ends. */
-const played = (t: Tenure) => (!!t.from && !isDated(t.fromBy)) || (!!t.to && !isDated(t.toBy));
-
 /** A team that may not be in the world: by the source's name for it, drawn as a plain disc. */
-function teamSide(atlas: Atlas, id: string | undefined, name?: string): SideView | undefined {
+export function teamSide(
+  atlas: Atlas,
+  id: string | undefined,
+  name?: string,
+): SideView | undefined {
   if (id && atlas.team(id)) return sideOf(atlas, id);
   if (!name) return undefined;
   return {
@@ -166,7 +227,15 @@ export function MoveRow({
 }
 
 /** A heading with a button on its right that shows more of the list, or fewer again. */
-function More({ open, count, onClick }: { open: boolean; count: number; onClick: () => void }) {
+export function More({
+  open,
+  count,
+  onClick,
+}: {
+  open: boolean;
+  count: number;
+  onClick: () => void;
+}) {
   return (
     <button type="button" onClick={onClick} aria-expanded={open}>
       {open ? "Fewer" : `All ${count}`}
@@ -175,20 +244,29 @@ function More({ open, count, onClick }: { open: boolean; count: number; onClick:
   );
 }
 
-/** A team's joins and leaves, the latest first. */
+/**
+ * A team's joins and leaves, the latest first. A first match on the day the team's records
+ * begin is no move at all (`unknown`): the player was there before, and it is left out.
+ */
 export function TeamMoves({
   moves,
   atlas,
   team,
   now,
+  unknown,
 }: {
   moves: Move[];
   atlas: Atlas;
   team: string;
   now: number;
+  /** The stretches whose start is not known, by id. */
+  unknown: Set<string>;
 }) {
   const [all, setAll] = useState(false);
-  const known = moves.filter((m) => atlas.player(m.player));
+  const known = moves.filter(
+    (m) =>
+      atlas.player(m.player) && !(m.kind === "join" && unknown.has(m.id.replace(/\|join$/, ""))),
+  );
   if (!known.length) return null;
   const shown = all ? known.slice(0, 40) : known.slice(0, 6);
   return (
@@ -208,27 +286,62 @@ export function TeamMoves({
   );
 }
 
+const MON = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+
+/** The marks along the top of the chart: years over a long stretch, months over a short one. */
+function ticksOf(start: number, now: number, at: (day: string) => number) {
+  const first = new Date(start);
+  const last = new Date(now);
+  const months =
+    (last.getUTCFullYear() - first.getUTCFullYear()) * 12 +
+    last.getUTCMonth() -
+    first.getUTCMonth();
+  if (months >= 20) {
+    const step = Math.ceil((last.getUTCFullYear() - first.getUTCFullYear() + 1) / 5);
+    const out: { key: string; label: string; left: number }[] = [];
+    for (let y = first.getUTCFullYear() + 1; y <= last.getUTCFullYear(); y += step)
+      out.push({ key: String(y), label: String(y), left: at(`${y}-01-01`) });
+    return out.filter((t) => t.left > 4 && t.left < 94);
+  }
+  const step = months > 8 ? 3 : months > 3 ? 2 : 1;
+  const out: { key: string; label: string; left: number }[] = [];
+  const d = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1));
+  for (; d.getTime() <= now; d.setUTCMonth(d.getUTCMonth() + step)) {
+    const day = d.toISOString().slice(0, 10);
+    // January says its year; the other months go without.
+    out.push({
+      key: day,
+      label: d.getUTCMonth() === 0 ? String(d.getUTCFullYear()) : MON.format(d),
+      left: at(day),
+    });
+  }
+  return out.filter((t) => t.left > 4 && t.left < 94);
+}
+
 /**
  * Who was in the team and when: a line per player with a stretch for each time they were in
- * it, the latest to be in it first. A dated join or leave is a full dot; a first or last day
- * played is a smaller one.
+ * it, the latest to be in it first. A dated join or leave is a full dot; a first or last match
+ * is a smaller one; a stretch that began before the team's records fades in, with no dot.
  */
 export function WhoPlayedWhen({
   tenures,
   atlas,
   color,
   now,
+  unknown,
 }: {
   tenures: Tenure[];
   atlas: Atlas;
   color: string;
   now: number;
+  /** The stretches whose start is not known, by id. */
+  unknown: Set<string>;
 }) {
   const [all, setAll] = useState(false);
   const rows = useMemo(() => {
     const by = new Map<string, Tenure[]>();
     for (const t of tenures) {
-      if (!t.from || /coach|manager|analyst/i.test(t.role ?? "")) continue;
+      if (!startDay(t) || /coach|manager|analyst/i.test(t.role ?? "")) continue;
       by.set(t.player, [...(by.get(t.player) ?? []), t]);
     }
     const end = (list: Tenure[]) =>
@@ -239,18 +352,15 @@ export function WhoPlayedWhen({
   }, [tenures]);
   if (!rows.length) return null;
   const shown = all ? rows : rows.slice(0, 12);
-  const start = Math.min(
-    ...shown.flatMap((r) => r.list.map((t) => Date.parse(`${t.from}T00:00:00Z`))),
+  const first = Math.min(
+    ...shown.flatMap((r) => r.list.map((t) => Date.parse(`${startDay(t)}T00:00:00Z`))),
   );
+  // Room on the left for a stretch that fades in from before the records.
+  const start = first - (now - first) * 0.08;
   const span = Math.max(1, now - start);
   const at = (day: string) =>
     Math.min(100, Math.max(0, ((Date.parse(`${day}T00:00:00Z`) - start) / span) * 100));
-  const first = new Date(start).getUTCFullYear();
-  const last = new Date(now).getUTCFullYear();
-  const step = Math.ceil((last - first + 1) / 5);
-  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i).filter(
-    (y) => (y - first) % step === 0 && at(`${y}-01-01`) > 4,
-  );
+  const ticks = ticksOf(first, now, at);
   return (
     <>
       <h2 className="bx-h2">
@@ -263,9 +373,9 @@ export function WhoPlayedWhen({
         <div className="bx-pp-st" aria-hidden>
           <span />
           <span className="bx-pp-tr">
-            {years.map((y) => (
-              <i key={y} className="bx-pp-yl" style={{ left: `${at(`${y}-01-01`)}%` }}>
-                {y}
+            {ticks.map((y) => (
+              <i key={y.key} className="bx-pp-yl" style={{ left: `${y.left}%` }}>
+                {y.label}
               </i>
             ))}
           </span>
@@ -275,20 +385,31 @@ export function WhoPlayedWhen({
             <b>{atlas.player(player)?.handle ?? plainName(atlas, player)}</b>
             <span className="bx-pp-tr">
               {list.map((t) => {
-                const from = at(t.from!);
+                const open = unknown.has(t.id);
+                const from = at(startDay(t)!);
                 const to = t.to ? at(t.to) : 100;
                 return (
-                  <span key={t.id} title={spanWords(t)}>
+                  <span key={t.id} title={spanWords(t, open)}>
                     <i
                       className="bx-pp-tl"
                       data-on={t.to ? undefined : ""}
-                      style={{ left: `${from}%`, width: `${Math.max(0.6, to - from)}%` }}
+                      data-open={open ? "" : undefined}
+                      style={
+                        open
+                          ? {
+                              left: `calc(${from}% - 18px)`,
+                              width: `calc(${Math.max(0.6, to - from)}% + 18px)`,
+                            }
+                          : { left: `${from}%`, width: `${Math.max(0.6, to - from)}%` }
+                      }
                     />
-                    <i
-                      className="bx-pp-td"
-                      data-p={isDated(t.fromBy) ? undefined : ""}
-                      style={{ left: `${from}%` }}
-                    />
+                    {open ? null : (
+                      <i
+                        className="bx-pp-td"
+                        data-p={joinDated(t) ? undefined : ""}
+                        style={{ left: `${from}%` }}
+                      />
+                    )}
                     {t.to ? (
                       <i
                         className="bx-pp-td"
@@ -303,65 +424,6 @@ export function WhoPlayedWhen({
             </span>
           </Go>
         ))}
-      </div>
-    </>
-  );
-}
-
-/** A player's career: team after team, the latest first, with the days and the role. */
-export function CareerList({
-  tenures,
-  atlas,
-  now,
-}: {
-  tenures: Tenure[];
-  atlas: Atlas;
-  now: number;
-}) {
-  const rows = tenures.filter((t) => atlas.team(t.team));
-  if (!rows.length) return null;
-  const dated = rows.filter((t) => t.from).map((t) => Date.parse(`${t.from}T00:00:00Z`));
-  const start = dated.length ? Math.min(...dated) : now;
-  const span = Math.max(1, now - start);
-  const at = (day: string) =>
-    Math.min(100, Math.max(0, ((Date.parse(`${day}T00:00:00Z`) - start) / span) * 100));
-  return (
-    <>
-      <h2 className="bx-h2">Career</h2>
-      <div className="bx-panel">
-        {rows.map((t) => {
-          const side = sideOf(atlas, t.team);
-          const worn = memberOf(atlas, t.player, t.team);
-          const from = t.from ? at(t.from) : 0;
-          const to = t.to ? at(t.to) : 100;
-          return (
-            <Go
-              key={t.id}
-              to={{ kind: "team", id: t.team }}
-              className="bx-pp-li bx-cr"
-              style={{ "--pp-c": side.color } as CSSProperties}
-            >
-              <Disc side={side} size={34} />
-              <span>
-                <b>{side.name}</b>
-                <span className="bx-cr-role">{t.role ? <Role role={t.role} /> : null}</span>
-                <span className="bx-cr-bar" aria-hidden>
-                  <i
-                    style={{
-                      left: `${from}%`,
-                      width: `${Math.max(2, to - from)}%`,
-                      background: `linear-gradient(90deg, ${worn.color}, ${worn.own ?? worn.color})`,
-                    }}
-                  />
-                </span>
-              </span>
-              <span className="bx-pp-role" data-on={t.to ? undefined : ""} title={spanWords(t)}>
-                {rangeOf(t)}
-                {played(t) ? <small>played</small> : null}
-              </span>
-            </Go>
-          );
-        })}
       </div>
     </>
   );

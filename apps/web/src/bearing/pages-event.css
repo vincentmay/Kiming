@@ -209,127 +209,156 @@
   border-top: 1px solid var(--hair);
 }
 
-/* Places and prize money. */
-.bx-e-place {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: start;
-  padding: 13px 0;
+/*
+ * Everyone in the event, as one list: a group for each place (its prize at the right), or for
+ * those still in it while it runs. Each row a team or a player, how far they went, and who
+ * played for a team here. Two columns of rows where there is room.
+ */
+.bx-e-field {
+  padding: 4px 18px 8px;
+}
+.bx-e-fg + .bx-e-fg {
   border-top: 1px solid var(--hair);
 }
-.bx-e-place:first-child {
-  border-top: 0;
+.bx-e-fgh {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 0 4px;
 }
-.bx-e-place > b {
+.bx-e-fgh > b {
   font-size: 15px;
   font-weight: 800;
   color: var(--ink2);
-  line-height: 24px;
 }
-.bx-e-place[data-first] > b {
+.bx-e-fg[data-first] .bx-e-fgh > b {
   color: var(--sunrise);
 }
-.bx-e-place > span {
-  display: grid;
-  gap: 6px;
+.bx-e-fgh > small {
   min-width: 0;
-}
-.bx-e-place > span > a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  height: 24px;
-  border-radius: 8px;
-}
-@media (hover: hover) {
-  .bx-e-place > span > a:hover b {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-}
-.bx-e-place > span > a b {
-  font-weight: 700;
-  font-size: 14.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bx-e-place small {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink3);
-  line-height: 24px;
-}
-.bx-e-place > em {
-  font-style: normal;
-  font-weight: 750;
-  font-size: 14px;
-  line-height: 24px;
-  white-space: nowrap;
-}
-
-/* Everyone in the event, as chips. */
-.bx-e-ents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.bx-e-ent {
-  height: 44px;
-  padding: 0 16px 0 9px;
-  border-radius: 22px;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  max-width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--hair);
-  font-size: 14.5px;
-  transition:
-    background 0.2s,
-    transform 0.16s var(--out);
-}
-@media (hover: hover) {
-  .bx-e-ent:hover {
-    background: var(--hover);
-  }
-}
-.bx-e-ent:active {
-  transform: scale(0.97);
-}
-.bx-e-ent b {
-  font-weight: 750;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bx-e-ent[data-k="out"] {
-  color: var(--ink2);
-  background: transparent;
-}
-.bx-e-ent[data-k="out"] .bx-disc {
-  opacity: 0.55;
-}
-.bx-e-ent small {
-  font-size: 12px;
-  font-weight: 750;
-  color: var(--ink3);
-}
-.bx-e-ent[data-k="won"] {
-  border-color: transparent;
-  background: var(--accent-soft);
-}
-.bx-e-ent[data-k="won"] small {
-  color: var(--accent);
-}
-.bx-e-leads {
-  flex-basis: 100%;
   font-size: 12.5px;
   font-weight: 650;
   color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-e-fgh > em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.bx-e-fgl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 0 18px;
+  padding-bottom: 8px;
+}
+.bx-e-fr {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin: 0 -10px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  transition:
+    background-color 0.18s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  a.bx-e-fr:hover {
+    background: var(--hover);
+  }
+}
+a.bx-e-fr:active {
+  transform: scale(0.985);
+  background: var(--hover);
+}
+.bx-e-fr .bx-disc {
+  flex: none;
+}
+.bx-e-fr[data-k="out"] .bx-disc {
+  opacity: 0.6;
+}
+.bx-e-fr-none {
+  display: block;
+  min-height: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+.bx-e-frt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bx-e-frt b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+.bx-e-frt b > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-e-frt b .bx-flag {
+  flex: none;
+}
+.bx-e-mine {
+  flex: none;
+  color: var(--sunrise);
+  fill: currentColor;
+}
+.bx-e-frt small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-e-frt .bx-e-frp {
+  color: var(--ink3);
+}
+.bx-e-fr > em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.bx-e-fg[data-one] {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+}
+.bx-e-fg[data-one] .bx-e-fgh,
+.bx-e-fg[data-one] .bx-e-fgl {
+  display: block;
+  padding: 0;
+}
+.bx-e-fg[data-one] .bx-e-fr {
+  margin: 2px -10px;
+}
+.bx-panel.bx-e-field > .bx-e-all {
+  margin: 0 0 4px;
+}
+
+/* The players' clock in chess, among the event's facts. */
+.bx-e-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: bottom;
 }
 
 /*
@@ -1460,10 +1489,7 @@ a.bx-rg-tie:active {
   box-shadow: inset 0 0 0 1px var(--hair);
 }
 
-/* The event's own colour, where it has one: under the stage picked in its line, by its name. */
-.bx .bx-path > button[aria-pressed="true"] {
-  box-shadow: inset 0 -4px 0 var(--event, transparent);
-}
+/* The event's own colour, where it has one: by the name of the stage shown. */
 .bx-e-stagearea > .bx-h2::before {
   content: "";
   align-self: center;
@@ -2188,10 +2214,6 @@ a.bx-pc:active {
     gap: 10px;
     padding: 0 16px;
   }
-  .bx-e-place {
-    grid-template-columns: 76px minmax(0, 1fr) auto;
-    gap: 8px;
-  }
 }
 
 /*
@@ -2230,7 +2252,6 @@ a.bx-pc:active {
   outline-offset: -2px;
 }
 /* Under a list of panels it is a panel of its own; inside a fold or a panel it is a line. */
-.bx-e-ents > .bx-e-all,
 .bx-serieslist > .bx-e-all {
   background: var(--surface);
   border: 1px solid var(--hair);
@@ -2361,9 +2382,6 @@ a.bx-pc:active {
 a.bx-st-cell:active,
 .bx-xt-row:active {
   background: var(--hover);
-}
-.bx-e-place > span > a:active {
-  opacity: 0.6;
 }
 @media (max-width: 899.98px) {
   /* A finger's room for closing the way, without making the mark any larger. */

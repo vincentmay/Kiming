@@ -49,7 +49,7 @@ function Cell({
           : result.result === "live"
             ? `${who} against ${other}, being played`
             : result.result === "hidden"
-              ? `${who} against ${other}, to watch later`
+              ? `${who} against ${other}, score hidden`
               : `${who} against ${other}, to come`;
   return (
     <Link

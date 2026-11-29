@@ -1,39 +1,59 @@
 import "./pages-people.css";
 import {
+  type Atlas,
+  type CareerEvent,
+  type CareerSpan,
   type Match,
   type Player,
-  countryName,
+  type SeasonLine,
+  type Tenure,
   crestImage,
   inkFor,
+  isDated,
   ordinal,
   playerTotals,
+  seasonsOf,
   signatureOf,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
-import type { CSSProperties } from "react";
+import { ChevronDown, ChevronRight, Trophy } from "lucide-react";
+import { type CSSProperties, useState } from "react";
 import { useFidePlayer } from "../lib/fide";
 import { withheldOf } from "../lib/later";
 import { useChampionPool } from "../lib/pool";
+import { type LeagueCareer, useLeagueCareer } from "../lib/careers";
 import { useCareer } from "../lib/rosters";
 import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
+import { CompareLink } from "./compare";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "./model";
-import { LaterFor } from "./later";
-import { CareerList } from "./roster";
+import { More, joinDated, startDay, startUnknown, teamSide as namedSide } from "./roster";
 import { MatchRow } from "./rows";
 import { ClubChip } from "./season";
 import { CardSky, light } from "./sky";
-import { Figures, FollowButton, NowStrip, PersonRow, Year, points, rankOf, yearOf } from "./team";
-import { Champ, Disc, Flag, Later, Ping, Problem, positionOf, TopCard, Waiting } from "./ui";
-
-function age(born: string | undefined, now: number): string | undefined {
-  if (!born) return undefined;
-  const years = Math.floor((now - Date.parse(born)) / (365.25 * 24 * 60 * 60 * 1000));
-  return `${years} years old`;
-}
+import {
+  type EventLine,
+  sinceWords,
+  type Fact,
+  EventFace,
+  Events,
+  Facts,
+  Figures,
+  FollowButton,
+  NowStrip,
+  PersonRow,
+  countryFact,
+  eventsOf,
+  formFor,
+  formOf,
+  points,
+  rankOf,
+  sinceOf,
+  withStintDates,
+} from "./team";
+import { Champ, Disc, Later, Ping, Problem, Role, positionOf, TopCard, Waiting } from "./ui";
 
 /**
  * For someone who plays alone: their run through the event in progress, round by round, as a
@@ -207,12 +227,6 @@ function Listed({ id }: { id: string }) {
       </>
     );
   }
-  const facts = [
-    "Chess",
-    countryName(player.country),
-    player.title,
-    player.born ? `born ${player.born}` : undefined,
-  ].filter(Boolean);
   // The same id, and so the same colour, as once they play at an event Kiming follows.
   const pair = signatureOf({ id, country: player.country });
   return (
@@ -239,16 +253,24 @@ function Listed({ id }: { id: string }) {
             />
             <div>
               <h1>{player.family}</h1>
-              <p>
-                <Flag country={player.country} />
-                {[player.name, ...facts].join(" · ")}
+              <p className="bx-pp-real">
+                {player.title ? <span className="bx-pp-badge">{player.title}</span> : null}
+                {player.name}
               </p>
+              <Facts
+                facts={[
+                  { label: "Game", value: "Chess" },
+                  countryFact(player.country),
+                  !!player.born && { label: "Born", value: String(player.born) },
+                ]}
+              />
             </div>
             <Figures
               figs={player.ratings.slice(0, 3).map((r) => ({ value: r.value, label: r.label }))}
             />
             <div className="bx-eh-acts">
               <FollowButton follow={{ kind: "player", id }} name={player.name} />
+              <CompareLink a={id} />
             </div>
           </div>
         </div>
@@ -281,12 +303,580 @@ function Listed({ id }: { id: string }) {
   );
 }
 
+const BORN = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const MON = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+const noon = (day: string) => new Date(`${day.slice(0, 10)}T12:00:00Z`);
+
+/** A player's age as a fact that turns to the day they were born. */
+function ageFact(born: string | undefined, now: number): Fact | undefined {
+  if (!born) return undefined;
+  const years = Math.floor((now - Date.parse(born)) / (365.25 * 24 * 60 * 60 * 1000));
+  if (!Number.isFinite(years)) return undefined;
+  return {
+    label: "Age",
+    value: String(years),
+    alt: { label: "Born", value: BORN.format(new Date(`${born.slice(0, 10)}T12:00:00Z`)) },
+  };
+}
+
+/** One team of a player's season, with how the stretch began or ended in it, where known. */
+interface SeasonTeam {
+  tenure: Tenure;
+  /** "Joined Mar", "Last match Dec": only what a source dates or the records show. */
+  marks: string[];
+  events: EventLine[];
+}
+
+type Season =
+  | { kind: "year"; year: number; teams: SeasonTeam[]; solo: EventLine[]; matches: Match[] }
+  | { kind: "gap"; from: number; to: number };
+
+/**
+ * A player's career season by season (a season is a year): for each, the teams they played
+ * for with how they came and went, the events they played there and how those went, and their
+ * numbers from the games Kiming has. Years Kiming has nothing for are said as such, not left out.
+ */
+function stretchSeasons(
+  board: Board,
+  player: Player,
+  tenures: Tenure[],
+  own: Match[],
+  solo: EventLine[],
+): Season[] {
+  const { atlas, now } = board;
+  const thisYear = new Date(now).getUTCFullYear();
+  const y = (day: string) => Number(day.slice(0, 4));
+  const came = (t: Tenure) => {
+    const start = startDay(t);
+    return (
+      !!start &&
+      tenures.some(
+        (o) =>
+          o.team !== t.team &&
+          !!o.to &&
+          o.to <= start &&
+          Date.parse(start) - Date.parse(o.to) <= 365 * 86_400_000,
+      )
+    );
+  };
+  const spans = tenures
+    .filter((t) => !/coach|manager|analyst/i.test(t.role ?? ""))
+    .map((t) => ({
+      t,
+      open: startUnknown(t, came(t)),
+      first: startDay(t) ? y(startDay(t)!) : t.to ? y(t.to) : thisYear,
+      last: t.to ? y(t.to) : thisYear,
+    }));
+  const lines = new Map<string, EventLine[]>();
+  const linesOf = (team: string) => {
+    if (!lines.has(team))
+      lines.set(team, eventsOf(board, team, player.discipline, atlas.matchesFor(team)));
+    return lines.get(team)!;
+  };
+  const start = Math.min(thisYear, ...spans.map((s) => s.first), ...solo.map((e) => y(e.t.start)));
+  const out: Season[] = [];
+  for (let year = thisYear; year >= start; year--) {
+    const at = (day: string) => y(day) === year;
+    const teams = spans
+      .filter((s) => s.first <= year && s.last >= year)
+      .map(({ t, open }): SeasonTeam => {
+        const marks: string[] = [];
+        const start = startDay(t);
+        if (start && at(start) && !open)
+          marks.push(`${joinDated(t) ? "Joined" : "First match"} ${MON.format(noon(start))}`);
+        if (t.to && at(t.to))
+          marks.push(`${isDated(t.toBy) ? "Left" : "Last match"} ${MON.format(new Date(t.to))}`);
+        const lo = open ? "0000" : (start ?? "0000");
+        const hi = t.to ?? "9999";
+        const events = linesOf(t.team).filter(
+          (e) => y(e.t.start) === year && e.t.start <= hi && e.t.end >= lo,
+        );
+        return { tenure: t, marks, events };
+      });
+    const mine = solo.filter((e) => y(e.t.start) === year);
+    const ids = new Set([player.id, ...teams.map((s) => s.tenure.team)]);
+    const matches = [
+      ...new Map(
+        [...own, ...teams.flatMap((s) => atlas.matchesFor(s.tenure.team))]
+          .filter((m) => at(m.scheduledAt) && m.sides.some((s) => ids.has(s.competitorId ?? "")))
+          .map((m) => [m.id, m]),
+      ).values(),
+    ];
+    if (!teams.length && !mine.length) {
+      const prev = out.at(-1);
+      if (prev?.kind === "gap") prev.from = year;
+      else out.push({ kind: "gap", from: year, to: year });
+      continue;
+    }
+    out.push({ kind: "year", year, teams, solo: mine, matches });
+  }
+  // A career that starts with years of nothing starts where something is known.
+  while (out.at(-1)?.kind === "gap") out.pop();
+  return out;
+}
+
+/** An event as a small pressable chip: its mark, its short name, how it went. */
+function EventChip({ e }: { e: EventLine }) {
+  return (
+    <Go to={{ kind: "tournament", id: e.t.id }} className="bx-ss-ev" data-k={e.kind}>
+      <EventFace image={e.t.image} size={20} />
+      <span>{e.t.short || e.t.name}</span>
+      <b>
+        {e.kind === "won" ? <Trophy size={13} aria-hidden /> : null}
+        {e.big}
+      </b>
+    </Go>
+  );
+}
+
+/** A player's career, season by season. */
+function Seasons({
+  seasons,
+  atlas,
+  player,
+  unit,
+}: {
+  seasons: Season[];
+  atlas: Atlas;
+  player: Player;
+  unit: string;
+}) {
+  const [all, setAll] = useState(false);
+  if (!seasons.length) return null;
+  const shown = all ? seasons : seasons.slice(0, 4);
+  return (
+    <>
+      <h2 className="bx-h2">
+        Career
+        <small>season by season</small>
+        {seasons.length > 4 ? (
+          <More open={all} count={seasons.length} onClick={() => setAll(!all)} />
+        ) : null}
+      </h2>
+      <div className="bx-ss-list">
+        {shown.map((s) => {
+          if (s.kind === "gap")
+            return (
+              <div key={`gap-${s.from}`} className="bx-ss bx-ss-gap">
+                <b>{s.from === s.to ? s.from : `${s.from}–${s.to}`}</b>
+                <span>Not on record</span>
+              </div>
+            );
+          const form = formOf(s.matches, player.id, unit);
+          const totals = playerTotals(s.matches, player.id);
+          return (
+            <section key={s.year} className="bx-ss">
+              <header>
+                <b>{s.year}</b>
+                {form && totals ? (
+                  <span className="bx-ss-stats" title={form.title}>
+                    <span>
+                      <b>{form.value}</b>
+                      {form.label.split(",")[0]}
+                    </span>
+                    <span>
+                      <b>{totals.games}</b>
+                      {totals.games === 1 ? unit.replace(/s$/, "") : unit}
+                    </span>
+                  </span>
+                ) : null}
+              </header>
+              {s.teams.map(({ tenure, marks, events }) => {
+                const side = sideOf(atlas, tenure.team);
+                return (
+                  <div key={tenure.id} className="bx-ss-team">
+                    <Go to={{ kind: "team", id: tenure.team }} className="bx-ss-who">
+                      <Disc side={side} size={30} />
+                      <span>
+                        <b>{side.name}</b>
+                        {tenure.role || marks.length ? (
+                          <span className="bx-pp-meta">
+                            {tenure.role ? <Role role={tenure.role} /> : null}
+                            {marks.map((m) => (
+                              <small key={m}>{m}</small>
+                            ))}
+                          </span>
+                        ) : null}
+                      </span>
+                      <ChevronRight size={16} aria-hidden />
+                    </Go>
+                    {events.length ? (
+                      <div className="bx-ss-evs">
+                        {events.map((e) => (
+                          <EventChip key={e.t.id} e={e} />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {s.solo.length ? (
+                <div className="bx-ss-evs">
+                  {s.solo.map((e) => (
+                    <EventChip key={e.t.id} e={e} />
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** A count to show in a small cell: "13.4k" from 13,412. */
+function short(n: number): string {
+  return n >= 10_000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n));
+}
+
+/** A season with the events whose results are kept back put in, by key, without their numbers. */
+type CareerSeason = SeasonLine & { kept: Set<string> };
+
+/**
+ * A League career by season, from Leaguepedia's events. While the viewer keeps results back,
+ * the events that reach into the time of a match kept back (or into this year, where none is at
+ * hand) count for nothing: their place, wins and numbers are left out, and the season's totals
+ * and best place are those of the rest.
+ */
+function careerSeasons(events: CareerEvent[], kept: (e: CareerEvent) => boolean): CareerSeason[] {
+  const seasons: CareerSeason[] = seasonsOf(events.filter((e) => !kept(e))).map((s) => ({
+    ...s,
+    kept: new Set<string>(),
+  }));
+  for (const e of events.filter(kept)) {
+    let s = seasons.find((x) => x.year === e.year);
+    if (!s) {
+      s = {
+        year: e.year,
+        teams: [],
+        roles: [],
+        events: [],
+        games: 0,
+        wins: 0,
+        kills: 0,
+        deaths: 0,
+        assists: 0,
+        kept: new Set(),
+      };
+      seasons.push(s);
+    }
+    s.kept.add(e.key);
+    s.events = [...s.events, e].sort((a, b) =>
+      (a.first ?? a.last ?? "").localeCompare(b.first ?? b.last ?? ""),
+    );
+    if (!s.teams.some((t) => t.teamName === e.teamName))
+      s.teams = [...s.teams, { ...(e.team && { team: e.team }), teamName: e.teamName }];
+  }
+  return seasons.sort((a, b) => b.year.localeCompare(a.year));
+}
+
+/** The stretch of a career a season's team belongs to, by Kiming's id or any of its names. */
+function spanOf(
+  spans: CareerSpan[],
+  team: { team?: string; teamName: string },
+  year: string,
+): CareerSpan | undefined {
+  return spans.find(
+    (s) =>
+      ((team.team && s.team === team.team) ||
+        s.teamName === team.teamName ||
+        s.names?.includes(team.teamName)) &&
+      (s.from ?? "0000") <= `${year}-12-31` &&
+      (s.to ?? "9999") >= `${year}-01-01`,
+  );
+}
+
+const STANDING: Record<string, string> = { sub: "Sub", loan: "On loan", inactive: "Inactive" };
+
+/** One team of a career's season: its mark and name, the role, and how the stretch began or ended that year. */
+function CareerTeam({
+  atlas,
+  team,
+  span,
+  year,
+  role,
+}: {
+  atlas: Atlas;
+  team: { team?: string; teamName: string };
+  span?: CareerSpan;
+  year: string;
+  role?: string;
+}) {
+  const known = team.team && atlas.team(team.team) ? team.team : undefined;
+  const side = known ? sideOf(atlas, known) : namedSide(atlas, undefined, team.teamName)!;
+  const marks: string[] = [];
+  if (span?.from?.startsWith(year)) marks.push(`Joined ${MON.format(noon(span.from))}`);
+  if (span?.to?.startsWith(year)) marks.push(`Left ${MON.format(noon(span.to))}`);
+  if (span?.status && STANDING[span.status]) marks.push(STANDING[span.status]!);
+  // A team renamed while the player was in it: the name it had then, and the one it took.
+  if (span && span.teamName !== team.teamName) marks.push(`later ${span.teamName}`);
+  else if (span?.names?.length) marks.push(`was ${span.names.at(-1)}`);
+  const body = (
+    <>
+      <Disc side={side} size={30} />
+      <span>
+        <b>{known ? side.name : team.teamName}</b>
+        {role || marks.length ? (
+          <span className="bx-pp-meta">
+            {role ? <Role role={role} /> : null}
+            {marks.map((m) => (
+              <small key={m}>{m}</small>
+            ))}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  return known ? (
+    <Go to={{ kind: "team", id: known }} className="bx-ss-who">
+      {body}
+      <ChevronRight size={16} aria-hidden />
+    </Go>
+  ) : (
+    <div className="bx-ss-who" data-flat="">
+      {body}
+      <span />
+    </div>
+  );
+}
+
+/** One event of a career: the team's place, the event, and what the player did there. */
+function CareerEventRow({
+  e,
+  atlas,
+  kept,
+  named,
+}: {
+  e: CareerEvent;
+  atlas: Atlas;
+  kept: boolean;
+  /** The season had more than one team: each event says which. */
+  named: boolean;
+}) {
+  const kda =
+    e.games && e.kills !== undefined
+      ? ((e.kills + (e.assists ?? 0)) / Math.max(1, e.deaths ?? 0)).toFixed(1)
+      : undefined;
+  const body = (
+    <>
+      <span
+        className="bx-cr-pl"
+        data-k={kept ? "later" : e.rank === 1 ? "won" : e.rank && e.rank <= 4 ? "top" : undefined}
+      >
+        {kept ? (
+          <Later size="s" />
+        ) : e.place ? (
+          <>
+            {e.rank === 1 ? <Trophy size={13} aria-hidden /> : null}
+            {/* A shared place is its numbers alone: "5–8". */}
+            {e.place.includes("–") ? e.place.replace(/(\d+)(st|nd|rd|th)/g, "$1") : e.place}
+          </>
+        ) : (
+          "–"
+        )}
+      </span>
+      <span>
+        <b>{e.name}</b>
+        {named ? <small>{e.teamName}</small> : null}
+      </span>
+      <span className="bx-cr-n">
+        {kept ? null : kda ? (
+          <>
+            <b>{kda}</b>
+            <small>
+              KDA · {e.games} {e.games === 1 ? "game" : "games"}
+            </small>
+          </>
+        ) : (
+          <small>No games</small>
+        )}
+      </span>
+    </>
+  );
+  const event = e.event && atlas.tournament(e.event) ? e.event : undefined;
+  const label = kept ? `${e.name}, kept back` : e.place ? `${e.name}, ${e.place}` : e.name;
+  return event ? (
+    <Go to={{ kind: "tournament", id: event }} className="bx-cr-ev" aria-label={label}>
+      {body}
+    </Go>
+  ) : (
+    <div className="bx-cr-ev" aria-label={label}>
+      {body}
+    </div>
+  );
+}
+
+/** Events of a season shown before the rest are asked for. */
+const SEASON_EVENTS = 5;
+
+/**
+ * The events of a season that matter most, in the order they were played: the best places
+ * first, then the events between regions, then the most games.
+ */
+function leading(events: CareerEvent[], kept: Set<string>): CareerEvent[] {
+  if (events.length <= SEASON_EVENTS) return events;
+  const top = new Set(
+    [...events]
+      .sort(
+        (a, b) =>
+          Number(kept.has(a.key)) - Number(kept.has(b.key)) ||
+          (a.rank ?? 99) - (b.rank ?? 99) ||
+          Number(!!b.international) - Number(!!a.international) ||
+          (b.games ?? 0) - (a.games ?? 0),
+      )
+      .slice(0, SEASON_EVENTS)
+      .map((e) => e.key),
+  );
+  return events.filter((e) => top.has(e.key));
+}
+
+/** One season of a career: its best place, its numbers, its teams and its events. */
+function CareerSeason({ s, career }: { s: CareerSeason; career: LeagueCareer }) {
+  const [all, setAll] = useState(false);
+  const { atlas } = career;
+  const cells = [
+    { value: String(s.games), label: s.games === 1 ? "Game" : "Games" },
+    s.kda !== undefined && { value: s.kda.toFixed(1), label: "KDA" },
+    s.killShare !== undefined && {
+      value: `${Math.round(s.killShare * 100)}%`,
+      label: "Kill share",
+    },
+    s.csPerGame !== undefined && { value: short(s.csPerGame), label: "CS a game" },
+    s.goldPerGame !== undefined && { value: short(s.goldPerGame), label: "Gold a game" },
+    s.damagePerGame !== undefined && {
+      value: short(s.damagePerGame),
+      label: "Damage a game",
+    },
+  ].filter((c): c is { value: string; label: string } => !!c);
+  const events = all ? s.events : leading(s.events, s.kept);
+  return (
+    <section className="bx-ss">
+      <header>
+        <b>{s.year}</b>
+        {s.best ? (
+          <span className="bx-cr-best" data-k={s.best.rank === 1 ? "won" : undefined}>
+            {s.best.rank === 1 ? <Trophy size={14} aria-hidden /> : null}
+            <b>{s.best.place}</b>
+            <span>{s.best.name}</span>
+          </span>
+        ) : null}
+      </header>
+      {s.games ? (
+        <div className="bx-cr-nums">
+          {cells.map((c) => (
+            <span key={c.label}>
+              <b>{c.value}</b>
+              {c.label}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {s.teams.map((t) => {
+        const roles = [
+          ...new Set(
+            s.events.filter((e) => e.teamName === t.teamName).flatMap((e) => e.role ?? []),
+          ),
+        ];
+        return (
+          <div key={t.teamName} className="bx-ss-team">
+            <CareerTeam
+              atlas={atlas}
+              team={t}
+              span={spanOf(career.spans, t, s.year)}
+              year={s.year}
+              role={roles.join(", ") || undefined}
+            />
+          </div>
+        );
+      })}
+      <div className="bx-cr-evs">
+        {events.map((e) => (
+          <CareerEventRow
+            key={e.key}
+            e={e}
+            atlas={atlas}
+            kept={s.kept.has(e.key)}
+            named={s.teams.length > 1}
+          />
+        ))}
+      </div>
+      {s.events.length > SEASON_EVENTS ? (
+        <button
+          type="button"
+          className="bx-cr-more"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
+          {all ? "Fewer events" : `All ${s.events.length} events`}
+          <ChevronDown
+            size={15}
+            aria-hidden
+            className="bx-mv-more"
+            data-open={all ? "" : undefined}
+          />
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * A League player's whole career from Leaguepedia, season by season: the teams with their days
+ * and renames, the role, every event with the team's place and the player's numbers, and the
+ * season's totals and best place.
+ */
+function CareerSeasons({
+  career,
+  kept,
+}: {
+  career: LeagueCareer;
+  kept: (e: CareerEvent) => boolean;
+}) {
+  const [all, setAll] = useState(false);
+  const seasons = careerSeasons(career.events, kept);
+  if (!seasons.length) return null;
+  const shown = all ? seasons : seasons.slice(0, 3);
+  return (
+    <>
+      <h2 className="bx-h2">
+        Career
+        <small>since {seasons.at(-1)!.year}</small>
+        {seasons.length > 3 ? (
+          <More open={all} count={seasons.length} onClick={() => setAll(!all)} />
+        ) : null}
+      </h2>
+      <div className="bx-ss-list">
+        {shown.map((s) => (
+          <CareerSeason key={s.year} s={s} career={career} />
+        ))}
+      </div>
+      <p className="bx-pp-src">
+        <a
+          href={`https://lol.fandom.com/wiki/${encodeURIComponent(career.page.replace(/ /g, "_"))}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Career from Leaguepedia
+        </a>
+      </p>
+    </>
+  );
+}
+
 export function PlayerPage({ playerId }: { playerId: string }) {
   const board = useBoard(playerId, { side: playerId });
   const { atlas, now } = board;
   const wide = useWide();
   const player = atlas.player(playerId);
   const career = useCareer(atlas, player?.id);
+  // A League player's whole career, where the store has it from Leaguepedia.
+  const league = useLeagueCareer(atlas, player?.id, player?.discipline).career;
   useVisit("player", playerId, !!player);
   // One from before the weeks the screens read at once arrives a moment after the page.
   if (!player && board.loading) return <Waiting inner at="player" />;
@@ -315,10 +905,40 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   const second = side.own !== side.color ? side.own : atlas.signature(player).secondary;
   const teamSide = team ? sideOf(atlas, team.id) : undefined;
   const discipline = atlas.discipline(player.discipline);
+  const unit = discipline.unit.many.toLowerCase();
   const own = atlas.matchesFor(player.id);
   const matches = team ? atlas.matchesFor(team.id) : own;
   const subject = team?.id ?? player.id;
   const totals = playerTotals(matches, player.id);
+  const form = formOf(matches, player.id, unit);
+  // Kiming's own form of the player, from every game with a line of theirs the page has whole.
+  const rated = formFor(
+    team ? [...new Map([...own, ...matches].map((m) => [m.id, m])).values()] : own,
+    player.id,
+    player.discipline,
+  );
+  // While the viewer keeps results of the player's teams back, a career event that reaches into
+  // the time of the first match kept back tells nothing of how it went. Where no such match is
+  // at hand, this year's events are kept back.
+  const withheld = withheldOf(atlas);
+  const keptSince = (id: string) =>
+    atlas
+      .matchesFor(id)
+      .filter((m) => m.veiled)
+      .reduce<string | undefined>(
+        (x, m) => (!x || m.scheduledAt < x ? m.scheduledAt.slice(0, 10) : x),
+        undefined,
+      );
+  const kept = (e: CareerEvent) => {
+    const ids = [e.team, player.id].filter((id): id is string => !!id && withheld.has(id));
+    if (!ids.length) return false;
+    const since = ids
+      .map(keptSince)
+      .filter((d): d is string => !!d)
+      .sort()[0];
+    const end = e.last ?? e.first ?? `${e.year}-12-31`;
+    return since ? end >= since : e.year >= String(new Date(now).getUTCFullYear());
+  };
   const live = matches.filter((m) => m.status === "live");
   const next = matches.filter((m) => m.status === "scheduled").slice(0, 3);
   const done = matches.filter((m) => m.status === "finished").reverse();
@@ -332,10 +952,38 @@ export function PlayerPage({ playerId }: { playerId: string }) {
         .filter((r) => r.player.id !== player.id)
         .sort((x, y) => lane(x.stint.role) - lane(y.stint.role))
     : [];
-  const year = yearOf(board, subject, player.discipline, matches);
+  const events = eventsOf(board, subject, player.discipline, matches);
+  // A League stretch the records show only from their first day begins where Leaguepedia dates
+  // the join, as on the team's page.
+  const tenures = withStintDates(career.tenures, stint ? [stint] : [], player.discipline);
+  const seasons = stretchSeasons(board, player, tenures, own, team ? [] : events);
   const front = live[0] ?? next[0];
   const rank = rankOf(atlas, player.discipline, player.id);
   const teamRank = team ? rankOf(atlas, team.discipline, team.id) : undefined;
+  const role = stint?.role || player.role;
+  // Since when the player is in the team, as far as it is known.
+  const tenure = team ? tenures.find((t) => t.team === team.id && !t.to) : undefined;
+  // Leaguepedia's career dates the join of the stretch going on, renames and all (T1 since SK
+  // Telecom T1); otherwise the line-up and the roster history say what they know.
+  const joined = team
+    ? league?.spans.find((s) => !s.to && s.from && (s.team === team.id || s.current))?.from
+    : undefined;
+  const since = joined
+    ? sinceWords(joined)
+    : stint
+      ? sinceOf(
+          stint,
+          player.discipline,
+          tenure,
+          !!tenure &&
+            startUnknown(
+              tenure,
+              tenures.some(
+                (o) => o.team !== tenure.team && !!o.to && o.to <= (startDay(tenure) ?? ""),
+              ),
+            ),
+        )
+      : undefined;
   // For someone who plays alone: how they stand in what they are playing now. A long match of
   // many games is told by its score; an event of rounds by the points so far.
   const current = team ? undefined : (front ?? own.at(-1));
@@ -368,6 +1016,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
       : run.length && event
         ? { value: `${points(run, player.id)}/${run.length}`, label: `In ${event.short}` }
         : undefined;
+  const rocket = totals?.goals !== undefined;
   const figs = [
     ...(player.rating
       ? [{ value: player.rating.value, label: `${player.rating.system} rating` }]
@@ -376,30 +1025,41 @@ export function PlayerPage({ playerId }: { playerId: string }) {
       ? [{ value: `#${rank}`, label: "World ranking", to: { discipline: player.discipline } }]
       : []),
     ...(standing ? [standing] : []),
-    ...(totals?.rating !== undefined
+    // The player's form, with what it rests on: over how many games, measured against whom.
+    // Under ten games it is provisional, and quieter.
+    ...(rated
       ? [
           {
-            value: totals.rating.toFixed(2),
-            label: `Rating over ${totals.games} ${discipline.unit.many.toLowerCase()}`,
+            value: rated.provisional ? (
+              <span className="bx-fig-p">{rated.value}</span>
+            ) : (
+              rated.value
+            ),
+            label: `${rated.provisional ? "Provisional form" : "Form"} over ${rated.games} ${rated.games === 1 ? "game" : "games"}, ${rated.basis}`,
           },
         ]
-      : []),
-    ...(totals ? [{ value: `${totals.kills}–${totals.deaths}`, label: "Kills, deaths" }] : []),
+      : form
+        ? [{ value: form.value, label: `${form.label.replace(/,/, " over")}` }]
+        : []),
+    ...(totals && rocket
+      ? [
+          { value: totals.goals!, label: "Goals" },
+          { value: totals.saves!, label: "Saves" },
+          { value: totals.score!, label: "Score a game" },
+          { value: totals.games, label: `${discipline.unit.many} on record` },
+        ]
+      : totals
+        ? [
+            {
+              value: `${totals.kills}/${totals.deaths}/${totals.assists}`,
+              label: "Kills, deaths, assists",
+            },
+          ]
+        : []),
     ...(totals?.adr !== undefined
       ? [{ value: Math.round(totals.adr), label: "Damage a round" }]
       : []),
-    ...(totals && totals.rating === undefined
-      ? [{ value: totals.games, label: `${discipline.unit.many} on record` }]
-      : []),
   ];
-  const facts = [
-    team ? undefined : discipline.name,
-    player.name,
-    countryName(player.country),
-    player.title,
-    team ? undefined : (stint?.role ?? player.role),
-    age(player.born, now),
-  ].filter(Boolean);
   const follow = (
     <>
       <FollowButton follow={{ kind: "player", id: player.id }} name={player.handle} />
@@ -412,8 +1072,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
             : "Every match in your calendar. Times only, no results."
         }
       />
-      {/* A player who plays for a team is kept to watch later through the team. */}
-      {team ? null : <LaterFor kind="player" id={player.id} name={player.handle} board={board} />}
+      <CompareLink a={player.id} />
     </>
   );
   // Someone who plays alone has no team beside the results: what is coming stands there instead.
@@ -423,7 +1082,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
         <h2 className="bx-h2">{live.length ? "On now and next" : "Next"}</h2>
         <div className="bx-rows">
           {[...live, ...next].map((m) => (
-            <MatchRow key={m.id} match={m} board={board} day />
+            <MatchRow key={m.id} match={m} board={board} day star={false} />
           ))}
         </div>
       </>
@@ -439,23 +1098,26 @@ export function PlayerPage({ playerId }: { playerId: string }) {
             <Face side={side} second={second} />
             <div>
               <h1>{player.handle}</h1>
-              <p>
-                <Flag country={player.country} />
-                {facts.join(" · ")}
-              </p>
+              {player.name || player.title ? (
+                <p className="bx-pp-real">
+                  {player.title ? <span className="bx-pp-badge">{player.title}</span> : null}
+                  {player.name}
+                </p>
+              ) : null}
+              <Facts
+                facts={[
+                  !team && { label: "Game", value: discipline.name },
+                  countryFact(player.country),
+                  ageFact(player.born, now),
+                  !!role && { label: "Role", value: <Role role={role} /> },
+                ]}
+              />
               {player.discipline === "chess" ? <ClubChip player={player} atlas={atlas} /> : null}
               {team && teamSide ? (
                 <Go to={{ kind: "team", id: team.id }} className="bx-pp-team">
                   <Disc side={teamSide} size={24} />
                   <b>{teamSide.name}</b>
-                  <span>
-                    {[
-                      stint?.role ?? player.role,
-                      stint?.from ? `since ${stint.from.slice(0, 4)}` : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
+                  {since ? <span>{since}</span> : null}
                   <ChevronRight size={15} aria-hidden />
                 </Go>
               ) : null}
@@ -467,9 +1129,8 @@ export function PlayerPage({ playerId }: { playerId: string }) {
         </div>
       </TopCard>
 
-      <Year
-        cards={year}
-        side={team ? (teamSide ?? side) : side}
+      <Events
+        lines={events}
         now={now}
         label={team && teamSide ? `With ${teamSide.name}` : undefined}
       />
@@ -488,7 +1149,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
               </h2>
               <div className="bx-rows">
                 {done.slice(0, team ? 6 : 8).map((m) => (
-                  <MatchRow key={m.id} match={m} board={board} day />
+                  <MatchRow key={m.id} match={m} board={board} day star={false} />
                 ))}
               </div>
             </>
@@ -510,6 +1171,11 @@ export function PlayerPage({ playerId }: { playerId: string }) {
               </div>
             </>
           ) : null}
+          {league ? (
+            <CareerSeasons career={league} kept={kept} />
+          ) : (
+            <Seasons seasons={seasons} atlas={career.atlas} player={player} unit={unit} />
+          )}
         </div>
         <div>
           {team && teamSide ? (
@@ -523,14 +1189,9 @@ export function PlayerPage({ playerId }: { playerId: string }) {
                 <Disc side={teamSide} size={52} />
                 <span>
                   <b>{team.name}</b>
-                  <span>
-                    {[
-                      discipline.name,
-                      stint?.role ?? player.role,
-                      stint?.from ? `since ${stint.from.slice(0, 4)}` : undefined,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                  <span className="bx-pp-meta">
+                    {role ? <Role role={role} /> : <small>{discipline.name}</small>}
+                    {since ? <small>{since}</small> : null}
                   </span>
                 </span>
                 {teamRank ? (
@@ -562,17 +1223,15 @@ export function PlayerPage({ playerId }: { playerId: string }) {
                     atlas={atlas}
                     player={mate}
                     stint={theirs}
-                    since={false}
+                    form={
+                      formFor(matches, mate.id, player.discipline) ?? formOf(matches, mate.id, unit)
+                    }
                   />
                 ))}
               </div>
             </>
           ) : null}
           {!team && wide ? coming : null}
-          {/* One team is already said on the card above. */}
-          {career.tenures.length > 1 || (career.tenures.length === 1 && !team) ? (
-            <CareerList tenures={career.tenures} atlas={career.atlas} now={now} />
-          ) : null}
         </div>
       </div>
       {player.imageCredit ? (

@@ -1,4 +1,5 @@
-import type { GameResult, Match, Stage, Team, Tournament } from "../model.ts";
+import { broadcastOf, platformOf, videoStartOf } from "../broadcasts.ts";
+import type { Broadcast, GameResult, Match, Recording, Stage, Team, Tournament } from "../model.ts";
 import { teamColors } from "./colors.ts";
 import { isTeam } from "./leaguepedia.ts";
 
@@ -44,7 +45,8 @@ export const SETS_QUERY = `query Sets($id: ID!, $page: Int!, $filters: SetFilter
     sets(page: $page, perPage: ${SETS_PER_PAGE}, sortType: STANDARD, filters: $filters) {
       pageInfo { total totalPages }
       nodes {
-        id state round fullRoundText identifier startAt startedAt completedAt winnerId totalGames
+        id state round fullRoundText identifier startAt startedAt completedAt winnerId totalGames vodUrl
+        stream { streamName streamSource }
         phaseGroup { id phase { id } }
         slots { entrant { id name } standing { stats { score { value } } } prereqId prereqType prereqPlacement }
         games { orderNum winnerId entrant1Score entrant2Score }
@@ -122,6 +124,33 @@ export interface SggSet {
   phaseGroup?: { id: number; phase?: { id: number } | null } | null;
   slots?: SggSlot[] | null;
   games?: SggGame[] | null;
+  /** A recording of the whole set, where the organiser entered one. */
+  vodUrl?: string | null;
+  /** The organiser's stream the set was put on: TWITCH, YOUTUBE, HITBOX or STREAMME. */
+  stream?: { streamName?: string | null; streamSource?: string | null } | null;
+}
+
+/**
+ * The organiser's stream a set was put on. Only Twitch is turned into an address: start.gg
+ * gives a YouTube stream by a name that is not always the channel's address.
+ */
+export function streamOfSet(set: SggSet): Broadcast | undefined {
+  const name = set.stream?.streamName?.trim();
+  if (!name || set.stream?.streamSource !== "TWITCH" || !/^\w{2,25}$/.test(name)) return undefined;
+  return broadcastOf(`https://www.twitch.tv/${name}`, { official: true, main: true });
+}
+
+/**
+ * The set's recording, where it is a video on a platform Kiming knows; it starts with the set,
+ * so it belongs to the first game. A link to a channel or to anything else is left out.
+ */
+export function recordingOfSet(set: SggSet): Recording | undefined {
+  const url = set.vodUrl?.trim();
+  if (!url || !/^https?:\/\//i.test(url)) return undefined;
+  const made = broadcastOf(url);
+  if (!made.replay) return undefined;
+  const start = videoStartOf(url);
+  return { url, platform: platformOf(url), ...(start !== undefined && { startSeconds: start }) };
 }
 
 export interface SggEvent extends SggEventRef {
@@ -347,6 +376,8 @@ export function pairSets(
 export interface ScoreFill {
   key: string;
   games: { index: number; winner: number; scores: number[] }[];
+  /** The set's recording, for the match's first game. */
+  vod?: Recording;
 }
 
 /**
@@ -370,7 +401,9 @@ export function scoresOf(set: SggSet, match: KnownMatch, flip: boolean): ScoreFi
     if (!ours || ours.status !== "finished" || !game.scores) continue;
     fills.push({ index, winner: game.winner, scores: game.scores });
   }
-  return fills.length ? { key: match.key, games: fills } : null;
+  const vod = recordingOfSet(set);
+  if (!fills.length && !vod) return null;
+  return { key: match.key, games: fills, ...(vod && { vod }) };
 }
 
 const WORDS = new Set(["the", "of", "and", "rocket", "league", "rl", "series", "event"]);
@@ -519,6 +552,9 @@ export function mapEvent(
       if (next) next.status = "live";
     }
     const at = whenOf(set) ?? start;
+    const vod = recordingOfSet(set);
+    if (vod && games[0]) games[0] = { ...games[0], vods: [vod] };
+    const stream = streamOfSet(set);
     matches.push({
       id: setId(set.id),
       tournamentId: id,
@@ -529,6 +565,10 @@ export function mapEvent(
       status,
       sides,
       games,
+      ...(stream && {
+        stream: { label: "Twitch", url: stream.url },
+        streams: [stream],
+      }),
     });
   }
 

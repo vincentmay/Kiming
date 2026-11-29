@@ -1,0 +1,44 @@
+{
+  "cargoquery": [
+    {
+      "title": {
+        "day": "2016-12-28 00:00:00",
+        "oldName": "T.Bear Gaming",
+        "newName": "Suning",
+        "day__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "day": "2017-12-17 00:00:00",
+        "oldName": "I May",
+        "newName": "Bilibili Gaming",
+        "day__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "day": "2018-02-14 00:00:00",
+        "oldName": "Suning eSports",
+        "newName": "Suning-S",
+        "day__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "day": "2021-11-21 00:00:00",
+        "oldName": "Suning",
+        "newName": "Weibo Gaming",
+        "day__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "day": "2021-12-07 00:00:00",
+        "oldName": "Suning-S",
+        "newName": "Weibo Gaming Youth Team",
+        "day__precision": "1"
+      }
+    }
+  ]
+}

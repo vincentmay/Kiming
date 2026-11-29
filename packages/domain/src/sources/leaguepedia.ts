@@ -164,6 +164,33 @@ export function isTeam(theirs: string, ours: { name: string; short: string }): b
   return initials.length > 1 && initials === folded(ours.name).toLowerCase();
 }
 
+/**
+ * The one team among several that a source's name means. `isTeam` takes a name contained in
+ * another ("Falcons" in "Falcons Force"), so where several match, the same name (marks on
+ * letters aside) wins, then the same short name, then the looser match whose name is nearest
+ * in length, where no other is as near. Valve's "Falcons" is Falcons, never Falcons Force or
+ * Falcons Academy; its "Vitality" is Team Vitality, not Vitality Academy.
+ */
+export function bestTeam<T extends { name: string; short: string }>(
+  theirs: string,
+  teams: readonly T[],
+): T | undefined {
+  const plainName = (text: string) =>
+    folded(text)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+  const want = plainName(theirs);
+  const exact = teams.find((t) => plainName(t.name) === want);
+  if (exact) return exact;
+  const short = teams.find((t) => plainName(t.short) === want);
+  if (short) return short;
+  const loose = teams
+    .filter((t) => isTeam(theirs, t))
+    .map((t) => ({ t, off: Math.abs(plainName(t.name).length - want.length) }))
+    .sort((a, b) => a.off - b.off);
+  return loose[0] && loose[0].off !== loose[1]?.off ? loose[0].t : undefined;
+}
+
 const instant = (at: string) => Date.parse(`${at.replace(" ", "T")}Z`);
 
 /**
@@ -416,20 +443,22 @@ export interface LpTenure {
   joined: string;
 }
 
-/** Everyone the wiki has on these teams right now, with the day each joined. */
+/**
+ * Everyone the wiki has on these teams right now, with the day each joined. From
+ * `TenuresUnbroken`, not `Tenures`: the latter starts a new stretch at every new contract or
+ * change of standing (Bin's in Bilibili Gaming "began" 2026-01-13, Faker's in T1 2023-08-01),
+ * where the unbroken table has the day they came (2022-06-01, 2019-12-08).
+ */
 export function tenuresUrl(teams: string[]): string {
   return url(
-    "Tenures",
+    "TenuresUnbroken",
     { player: "Player", team: "Team", joined: "DateJoin" },
     `IsCurrent='1' AND Team IN (${teams.map(quoted).join(",")})`,
     "Team,DateJoin",
   );
 }
 
-/**
- * The day a player joined a team, as the wiki has it. The wiki starts a new stretch when a
- * player's standing in the team changes, so this is the start of the stretch they are in.
- */
+/** The day a player joined a team, as the wiki's unbroken stretches have it. */
 export function joinedOf(
   rows: LpTenure[],
   team: { name: string; short: string },
@@ -496,27 +525,48 @@ export interface LpSpan {
   left: string;
   next: string;
   current: string;
+  /** The role the player joined in ("Top", "Head Coach"), from the change that began it. */
+  role?: string;
+  /** The standing they joined with: "" when playing, "inactive", "sub", "loan"… */
+  status?: string;
+}
+
+/** The fields of an unbroken stretch, with the role and standing of the change that began it. */
+export const SPAN_FIELDS = {
+  player: "T.Player",
+  team: "T.Team",
+  joined: "T.DateJoin",
+  left: "T.DateLeave",
+  next: "T.NextTeam",
+  current: "T.IsCurrent",
+  role: "RC.Role",
+  status: "RC.Status",
+};
+
+/** `TenuresUnbroken` joined to the change that began each stretch, for its role. */
+export function joinedUrl(where: string, order: string, offset = 0): string {
+  const query = new URLSearchParams({
+    action: "cargoquery",
+    format: "json",
+    tables: "TenuresUnbroken=T,RosterChanges=RC",
+    join_on: "T.RosterChangeIdJoin=RC.RosterChangeId",
+    fields: Object.entries(SPAN_FIELDS)
+      .map(([as, field]) => `${field}=${as}`)
+      .join(","),
+    where,
+    order_by: order,
+    limit: "500",
+  });
+  return `${API}?${query.toString()}${offset ? `&offset=${offset}` : ""}`;
 }
 
 /**
- * Every stretch the wiki has of anyone in these teams, ever: when each joined and left, and
- * where they went. Ordered so that a team's rows come together; `offset` reads on past 500.
+ * Every stretch the wiki has of anyone in these teams, ever: when each joined and left, in what
+ * role, and where they went. Unbroken: a new contract or a spell as a substitute does not
+ * start a new stretch. Ordered so that a team's rows come together; `offset` reads on past 500.
  */
 export function spansUrl(teams: string[], offset = 0): string {
-  const address = url(
-    "Tenures",
-    {
-      player: "Player",
-      team: "Team",
-      joined: "DateJoin",
-      left: "DateLeave",
-      next: "NextTeam",
-      current: "IsCurrent",
-    },
-    `Team IN (${teams.map(quoted).join(",")})`,
-    "Team,DateJoin",
-  );
-  return offset ? `${address}&offset=${offset}` : address;
+  return joinedUrl(`T.Team IN (${teams.map(quoted).join(",")})`, "T.Team,T.DateJoin", offset);
 }
 
 /** The name a player goes by, without the wiki's note on which player of that name it is. */
@@ -540,14 +590,23 @@ export function readSpans(
   rows: LpSpan[],
   team: { name: string; short: string },
   roles: Map<string, string> = new Map(),
-): { who: string; from?: string; to?: string; open?: boolean; role?: string; next?: string }[] {
+): {
+  who: string;
+  page?: string;
+  from?: string;
+  to?: string;
+  open?: boolean;
+  role?: string;
+  next?: string;
+}[] {
   return rows
     .filter((r) => r.player && isTeam(r.team, team) && (isDay(r.joined) || isDay(r.left)))
     .map((r) => {
       const name = plainPlayer(r.player);
-      const role = roles.get(nameKey(name));
+      const role = r.role || roles.get(nameKey(name));
       return {
         who: `@${name}`,
+        page: r.player,
         ...(isDay(r.joined) && { from: r.joined }),
         ...(isDay(r.left) && { to: r.left }),
         ...(r.current === "1" && !isDay(r.left) && { open: true }),

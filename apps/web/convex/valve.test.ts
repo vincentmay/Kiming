@@ -43,3 +43,34 @@ describe("Valve's lineups", () => {
     expect(from).toEqual({ s1: "2026-07-22", s2: undefined, s3: "2024-01-01" });
   });
 });
+
+describe("forgetting Valve's days", () => {
+  test("every team's days and the rankings read are forgotten, nothing else", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("lineups", {
+        key: "valve|ff",
+        team: "ff",
+        game: "cs2",
+        src: "valve",
+        played: [{ from: "2024-03-04", to: "2024-03-04", who: ["@NiKo"] }],
+        at: 1,
+      });
+      await ctx.db.insert("lineups", {
+        key: "e|ev|ff",
+        team: "ff",
+        game: "cs2",
+        src: "events",
+        at: 1,
+      });
+      for (const key of ["valve:files", "valve:past:2024-08-06", "valve:other"])
+        await ctx.db.insert("digests", { key, hash: "read" });
+    });
+    expect(await t.mutation(internal.valve.resetLineups, {})).toEqual({ lineups: 1, digests: 2 });
+    const left = await t.run(async (ctx) => ({
+      lineups: (await ctx.db.query("lineups").collect()).map((r) => r.key),
+      digests: (await ctx.db.query("digests").collect()).map((r) => r.key),
+    }));
+    expect(left).toEqual({ lineups: ["e|ev|ff"], digests: ["valve:other"] });
+  });
+});

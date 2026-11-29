@@ -47,7 +47,10 @@ looked at; every drawing marks it while it is picked. An event's own colour, tak
   many round-robin groups, whatever the stage is called.
 - **Anything else between teams** is a table by matches won and lost, with every result in
   order. Who went through is known from the stage after.
-- **A bracket** is read from its links where the source gives them. A match fed by both losers
+- **A bracket** is read from its links where the source gives them. A match is in the lower
+  bracket where it takes in a loser, where only lower matches feed it, or where its winner goes
+  on to a lower match (RLCS starts its lower bracket with teams from the groups, in rounds that
+  take in no loser, before the upper bracket's losers drop in). A match fed by both losers
   of the round before the final is the match for third place, unless its name says it is an
   elimination match: the same shape inside a group of four is the group's lower half. The
   PandaScore mapper (`sources/pandascore.ts`) names a stage's format by the same rule: a match

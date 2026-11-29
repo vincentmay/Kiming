@@ -447,7 +447,10 @@ export function summarize(
   const live = match.status === "live";
   const d = discipline.id;
   const single = match.bestOf === 1;
-  const resumes = match.status === "scheduled" && match.games.some((g) => g.status === "finished");
+  const resumes =
+    !match.lapsed &&
+    match.status === "scheduled" &&
+    match.games.some((g) => g.status === "finished");
 
   const last = match.games.at(-1);
   const points = (game ?? last)?.scores ?? series;
@@ -472,6 +475,8 @@ export function summarize(
   // A Trackmania field raced against the clock, or round by round until one is left.
   const race = tournament.stages.find((s) => s.id === match.stageId)?.rules?.race;
   const left = sides.length - (order?.length ?? 0);
+  // Over, with more than one without a place (`fieldPlaces` in the domain).
+  const unplaced = match.status === "finished" && !!order && left > 1;
 
   let status: string;
   if (live && veiled) status = "Live";
@@ -495,6 +500,9 @@ export function summarize(
         ? `Live · move ${game.chess?.move ?? 1}`
         : `Live · game ${gameIndex + 1} · move ${game.chess?.move ?? 1}`;
     else status = `Live · ${discipline.unit.one} ${gameIndex + 1}`;
+  } else if (match.lapsed) {
+    // Said to be under way long past when it can have ended: how it went is not known.
+    status = "Result pending";
   } else if (match.status === "scheduled") {
     status = `${times.day(match.scheduledAt, now)} · ${times.clock(match.scheduledAt)}`;
     if (resumes) status = `Continues ${status.replace(/^[A-Z]/, (c) => c.toLowerCase())}`;
@@ -505,6 +513,8 @@ export function summarize(
     // A time attack is not won: its first is the fastest.
     if (race === "time-attack" && typeof w === "number")
       status = `Final · ${sides[w]?.name ?? ""} fastest`;
+    // A field whose source stopped before the last were placed: who won is not known.
+    if (solo && unplaced) status = `Final · top ${left} not confirmed`;
   }
 
   // The score to lead with is the smallest thing that has a real score.
@@ -523,7 +533,9 @@ export function summarize(
             ? "Live"
             : race === "time-attack" && standings[0] && !veiled
               ? `${standings[0].side.name} fastest`
-              : wins(standings[0]?.side) || status,
+              : unplaced
+                ? `Top ${left} not placed`
+                : wins(standings[0]?.side) || status,
     ];
     // Each with what they have: points, a time, or in a knockout nothing but their place.
     const times = (game ?? last)?.times;

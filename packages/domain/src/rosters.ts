@@ -14,6 +14,11 @@ import type { DisciplineId } from "./model.ts";
  *
  * Each stretch keeps which sources said it (`sources`) and how each of its ends is known
  * (`fromBy`, `toBy`), so that a page can say "joined" only where a source dates the join.
+ *
+ * A start is never guessed. `from` is the day a source dates the join, and nothing else; the
+ * first day the player is seen playing for the team is `first`, and where that is also the
+ * first day Kiming has any line-up of the team at all (`firstEdge`), the player may well have
+ * been there long before, and nothing is said of when they came.
  */
 
 /**
@@ -57,7 +62,10 @@ export interface Dated {
   src: RosterSource;
 }
 
-/** A player on the team's roster now, and since when where a source has dated it. */
+/**
+ * A player on the team's roster now, and since when where a source says so: a dated join
+ * (Leaguepedia), or the first match of an unbroken run in Valve's files, which is a day played.
+ */
 export interface Current {
   player: string;
   role?: string;
@@ -73,10 +81,19 @@ export interface Tenure {
   player: string;
   game: DisciplineId;
   role?: string;
+  /** The day the player joined, only where a source dates it (`fromBy`); never a day played. */
   from?: string;
   /** Absent while the player is in the team. */
   to?: string;
   fromBy?: RosterSource;
+  /** The first day the player is known to have played for the team in this stretch, and who says so. */
+  first?: string;
+  firstBy?: RosterSource;
+  /**
+   * `first` is also the first day Kiming has any line-up of the team: the player may have been
+   * in it long before, so the start of the stretch is not known.
+   */
+  firstEdge?: boolean;
   /** How the end is known; on a stretch still open, who says the player is still there. */
   toBy?: RosterSource;
   /** The last day the player is known to have played for the team, and who says so. */
@@ -128,9 +145,21 @@ const apart = (a: string, b: string) => Math.abs(ms(b) - ms(a)) / DAY;
 const later = (a: string | undefined, b: string | undefined) =>
   a === undefined ? b : b === undefined ? a : a > b ? a : b;
 
+/** The earliest day a stretch speaks of: its join where dated, else its first day played. */
+export function startOf(t: Pick<Tenure, "from" | "first">): string | undefined {
+  return t.from ?? t.first;
+}
+
+/** Whether the start of a stretch is known at all: dated, or a first day played that is not the edge of the record. */
+export function startKnown(t: Pick<Tenure, "from" | "first" | "firstEdge">): boolean {
+  return !!t.from || (!!t.first && !t.firstEdge);
+}
+
 interface Run {
-  from: string;
-  fromBy: RosterSource;
+  first: string;
+  firstBy: RosterSource;
+  /** The run begins with the first line-up Kiming has of the team. */
+  edge: boolean;
   to: string;
   toBy: RosterSource;
   role?: string;
@@ -149,6 +178,9 @@ export function runsOf(played: Played[], today: string): Map<string, Run[]> {
     .map((s) => (s.to > today ? { ...s, to: today } : s))
     .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
   const out = new Map<string, Run[]>();
+  // The first day Kiming has any line-up of the team: a run that begins there may have begun
+  // long before.
+  const edgeDay = sessions[0]?.from;
   for (const player of new Set(sessions.flatMap((s) => s.who))) {
     const runs: Run[] = [];
     let missed = 0;
@@ -158,6 +190,7 @@ export function runsOf(played: Played[], today: string): Map<string, Run[]> {
       | {
           events?: [Played, Played];
           valve?: [string, string];
+          opened: string;
           role?: string;
           minor: boolean;
           sources: Set<RosterSource>;
@@ -171,8 +204,9 @@ export function runsOf(played: Played[], today: string): Map<string, Run[]> {
       const startByValve = valve && (!first || valve[0] <= shift(first.to, 3));
       const endByValve = valve && (!last || valve[1] >= shift(last.from, -3));
       runs.push({
-        from: startByValve ? valve[0] : first!.from,
-        fromBy: startByValve ? "valve" : "events",
+        first: startByValve ? valve[0] : first!.from,
+        firstBy: startByValve ? "valve" : "events",
+        edge: open.opened === edgeDay,
         to: endByValve ? valve[1] : last!.to,
         toBy: endByValve ? "valve" : "events",
         role: open.role,
@@ -190,7 +224,7 @@ export function runsOf(played: Played[], today: string): Map<string, Run[]> {
       }
       if (open && missed >= BREAK_MISSED && apart(lastDay, s.from) >= BREAK_DAYS) close();
       missed = 0;
-      open ??= { minor: true, sources: new Set() };
+      open ??= { minor: true, sources: new Set(), opened: s.from };
       open.sources.add(s.src);
       if (s.src === "events") {
         open.events = open.events ? [open.events[0], s] : [s, s];
@@ -239,8 +273,11 @@ function joined(spans: Dated[]): Dated[] {
  *
  * - Where a dated stretch and runs of play overlap (give or take six weeks), they are one
  *   stretch, with the dated days.
- * - A run that no dated stretch speaks of stands as it is, with the days played.
+ * - A run that no dated stretch speaks of stands as it is, with the days played: its start is
+ *   `first`, never `from`.
  * - A player on the roster now has their latest stretch left open, unless a source dates its end.
+ *   A dated join of theirs (`since` by Leaguepedia) is a dated stretch, however long before
+ *   Kiming's record it lies: Faker in T1 since 2019, not since the first match Kiming has.
  */
 export function mergeTenures(input: {
   team: string;
@@ -252,9 +289,22 @@ export function mergeTenures(input: {
 }): Tenure[] {
   const { team, game, today } = input;
   const runs = runsOf(input.played, today);
+  // A dated join of someone on the roster now is a dated stretch still open: it takes in every
+  // run of play since, however long before Kiming's own record it began. Where the source's
+  // own stretches already have the player in the team now, those are the fresher word.
+  const openDated = new Set(
+    (input.dated ?? []).filter((d) => d.open || (d.from && !d.to)).map((d) => d.player),
+  );
+  const fromRoster: Dated[] = (input.current ?? []).flatMap((c) =>
+    c.since && isDated(c.by) && !openDated.has(c.player)
+      ? [{ player: c.player, from: c.since, open: true, role: c.role || undefined, src: c.by! }]
+      : [],
+  );
   const dated = new Map<string, Dated[]>();
   // A stretch that ends before it begins is a slip of the source, and says nothing.
-  for (const d of (input.dated ?? []).filter((x) => !(x.from && x.to && x.from > x.to)))
+  for (const d of [...(input.dated ?? []), ...fromRoster].filter(
+    (x) => !(x.from && x.to && x.from > x.to),
+  ))
     dated.set(d.player, [...(dated.get(d.player) ?? []), d]);
   type Draft = Omit<Tenure, "id">;
   const out: Draft[] = [];
@@ -263,9 +313,10 @@ export function mergeTenures(input: {
     player: "",
     game,
     role: r.role,
-    from: r.from,
+    first: r.first,
+    firstBy: r.firstBy,
+    firstEdge: r.edge || undefined,
     to: r.to,
-    fromBy: r.fromBy,
     toBy: r.toBy,
     last: r.to,
     lastBy: r.toBy,
@@ -279,7 +330,7 @@ export function mergeTenures(input: {
     for (const d of joined(dated.get(player) ?? [])) {
       const lo = d.from ? shift(d.from, -SLACK) : "0000";
       const hi = d.to ? shift(d.to, SLACK) : "9999";
-      const inside = mine.filter((r) => r.from <= hi && r.to >= lo);
+      const inside = mine.filter((r) => r.first <= hi && r.to >= lo);
       for (const r of inside) used.add(r);
       const first = inside[0];
       const last = inside.at(-1);
@@ -296,8 +347,13 @@ export function mergeTenures(input: {
         player,
         game,
         role: last?.role ?? d.role,
-        from: d.from ?? first?.from,
-        fromBy: d.from ? d.src : first?.fromBy,
+        ...(d.from && { from: d.from, fromBy: d.src }),
+        ...(first && {
+          first: first.first,
+          firstBy: first.firstBy,
+          // Dated, the stretch's start is known whatever Kiming's record says.
+          firstEdge: (!d.from && first.edge) || undefined,
+        }),
         ...end,
         last: last?.to,
         lastBy: last?.toBy,
@@ -312,18 +368,18 @@ export function mergeTenures(input: {
   for (const c of input.current ?? []) {
     const theirs = out
       .filter((t) => t.player === c.player)
-      .sort((a, b) => (a.from ?? "").localeCompare(b.from ?? ""));
+      .sort((a, b) => (startOf(a) ?? "").localeCompare(startOf(b) ?? ""));
     const latest = theirs.at(-1);
+    const dayPlayed = c.since && c.by && !isDated(c.by) ? { day: c.since, by: c.by } : undefined;
     if (!latest) {
       out.push({
         team,
         player: c.player,
         game,
         role: c.role || undefined,
-        from: c.since,
-        fromBy: c.since ? c.by : undefined,
+        ...(dayPlayed && { first: dayPlayed.day, firstBy: dayPlayed.by }),
         toBy: "roster",
-        sources: c.by && c.since ? ["roster", c.by] : ["roster"],
+        sources: dayPlayed ? ["roster", dayPlayed.by] : ["roster"],
       });
       continue;
     }
@@ -336,22 +392,26 @@ export function mergeTenures(input: {
       latest.to = undefined;
       latest.toBy = "roster";
     }
-    // A day a source gives for the start of the stretch, where it is about the same start.
+    // Valve's first match of the unbroken run that reaches today, where it is about the same
+    // start: it is finer than the events' first day, and it is not the edge of the record.
     if (
-      c.since &&
-      c.by &&
-      !isDated(latest.fromBy) &&
-      (!latest.from || apart(c.since, latest.from) <= SAME_START)
+      dayPlayed &&
+      !latest.from &&
+      (!latest.first || apart(dayPlayed.day, latest.first) <= SAME_START)
     ) {
-      latest.from = c.since;
-      latest.fromBy = c.by;
-      if (!latest.sources.includes(c.by)) latest.sources.push(c.by);
+      latest.first = dayPlayed.day;
+      latest.firstBy = dayPlayed.by;
+      latest.firstEdge = undefined;
+      if (!latest.sources.includes(dayPlayed.by)) latest.sources.push(dayPlayed.by);
     }
   }
 
   const count = new Map<string, number>();
   return out
-    .sort((a, b) => a.player.localeCompare(b.player) || (a.from ?? "").localeCompare(b.from ?? ""))
+    .sort(
+      (a, b) =>
+        a.player.localeCompare(b.player) || (startOf(a) ?? "").localeCompare(startOf(b) ?? ""),
+    )
     .map((t) => {
       const n = count.get(t.player) ?? 0;
       count.set(t.player, n + 1);
@@ -360,7 +420,7 @@ export function mergeTenures(input: {
         if (tenure[key] === undefined) delete tenure[key];
       return tenure;
     })
-    .sort((a, b) => (a.from ?? "").localeCompare(b.from ?? "") || a.id.localeCompare(b.id));
+    .sort((a, b) => (startOf(a) ?? "").localeCompare(startOf(b) ?? "") || a.id.localeCompare(b.id));
 }
 
 /**
@@ -369,31 +429,33 @@ export function mergeTenures(input: {
  * on the last day they played for this one.
  */
 export function settle(tenures: Tenure[]): Tenure[] {
-  const sorted = [...tenures].sort((a, b) => (a.from ?? "").localeCompare(b.from ?? ""));
+  const sorted = [...tenures].sort((a, b) => (startOf(a) ?? "").localeCompare(startOf(b) ?? ""));
   return sorted.map((t) => {
     if (t.to || t.toBy !== "roster") return t;
-    const since = t.last ?? t.from;
+    const since = t.last ?? startOf(t);
     if (!since) return t;
-    const next = sorted.find(
-      (u) => u.team !== t.team && u.game === t.game && u.from !== undefined && u.from > since,
-    );
+    const next = sorted.find((u) => {
+      const start = startOf(u);
+      return u.team !== t.team && u.game === t.game && start !== undefined && start > since;
+    });
     if (!next) return t;
     return t.last
       ? { ...t, to: t.last, toBy: t.lastBy }
-      : { ...t, to: next.from, toBy: next.fromBy };
+      : { ...t, to: startOf(next), toBy: next.fromBy ?? next.firstBy };
   });
 }
 
 /** Whether a stretch in another team lies inside a dated stretch of this one: a loan. */
 function holder(t: Tenure, all: Tenure[]): Tenure | undefined {
-  if (!t.from || !t.to) return undefined;
+  const start = startOf(t);
+  if (!start || !t.to) return undefined;
   return all.find(
     (o) =>
       o.team !== t.team &&
       o.game === t.game &&
       isDated(o.fromBy) &&
       !!o.from &&
-      o.from < t.from! &&
+      o.from < start &&
       (o.to ? o.to > t.to! : isDated(o.toBy)),
   );
 }
@@ -424,23 +486,34 @@ export function movesOf(main: Tenure[], around: Tenure[] = []): Move[] {
       role: t.role,
       minor: t.minor,
     };
-    if (t.from && t.fromBy) {
+    // A join is the day a source dates, or the first day played; never the first day of
+    // Kiming's own record, which says nothing of when the player came.
+    const join =
+      t.from && t.fromBy
+        ? { date: t.from, by: t.fromBy }
+        : t.first && t.firstBy && !t.firstEdge
+          ? { date: t.first, by: t.firstBy }
+          : undefined;
+    if (join) {
       const before = others
-        .filter((o) => o.to && o.to <= shift(t.from!, SLACK) && apart(o.to, t.from!) <= NEAR)
+        .filter((o) => o.to && o.to <= shift(join.date, SLACK) && apart(o.to, join.date) <= NEAR)
         .sort((a, b) => b.to!.localeCompare(a.to!))[0];
       moves.push({
         id: `${t.id}|join`,
         kind: "join",
-        date: t.from,
-        by: t.fromBy,
+        date: join.date,
+        by: join.by,
         ...base,
         ...(loanFrom ? { other: loanFrom.team, loan: true } : before ? { other: before.team } : {}),
       });
     }
     if (t.to && t.toBy) {
       const after = others
-        .filter((o) => o.from && o.from >= shift(t.to!, -SLACK) && apart(o.from, t.to!) <= NEAR)
-        .sort((a, b) => a.from!.localeCompare(b.from!))[0];
+        .filter((o) => {
+          const start = startOf(o);
+          return !!start && start >= shift(t.to!, -SLACK) && apart(start, t.to!) <= NEAR;
+        })
+        .sort((a, b) => startOf(a)!.localeCompare(startOf(b)!))[0];
       moves.push({
         id: `${t.id}|leave`,
         kind: "leave",
@@ -469,7 +542,7 @@ export function movesOf(main: Tenure[], around: Tenure[] = []): Move[] {
 export function careerOf(tenures: Tenure[]): Tenure[] {
   return settle(tenures).sort(
     (a, b) =>
-      (b.from ?? "9999").localeCompare(a.from ?? "9999") ||
+      (startOf(b) ?? "9999").localeCompare(startOf(a) ?? "9999") ||
       (b.to ?? "9999").localeCompare(a.to ?? "9999"),
   );
 }

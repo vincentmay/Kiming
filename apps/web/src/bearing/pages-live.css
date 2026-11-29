@@ -1,0 +1,438 @@
+/*
+ * Live, below the match in front: what else is live, what is next and what has just ended, each
+ * grouped under its event as a football app groups by competition. On a wide screen the events
+ * being played now stand in a rail beside it.
+ */
+
+.lv-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 40px;
+  align-items: start;
+}
+.lv-cols:not(:has(> .lv-rail)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lv-main {
+  min-width: 0;
+}
+.lv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+/* A single event live takes the whole width rather than leave half of it empty. */
+.lv-grid > :only-child {
+  grid-column: 1 / -1;
+}
+.lv-pair-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  align-items: start;
+}
+.lv-stack,
+.lv-evs {
+  display: grid;
+  gap: 14px;
+}
+.lv-stack > .bx-quiet {
+  margin: 4px;
+}
+
+/* One event: its name on top, its matches below, divided by hairlines. */
+.lv-grp {
+  border-radius: var(--r-row);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  overflow: hidden;
+}
+.lv-head,
+.lv-row,
+.lv-ev {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.18s,
+    transform 0.16s var(--out);
+}
+.lv-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px 10px 16px;
+  color: var(--ink);
+}
+.lv-name {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 1px;
+}
+.lv-name small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A festival's section is at the end of its name ("London Chess Classic 2026: Masters"): the
+   name takes a second line rather than lose it. */
+.lv-name b,
+.lv-ev-main > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.lv-name b {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.lv-name small {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.lv-aside {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.lv-aside svg {
+  color: var(--ink3);
+}
+.lv-list {
+  display: grid;
+}
+
+/* A match: when on the left, the two sides one above the other, the score on the right. */
+.lv-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 9px 14px 9px 16px;
+  color: var(--ink);
+}
+.lv-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  border-top: 1px solid var(--hair);
+}
+.lv-when {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.lv-when b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.lv-when small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-when[data-s="live"] b {
+  color: var(--accent);
+}
+.lv-when[data-s="soon"] small {
+  color: var(--sunrise);
+}
+
+.lv-pair {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.lv-side {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  min-width: 0;
+}
+.lv-side:not(:has(.lv-colour)) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.lv-side > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-side > b {
+  min-width: 18px;
+  text-align: right;
+  font-size: 16px;
+  font-weight: 800;
+}
+/* The winner stands; the loser steps back. */
+.lv-side[data-k="won"] {
+  font-weight: 800;
+}
+.lv-side[data-k="lost"] {
+  font-weight: 550;
+  color: var(--ink2);
+}
+.lv-side[data-k="lost"] > b {
+  font-weight: 650;
+  color: var(--ink3);
+}
+/* Who has White and who Black, as the pieces. */
+.lv-colour {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--ink3);
+}
+.lv-colour[data-c="white"] {
+  background: #fff;
+}
+.lv-colour[data-c="black"] {
+  background: #000;
+  box-shadow: inset 0 0 0 1.5px var(--ink2);
+}
+.lv-veil {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+/* Names give way to the hidden score beside them, never run under it. */
+.lv-pair:has(> .lv-veil) > .lv-side {
+  padding-right: 88px;
+}
+.lv-pair:has(.lv-if) .lv-veil {
+  top: 28px;
+}
+/* A match the viewer's team only reaches by winning another. */
+.lv-if {
+  justify-self: start;
+  max-width: 100%;
+  margin-top: 1px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-star {
+  justify-self: end;
+}
+
+/* A field of many: its name, then its podium. */
+.lv-field {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.lv-field > b {
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-field > small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-field > .bx-later {
+  justify-self: start;
+}
+.lv-podium {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.lv-podium > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.lv-podium > span:first-child {
+  flex-shrink: 0;
+  max-width: 60%;
+}
+.lv-podium > span:not(:first-child) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-podium i {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--ink3);
+}
+.lv-podium [data-k="won"] {
+  color: var(--ink);
+  font-weight: 800;
+}
+.lv-podium [data-k="won"] svg {
+  color: var(--sunrise);
+  flex: none;
+}
+
+/* The events being played now. */
+.lv-rail > .bx-h2 {
+  margin-top: 32px;
+}
+.lv-ev {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 11px 16px;
+  border-radius: var(--r-row);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  color: var(--ink);
+}
+.lv-ev-main {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.lv-ev-main > b {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.lv-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.lv-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.lv-ev-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.lv-ev-foot > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-ev-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+/* Pressed, pointed at, reached by keyboard. */
+@media (hover: hover) {
+  .lv-head:hover,
+  .lv-row:hover {
+    background: var(--hover);
+  }
+  .lv-ev:hover {
+    border-color: var(--edge);
+  }
+  .lv-head:hover .lv-aside svg {
+    color: var(--ink);
+  }
+}
+.lv-head:active,
+.lv-row:active {
+  background: var(--hover);
+}
+.lv-ev:active {
+  transform: scale(0.985);
+}
+.lv-head:focus-visible,
+.lv-row:focus-visible {
+  outline-offset: -3px;
+}
+.lv-grp:has(> .lv-head:focus-visible) {
+  overflow: visible;
+}
+
+@media (max-width: 1179.98px) {
+  .lv-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .lv-evs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 899.98px) {
+  .lv-grid,
+  .lv-pair-cols,
+  .lv-evs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .lv-pair-cols {
+    gap: 0;
+  }
+  .lv-rail > .bx-h2 {
+    margin-top: 26px;
+  }
+  .lv-row {
+    grid-template-columns: 58px minmax(0, 1fr) 16px;
+    padding: 9px 12px 9px 14px;
+    gap: 8px;
+  }
+  .lv-row::before {
+    left: 14px;
+  }
+  .lv-head {
+    padding: 10px 10px 10px 14px;
+  }
+}

@@ -1,14 +1,15 @@
 import { seriesScore, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Play, Rows3, Star, Zap } from "lucide-react";
+import { ArrowRight, ChevronRight, Rows3, Star, Zap } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import type { Board } from "./board";
+import { MainWatch, watch as play } from "./streams";
 import { Go } from "./links";
 import { type MatchView, type SideView, bestOf } from "./model";
 import { CardSky, light } from "./sky";
 import { until } from "./time";
-import { LaterButton } from "./later";
-import { Disc, Later, Ping, Score, Tick, TopCard, revealed } from "./ui";
+import { timeControlOf } from "./match";
+import { Disc, EventMark, Later, Ping, Score, Tick, TopCard, revealed } from "./ui";
 
 const ROOM = "(min-width: 1100px) and (min-height: 720px)";
 
@@ -94,6 +95,12 @@ export function StateTag({ view, now }: { view: MatchView; now: number }) {
         Final
       </span>
     );
+  if (match.lapsed)
+    return (
+      <span className="bx-tag" data-k="done">
+        Result pending
+      </span>
+    );
   const soon = Date.parse(match.scheduledAt) - now < 60 * 60_000;
   return (
     <span className="bx-tag" data-k={soon ? "soon" : "later"}>
@@ -134,7 +141,7 @@ function figure(view: MatchView, board: Board): { kind?: "time" | "words"; node:
   const { match } = view;
   if (match.status === "scheduled" && !view.resumes)
     return { kind: "time", node: board.times.clock(match.scheduledAt) };
-  if (view.veiled) return { kind: "words", node: <Later size="l" /> };
+  if (view.veiled) return { kind: "words", node: <Later size="l" id={match.id} /> };
   if (view.headline.length === 2) {
     // While it is played, a number that changes rises into place.
     const part = (text: string | undefined) => (view.live ? <Tick>{text ?? ""}</Tick> : text);
@@ -152,7 +159,7 @@ function figure(view: MatchView, board: Board): { kind?: "time" | "words"; node:
 }
 
 /** What stands under the figure: where the game is, when it was, or how long it will be. */
-function under(view: MatchView, board: Board): string {
+function under(view: MatchView, board: Board, page = false): string {
   const { match } = view;
   if (view.live) {
     const where = view.status.replace(/^Live( · )?/, "");
@@ -167,7 +174,8 @@ function under(view: MatchView, board: Board): string {
   const parts = [
     board.times.day(match.scheduledAt, board.now),
     match.bestOf > 1 ? bestOf(match.bestOf) : "",
-    match.stream && match.stream.url !== "#" ? match.stream.label : "",
+    // On its own page the stream is a button of the card.
+    match.stream && match.stream.url !== "#" && !page ? match.stream.label : "",
   ];
   return parts.filter(Boolean).join(" · ");
 }
@@ -215,7 +223,7 @@ export function Front({
     return side.color.startsWith("#") ? side.color : undefined;
   };
   const fig = figure(view, board);
-  const line = under(view, board);
+  const line = under(view, board, page);
   const won = over ? winnerOf(match) : undefined;
   const followed = sides.filter((s) => s.id && board.atlas.followsCompetitor(s.id));
   // Before a start the viewer is waiting for, first light: a pale indigo glow from below.
@@ -226,13 +234,12 @@ export function Front({
       {children}
     </Link>
   );
+  // The main broadcast (or a finished match's recording), played in the app where the platform
+  // allows it; on the match's own page it is there whatever the state.
   const watch =
-    live && stream ? (
-      <a href={stream.url} target="_blank" rel="noreferrer" className="bx-btn" data-k="main">
-        <Play size={15} data-fill="" aria-hidden />
-        Watch on {stream.label.replace(/^.* on /, "")}
-      </a>
-    ) : page ? null : (
+    (live && stream) || page ? (
+      <MainWatch match={match} onWatch={play} kind={live ? "main" : "quiet"} />
+    ) : (
       open(
         <>
           <Rows3 size={15} aria-hidden />
@@ -258,6 +265,39 @@ export function Front({
     </span>
   ) : null;
   const sky = <CardSky first={first} />;
+  /**
+   * On the match's own page the event and its part are the ways to them: the event's name opens
+   * the event, the part (a stage, a round) opens the event at the drawing the match is in.
+   */
+  const toEvent = (children: ReactNode, part = false, className = "bx-hlink") => (
+    <Link
+      to="/tournament/$tournamentId"
+      params={{ tournamentId: view.tournament.id }}
+      hash={part ? match.stageId : undefined}
+      className={className}
+    >
+      {children}
+    </Link>
+  );
+  const named = page ? (
+    toEvent(
+      <>
+        {view.tournament.image ? <EventMark image={view.tournament.image} size={20} /> : null}
+        <b>{view.tournament.name}</b>
+      </>,
+    )
+  ) : (
+    <b>{view.tournament.name}</b>
+  );
+  // On its own page a part its source calls only "Matches" or "Rounds" is said by its round,
+  // where that says more, and otherwise not at all.
+  const bare = (s: string | undefined) => !s || /^(rounds?|matches)$/i.test(s);
+  const round = board.atlas.roundOf(match)?.name;
+  const where = !page || !bare(view.where) ? view.where : bare(round) ? "" : round!;
+  const part = page ? toEvent(where, true) : where;
+  // On a chess match's own page, the clock the players have stands where the game is named.
+  const clock = page ? timeControlOf(view.tournament) : undefined;
+  const kind = clock ? `${view.discipline.name} · ${clock}` : view.discipline.name;
   // `named`: the link holds only a logo, so it carries the name for whoever cannot see it.
   const team = (side: SideView | undefined, mark: ReactNode, named = false) =>
     side?.id ? (
@@ -286,9 +326,10 @@ export function Front({
           <div className="bx-hrow">
             <StateTag view={view} now={board.now} />
             <span>
-              <b>{view.tournament.name}</b> · {view.where}
+              {named}
+              {where ? <> · {part}</> : null}
             </span>
-            {reason ?? <span className="bx-why">{view.discipline.name}</span>}
+            {reason ?? <span className="bx-why">{kind}</span>}
           </div>
           <div className="bx-duel" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
             <div className="bx-fig" style={{ textAlign: "left" }}>
@@ -298,10 +339,7 @@ export function Front({
               <small>{view.subs.filter(Boolean).join(" · ") || line}</small>
             </div>
           </div>
-          <div className="bx-hfoot">
-            {watch}
-            {page ? <LaterButton match={match} board={board} /> : null}
-          </div>
+          <div className="bx-hfoot">{watch}</div>
         </div>
       </TopCard>
     );
@@ -324,10 +362,25 @@ export function Front({
         <div className="bx-stage-in">
           <div className="bx-cl">
             <StateTag view={view} now={board.now} />
-            <span>
-              <b>{view.tournament.name}</b>
-              <small>{[why, view.where].filter(Boolean).join(" · ")}</small>
-            </span>
+            {page ? (
+              // One press on a phone: the event, opened at the part the match is in.
+              toEvent(
+                <>
+                  <span>
+                    <b>{view.tournament.name}</b>
+                    <small>{where}</small>
+                  </span>
+                  <ChevronRight size={16} aria-hidden />
+                </>,
+                true,
+                "bx-hlink bx-hev",
+              )
+            ) : (
+              <span>
+                <b>{view.tournament.name}</b>
+                <small>{[why, view.where].filter(Boolean).join(" · ")}</small>
+              </span>
+            )}
           </div>
           <div className="bx-cmid">
             <div className="bx-cduel">
@@ -355,10 +408,7 @@ export function Front({
           </div>
           {/* A star for one of two sides could not say whose it was: following a side is
               done on its line-up, its page or in search. */}
-          <div className="bx-cr">
-            {watch}
-            {page ? <LaterButton match={match} board={board} /> : null}
-          </div>
+          <div className="bx-cr">{watch}</div>
         </div>
       </TopCard>
     );
@@ -379,10 +429,11 @@ export function Front({
         <div className="bx-hrow">
           <StateTag view={view} now={board.now} />
           <span>
-            <b>{view.tournament.name}</b> · {view.where}
+            {named}
+            {where ? <> · {part}</> : null}
             {match.bestOf > 1 ? ` · ${bestOf(match.bestOf)}` : ""}
           </span>
-          {reason ?? <span className="bx-why">{view.discipline.name}</span>}
+          {reason ?? <span className="bx-why">{kind}</span>}
         </div>
         <div className="bx-duel">
           {team(
@@ -427,9 +478,9 @@ export function Front({
         </div>
         <div className="bx-hfoot">
           {watch}
-          {page ? <LaterButton match={match} board={board} /> : null}
           {way}
-          <Chips view={view} />
+          {/* On its own page the games are told under the card, as tabs. */}
+          {page ? null : <Chips view={view} />}
         </div>
       </div>
     </TopCard>

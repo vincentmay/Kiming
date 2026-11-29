@@ -31,6 +31,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { fingerprint } from "./ingest";
+import { recording } from "./validators";
 
 /**
  * Rocket League from start.gg: the RLCS open qualifiers and the largest community events, read
@@ -257,6 +258,7 @@ export const scores = internalMutation({
         games: v.array(
           v.object({ index: v.number(), winner: v.number(), scores: v.array(v.number()) }),
         ),
+        vod: v.optional(recording),
       }),
     ),
     digest: v.object({ key: v.string(), hash: v.string() }),
@@ -272,6 +274,11 @@ export const scores = internalMutation({
       if (!row) continue;
       let shown = false;
       const games = row.doc.games.map((game, i) => {
+        // The set's recording begins with its first game, once that game has been played.
+        if (i === 0 && fill.vod && !game.vods?.length && game.status === "finished") {
+          shown = true;
+          game = { ...game, vods: [fill.vod] };
+        }
         const read = fill.games.find((g) => g.index === i);
         if (!read || game.status !== "finished" || game.winner !== read.winner) return game;
         if (game.scores) {

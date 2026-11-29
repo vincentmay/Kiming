@@ -70,7 +70,12 @@ function nadeo(asked: Asked[], results: () => unknown = () => fixture.results) {
 }
 
 const cupRequests = (asked: Asked[]) =>
-  asked.filter((a) => !a.url.includes("/cups-of-the-day") && !a.url.includes("/authentication/"));
+  asked.filter(
+    (a) =>
+      !a.url.includes("/cups-of-the-day") &&
+      !a.url.includes("/authentication/") &&
+      !a.url.startsWith("https://trackmania.io/"),
+  );
 
 afterEach(() => {
   vi.useRealTimers();

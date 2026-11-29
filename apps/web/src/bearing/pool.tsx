@@ -330,6 +330,7 @@ export function PoolDrawing({
                 board={board}
                 wide={wide && !many}
                 focus={focus}
+                onFocus={onFocus}
               />
             </div>
           ))}

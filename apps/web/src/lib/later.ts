@@ -1,11 +1,19 @@
-import { Atlas, type Mark, veil } from "@bearing/domain";
+import { Atlas, type Covers, type Mark, veil } from "@bearing/domain";
 import { useSyncExternalStore } from "react";
+import type { HideScores } from "./prefs";
 
 /**
- * Watch later: the results the viewer keeps from themselves until they have seen the match.
- * Signed out the marks stay on this device, the way follows do; signed in they are the
- * account's (`convex/watchLater.ts`). The world every screen reads has them applied once, here,
- * through `@bearing/domain`'s `veil`: no screen looks at the marks itself.
+ * Hidden scores: the results the viewer keeps from themselves until they reveal them, one match
+ * at a time. Which results are hidden is one choice in the settings (`prefs.ts`): none, those of
+ * what they follow, or all. A match revealed is a mark, `watched`, kept the way follows are: on
+ * this device signed out, in the account signed in (`convex/watchLater.ts`). A match marked
+ * without `watched` (as "Watch later" used to mark one) stays hidden until it is revealed.
+ *
+ * Marks on a whole team, player or event, which "Watch later" also set, are no longer applied:
+ * nothing on the screens could clear them any more. They are left where they are, unread.
+ *
+ * The world every screen reads has all this applied once, here, through `@bearing/domain`'s
+ * `veil`: no screen looks at the marks or the choice itself.
  */
 
 // ---- On this device ----
@@ -97,6 +105,7 @@ export function keepAccountCopy(list: Mark[] | null) {
 
 interface Seen {
   marks: Mark[];
+  scores: HideScores;
   atlas: Atlas;
   /** Every match kept back, and the marked matches that keep it back. */
   causes: Map<string, string[]>;
@@ -112,11 +121,25 @@ const whole = new WeakMap<Atlas, { raw: Atlas; seen: Seen }>();
 const NO_CAUSES = new Map<string, string[]>();
 const NO_ONE = new Set<string>();
 
-/** The world with the viewer's marks applied; the same atlas for the same world and marks. */
-export function veilAtlas(raw: Atlas, marks: Mark[]): Atlas {
+/** Which of the world's matches the viewer's choice hides, or none. */
+function coversOf(raw: Atlas, scores: HideScores): Covers | undefined {
+  if (scores === "all") return () => true;
+  if (scores === "followed") return (m) => raw.isFollowed(m);
+  return undefined;
+}
+
+/**
+ * The world with the viewer's marks and choice applied; the same atlas for the same world, marks
+ * and choice. Only marks on single matches count (see above).
+ */
+export function veilAtlas(raw: Atlas, marks: Mark[], scores: HideScores): Atlas {
   const known = seen.get(raw);
-  if (known && known.marks === marks) return known.atlas;
-  const { world, causes } = veil(raw.world, marks);
+  if (known && known.marks === marks && known.scores === scores) return known.atlas;
+  const { world, causes } = veil(
+    raw.world,
+    marks.filter((m) => m.kind === "match"),
+    coversOf(raw, scores),
+  );
   const atlas = world === raw.world ? raw : new Atlas(world);
   const withheld = new Set<string>();
   for (const id of causes.keys()) {
@@ -124,7 +147,7 @@ export function veilAtlas(raw: Atlas, marks: Mark[]): Atlas {
     if (m?.status !== "finished") continue;
     for (const s of m.sides) if (s.competitorId) withheld.add(s.competitorId);
   }
-  const entry: Seen = { marks, atlas, causes, withheld };
+  const entry: Seen = { marks, scores, atlas, causes, withheld };
   seen.set(raw, entry);
   if (atlas !== raw) whole.set(atlas, { raw, seen: entry });
   return atlas;
@@ -153,7 +176,7 @@ export function withheldOf(atlas: Atlas): Set<string> {
 /** When each match was last shown again, so that its result arrives rather than appears. */
 const shown = new Map<string, number>();
 
-/** Results about to be shown again: each draws itself in, once. */
+/** Results about to be revealed: each draws itself in, once. */
 export function reveal(ids: Iterable<string>) {
   const at = Date.now();
   for (const id of ids) shown.set(id, at);

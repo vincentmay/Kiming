@@ -1,0 +1,148 @@
+{
+  "match": {
+    "teams": [
+      {
+        "id": "100205573495116443",
+        "name": "Gen.G Esports",
+        "code": "GEN"
+      },
+      {
+        "id": "99566404853854212",
+        "name": "BILIBILI GAMING",
+        "code": "BLG"
+      }
+    ],
+    "games": [
+      {
+        "id": "115660540726095134",
+        "number": 1,
+        "state": "completed",
+        "teams": [
+          {
+            "id": "100205573495116443",
+            "side": "blue"
+          },
+          {
+            "id": "99566404853854212",
+            "side": "red"
+          }
+        ],
+        "vods": [
+          {
+            "parameter": "hh8EoaerH6o",
+            "locale": "de-DE",
+            "provider": "youtube",
+            "offset": 0,
+            "startMillis": 2077000,
+            "endMillis": 6049000
+          },
+          {
+            "parameter": "c5ZgeZ0QdDI",
+            "locale": "en-US",
+            "provider": "youtube",
+            "offset": 0,
+            "startMillis": 1000,
+            "endMillis": 3973000
+          },
+          {
+            "parameter": "QZCHpYleJnc",
+            "locale": "es-MX",
+            "provider": "youtube",
+            "offset": 0,
+            "startMillis": null,
+            "endMillis": null
+          },
+          {
+            "parameter": "2928754940",
+            "locale": "hu-HU",
+            "provider": "twitch",
+            "offset": 0,
+            "startMillis": 7992000,
+            "endMillis": 11964000
+          },
+          {
+            "parameter": "212660955",
+            "locale": "ko-KR",
+            "provider": "afreecatv",
+            "offset": 0,
+            "startMillis": null,
+            "endMillis": null
+          }
+        ]
+      },
+      {
+        "id": "115660540726095135",
+        "number": 2,
+        "state": "completed",
+        "teams": [
+          {
+            "id": "100205573495116443",
+            "side": "blue"
+          },
+          {
+            "id": "99566404853854212",
+            "side": "red"
+          }
+        ],
+        "vods": [
+          {
+            "parameter": "hh8EoaerH6o",
+            "locale": "de-DE",
+            "provider": "youtube",
+            "offset": 0,
+            "startMillis": 6024000,
+            "endMillis": 10746000
+          },
+          {
+            "parameter": "c5ZgeZ0QdDI",
+            "locale": "en-US",
+            "provider": "youtube",
+            "offset": 0,
+            "startMillis": 2855000,
+            "endMillis": 7577000
+          },
+          {
+            "parameter": "Ck_nt1V-Jvw",
+            "locale": "es-MX",
+            "provider": "youtube",
+            "offset": 0,
+            "startMillis": null,
+            "endMillis": null
+          },
+          {
+            "parameter": "2928754940",
+            "locale": "hu-HU",
+            "provider": "twitch",
+            "offset": 0,
+            "startMillis": 12038000,
+            "endMillis": 16760000
+          },
+          {
+            "parameter": "212663201",
+            "locale": "ko-KR",
+            "provider": "afreecatv",
+            "offset": 0,
+            "startMillis": null,
+            "endMillis": null
+          }
+        ]
+      },
+      {
+        "id": "115660540726095138",
+        "number": 5,
+        "state": "unneeded",
+        "teams": [
+          {
+            "id": "100205573495116443",
+            "side": "blue"
+          },
+          {
+            "id": "99566404853854212",
+            "side": "red"
+          }
+        ],
+        "vods": []
+      }
+    ]
+  }
+}

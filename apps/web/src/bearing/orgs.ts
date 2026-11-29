@@ -149,6 +149,8 @@ export function orgSide(atlas: Atlas, org: Org, teams = teamsOf(atlas, org)): Si
     color,
     ink: inkOn(color),
     plural: true,
+    // The organisation's own mark from the store, where it has no team in Kiming to lend one.
+    image: "image" in org ? (org as { image?: string }).image : undefined,
   };
 }
 

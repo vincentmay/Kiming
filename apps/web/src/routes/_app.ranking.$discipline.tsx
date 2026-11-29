@@ -1,13 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { RankingPage } from "../bearing/ranking";
+import type { SystemId } from "../bearing/systems";
 
 export const Route = createFileRoute("/_app/ranking/$discipline")({
-  // `by=kiming` opens on Kiming's own rating where the game has a ranking of its makers too.
-  validateSearch: (search: Record<string, unknown>): { by?: "kiming" } =>
-    search.by === "kiming" ? { by: "kiming" } : {},
+  // `by` picks the system where a game has more than one: Kiming's own rating, or the one
+  // somebody else keeps (Valve's, FIDE's). Without it the page opens on the latter.
+  validateSearch: (search: Record<string, unknown>): { by?: SystemId } =>
+    search.by === "kiming" || search.by === "official" ? { by: search.by } : {},
   component: function RankingRoute() {
     const { discipline } = Route.useParams();
     const { by } = Route.useSearch();
-    return <RankingPage key={by ?? ""} discipline={discipline} by={by} />;
+    return <RankingPage discipline={discipline} by={by} />;
   },
 });

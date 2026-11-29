@@ -1,12 +1,4 @@
-import {
-  Atlas,
-  type Follow,
-  type Mark,
-  type Match,
-  type World,
-  hides,
-  openAt,
-} from "@bearing/domain";
+import { Atlas, type Follow, type Mark, type Match, type World } from "@bearing/domain";
 import { SAMPLE_FOLLOWS, SAMPLE_NOW } from "@bearing/domain/sample/follows";
 import {
   type Seen,
@@ -35,7 +27,8 @@ import { reader, siteUrl, storeName } from "./backend";
 import { askEdge, json } from "./edge";
 import { readSnapshot, writeSnapshot } from "./snapshot";
 import { isFollowing, useFollows } from "./follows";
-import { causesOf, rawOf, reveal, same, useDeviceMarks, veilAtlas } from "./later";
+import { rawOf, reveal, useDeviceMarks, veilAtlas } from "./later";
+import { usePrefs } from "./prefs";
 
 /**
  * The world every screen reads. It comes through TanStack Query from one of two places: the
@@ -472,20 +465,25 @@ function useMine(world: World): Follow[] {
   return useAccountFollows() ?? device;
 }
 
-/** What the viewer keeps to watch later: their account's marks when signed in, this device's otherwise. */
+/**
+ * The viewer's marks on matches: those revealed, and any still kept from "Watch later". Their
+ * account's when signed in, this device's otherwise.
+ */
 export function useMarks(): Mark[] {
   const device = useDeviceMarks();
   return useAccountMarks() ?? device;
 }
 
 /**
- * The world as the viewer sees it: with the results they keep to watch later taken out, and
- * everything those results decided. Whatever is read into the world later goes through here
- * again, so that nothing comes back by another way.
+ * The world as the viewer sees it: with the scores they hide taken out (all, or those of what
+ * they follow, except the matches they revealed), and everything those results decided.
+ * Whatever is read into the world later goes through here again, so that nothing comes back by
+ * another way.
  */
 export function useVeiled(raw: Atlas): Atlas {
   const marks = useMarks();
-  return useMemo(() => veilAtlas(raw, marks), [raw, marks]);
+  const { scores } = usePrefs();
+  return useMemo(() => veilAtlas(raw, marks, scores), [raw, marks, scores]);
 }
 
 /**
@@ -506,57 +504,29 @@ export function useAtlas(): Atlas {
 }
 
 /**
- * Keep a match, or a team, a player or an event, to watch later; and let it go once watched.
- * A match is "on" while anything keeps its result back; a team, player or event while it is
- * marked itself. Letting a match go shows it however it was kept back; letting a team or event
- * go shows everything it kept.
+ * Below the most an account keeps (`convex/watchLater.ts`, 500): past it, the match revealed
+ * longest ago is let go to make room. Its result hides again only if it is ever looked at again.
  */
-export function useWatchLater(
-  kind: Mark["kind"],
-  id: string,
-  /** The world the page reads, where it has read more into it than the screens have. */
-  seen?: Atlas,
-): [boolean, () => void] {
-  const base = useAtlas();
-  const atlas = seen ?? base;
+const ROOM = 480;
+
+/**
+ * Reveal one match's hidden score: it is marked as watched, and shows as it is from then on, on
+ * this device or, signed in, on every device. Cheap to hold in every hidden score on a page: it
+ * reads the marks and nothing of the world.
+ */
+export function useReveal(): (id: string) => void {
   const marks = useMarks();
   const writer = useMarkWriter();
-  const raw = rawOf(atlas);
-  const causes = causesOf(atlas);
-  const on = kind === "match" ? causes.has(id) : marks.some((m) => same(m, { kind, id }));
-  const toggle = () => {
-    const since = new Date(nowMs()).toISOString();
-    if (kind === "match") {
-      if (!on) {
-        writer.set({ kind, id, since });
-        return;
-      }
-      reveal([id, ...[...causes].flatMap(([shown, by]) => (by.includes(id) ? [shown] : []))]);
-      const rest = marks.filter((m) => !same(m, { kind, id }));
-      const match = raw.match(id);
-      // Kept back through its team or its event, or by an earlier match it follows from: it is
-      // noted as watched; kept back by itself, it is simply let go.
-      const still = !!match && (hides(rest, match) || (causes.get(id) ?? []).some((c) => c !== id));
-      if (still) writer.set({ kind, id, since, watched: true });
-      else writer.remove(kind, id);
-      return;
+  return (id) => {
+    reveal([id]);
+    if (marks.length >= ROOM) {
+      const oldest = marks
+        .filter((m) => m.kind === "match" && m.watched && m.id !== id)
+        .reduce<Mark | undefined>((a, m) => (!a || m.since < a.since ? m : a), undefined);
+      if (oldest) writer.remove("match", oldest.id);
     }
-    if (!on) {
-      writer.set({ kind, id, since, open: openAt(raw.world.matches, { kind, id }, since) });
-      return;
-    }
-    reveal(causes.keys());
-    writer.remove(kind, id);
-    // The matches noted as watched because this kept them back need no note any more.
-    const rest = marks.filter((m) => !same(m, { kind, id }));
-    for (const m of rest) {
-      if (m.kind !== "match" || !m.watched) continue;
-      const match = raw.match(m.id);
-      const others = rest.filter((x) => x !== m);
-      if (match && !hides(others, match)) writer.remove("match", m.id);
-    }
+    writer.set({ kind: "match", id, since: new Date(nowMs()).toISOString(), watched: true });
   };
-  return [on, toggle];
 }
 
 export function useFollow(f: Follow): [boolean, () => void] {
@@ -570,16 +540,25 @@ export function useFollow(f: Follow): [boolean, () => void] {
 // Sample data is pinned to a fixed instant, and the clock moves on from there in real time so
 // that countdowns tick naturally. Real data lives in real time.
 
-let clock: { pinned: number; since: number } | null = {
-  pinned: Date.parse(SAMPLE_NOW),
-  since: Date.now(),
-};
+// With a store the world lives in real time until the store says otherwise (a store holding the
+// sample has a clock of its own, `frame.clock`). Starting on the sample's instant there drew the
+// first second of every page some two weeks in the past: "Starts in 14 days" for a match that
+// begins in eight hours.
+let clock: { pinned: number; since: number } | null = reader
+  ? null
+  : { pinned: Date.parse(SAMPLE_NOW), since: Date.now() };
 const listeners = new Set<() => void>();
 let current = nowMs();
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function setClock(next: { pinned: string; since: number } | null) {
+  const was = clock;
   clock = next ? { pinned: Date.parse(next.pinned), since: next.since } : null;
+  if (was?.pinned === clock?.pinned && was?.since === clock?.since) return;
+  // What is drawn from now on reads the new time at once; what was drawn already is drawn
+  // again straight after (not here: this runs while a page is being drawn).
+  current = nowMs();
+  setTimeout(tick, 0);
 }
 
 /** Whether the world is the sample, pinned to its instant, and not real time. */

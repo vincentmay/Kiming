@@ -25,6 +25,7 @@ import {
 import { pinned, useMinute } from "../lib/world";
 import { KINDS, Switch } from "./alerts";
 import { AddToCalendar } from "./calendar";
+import { SCORES } from "./later";
 import { Back } from "./links";
 import { CardSky } from "./sky";
 import { useTimes } from "./time";
@@ -263,6 +264,20 @@ export function Settings() {
         </Row>
       </div>
 
+      <h2 className="bx-h2" id="scores">
+        Scores
+      </h2>
+      <div className="bx-panel">
+        <Row name="Hide scores" line="Each match stays hidden until you reveal it.">
+          <Segmented
+            options={SCORES}
+            value={prefs.scores}
+            onChange={(scores) => setPrefs({ scores })}
+            label="Hide scores"
+          />
+        </Row>
+      </div>
+
       <h2 className="bx-h2">Time</h2>
       <div className="bx-panel">
         <Row
@@ -355,9 +370,10 @@ export function Settings() {
         )}
         {account.state === "none" ? null : (
           <p>
-            An account holds an email address and the list of what you follow, with the address of
-            your calendar once you ask for one and the devices you switch alerts on for; nothing
-            else. The other settings on this page stay on this device.
+            An account holds an email address and the list of what you follow, with the matches
+            whose hidden score you revealed, the address of your calendar once you ask for one and
+            the devices you switch alerts on for; nothing else. The other settings on this page stay
+            on this device.
           </p>
         )}
       </div>

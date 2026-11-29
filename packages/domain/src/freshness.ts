@@ -1,4 +1,4 @@
-import type { MatchStatus } from "./model.ts";
+import type { DisciplineId, Match, MatchStatus } from "./model.ts";
 
 /**
  * How the world reaches a screen, and how old each part of it may be.
@@ -154,3 +154,80 @@ export function stillShown<M extends { id: string }>(
       out.push({ match, asOf: before!.asOf, left: at });
   return out;
 }
+
+/**
+ * The longest one game of each discipline runs, breaks and overtime included, and what is
+ * allowed on top for a match that began late or was held up. Generous on purpose: a match is
+ * only taken off "live" (`lapse`) once nothing that is really being played could still be.
+ */
+const PER_GAME: Record<DisciplineId, number> = {
+  // Classical chess at 90 minutes for 40 moves, 30 more and 30 seconds a move runs past six hours.
+  chess: 7 * HOUR,
+  cs2: 2 * HOUR,
+  lol: 75 * MINUTE,
+  "rocket-league": 30 * MINUTE,
+  // A cup or a field race is one "game" of a couple of hours.
+  trackmania: 3 * HOUR,
+};
+const HELD_UP = 3 * HOUR;
+
+/** The longest a match can be under way from its latest start, by game and length. */
+export function longestRun(discipline: DisciplineId, bestOf: number): number {
+  // Chess counts from the game being played: the games of a long match are days apart.
+  const games = discipline === "chess" ? 1 : Math.max(1, bestOf);
+  return games * PER_GAME[discipline] + HELD_UP;
+}
+
+/**
+ * Whether a match its source calls under way is past the longest it can run. Its source then
+ * stopped saying how it went (a lower-tier event read twice a day, a round set up anew under
+ * other names), and "live" would be a guess. Counted from the latest start the match or one of
+ * its games names: a chess match of several days is under way again on each.
+ */
+export function lapsed(
+  match: Pick<Match, "status" | "scheduledAt" | "bestOf" | "games">,
+  discipline: DisciplineId,
+  now: number,
+): boolean {
+  if (match.status !== "live") return false;
+  let latest = Date.parse(match.scheduledAt);
+  for (const game of match.games) {
+    const at = game.startedAt ? Date.parse(game.startedAt) : NaN;
+    if (at > latest) latest = at;
+  }
+  if (Number.isNaN(latest)) return false;
+  return now - latest > longestRun(discipline, match.bestOf);
+}
+
+/**
+ * The matches with those past the longest they can run (`lapsed`) no longer under way: marked
+ * `lapsed`, and neither live nor over, as nothing is known of how they ended. Their games still
+ * said to be played are not either. The same array when none has lapsed.
+ */
+export function lapse<M extends Match>(
+  matches: readonly M[],
+  disciplineOf: (match: M) => DisciplineId | undefined,
+  now: number,
+): readonly M[] {
+  let out: M[] | undefined;
+  matches.forEach((match, index) => {
+    const discipline = disciplineOf(match);
+    if (!discipline || !lapsed(match, discipline, now)) return;
+    out ??= [...matches];
+    out[index] = {
+      ...match,
+      status: "scheduled",
+      lapsed: true,
+      games: match.games.map((g) => (g.status === "live" ? { ...g, status: "scheduled" } : g)),
+    };
+  });
+  return out ?? matches;
+}
+
+/**
+ * How old the time an event was last checked may be while its source is still being read: the
+ * store writes it at most every six hours when nothing else changed (`CHECKED_EVERY` in
+ * `convex/ingest.ts`, and the six-hour note in `convex/lichess.ts`), and the hourly look may
+ * come up to an hour after that. A check older than this says the source has not been read.
+ */
+export const CONFIRMED_WITHIN = 7 * HOUR;

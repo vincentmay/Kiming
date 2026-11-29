@@ -1,0 +1,868 @@
+{
+  "cargoquery": [
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2020 Season World Championship/Main Event",
+        "team": "Suning",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2020-10-31",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2022 Mid-Season Invitational",
+        "team": "Royal Never Give Up",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2022-05-29",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2023 Mid-Season Invitational",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2023-05-21",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2023 Season World Championship/Main Event",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "3-4",
+        "rank": "3",
+        "date": "2023-11-11",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2024 Mid-Season Invitational",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2024-05-19",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2024 Season World Championship/Main Event",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2024-11-02",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2025 Mid-Season Invitational",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "4",
+        "rank": "4",
+        "date": "2025-07-10",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2025 Season World Championship/Main Event",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "9-11",
+        "rank": "9",
+        "date": "2025-10-25",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2026 First Stand",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2026-03-22",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2026 Mid-Season Invitational",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2026-07-12",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "2026 Season World Championship/Main Event",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2026-11-14",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Demacia Cup 2019",
+        "team": "Suning",
+        "role": "Top",
+        "place": "13-16",
+        "rank": "13",
+        "date": "2019-12-21",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Demacia Cup 2020",
+        "team": "Suning",
+        "role": "Top",
+        "place": "5-8",
+        "rank": "5",
+        "date": "2020-12-24",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Demacia Cup 2021",
+        "team": "Royal Never Give Up",
+        "role": "Top",
+        "place": "5-8",
+        "rank": "5",
+        "date": "2021-12-22",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Demacia Cup 2022",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2022-12-27",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Demacia Cup 2023",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2024-01-06",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Demacia Cup 2025",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "11-12",
+        "rank": "11",
+        "date": "2025-12-25",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Esports Nations Cup 2027",
+        "team": "China (National Team)",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Esports Shanghai Masters 2023",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "4",
+        "rank": "4",
+        "date": "2023-12-02",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Esports World Cup 2024",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "5-8",
+        "rank": "5",
+        "date": "2024-07-04",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Esports World Cup 2025",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "5-8",
+        "rank": "5",
+        "date": "2025-07-17",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Esports World Cup 2026",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "5-8",
+        "rank": "5",
+        "date": "2026-07-17",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Esports World Cup 2026/Online Qualifiers/China",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "NQ",
+        "rank": "",
+        "date": "2026-05-21",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "bin (Chen Ze-Bin)",
+        "page": "LDL/2019 Season/Spring Season",
+        "team": "Suning-S",
+        "role": "Top",
+        "place": "23",
+        "rank": "23",
+        "date": "2019-04-28",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "bin (Chen Ze-Bin)",
+        "page": "LDL/2019 Season/Summer Playoffs",
+        "team": "Suning-S",
+        "role": "Top",
+        "place": "3",
+        "rank": "3",
+        "date": "2019-09-21",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "bin (Chen Ze-Bin)",
+        "page": "LDL/2019 Season/Summer Season",
+        "team": "Suning-S",
+        "role": "Top",
+        "place": "12",
+        "rank": "12",
+        "date": "2019-09-08",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL All-Star 2020",
+        "team": "Team TheShy (LPL AS 2020)",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL All-Star 2020",
+        "team": "Team LvMao (LPL AS 2020)",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL All-Star 2021",
+        "team": "Team 2020 Rookies (LPL AS 2021)",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL All-Star 2021",
+        "team": "Team Meiko (LPL AS 2021)",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL All-Star 2022",
+        "team": "Team Wei (LPL AS 2022)",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL All-Star 2023",
+        "team": "TeamRookie",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL All-Star 2024",
+        "team": "Team Uzi",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL All-Star 2024",
+        "team": "Team Bin",
+        "role": "Top",
+        "place": "",
+        "rank": "",
+        "date": "",
+        "date__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL Online Scrims League 2020/Spring Season",
+        "team": "Suning",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2020-02-29",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2020 Season/Regional Finals",
+        "team": "Suning",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2020-08-28",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2020 Season/Spring Season",
+        "team": "Suning",
+        "role": "Top",
+        "place": "11",
+        "rank": "11",
+        "date": "2020-04-20",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2020 Season/Summer Playoffs",
+        "team": "Suning",
+        "role": "Top",
+        "place": "3",
+        "rank": "3",
+        "date": "2020-08-25",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2020 Season/Summer Season",
+        "team": "Suning",
+        "role": "Top",
+        "place": "4",
+        "rank": "4",
+        "date": "2020-08-09",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2021 Season/Spring Playoffs",
+        "team": "Suning",
+        "role": "Top",
+        "place": "5-6",
+        "rank": "5",
+        "date": "2021-04-06",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2021 Season/Spring Season",
+        "team": "Suning",
+        "role": "Top",
+        "place": "7",
+        "rank": "7",
+        "date": "2021-03-28",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2021 Season/Summer Playoffs",
+        "team": "Suning",
+        "role": "Top",
+        "place": "9-10",
+        "rank": "9",
+        "date": "2021-08-12",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2021 Season/Summer Season",
+        "team": "Suning",
+        "role": "Top",
+        "place": "9",
+        "rank": "9",
+        "date": "2021-08-08",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2022 Season/Spring Playoffs",
+        "team": "Royal Never Give Up",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2022-04-23",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2022 Season/Spring Season",
+        "team": "Royal Never Give Up",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2022-03-25",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2022 Season/Summer Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "9-10",
+        "rank": "9",
+        "date": "2022-08-17",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2022 Season/Summer Season",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "10",
+        "rank": "10",
+        "date": "2022-08-14",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2023 Season/Spring Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2023-04-15",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2023 Season/Spring Season",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "5",
+        "rank": "5",
+        "date": "2023-03-26",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2023 Season/Summer Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "3",
+        "rank": "3",
+        "date": "2023-08-01",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2023 Season/Summer Season",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2023-07-17",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2024 Season/Spring Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2024-04-20",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2024 Season/Spring Season",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2024-03-27",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2024 Season/Summer Placements",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "Q",
+        "rank": "",
+        "date": "2024-06-29",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2024 Season/Summer Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2024-08-30",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2024 Season/Summer Season",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2024-07-31",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2025 Season/Grand Finals",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2025-09-21",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2025 Season/Split 1",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2025-02-16",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2025 Season/Split 1 Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "4",
+        "rank": "4",
+        "date": "2025-02-26",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2025 Season/Split 2",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "4",
+        "rank": "4",
+        "date": "2025-05-22",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2025 Season/Split 2 Placements",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "Q",
+        "rank": "",
+        "date": "2025-03-26",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2025 Season/Split 2 Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2025-06-14",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2025 Season/Split 3",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "3",
+        "rank": "3",
+        "date": "2025-08-28",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2026 Season/Grand Finals",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2026-09-13",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2026 Season/Split 1",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2026-02-07",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2026 Season/Split 1 Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2026-03-08",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2026 Season/Split 2",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2026-05-17",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2026 Season/Split 2 Playoffs",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2026-06-14",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "LPL/2026 Season/Split 3",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2026-08-23",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "National Electronic Sports Tournament 2021",
+        "team": "Suning",
+        "role": "Top",
+        "place": "1",
+        "rank": "1",
+        "date": "2021-11-21",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "National Electronic Sports Tournament 2022",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "3",
+        "rank": "3",
+        "date": "2022-11-20",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "page": "Weibo Cup 2022",
+        "team": "Bilibili Gaming",
+        "role": "Top",
+        "place": "2",
+        "rank": "2",
+        "date": "2023-01-06",
+        "date__precision": "1"
+      }
+    }
+  ]
+}

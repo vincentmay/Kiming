@@ -1,4 +1,4 @@
-import { type Atlas, seriesScore, winnerOf } from "./derive.ts";
+import { type Atlas, fieldPlaces, seriesScore, winnerOf } from "./derive.ts";
 import type { Match, OfficialStanding, Round, Stage, Tournament } from "./model.ts";
 
 /**
@@ -400,12 +400,16 @@ function treeFromLinks(stage: Stage, matches: Match[]): TreeRead {
     // Where the source links nothing, the round's name is all there is to go on.
     else if (!fed.length && !m.next && /lower/i.test(named.get(m.id) ?? "")) lower.add(m.id);
   }
+  // And a match whose winner goes on below the line: the winner of an upper match never does.
+  // RLCS starts its lower bracket with teams from the groups, in rounds that take in no loser
+  // ("Lower bracket round 1", "round 2"), before the upper bracket's losers drop in.
   for (let grew = true; grew;) {
     grew = false;
     for (const m of matches) {
       if (lower.has(m.id) || m.id === tree.third) continue;
       const fed = feeders.get(m.id) ?? [];
-      if (fed.length && fed.every((f) => lower.has(f.from))) {
+      const on = m.next?.winner;
+      if ((fed.length && fed.every((f) => lower.has(f.from))) || (on && lower.has(on))) {
         lower.add(m.id);
         grew = true;
       }
@@ -1216,16 +1220,20 @@ function within(pool: Pool, last: boolean): Record<string, Fate> {
     const alone = pool.matches.length === 1;
     for (const m of pool.matches) {
       if (m.status !== "finished" || !m.ranking?.length) continue;
-      m.ranking.forEach((index, place) => {
+      // The places known: where the source stopped before the last were placed, those it did
+      // place keep their own places, and who won is said only when it is known.
+      const placed = fieldPlaces(m);
+      const won = winnerOf(m);
+      if (typeof won === "number" && !placed.some((p) => p.index === won))
+        placed.unshift({ index: won, place: 1 });
+      for (const { index, place } of placed) {
         const id = m.sides[index]?.competitorId;
-        if (!id) return;
+        if (!id) continue;
         if (last && alone)
           fates[id] =
-            place === 0
-              ? { state: "won", place: "1st" }
-              : { state: "out", place: ordinal(place + 1) };
-        else if (!last) fates[id] = place < through ? { state: "through" } : { state: "out" };
-      });
+            place === 1 ? { state: "won", place: "1st" } : { state: "out", place: ordinal(place) };
+        else if (!last) fates[id] = place <= through ? { state: "through" } : { state: "out" };
+      }
     }
   }
   if (pool.table && last && pool.state === "done" && pool.table.kind !== "league") {

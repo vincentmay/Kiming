@@ -1,17 +1,17 @@
 import "./pages-you.css";
 import "./later.css";
 import type { Champion, Follow, GameEvent } from "@bearing/domain";
+import { flagCode } from "@bearing/domain/lichess";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   ClipboardList,
+  Contrast,
   Crosshair,
   Eye,
-  EyeOff,
   LogIn,
   LogOut,
   Megaphone,
   RotateCw,
-  ListOrdered,
   Settings,
   Star,
   Target,
@@ -32,7 +32,7 @@ import {
 import { useAccount } from "../lib/account";
 import { revealing } from "../lib/later";
 import { usePrefs } from "../lib/prefs";
-import { useAtlas, useFollow } from "../lib/world";
+import { useAtlas, useFollow, useReveal } from "../lib/world";
 import type { Dot, MatchView, SideView } from "./model";
 import type { Times } from "./time";
 
@@ -300,9 +300,12 @@ const POSITIONS: Record<string, { full: string; faint?: string }> = {
 
 let byName: Map<string, string> | undefined;
 
-/** The two-letter code of a country given by its code or by its English name. */
+/**
+ * The code a country's flag is filed under, from its two letters, a chess federation's three
+ * ("ENG" has England's flag, "FID", FIDE's own, none) or its English name.
+ */
 function countryCode(country: string): string | undefined {
-  if (/^[A-Za-z]{2}$/.test(country)) return country.toLowerCase();
+  if (/^[A-Za-z]{2,3}$/.test(country.trim())) return flagCode(country);
   if (!byName) {
     byName = new Map();
     try {
@@ -334,6 +337,10 @@ export function Flag({ country, keep }: { country: string | undefined; keep?: bo
       alt=""
       loading="lazy"
       decoding="async"
+      // A code the flags do not have is no flag: never the browser's empty frame in its place.
+      onError={(e) => {
+        e.currentTarget.style.visibility = "hidden";
+      }}
     />
   );
 }
@@ -488,8 +495,12 @@ export function useDismiss(
  * The way to the viewer's own corner: their picture or initial when signed in, a figure when
  * not, and a plain gear where there are no accounts at all.
  */
+/** The choice of hidden scores, in a word. */
+const HIDE_SAYS = { off: "Off", followed: "Following", all: "All" } as const;
+
 export function AccountLink({ className }: { className?: string }) {
   const account = useAccount();
+  const { scores } = usePrefs();
   // Where to come back to after signing in.
   const here = useRouterState({ select: (s) => s.location.href });
   const [open, setOpen] = useState(false);
@@ -558,9 +569,10 @@ export function AccountLink({ className }: { className?: string }) {
               Sign in or create an account
             </Link>
           )}
-          <Link to="/rankings" role="menuitem" onClick={() => setOpen(false)}>
-            <ListOrdered size={16} aria-hidden />
-            Rankings
+          <Link to="/settings" hash="scores" role="menuitem" onClick={() => setOpen(false)}>
+            <Contrast size={16} aria-hidden />
+            Hide scores
+            <span className="bx-menu-val">{HIDE_SAYS[scores]}</span>
           </Link>
           <Link to="/settings" role="menuitem" onClick={() => setOpen(false)}>
             <Settings size={16} aria-hidden />
@@ -646,14 +658,51 @@ export function Dots({
 }
 
 /**
- * A result the viewer keeps to watch later, where the score would be: a quiet hatched chip.
- * Small, it is the hatch and the sign alone.
+ * A hidden score, where the score would be: the shape of one, blurred. Given the match (`id`),
+ * at the sizes that have room, a tap reveals that match's score and nothing else; the small one
+ * in a bracket or a table opens the match like the rest of its cell, and its page reveals it.
+ * Nothing of the real score is drawn: the match the screens read has none (`lib/later.ts`).
  */
-export function Later({ size = "m" }: { size?: "s" | "m" | "l" }) {
+export function Later({ size = "m", id }: { size?: "s" | "m" | "l"; id?: string }) {
+  if (id && size !== "s") return <Reveal id={id} size={size} />;
   return (
-    <span className="bx-later" data-size={size}>
-      <EyeOff aria-hidden />
-      {size === "s" ? <span className="bx-only">Watch later</span> : <span>Watch later</span>}
+    <span className="bx-later" data-size={size} role="img" aria-label="Score hidden">
+      <span className="bx-later-blur" aria-hidden>
+        0–0
+      </span>
+    </span>
+  );
+}
+
+function Reveal({ id, size }: { id: string; size: "m" | "l" }) {
+  const reveal = useReveal();
+  const show = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    // Often inside a row that opens the match: the tap is this score's, and goes no further.
+    event.preventDefault();
+    event.stopPropagation();
+    reveal(id);
+  };
+  return (
+    // Not a <button>: it may stand inside a link, where a button may not.
+    <span
+      className="bx-later"
+      data-size={size}
+      data-tap=""
+      role="button"
+      tabIndex={0}
+      aria-label="Score hidden: show it"
+      onClick={show}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") show(event);
+      }}
+    >
+      <span className="bx-later-blur" aria-hidden>
+        0–0
+      </span>
+      <small aria-hidden>
+        <span className="bx-later-touch">Tap</span>
+        <span className="bx-later-point">Show</span>
+      </small>
     </span>
   );
 }
@@ -668,7 +717,7 @@ export function Score({ view, times }: { view: MatchView; times: Times }) {
   // A match still to begin leads with its time; one that has begun, with how it stands.
   if (view.match.status === "scheduled" && !view.resumes)
     return <>{times.clock(view.match.scheduledAt)}</>;
-  if (view.veiled) return <Later size="l" />;
+  if (view.veiled) return <Later size="l" id={view.match.id} />;
   const [a, b] = view.headline;
   if (b === undefined) return <Tick>{a ?? ""}</Tick>;
   return (

@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * What the viewer has chosen for this device: appearance and how times are written. It stays in
- * this browser and is never sent anywhere; an account holds follows and nothing else.
+ * What the viewer has chosen for this device: appearance, how times are written, and which
+ * scores to hide. It stays in this browser and is never sent anywhere; an account holds follows
+ * and the matches revealed, nothing else.
  */
 export interface Prefs {
   theme: "system" | "light" | "dark";
@@ -16,7 +17,15 @@ export interface Prefs {
   /** Whether an engine judges the chess positions shown, and draws the move it would make. */
   engine: boolean;
   hint: boolean;
+  /**
+   * Which results are hidden until the viewer reveals them one by one: none, those of what they
+   * follow, or every one (`lib/later.ts`).
+   */
+  scores: HideScores;
 }
+
+export const HIDES = ["off", "followed", "all"] as const;
+export type HideScores = (typeof HIDES)[number];
 
 export const BOARDS = ["indigo", "ink", "slate", "green", "walnut"] as const;
 export type BoardStyle = (typeof BOARDS)[number];
@@ -32,6 +41,7 @@ const DEFAULTS: Prefs = {
   pieces: "mpchess",
   engine: true,
   hint: false,
+  scores: "off",
 };
 const listeners = new Set<() => void>();
 let current: Prefs | null = null;
@@ -44,6 +54,7 @@ function load(): Prefs {
       // A choice that is no longer offered falls back to the first that is.
       if (!BOARDS.includes(kept.board)) kept.board = DEFAULTS.board;
       if (!PIECES.includes(kept.pieces)) kept.pieces = DEFAULTS.pieces;
+      if (!HIDES.includes(kept.scores)) kept.scores = DEFAULTS.scores;
       return kept;
     }
   } catch {

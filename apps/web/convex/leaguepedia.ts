@@ -518,8 +518,14 @@ export const places = internalAction({
 /**
  * Since when each League player has been in their team: the day the wiki gives, for the stints
  * whose source says who is in a team but not since when. A team is asked about once.
+ *
+ * The day is the wiki's unbroken stretch (`TenuresUnbroken`). Until 2026-11-29 it was the
+ * stretch the player was in (`Tenures`), which begins anew at every new contract: Bin "joined"
+ * Bilibili Gaming on 2026-01-13. Teams asked then (`tenure:`) are asked again (`tenure2:`), and
+ * a day written then, which has no `fromBy`, is written over.
  */
 const TEAMS_PER_RUN = 12;
+const ASKED = "tenure2:";
 
 interface Undated {
   id: string;
@@ -541,9 +547,9 @@ export const undated = internalQuery({
   handler: async (ctx, { now }) => {
     const asked = await ctx.db
       .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "tenure:").lt("key", "tenure:\uffff"))
+      .withIndex("by_key", (q) => q.gte("key", ASKED).lt("key", `${ASKED}\uffff`))
       .take(4000);
-    const done = new Set(asked.map((row) => row.key.slice("tenure:".length)));
+    const done = new Set(asked.map((row) => row.key.slice(ASKED.length)));
     // The teams of the League events followed lately (`pandascore.store`), and their stints:
     // a team that plays no more is not asked about, and the store's thousands of others are
     // not read.
@@ -576,7 +582,7 @@ export const undated = internalQuery({
         .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", id))
         .take(150);
       for (const s of rows) {
-        if (s.doc.to || s.doc.from) continue;
+        if (s.doc.to || s.doc.fromBy === "leaguepedia") continue;
         stints.push(s);
         const player = await ctx.db
           .query("competitors")
@@ -592,7 +598,10 @@ export const undated = internalQuery({
       if (team.kind !== "team" || team.discipline !== "lol" || done.has(team.id)) continue;
       const open = stints.flatMap((s) => {
         const player = byId.get(s.doc.playerId);
-        return s.doc.teamId === team.id && !s.doc.to && !s.doc.from && player?.kind === "player"
+        return s.doc.teamId === team.id &&
+          !s.doc.to &&
+          s.doc.fromBy !== "leaguepedia" &&
+          player?.kind === "player"
           ? [{ id: s.doc.id, handle: player.handle }]
           : [];
       });
@@ -610,14 +619,17 @@ export const setJoined = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { teamId, dates }) => {
-    await ctx.db.insert("digests", { key: `tenure:${teamId}`, hash: String(dates.length) });
+    await ctx.db.insert("digests", { key: `${ASKED}${teamId}`, hash: String(dates.length) });
     for (const { stintId, from } of dates) {
       const row = await ctx.db
         .query("stints")
         .withIndex("by_key", (q) => q.eq("key", stintId))
         .first();
-      if (row && !row.doc.from)
-        await ctx.db.patch("stints", row._id, { doc: { ...row.doc, from } });
+      // The wiki's day is the join; a day written before from its broken stretches is not.
+      if (row && (row.doc.from !== from || row.doc.fromBy !== "leaguepedia"))
+        await ctx.db.patch("stints", row._id, {
+          doc: { ...row.doc, from, fromBy: "leaguepedia" },
+        });
     }
     return null;
   },

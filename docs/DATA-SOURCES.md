@@ -53,6 +53,17 @@ the owner has ruled out, or in Liquipedia (both below).
   (`customScoring`); Bearing counts a match's games by it.
 - Lichess sometimes sets a round's games up anew under new names. The games under the old
   names are removed from the store when the round is read.
+- Since 2026-11-29: a broadcast's own picture (`tour.image`, on Lichess's picture host) is the
+  event's mark, and its time control is kept (`timeControl`): the organiser's words
+  (`info.tc`, "90 min + 30 sec / move"), FIDE's class (`info.fideTC`: standard, rapid,
+  blitz; as the broadcaster set it, sometimes wrongly) and the clock most of the written games
+  were played with (`[TimeControl "5400+30"]`). No request more.
+- Tiers, since 2026-11-29 (`chessTier`): Lichess's tier 5 is A and 4 is B; S only for the
+  elite events by name (the world title and its cycle, Candidates, Grand Swiss, Tata Steel,
+  Norway Chess, Sinquefield, the Olympiad, the World Cup, the Grand Chess Tour, Freestyle,
+  the Esports World Cup, the World Rapid and Blitz); women's events at most A; a side event
+  (junior, under 18, amateurs, challengers, a company cup, rapidplay…) or an age group's a
+  tier below. A part of a larger event still takes the larger event's tier from Lichess first.
 - Cost: none. Nothing to buy.
 
 ## PandaScore
@@ -170,6 +181,29 @@ than signed in again (`convex/nadeo.ts`, mapped by `packages/domain/src/sources/
   start of their account id ("Driver 3fa2c1").
 - **Cost.** About 110 requests a day; on Convex one action an hour, one look every five minutes
   for an hour or so a day, and writes only of what changed (fingerprints in `digests`).
+- **The professionals' events (since 2026-11-29).** The online events the professionals race
+  are competitions on the same Meet API: the OverDrive League and its Major, TM Summit, the
+  qualifiers of the Esports World Cup and of the Esports Nations Cup. Nadeo's own list of
+  competitions is every community event, newest first, so they are found in trackmania.io's
+  list of the notable ones (`trackmania.io/api/competitions/0`, one request an hour) by name
+  (`PRO_EVENTS`), and read from Nadeo: the competition once, its rounds, each begun round's
+  matches and each match's results until it is complete, at most 60 requests a run; an event
+  is not read again once it is over and read. Each round is a stage and each match a field of
+  drivers in their finishing order; Nadeo does not say how a round is raced, so no format is
+  claimed. In a team event who raced for which team is not kept. Events that ended over 60
+  days ago by hand: `npx convex run nadeo:pros '{"days":365}'`. The event's own mark is the
+  competition's `logoUrl` (also for the cups, where Nadeo gives one).
+- **Countries.** Nadeo's results carry a zone ("World|Europe|France|…") only now and then; on
+  2026-11-29 none of the 252 drivers in the store had a country. A driver without one is looked
+  up once on trackmania.io (`/api/player/<account>`, twenty an hour, two seconds apart, only
+  drivers new to the store), and keeps the country when Nadeo writes them again without one.
+- **trackmania.io's terms** ([openplanet.dev/tmio/api](https://openplanet.dev/tmio/api)): use
+  allowed; a User-Agent that names the project; at most 40 requests a minute; cache; say so
+  before any bulk use; credit "Powered by Trackmania.io" wherever what it gave is shown. Kiming
+  shows the countries it gave and the events it found: the Trackmania event page and player
+  page should carry the credit.
+- **Pictures of drivers: none.** Nadeo, trackmania.io and the OAuth API have no pictures of
+  drivers. Wikidata has a handful by their Liquipedia page; the daily picture job asks.
 
 ## Valve's regional standings
 
@@ -209,6 +243,23 @@ Stockfish 19 as stockfish.js builds it for the browser (GPLv3), and the rules ar
   the player's page. The picture itself is loaded from Lichess's own picture host.
 - The search is asked by the viewer's own browser when they type three letters or more, so a
   player who is in no event can still be found; nothing of it is stored.
+- Since 2026-11-29 a player Lichess had no picture of is asked again after sixty days: Lichess
+  adds pictures all the time (Brandon Jacobson had none when first asked, and has one now).
+  Most of the 1,117 chess players without a picture are untitled or FM/IM players of whom no
+  free picture exists anywhere Kiming may read (Lichess, Wikidata, Commons); FIDE's own
+  profile photos are only on its rating pages, which have no API.
+
+## Organisations' marks and their teams (since 2026-11-29)
+
+No source says which teams an organisation fields: PandaScore's teams carry no organisation,
+and Wikidata knows few esports organisations and fewer of their marks (NAVI, Team Spirit and
+Gen.G had one on Commons on 2026-11-29). So the daily job (`seasons.linkOrgs`) links a team to
+an organisation the store knows by the name it plays under, made plain the way the Club
+Championship reads it ("Liquid" and "Team Liquid" are Team Liquid's; "Liquid Academy" is not),
+and gives the organisation the mark of its team under its own name, or of any of its teams.
+An organisation none of whose teams Kiming has is looked for once a month among PandaScore's
+teams of every game it covers (one request each). A link set this way outlasts the next write
+of the team by its source.
 
 ## Reachable, and not permitted (2026-11-16)
 
@@ -252,13 +303,28 @@ Liquipedia and has nothing to do with it. Found on 2026-11-16, after Liquipedia'
   sources give.
 - The champions' pictures are Riot's own public files (Data Dragon,
   `ddragon.leagueoflegends.com`); only the name a picture is filed under is stored.
-- `Tenures` gives the day each player joined their team; Bearing reads it once per League
-  team, for the stints PandaScore gives without a date.
-- `TournamentResults` gives every final place of an event and what it paid; Bearing reads it
+- `TenuresUnbroken` gives the day each player joined their team; Kiming reads it once per
+  League team, for the stints PandaScore gives without a date, and for every stretch of the
+  team's players with the role from `RosterChanges`. Until 2026-11-29 this was `Tenures`, which
+  starts a new stretch at every new contract or change of standing: Bin "joined" Bilibili
+  Gaming on 2026-01-13 (in truth 2022-06-01), Faker T1 on 2023-08-01 (in truth 2019-12-08).
+  Every team is asked again since.
+- A League player's whole career (`rosters.careers`, ten players a day, about seven questions):
+  every team with dated days and role (`TenuresUnbroken` with `RosterChanges`), renames of
+  those teams (`TeamRenames`: Suning becoming Weibo Gaming is one stretch), every event played
+  with the sums of the player's games (`ScoreboardPlayers` grouped by the wiki, with
+  `Tournaments`), and the events they were entered for with the team's final place
+  (`TournamentPlayers` with `TournamentResults`). A career is asked again after a month, or
+  as soon as the wiki records a move of the player.
+- `TournamentResults` gives every final place of an event and what it paid; Kiming reads it
   once per League event that is over.
-- Not used yet, and there: `RosterChanges` (who joined and left, with dates), `Tenures`,
-  player pictures (whose licences differ file by file), and games going back years. This is
-  what Liquipedia would have given for League.
+- Not used yet, and there: player pictures (whose licences differ file by file), and games
+  going back years one by one (the careers carry their sums, not the games).
+- Nothing like this exists for Counter-Strike or Rocket League on a free source Kiming may use:
+  no join dates (only the first match of a run in Valve's files, which is a day played, not a
+  join), no careers before Kiming's own matches, and no roles. Checked on 2026-11-29: PandaScore's
+  free players have no Counter-Strike role, Valve's files none, and of 308 Counter-Strike
+  players on Wikidata one has a position ("captain").
 
 ## Liquipedia
 

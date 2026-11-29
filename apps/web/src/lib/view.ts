@@ -124,6 +124,30 @@ export function bundle(atlas: Atlas, matches: Match[]): Listed[] {
   return out;
 }
 
+/**
+ * Matches gathered under a key (their event, or their event on one day), each group in the order
+ * its first match comes in the list given, and the matches of a group in that order too.
+ */
+export function gather(
+  matches: Match[],
+  key: (m: Match) => string,
+): { key: string; matches: Match[] }[] {
+  const groups = new Map<string, Match[]>();
+  for (const m of matches) {
+    const k = key(m);
+    const group = groups.get(k);
+    if (group) group.push(m);
+    else groups.set(k, [m]);
+  }
+  return [...groups].map(([k, list]) => ({ key: k, matches: list }));
+}
+
+/** The place of a match in its round: a chess board's number, a Trackmania division's. */
+export function boardOf(atlas: Atlas, match: Match): number {
+  const at = atlas.roundOf(match)?.matchIds.indexOf(match.id) ?? -1;
+  return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+}
+
 /** What is coming up that the viewer does not follow: the top of each game first, then by time. */
 export function elsewhere(atlas: Atlas, skip: Set<string>, limit: number): Match[] {
   // The viewer's own games first, then the top of every game.

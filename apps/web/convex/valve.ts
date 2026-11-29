@@ -1,4 +1,4 @@
-import { isTeam } from "@bearing/domain/leaguepedia";
+import { bestTeam } from "@bearing/domain/leaguepedia";
 import {
   PAST_STANDINGS,
   type ValveLineupMatch,
@@ -91,7 +91,8 @@ async function readLineups(
   const year = Number(date.slice(0, 4));
   const out: { teamId: string; matches: ValveLineupMatch[] }[] = [];
   for (const row of rows.slice(0, DEPTH)) {
-    const team = teams.find((t) => isTeam(row.team, t));
+    // The one team the file means: "Falcons" is not Falcons Force.
+    const team = bestTeam(row.team, teams);
     if (!team || !row.details) continue;
     await new Promise((done) => setTimeout(done, 500));
     const text = await fetch(detailsUrl(year, row.details), { headers: AGENT })
@@ -160,6 +161,33 @@ async function pastLineups(ctx: ActionCtx) {
   });
 }
 
+/**
+ * Once, by hand, after 2026-11-29 (`npx convex run valve:resetLineups`): until then a file was
+ * matched to the first team whose name contained the file's ("Falcons" could be Falcons Force),
+ * so match days may sit with the wrong team. This forgets every team's Valve days and which
+ * rankings were read; the daily job reads the latest ranking again the next day and the five
+ * older ones one a day after (about 60 files a day, from GitHub), each to the right team.
+ * Every team whose days are written again is worked out again (`rosters.derive`).
+ */
+export const resetLineups = internalMutation({
+  args: {},
+  returns: v.object({ lineups: v.number(), digests: v.number() }),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("lineups")
+      .withIndex("by_key", (q) => q.gte("key", "valve|").lt("key", "valve|￿"))
+      .take(1000);
+    for (const row of rows) await ctx.db.delete("lineups", row._id);
+    const marks = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", "valve:").lt("key", "valve:￿"))
+      .take(100);
+    const read = marks.filter((m) => m.key === "valve:files" || m.key.startsWith("valve:past:"));
+    for (const mark of read) await ctx.db.delete("digests", mark._id);
+    return { lineups: rows.length, digests: read.length };
+  },
+});
+
 /** A team's players get the day they started playing in it, where the store does not know it. */
 export const setSince = internalMutation({
   args: {
@@ -178,14 +206,17 @@ export const setSince = internalMutation({
       );
     for (const row of rows) {
       const since = wanted.get(row.doc.teamId);
-      if (!since || row.doc.from || row.doc.to) continue;
+      // A day another source dates (a join) stands; Valve's own day is read again with its file.
+      if (!since || row.doc.to || row.doc.fromBy === "leaguepedia") continue;
       const player = await ctx.db
         .query("competitors")
         .withIndex("by_key", (q) => q.eq("key", row.doc.playerId))
         .first();
       const name = player?.doc.kind === "player" ? player.doc.handle.toLowerCase() : undefined;
       const from = name ? since[name] : undefined;
-      if (from) await ctx.db.patch("stints", row._id, { doc: { ...row.doc, from } });
+      // The first match of the unbroken run in Valve's files: a day played, not a join.
+      if (from && (from !== row.doc.from || row.doc.fromBy !== "valve"))
+        await ctx.db.patch("stints", row._id, { doc: { ...row.doc, from, fromBy: "valve" } });
     }
     return null;
   },
@@ -224,7 +255,7 @@ export const sync = internalAction({
         discipline: "cs2",
         title,
         entries: now.slice(0, DEPTH).map((row) => ({
-          competitorId: teams.find((t) => isTeam(row.team, t))?.id ?? "",
+          competitorId: bestTeam(row.team, teams)?.id ?? "",
           name: row.team,
           rank: row.rank,
           points: row.points,

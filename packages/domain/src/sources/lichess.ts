@@ -19,7 +19,7 @@ import type {
  * organiser, no prize, and no stage format unless its description names one.
  */
 
-/** FIDE's federation codes for the federations met most often, as two-letter country codes. */
+/** FIDE's federation codes as two-letter country codes, for the federations that are countries. */
 const FEDERATIONS: Record<string, string> = {
   OMA: "OM",
   PLE: "PS",
@@ -110,6 +110,110 @@ const FEDERATIONS: Record<string, string> = {
   UZB: "UZ",
   VEN: "VE",
   VIE: "VN",
+  KEN: "KE",
+  TPE: "TW",
+  PUR: "PR",
+  NCA: "NI",
+  CUR: "CW",
+  MNC: "MC",
+  CYP: "CY",
+  DOM: "DO",
+  CRC: "CR",
+  PAN: "PA",
+  HON: "HN",
+  NGR: "NG",
+  ARU: "AW",
+  TTO: "TT",
+  SUR: "SR",
+  AFG: "AF",
+  AND: "AD",
+  ANG: "AO",
+  BAR: "BB",
+  BER: "BM",
+  BHU: "BT",
+  BOL: "BO",
+  BOT: "BW",
+  BRU: "BN",
+  CAM: "KH",
+  CMR: "CM",
+  ESA: "SV",
+  ETH: "ET",
+  FAI: "FO",
+  FIJ: "FJ",
+  GAB: "GA",
+  GAM: "GM",
+  GHA: "GH",
+  GUA: "GT",
+  GUY: "GY",
+  HAI: "HT",
+  IRQ: "IQ",
+  ISV: "VI",
+  IVB: "VG",
+  JAM: "JM",
+  JOR: "JO",
+  KOS: "XK",
+  KUW: "KW",
+  LAO: "LA",
+  LBA: "LY",
+  LIE: "LI",
+  MAC: "MO",
+  MAD: "MG",
+  MAW: "MW",
+  MLI: "ML",
+  MLT: "MT",
+  MOZ: "MZ",
+  MRI: "MU",
+  MYA: "MM",
+  NAM: "NA",
+  PNG: "PG",
+  RWA: "RW",
+  SEN: "SN",
+  SEY: "SC",
+  SLE: "SL",
+  SMR: "SM",
+  SOM: "SO",
+  SUD: "SD",
+  SWZ: "SZ",
+  TAN: "TZ",
+  THA: "TH",
+  TOG: "TG",
+  UGA: "UG",
+  YEM: "YE",
+  ZAM: "ZM",
+  ZIM: "ZW",
+  LBR: "LR",
+  BEN: "BJ",
+  BUR: "BF",
+  CIV: "CI",
+  COD: "CD",
+  CGO: "CG",
+  DJI: "DJ",
+  ERI: "ER",
+  MTN: "MR",
+  NIG: "NE",
+  TUN: "TN",
+  MAR: "MA",
+  CHA: "TD",
+  BDI: "BI",
+  CPV: "CV",
+  COM: "KM",
+  GEQ: "GQ",
+  LES: "LS",
+  STP: "ST",
+  SSD: "SS",
+  MDV: "MV",
+  TLS: "TL",
+  PLW: "PW",
+  GUM: "GU",
+  CAY: "KY",
+  BAH: "BS",
+  ANT: "AG",
+  DMA: "DM",
+  GRN: "GD",
+  LCA: "LC",
+  SKN: "KN",
+  VIN: "VC",
+  BIZ: "BZ",
 };
 
 export interface LichessTour {
@@ -120,9 +224,13 @@ export interface LichessTour {
   tier?: number;
   /** Start and, when known, end, in milliseconds. */
   dates?: number[];
+  /** The event's own picture, on Lichess's picture host. */
+  image?: string;
   info?: {
     format?: string;
     tc?: string;
+    /** FIDE's class of the time control, as the broadcaster set it. */
+    fideTC?: string;
     location?: string;
     players?: string;
     /** The organiser's own pages: the event's site, its standings, its rules. */
@@ -192,6 +300,8 @@ export interface LichessGame {
   evals?: number[];
   clocks?: number[];
   opening?: string;
+  /** The clock as the written game says it: "5400+30". */
+  timeControl?: string;
 }
 
 /** One game out of a round's written record. */
@@ -202,6 +312,8 @@ export interface WrittenGame {
   opening?: string;
   /** "1-0", "0-1", "1/2-1/2", or "*" while it is not over. */
   result?: string;
+  /** The clock as the written game says it: "5400+30", "40/5400+30:1800+30". */
+  timeControl?: string;
 }
 
 /**
@@ -226,9 +338,111 @@ export function gamesOfPgn(pgn: string): Record<string, WrittenGame> {
           ? [eco && eco !== "?" ? eco : undefined, opening].filter(Boolean).join(" ")
           : undefined,
       result: tag("Result"),
+      timeControl: clockOf(tag("TimeControl")),
     };
   }
   return games;
+}
+
+/** A written game's clock as it is kept: "5400+30"; nothing for "?", "-" or an empty tag. */
+export function clockOf(tag: string | undefined): string | undefined {
+  const text = tag?.trim();
+  return text && /^[\d/+:*]+$/.test(text) && /\d/.test(text) ? text : undefined;
+}
+
+/** FIDE's class of a time control, where the broadcaster named one. */
+function speedOf(text: string | undefined): NonNullable<Tournament["timeControl"]>["speed"] {
+  const t = text?.trim().toLowerCase();
+  return t === "standard" || t === "rapid" || t === "blitz" ? t : undefined;
+}
+
+/**
+ * The time control of an event: the organiser's words and FIDE's class from the broadcast,
+ * and the clock the most games read were played with. Nothing where none of it is known.
+ */
+export function timeControlOf(
+  tour: LichessTour,
+  games: LichessGame[],
+): Tournament["timeControl"] | undefined {
+  const counts = new Map<string, number>();
+  for (const g of games)
+    if (g.timeControl) counts.set(g.timeControl, (counts.get(g.timeControl) ?? 0) + 1);
+  const clock = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+  const text = tour.info?.tc?.trim() || undefined;
+  const speed = speedOf(tour.info?.fideTC);
+  if (!text && !speed && !clock) return undefined;
+  return { ...(text && { text }), ...(speed && { speed }), ...(clock && { clock }) };
+}
+
+/**
+ * The events at the top of chess, by name: the world title and its cycle, the Olympiad, the
+ * elite closed events and tours. Only these stand at tier S.
+ */
+const ELITE = [
+  /\bworld (chess )?championship\b/i,
+  /\bcandidates\b/i,
+  /\bgrand swiss\b/i,
+  /\btata steel\b/i,
+  /\bnorway chess\b/i,
+  /\bsinquefield\b/i,
+  /\bolympiad\b/i,
+  /\bfide world cup\b/i,
+  /\bworld cup\b.*\bchess\b|\bchess\b.*\bworld cup\b/i,
+  /\bgrand chess tour\b|\bsuperbet\b|\bsuper ?united\b/i,
+  /\bfreestyle\b/i,
+  /\besports world cup\b/i,
+  /\bworld (rapid|blitz)\b/i,
+  /\bchampions chess tour\b/i,
+  /\bgrand prix\b.*\bfide\b|\bfide\b.*\bgrand prix\b/i,
+];
+
+/**
+ * The parts of an event that are not its main event: a junior or age group, amateurs, seniors,
+ * a side open, a company cup, an event for qualifying. They stand a tier below the event.
+ */
+const SIDE =
+  /\b(juniors?|u-?\d{1,2}|under[- ]?\d{1,2}|girls|boys|youth|cadets?|kids|schools?|amateurs?|seniors?|veterans?|challengers|pro[- ]?biz|corporate|business|rapidplay|weekend|festival|simul|qualifiers?|reserves?|side events?|(rapid|blitz) open|open (rapid|blitz)|rating ?(open|cup)|fide open)\b/i;
+
+/**
+ * An event for an age group, by its own name or the larger event's: a cadet championship's
+ * sections ("O12") say nothing of age themselves.
+ */
+const YOUTH = /\b(cadets?|youth|kids|schools?|u-?\d{1,2}|under[- ]?\d{1,2})\b/i;
+
+/** Women's events stand at most at tier A: the top of chess is the open events. */
+const WOMEN = /\b(women'?s?|female|ladies|wgp)\b/i;
+
+const LOWER: Record<Tournament["tier"], Tournament["tier"]> = {
+  S: "A",
+  A: "B",
+  B: "C",
+  C: "D",
+  D: "D",
+};
+
+/**
+ * Kiming's tier of a chess event, from the tier Lichess gives the broadcast (3 to 5, 5 the top;
+ * a part of a larger event is given the tier of its lead) and the event's name, with the name of
+ * the larger event it is a part of:
+ * - S only for the elite events by name (`ELITE`), of Lichess's tiers 4 and 5;
+ * - otherwise A for Lichess's tier 5, B for 4, C below;
+ * - women's events at most A;
+ * - a side event (`SIDE`) or an age group's (`YOUTH`) a tier below what the rest would give it.
+ */
+export function chessTier(
+  lichessTier: number | undefined,
+  name: string,
+  group?: string,
+): Tournament["tier"] {
+  const t = lichessTier ?? 0;
+  const whole = `${group ?? ""} ${name}`;
+  let tier: Tournament["tier"] =
+    t >= 4 && ELITE.some((re) => re.test(whole)) ? "S" : t >= 5 ? "A" : t >= 4 ? "B" : "C";
+  if (tier === "S" && WOMEN.test(whole)) tier = "A";
+  // The part's own name says it is a side event; the group's name says nothing of its parts,
+  // except that the whole of it is for an age group.
+  if (SIDE.test(name) || YOUTH.test(whole)) tier = LOWER[tier];
+  return tier;
 }
 
 export interface LichessBroadcast {
@@ -281,6 +495,21 @@ function names(raw: string): { handle: string; name: string } {
  */
 export function countryOfFederation(fed: string | undefined): string {
   return (fed && FEDERATIONS[fed]) ?? fed ?? "";
+}
+
+/** The home nations play chess under federations of their own, and have flags of their own. */
+const NATIONS: Record<string, string> = { ENG: "gb-eng", SCO: "gb-sct", WLS: "gb-wls", NIR: "gb-nir" };
+
+/**
+ * The flag a country is shown with, as the lower-case code flag pictures are filed under
+ * ("de", "gb-eng"): a two-letter country, a chess federation's three letters, or nothing (a
+ * player under FIDE's own flag, "FID", or a federation not known here).
+ */
+export function flagCode(country: string | undefined): string | undefined {
+  const code = country?.trim().toUpperCase();
+  if (!code) return undefined;
+  if (/^[A-Z]{2}$/.test(code)) return code.toLowerCase();
+  return NATIONS[code] ?? FEDERATIONS[code]?.toLowerCase();
 }
 
 function toPlayer(p: LichessPlayer, id: string): Player {
@@ -364,6 +593,11 @@ function toGame(
   return { state, white: a, black: b };
 }
 
+/** A game's own page in a broadcast, which keeps showing it once it is over. */
+function gamePage(round: LichessRound, game: LichessGame): string {
+  return `${round.url.replace(/\/+$/, "")}/${game.id}`;
+}
+
 function toMatch(
   game: LichessGame,
   board: number,
@@ -394,7 +628,8 @@ function toMatch(
     status: made.state.status,
     sides: [{ competitorId: made.white }, { competitorId: made.black }],
     games: [made.state],
-    stream: { label: "Lichess", url: round.url },
+    // The game's own page: the board while it is played, and its record once it is over.
+    stream: { label: "Lichess", url: gamePage(round, game) },
   };
 }
 
@@ -490,6 +725,7 @@ function toSeries(
         scores: undefined,
         points: state.winner === undefined ? undefined : points,
         ref: `${round.id}/${game.id}`,
+        vods: [{ url: gamePage(round, game), platform: "lichess" }],
         startedAt: round.startsAt ? instant(round.startsAt) : undefined,
       });
     });
@@ -598,7 +834,7 @@ export function mapBroadcast(
     name: tour.name.replaceAll(" | ", ": "),
     short: (tour.name.split(" | ")[0] ?? tour.name).trim(),
     series: source.group?.name,
-    tier: tour.tier === 5 ? "S" : tour.tier === 4 ? "A" : "B",
+    tier: chessTier(tour.tier, tour.name, source.group?.name),
     organizer: "",
     location: city ? { city, country: country ?? "" } : null,
     start: day(start),
@@ -629,6 +865,10 @@ export function mapBroadcast(
     ],
     provenance: { source: "Lichess broadcasts", checkedAt: instant(now), note: tour.url },
   };
+  const image = web(tour.image);
+  if (image) tournament.image = image;
+  const timeControl = timeControlOf(tour, Object.values(source.games).flat());
+  if (timeControl) tournament.timeControl = timeControl;
   if (table?.standings.length) tournament.standings = table.standings;
   if (table?.teams.length) tournament.teams = table.teams;
   const links = {

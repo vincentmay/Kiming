@@ -12,8 +12,8 @@ import {
   roundsInPlay,
   roundsToFetch,
 } from "@bearing/domain/lichess";
-import { type Tournament, isMinor } from "@bearing/domain";
-import { v } from "convex/values";
+import { type Tournament, isMinor, searchTerms } from "@bearing/domain";
+import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
   type ActionCtx,
@@ -22,7 +22,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { CHECKED_EVERY, fingerprint, keepPicture, unread, withPicture } from "./ingest";
+import { CHECKED_EVERY, fingerprint, keepPicture, putTerms, unread, withPicture } from "./ingest";
 import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
 
@@ -648,6 +648,18 @@ function plain<T>(value: T): T {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+type TimeControl = Infer<typeof tournament>["timeControl"];
+
+/** The event's time control as read now, with the games' clock read before where this look has none. */
+export function timeControlKept(
+  fresh: TimeControl,
+  before: TimeControl,
+): { timeControl?: NonNullable<TimeControl> } {
+  const clock = fresh?.clock ?? before?.clock;
+  const whole = { ...before, ...fresh, ...(clock && { clock }) };
+  return Object.keys(whole).length ? { timeControl: whole } : {};
+}
+
 /** Write one mapped broadcast into the store. */
 export const store = internalMutation({
   args: {
@@ -688,6 +700,7 @@ export const store = internalMutation({
         .first();
       if (!row) {
         await ctx.db.insert("competitors", { key: doc.id, doc });
+        await putTerms(ctx, doc);
         continue;
       }
       // A broadcast knows nothing of a player's picture; the one found for them is kept, and
@@ -701,7 +714,10 @@ export const store = internalMutation({
               ...(row.doc.orgId && { orgId: row.doc.orgId }),
             }
           : doc;
-      if (!same(row.doc, kept)) await ctx.db.patch("competitors", row._id, { doc: kept });
+      if (!same(row.doc, kept)) {
+        await ctx.db.patch("competitors", row._id, { doc: kept });
+        if (searchTerms(row.doc) !== searchTerms(kept)) await putTerms(ctx, kept);
+      }
     }
     // Pairings of rounds fetched earlier are kept: this run may have fetched other rounds.
     const before = await ctx.db
@@ -719,6 +735,9 @@ export const store = internalMutation({
     const doc = {
       ...(args.tournament.standings ? {} : kept),
       ...args.tournament,
+      // A look that did not read the written games does not know their clock: the one read
+      // before is kept.
+      ...timeControlKept(args.tournament.timeControl, before?.doc.timeControl),
       // The step of a season the event is, or the one it was given before (`seasons.ts`).
       ...seasonPart(args.tournament, before?.doc),
       participantIds: [
@@ -911,16 +930,34 @@ const PARTS_PER_RUN = 3;
 /** Events looked through for players without a face, and players read from them at most. */
 const FACES_EVENTS = 30;
 const FACES_READS = 2500;
+/**
+ * A player Lichess had no picture of is asked again after this long: Lichess adds pictures of
+ * FIDE players all the time (a picture of Brandon Jacobson came after he was first asked).
+ */
+const FACES_AGAIN = 60 * DAY;
+
+/** Whether a player asked about before is due to be asked again (`face:<key>` notes). */
+export function faceDue(
+  note: { hash: string; _creationTime: number } | null,
+  now: number,
+): boolean {
+  if (!note) return true;
+  if (!note.hash.startsWith("none")) return false;
+  // "none:<when>"; the first notes said only "none", and were written when they were asked.
+  const at = Number(note.hash.split(":")[1]) || note._creationTime;
+  return now - at > FACES_AGAIN;
+}
 
 /**
  * Players of the chess events of the top tiers that end on `since` or later, without a picture
- * and not yet asked about; the strongest first. Only those events' players are read: the store
+ * and not yet asked about, or asked long enough ago without a picture (`faceDue`); the
+ * strongest first. Only those events' players are read: the store
  * holds far more chess players than any one read could.
  */
 export const faceless = internalQuery({
-  args: { since: v.string() },
+  args: { since: v.string(), now: v.optional(v.number()) },
   returns: v.array(v.string()),
-  handler: async (ctx, { since }) => {
+  handler: async (ctx, { since, now }) => {
     const events = await ctx.db
       .query("tournaments")
       .withIndex("by_doc_discipline_and_end", (q) =>
@@ -943,7 +980,8 @@ export const faceless = internalQuery({
         .query("digests")
         .withIndex("by_key", (q) => q.eq("key", `face:${key}`))
         .first();
-      if (!asked) out.push({ key, rating: row.doc.rating?.value ?? 0 });
+      if (now === undefined ? !asked : faceDue(asked, now))
+        out.push({ key, rating: row.doc.rating?.value ?? 0 });
     }
     return out
       .sort((x, y) => y.rating - x.rating)
@@ -956,7 +994,13 @@ export const setFace = internalMutation({
   args: { key: v.string(), image: v.optional(v.string()), credit: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, { key, image, credit }) => {
-    await ctx.db.insert("digests", { key: `face:${key}`, hash: image ? "found" : "none" });
+    const note = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", `face:${key}`))
+      .first();
+    const hash = image ? "found" : `none:${Date.now()}`;
+    if (!note) await ctx.db.insert("digests", { key: `face:${key}`, hash });
+    else await ctx.db.patch("digests", note._id, { hash });
     if (!image) return null;
     const row = await ctx.db
       .query("competitors")
@@ -989,7 +1033,10 @@ export const faces = internalAction({
         // leave the best-known players without a face for good.
         const playing = await ctx.runQuery(internal.lichess.liveTours, {});
         const since = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
-        const all: string[] = await ctx.runQuery(internal.lichess.faceless, { since });
+        const all: string[] = await ctx.runQuery(internal.lichess.faceless, {
+          since,
+          now: Date.now(),
+        });
         const wanted = playing.length ? all.slice(0, FACES_WHILE_PLAYING) : all;
         for (const key of wanted) {
           await pause(1000);

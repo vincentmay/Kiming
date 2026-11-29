@@ -2,7 +2,7 @@ import { isMinor } from "@bearing/domain";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
-import { pictureKey, readablePicture } from "@bearing/domain";
+import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
 import { readWatch } from "@bearing/domain/startgg";
 import { check } from "./alerts";
 import { seasonPart } from "./seasons";
@@ -64,6 +64,36 @@ export function keepPicture(fresh: PlayerDoc, before: PlayerDoc): PlayerDoc {
   return withColourOf(kept, before.photoColour);
 }
 
+/**
+ * What other jobs found out about a team or player that its source does not say, kept when the
+ * source writes it again: a team's organisation (`seasons.linkOrgs`), a driver's country
+ * (`nadeo.countries`).
+ */
+export function keepFound(
+  fresh: Infer<typeof competitor>,
+  before: Infer<typeof competitor> | undefined,
+): Infer<typeof competitor> {
+  if (fresh.kind === "team" && before?.kind === "team" && !fresh.orgId && before.orgId)
+    return { ...fresh, orgId: before.orgId };
+  if (fresh.kind === "player" && before?.kind === "player" && !fresh.country && before.country)
+    return { ...fresh, country: before.country };
+  return fresh;
+}
+
+/**
+ * The words a team or player is found by (`finds`), written where they changed: with every
+ * write of a competitor whose handle or name may have changed.
+ */
+export async function putTerms(ctx: MutationCtx, doc: Infer<typeof competitor>) {
+  const terms = searchTerms(doc);
+  const row = await ctx.db
+    .query("finds")
+    .withIndex("by_key", (q) => q.eq("key", doc.id))
+    .first();
+  if (!row) await ctx.db.insert("finds", { key: doc.id, terms });
+  else if (row.terms !== terms) await ctx.db.patch("finds", row._id, { terms });
+}
+
 /** A player with a new picture: the colour read from the one before goes with it. */
 export function withPicture(doc: PlayerDoc, image: string, imageCredit?: string): PlayerDoc {
   return withColourOf({ ...doc, image, imageCredit }, doc.photoColour);
@@ -107,6 +137,8 @@ function keepDetail(before: Doc | undefined, fresh: Doc): Doc {
         lines: game.lines ?? old.lines,
         draft: game.draft ?? old.draft,
         lead: game.lead ?? old.lead,
+        // Recordings come from lolesports and start.gg, not from the source writing the match.
+        vods: game.vods ?? old.vods,
       };
     }),
   };
@@ -184,12 +216,18 @@ export const put = internalMutation({
         .first();
       // A picture another source found for a player (Wikidata, Lichess) is kept when this
       // source has none, and so is the colour read from the picture.
+      const found = keepFound(doc, row?.doc);
       const kept =
-        doc.kind === "player" ? keepPicture(doc, row?.doc.kind === "player" ? row.doc : doc) : doc;
+        found.kind === "player"
+          ? keepPicture(found, row?.doc.kind === "player" ? row.doc : found)
+          : found;
       // An event long over leaves a team or player already here as it is now.
       const written = !row || (!args.past && !same(row.doc, kept));
       if (!row) await ctx.db.insert("competitors", { key: doc.id, doc: kept });
       else if (written) await ctx.db.patch("competitors", row._id, { doc: kept });
+      // The words it is found by, where its names may have changed.
+      if (!row || (written && searchTerms(row.doc) !== searchTerms(kept)))
+        await putTerms(ctx, kept);
       if (written && unread(kept)) fresh.push(doc.id);
     }
     // New pictures have their colour read straight away.
@@ -201,7 +239,10 @@ export const put = internalMutation({
         .withIndex("by_key", (q) => q.eq("key", doc.id))
         .first();
       // Since when, where another source has found it out, is kept.
-      const kept = row && !doc.from && row.doc.from ? { ...doc, from: row.doc.from } : doc;
+      const kept =
+        row && !doc.from && row.doc.from
+          ? { ...doc, from: row.doc.from, ...(row.doc.fromBy && { fromBy: row.doc.fromBy }) }
+          : doc;
       if (!row) await ctx.db.insert("stints", { key: doc.id, doc });
       else if (!args.past && !same(row.doc, kept))
         await ctx.db.patch("stints", row._id, { doc: kept });

@@ -1,6 +1,6 @@
 import { Atlas, type Match, type Tournament } from "@bearing/domain";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { lichessId, roundOf, useRoundGames, withLive } from "../lib/chess-live";
+import { lichessId, roundOf, useRoundGames, useWrittenGame, withLive } from "../lib/chess-live";
 import { rawOf } from "../lib/later";
 import { useOfficial } from "../lib/official";
 import { useArchived, useAtlas, useDetailed, useMinute, useVeiled } from "../lib/world";
@@ -117,19 +117,29 @@ function useHeard(
 ): Atlas {
   const atlas = rawOf(seen);
   const one = match ? atlas.match(match) : undefined;
-  // A game of the lower tiers, kept without its moves: its round is read once, here.
-  const bare =
+  // A match of one game that is not being played and whose moves the store does not have (a
+  // game of the lower tiers, kept without them; one the store lost track of): that game is read
+  // once, alone, here. A match of several games has the one on the board read (`ChessStage`).
+  const lone = one?.games.length === 1 ? one.games[0] : undefined;
+  const once =
     read &&
-    one?.status === "finished" &&
-    one.games.length === 1 &&
-    !!one.games[0]?.ref &&
-    !one.games[0].moves?.length;
+    one &&
+    lone &&
+    one.status !== "live" &&
+    (one.status === "finished" || one.lapsed) &&
+    !lone.moves?.length
+      ? (lone.ref ??
+        (lichessId(one.roundId) && lichessId(one.id)
+          ? `${lichessId(one.roundId)}/${lichessId(one.id)}`
+          : undefined))
+      : undefined;
+  const written = useWrittenGame(once);
   // The round to listen to: the one a game of this match is being played in.
   const round = useMemo(() => {
     if (one) {
+      if (one.status !== "live") return undefined;
       const playing = one.games.find((g) => g.status === "live" && g.ref);
       if (playing) return roundOf(playing);
-      if (bare) return roundOf(one.games[0]);
       return one.games[0]?.ref || !lichessId(one.id) ? undefined : lichessId(one.roundId);
     }
     if (!event || !lichessId(event)) return undefined;
@@ -142,18 +152,9 @@ function useHeard(
       if (id) rounds.add(id);
     }
     return [...rounds].sort().at(-1);
-  }, [atlas, one, event, bare]);
-  const game = one?.games[0];
-  const how = !one
-    ? round
-      ? "live"
-      : undefined
-    : one.status === "live"
-      ? "live"
-      : bare || (one.status === "finished" && !game?.ref && !game?.moves?.length)
-        ? "once"
-        : undefined;
-  const heard = useRoundGames(round, round ? how : undefined);
+  }, [atlas, one, event]);
+  const streamed = useRoundGames(round, round ? "live" : undefined);
+  const heard = once ? written : streamed;
   const whole = useMemo(() => {
     if (!Object.keys(heard).length) return atlas;
     let changed = false;

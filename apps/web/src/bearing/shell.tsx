@@ -4,7 +4,7 @@ import "./kiming.css";
 
 import type { Atlas } from "@bearing/domain";
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { CalendarDays, Radio, Search, Star } from "lucide-react";
+import { CalendarDays, Radio, Search, Star, Trophy } from "lucide-react";
 import {
   type ReactNode,
   createContext,
@@ -18,14 +18,17 @@ import {
 import { usePrefs } from "../lib/prefs";
 import { useSamplePlayer } from "./live";
 import { useAtlas } from "../lib/world";
-import { PLACES, moveOf, placeOf } from "./moves";
+import { PLACES, homeOf, moveOf, placeOf } from "./moves";
 import { nameOf, useTrail } from "./trail";
 import { FinderOver } from "./find";
+import { WatchDock } from "./streams";
+import { ScoresPill } from "./later";
 import { AccountLink, Logo, Waiting } from "./ui";
 
 const TABS = [
   { to: "/", label: "Live", icon: Radio },
   { to: "/schedule", label: "Schedule", icon: CalendarDays },
+  { to: "/rankings", label: "Rankings", icon: Trophy },
   { to: "/following", label: "Following", icon: Star },
 ] as const;
 
@@ -93,9 +96,9 @@ function useFinder(): [boolean, (open: boolean) => void] {
 }
 
 /**
- * The frame every screen sits in: the mark, the three places (Live, Schedule, Following), search
- * and the account. With room the places sit in the top bar; on a phone they move to a capsule at
- * the bottom, within reach of a thumb. The frame is there from the first moment, around whatever
+ * The frame every screen sits in: the mark, the four places (Live, Schedule, Rankings,
+ * Following), search and the account. With room the places sit in the top bar; on a phone they
+ * move to a capsule at the bottom, within reach of a thumb. The frame is there from the first moment, around whatever
  * the page is doing, so that a page still on its way arrives into a frame that has not moved.
  */
 function Chrome({
@@ -163,6 +166,7 @@ function Chrome({
           ))}
         </nav>
         <div className="bx-bar-r">
+          <ScoresPill />
           <button
             type="button"
             className="bx-find"
@@ -202,7 +206,7 @@ export function ShellWaiting() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const found = tabOf(path);
   return (
-    <Chrome active={Math.max(found, 0)} inner={found < 0} find={false}>
+    <Chrome active={Math.max(homeOf(path), 0)} inner={found < 0} find={false}>
       <main className="bx-page">
         <Waiting
           title={found >= 0 ? TABS[found]?.label : undefined}
@@ -220,7 +224,7 @@ export function ShellProblem({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const found = tabOf(path);
   return (
-    <Chrome active={Math.max(found, 0)} inner={found < 0}>
+    <Chrome active={Math.max(homeOf(path), 0)} inner={found < 0}>
       <main className="bx-page">{children}</main>
     </Chrome>
   );
@@ -229,7 +233,7 @@ export function ShellProblem({ children }: { children: ReactNode }) {
 export function Shell() {
   useSamplePlayer();
   useTrail();
-  // The three places are a press away at any moment: their code is fetched as soon as the first
+  // The four places are a press away at any moment: their code is fetched as soon as the first
   // page stands, so that pressing one never waits on the network.
   const router = useRouter();
   useEffect(() => {
@@ -253,8 +257,9 @@ export function Shell() {
     window.addEventListener("scroll", note, { passive: true });
     return () => window.removeEventListener("scroll", note);
   }, [path, href]);
-  // A page further in (a match, a team) belongs to the tab it was opened from.
-  const last = useRef(0);
+  // A page further in (a match, a team) belongs to the tab it was opened from; opened first, to
+  // the tab it is part of (a game's ranking to Rankings), or else to Live.
+  const last = useRef(Math.max(0, homeOf(path)));
   useEffect(() => {
     if (found >= 0) last.current = found;
   }, [found]);
@@ -312,6 +317,8 @@ export function Shell() {
         <main id="main" key={pageOf(atlas, shown)} className={`bx-page ${move.how}`}>
           <Outlet />
         </main>
+        {/* What the viewer is watching keeps playing in a small player while they browse on. */}
+        <WatchDock />
       </Origin>
     </Chrome>
   );

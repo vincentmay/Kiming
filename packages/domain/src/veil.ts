@@ -1,4 +1,4 @@
-import { winnerOf } from "./derive.ts";
+import { fieldPlaces, winnerOf } from "./derive.ts";
 import { ordinal } from "./format.ts";
 import type { Match, Stage, Tournament, World } from "./model.ts";
 
@@ -32,9 +32,16 @@ export function reaches(mark: Pick<Mark, "kind" | "id">, match: Match): boolean 
   return match.sides.some((s) => s.competitorId === mark.id);
 }
 
-/** Whether the viewer's marks keep this match's result from them. */
-export function hides(marks: Mark[], match: Match): boolean {
-  let hidden = false;
+/**
+ * Which results the viewer hides by choice, beside their marks: every match, or those touching
+ * what they follow. A result it covers is hidden once the match has begun, until the viewer
+ * marks the match as watched.
+ */
+export type Covers = (match: Match) => boolean;
+
+/** Whether the viewer's marks, or what they hide by choice, keep this match's result from them. */
+export function hides(marks: Mark[], match: Match, covers?: Covers): boolean {
+  let hidden = !!covers && begun(match) && covers(match);
   for (const mark of marks) {
     if (!reaches(mark, match)) continue;
     if (mark.kind === "match") {
@@ -97,13 +104,16 @@ function labelOf(t: Tournament | undefined, m: Match): string {
  *   organiser's own tables, which count every result, and the source's line about it, which
  *   often names the winner; its own count leaves the result out.
  *
+ * `covers` hides, besides, the results of every match it says, once begun (a live score as well
+ * as a final one), except those marked as watched.
+ *
  * The world given is not changed. Without marks, or with none that reach anything, it comes
  * back as it was.
  */
-export function veil(world: World, marks: Mark[]): Veiled {
+export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
   const causes = new Map<string, string[]>();
-  if (!marks.length) return { world, causes };
-  const direct = world.matches.filter((m) => hides(marks, m));
+  if (!marks.length && !covers) return { world, causes };
+  const direct = world.matches.filter((m) => hides(marks, m, covers));
   if (!direct.length) return { world, causes };
 
   const byId = new Map(world.matches.map((m) => [m.id, m]));
@@ -184,9 +194,9 @@ export function veil(world: World, marks: Mark[]): Veiled {
       );
     }
     const through = stageOf(m)?.rules?.advancePerMatch ?? 1;
-    return (m.ranking ?? []).flatMap((index, place) => {
+    return fieldPlaces(m).flatMap(({ index, place }) => {
       const id = m.sides[index]?.competitorId;
-      return id ? [{ id, won: place < through, says: `${label} · ${ordinal(place + 1)}` }] : [];
+      return id ? [{ id, won: place <= through, says: `${label} · ${ordinal(place)}` }] : [];
     });
   };
 
@@ -233,7 +243,14 @@ export function veil(world: World, marks: Mark[]): Veiled {
     if (!own && !hidden) return m;
     const next = own ? { ...m, sides: own } : m;
     return hidden
-      ? { ...next, games: begun(m) ? [] : m.games, ranking: undefined, veiled: true }
+      ? {
+          ...next,
+          games: begun(m) ? [] : m.games,
+          ranking: undefined,
+          veiled: true,
+          // The first game's recordings stay: where it begins says nothing of how it went.
+          ...(begun(m) && m.games[0]?.vods?.length ? { replay: m.games[0].vods } : {}),
+        }
       : next;
   });
   const tournaments = world.tournaments.map((t) => {

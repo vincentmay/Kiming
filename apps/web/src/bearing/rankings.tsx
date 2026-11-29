@@ -1,21 +1,22 @@
 import "./pages-event.css";
 import "./pages-rank.css";
-import type { DisciplineId, Ranking } from "@bearing/domain";
+import type { DisciplineId } from "@bearing/domain";
 import { SEASONS } from "@bearing/domain/seasons";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Trophy } from "lucide-react";
-import { useMemo } from "react";
-import { isRated, useTopRatings } from "../lib/ratings";
-import { useArchived } from "../lib/world";
+import { useMemo, useState } from "react";
 import { type Board, useBoard } from "./board";
-import { Back, Go } from "./links";
+import { FormLeaders, Movers, RatingRange, SideBySide } from "./charts";
+import { Go } from "./links";
 import { orgById, orgIdOfName, orgSide } from "./orgs";
-import { KIMING_RATING, RankingRows, asRanking, rankingTitle } from "./ranking";
+import { PlaceRows, SystemTabs, dayOf } from "./ranking";
 import { CardSky } from "./sky";
+import { type SystemId, formLeaders, rankedGames, useSystems } from "./systems";
 import { Disc, TopCard } from "./ui";
 
-const NONE: string[] = [];
-const TOP = 5;
+/** How far back "lately" reaches for form. */
+const FORM_DAYS = 30;
+const DAY = 24 * 60 * 60 * 1000;
 
 const MONEY = new Intl.NumberFormat("en", {
   style: "currency",
@@ -25,48 +26,79 @@ const MONEY = new Intl.NumberFormat("en", {
 });
 
 /**
- * One game's ranking, its first five: the makers' own where they publish one, else Kiming's
- * rating. Where the game has both, Kiming's is a tap away.
+ * One game's rankings: its systems as tabs, Kiming's first, and the first places of the one
+ * chosen. On its own (`one`) it shows ten and what can be drawn from them; among all games, five.
  */
-function GameTop({ board, game }: { board: Board; game: DisciplineId }) {
-  const top = useTopRatings(game);
-  const kiming = useMemo(() => (top?.length ? asRanking(game, top) : undefined), [game, top]);
-  // Kiming rates teams the screens have not read: their marks and pages are looked up by name.
-  const ids = useMemo(
-    () => kiming?.entries.slice(0, TOP).map((e) => e.competitorId) ?? NONE,
-    [kiming],
+function GameRankings({ own, game, one }: { own: Board; game: DisciplineId; one: boolean }) {
+  const { systems, board, waiting } = useSystems(own, game);
+  const [chosen, setChosen] = useState<SystemId | undefined>(undefined);
+  const forms = useMemo(
+    () => (one ? formLeaders(own.atlas, game, own.now - FORM_DAYS * DAY) : []),
+    [one, own.atlas, own.now, game],
   );
-  const archived = useArchived(board.atlas, NONE, ids);
-  const here = { ...board, atlas: archived.atlas };
-  const { atlas } = here;
-  const source = atlas.world.rankings.find((r) => r.discipline === game && r.entries.length);
-  const ranking: Ranking | undefined = source ?? kiming;
-  if (!ranking) return null;
-  const d = atlas.discipline(game);
-  return (
-    <section className="bx-rx-game">
-      <h2 className="bx-h2">
-        {d.name}
-        <small>{ranking === kiming ? KIMING_RATING : rankingTitle(ranking, here)}</small>
-        <Link to="/ranking/$discipline" params={{ discipline: game }}>
-          All {ranking.entries.length}
-          <ChevronRight size={15} aria-hidden />
-        </Link>
-      </h2>
-      <RankingRows ranking={ranking} board={here} limit={TOP} rated={ranking === kiming} />
-      {source && kiming ? (
-        <Link
-          to="/ranking/$discipline"
-          params={{ discipline: game }}
-          search={{ by: "kiming" }}
-          className="bx-rx-more"
-        >
-          {KIMING_RATING}
-          <small>{kiming.entries.length} teams</small>
+  const d = own.atlas.discipline(game);
+  const system = systems.find((s) => s.id === chosen) ?? systems[0];
+  const head = (
+    <h2 className="bx-h2">
+      {one ? "Top 10" : d.name}
+      {/* Which system it is, where no tabs say so; else the day of the one chosen. */}
+      {systems.length === 1 && system ? (
+        <small>{system.tab}</small>
+      ) : system?.day ? (
+        <small>{dayOf(system.day, board)}</small>
+      ) : null}
+      {system && !one ? (
+        <Link to="/ranking/$discipline" params={{ discipline: game }} search={{ by: system.id }}>
+          All {system.places.length}
           <ChevronRight size={15} aria-hidden />
         </Link>
       ) : null}
-    </section>
+    </h2>
+  );
+  if (!system) {
+    // Kiming's ratings are on their way: the room they will take, so that nothing jumps.
+    return waiting ? (
+      <section className="bx-rx-game">
+        {head}
+        <div className="bx-panel bx-rr-wait" data-n={one ? 10 : 5} aria-hidden />
+      </section>
+    ) : null;
+  }
+  const kiming = systems.find((s) => s.id === "kiming");
+  const official = systems.find((s) => s.id === "official");
+  const who = d.competitor === "team" ? "teams" : "players";
+  return (
+    <>
+      <section className="bx-rx-game" aria-label={`${d.name} rankings`}>
+        {head}
+        <SystemTabs systems={systems} value={system.id} onChange={setChosen} />
+        <PlaceRows system={system} board={board} limit={one ? 10 : 5} />
+        {one ? (
+          <Link
+            to="/ranking/$discipline"
+            params={{ discipline: game }}
+            search={{ by: system.id }}
+            className="bx-rx-more"
+          >
+            Full table
+            <small>
+              {system.places.length} {who}
+            </small>
+            <ChevronRight size={15} aria-hidden />
+          </Link>
+        ) : null}
+      </section>
+      {one ? (
+        <div className="bx-rx-stats">
+          {kiming ? <RatingRange system={kiming} board={board} /> : null}
+          {kiming && official && official.unit === "points" ? (
+            <SideBySide left={official} right={kiming} board={board} />
+          ) : null}
+          {official?.moves ? <Movers system={official} board={board} /> : null}
+          <FormLeaders forms={forms} board={own} days={FORM_DAYS} />
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -88,22 +120,23 @@ function Clubs({ board }: { board: Board }) {
                 <ChevronRight size={15} aria-hidden />
               </Link>
             </h2>
-            <div className="bx-panel bx-rkl">
-              {final.slice(0, TOP).map((f) => {
+            <div className="bx-panel bx-rr">
+              {final.slice(0, 5).map((f) => {
                 const id = orgIdOfName(atlas, f.club);
                 const org = orgById(atlas, id) ?? { id, name: f.club };
                 return (
-                  <Go key={f.club} to={{ kind: "organization", id }} className="bx-rkl-row">
-                    <span className="bx-rkl-n">{f.rank}</span>
+                  <Go key={f.club} to={{ kind: "organization", id }} className="bx-rr-row">
+                    <span className="bx-rr-n">{f.rank}</span>
                     <Disc side={orgSide(atlas, org)} size={30} />
-                    <b>
-                      {org.name}
-                      {f.rank === 1 ? (
-                        <Trophy size={14} className="bx-rx-cup" aria-label="Champion" />
-                      ) : null}
-                    </b>
-                    <span className="bx-mv" />
-                    <span className="bx-rkl-pts">{MONEY.format(f.prize)}</span>
+                    <span className="bx-rr-who">
+                      <b>
+                        {org.name}
+                        {f.rank === 1 ? (
+                          <Trophy size={14} className="bx-rx-cup" aria-label="Champion" />
+                        ) : null}
+                      </b>
+                    </span>
+                    <span className="bx-rr-v">{MONEY.format(f.prize)}</span>
                   </Go>
                 );
               })}
@@ -115,36 +148,65 @@ function Clubs({ board }: { board: Board }) {
   );
 }
 
-/** Every ranking Kiming has, game by game, and the championship of clubs across games. */
-export function RankingsPage() {
+/**
+ * The Rankings tab: every game's rankings at a glance, Kiming's own rating beside the ones others
+ * keep, and the championship of clubs across games. A game picked shows its first ten and what
+ * can be drawn from them.
+ */
+export function RankingsPage({ game }: { game?: string }) {
   const board = useBoard();
   const { atlas } = board;
-  const games = atlas.world.disciplines
-    .map((d) => d.id)
-    .filter(
-      (id) =>
-        isRated(id) || atlas.world.rankings.some((r) => r.discipline === id && r.entries.length),
-    );
+  const navigate = useNavigate();
+  const games = rankedGames(atlas);
+  const one = games.find((g) => g === game);
+  const pick = (g: DisciplineId | undefined) =>
+    void navigate({ to: "/rankings", search: g ? { game: g } : {}, replace: true });
   return (
     <>
-      <Back />
-      <TopCard className="bx-stage">
+      <TopCard className="bx-stage bx-rx-card">
         <CardSky />
         <div className="bx-ent-in">
           <div className="bx-eh">
             <div>
               <h1>Rankings</h1>
-              <p>{games.map((g) => atlas.discipline(g).name).join(" · ")} · Clubs across games</p>
+              <p>
+                {one
+                  ? atlas.discipline(one).name
+                  : `${games.map((g) => atlas.discipline(g).short).join(" · ")} · Clubs`}
+              </p>
             </div>
           </div>
         </div>
       </TopCard>
-      <div className="bx-rx-grid">
-        {games.map((g) => (
-          <GameTop key={g} board={board} game={g} />
-        ))}
-        <Clubs board={board} />
-      </div>
+      {games.length > 1 ? (
+        <div className="bx-picks bx-games bx-rx-games" role="group" aria-label="Game">
+          <button type="button" aria-pressed={!one} onClick={() => pick(undefined)}>
+            All games
+          </button>
+          {games.map((g) => (
+            <button
+              type="button"
+              key={g}
+              aria-pressed={one === g}
+              onClick={() => pick(one === g ? undefined : g)}
+            >
+              {atlas.discipline(g).short}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {one ? (
+        <div className="bx-rx-one">
+          <GameRankings key={one} own={board} game={one} one />
+        </div>
+      ) : (
+        <div className="bx-rx-grid">
+          {games.map((g) => (
+            <GameRankings key={g} own={board} game={g} one={false} />
+          ))}
+          <Clubs board={board} />
+        </div>
+      )}
     </>
   );
 }

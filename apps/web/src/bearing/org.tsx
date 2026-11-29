@@ -1,5 +1,6 @@
 import "./pages-people.css";
 import "./pages-org.css";
+import { CompareLink } from "./compare";
 import { type Follow, type Match, type Player, type Team, ordinal } from "@bearing/domain";
 import type { Rated } from "@bearing/domain/rating";
 import { type ClubLine, clubTable } from "@bearing/domain/seasons";
@@ -348,6 +349,7 @@ export function OrgPage({ orgId }: { orgId: string }) {
             <Figures figs={figs} />
             <div className="bx-eh-acts">
               <OrgFollow org={org} teams={teams} />
+              <CompareLink a={org.id} org />
             </div>
           </div>
           {front && subject ? <NowStrip match={front} board={board} subject={subject} /> : null}

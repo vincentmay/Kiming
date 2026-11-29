@@ -5,6 +5,7 @@ import {
   champion,
   form,
   hides,
+  type Match,
   openAt,
   readEvent,
   roundRobinStandings,
@@ -159,5 +160,51 @@ describe("watch later", () => {
     for (const m of live) expect(then.match(m.id)!.veiled).toBe(true);
     const over = atlas.matchesOf(event).filter((m) => m.status === "finished");
     for (const m of over) expect(then.match(m.id)!.veiled).toBeUndefined();
+  });
+});
+
+describe("hide scores", () => {
+  const clash = "cs2-summer-clash-2026";
+  const sf1 = `${clash}-sf1`;
+  const final = `${clash}-final1`;
+  const all = () => true;
+
+  test("hiding every score hides each match once begun, live ones too, and none still to come", () => {
+    const after = new Atlas(veil(world, [], all).world);
+    for (const m of after.world.matches) {
+      const was = atlas.match(m.id)!;
+      if (was.status === "scheduled" && !was.games.some((g) => g.status !== "scheduled"))
+        expect(m.veiled).toBeUndefined();
+      else expect(m.veiled).toBe(true);
+    }
+    // A live match stays live, without its score.
+    const live = after.world.matches.find((m) => m.status === "live")!;
+    expect(live.veiled).toBe(true);
+    expect(seriesScore(live)).toEqual([0, 0]);
+    // Nobody is placed in an event with a result hidden.
+    expect(champion(after.tournament(clash)!)).toBeUndefined();
+  });
+
+  test("hiding only what is followed leaves every other result as it was", () => {
+    const team = "cs2-vitality";
+    const mine = (m: Match) => m.sides.some((s) => s.competitorId === team);
+    const after = new Atlas(veil(world, [], mine).world);
+    const theirs = new Set(atlas.world.matches.filter(mine).map((m) => m.tournamentId));
+    for (const m of after.world.matches) {
+      const was = atlas.match(m.id)!;
+      if (mine(was) && was.status !== "scheduled") expect(m.veiled).toBe(true);
+      // Events the team does not play in are not touched at all.
+      if (!theirs.has(m.tournamentId)) expect(m).toBe(was);
+    }
+  });
+
+  test("a match revealed shows exactly as it was, and what led to it is still hidden", () => {
+    const only = (id: string) => (m: Match) => m.id === id || m.id === sf1;
+    const { world: seen } = veil(world, [match(final, true)], only(final));
+    const after = new Atlas(seen);
+    expect(after.match(final)).toEqual(atlas.match(final));
+    expect(after.match(sf1)!.veiled).toBe(true);
+    // Nothing chosen and nothing marked: the very same world.
+    expect(veil(world, [], () => false).world.matches).toEqual(world.matches);
   });
 });

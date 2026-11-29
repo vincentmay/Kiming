@@ -13,6 +13,7 @@ import type {
   Tournament,
   World,
 } from "./model.ts";
+import { lapse } from "./freshness.ts";
 import { signatureOf } from "./signature.ts";
 
 /** Indexed, read-only view over a World with the derivations every surface needs. */
@@ -27,10 +28,19 @@ export class Atlas {
   /** Each player's own pair, worked out the first time it is asked for. */
   private readonly signed = new Map<string, Colors>();
 
-  constructor(world: World) {
+  constructor(given: World) {
+    for (const t of given.tournaments) this.tournamentById.set(t.id, t);
+    // A match its source still calls under way long after it can have ended is not shown as
+    // live anywhere (`lapse`). Done here, as every reading of the world, a match read whole
+    // for its page included, comes through here.
+    const matches = lapse(
+      given.matches,
+      (m) => this.tournamentById.get(m.tournamentId)?.discipline,
+      Date.parse(given.now),
+    );
+    const world = matches === given.matches ? given : { ...given, matches: [...matches] };
     this.world = world;
     for (const c of world.competitors) this.competitorById.set(c.id, c);
-    for (const t of world.tournaments) this.tournamentById.set(t.id, t);
     for (const m of world.matches) this.matchById.set(m.id, m);
     for (const d of world.allDisciplines ?? world.disciplines) this.disciplineById.set(d.id, d);
   }
@@ -234,10 +244,39 @@ export function seriesScore(match: Match): number[] {
   return score;
 }
 
+/**
+ * The places of a field (a cup, a race) that are known, best first, as side indices and places
+ * counted from 1. A ranking shorter than the field lists only those out of a knockout, the best
+ * of them first, below whoever is not in it (`Match.ranking`): its first is not first, but
+ * next after all of those. Kept so even once the match is over: a source that stopped reading
+ * before the last were placed has not said who won.
+ */
+export function fieldPlaces(
+  match: Pick<Match, "ranking" | "sides">,
+): { index: number; place: number }[] {
+  const order = match.ranking ?? [];
+  const above = Math.max(0, match.sides.length - order.length);
+  return order.map((index, at) => ({ index, place: above + at + 1 }));
+}
+
+/**
+ * The side of a field that won, where that is known: the first of a whole ranking, or the one
+ * left when all but one are out. None while more than one have no place.
+ */
+function fieldWinner(match: Pick<Match, "ranking" | "sides">): number | undefined {
+  const order = match.ranking ?? [];
+  const left = match.sides.length - order.length;
+  if (left <= 0) return order[0];
+  if (left > 1) return undefined;
+  const placed = new Set(order);
+  const index = match.sides.findIndex((_, i) => !placed.has(i));
+  return index >= 0 ? index : undefined;
+}
+
 export function winnerOf(match: Match): number | "draw" | undefined {
   // A result the viewer keeps back is not known here, whatever is left of it.
   if (match.status !== "finished" || match.veiled) return undefined;
-  if (match.ranking) return match.ranking[0];
+  if (match.ranking) return fieldWinner(match);
   // A match that went to an armageddon is won there, whatever the points before it say: by
   // whoever wins that game, and by Black if it is drawn.
   const last = match.games.at(-1);

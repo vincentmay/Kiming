@@ -1,5 +1,6 @@
 import type { GameResult, Match } from "@bearing/domain";
 import { type WrittenGame, gamesOfPgn } from "@bearing/domain/lichess";
+import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -202,8 +203,48 @@ export function useRoundGames(id: string | undefined, how: "live" | "once" | und
   );
 }
 
-/** One game with what Lichess says of it laid over what the store has. */
-function overlay(game: GameResult, heard: LiveGame, inMatch: boolean): GameResult {
+/**
+ * One game's written record, asked of Lichess once for each game looked at and kept for the
+ * visit: a game of the lower tiers, kept without its moves, or one the store lost track of.
+ * Lichess keeps a broadcast's round as a study with a chapter for each game, and gives one
+ * chapter alone: a few kilobytes, where the whole round of a large open runs to megabytes.
+ *
+ * https://lichess.org/api#tag/Studies/operation/studyChapterPgn
+ */
+export function useWrittenGame(ref: string | undefined): Games {
+  const [round, game] = ref?.split("/") ?? [];
+  const { data } = useQuery({
+    queryKey: ["lichess-game", round, game],
+    enabled: !!round && !!game,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    // Turned away or not there: asking again at once would not change that.
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<Games> => {
+      const response = await fetch(`${API}/study/${round}/${game}.pgn`, { signal });
+      if (!response.ok) return EMPTY;
+      const read = gamesOfPgn(await response.text());
+      // The chapter is the game; it is filed under the same id.
+      const one = read[game!] ?? Object.values(read)[0];
+      return one ? { [game!]: { ...one, movedAt: 0 } } : EMPTY;
+    },
+  });
+  return data ?? EMPTY;
+}
+
+/**
+ * One game with what Lichess says of it laid over what the store has. `following`: the store
+ * has the match as being played, and says when a game of it is over. Where it does not (a match
+ * whose source lost track of it, `lapse`), a game Lichess has as over is over, and one it does
+ * not is not said to be played.
+ */
+function overlay(
+  game: GameResult,
+  heard: LiveGame,
+  inMatch: boolean,
+  following: boolean,
+): GameResult {
   const over = !!heard.result && heard.result !== "*";
   // The store may be ahead for a moment, while a broken line is being picked up again.
   if (!over && heard.moves.length < (game.moves?.length ?? 0)) return game;
@@ -219,8 +260,8 @@ function overlay(game: GameResult, heard: LiveGame, inMatch: boolean): GameResul
           : undefined;
   // In a match of several games the store says when a game is over: what the game counts
   // for is the organiser's to say, and only the store knows that.
-  const finished = game.status === "finished" || (over && !inMatch);
-  const status = finished ? "finished" : "live";
+  const finished = game.status === "finished" || (over && (!inMatch || !following));
+  const status = finished ? "finished" : following ? "live" : game.status;
   const played = Math.ceil(heard.moves.length / 2);
   const length = played ? (finished ? `${played} moves` : `move ${played}`) : "";
   return {
@@ -228,7 +269,7 @@ function overlay(game: GameResult, heard: LiveGame, inMatch: boolean): GameResul
     status,
     winner: finished ? (game.winner ?? winner) : undefined,
     scores:
-      inMatch || winner === undefined || !finished
+      (inMatch && following) || winner === undefined || !finished
         ? game.scores
         : winner === "draw"
           ? [0.5, 0.5]
@@ -260,11 +301,18 @@ export function withLive(match: Match, heard: Record<string, LiveGame>): Match {
     const id = game.ref ? game.ref.split("/").at(-1) : match.games.length === 1 ? own : undefined;
     const said = id ? heard[id] : undefined;
     if (!said) return game;
-    const next = overlay(game, said, !!game.ref);
+    const next = overlay(game, said, !!game.ref, !match.lapsed);
     if (next !== game) changed = true;
     return next;
   });
   if (!changed) return match;
+  // A match of one game the store lost track of is over when Lichess has that game as over.
+  if (match.lapsed) {
+    const { lapsed: _, ...rest } = match;
+    return match.bestOf === 1 && games.length === 1 && games[0]!.status === "finished"
+      ? { ...rest, status: "finished", games }
+      : { ...match, games };
+  }
   return match.games[0]?.ref ? { ...match, games } : { ...match, status: games[0]!.status, games };
 }
 

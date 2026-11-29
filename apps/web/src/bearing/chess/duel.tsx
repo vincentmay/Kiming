@@ -51,7 +51,7 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
         {side(0)}
         <div className="bx-tmatch-score">
           {view.veiled && match.status !== "scheduled" ? (
-            <Later size="l" />
+            <Later size="l" id={match.id} />
           ) : (
             <b className="bx-num">
               {formatPoints(total[0] ?? 0)}

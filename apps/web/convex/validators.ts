@@ -1,4 +1,6 @@
 import type {
+  CareerEvent,
+  CareerSpan,
   Competitor,
   Discipline,
   Follow,
@@ -41,7 +43,13 @@ export const discipline = v.object({
   palette: v.object({ accent: text, glow: text, deep: text }),
 });
 
-export const organization = v.object({ id: text, name: text, colors });
+export const organization = v.object({
+  id: text,
+  name: text,
+  colors,
+  image: maybeText,
+  imageDark: maybeText,
+});
 
 const team = v.object({
   kind: v.literal("team"),
@@ -85,6 +93,7 @@ export const stint = v.object({
   teamId: text,
   role: text,
   from: maybeText,
+  fromBy: v.optional(v.union(v.literal("leaguepedia"), v.literal("valve"))),
   to: maybeText,
   note: maybeText,
 });
@@ -108,12 +117,60 @@ export const tenure = v.object({
   to: maybeText,
   fromBy: v.optional(rosterSource),
   toBy: v.optional(rosterSource),
+  first: maybeText,
+  firstBy: v.optional(rosterSource),
+  firstEdge: v.optional(v.boolean()),
   last: maybeText,
   lastBy: v.optional(rosterSource),
   sources: v.array(rosterSource),
   note: maybeText,
   next: maybeText,
   minor: v.optional(v.boolean()),
+});
+
+/** One stretch of a player's career as a source dates it (`CareerSpan` in the domain). */
+export const careerSpan = v.object({
+  team: maybeText,
+  teamName: text,
+  names: v.optional(v.array(text)),
+  role: maybeText,
+  staff: v.optional(v.boolean()),
+  from: maybeText,
+  to: maybeText,
+  current: v.optional(v.boolean()),
+  status: maybeText,
+  next: maybeText,
+});
+
+/** One event of a player's career (`CareerEvent` in the domain). */
+export const careerEvent = v.object({
+  key: text,
+  page: text,
+  name: text,
+  year: text,
+  level: maybeText,
+  international: v.optional(v.boolean()),
+  event: maybeText,
+  team: maybeText,
+  teamName: text,
+  role: maybeText,
+  first: maybeText,
+  last: maybeText,
+  games: v.optional(v.number()),
+  wins: v.optional(v.number()),
+  kills: v.optional(v.number()),
+  deaths: v.optional(v.number()),
+  assists: v.optional(v.number()),
+  teamKills: v.optional(v.number()),
+  cs: v.optional(v.number()),
+  gold: v.optional(v.number()),
+  damage: v.optional(v.number()),
+  damageGames: v.optional(v.number()),
+  sourceRating: v.optional(v.number()),
+  rating: v.optional(v.number()),
+  place: maybeText,
+  rank: v.optional(v.number()),
+  src: v.union(v.literal("leaguepedia"), v.literal("kiming")),
 });
 
 /**
@@ -139,6 +196,8 @@ export const lineupFields = {
     v.array(
       v.object({
         who: text,
+        /** Leaguepedia: the player's page on the wiki ("Bin (Chen Ze-Bin)"), for their career. */
+        page: maybeText,
         from: maybeText,
         to: maybeText,
         open: v.optional(v.boolean()),
@@ -182,6 +241,13 @@ const stage = v.object({
 
 export const tournament = v.object({
   image: maybeText,
+  timeControl: v.optional(
+    v.object({
+      text: maybeText,
+      speed: v.optional(v.union(v.literal("standard"), v.literal("rapid"), v.literal("blitz"))),
+      clock: maybeText,
+    }),
+  ),
   id: text,
   discipline: disciplineId,
   name: text,
@@ -256,6 +322,39 @@ export const tournament = v.object({
 const status = v.union(v.literal("scheduled"), v.literal("live"), v.literal("finished"));
 
 const champion = v.object({ name: text, key: maybeText });
+
+/** Where a broadcast or a recording is shown (`Platform` in the domain model). */
+export const platform = v.union(
+  v.literal("twitch"),
+  v.literal("youtube"),
+  v.literal("kick"),
+  v.literal("soop"),
+  v.literal("huya"),
+  v.literal("douyu"),
+  v.literal("bilibili"),
+  v.literal("lichess"),
+  v.literal("other"),
+);
+
+/** A recording of one game (`Recording`). */
+export const recording = v.object({
+  url: text,
+  platform,
+  startSeconds: v.optional(v.number()),
+  id: maybeText,
+  language: maybeText,
+});
+
+/** One broadcast of a match (`Broadcast`). */
+export const broadcast = v.object({
+  url: text,
+  label: text,
+  platform,
+  language: maybeText,
+  official: v.optional(v.boolean()),
+  main: v.optional(v.boolean()),
+  replay: v.optional(v.boolean()),
+});
 
 export const game = v.object({
   label: text,
@@ -353,6 +452,7 @@ export const game = v.object({
       }),
     ),
   ),
+  vods: v.optional(v.array(recording)),
 });
 
 export const match = v.object({
@@ -375,11 +475,15 @@ export const match = v.object({
     ),
   ),
   stream: v.optional(v.object({ label: text, url: text })),
+  streams: v.optional(v.array(broadcast)),
   next: v.optional(v.object({ winner: maybeText, loser: maybeText })),
   ranking: v.optional(numbers),
   also: v.optional(v.array(text)),
   // Only on a viewer's own screen (`@bearing/domain` veil.ts); never stored.
   veiled: v.optional(v.boolean()),
+  replay: v.optional(v.array(recording)),
+  // Only on a viewer's screen as well (`lapse` in the domain's freshness.ts); never stored.
+  lapsed: v.optional(v.boolean()),
 });
 
 export const ranking = v.object({
@@ -444,3 +548,9 @@ export const sameAsDomain: [
   Same<Infer<typeof mark>, Mark>,
   Same<Infer<typeof tenure>, Tenure>,
 ] = [true, true, true, true, true, true, true, true, true, true];
+
+/** The same, for a player's career. */
+export const careerSameAsDomain: [
+  Same<Infer<typeof careerSpan>, CareerSpan>,
+  Same<Infer<typeof careerEvent>, CareerEvent>,
+] = [true, true];

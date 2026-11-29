@@ -1,0 +1,74 @@
+{
+  "cargoquery": [
+    {
+      "title": {
+        "player": "bin (Chen Ze-Bin)",
+        "team": "Suning-S",
+        "joined": "2019-02-24",
+        "left": "2019-12-08",
+        "next": "Suning",
+        "current": "0",
+        "role": "Top",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "team": "Suning",
+        "joined": "2019-12-08",
+        "left": "2021-11-21",
+        "next": "Weibo Gaming",
+        "current": "0",
+        "role": "Top",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "team": "Weibo Gaming",
+        "joined": "2021-11-21",
+        "left": "2021-12-13",
+        "next": "Royal Never Give Up",
+        "current": "0",
+        "role": "Top",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "team": "Royal Never Give Up",
+        "joined": "2021-12-14",
+        "left": "2022-06-01",
+        "next": "Bilibili Gaming",
+        "current": "0",
+        "role": "Top",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bin (Chen Ze-Bin)",
+        "team": "Bilibili Gaming",
+        "joined": "2022-06-01",
+        "left": "",
+        "next": "",
+        "current": "1",
+        "role": "Top",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    }
+  ]
+}

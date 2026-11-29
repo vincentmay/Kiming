@@ -52,6 +52,7 @@ export function usePrevious(): string | undefined {
 const TABS: Record<string, string> = {
   "/": "Live",
   "/schedule": "Schedule",
+  "/rankings": "Rankings",
   "/following": "Following",
   "/following/add": "Follow more",
   "/search": "Search",
@@ -66,8 +67,11 @@ export function nameOf(atlas: Atlas, path: string): string {
   const id = raw ? decodeURIComponent(raw) : "";
   if (kind === "team" || kind === "player") return plainName(atlas, id) || "Back";
   if (kind === "tournament") return atlas.tournament(id)?.name ?? "Back";
-  if (kind === "ranking") return "World ranking";
-  if (kind === "rankings") return "Rankings";
+  // A game's rankings page is named for its game: which table it showed is in its address.
+  if (kind === "ranking") {
+    const game = atlas.world.disciplines.find((d) => d.id === id);
+    return game ? `${game.short} rankings` : "Rankings";
+  }
   if (kind === "org") return orgById(atlas, id)?.name ?? "Back";
   if (kind === "settings") return "Settings";
   if (kind === "match") {

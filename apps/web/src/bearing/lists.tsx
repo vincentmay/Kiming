@@ -49,7 +49,6 @@ import { MatchRow, RoundLine } from "./rows";
 import { CardSky } from "./sky";
 import { type Times, until } from "./time";
 import { Disc, Dots, EventMark, Flag, FollowStar, Later, Ping, Tick, TopCard } from "./ui";
-import { WatchLaterList } from "./later";
 import { MoveRow } from "./roster";
 import { type FidePlayer, useFidePlayer } from "../lib/fide";
 import "./pages-lists.css";
@@ -638,7 +637,8 @@ export function target(atlas: Atlas, follow: Follow): Target | undefined {
         name: t.name,
         kind: `Event · ${atlas.discipline(t.discipline).name}`,
         game: atlas.discipline(t.discipline).short,
-        disc: plain(<Trophy size={13} />),
+        // The event's own mark where it has one, as on its page; a cup where it has none.
+        disc: t.image ? <EventMark image={t.image} size={26} /> : plain(<Trophy size={13} />),
       };
     }
     case "discipline": {
@@ -815,10 +815,10 @@ function lastSaid(board: Board, follow: Follow, m: Match): string {
   const { atlas } = board;
   const view = board.view(m);
   if (view.veiled) {
-    // Kept to watch later: who it was against, and nothing of how it went.
+    // Its score hidden: who it was against, and nothing of how it went.
     const own = ownSide(atlas, follow, m);
     const other = own >= 0 && m.sides.length === 2 ? m.sides[1 - own]?.competitorId : undefined;
-    return other ? `v ${plainName(atlas, other)}, to watch` : `${view.where}, to watch`;
+    return other ? `v ${plainName(atlas, other)} · score hidden` : `${view.where} · score hidden`;
   }
   if (view.solo || m.sides.length !== 2) {
     const own = ownSide(atlas, follow, m);
@@ -928,7 +928,7 @@ function FocusLine({ board, w }: { board: Board; w: Watch & { focus: Match } }) 
         </>
       )}
       {view.veiled && focus.status !== "scheduled" ? (
-        <Later />
+        <Later id={focus.id} />
       ) : score ? (
         <span className="bx-fc-sc">{live ? <Tick>{score}</Tick> : score}</span>
       ) : null}
@@ -1292,8 +1292,6 @@ export function Following() {
     .filter(Boolean)
     .join(", ");
 
-  // What is kept to watch later, under everything followed.
-  const later = <WatchLaterList board={board} />;
   if (nothing)
     return (
       <>
@@ -1316,7 +1314,6 @@ export function Following() {
             </div>
           </div>
         </TopCard>
-        {later}
       </>
     );
 
@@ -1364,7 +1361,6 @@ export function Following() {
             </>
           ) : null}
           <FollowingMoves board={board} />
-          {later}
         </div>
         {side ? (
           <div>

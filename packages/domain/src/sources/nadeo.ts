@@ -1,4 +1,5 @@
 import { ordinal } from "../format.ts";
+import { countryOfFederation } from "./lichess.ts";
 import type { Match, MatchStatus, Placement, Player, Stage, Tournament } from "../model.ts";
 
 /**
@@ -33,6 +34,12 @@ export interface NadeoCompetition {
   /** "crossplay" for the cup everyone plays; platform-only copies have their own. */
   partition?: string | null;
   deletedOn?: number | null;
+  /** The event's own mark, on Nadeo's public file host. */
+  logoUrl?: string | null;
+  /** "PLAYER" or "TEAM". */
+  participantType?: string | null;
+  description?: string | null;
+  clubId?: number | null;
 }
 
 export interface NadeoChallenge {
@@ -197,6 +204,8 @@ function countryNames(): Map<string, string> {
     for (let a = 65; a <= 90; a++)
       for (let b = 65; b <= 90; b++) {
         const code = String.fromCharCode(a, b);
+        // Codes no longer in use answer to today's names too: "DD" is "Germany", before "DE".
+        if (RETIRED.has(code)) continue;
         const name = display.of(code);
         if (name && name !== code && !names.has(name.toLowerCase()))
           names.set(name.toLowerCase(), code);
@@ -207,6 +216,27 @@ function countryNames(): Map<string, string> {
   for (const [name, code] of Object.entries(ALIASES)) names.set(name, code);
   return names;
 }
+
+/** Two-letter codes retired from ISO 3166-1, which the runtime still names. */
+const RETIRED = new Set([
+  "AN",
+  "BU",
+  "CS",
+  "DD",
+  "DY",
+  "FX",
+  "HV",
+  "NH",
+  "NT",
+  "RH",
+  "SU",
+  "TP",
+  "UK",
+  "VD",
+  "YD",
+  "YU",
+  "ZR",
+]);
 
 /** Zone names Nadeo writes otherwise than the standard English names. */
 const ALIASES: Record<string, string> = {
@@ -244,12 +274,23 @@ const ALIASES: Record<string, string> = {
 };
 
 /**
- * The country of a zone, by its code: "World|Europe|France|Île-de-France" is FR. The third
- * part of a zone is its country; a zone that stops at a continent says none.
+ * The country of a zone, by its code: "World|Europe|France|Île-de-France" is FR. The country
+ * is the first part of the path, from the world down, that names one, so a region with a
+ * country's name ("Georgia" in the United States) is not taken for it, and a path written
+ * without "World" first still finds it. A zone that stops at a continent says none.
  */
 export function zoneCountry(zone: string | null | undefined): string | undefined {
-  const part = zone?.split("|")[2]?.trim().toLowerCase();
-  return part ? countryNames().get(part) : undefined;
+  for (const part of zone?.split("|") ?? []) {
+    const code = countryNames().get(part.trim().toLowerCase());
+    if (code) return code;
+  }
+  return undefined;
+}
+
+/** An address worth keeping as a picture: a web address, nothing else a field may hold. */
+export function webAddress(text: string | null | undefined): string | undefined {
+  const t = text?.trim();
+  return t && /^https:\/\/\S+$/.test(t) ? t : undefined;
 }
 
 /** A match's state from the clock and what is known of it. */
@@ -439,6 +480,7 @@ export function mapCup(read: CupRead, now: number): CupMapped {
           ? "The weekly in-game cup on a hard track, counted for the Elite Cup."
           : "The weekly in-game cup: a qualifier, then Division 1 in a knockout.",
     ...(placements && { placements }),
+    ...(webAddress(competition.logoUrl) && { image: webAddress(competition.logoUrl) }),
   };
   return { tournament, matches, players };
 }
@@ -456,4 +498,211 @@ export function plainName(name: string): string {
     .join("$")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// ---------------------------------------------------------------------------------------------
+// The professional online events
+
+/**
+ * The online events the professionals race, which are competitions on Nadeo's Meet API like the
+ * cups: the OverDrive League and its Major, TM Summit, the qualifiers of the Esports World Cup
+ * and of the Esports Nations Cup. They are found by name in trackmania.io's list of the notable
+ * competitions (`trackmania.io/api/competitions/0`), and read from Nadeo's own services.
+ *
+ * Kiming's tier for each: the main events A, their weekly league days and open qualifiers B,
+ * the league's lower division C.
+ */
+export const PRO_EVENTS: { pattern: RegExp; tier: Tournament["tier"]; organizer: string }[] = [
+  { pattern: /^overdrive\b.*\b(major|playoffs?)\b/i, tier: "A", organizer: "OverDrive" },
+  { pattern: /^odl\b.*\b(div(ision)? ?2|promos?)\b/i, tier: "C", organizer: "OverDrive" },
+  { pattern: /^(overdrive|odl)\b/i, tier: "B", organizer: "OverDrive" },
+  { pattern: /^tm summit\b/i, tier: "A", organizer: "TM Summit" },
+  { pattern: /^\[q\] ewc\b|\broad to ewc\b/i, tier: "B", organizer: "Esports World Cup" },
+  { pattern: /^\[q\] enc\b/i, tier: "B", organizer: "Esports Nations Cup" },
+  { pattern: /\b(tmwt|trackmania world tour)\b/i, tier: "A", organizer: "Nadeo" },
+];
+
+/** The professional event a competition's name is one of, if any. */
+export function proEvent(name: string): (typeof PRO_EVENTS)[number] | undefined {
+  const plain = plainName(name);
+  return PRO_EVENTS.find((e) => e.pattern.test(plain));
+}
+
+/** One entry of trackmania.io's list of competitions: `competitionid` is the Meet API's id. */
+export interface TmioCompetition {
+  id: number;
+  competitionid: number;
+  clubid?: number;
+  name: string;
+  timestamp?: number;
+}
+
+/** One driver as trackmania.io gives them, with their zone from the town up to the world. */
+export interface TmioPlayer {
+  accountid?: string;
+  displayname?: string;
+  clubtag?: string;
+  trophies?: { zone?: TmioZone };
+  zone?: TmioZone;
+}
+
+export interface TmioZone {
+  name: string;
+  flag?: string;
+  parent?: TmioZone;
+}
+
+/** A trackmania.io zone as Nadeo writes zones: "World|Europe|Germany|Berlin". */
+export function tmioZonePath(zone: TmioZone | undefined): string | undefined {
+  const names: string[] = [];
+  for (let z = zone; z && names.length < 8; z = z.parent) names.unshift(z.name);
+  return names.length ? names.join("|") : undefined;
+}
+
+/**
+ * A driver's country from trackmania.io's zone: by its name where the runtime knows country
+ * names, else by the three letters trackmania.io gives a country's zone ("GER"), which are
+ * mostly the codes FIDE gives its federations.
+ */
+export function tmioCountry(zone: TmioZone | undefined): string | undefined {
+  const named = zoneCountry(tmioZonePath(zone));
+  if (named) return named;
+  for (let z = zone; z; z = z.parent) {
+    if (!z.flag || !/^[A-Z]{3}$/.test(z.flag) || z.flag === "WOR") continue;
+    const code = countryOfFederation(z.flag);
+    if (/^[A-Z]{2}$/.test(code)) return code;
+  }
+  return undefined;
+}
+
+/** What is read of one professional event. */
+export interface ProRead {
+  competition: NadeoCompetition;
+  /** Its rounds, in any order. */
+  rounds: NadeoRound[];
+  /** Each round's matches, by round id. */
+  matches: Record<string, NadeoRoundMatch[]>;
+  /** The results of the matches read, by match id. */
+  results: Record<string, NadeoMatchResults>;
+  /** Drivers met in earlier reads, whose matches were not read again. */
+  drivers?: string[];
+  /** Display names by account id, where known. */
+  names?: Record<string, string>;
+  /** Countries by account id, where known from elsewhere (trackmania.io). */
+  countries?: Record<string, string>;
+}
+
+/** The id Kiming gives a match of a professional event. */
+export const proMatchId = (competitionId: number, matchId: number) =>
+  `${cupId(competitionId)}-m${matchId}`;
+
+const ACCOUNT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The first paragraph of a description, without Trackmania's styling codes. */
+function firstParagraph(text: string | null | undefined): string {
+  return plainName((text ?? "").split(/\n\s*\n/)[0] ?? "").slice(0, 280);
+}
+
+/**
+ * One professional event in Kiming's model: a stage for each of its rounds, and a match for
+ * each of a round's matches, its drivers in the order they finished. Nadeo does not say how a
+ * round is raced, so no stage claims a race format; the description the organiser wrote is the
+ * explainer. A team event's results name drivers too; who raced for which team is not kept.
+ */
+export function mapCompetition(read: ProRead, now: number): CupMapped {
+  const { competition } = read;
+  const id = cupId(competition.id);
+  const pro = proEvent(competition.name);
+  const checkedAt = new Date(now).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const zones = new Map<string, string>();
+  const drivers = new Set<string>(read.drivers ?? []);
+  const matches: Match[] = [];
+  const rounds = [...read.rounds].sort((a, b) => a.position - b.position);
+  const about = firstParagraph(competition.description);
+
+  const stages: Stage[] = rounds.map((round) => {
+    const listed = [...(read.matches[String(round.id)] ?? [])]
+      .filter((m) => !m.deletedOn)
+      .sort((a, b) => a.position - b.position);
+    const ids: string[] = [];
+    for (const m of listed) {
+      const results = (read.results[String(m.id)]?.results ?? []).filter((r) =>
+        ACCOUNT.test(r.participant),
+      );
+      for (const r of results) {
+        drivers.add(r.participant);
+        if (r.zone) zones.set(r.participant, r.zone);
+      }
+      const matchId = proMatchId(competition.id, m.id);
+      ids.push(matchId);
+      // A match not read on this look is left as the store has it.
+      if (!read.results[String(m.id)]) continue;
+      const order = [...results].sort(
+        (a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.participant.localeCompare(b.participant),
+      );
+      if (!order.length) continue;
+      const over = m.isCompleted && order.every((r) => typeof r.rank === "number");
+      const status = stateAt(now, round.startDate, round.endDate, over);
+      const ranked = order.filter((r) => typeof r.rank === "number");
+      matches.push({
+        id: matchId,
+        tournamentId: id,
+        stageId: `round-${round.id}`,
+        roundId: `round-${round.id}`,
+        scheduledAt: iso(round.startDate),
+        bestOf: 1,
+        status,
+        sides: order.map((r) => ({ competitorId: driverId(r.participant) })),
+        games: [{ label: plainName(m.name) || round.name, status }],
+        ...(ranked.length && { ranking: ranked.map((_, i) => i) }),
+      });
+    }
+    return {
+      id: `round-${round.id}`,
+      name: plainName(round.name) || `Round ${round.position + 1}`,
+      format: "rounds",
+      start: day(round.startDate),
+      end: day(round.endDate),
+      explainer: about,
+      rounds: [
+        {
+          id: `round-${round.id}`,
+          name: plainName(round.name) || `Round ${round.position + 1}`,
+          short: `R${round.position + 1}`,
+          matchIds: ids,
+        },
+      ],
+    };
+  });
+
+  const players: Player[] = [...drivers].map((a) => ({
+    kind: "player",
+    id: driverId(a),
+    discipline: "trackmania",
+    handle: read.names?.[a]?.trim() || unnamed(a),
+    country: zoneCountry(zones.get(a)) ?? read.countries?.[a] ?? "",
+  }));
+
+  const name = plainName(competition.name);
+  const tournament: Tournament = {
+    id,
+    discipline: "trackmania",
+    name,
+    short: name.length > 24 ? name.slice(0, 24).trim() : name,
+    tier: pro?.tier ?? "C",
+    organizer: pro?.organizer ?? "",
+    location: null,
+    start: day(competition.startDate),
+    end: day(Math.max(competition.startDate, competition.endDate)),
+    participantIds: [...drivers].map(driverId),
+    stages,
+    provenance: {
+      source: SOURCE,
+      checkedAt,
+      note: `Meet API, competition ${competition.id}; found through trackmania.io`,
+    },
+    ...(about && { blurb: about }),
+    ...(webAddress(competition.logoUrl) && { image: webAddress(competition.logoUrl) }),
+  };
+  return { tournament, matches, players };
 }

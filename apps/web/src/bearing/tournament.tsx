@@ -12,10 +12,11 @@ import {
   routeOf,
   tournamentStatus,
 } from "@bearing/domain";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import {
   Building2,
   CalendarDays,
+  Clock3,
   Flag as Flag2,
   Globe,
   ListOrdered,
@@ -30,12 +31,12 @@ import {
 } from "lucide-react";
 import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import { scoreLine } from "../lib/view";
-import { useFollow } from "../lib/world";
+import { useDetailed, useFollow } from "../lib/world";
 import { type Board, useBoard, useWide } from "./board";
 import { AddToCalendar, calendarPath } from "./calendar";
 import { leadOf } from "./front";
 import { Back, Go, useVisit } from "./links";
-import { Source } from "./match";
+import { Source, fielded, timeControlOf } from "./match";
 import { type MatchView, plainName, sideOf } from "./model";
 import { LeadsOfPlace } from "./leads";
 import { EventPath } from "./path";
@@ -47,7 +48,6 @@ import { EventLeads, SeasonOfEvent, useEventStep } from "./season";
 import { TeamTable } from "./table";
 import { until } from "./time";
 import { useEventColour } from "./tint";
-import { LaterFor } from "./later";
 import { Disc, EventMark, Flag, Later, Ping, Problem, TopCard, Waiting, revealed } from "./ui";
 import { Way } from "./way";
 
@@ -55,8 +55,6 @@ const DAY = 86_400_000;
 /** How many of a large field are shown before the rest is asked for, on a phone and wide. */
 const ENTRANTS = 16;
 const ENTRANTS_WIDE = 40;
-/** How many places a long list of places shows before the rest is asked for. */
-const PLACES = 8;
 
 /** Follow the event, or stop: a button in the top card, with Sunrise's star when on. */
 function FollowEvent({ id, name }: { id: string; name: string }) {
@@ -105,7 +103,7 @@ function NowStrip({ view, others }: { view: MatchView; others: number }) {
             <i>{a.label}</i>
           </span>
           {view.veiled ? (
-            <Later />
+            <Later id={match.id} />
           ) : (
             <b {...revealed(match.id)}>
               {match.bestOf > 1 ? scoreLine(match) : view.headline.join("–")}
@@ -187,66 +185,6 @@ function Line({
 /** What has become of someone in the event by now: the last thing its stages say about them. */
 function fateOf(event: EventRead | undefined, id: string): Fate | undefined {
   return event ? routeOf(event, id).at(-1)?.fate : undefined;
-}
-
-/** Everyone in an event, each a way to their own page; whoever is out steps back. */
-function Entrants({
-  ids,
-  board,
-  event,
-  wide,
-  over,
-}: {
-  ids: string[];
-  board: Board;
-  event: EventRead | undefined;
-  wide: boolean;
-  /** The event is over. */
-  over: boolean;
-}) {
-  const { atlas } = board;
-  const [all, setAll] = useState(false);
-  const fates = new Map(ids.map((id) => [id, fateOf(event, id)]));
-  // Whoever the viewer follows first, then the winner, then whoever is still in it, then the
-  // rest by the place they finished in. Once the event is over, nobody is still in it: whoever
-  // has a place comes before whoever has none. Players alike stand by their rating, as an open
-  // lists them.
-  const order = (id: string) => {
-    const fate = fates.get(id);
-    const mine = atlas.followsCompetitor(id) ? 0 : 10;
-    const place = fate?.place ? Number.parseInt(fate.place, 10) / 1000 : undefined;
-    if (fate?.state === "won") return mine;
-    if (fate?.state !== "out" && !over) return mine + 1;
-    return mine + 2 + (place ?? 1);
-  };
-  const rating = (id: string) => atlas.player(id)?.rating?.value ?? 0;
-  const sorted = [...ids].sort((x, y) => order(x) - order(y) || rating(y) - rating(x));
-  // A field of a hundred is a wall of names: the first few, and the rest at a press.
-  const first = wide ? ENTRANTS_WIDE : ENTRANTS;
-  const long = sorted.length > first + 6;
-  return (
-    <div className="bx-e-ents">
-      {(long && !all ? sorted.slice(0, first) : sorted).map((id) => {
-        const c = atlas.competitor(id);
-        if (!c) return null;
-        const fate = fates.get(id);
-        return (
-          <Go
-            key={id}
-            to={{ kind: c.kind, id }}
-            className="bx-e-ent"
-            data-k={fate?.state === "out" ? "out" : fate?.state === "won" ? "won" : undefined}
-          >
-            <Disc side={sideOf(atlas, id)} size={26} />
-            <b>{plainName(atlas, id)}</b>
-            {c.kind === "player" ? <Flag country={c.country} /> : null}
-            {fate?.place ? <small>{fate.place}</small> : null}
-          </Go>
-        );
-      })}
-      {long ? <ShowAll open={all} onChange={setAll} count={sorted.length} /> : null}
-    </div>
-  );
 }
 
 /** A competitor's way through the stages so far, in a line: "Stage 1 3–1 · Stage 2 2–0". */
@@ -361,6 +299,198 @@ function placesOf(t: Tournament, event: EventRead | undefined): Place[] {
   return [...rows.values()].sort((x, y) => x.rank - y.rank);
 }
 
+/** A group of the field: a place with its prize, or those still in it, or the rest. */
+interface Group {
+  key: string;
+  label: string;
+  ids: string[];
+  prize?: string;
+  leadsTo?: string;
+  withheld?: number;
+  first?: boolean;
+}
+
+/**
+ * Everyone in the event, as one list: grouped by the place they finished in, with its prize
+ * money, while it runs by who is still in it. Each says how far they went, and for a team who
+ * played for it here: the players of the event's own games, never today's roster for a team of
+ * long ago. What the viewer follows is marked.
+ */
+function Field({
+  ids,
+  board,
+  event,
+  matches,
+  places,
+  t,
+  status,
+  start,
+  wide,
+}: {
+  ids: string[];
+  board: Board;
+  event: EventRead | undefined;
+  matches: Match[];
+  places: Place[];
+  t: Tournament;
+  status: "upcoming" | "live" | "completed";
+  start: string;
+  wide: boolean;
+}) {
+  const { now } = board;
+  const [all, setAll] = useState(false);
+  const over = status === "completed";
+  const team = board.atlas.discipline(t.discipline).competitor === "team";
+  // Who played for a team is in the players' lines of its games, which a list of matches does
+  // not carry: each team's last match here is asked for whole, one match a team, and only
+  // for a field small enough to be teams of five rather than an open.
+  const last = useMemo(() => {
+    if (!team || status === "upcoming" || ids.length > 40) return [];
+    return ids.flatMap((id) => {
+      const theirs = matches
+        .filter((m) => m.status === "finished" && m.sides.some((s) => s.competitorId === id))
+        .sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt));
+      return theirs.length ? [theirs.at(-1)!.id] : [];
+    });
+  }, [team, status, ids, matches]);
+  const { atlas } = useDetailed(board.atlas, last);
+  const played = last.flatMap((id) => atlas.match(id) ?? []);
+  const fates = new Map(ids.map((id) => [id, fateOf(event, id)]));
+  const rating = (id: string) => atlas.player(id)?.rating?.value ?? 0;
+  // Whoever the viewer follows first; players by their rating, as an open lists them.
+  const sorted = (list: string[]) =>
+    [...list].sort(
+      (x, y) =>
+        Number(atlas.followsCompetitor(y)) - Number(atlas.followsCompetitor(x)) ||
+        rating(y) - rating(x),
+    );
+  const placed = new Set(places.flatMap((p) => p.ids));
+  const rest = ids.filter((id) => !placed.has(id));
+  const out = rest.filter((id) => fates.get(id)?.state === "out");
+  const still = over ? [] : rest.filter((id) => fates.get(id)?.state !== "out");
+  const others = rest.filter((id) => !out.includes(id) && !still.includes(id));
+  const groups: Group[] = [
+    ...(still.length
+      ? [
+          {
+            key: "in",
+            // Still in, where a stage puts anyone out; an open of rounds keeps everyone in it.
+            label: ids.some((id) => fates.get(id)?.state === "out") ? "Still in" : "Taking part",
+            ids: sorted(still),
+          },
+        ]
+      : []),
+    ...places
+      .filter((p) => p.ids.length || p.withheld || p.prize)
+      .map((p) => ({
+        key: p.place,
+        label: p.place,
+        ids: p.ids,
+        prize: p.prize && t.prize ? money(p.prize, t.prize.currency) : undefined,
+        leadsTo: p.leadsTo,
+        withheld: p.withheld,
+        first: p.rank === 1,
+      })),
+    ...(out.length ? [{ key: "out", label: "Out", ids: sorted(out) }] : []),
+    ...(others.length
+      ? [{ key: "rest", label: over ? "Also took part" : "Taking part", ids: sorted(others) }]
+      : []),
+  ];
+  // A field of a hundred is a wall of names: the first few, and the rest at a press.
+  const first = wide ? ENTRANTS_WIDE : ENTRANTS;
+  const count = groups.reduce((n, g) => n + g.ids.length, 0);
+  const long = count > first + 6;
+  let left = long && !all ? first : Number.POSITIVE_INFINITY;
+  return (
+    <div className="bx-panel bx-e-field">
+      {groups.map((g) => {
+        if (left <= 0) return null;
+        const shown = g.ids.slice(0, left);
+        left -= shown.length;
+        return (
+          <section
+            key={g.key}
+            className="bx-e-fg"
+            data-first={g.first ? "" : undefined}
+            // A place of one, with nothing more to say of it, is a line: the place beside them.
+            data-one={
+              g.ids.length === 1 && !g.prize && !g.leadsTo && !g.withheld && placed.has(g.ids[0]!)
+                ? ""
+                : undefined
+            }
+          >
+            <div className="bx-e-fgh">
+              <b>{g.label}</b>
+              {g.leadsTo ? <small>{g.leadsTo}</small> : null}
+              <em>{g.prize ?? ""}</em>
+            </div>
+            <div className="bx-e-fgl">
+              {Array.from({ length: g.withheld ?? 0 }, (_, i) => (
+                <span key={`kept${i}`} className="bx-e-fr">
+                  <Later size="s" />
+                </span>
+              ))}
+              {!shown.length && !g.withheld ? (
+                <span className="bx-e-fr bx-e-fr-none">Not decided yet</span>
+              ) : null}
+              {shown.map((id) => {
+                const c = atlas.competitor(id);
+                if (!c) return null;
+                const fate = fates.get(id);
+                const way = wayOf(event, id);
+                const people =
+                  team && c.kind === "team"
+                    ? fielded(atlas, played, id, `${start}T00:00:00Z`, over, now)
+                    : undefined;
+                const said =
+                  way ||
+                  (fate?.state === "through"
+                    ? `Through${fate.to ? ` to ${fate.to}` : ""}`
+                    : fate?.state === "won"
+                      ? "Won"
+                      : "");
+                const mine = atlas.followsCompetitor(id);
+                return (
+                  <Go
+                    key={id}
+                    to={{ kind: c.kind, id }}
+                    className="bx-e-fr"
+                    data-k={g.key === "out" ? "out" : g.first ? "won" : undefined}
+                  >
+                    <Disc side={sideOf(atlas, id)} size={34} />
+                    <span className="bx-e-frt">
+                      <b>
+                        <span>{plainName(atlas, id)}</span>
+                        {c.kind === "player" ? <Flag country={c.country} /> : null}
+                        {mine ? (
+                          <Star size={13} className="bx-e-mine" aria-label="You follow" />
+                        ) : null}
+                      </b>
+                      {said ? <small>{said}</small> : null}
+                      {people?.length ? (
+                        <small className="bx-e-frp">
+                          {people
+                            .filter((p) => !p.bench)
+                            .map((p) => p.handle)
+                            .join(" · ")}
+                        </small>
+                      ) : null}
+                    </span>
+                    {c.kind === "player" && rating(id) ? <em>{rating(id)}</em> : null}
+                  </Go>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+      {long ? (
+        <ShowAll open={all} onChange={setAll} count={count} what={team ? "teams" : "players"} />
+      ) : null}
+    </div>
+  );
+}
+
 /** "Group Stage: A" under the heading "Group Stage" is "Group A". */
 function groupName(name: string, step: string): string {
   const rest = name.startsWith(step) ? name.slice(step.length).replace(/^[\s:|–-]+/, "") : name;
@@ -385,9 +515,9 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const [chosen, setChosen] = useState<string>();
   // The competitor being followed through the event's stages, if one was picked.
   const [followed, setFocus] = useState<string>();
-  const [allPlaces, setAllPlaces] = useState(false);
   const stageArea = useRef<HTMLDivElement>(null);
   const colour = useEventColour(t);
+  const hash = useLocation({ select: (l) => l.hash });
   // The event read whole: its stages in order, each in the shape it is played in.
   const event = useMemo(() => (t ? readEvent(atlas, t.id, now) : undefined), [atlas, t, now]);
   // Where the event is a step of a season: what each place of it leads to.
@@ -441,11 +571,13 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const playing = steps.findIndex((s) => s.state !== "done");
   const opening = whole ? (event?.at ?? 0) : playing < 0 ? steps.length - 1 : playing;
   const picked = steps.findIndex((s) => s.key === chosen);
-  const at = picked >= 0 ? picked : opening;
+  // A match's page leads here to the part it is played in, named after the hash.
+  const asked = hash
+    ? steps.findIndex((s) => s.pools.some((p) => p.stage.id === hash && p.tournament.id === t.id))
+    : -1;
+  const at = picked >= 0 ? picked : asked >= 0 ? asked : opening;
   const step = steps[at];
   const places = placesOf(t, event);
-  // A field of dozens (a Trackmania knockout) lists its first places, and the rest at a press.
-  const shownPlaces = places.length > PLACES + 4 && !allPlaces ? places.slice(0, PLACES) : places;
   const winner = champion(t) ?? places.find((p) => p.rank === 1 && p.ids.length === 1)?.ids[0];
   const entrants = (whole ? [...new Set(pools.flatMap((p) => p.field))] : t.participantIds).filter(
     (id) => atlas.competitor(id),
@@ -513,6 +645,12 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     ) : null,
     t.organizer || null,
     t.prize ? money(t.prize.amount, t.prize.currency) : null,
+    timeControlOf(t) ? (
+      <span key="c" className="bx-e-clock" title={t.timeControl?.text}>
+        <Clock3 size={13} aria-hidden />
+        {timeControlOf(t)}
+      </span>
+    ) : null,
   ].filter(Boolean);
 
   // Competitions side by side under one name (Masters, Challengers) each have their own
@@ -653,7 +791,6 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                 what={name}
                 line="Every match and the event's days in your calendar. Times only, no results."
               />
-              <LaterFor kind="tournament" id={t.id} name={name} board={board} />
             </div>
           </div>
           {lead ? <NowStrip view={board.view(lead)} others={live.length - 1} /> : null}
@@ -708,70 +845,31 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
               </div>
             </>
           ) : null}
-          {entrants.length ? (
+          {entrants.length || places.some((p) => p.ids.length || p.prize) ? (
             <>
               <h2 className="bx-h2">
-                Taking part
+                {team ? "Teams" : "Players"}
                 <small>
                   {entrants.length} {team ? "teams" : "players"}
+                  {t.prize ? ` · ${money(t.prize.amount, t.prize.currency)}` : ""}
                 </small>
               </h2>
-              <Entrants
+              <Field
                 ids={entrants}
                 board={board}
                 event={event}
+                matches={matches}
+                places={places}
+                t={t}
+                status={status}
+                start={start}
                 wide={wide}
-                over={status === "completed"}
               />
             </>
           ) : null}
         </div>
         <div>
           {wide ? <Yours ids={entrants} board={board} matches={matches} event={event} /> : null}
-          {places.some((p) => p.ids.length || p.prize) ? (
-            <>
-              <h2 className="bx-h2">{t.prize ? "Places and prize money" : "Places"}</h2>
-              <div className="bx-panel">
-                {shownPlaces.map((p) => (
-                  <div
-                    key={p.place}
-                    className="bx-e-place"
-                    data-first={p.rank === 1 ? "" : undefined}
-                  >
-                    <b>{p.place}</b>
-                    <span>
-                      {Array.from({ length: p.withheld ?? 0 }, (_, i) => (
-                        <Later key={`kept${i}`} size="s" />
-                      ))}
-                      {p.ids.length ? (
-                        p.ids.map((id) => {
-                          const kind = atlas.competitor(id)?.kind ?? "team";
-                          return (
-                            <Go key={id} to={{ kind, id }}>
-                              <Disc side={sideOf(atlas, id)} size={20} />
-                              <b>{plainName(atlas, id)}</b>
-                            </Go>
-                          );
-                        })
-                      ) : p.withheld ? null : (
-                        <small>Not decided yet</small>
-                      )}
-                      {p.leadsTo ? <small className="bx-e-leads">{p.leadsTo}</small> : null}
-                    </span>
-                    <em>{p.prize && t.prize ? money(p.prize, t.prize.currency) : ""}</em>
-                  </div>
-                ))}
-                {places.length > PLACES + 4 ? (
-                  <ShowAll
-                    open={allPlaces}
-                    onChange={setAllPlaces}
-                    count={places.length}
-                    what="places"
-                  />
-                ) : null}
-              </div>
-            </>
-          ) : null}
           <h2 className="bx-h2">About</h2>
           <div className="bx-panel">
             {leadsTo ? (

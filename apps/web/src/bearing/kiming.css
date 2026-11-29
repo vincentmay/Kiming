@@ -80,7 +80,7 @@ html:has(.bx[data-theme="dark"]) {
 .bx-tabs {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 128px);
+  grid-template-columns: repeat(4, 118px);
   padding: 4px;
   border-radius: 22px;
   background: color-mix(in srgb, var(--sunk) 80%, transparent);
@@ -93,7 +93,7 @@ html:has(.bx[data-theme="dark"]) {
   top: 4px;
   bottom: 4px;
   left: 4px;
-  width: calc((100% - 8px) / 3);
+  width: calc((100% - 8px) / 4);
   border-radius: 18px;
   background: var(--ground);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
@@ -1140,7 +1140,7 @@ html:has(.bx[data-theme="dark"]) {
     bottom: max(18px, env(safe-area-inset-bottom));
     z-index: 20;
     transform: translateX(-50%);
-    grid-template-columns: repeat(3, 84px);
+    grid-template-columns: repeat(4, 78px);
     height: 58px;
     padding: 5px;
     border-radius: 29px;
@@ -1154,7 +1154,7 @@ html:has(.bx[data-theme="dark"]) {
     top: 5px;
     bottom: 5px;
     left: 5px;
-    width: calc((100% - 10px) / 3);
+    width: calc((100% - 10px) / 4);
     border-radius: 24px;
     box-shadow: none;
   }
@@ -2104,9 +2104,33 @@ html {
   }
 }
 @media (max-width: 899.98px) {
+  /* Out to the screen's edges, which are the page's padding away, and not one pixel more. */
   .bx .bx-games {
-    margin: 0 -18px 6px;
-    padding: 6px 18px;
-    scroll-padding-inline: 18px;
+    margin: 0 -12px 6px;
+    padding: 6px 12px;
+    scroll-padding-inline: 12px;
   }
+}
+
+/*
+ * A line between two rows is straight from end to end. A row that is rounded (so that its
+ * hover and its highlight have soft corners) does not draw it with its own border or shadow,
+ * which would bend up at both ends; the line is painted flat inside the row's padding.
+ */
+.bx .bx-st-row,
+.bx a.bx-pp-li + a.bx-pp-li {
+  box-shadow: none;
+  border-top-color: transparent;
+  background-image: linear-gradient(var(--hair), var(--hair));
+  background-size: calc(100% - 12px) 1px;
+  background-position: 50% 0;
+  background-repeat: no-repeat;
+}
+.bx a.bx-pp-li + a.bx-pp-li {
+  background-size: calc(100% - 20px) 1px;
+}
+.bx .bx-st-head + .bx-st-row,
+.bx .bx-st-row[data-k="in"],
+.bx .bx-st-row[data-k="in"] + .bx-st-row:not([data-k="in"]) {
+  background-image: none;
 }

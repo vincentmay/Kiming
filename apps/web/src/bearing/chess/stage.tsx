@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useAtlas } from "../../lib/world";
 import type { Board } from "../board";
 import type { MatchView, SideView } from "../model";
-import { roundOf, useRoundGames } from "../../lib/chess-live";
+import { useWrittenGame } from "../../lib/chess-live";
 import { ChessGame, type Seat } from "./game";
 import { SeriesTable } from "./series";
 
@@ -33,12 +33,25 @@ export function ChessStage({
   const [picked, setPicked] = useState<number>();
   const index = picked ?? current;
   const stored = games[index];
-  // A game that is over and whose moves the store has not kept yet is read from Lichess.
-  const missing = stored?.status === "finished" && !stored.moves?.length && !!stored.ref;
-  const read = useRoundGames(missing ? roundOf(stored) : undefined, missing ? "once" : undefined);
+  // A game whose moves the store has not kept is read from Lichess, alone: one that is over,
+  // or one of a match the store lost track of (`lapse`).
+  // Only once the match has been read whole: a list carries it without the moves.
+  const missing =
+    !board.loading &&
+    (stored?.status === "finished" || !!match.lapsed) &&
+    !stored?.moves?.length &&
+    !!stored?.ref;
+  const read = useWrittenGame(missing ? stored.ref : undefined);
   const said = missing ? read[stored.ref!.split("/").at(-1)!] : undefined;
   const game =
-    stored && said ? { ...stored, ...said, result: undefined, movedAt: undefined } : stored;
+    stored && said
+      ? {
+          ...stored,
+          moves: said.moves,
+          evals: said.evals ?? stored.evals,
+          clocks: said.clocks ?? stored.clocks,
+        }
+      : stored;
   if (!game) return null;
 
   const first = game.firstSide ?? 0;
@@ -60,7 +73,9 @@ export function ChessStage({
     game.status === "live"
       ? `move ${game.chess?.move ?? 1}`
       : game.status === "scheduled"
-        ? "to come"
+        ? match.lapsed
+          ? "Result pending"
+          : "to come"
         : `${game.winner === "draw" ? "Draw" : `${winner ?? ""} won`}${length ? ` · ${length}` : ""}`;
   const result =
     game.status !== "finished" || game.winner === undefined
@@ -114,7 +129,8 @@ export function ChessStage({
           </div>
           <p className="bx-chess-none">
             {opening ? `${opening} · ` : ""}
-            {sides[first]?.name} {game.status === "finished" ? "had" : "has"} the white pieces.
+            {sides[first]?.name} {game.status === "finished" || match.lapsed ? "had" : "has"} the
+            white pieces.
             {game.status === "live" ? " No move has been made yet." : ""}
           </p>
         </>

@@ -10,12 +10,13 @@ import {
   lookTimes,
   playersOf,
   readGame,
+  recordingsOf,
   stateOf,
 } from "@bearing/domain/lolesports";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { game } from "./validators";
+import { game, recording } from "./validators";
 
 /**
  * What happens inside a League of Legends game: kills, towers, dragons, barons and gold through
@@ -37,6 +38,11 @@ import { game } from "./validators";
  * game (what fell at which minute, the gold lead by the minute), which GRID's Open Access does
  * not have. For the end of a finished game the page about the match shows GRID's figures
  * where GRID has them, over the ones read here.
+ *
+ * The same details give the recordings of each game, on YouTube, Twitch and SOOP, in every
+ * language the match was cast in, with where in the video each game begins. They are put up
+ * some hours after a match, so a finished match is asked again, with the half-hourly run, for
+ * as long as it is being filled in and has none.
  */
 
 const API = "https://esports-api.lolesports.com/persisted/gw";
@@ -129,13 +135,28 @@ export const targets = internalQuery({
     const wanted = [];
     for (const row of [...live, ...recent])
       if (row.key.startsWith("ps-") && (await isLeague(row.doc.tournamentId))) wanted.push(row);
-    const filled = wanted.filter(
-      (row) =>
-        row.doc.sides.length === 2 &&
-        row.doc.sides.every((s) => s.competitorId) &&
-        (row.doc.status === "live" ||
-          row.doc.games.some((g) => g.status === "finished" && (!g.events || !g.lead))),
+    const named = wanted.filter(
+      (row) => row.doc.sides.length === 2 && row.doc.sides.every((s) => s.competitorId),
     );
+    const detail = named.filter(
+      (row) =>
+        row.doc.status === "live" ||
+        row.doc.games.some((g) => g.status === "finished" && (!g.events || !g.lead)),
+    );
+    // A match only waiting for its recordings comes after those still to be read, the latest
+    // first, and a few a run: each costs a request every half hour until they are up.
+    const vodsOnly = liveOnly
+      ? []
+      : named
+          .filter(
+            (row) =>
+              !detail.includes(row) &&
+              row.doc.status === "finished" &&
+              !row.doc.games.some((g) => g.vods?.length),
+          )
+          .reverse()
+          .slice(0, 12);
+    const filled = [...detail, ...vodsOnly];
     const out = [];
     for (const row of filled.slice(0, 40)) {
       const sides = [];
@@ -152,6 +173,8 @@ export const targets = internalQuery({
       out.push({
         key: row.key,
         scheduledAt: row.doc.scheduledAt,
+        /** Over, and without a recording of any of its games yet. */
+        wantsVods: row.doc.status === "finished" && !row.doc.games.some((g) => g.vods?.length),
         sides,
         games: row.doc.games.map((g) => ({
           status: g.status,
@@ -174,6 +197,34 @@ const event = v.object({
   at: v.number(),
   side: v.number(),
   kind: v.union(v.literal("goal"), v.literal("tower"), v.literal("dragon"), v.literal("baron")),
+});
+
+/**
+ * Write the recordings of a match's games, by index, where a game has none yet. Written only if
+ * something changed.
+ */
+export const recordings = internalMutation({
+  args: {
+    key: v.string(),
+    games: v.array(v.object({ index: v.number(), vods: v.array(recording) })),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const row = await ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.eq("key", args.key))
+      .first();
+    if (!row) return null;
+    let changed = false;
+    const games = row.doc.games.map((g, i) => {
+      const read = args.games.find((x) => x.index === i);
+      if (!read?.vods.length || g.vods?.length) return g;
+      changed = true;
+      return { ...g, vods: read.vods };
+    });
+    if (changed) await ctx.db.patch("matches", row._id, { doc: { ...row.doc, games } });
+    return null;
+  },
 });
 
 /** Write what was read of one game into its match. What PandaScore says of the game is kept. */
@@ -273,6 +324,15 @@ export const enrich = internalAction({
         )
       )?.data?.event;
       if (!details) continue;
+
+      if (match.wantsVods) {
+        const games = match.games.flatMap((_, index) => {
+          const vods = recordingsOf(details, index + 1);
+          return vods.length ? [{ index, vods }] : [];
+        });
+        if (games.length)
+          await ctx.runMutation(internal.lolesports.recordings, { key: match.key, games });
+      }
 
       for (const [index, game] of match.games.entries()) {
         const theirs = details.match.games.find((g) => g.number === index + 1);

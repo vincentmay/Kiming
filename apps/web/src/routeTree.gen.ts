@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppCompareRouteImport } from './routes/_app.compare'
 import { Route as AppFollowingRouteImport } from './routes/_app.following'
 import { Route as AppRankingsRouteImport } from './routes/_app.rankings'
 import { Route as AppScheduleRouteImport } from './routes/_app.schedule'
@@ -38,6 +39,11 @@ const SignInRoute = SignInRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCompareRoute = AppCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFollowingRoute = AppFollowingRouteImport.update({
@@ -110,6 +116,7 @@ const AppTournamentTournamentIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/sign-in': typeof SignInRoute
+  '/compare': typeof AppCompareRoute
   '/following': typeof AppFollowingRoute
   '/rankings': typeof AppRankingsRoute
   '/schedule': typeof AppScheduleRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
+  '/compare': typeof AppCompareRoute
   '/following': typeof AppFollowingRoute
   '/rankings': typeof AppRankingsRoute
   '/schedule': typeof AppScheduleRoute
@@ -145,6 +153,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/sign-in': typeof SignInRoute
+  '/_app/compare': typeof AppCompareRoute
   '/_app/following': typeof AppFollowingRoute
   '/_app/rankings': typeof AppRankingsRoute
   '/_app/schedule': typeof AppScheduleRoute
@@ -165,6 +174,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/sign-in'
+    | '/compare'
     | '/following'
     | '/rankings'
     | '/schedule'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
+    | '/compare'
     | '/following'
     | '/rankings'
     | '/schedule'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/sign-in'
+    | '/_app/compare'
     | '/_app/following'
     | '/_app/rankings'
     | '/_app/schedule'
@@ -241,6 +253,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/compare': {
+      id: '/_app/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof AppCompareRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/following': {
@@ -338,6 +357,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppCompareRoute: typeof AppCompareRoute
   AppFollowingRoute: typeof AppFollowingRoute
   AppRankingsRoute: typeof AppRankingsRoute
   AppScheduleRoute: typeof AppScheduleRoute
@@ -355,6 +375,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCompareRoute: AppCompareRoute,
   AppFollowingRoute: AppFollowingRoute,
   AppRankingsRoute: AppRankingsRoute,
   AppScheduleRoute: AppScheduleRoute,

@@ -34,6 +34,12 @@ export interface Organization {
   id: string;
   name: string;
   colors: Colors;
+  /**
+   * The address of the organisation's mark, where a source has one: the mark of one of its
+   * teams in a game Kiming has, or of a team of it elsewhere (PandaScore), found by its name.
+   */
+  image?: string;
+  imageDark?: string;
 }
 
 export interface Team {
@@ -99,7 +105,14 @@ export interface Stint {
   playerId: string;
   teamId: string;
   role: string;
+  /**
+   * Since when, where a source says so; `fromBy` says what the day is. "leaguepedia": the day
+   * the player joined, as the wiki dates it. "valve": the first match of the unbroken run in
+   * Valve's files that reaches today, a day played and not a join. Absent on rows written
+   * before the field: League's are the wiki's, Counter-Strike's Valve's.
+   */
   from?: string;
+  fromBy?: "leaguepedia" | "valve";
   to?: string;
   note?: string;
 }
@@ -181,6 +194,12 @@ export interface Tournament {
   /** The address of the event's own mark, where a source has one. */
   image?: string;
   /**
+   * Chess: how long the players have, as the organiser writes it ("90 min / 40 moves + 30 min +
+   * 30 sec / move"), FIDE's class of it, and the clock as the games' own record writes it
+   * ("5400+30", "40/5400+30:1800+30"), where the games say it.
+   */
+  timeControl?: TimeControl;
+  /**
    * The organiser's own table, as the source publishes it. Where there is one it is shown as it
    * stands and not counted again from the games: the organiser decides what a game is worth
    * and how ties are broken, and a count of Kiming's own got both wrong.
@@ -197,6 +216,13 @@ export interface Tournament {
    * has its stages marked one by one in `stages`; `step` is then the first of them.
    */
   season?: { id: string; step: string; stages?: { stage: string; step: string }[] };
+}
+
+/** How long the players of a game of chess have (`Tournament.timeControl`). */
+export interface TimeControl {
+  text?: string;
+  speed?: "standard" | "rapid" | "blitz";
+  clock?: string;
 }
 
 /** One line of an organiser's table. */
@@ -312,6 +338,54 @@ export interface GameResult {
   lead?: number[];
   /** LoL: which champions each side took and which it denied the other. */
   draft?: Draft;
+  /**
+   * Recordings of this game, one per broadcast that kept one: League's from lolesports, a
+   * start.gg set's on its first game, a chess game's own page on Lichess. Never a channel.
+   */
+  vods?: Recording[];
+}
+
+/** Where a broadcast or a recording is shown. */
+export type Platform =
+  | "twitch"
+  | "youtube"
+  | "kick"
+  | "soop"
+  | "huya"
+  | "douyu"
+  | "bilibili"
+  | "lichess"
+  | "other";
+
+/** One broadcast of a match, as its source lists it. */
+export interface Broadcast {
+  url: string;
+  /** The channel's name where its address says it ("eslcs"), otherwise the platform's. */
+  label: string;
+  platform: Platform;
+  /** A language tag as the source gives it: "en", "pt-BR", "ko-KR". */
+  language?: string;
+  /** Run by the organiser, not a co-streamer. */
+  official?: boolean;
+  /** The one the source names as the main broadcast; always official. */
+  main?: boolean;
+  /**
+   * The address keeps showing this match once it is over, so it is its recording as well: a
+   * chess game's own page on Lichess. A channel never is.
+   */
+  replay?: boolean;
+}
+
+/** A recording of one game, from the moment the game begins where that is known. */
+export interface Recording {
+  /** The address to open; it already starts at `startSeconds` where there is one. */
+  url: string;
+  platform: Platform;
+  /** Where in the video the game begins, in seconds. */
+  startSeconds?: number;
+  /** The video's own id on its platform, for a player embedded in the page. */
+  id?: string;
+  language?: string;
 }
 
 /** A champion by name, and by the name its picture is filed under where that is known. */
@@ -389,7 +463,13 @@ export interface Match {
   sides: Side[];
   games: GameResult[];
   veto?: Veto[];
+  /**
+   * The main broadcast, by its platform's name. Kept beside `streams` for the screens and the
+   * stored matches that know only this one; `streamsOf` reads both.
+   */
   stream?: { label: string; url: string };
+  /** Every broadcast the source lists, the main one first, then the organiser's own. */
+  streams?: Broadcast[];
   /** Where winner and loser go next, by match id. */
   next?: { winner?: string; loser?: string };
   /**
@@ -407,6 +487,17 @@ export interface Match {
    * games and who won are left out, and only its state is said.
    */
   veiled?: boolean;
+  /**
+   * Only beside `veiled`: the recordings of the match's first game, which a match kept back
+   * loses with its games. Where the first game begins says nothing of how the match went.
+   */
+  replay?: Recording[];
+  /**
+   * Its source said it was under way, but it is past the longest such a match runs
+   * (`lapse` in `freshness.ts`): how it went is not known. Neither live nor over; the screens
+   * say the result is pending.
+   */
+  lapsed?: boolean;
 }
 
 export interface Follow {

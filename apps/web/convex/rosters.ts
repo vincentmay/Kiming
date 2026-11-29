@@ -8,9 +8,25 @@ import {
   mergeTenures,
 } from "@bearing/domain";
 import {
+  type LpCareerPlace,
+  type LpCareerStats,
+  type LpRename,
+  PLACES_PLAYERS,
+  STATS_PLAYERS,
+  careerPlacesUrl,
+  careerSpansUrl,
+  careerStatsUrl,
+  pageKey,
+  readCareerEvents,
+  readCareerSpans,
+  renamesUrl,
+  teamIdIn,
+} from "@bearing/domain/leaguepedia-career";
+import {
   type LpChange,
   type LpSpan,
   changesUrl,
+  bestTeam,
   isTeam,
   nameKey,
   readSpans,
@@ -31,7 +47,7 @@ import {
 import { alertMoves } from "./alerts";
 import { putLineups, sameShape } from "./ingest";
 import { ask } from "./leaguepedia";
-import { competitor, lineupFields, tenure } from "./validators";
+import { careerEvent, careerSpan, competitor, lineupFields, tenure } from "./validators";
 
 /**
  * Roster history: who was in which team and when, and the moves that follow from it.
@@ -44,14 +60,25 @@ import { competitor, lineupFields, tenure } from "./validators";
  * changed. A move that is new and recent is sent to whoever follows its team or player and
  * has switched roster alerts on (`alerts.alertMoves`).
  *
- * Neither table is read by the world's frame, so none of this wakes the screens. Three small
- * queries read the history: a team's (`team`), a player's (`player`), and the latest moves of a
- * game (`moves`).
+ * Neither table is read by the world's frame, so none of this wakes the screens. Small queries
+ * read the history: a team's (`team`), a player's (`player`), the latest moves of a game
+ * (`moves`), a League player's whole career (`career`) and who a team entered at one event
+ * (`event`).
+ *
+ * A stretch's `from` is a join a source dates, and nothing else; a stretch known only from
+ * play begins on its `first` day played, marked `firstEdge` where that is only the first
+ * line-up Kiming has of the team (`mergeTenures` in the domain).
+ *
+ * League careers (`careers`): each League player whose wiki page the team's stretches name is
+ * asked about once, again a month later, and again whenever the wiki records a move of theirs:
+ * every team with dated days and role, every event with the wiki's sums of their games and the
+ * team's final place (`sources/leaguepedia-career.ts`). Ten players a day.
  *
  * What it costs a day, on the free plans:
  *
  *     Leaguepedia   at most 5 requests, 3 s apart: one for the changes since the last run,
- *                   four for the dated stretches of six teams each
+ *                   four for the dated stretches of six teams each; then, for the careers of
+ *                   ten players, about 7 more (stretches, renames, three of games, two of places)
  *     Valve         none of its own: the monthly ranking's files are read by `valve.sync`,
  *                   and once each, five older rankings (61 files a day, for five days)
  *     PandaScore    none: the line-ups come with the editions already read
@@ -64,12 +91,28 @@ const DAY = 86_400_000;
 const TEAMS_PER_RUN = 10;
 /** A day's chain of transactions stops here, and carries on the next day. */
 const RUNS_PER_DAY = 600;
-const CURSOR = "rosters:at";
+/**
+ * Where `derive` stands. Renamed on 2026-11-29, when a stretch's start stopped being the first
+ * day played: the first run after that works out every team again, a chain of ten at a time.
+ */
+const CURSOR = "rosters:at2";
 /** A join or leave this recent is news, and may be sent as an alert. */
 const FRESH_DAYS = 7;
 /** Leaguepedia: requests in one run, and teams asked about in one request. */
 const WIKI_REQUESTS = 5;
-const TEAMS_PER_REQUEST = 6;
+/** Four teams' unbroken stretches, staff included, are some 350 rows: one answer holds them. */
+const TEAMS_PER_REQUEST = 4;
+/**
+ * The teams asked about. Renamed on 2026-11-29, when the stretches came from `TenuresUnbroken`
+ * instead of `Tenures`: every team is asked again, twenty-four a day.
+ */
+const TEAM_ASKED = "lpteam2:";
+/** Careers: players asked about in one run, and how long an answer stands. */
+const CAREERS_PER_RUN = 10;
+const CAREER_DAYS = 30;
+/** A player's wiki page, by Kiming's id (`lppage:<id>`), and the day they were last asked (`lpcareer:<id>`). */
+const PAGE = "lppage:";
+const CAREER = "lpcareer:";
 const BREATH = 3000;
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -162,6 +205,7 @@ export async function rebuild(ctx: MutationCtx, team: string, today: string): Pr
 
   const played: Played[] = [];
   const dated: Dated[] = [];
+  const pages = new Map<string, string>();
   for (const row of rows) {
     if (row.src !== "leaguepedia")
       for (const p of row.played ?? []) {
@@ -181,17 +225,22 @@ export async function rebuild(ctx: MutationCtx, team: string, today: string): Pr
       }
     for (const d of row.dated ?? []) {
       const player = resolve(d.who);
-      if (player) dated.push({ ...d, player, src: "leaguepedia" });
+      if (!player) continue;
+      const { page, ...rest } = d;
+      dated.push({ ...rest, player, src: "leaguepedia" });
+      if (page) pages.set(player, page);
     }
   }
-  // Since when a player is in the team, where an earlier job dated it: the wiki for League,
-  // Valve's files for Counter-Strike.
-  const by = game === "lol" ? "leaguepedia" : game === "cs2" ? "valve" : undefined;
-  const current: Current[] = roster.map((s) => ({
-    player: s.playerId,
-    role: s.role,
-    ...(s.from && by && { since: s.from, by }),
-  }));
+  // The wiki's page of each player it names, for their career (`careers`).
+  for (const [player, page] of pages) await setDigest(ctx, `${PAGE}${player}`, page);
+  // Since when a player is in the team, where an earlier job dated it: a join by the wiki for
+  // League, a first day played in Valve's files for Counter-Strike. Rows written before
+  // `fromBy` are told apart by their game.
+  const legacy = game === "lol" ? "leaguepedia" : game === "cs2" ? "valve" : undefined;
+  const current: Current[] = roster.map((s) => {
+    const by = s.fromBy ?? legacy;
+    return { player: s.playerId, role: s.role, ...(s.from && by && { since: s.from, by }) };
+  });
 
   const fresh = mergeTenures({ team, game, played, dated, current, today });
   const before = await ctx.db
@@ -207,8 +256,16 @@ export async function rebuild(ctx: MutationCtx, team: string, today: string): Pr
     if (!was) await ctx.db.insert("tenures", t);
     else if (!sameShape(bare(was), t)) await ctx.db.replace("tenures", was._id, t);
     const base = { team, player: t.player, game, role: t.role };
-    if (t.from && t.fromBy && t.from >= recent && t.from <= today && was?.from !== t.from)
-      news.push({ id: `${t.id}|join`, kind: "join", date: t.from, by: t.fromBy, ...base });
+    // A join a source dates, or a first day played that is not merely the first line-up Kiming
+    // has of the team. Stretches written before `first` kept the first day played in `from`.
+    const join =
+      t.from && t.fromBy
+        ? { date: t.from, by: t.fromBy, was: was?.from }
+        : t.first && t.firstBy && !t.firstEdge
+          ? { date: t.first, by: t.firstBy, was: was?.first ?? was?.from }
+          : undefined;
+    if (join && join.date >= recent && join.date <= today && join.was !== join.date)
+      news.push({ id: `${t.id}|join`, kind: "join", date: join.date, by: join.by, ...base });
     if (t.to && isDated(t.toBy) && t.to >= recent && t.to <= today && !was?.to)
       news.push({ id: `${t.id}|leave`, kind: "leave", date: t.to, by: t.toBy!, ...base });
   }
@@ -300,9 +357,9 @@ export const wikiState = internalQuery({
     const since = (await digestOf(ctx, "lp:changes"))?.hash;
     const asked = await ctx.db
       .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "lpteam:").lt("key", "lpteam:￿"))
+      .withIndex("by_key", (q) => q.gte("key", TEAM_ASKED).lt("key", `${TEAM_ASKED}￿`))
       .take(4000);
-    const done = new Set(asked.map((r) => r.key.slice("lpteam:".length)));
+    const done = new Set(asked.map((r) => r.key.slice(TEAM_ASKED.length)));
     // League events of the top tiers followed lately (`pandascore.store`), the latest first.
     const named = await ctx.db
       .query("digests")
@@ -342,13 +399,14 @@ export const teamsNamed = internalQuery({
         .query("competitors")
         .withSearchIndex("search_doc_name", (q) => q.search("doc.name", name))
         .take(5);
-      for (const row of rows) {
-        const doc = row.doc;
-        if (doc.kind !== "team" || doc.discipline !== "lol" || seen.has(doc.id)) continue;
-        if (!isTeam(name, doc)) continue;
-        seen.add(doc.id);
-        out.push({ id: doc.id, name: doc.name, short: doc.short, wiki: name });
-      }
+      // The one team the wiki's name means: its "T1" is not T1 Academy.
+      const teams = rows.flatMap((row) =>
+        row.doc.kind === "team" && row.doc.discipline === "lol" ? [row.doc] : [],
+      );
+      const doc = bestTeam(name, teams);
+      if (!doc || seen.has(doc.id)) continue;
+      seen.add(doc.id);
+      out.push({ id: doc.id, name: doc.name, short: doc.short, wiki: name });
     }
     return out;
   },
@@ -364,7 +422,7 @@ export const putDated = internalMutation({
   handler: async (ctx, { teams, since }) => {
     for (const { team, dated } of teams) {
       await putLineups(ctx, [{ key: `lp|${team}`, team, game: "lol", src: "leaguepedia", dated }]);
-      await setDigest(ctx, `lpteam:${team}`, since);
+      await setDigest(ctx, `${TEAM_ASKED}${team}`, since);
     }
     await setDigest(ctx, "lp:changes", since);
     return null;
@@ -376,31 +434,39 @@ export const putDated = internalMutation({
  * changed (`derive`).
  *
  * From the wiki, first who joined or left since the last run (one request), then every stretch
- * it has of the teams those changes touched, and of the League teams not yet asked about, six
- * teams to a request. At most five requests, three seconds apart.
+ * it has of the teams those changes touched, and of the League teams not yet asked about, four
+ * teams to a request. At most five requests, three seconds apart. Then the careers of ten
+ * League players (`careers`), those the changes name first.
  */
 export const daily = internalAction({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    let moved: string[] = [];
     try {
-      await fromWiki(ctx);
+      moved = await fromWiki(ctx);
     } catch (error) {
       console.warn(`rosters: the wiki's part failed (${String(error)}); the rest goes on`);
+    }
+    try {
+      await careersFromWiki(ctx, moved, CAREERS_PER_RUN);
+    } catch (error) {
+      console.warn(`rosters: the careers failed (${String(error)}); the rest goes on`);
     }
     await ctx.runMutation(internal.rosters.derive, {});
     return null;
   },
 });
 
-async function fromWiki(ctx: ActionCtx): Promise<void> {
+/** The pages of the players the wiki's changes name (`pageKey`), for their careers to be asked again. */
+async function fromWiki(ctx: ActionCtx): Promise<string[]> {
   const today = dayOf(Date.now());
   const state = await ctx.runQuery(internal.rosters.wikiState, {});
   const since = state.since ?? dayOf(Date.now() - 30 * DAY);
   const changes = await ask<LpChange>(changesUrl(since));
   // The wiki did not answer: another day.
-  if (!changes) return;
+  if (!changes) return [];
   const roles = new Map<string, string>();
   for (const c of changes)
     if (c.role && !roles.has(nameKey(c.player))) roles.set(nameKey(c.player), c.role);
@@ -425,13 +491,167 @@ async function fromWiki(ctx: ActionCtx): Promise<void> {
     const full = rows.length >= 500 && batch.length > 1;
     const cut = full ? rows.at(-1)?.team : undefined;
     for (const t of batch) {
-      const mine = rows.filter((r) => isTeam(r.team, t));
+      const mine = rows.filter((r) => bestTeam(r.team, batch) === t);
       if (full && (!mine.length || (cut && isTeam(cut, t)))) continue;
       done.push({ team: t.id, dated: readSpans(mine, t, roles) });
     }
   }
   await ctx.runMutation(internal.rosters.putDated, { teams: done, since: today });
+  return [...new Set(changes.map((c) => pageKey(c.player)).filter(Boolean))];
 }
+
+// ---------------------------------------------------------------------------------------------
+// Careers (League, from Leaguepedia)
+
+/**
+ * The League players whose careers are to be asked about, `count` at most: those never asked
+ * first, then those whose page the wiki's latest changes name (`moved`, by `pageKey`), then
+ * those last asked more than a month ago. A player is known by the page the team's stretches
+ * name (`lppage:`), written by `rebuild`.
+ */
+export const careerState = internalQuery({
+  args: { moved: v.array(v.string()), count: v.number(), today: v.string() },
+  returns: v.array(v.object({ player: v.string(), page: v.string() })),
+  handler: async (ctx, { moved, count, today }) => {
+    const pages = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", PAGE).lt("key", `${PAGE}￿`))
+      .take(4000);
+    const asked = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", CAREER).lt("key", `${CAREER}￿`))
+      .take(4000);
+    const when = new Map(asked.map((r) => [r.key.slice(CAREER.length), r.hash]));
+    const stale = dayOf(Date.parse(`${today}T00:00:00Z`) - CAREER_DAYS * DAY);
+    const touched = new Set(moved);
+    const order = (p: { player: string; page: string }) => {
+      const day = when.get(p.player);
+      if (!day) return 0;
+      if (touched.has(pageKey(p.page)) && day < today) return 1;
+      if (day < stale) return 2;
+      return 3;
+    };
+    return pages
+      .map((r) => ({ player: r.key.slice(PAGE.length), page: r.hash }))
+      .map((p) => ({ p, rank: order(p), day: when.get(p.player) ?? "" }))
+      .filter((x) => x.rank < 3)
+      .sort((a, b) => a.rank - b.rank || a.day.localeCompare(b.day))
+      .slice(0, count)
+      .map((x) => x.p);
+  },
+});
+
+/** One player's career as the wiki has it, written where it changed, and the day it was asked. */
+export const putCareer = internalMutation({
+  args: {
+    player: v.string(),
+    page: v.string(),
+    spans: v.array(careerSpan),
+    events: v.array(careerEvent),
+    today: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { player, page, spans, events, today }) => {
+    await setDigest(ctx, `${CAREER}${player}`, today);
+    // The wiki knows nothing of them under that page: nothing is written, and nothing removed.
+    if (!spans.length && !events.length) return null;
+    const row = await ctx.db
+      .query("careers")
+      .withIndex("by_player", (q) => q.eq("player", player))
+      .first();
+    const doc = { player, game: "lol" as const, src: "leaguepedia" as const, page, spans, events };
+    if (!row) await ctx.db.insert("careers", { ...doc, checked: today });
+    else {
+      const { _id, _creationTime, checked: _checked, ...held } = row;
+      // Only a change is written: the day asked is kept in the digest, not on the row.
+      if (!sameShape(held, doc)) await ctx.db.replace("careers", _id, { ...doc, checked: today });
+    }
+    return null;
+  },
+});
+
+/** Every row of a question, reading on past 500 rows, three answers at most; null if the wiki failed. */
+async function askAll<T>(address: (offset: number) => string): Promise<T[] | null> {
+  const out: T[] = [];
+  for (let page = 0; page < 3; page++) {
+    await pause(BREATH);
+    const rows = await ask<T>(address(page * 500));
+    if (!rows) return null;
+    out.push(...rows);
+    if (rows.length < 500) return out;
+  }
+  return out;
+}
+
+/**
+ * The careers of up to `count` League players: their stretches, the renames of their teams,
+ * the sums of their games at every event, and their events' final places. About seven
+ * questions for ten players, three seconds apart. A player whose answers did not all come is
+ * left for another day; the others are written.
+ */
+async function careersFromWiki(ctx: ActionCtx, moved: string[], count: number): Promise<void> {
+  const today = dayOf(Date.now());
+  const wanted = await ctx.runQuery(internal.rosters.careerState, { moved, count, today });
+  if (!wanted.length) return;
+  const pages = wanted.map((w) => w.page);
+  const spanRows = await askAll<LpSpan>((offset) => careerSpansUrl(pages, offset));
+  if (!spanRows) return;
+  const teamNames = [...new Set(spanRows.map((r) => r.team).filter(Boolean))];
+  await pause(BREATH);
+  const renames = teamNames.length ? await ask<LpRename>(renamesUrl(teamNames.slice(0, 80))) : [];
+  if (!renames) return;
+  const stats: LpCareerStats[] = [];
+  const statsDone = new Set<string>();
+  for (let i = 0; i < pages.length; i += STATS_PLAYERS) {
+    const chunk = pages.slice(i, i + STATS_PLAYERS);
+    const rows = await askAll<LpCareerStats>((offset) => careerStatsUrl(chunk, offset));
+    if (!rows) break;
+    stats.push(...rows);
+    for (const p of chunk) statsDone.add(pageKey(p));
+  }
+  const places: LpCareerPlace[] = [];
+  const placesDone = new Set<string>();
+  for (let i = 0; i < pages.length; i += PLACES_PLAYERS) {
+    const chunk = pages.slice(i, i + PLACES_PLAYERS);
+    const rows = await askAll<LpCareerPlace>((offset) => careerPlacesUrl(chunk, offset));
+    if (!rows) break;
+    places.push(...rows);
+    for (const p of chunk) placesDone.add(pageKey(p));
+  }
+  // Kiming's ids for the teams the wiki names, where it has them.
+  const named = [...new Set([...teamNames, ...stats.map((s) => s.team)])].slice(0, 60);
+  const teams = named.length
+    ? await ctx.runQuery(internal.rosters.teamsNamed, { names: named })
+    : [];
+  const teamId = teamIdIn(teams);
+  const spans = readCareerSpans(spanRows, renames, teamId);
+  const events = readCareerEvents(stats, places, teamId);
+  for (const w of wanted) {
+    const key = pageKey(w.page);
+    if (!statsDone.has(key) || !placesDone.has(key)) continue;
+    await ctx.runMutation(internal.rosters.putCareer, {
+      player: w.player,
+      page: w.page,
+      spans: spans.get(key) ?? [],
+      events: events.get(key) ?? [],
+      today,
+    });
+  }
+}
+
+/**
+ * Careers asked for by hand, to fill them in faster than ten a day:
+ * `npx convex run rosters:careers '{"count":20}'`. Twenty at most a run, about fourteen questions.
+ */
+export const careers = internalAction({
+  args: { count: v.optional(v.number()) },
+  returns: v.null(),
+  handler: async (ctx, { count }) => {
+    if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    await careersFromWiki(ctx, [], Math.min(Math.max(count ?? CAREERS_PER_RUN, 1), 20));
+    return null;
+  },
+});
 
 // ---------------------------------------------------------------------------------------------
 // What the screens read
@@ -562,6 +782,16 @@ export const moves = query({
         .order("desc")
         .take(MOVES),
     );
+    // Joins known only from play: their day is the first day played.
+    add(
+      await ctx.db
+        .query("tenures")
+        .withIndex("by_game_and_minor_and_first", (q) =>
+          q.eq("game", game).eq("minor", undefined).gte("first", "1990"),
+        )
+        .order("desc")
+        .take(MOVES),
+    );
     for (const team of (teams ?? []).slice(0, 12)) {
       add(
         await ctx.db
@@ -577,6 +807,13 @@ export const moves = query({
           .order("desc")
           .take(6),
       );
+      add(
+        await ctx.db
+          .query("tenures")
+          .withIndex("by_team_and_first", (q) => q.eq("team", team).gte("first", "1990"))
+          .order("desc")
+          .take(6),
+      );
     }
     const main = [...found.values()];
     const around = await aroundOf(
@@ -586,5 +823,97 @@ export const moves = query({
       20,
     );
     return withPeople(ctx, main, around);
+  },
+});
+
+/**
+ * A League player's whole career as Leaguepedia has it: every team with the days they joined
+ * and left and the role (`spans`), and every event with the sums of their games and their
+ * team's place (`events`); `seasonsOf` in the domain puts the events into seasons. Null where
+ * Kiming has not asked yet, and for every other game, which has no source of careers.
+ */
+export const career = query({
+  args: { player: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      page: v.string(),
+      checked: v.string(),
+      spans: v.array(careerSpan),
+      events: v.array(careerEvent),
+      competitors: v.array(competitor),
+    }),
+  ),
+  handler: async (ctx, { player }) => {
+    if (!(await usable(ctx))) return null;
+    const row = await ctx.db
+      .query("careers")
+      .withIndex("by_player", (q) => q.eq("player", player))
+      .first();
+    if (!row) return null;
+    // The teams it names that Kiming has, for their marks and links.
+    const ids = [
+      ...new Set([...row.spans, ...row.events].flatMap((x) => (x.team ? [x.team] : []))),
+    ].slice(0, 60);
+    const competitors = [];
+    for (const id of ids) {
+      const doc = await competitorOf(ctx, id);
+      if (doc) competitors.push(doc);
+    }
+    return {
+      page: row.page,
+      checked: row.checked,
+      spans: row.spans,
+      events: row.events,
+      competitors,
+    };
+  },
+});
+
+/** Teams of one event whose line-ups are read at once. */
+const EVENT_TEAMS = 64;
+
+/**
+ * Who each team entered at one event, as the event's source lists them (PandaScore's line-up
+ * of the edition, kept in `lineups` as the event is read), with their roles where the source
+ * gives them, and the players named. This is the team as it was at the event, not as it is now.
+ * Who actually played which games is in the games' lines (`playedFor` in the domain). Events
+ * read before line-ups were kept (2026-11-16) have none here.
+ */
+export const event = query({
+  args: { event: v.string() },
+  returns: v.object({
+    teams: v.array(
+      v.object({
+        team: v.string(),
+        players: v.array(v.object({ player: v.string(), role: v.optional(v.string()) })),
+      }),
+    ),
+    competitors: v.array(competitor),
+  }),
+  handler: async (ctx, { event }) => {
+    if (!(await usable(ctx))) return { teams: [], competitors: [] };
+    const prefix = `e|${event}|`;
+    const rows = await ctx.db
+      .query("lineups")
+      .withIndex("by_key", (q) => q.gte("key", prefix).lt("key", `${prefix}\uffff`))
+      .take(EVENT_TEAMS);
+    const teams = rows.map((row) => {
+      const seen = new Map<string, string | undefined>();
+      for (const p of row.played ?? [])
+        p.who.forEach((who, i) => {
+          if (!who.startsWith("@")) seen.set(who, p.roles?.[i] || seen.get(who) || undefined);
+        });
+      return {
+        team: row.team,
+        players: [...seen].map(([player, role]) => (role ? { player, role } : { player })),
+      };
+    });
+    const competitors = [];
+    for (const id of teams.flatMap((t) => t.players.map((p) => p.player)).slice(0, PEOPLE)) {
+      const doc = await competitorOf(ctx, id);
+      if (doc) competitors.push(doc);
+    }
+    return { teams, competitors };
   },
 });

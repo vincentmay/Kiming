@@ -5,7 +5,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { type Listed, scoreLine } from "../lib/view";
 import type { Board } from "./board";
 import { Go } from "./links";
-import { LaterToggle } from "./later";
 import { bestOf } from "./model";
 import { until } from "./time";
 import { Disc, Later, Ping, Tick, revealed } from "./ui";
@@ -29,6 +28,7 @@ export function MatchRow({
   day = false,
   inEvent = false,
   note,
+  star = true,
 }: {
   match: Match;
   board: Board;
@@ -38,6 +38,11 @@ export function MatchRow({
   inEvent?: boolean;
   /** Something to say first in the small line: "If Vitality beat Aurora". */
   note?: string;
+  /**
+   * Whether to star what the viewer follows. Off on the page of a team or player itself, where
+   * every row is theirs and a star on each would say nothing.
+   */
+  star?: boolean;
 }) {
   const view = board.view(match);
   const { now, times, atlas } = board;
@@ -67,7 +72,7 @@ export function MatchRow({
   const left = Date.parse(match.scheduledAt) - now;
   // Starting within the hour is one of Sunrise's jobs.
   const soon = !live && !done && left <= 3_600_000 && left > -900_000;
-  const state = live ? "live" : done ? "done" : soon ? "soon" : "next";
+  const state = live ? "live" : done || match.lapsed ? "done" : soon ? "soon" : "next";
   const [a, b] = view.sides;
   const known = view.sides.filter((s) => s.id).map((s) => s.name);
   const lost = (i: number) => (typeof won === "number" && won !== i ? "" : undefined);
@@ -97,9 +102,11 @@ export function MatchRow({
             ? `since ${times.clock(match.scheduledAt)}`
             : done
               ? "Final"
-              : elsewhen
-                ? times.clock(match.scheduledAt)
-                : until(match.scheduledAt, now)}
+              : match.lapsed
+                ? "Result pending"
+                : elsewhen
+                  ? times.clock(match.scheduledAt)
+                  : until(match.scheduledAt, now)}
         </span>
       </div>
       <div>
@@ -110,7 +117,7 @@ export function MatchRow({
             </Sign>
             <span>{view.where}</span>
             {view.veiled && begun ? (
-              <Later />
+              <Later id={match.id} />
             ) : done ? (
               <small>
                 {view.standings[0]?.side.name ?? ""}{" "}
@@ -125,7 +132,7 @@ export function MatchRow({
               {a.name}
             </span>
             {view.veiled && begun ? (
-              <Later />
+              <Later id={match.id} />
             ) : marks ? (
               <b {...revealed(match.id)}>
                 {live ? <Tick>{marks[0] ?? ""}</Tick> : marks[0]}–
@@ -147,8 +154,7 @@ export function MatchRow({
         </div>
       </div>
       <span className="bx-rw-end">
-        <LaterToggle match={match} board={board} />
-        {atlas.isFollowed(match) ? (
+        {star && atlas.isFollowed(match) ? (
           <span className="bx-rw-star" aria-pressed="true" role="img" aria-label="You follow this">
             <Star size={19} aria-hidden />
           </span>

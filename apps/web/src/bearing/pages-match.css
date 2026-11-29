@@ -117,15 +117,6 @@
   }
 }
 
-/* Where the match sits in its event, in a sentence. */
-.bx-mp-note {
-  padding: 14px 0;
-  font-size: 15px;
-  line-height: 1.45;
-  font-weight: 550;
-  text-wrap: pretty;
-}
-
 /* A map or a game: the name large, the score at the right, a small line under it. */
 .bx-mp-g {
   display: grid;
@@ -435,21 +426,84 @@
   font-weight: 800;
 }
 
-/* The two line-ups side by side, each its own panel. */
-.bx-mp-lu {
+/*
+ * The two line-ups face to face: a row per position, each half a player with their line, the
+ * right half the left one mirrored, the position's sign between them.
+ */
+.bx-mp-lur {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 14px;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 60px;
 }
-.bx-mp-pl {
-  grid-template-columns: auto minmax(0, 1fr) auto 34px;
+.bx-mp-lur > .bx-role {
+  justify-content: center;
+  color: var(--ink3);
+}
+.bx-mp-lur > .bx-role svg {
+  color: inherit;
+}
+.bx-mp-luh {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  min-height: 54px;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0 -8px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  transition:
+    background-color 0.18s,
+    transform 0.16s var(--out);
 }
-.bx-mp-pl em {
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--ink2);
+.bx-mp-luh[data-side="1"] {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.bx-mp-luh .bx-disc {
+  flex: none;
+}
+@media (hover: hover) {
+  a.bx-mp-luh:hover {
+    background: var(--hover);
+  }
+}
+a.bx-mp-luh:active {
+  transform: scale(0.98);
+}
+.bx-mp-luh small {
+  font-variant-numeric: tabular-nums;
+}
+.bx-mp-luhead {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 52px;
+}
+.bx-mp-lus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+.bx-mp-lus[data-side="1"] {
+  flex-direction: row-reverse;
+}
+.bx-mp-lus .bx-mp-side {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mp-lus .bx-star {
+  flex: none;
+  margin: -8px -6px;
+  width: 44px;
+  height: 44px;
+}
+.bx-mp-lus .bx-star[aria-pressed="true"] {
+  color: var(--sunrise);
 }
 
 /* Head to head: who won how often, as two figures and a bar. */
@@ -557,12 +611,6 @@
   .bx-mp-chess {
     margin-top: 14px;
   }
-  .bx-mp-lu {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .bx-mp-note {
-    font-size: 14.5px;
-  }
 }
 /* A line-up's side over its panel: its name leads to its page, the star follows it. */
 .bx .bx-mp-side {
@@ -588,4 +636,555 @@
     width: 44px;
     height: 44px;
   }
+}
+
+/*
+ * The hero on a match's own page: its event and its part lead to the event. Wide, two links in
+ * the line over the score; on a phone, the name and the part together, one press.
+ */
+.bx .bx-hlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  vertical-align: bottom;
+  border-radius: 6px;
+  color: inherit;
+  transition: opacity 0.16s;
+}
+.bx-hrow .bx-hlink b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) {
+  .bx .bx-hlink:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.bx .bx-hlink:active {
+  opacity: 0.6;
+}
+.bx .bx-hev {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  gap: 4px;
+  margin: -6px 0;
+}
+.bx .bx-hev > span {
+  min-width: 0;
+}
+.bx .bx-hev > svg {
+  flex: none;
+  color: var(--soft);
+}
+@media (hover: hover) {
+  .bx .bx-hev:hover {
+    text-decoration: none;
+  }
+  .bx .bx-hev:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/*
+ * The games of a series as tabs: each says who won it (their colour) and the score, so the row
+ * reads as the series; the one picked is lifted out of the row.
+ */
+.bx-mp-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 12px -8px 0;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--sunk);
+}
+.bx-mp-cols .bx-panel > .bx-mp-tabs + * {
+  border-top: 0;
+}
+.bx .bx-mp-tabs > * {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  color: var(--ink2);
+  transition:
+    background-color 0.18s,
+    color 0.18s,
+    transform 0.16s var(--out);
+}
+.bx-mp-tabs > * > span {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mp-tabs > * > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bx-mp-tabs > * > b .bx-mp-dot {
+  width: 8px;
+  height: 8px;
+}
+.bx .bx-mp-tabs > button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 0 0 1px var(--hair);
+}
+.bx .bx-mp-tabs > [data-live] > b {
+  color: var(--accent);
+}
+.bx .bx-mp-tabs > button:disabled {
+  color: var(--ink3);
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .bx .bx-mp-tabs > button:not([aria-selected="true"]):not(:disabled):hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+.bx .bx-mp-tabs > button:not(:disabled):active {
+  transform: scale(0.96);
+}
+.bx .bx-mp-tabs > button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The map veto: who banned and who picked what, in the order it went. */
+.bx-mp-veto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 14px 0;
+}
+.bx-mp-veto > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 15px;
+  background: var(--sunk);
+  font-size: 13px;
+}
+.bx-mp-veto small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-mp-veto b {
+  font-weight: 750;
+}
+.bx-mp-veto > span[data-k="ban"] b {
+  color: var(--ink3);
+  text-decoration: line-through;
+}
+.bx-mp-veto > span[data-k="pick"],
+.bx-mp-veto > span[data-k="decider"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+
+/* A Counter-Strike map as each played it: a small table per side. */
+.bx-mp-ml {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+.bx-mp-mlr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px 40px 50px;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.bx-mp-mlr > span:not(:first-child) {
+  text-align: right;
+  color: var(--ink2);
+}
+.bx-mp-mlr > span:last-child {
+  color: var(--ink);
+  font-weight: 800;
+}
+.bx-mp-mlh {
+  min-height: 22px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink3);
+}
+.bx-mp-mlh > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--ink2);
+}
+.bx-mp-mlh > span:last-child {
+  color: var(--ink3);
+  font-weight: 700;
+}
+
+/* The event, at the head of its panel: its mark, its name and the part the match is in. */
+.bx-mp-ev {
+  min-height: 64px;
+}
+
+/* The stretch of the event around the match, drawn. */
+.bx-mp-road {
+  padding: 14px 0 16px;
+}
+
+/*
+ * A bracket's neighbourhood: the matches the sides came from, the match, and where its winner
+ * and loser go. Columns joined by thin lines, as the event's own bracket is drawn.
+ */
+.bx-mp-tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr) 14px minmax(0, 1fr);
+  align-items: center;
+}
+.bx-mp-tree[data-n="2"] {
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+}
+.bx-mp-tree-col {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.bx-mp-join {
+  position: relative;
+  align-self: stretch;
+}
+.bx-mp-join::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1.5px solid var(--edge);
+}
+/* From two matches into one: the fork of a bracket. */
+.bx-mp-join[data-n="2"]::before {
+  top: calc(25% - 2px);
+  bottom: calc(25% - 2px);
+  right: 50%;
+  border: 1.5px solid var(--edge);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+.bx-mp-join[data-n="2"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  right: 0;
+  border-top: 1.5px solid var(--edge);
+}
+.bx-mp-mini {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  border-radius: 12px;
+  transition: transform 0.16s var(--out);
+}
+.bx-mp-mini > small {
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mp-mini-in {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--sunk);
+  transition: background-color 0.18s;
+}
+.bx-mp-mini-in > span {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.bx-mp-mini-in b {
+  font-size: 12.5px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mp-mini-in em {
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bx-mp-mini-in > span[data-lost] {
+  color: var(--ink3);
+}
+.bx-mp-mini-in > span[data-lost] .bx-disc {
+  opacity: 0.5;
+}
+.bx-mp-mini-in[data-live] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.bx-mp-mini[data-here] .bx-mp-mini-in {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.bx-mp-mini[data-here] > small {
+  color: var(--ink);
+}
+.bx-mp-title .bx-mp-mini-in {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-mp-title .bx-mp-mini-in > span {
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 46px;
+}
+.bx-mp-title[data-won] .bx-mp-mini-in {
+  color: var(--ink);
+}
+@media (hover: hover) {
+  a.bx-mp-mini:hover .bx-mp-mini-in {
+    background: var(--hover);
+  }
+}
+a.bx-mp-mini:active {
+  transform: scale(0.97);
+}
+
+/* What becomes of a side: a sign, the words, and who it was once that is known. */
+.bx-mp-oc {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  transition:
+    background-color 0.18s,
+    transform 0.16s var(--out);
+}
+.bx-mp-oc b {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mp-oc-ic {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.bx-mp-oc-ic[data-k="up"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@media (hover: hover) {
+  a.bx-mp-oc:hover {
+    background: var(--hover);
+  }
+}
+a.bx-mp-oc:active {
+  transform: scale(0.98);
+}
+.bx-mp-tree .bx-mp-oc {
+  margin-top: 2px;
+}
+
+/* A Swiss round: the record the two bring, and what a win and a defeat make of it. */
+.bx-mp-rec {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+.bx-mp-rec-at {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 78px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--sunk);
+}
+.bx-mp-rec-at b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.bx-mp-rec-at small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-mp-rec-to {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.bx-mp-rec-to .bx-mp-oc {
+  font-size: 14px;
+  min-height: 36px;
+}
+.bx-mp-rec-to .bx-mp-oc-ic {
+  width: 28px;
+  height: 28px;
+}
+
+/* The table the match is played for: the rows around its sides, theirs marked. */
+.bx-mp-tbl {
+  display: grid;
+  gap: 2px;
+}
+.bx-mp-tblr {
+  display: grid;
+  grid-template-columns: 22px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 12px;
+  font-size: 14px;
+  transition:
+    background-color 0.18s,
+    transform 0.16s var(--out);
+}
+.bx-mp-tblr > span {
+  font-weight: 750;
+  color: var(--ink3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bx-mp-tblr b {
+  font-weight: 650;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mp-tblr em {
+  font-style: normal;
+  font-weight: 750;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.bx-mp-tblr[data-k="here"] {
+  background: var(--sunk);
+}
+.bx-mp-tblr[data-k="here"] b,
+.bx-mp-tblr[data-k="here"] em {
+  color: var(--ink);
+  font-weight: 800;
+}
+@media (hover: hover) {
+  .bx-mp-tblr:hover {
+    background: var(--hover);
+  }
+}
+.bx-mp-tblr:active {
+  transform: scale(0.985);
+}
+
+/* A series known only by who won each game: the same row, nothing to pick in it. */
+.bx-mp-tabs[data-static] {
+  margin-bottom: 12px;
+}
+.bx .bx-mp-tabs[data-static] > span {
+  color: var(--ink);
+}
+
+/* A long field: its first ten, the rest at a press. */
+.bx-mp-field:not([data-all]) > .bx-mp-lane:nth-child(n + 12) {
+  display: none;
+}
+.bx .bx-mp-field > .bx-e-all {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--hair);
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ink2);
+  transition:
+    color 0.18s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  .bx .bx-mp-field > .bx-e-all:hover {
+    color: var(--ink);
+  }
+}
+.bx .bx-mp-field > .bx-e-all:active {
+  transform: scale(0.98);
+}
+
+/* What else the event says of how it is played: the players' clock, in chess. */
+.bx-mp-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 0 14px;
+}
+.bx-mp-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  background: var(--sunk);
+  font-size: 13px;
+  font-weight: 700;
+}
+.bx-mp-facts svg {
+  color: var(--ink3);
+}
+/* Compare the two sides: a quiet full-width button under the event. */
+.bx .bx-mp-cmp {
+  width: 100%;
+  margin-top: 10px;
 }

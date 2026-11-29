@@ -520,3 +520,51 @@ describe("what is not known is not drawn", () => {
     expect(read.steps[0]!.pools[0]!.table!.kind).toBe("swiss");
   });
 });
+
+describe("a lower bracket that begins before anyone drops into it", () => {
+  // RLCS Major Paris 2026 as PandaScore links it: four teams from the groups play two lower
+  // rounds before the losers of the upper quarterfinals join them.
+  const ids = teams(12);
+  const at = (day: number, hour: number) => `2026-05-2${day}T${10 + hour}:00:00Z`;
+  const lr1 = [0, 1, 2, 3].map((i) => game("major", "po", at(2, i), ids[4 + i]!, ids[8 + i]!));
+  const uqf = [0, 1].map((i) => game("major", "po", at(3, i), ids[i]!, ids[2 + i]!));
+  const lr2 = [0, 1].map((i) => game("major", "po", at(3, 2 + i), ids[4 + i]!, ids[6 + i]!));
+  const lqf = [0, 1].map((i) => game("major", "po", at(4, i), ids[2 + i]!, ids[4 + i]!));
+  const sf = [0, 1].map((i) => game("major", "po", at(4, 2 + i), ids[i]!, ids[2 + i]!));
+  const gf = game("major", "po", at(4, 5), ids[0]!, ids[1]!);
+  lr1.forEach((m, i) => (m.next = { winner: lr2[i >> 1]!.id }));
+  lr2.forEach((m, i) => (m.next = { winner: lqf[i]!.id }));
+  uqf.forEach((m, i) => (m.next = { winner: sf[i]!.id, loser: lqf[i]!.id }));
+  lqf.forEach((m, i) => (m.next = { winner: sf[1 - i]!.id }));
+  sf.forEach((m) => (m.next = { winner: gf.id }));
+  const round = (id: string, name: string, ms: Match[]) => ({
+    id,
+    name,
+    short: id,
+    matchIds: ms.map((m) => m.id),
+  });
+  const all = [...lr1, ...uqf, ...lr2, ...lqf, ...sf, gf];
+  const playoffs = stage("po", "Playoffs", all, {
+    format: "double-elim",
+    rounds: [
+      round("lr1", "Lower bracket round 1 match", lr1),
+      round("uqf", "Upper bracket quarterfinals", uqf),
+      round("lr2", "Lower bracket round 2 match", lr2),
+      round("lqf", "Lower bracket quarterfinals", lqf),
+      round("sf", "Semifinals", sf),
+      round("gf", "Grand final", [gf]),
+    ],
+  });
+  const t = event("major", "RLCS Major", "rocket-league", [playoffs]);
+  const read = readEvent(
+    new Atlas(world({ matches: all, tournaments: [t] }, ids, "rocket-league")),
+    "major",
+    NOW,
+  )!;
+
+  test("its first rounds are below the line, in order", () => {
+    const tree = read.steps[0]!.pools[0]!.trees[0]!;
+    expect(tree.upper.map((r) => r.name)).toEqual(["Quarterfinals", "Semifinals", "Grand final"]);
+    expect(tree.lower.map((r) => r.name)).toEqual(["Round 1", "Round 2", "Quarterfinals"]);
+  });
+});

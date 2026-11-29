@@ -1,0 +1,324 @@
+/*
+ * A bracket (`bracket.tsx`): rounds as columns, a plate per match, a line for each winner's way
+ * into the next round. Too wide for its frame, it moves sideways a round at a time and comes to
+ * rest at a round's edge, the next round showing at the side.
+ */
+.bx-br {
+  --bleed: 18px;
+  min-width: 0;
+}
+.bx-br-frame {
+  /* Out to the panel's edges, so that a round moved away leaves at the edge and not in the air;
+     the room this takes is given back inside. A row that scrolls sideways clips on every side:
+     the room above and below is for a focus ring and a lifted plate. */
+  margin: -6px calc(-1 * var(--bleed));
+  padding: 6px var(--bleed);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.bx-br-frame::-webkit-scrollbar {
+  display: none;
+}
+.bx-br-frame[data-wider] {
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--bleed);
+  --fade-l: #000;
+  --fade-r: #000;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    var(--fade-l),
+    #000 var(--bleed),
+    #000 calc(100% - var(--bleed) - 14px),
+    var(--fade-r)
+  );
+  mask-image: linear-gradient(
+    90deg,
+    var(--fade-l),
+    #000 var(--bleed),
+    #000 calc(100% - var(--bleed) - 14px),
+    var(--fade-r)
+  );
+}
+.bx-br-frame[data-edges="start"],
+.bx-br-frame[data-edges="both"] {
+  --fade-l: transparent;
+}
+.bx-br-frame[data-edges="end"],
+.bx-br-frame[data-edges="both"] {
+  --fade-r: transparent;
+}
+.bx-br-all {
+  position: relative;
+  display: grid;
+  gap: 26px;
+  margin: 0 auto;
+}
+.bx-br-snap {
+  position: absolute;
+  top: 0;
+  height: 1px;
+  scroll-snap-align: start;
+  pointer-events: none;
+}
+.bx-br-part {
+  min-width: 0;
+}
+/* The part's name stays in sight while the rounds move under it. */
+.bx-br-name {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  width: max-content;
+  margin: 0 4px 10px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.bx-br-canvas {
+  position: relative;
+}
+.bx-br-canvas > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.bx-br-round {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The match for third place stands apart: a hairline over its name sets it off the final. */
+.bx-br-round[data-k="third"] {
+  padding-top: 8px;
+  border-top: 1px solid var(--hair);
+}
+
+.bx-br-canvas > svg path {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transition:
+    stroke 0.2s var(--out),
+    opacity 0.2s var(--out),
+    stroke-width 0.2s var(--out);
+}
+.bx-br-canvas > svg path[data-done] {
+  stroke: var(--ink3);
+}
+/* The champion's way to the title, in the event's own colour where it has one. */
+.bx-br-canvas > svg path[data-champ] {
+  stroke: var(--event, var(--ink2));
+  stroke-width: 2.5;
+}
+.bx-br-canvas[data-tracing] > svg path {
+  opacity: 0.18;
+}
+.bx-br-canvas[data-tracing] > svg path[data-on] {
+  opacity: 1;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+/* A plate: the two sides on the left, each pressed to follow that side; the scores on the
+   right, pressed to open the match. */
+.bx-br-tie {
+  position: absolute;
+  display: grid;
+  grid-template-rows: 36px 36px 20px;
+  padding: 8px 44px 0 0;
+  border-radius: 16px;
+  background: var(--sunk);
+  transition:
+    opacity 0.2s var(--out),
+    box-shadow 0.2s var(--out);
+}
+.bx-br-canvas[data-tracing] .bx-br-tie:not([data-on]) {
+  opacity: 0.38;
+}
+.bx .bx-br-tie[data-on] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.bx-br-side {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 0 10px;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+button.bx-br-side {
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background-color 0.15s var(--out);
+}
+/* Each side's press reaches into the room around it: the upper one into the room above the
+   plate, the lower one into the foot, so that both are a finger's size. */
+button.bx-br-side::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+button.bx-br-side:first-child::before {
+  top: -8px;
+}
+button.bx-br-side:nth-child(2)::before {
+  bottom: -20px;
+}
+@media (hover: hover) {
+  button.bx-br-side:hover {
+    background: var(--hair);
+  }
+}
+button.bx-br-side:active {
+  background: var(--edge);
+}
+button.bx-br-side:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.bx-br-side b {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-br-side[data-lost] b {
+  font-weight: 600;
+  color: var(--ink2);
+}
+.bx-br-side[data-open] b {
+  font-weight: 600;
+  color: var(--ink3);
+}
+.bx-br-side[data-me] b {
+  color: var(--accent);
+}
+.bx-br-side[aria-pressed="true"] b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+/* Where a side has no one yet: an empty disc where the mark will be. */
+.bx-br-hole {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+
+/* Where a side came from when it was not by a line: an arrow down for a defeat, across for a
+   win in the other bracket, and the match it came from. */
+.bx-br-from {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px 2px 3px;
+  border-radius: 7px;
+  background: var(--hair);
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 750;
+  font-style: normal;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.bx-br-from:not(:has(span)) {
+  padding: 2px;
+}
+.bx-br-side[data-me] .bx-br-from {
+  color: var(--accent);
+}
+
+.bx-br-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 38px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.bx-br-open {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  display: grid;
+  grid-template-rows: 8px 36px 36px 1fr;
+  justify-items: center;
+  border-radius: 0 16px 16px 0;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s var(--out);
+}
+.bx-br-num {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 800;
+}
+.bx-br-num + .bx-br-num {
+  grid-row: 3;
+}
+.bx-br-num[data-lost] {
+  font-weight: 600;
+  color: var(--ink2);
+}
+.bx-br-chev {
+  grid-row: 4;
+  align-self: center;
+  color: var(--ink3);
+  transition:
+    transform 0.15s var(--out),
+    color 0.15s var(--out);
+}
+@media (hover: hover) {
+  .bx-br-open:hover {
+    background: var(--hair);
+  }
+  .bx-br-open:hover .bx-br-chev {
+    color: var(--ink2);
+    transform: translateX(2px);
+  }
+}
+.bx-br-open:active {
+  background: var(--edge);
+}
+.bx-br-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 899.98px) {
+  .bx-br {
+    --bleed: 12px;
+  }
+}

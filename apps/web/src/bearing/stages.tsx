@@ -7,6 +7,7 @@ import {
   ordinal,
   raceTime,
   roundRobinStandings,
+  winnerOf,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
@@ -221,7 +222,8 @@ export function Heat({
         </span>
       </span>
       {lanes.map(({ side, index, points }, place) => {
-        const won = decided && final && place === 0;
+        // The winner only where it is known: a source may stop before the last are placed.
+        const won = decided && final && winnerOf(match) === index;
         const on = decided && !final && marks && place < through;
         return (
           <span

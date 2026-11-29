@@ -1,0 +1,277 @@
+/*
+ * Watching a match (`streams.tsx`): its broadcasts, the recordings of its games, and a player
+ * that opens in place. Only the app's own colours; the platforms are told apart by their marks.
+ */
+
+.bx-w {
+  display: grid;
+}
+
+/* ---- Rows ---- */
+
+/* Each row reaches a little past the text, so that its hover has room. */
+.bx .bx-w-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 20px);
+  min-height: 58px;
+  margin: 0 -10px;
+  padding: 10px;
+  border-radius: 16px;
+  text-align: left;
+  color: inherit;
+  transition:
+    background-color 0.18s,
+    transform 0.16s var(--out);
+}
+.bx-w > .bx-w-row + .bx-w-row,
+.bx-w-item + .bx-w-item > .bx-w-row {
+  background: linear-gradient(var(--hair), var(--hair)) 10px 0 / calc(100% - 20px) 1px no-repeat;
+}
+@media (hover: hover) {
+  .bx .bx-w-row:hover {
+    background: var(--hover);
+  }
+  .bx .bx-w-row:hover .bx-w-go {
+    color: var(--ink);
+  }
+}
+.bx .bx-w-row:active {
+  transform: scale(0.985);
+}
+.bx .bx-w-row:focus-visible {
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+.bx-w-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--sunk);
+  color: var(--ink2);
+  transition:
+    background-color 0.18s,
+    color 0.18s;
+}
+/* The one playing. */
+.bx-w-row[aria-pressed="true"] .bx-w-mark {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.bx-w-t {
+  min-width: 0;
+}
+.bx-w-t b {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-w-t small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-w-go {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ink3);
+  transition: color 0.18s;
+}
+button.bx-w-row .bx-w-go {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-w-go svg[data-fill] {
+  fill: currentColor;
+  margin-left: 2px;
+}
+
+/* A language heading among the broadcasts. */
+.bx-w-group {
+  padding: 14px 0 4px;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.bx-w-item:first-child > .bx-w-group {
+  padding-top: 8px;
+}
+.bx-w-group + .bx-w-row {
+  background: none;
+}
+
+/* ---- The languages of the recordings ---- */
+
+.bx-w-langs {
+  display: flex;
+  gap: 6px;
+  margin: 8px -18px 4px;
+  padding: 2px 18px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bx-w-langs::-webkit-scrollbar {
+  display: none;
+}
+.bx .bx-w-lang {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  font-size: 13.5px;
+  font-weight: 700;
+  background: var(--sunk);
+  color: var(--ink2);
+  transition:
+    background-color 0.18s,
+    color 0.18s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  .bx .bx-w-lang:hover {
+    color: var(--ink);
+  }
+}
+.bx .bx-w-lang:active {
+  transform: scale(0.96);
+}
+.bx .bx-w-lang[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ---- The player ---- */
+
+.bx-w-player {
+  margin: 12px 0 6px;
+}
+/* 16 by 9, nothing on top of it. */
+.bx-w-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #000;
+}
+.bx-w-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.bx-w-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0 2px;
+}
+.bx-w-on {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx-w-on span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-w-on svg {
+  flex: none;
+}
+.bx-w-acts {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+.bx .bx-w-act {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 750;
+  background: var(--sunk);
+  color: var(--ink);
+  transition:
+    filter 0.2s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  .bx .bx-w-act:hover {
+    filter: brightness(1.08);
+  }
+}
+.bx .bx-w-act:active {
+  transform: scale(0.96);
+}
+
+/* ---- The dock: what keeps playing while the viewer browses on ---- */
+
+.bx-w-dock {
+  position: fixed;
+  z-index: 19;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.bx-w-dock[data-on] {
+  pointer-events: auto;
+  padding: 8px 10px 6px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--sunk) 88%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--hair);
+  box-shadow: var(--sh), var(--gloss);
+  animation: bx-w-in 0.26s var(--out);
+}
+.bx-w-dock .bx-w-player {
+  margin: 0;
+}
+@keyframes bx-w-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+/* On a phone it sits over the tab bar, as wide as the screen. */
+@media (max-width: 899.98px) {
+  .bx-w-dock {
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    width: auto;
+    bottom: calc(max(14px, env(safe-area-inset-bottom) - 6px) + 66px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx-w-dock[data-on] {
+    animation: none;
+  }
+}
