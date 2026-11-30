@@ -5,11 +5,23 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import type { Board } from "./board";
 import { MainWatch, watch as play } from "./streams";
 import { Go } from "./links";
-import { type MatchView, type SideView, bestOf } from "./model";
+import type { MatchView, SideView } from "./model";
 import { CardSky, light } from "./sky";
 import { until } from "./time";
 import { timeControlOf } from "./match";
-import { Disc, EventMark, Later, Ping, Score, Tick, TopCard, revealed } from "./ui";
+import {
+  Disc,
+  EventMark,
+  type FactIn,
+  Later,
+  Meta,
+  Ping,
+  Score,
+  Tick,
+  TopCard,
+  fact,
+  revealed,
+} from "./ui";
 
 const ROOM = "(min-width: 1100px) and (min-height: 720px)";
 
@@ -165,25 +177,26 @@ function figure(view: MatchView, board: Board): { kind?: "time" | "words"; node:
 }
 
 /** What stands under the figure: where the game is, when it was, or how long it will be. */
-function under(view: MatchView, board: Board, page = false): string {
+function under(view: MatchView, board: Board, page = false): FactIn[] {
   const { match } = view;
   if (view.live) {
     const where = view.status.replace(/^Live( · )?/, "");
     // A single game of chess leads with its move count: the line under it says the round instead.
     if (view.headline.length === 1 && view.headline[0]?.toLowerCase() === where.toLowerCase())
-      return view.subs[1] || view.where;
+      return [view.subs[1] || view.where];
     const label = view.discipline.id === "cs2" ? view.game?.label : undefined;
-    return [label, where].filter(Boolean).join(" · ");
+    return [fact.lead(label), where];
   }
   if (match.status === "finished")
-    return `${board.times.day(match.scheduledAt, board.now)}, ${board.times.clock(match.scheduledAt)}`;
-  const parts = [
+    return [
+      `${board.times.day(match.scheduledAt, board.now)}, ${board.times.clock(match.scheduledAt)}`,
+    ];
+  return [
     board.times.day(match.scheduledAt, board.now),
-    match.bestOf > 1 ? bestOf(match.bestOf) : "",
+    fact.bo(match.bestOf, view.discipline.id),
     // On its own page the stream is a button of the card.
     match.stream && match.stream.url !== "#" && !page ? match.stream.label : "",
   ];
-  return parts.filter(Boolean).join(" · ");
 }
 
 /**
@@ -303,7 +316,7 @@ export function Front({
   const part = page ? toEvent(where, true) : where;
   // On a chess match's own page, the clock the players have stands where the game is named.
   const clock = page ? timeControlOf(view.tournament) : undefined;
-  const kind = clock ? `${view.discipline.name} · ${clock}` : view.discipline.name;
+  const kind = <Meta facts={[view.discipline.name, clock]} />;
   // `named`: the link holds only a logo, so it carries the name for whoever cannot see it.
   const team = (side: SideView | undefined, mark: ReactNode, named = false) =>
     side?.id ? (
@@ -331,10 +344,7 @@ export function Front({
         <div className="bx-stage-in">
           <div className="bx-hrow">
             <StateTag view={view} now={board.now} />
-            <span>
-              {named}
-              {where ? <> · {part}</> : null}
-            </span>
+            <Meta facts={[{ k: "lead", v: named }, where ? part : null]} />
             {reason ?? <span className="bx-why">{kind}</span>}
           </div>
           <div className="bx-duel" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
@@ -342,7 +352,9 @@ export function Front({
               <b data-k="words">
                 <Score view={view} times={board.times} />
               </b>
-              <small>{view.subs.filter(Boolean).join(" · ") || line}</small>
+              <small>
+                <Meta wrap facts={view.subs.some(Boolean) ? view.subs : line} />
+              </small>
             </div>
           </div>
           <div className="bx-hfoot">{watch}</div>
@@ -384,7 +396,19 @@ export function Front({
             ) : (
               <span>
                 <b>{view.tournament.name}</b>
-                <small>{[why, view.where].filter(Boolean).join(" · ")}</small>
+                <small>
+                  <Meta
+                    facts={[
+                      why ? (
+                        <>
+                          {mine ? <Star size={12} aria-hidden /> : <Zap size={12} aria-hidden />}
+                          {why}
+                        </>
+                      ) : null,
+                      view.where,
+                    ]}
+                  />
+                </small>
               </span>
             )}
           </div>
@@ -410,7 +434,9 @@ export function Front({
               )}
               <span data-long={b.label.length > 12 ? "" : undefined}>{b.label}</span>
             </div>
-            <small>{line}</small>
+            <small>
+              <Meta facts={line} />
+            </small>
           </div>
           {/* A star for one of two sides could not say whose it was: following a side is
               done on its line-up, its page or in search. */}
@@ -434,11 +460,13 @@ export function Front({
       <div className="bx-stage-in">
         <div className="bx-hrow">
           <StateTag view={view} now={board.now} />
-          <span>
-            {named}
-            {where ? <> · {part}</> : null}
-            {match.bestOf > 1 ? ` · ${bestOf(match.bestOf)}` : ""}
-          </span>
+          <Meta
+            facts={[
+              { k: "lead", v: named },
+              where ? part : null,
+              fact.bo(match.bestOf, view.discipline.id),
+            ]}
+          />
           {reason ?? <span className="bx-why">{kind}</span>}
         </div>
         <div className="bx-duel">
@@ -462,7 +490,9 @@ export function Front({
             <b data-k={fig.kind} {...revealed(match.id)}>
               {fig.node}
             </b>
-            <small>{line}</small>
+            <small>
+              <Meta facts={line} />
+            </small>
           </div>
           {team(
             b,

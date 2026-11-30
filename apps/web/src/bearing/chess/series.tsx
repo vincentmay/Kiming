@@ -159,7 +159,7 @@ export function SeriesTable({
                       <Ping />
                     ) : null
                   ) : points === undefined ? (
-                    "·"
+                    "–"
                   ) : (
                     formatPoints(points)
                   )}

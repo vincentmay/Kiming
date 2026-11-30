@@ -172,9 +172,8 @@ export function RankingsPage({ game }: { game?: string }) {
             <div>
               <h1>Rankings</h1>
               <p>
-                {one
-                  ? atlas.discipline(one).name
-                  : `${games.map((g) => atlas.discipline(g).short).join(" · ")} · Clubs`}
+                {/* The games are the chips under the card; here only how many there are. */}
+                {one ? atlas.discipline(one).name : `${games.length} games and the clubs`}
               </p>
             </div>
           </div>

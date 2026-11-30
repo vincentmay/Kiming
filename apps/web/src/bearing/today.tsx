@@ -22,7 +22,7 @@ import "./pages-rank.css";
 import { Moment } from "./sky";
 import { hasRanking } from "./systems";
 import { until } from "./time";
-import { Disc, EventMark, Later, Ping, Tick, revealed } from "./ui";
+import { Disc, EventMark, Later, Ping, Tick, factsOf, revealed } from "./ui";
 import { Welcome, welcomed } from "./welcome";
 
 const HOUR = 60 * 60_000;
@@ -267,7 +267,8 @@ function When({ board, match, part }: { board: Board; match: Match; part?: strin
     const what =
       view.discipline.id === "cs2" && view.game?.label
         ? view.game.label
-        : view.status.replace(/^Live(?: · )?/, "");
+        : // The narrow column holds one fact: the latest ("12:34", "move 23").
+          factsOf(view.status.replace(/^Live(?: · )?/, "")).at(-1);
     return (
       <span className="lv-when" data-s="live">
         <b>
@@ -283,7 +284,7 @@ function When({ board, match, part }: { board: Board; match: Match; part?: strin
     return (
       <span className="lv-when" data-s={left < HOUR ? "soon" : "next"}>
         <b>{times.clock(match.scheduledAt)}</b>
-        <small>{left > 0 && left < 12 * HOUR ? until(match.scheduledAt, now) : part}</small>
+        <small>{left > 0 && left < 12 * HOUR ? until(match.scheduledAt, now, true) : part}</small>
       </span>
     );
   }

@@ -349,7 +349,8 @@ export function PoolDrawing({
           const heats = round.matchIds.flatMap((id) => board.atlas.match(id) ?? []);
           return heats.length ? (
             <div key={round.id} className="bx-e-heats">
-              <h3>{round.name}</h3>
+              {/* A stage of one round is named by its heading already ("Division 1"). */}
+              {stage.rounds.length > 1 && round.name !== stage.name ? <h3>{round.name}</h3> : null}
               {heats.map((m) => (
                 <Heat
                   key={m.id}

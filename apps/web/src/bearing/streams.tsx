@@ -25,6 +25,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ShowAll } from "./stages";
+import { Meta, fact } from "./ui";
 
 /**
  * Where a match can be watched: its broadcasts while it is to come or under way, the
@@ -41,7 +42,7 @@ import { ShowAll } from "./stages";
 /** Something to watch, and what to call it while it plays. */
 export interface Watching {
   item: Broadcast | Recording;
-  /** "Game 2 · English", for the player's own label. */
+  /** "Game 2 · English", for the player's own label (shown as two facts, not with the dot). */
   title: string;
   /** The match it belongs to, so that the match's page draws it. */
   matchId?: string;
@@ -280,7 +281,7 @@ export function Player({
       <figcaption className="bx-w-bar">
         <span className="bx-w-on">
           <PlatformMark platform={watching.item.platform} size={15} />
-          <span>{watching.title}</span>
+          <Meta facts={[fact.lead(watching.title)]} />
         </span>
         <span className="bx-w-acts">
           <a href={watching.item.url} target="_blank" rel="noreferrer" className="bx-w-act">
@@ -323,7 +324,11 @@ function Row({
       </span>
       <span className="bx-w-t">
         <b>{name}</b>
-        {line ? <small>{line}</small> : null}
+        {line ? (
+          <small>
+            <Meta facts={[line]} />
+          </small>
+        ) : null}
       </span>
       <span className="bx-w-go" aria-hidden>
         {inPage ? <Play size={14} data-fill="" /> : <ArrowUpRight size={17} />}

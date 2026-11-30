@@ -2,7 +2,7 @@ import { type Match, formatPoints, seriesScore, winnerOf } from "@bearing/domain
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import type { Board } from "../board";
-import { Disc, Flag, Later, Ping } from "../ui";
+import { Disc, Flag, Later, Meta, Ping, fact } from "../ui";
 import { gameName } from "./series";
 
 /**
@@ -39,7 +39,7 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
           <b>{s?.name ?? "To be decided"}</b>
           <span>
             <Flag country={player?.country} />
-            {[player?.title, player?.rating?.value].filter(Boolean).join(" · ")}
+            <Meta facts={[fact.tag(player?.title), fact.num(player?.rating?.value)]} />
           </span>
         </div>
       </div>
@@ -157,18 +157,18 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
               <li key={i} data-live={game.status === "live" ? "" : undefined}>
                 <Link to="/match/$matchId" params={{ matchId: match.id }}>
                   <small>
-                    Game {name.number}
-                    {name.kind ? ` · ${name.kind}` : ""}
+                    <Meta facts={[fact.lead(`Game ${name.number}`), name.kind]} />
                   </small>
                   <b>
                     {game.status === "live" ? <Ping /> : null}
                     {result}
                   </b>
-                  <span>
-                    {game.winner === "draw" && white ? `${white.name} had White` : ""}
-                    {game.winner === "draw" && white && game.detail ? " · " : ""}
-                    {game.detail ?? ""}
-                  </span>
+                  <Meta
+                    facts={[
+                      game.winner === "draw" && white ? `${white.name} had White` : "",
+                      game.detail,
+                    ]}
+                  />
                 </Link>
               </li>
             );

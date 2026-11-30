@@ -48,7 +48,20 @@ import { orgById, orgSide, teamsOf } from "./orgs";
 import { MatchRow, RoundLine } from "./rows";
 import { CardSky } from "./sky";
 import { type Times, until } from "./time";
-import { Disc, Dots, EventMark, Flag, FollowStar, Later, Ping, Tick, TopCard } from "./ui";
+import {
+  Disc,
+  Dots,
+  EventMark,
+  Flag,
+  FollowStar,
+  Later,
+  type FactIn,
+  Meta,
+  Ping,
+  Tick,
+  TopCard,
+  fact,
+} from "./ui";
 import { MoveRow } from "./roster";
 import { type FidePlayer, useFidePlayer } from "../lib/fide";
 import "./pages-lists.css";
@@ -87,13 +100,11 @@ function nameParts(t: Tournament): { head: string; part?: string } {
   return { head: t.name };
 }
 
-/** The small line under an event's name: its part first, in bold, then what else is said. */
-function EventLine({ part, rest }: { part?: string; rest: string[] }) {
+/** The small line under an event's name: its game as a chip, its part in bold, then the rest. */
+function EventLine({ game, part, rest }: { game?: string; part?: string; rest: string[] }) {
   return (
     <small>
-      {part ? <strong>{part}</strong> : null}
-      {part && rest.length ? " · " : ""}
-      {rest.join(" · ")}
+      <Meta facts={[fact.tag(game), fact.lead(part), ...rest]} />
     </small>
   );
 }
@@ -267,7 +278,7 @@ export function Schedule() {
         <EventFace image={t.image} size={30} />
         <span>
           <b>{head}</b>
-          <EventLine part={part} rest={[atlas.discipline(t.discipline).short, ...note]} />
+          <EventLine game={atlas.discipline(t.discipline).short} part={part} rest={note} />
         </span>
       </Go>
     );
@@ -304,17 +315,15 @@ export function Schedule() {
       ? [
           roundsSaid(rounds.map((r) => atlas.roundOf(r.matches[0]!)?.name ?? "")),
           `${games(played)} played`,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : "";
+        ].filter(Boolean)
+      : [];
     // One row behind a button is no shorter than the row itself.
     const folds = !quiet && hidden.length > 1;
     const open = !folds || opened.has(`${key}|${t.id}`);
     const rows = quiet ? [] : open ? items : items.filter((_, i) => kept[i]);
     const summary =
       played && ahead
-        ? `${played} played · ${ahead} later`
+        ? `${played} played, ${ahead} later`
         : played
           ? `${games(played)} played`
           : `${ahead} later`;
@@ -326,12 +335,9 @@ export function Schedule() {
           <span>
             <b>{head}</b>
             <EventLine
+              game={atlas.discipline(t.discipline).short}
               part={part}
-              rest={
-                quiet
-                  ? [over, atlas.discipline(t.discipline).name]
-                  : [atlas.discipline(t.discipline).name, ...standingOn(t)]
-              }
+              rest={quiet ? over : standingOn(t)}
             />
           </span>
           <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
@@ -340,7 +346,13 @@ export function Schedule() {
           <div className="bx-rows">
             {rows.map((item) =>
               item.kind === "match" ? (
-                <MatchRow key={item.match.id} match={item.match} board={board} inEvent />
+                <MatchRow
+                  key={item.match.id}
+                  match={item.match}
+                  board={board}
+                  inEvent
+                  above={standingOn(t)}
+                />
               ) : (
                 <RoundLine key={item.key} matches={item.matches} board={board} inEvent />
               ),
@@ -381,11 +393,9 @@ export function Schedule() {
             <span>
               <b>{head}</b>
               <EventLine
+                game={atlas.discipline(t.discipline).short}
                 part={part}
-                rest={[
-                  atlas.discipline(t.discipline).short,
-                  ...(live || next ? [] : [`${gamesOf(t, played)} played`]),
-                ]}
+                rest={live || next ? [] : [`${gamesOf(t, played)} played`]}
               />
             </span>
           </Go>
@@ -422,12 +432,10 @@ export function Schedule() {
   const name = /^(Today|Tomorrow|Yesterday)$/.test(said) ? said : longDay.format(day);
   const count = `${matches.length || "No"} ${matches.length === 1 ? "match" : "matches"}`;
   const line = [
-    `${times.dayOfMonth(day)} ${times.month(day)}`,
+    fact.lead(`${times.dayOfMonth(day)} ${times.month(day)}`),
     count,
     scope === "all" && own ? `${own} of yours` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ];
   const moved = offset !== 0 || first !== undefined;
 
   return (
@@ -438,7 +446,9 @@ export function Schedule() {
           <div className="bx-eh">
             <div>
               <h1>{name}</h1>
-              <p>{line}</p>
+              <p>
+                <Meta facts={line} />
+              </p>
             </div>
             <div className="bx-eh-acts">
               {moved ? (
@@ -584,8 +594,8 @@ export function Schedule() {
 export interface Target {
   follow: Follow;
   name: string;
-  /** What kind of thing it is, in words. */
-  kind: string;
+  /** What kind of thing it is, in words, with its game as a chip. */
+  kind: FactIn[];
   /** The game's short name, for a team or player: two teams of one organisation share a name. */
   game?: string;
   /** Its disc: a colour for teams, players and organisations; an icon for the rest. */
@@ -604,13 +614,16 @@ export function target(atlas: Atlas, follow: Follow): Target | undefined {
     case "player": {
       const c = atlas.competitor(follow.id);
       if (!c) return undefined;
-      const side = { ...sideOf(atlas, follow.id), short: "" };
-      const game = atlas.discipline(c.discipline).name;
+      // A small disc is too small for letters beside a mark; one with no mark keeps its
+      // letters, or it would be an empty circle (dark on a dark ground).
+      const own = sideOf(atlas, follow.id);
+      const side = { ...own, short: own.image ? "" : own.short };
+      const game = atlas.discipline(c.discipline).short;
       return {
         follow,
         name: side.name,
-        kind: `${c.kind === "team" ? "Team" : "Player"} · ${game}`,
-        game: atlas.discipline(c.discipline).short,
+        kind: [fact.tag(game), c.kind === "team" ? "Team" : "Player"],
+        game,
         disc: <Disc side={side} size={26} />,
         side,
       };
@@ -625,7 +638,7 @@ export function target(atlas: Atlas, follow: Follow): Target | undefined {
       return {
         follow,
         name: o.name,
-        kind: `Organisation · ${games.join(", ")}`,
+        kind: [...games.map(fact.tag), "Organisation"],
         disc: <Disc side={side} size={26} />,
       };
     }
@@ -635,7 +648,7 @@ export function target(atlas: Atlas, follow: Follow): Target | undefined {
       return {
         follow,
         name: t.name,
-        kind: `Event · ${atlas.discipline(t.discipline).name}`,
+        kind: [fact.tag(atlas.discipline(t.discipline).short), "Event"],
         game: atlas.discipline(t.discipline).short,
         // The event's own mark where it has one, as on its page; a cup where it has none.
         disc: t.image ? <EventMark image={t.image} size={26} /> : plain(<Trophy size={13} />),
@@ -644,7 +657,7 @@ export function target(atlas: Atlas, follow: Follow): Target | undefined {
     case "discipline": {
       const d = atlas.world.disciplines.find((x) => x.id === follow.id);
       if (!d) return undefined;
-      return { follow, name: d.name, kind: "Game", disc: plain(<Gamepad2 size={14} />) };
+      return { follow, name: d.name, kind: ["Game"], disc: plain(<Gamepad2 size={14} />) };
     }
   }
 }
@@ -818,7 +831,7 @@ function lastSaid(board: Board, follow: Follow, m: Match): string {
     // Its score hidden: who it was against, and nothing of how it went.
     const own = ownSide(atlas, follow, m);
     const other = own >= 0 && m.sides.length === 2 ? m.sides[1 - own]?.competitorId : undefined;
-    return other ? `v ${plainName(atlas, other)} · score hidden` : `${view.where} · score hidden`;
+    return other ? `v ${plainName(atlas, other)}, score hidden` : `${view.where}, score hidden`;
   }
   if (view.solo || m.sides.length !== 2) {
     const own = ownSide(atlas, follow, m);
@@ -882,12 +895,16 @@ function FocusLine({ board, w }: { board: Board; w: Watch & { focus: Match } }) 
   const own = ownSide(atlas, item.follow, focus);
   const single = item.follow.kind === "team" || item.follow.kind === "player";
   const live = focus.status === "live";
-  const where = item.follow.kind === "tournament" ? view.where : `${view.event} · ${view.where}`;
-  const more = w.live.length > 1 ? `${w.live.length - 1} more live` : "";
-  const detail = [live ? view.status.replace(/^Live(?: · )?/, "") || view.where : where, more]
-    .filter(Boolean)
-    .join(" · ")
-    .replaceAll(" | ", " · ");
+  const more = w.live.length > 1 ? fact.live(`${w.live.length - 1} more live`) : "";
+  const now = live ? view.status.replace(/^Live(?: · )?/, "") : "";
+  const detail: FactIn[] = [
+    ...(now
+      ? [fact.live(now)]
+      : item.follow.kind === "tournament"
+        ? [view.where]
+        : [fact.lead(view.event), view.where]),
+    more,
+  ];
   const score = scoreOf(board, focus, single ? own : 0);
   const [a, b] = view.sides;
   return (
@@ -916,7 +933,9 @@ function FocusLine({ board, w }: { board: Board; w: Watch & { focus: Match } }) 
           <small>vs</small>
           <Disc side={view.sides[1 - own]!} size={24} />
           <b>{view.sides[1 - own]!.name}</b>
-          <em>{detail}</em>
+          <em>
+            <Meta facts={detail} />
+          </em>
         </>
       ) : (
         <>
@@ -924,7 +943,9 @@ function FocusLine({ board, w }: { board: Board; w: Watch & { focus: Match } }) 
           <b>{a.name}</b>
           <small>vs</small>
           <b>{b.name}</b>
-          <em>{detail}</em>
+          <em>
+            <Meta facts={detail} />
+          </em>
         </>
       )}
       {view.veiled && focus.status !== "scheduled" ? (
@@ -977,9 +998,7 @@ function LastLine({ board, w }: { board: Board; w: Watch & { last: Match } }) {
       <small>Last</small>
       <b>{lastSaid(board, item.follow, last)}</b>
       <em>
-        {[atlas.tournamentOf(last).short, times.day(last.scheduledAt, now)]
-          .filter(Boolean)
-          .join(" · ")}
+        <Meta facts={[atlas.tournamentOf(last).short, times.day(last.scheduledAt, now)]} />
       </em>
     </Link>
   );
@@ -1050,7 +1069,7 @@ function FollowCard({ board, w }: { board: Board; w: Watch }) {
         )}
         <div>
           <b>{item.name}</b>
-          <span>{t ? dateRange(t.start, t.end) : item.kind}</span>
+          {t ? <span>{dateRange(t.start, t.end)}</span> : <Meta facts={item.kind} />}
         </div>
         <Badge board={board} w={w} />
       </div>
@@ -1185,7 +1204,7 @@ function ListedRow({ id }: { id: string }) {
           <b>{name}</b>
           <small>
             <Flag country={player?.country} />
-            {[player?.title, player?.ratings[0]?.value].filter(Boolean).join(" · ")}
+            <Meta facts={[fact.tag(player?.title), fact.num(player?.ratings[0]?.value)]} />
           </small>
         </span>
       </Link>
@@ -1326,7 +1345,9 @@ export function Following() {
           <div className="bx-eh">
             <div>
               <h1>Following</h1>
-              <p>{[line, liveNow ? `${liveNow} live now` : ""].filter(Boolean).join(" · ")}</p>
+              <p>
+                <Meta facts={[fact.lead(line), liveNow ? fact.live(`${liveNow} live now`) : ""]} />
+              </p>
             </div>
             <div className="bx-eh-acts">
               <Link to="/following/add" className="bx-btn" data-k="main">

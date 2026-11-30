@@ -8,6 +8,7 @@ import type { MatchView, SideView } from "../model";
 import { useWrittenGame } from "../../lib/chess-live";
 import { ChessGame, type Seat } from "./game";
 import { SeriesTable } from "./series";
+import { Meta, fact } from "../ui";
 
 /**
  * Chess on a match's page: one board, as large as the page allows, for the game being
@@ -109,7 +110,7 @@ export function ChessStage({
         <ChessGame
           // A game picked from the row is another game: the board starts on it afresh.
           key={index}
-          name={game.label.replace(" | ", " · ")}
+          name={game.label}
           state={outcome}
           moves={game.moves}
           evals={game.evals}
@@ -124,11 +125,11 @@ export function ChessStage({
       ) : (
         <>
           <div className="bx-cap">
-            <span>{game.label.replace(" | ", " · ")}</span>
-            <span>{outcome}</span>
+            <Meta facts={[fact.lead(game.label)]} />
+            <Meta facts={[outcome]} />
           </div>
           <p className="bx-chess-none">
-            {opening ? `${opening} · ` : ""}
+            {opening ? `${opening}. ` : ""}
             {sides[first]?.name} {game.status === "finished" || match.lapsed ? "had" : "has"} the
             white pieces.
             {game.status === "live" ? " No move has been made yet." : ""}

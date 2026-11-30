@@ -43,7 +43,20 @@ import {
   sideOf,
 } from "./model";
 import type { Times } from "./time";
-import { Disc, Dots, EventMark, FollowStar, Ping, Problem, Role, Waiting, positionOf } from "./ui";
+import {
+  Disc,
+  Dots,
+  EventMark,
+  type FactIn,
+  FollowStar,
+  Meta,
+  Ping,
+  Problem,
+  Role,
+  Waiting,
+  fact,
+  positionOf,
+} from "./ui";
 
 /**
  * Where a fact comes from and when it was last checked, for every match and event: one quiet
@@ -99,8 +112,8 @@ export function Source({
             Powered by Trackmania.io
           </a>
         </>
-      ) : null}{" "}
-      · {day === "Today" ? "" : `${day} `}
+      ) : null}
+      , checked {day === "Today" ? "" : `${day === "Yesterday" ? "yesterday" : day} `}
       {times.clock(provenance.checkedAt)}
     </p>
   );
@@ -176,7 +189,7 @@ function Block({
   );
 }
 
-/** "Classical · 90+30": how long the players have, from the event's own record of it. */
+/** "Classical 90+30": how long the players have, from the event's own record of it. */
 export function timeControlOf(t: Tournament): string | undefined {
   const tc = t.timeControl;
   if (!tc) return undefined;
@@ -200,7 +213,7 @@ export function timeControlOf(t: Tournament): string | undefined {
     })
     .filter(Boolean)
     .join(", then ");
-  const said = [speed, clock].filter(Boolean).join(" · ");
+  const said = [speed, clock].filter(Boolean).join(" ");
   return said || tc.text || undefined;
 }
 
@@ -275,7 +288,7 @@ function FormRow({ side, board }: { side: SideView & { id: string }; board: Boar
             hidden ? `${hidden} hidden` : "",
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(", ")}
         </small>
       </span>
       <Dots dots={dots} sides={[side, { ...side, color: "var(--surface)" }]} size={11} fix />
@@ -443,25 +456,30 @@ function Lineups({ view, board }: { view: MatchView; board: Board }) {
   const rows = Math.max(...teams.map((t) => t.length));
   if (!rows) return null;
   const lanes = teams.every((t) => t.every((p) => positionOf(p.role)));
-  const said = (p: Fielded) => {
+  const said = (p: Fielded): FactIn[] => {
     const t = totalsOf(p.lines);
-    const line = !t
-      ? ""
+    // The line first, as figures; the one figure that sums it up (a score, a rating) brighter.
+    const line: FactIn[] = !t
+      ? []
       : rocket && t.goals !== undefined
-        ? `${t.goals}–${t.assists}–${t.saves}${t.score === undefined ? "" : ` · ${Math.round(t.score)}`}`
+        ? [
+            fact.num(`${t.goals}–${t.assists}–${t.saves}`),
+            t.score === undefined ? null : { k: "lead", v: String(Math.round(t.score)) },
+          ]
         : lol
-          ? `${t.kills}–${t.deaths}–${t.assists}`
-          : `${t.kills}–${t.deaths}${t.rating === undefined ? "" : ` · ${t.rating.toFixed(2)}`}`;
+          ? [fact.num(`${t.kills}–${t.deaths}–${t.assists}`)]
+          : [
+              fact.num(`${t.kills}–${t.deaths}`),
+              t.rating === undefined ? null : { k: "lead", v: t.rating.toFixed(2) },
+            ];
     return [
       // A role that is a lane is drawn between the two; any other is said.
       lanes ? "" : p.role,
-      line,
-      p.bench ? "substitute" : "",
+      ...line,
+      p.bench ? fact.tag("Sub") : "",
       // Someone who played only part of the series says how much of it.
       played > 1 && p.games && p.games < played ? `${p.games} of ${played}` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    ];
   };
   const half = (side: SideView, p: Fielded | undefined, s: number) => {
     if (!p) return <span />;
@@ -473,7 +491,7 @@ function Lineups({ view, board }: { view: MatchView; board: Board }) {
         />
         <span className="bx-mp-t">
           <b>{p.handle}</b>
-          <small>{said(p) || " "}</small>
+          <small>{said(p).some(Boolean) ? <Meta facts={said(p)} /> : " "}</small>
         </span>
       </>
     );
@@ -491,7 +509,15 @@ function Lineups({ view, board }: { view: MatchView; board: Board }) {
   return (
     <Block
       cap="Line-ups"
-      aside={any ? (lol ? "K–D–A" : rocket ? "G–A–SV · Score" : "K–D · Rating") : undefined}
+      aside={
+        any ? (
+          <Meta
+            facts={
+              lol ? ["K–D–A"] : [rocket ? "G–A–SV" : "K–D", fact.lead(rocket ? "Score" : "Rating")]
+            }
+          />
+        ) : undefined
+      }
     >
       <div className="bx-mp-lur bx-mp-luhead">
         {view.sides.map((side, s) => (
@@ -628,7 +654,13 @@ function Series({ view }: { view: MatchView }) {
                   ) : won ? (
                     <i className="bx-mp-dot" style={{ background: won.color }} aria-hidden />
                   ) : null}
-                  {g.status === "live" ? "Now" : (won?.label ?? "–")}
+                  <span>
+                    {g.status === "live"
+                      ? "Now"
+                      : played.length > 4
+                        ? won?.short || won?.label || "–"
+                        : (won?.label ?? "–")}
+                  </span>
                 </b>
               </span>
             );
@@ -690,7 +722,16 @@ function Series({ view }: { view: MatchView }) {
                 ) : won ? (
                   <i className="bx-mp-dot" style={{ background: won.color }} aria-hidden />
                 ) : null}
-                {open ? "–" : g.scores ? g.scores.join("–") : (won?.label ?? "")}
+                {/* Five or more tabs leave a winner's short code room, not its name. */}
+                <span>
+                  {open
+                    ? "–"
+                    : g.scores
+                      ? g.scores.join("–")
+                      : shown.length > 4
+                        ? won?.short || won?.label || ""
+                        : (won?.label ?? "")}
+                </span>
               </b>
             </button>
           );
@@ -835,7 +876,7 @@ function ChanceCap({ rough, chess }: { rough?: boolean; chess?: boolean }) {
   return (
     <>
       {chess ? "Chances" : "Chance to win"}
-      {rough ? <span className="bx-mp-rough">· rough</span> : null}
+      {rough ? <span className="bx-mp-rough">Rough</span> : null}
       <AboutRatings topic={chess ? "chess" : "teams"} />
     </>
   );
@@ -1141,9 +1182,7 @@ function Road({ view, board }: { view: MatchView; board: Board }) {
         (x): x is string => !!x && !/^(rounds?|matches)$/i.test(x) && x !== tournament.name,
       ),
     ),
-  ]
-    .slice(0, 3)
-    .join(" · ");
+  ].slice(0, 3);
   const clock = timeControlOf(tournament);
   let drawing: ReactNode = null;
   if (pool && tree && tree.third !== match.id && view.sides.length === 2)
@@ -1185,7 +1224,11 @@ function Road({ view, board }: { view: MatchView; board: Board }) {
         )}
         <span className="bx-mp-t">
           <b>{tournament.name}</b>
-          <small>{part || view.discipline.name}</small>
+          <small>
+            <Meta
+              facts={part.length ? [fact.lead(part[0]), ...part.slice(1)] : [view.discipline.name]}
+            />
+          </small>
         </span>
         <ChevronRight size={18} className="bx-mp-go" aria-hidden />
       </Link>

@@ -30,7 +30,7 @@ import {
   Users,
   Gauge,
 } from "lucide-react";
-import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from "react";
 import { scoreLine } from "../lib/view";
 import { useDetailed, useFollow } from "../lib/world";
 import { type Board, useBoard, useWide } from "./board";
@@ -49,7 +49,20 @@ import { EventLeads, SeasonOfEvent, useEventStep } from "./season";
 import { TeamTable } from "./table";
 import { until } from "./time";
 import { useEventColour } from "./tint";
-import { Disc, EventMark, Flag, Later, Ping, Problem, TopCard, Waiting, revealed } from "./ui";
+import {
+  Disc,
+  EventMark,
+  type FactIn,
+  Flag,
+  Later,
+  Meta,
+  Ping,
+  Problem,
+  TopCard,
+  Waiting,
+  fact,
+  revealed,
+} from "./ui";
 import { Way } from "./way";
 import { FieldStrength } from "./strength";
 
@@ -85,9 +98,7 @@ function NowStrip({ view, others }: { view: MatchView; others: number }) {
   const [a, b] = view.sides;
   const stream = match.stream && match.stream.url !== "#" ? match.stream : undefined;
   const detail = view.status.replace(/^Live(?: · )?/, "");
-  const line = [view.where, detail, others ? `${others} more live` : ""]
-    .filter(Boolean)
-    .join(" · ");
+  const line = [fact.lead(view.where), fact.live(detail), others ? `${others} more live` : ""];
   const lead = leadOf(view);
   const duo =
     view.solo || !a || !b ? (
@@ -136,7 +147,7 @@ function NowStrip({ view, others }: { view: MatchView; others: number }) {
         {duo}
       </Link>
       <div className="bx-enow-t">
-        <span>{view.solo ? view.subs.filter(Boolean).join(" · ") || line : line}</span>
+        <Meta facts={view.solo && view.subs.some(Boolean) ? view.subs : line} />
       </div>
       <div className="bx-enow-acts">
         {stream ? (
@@ -189,13 +200,16 @@ function fateOf(event: EventRead | undefined, id: string): Fate | undefined {
   return event ? routeOf(event, id).at(-1)?.fate : undefined;
 }
 
-/** A competitor's way through the stages so far, in a line: "Stage 1 3–1 · Stage 2 2–0". */
-function wayOf(event: EventRead | undefined, id: string): string {
-  if (!event || event.steps.length < 2) return "";
+/** A competitor's way through the stages so far, a fact a stage: "Stage 1 3–1", "Stage 2 2–0". */
+function wayOf(event: EventRead | undefined, id: string): FactIn[] {
+  if (!event || event.steps.length < 2) return [];
   return routeOf(event, id)
     .filter((leg) => leg.said)
-    .map((leg) => `${leg.step.name} ${leg.said}`)
-    .join(" · ");
+    .map((leg) => (
+      <>
+        {leg.step.name} <b>{leg.said}</b>
+      </>
+    ));
 }
 
 /** What the viewer follows in this event: how each one stands, and what it is doing now. */
@@ -228,10 +242,13 @@ function Yours({
           const against = (m: Match) =>
             plainName(atlas, m.sides.find((s) => s.competitorId !== id)?.competitorId);
           const way = wayOf(event, id);
-          const sub = live
-            ? `Against ${against(live)} now`
+          const sub: FactIn[] | string = live
+            ? [fact.live(`Against ${against(live)} now`)]
             : next
-              ? `${against(next) || "Next"} · ${times.day(next.scheduledAt, now)}, ${times.clock(next.scheduledAt)}`
+              ? [
+                  fact.lead(against(next) || "Next"),
+                  `${times.day(next.scheduledAt, now)}, ${times.clock(next.scheduledAt)}`,
+                ]
               : fate?.place
                 ? `Finished ${fate.place}`
                 : fate?.state === "out"
@@ -244,7 +261,7 @@ function Yours({
               <Line
                 icon={<Disc side={sideOf(atlas, id)} size={30} />}
                 title={plainName(atlas, id)}
-                sub={[sub, way].filter(Boolean).join(" · ")}
+                sub={<Meta wrap facts={[...(Array.isArray(sub) ? sub : [sub]), ...way]} />}
                 end={
                   live ? (
                     <em className="bx-e-live">
@@ -444,13 +461,15 @@ function Field({
                   team && c.kind === "team"
                     ? fielded(atlas, played, id, `${start}T00:00:00Z`, over, now)
                     : undefined;
-                const said =
-                  way ||
-                  (fate?.state === "through"
-                    ? `Through${fate.to ? ` to ${fate.to}` : ""}`
-                    : fate?.state === "won"
-                      ? "Won"
-                      : "");
+                const said: FactIn[] = way.length
+                  ? way
+                  : [
+                      fate?.state === "through"
+                        ? `Through${fate.to ? ` to ${fate.to}` : ""}`
+                        : fate?.state === "won"
+                          ? "Won"
+                          : "",
+                    ];
                 const mine = atlas.followsCompetitor(id);
                 return (
                   <Go
@@ -468,13 +487,17 @@ function Field({
                           <Star size={13} className="bx-e-mine" aria-label="You follow" />
                         ) : null}
                       </b>
-                      {said ? <small>{said}</small> : null}
+                      {said.some(Boolean) ? (
+                        <small>
+                          <Meta wrap facts={said} />
+                        </small>
+                      ) : null}
                       {people?.length ? (
                         <small className="bx-e-frp">
                           {people
                             .filter((p) => !p.bench)
                             .map((p) => p.handle)
-                            .join(" · ")}
+                            .join(", ")}
                         </small>
                       ) : null}
                     </span>
@@ -624,36 +647,54 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     );
   const said =
     status === "live" && days > 1 && today >= 1 && today <= days ? (
-      <>
-        <b>
-          Day {today} of {days}
-        </b>{" "}
-        · {d.name}
-      </>
+      <Meta facts={[fact.lead(`Day ${today} of ${days}`), d.name]} />
     ) : status === "completed" && winner ? (
-      <>
-        <b>Won by {plainName(atlas, winner)}</b> · {d.name}
-      </>
+      <Meta facts={[fact.lead(`Won by ${plainName(atlas, winner)}`), d.name]} />
     ) : (
-      d.name
+      <Meta facts={[d.name]} />
     );
-  const facts = [
-    dateRange(start, end),
+  // Each fact with the sign that says what it is: the dates, the place (its flag), who runs
+  // it, the prize, the clock.
+  const facts: FactIn[] = [
+    {
+      k: "lead",
+      v: (
+        <>
+          <CalendarDays size={14} aria-hidden />
+          {dateRange(start, end)}
+        </>
+      ),
+    },
     place ? (
-      <span key="p" className="bx-e-where">
+      <span className="bx-e-where">
         <Flag country={t.location?.country} />
         {place}
       </span>
     ) : null,
-    t.organizer || null,
-    t.prize ? money(t.prize.amount, t.prize.currency) : null,
-    timeControlOf(t) ? (
-      <span key="c" className="bx-e-clock" title={t.timeControl?.text}>
-        <Clock3 size={13} aria-hidden />
-        {timeControlOf(t)}
-      </span>
+    t.organizer ? (
+      <>
+        <Building2 size={14} aria-hidden />
+        {t.organizer}
+      </>
     ) : null,
-  ].filter(Boolean);
+    t.prize ? (
+      <>
+        <Trophy size={14} aria-hidden />
+        {money(t.prize.amount, t.prize.currency)}
+      </>
+    ) : null,
+    timeControlOf(t)
+      ? {
+          title: t.timeControl?.text,
+          v: (
+            <>
+              <Clock3 size={14} aria-hidden />
+              {timeControlOf(t)}
+            </>
+          ),
+        }
+      : null,
+  ];
 
   // Competitions side by side under one name (Masters, Challengers) each have their own
   // address; choosing another changes what the page shows. Nothing is left and nothing is
@@ -687,10 +728,8 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
   const hows = [...new Set(step?.pools.map((p) => p.how))];
   const how =
     step && step.pools.length > 1
-      ? [`${step.pools.length} groups`, hows.length === 1 ? hows[0] : ""]
-          .filter(Boolean)
-          .join(" · ")
-      : (hows[0] ?? "");
+      ? [`${step.pools.length} groups`, hows.length === 1 ? (hows[0] ?? "") : ""]
+      : [hows[0] ?? ""];
   // The source's own words on how it is played, where they say more than the drawing does.
   const note = team ? "" : (step?.pools[0]?.stage.explainer ?? "");
 
@@ -721,7 +760,9 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
         <h2 className="bx-h2">
           {/* A stage its source calls "Rounds" or "Matches" is named for the way it is played. */}
           {/^(rounds|matches)$/i.test(step.name) ? (step.pools[0]?.kind ?? step.name) : step.name}
-          <small>{how}</small>
+          <small>
+            <Meta facts={how} />
+          </small>
         </h2>
         <EventLeads rule={stepRule} />
         {step.pools.length > 1 ? (
@@ -775,15 +816,19 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                     <EventMark image={t.image} size={52} />
                   </span>
                 ) : null}
-                {name}
+                {/* A day in a name ("Cup of the Week 2026-11-28") is never broken at its dashes. */}
+                {name.split(/(\d{4}-\d{2}-\d{2})/).map((bit, k) =>
+                  k % 2 ? (
+                    <span key={k} className="bx-nobr">
+                      {bit}
+                    </span>
+                  ) : (
+                    bit
+                  ),
+                )}
               </h1>
               <p className="bx-e-facts">
-                {facts.map((f, i) => (
-                  <Fragment key={i}>
-                    {i ? " " : null}
-                    <span>{f}</span>
-                  </Fragment>
-                ))}
+                <Meta wrap facts={facts} />
               </p>
             </div>
             <div className="bx-eh-acts" {...light(colour, 420, 0.6)}>
@@ -852,8 +897,12 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
               <h2 className="bx-h2">
                 {team ? "Teams" : "Players"}
                 <small>
-                  {entrants.length} {team ? "teams" : "players"}
-                  {t.prize ? ` · ${money(t.prize.amount, t.prize.currency)}` : ""}
+                  <Meta
+                    facts={[
+                      `${entrants.length} ${team ? "teams" : "players"}`,
+                      t.prize ? money(t.prize.amount, t.prize.currency) : null,
+                    ]}
+                  />
                 </small>
               </h2>
               <Field
@@ -897,12 +946,20 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                     <MapPin size={15} aria-hidden />
                   </span>
                 }
-                title={t.location.venue ?? t.location.city}
+                // The venue over its city and country; with no venue, the city over its
+                // country, never the city twice ("London", "London").
+                title={
+                  t.location.venue ?? (t.location.city || countryName(t.location.country) || place)
+                }
                 sub={
-                  <span className="bx-e-where">
-                    <Flag country={t.location.country} />
-                    {place}
-                  </span>
+                  (
+                    t.location.venue ? place : t.location.city && countryName(t.location.country)
+                  ) ? (
+                    <span className="bx-e-where">
+                      <Flag country={t.location.country} />
+                      {t.location.venue ? place : countryName(t.location.country)}
+                    </span>
+                  ) : undefined
                 }
               />
             ) : null}
@@ -942,7 +999,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                       </span>
                     }
                     title={title}
-                    sub={sub}
+                    sub={<Meta facts={[sub]} />}
                   />
                 )}
               />

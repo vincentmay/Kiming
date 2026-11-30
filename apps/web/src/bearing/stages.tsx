@@ -16,7 +16,7 @@ import type { Board } from "./board";
 import { Go } from "./links";
 import { heat } from "./model";
 import { until } from "./time";
-import { Disc, Flag, Later, Ping } from "./ui";
+import { Disc, Flag, Later, Meta, Ping, fact } from "./ui";
 
 /**
  * The end of a list that shows its first few: a press opens the rest in place, and another
@@ -217,7 +217,12 @@ export function Heat({
           ) : decided ? (
             "Final"
           ) : (
-            `${board.times.clock(match.scheduledAt)} · ${until(match.scheduledAt, board.now)}`
+            <Meta
+              facts={[
+                fact.lead(board.times.clock(match.scheduledAt)),
+                until(match.scheduledAt, board.now),
+              ]}
+            />
           )}
         </span>
       </span>

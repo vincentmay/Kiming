@@ -12,7 +12,7 @@ import {
 import { useAtlas } from "../lib/world";
 import { Go } from "./links";
 import { gameClock } from "./time";
-import { Champ, Clockline, Disc, Dots, Role } from "./ui";
+import { Champ, Clockline, Disc, Dots, Meta, Role } from "./ui";
 
 /** How much of a League game the line shows: thirty-six minutes, or more once a game runs long. */
 function lolSpan(game: GameResult): number {
@@ -56,7 +56,9 @@ function Row({
     <div className="bx-mp-g" data-live={live ? "" : undefined} data-dim={dim ? "" : undefined}>
       <b>{name}</b>
       <span className="bx-mp-r">{score}</span>
-      <small>{line}</small>
+      <small>
+        <Meta facts={[line]} />
+      </small>
       <span className="bx-mp-aside">{aside}</span>
       {children}
     </div>
@@ -492,7 +494,7 @@ export function GameRow({
     const goals: Dot[] = (game.events ?? []).map((e) => ({
       k: "won",
       side: e.side,
-      label: `${sides[e.side]?.name ?? ""} · ${e.at > 300 ? "overtime" : gameClock(300 - e.at)}`,
+      label: `${sides[e.side]?.name ?? ""}, ${e.at > 300 ? "overtime" : gameClock(300 - e.at)}`,
     }));
     return (
       <Row
@@ -643,7 +645,7 @@ export function CupPlaces({ view, index }: { view: MatchView; index: number }) {
                 key={i}
                 className={place === 1 ? "bx-dot-num" : "bx-dot-num bx-dot-open"}
                 style={place === 1 ? { background: side.color } : undefined}
-                title={`Round ${i + 1} · place ${place}`}
+                title={`Round ${i + 1}, place ${place}`}
               >
                 {place}
               </i>

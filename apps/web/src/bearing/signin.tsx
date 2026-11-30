@@ -75,7 +75,11 @@ export function SignInPage({ back }: { back: string }) {
         </div>
       </main>
       <footer className="bx-sin-foot">
-        Counter-Strike · League of Legends · Rocket League · Chess · Trackmania
+        {["Counter-Strike", "League of Legends", "Rocket League", "Chess", "Trackmania"].map(
+          (game) => (
+            <span key={game}>{game}</span>
+          ),
+        )}
       </footer>
     </div>
   );

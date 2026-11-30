@@ -30,7 +30,7 @@ import {
   rankedGames,
   useSystems,
 } from "./systems";
-import { Problem, Segmented, TopCard, Waiting } from "./ui";
+import { Meta, Problem, Segmented, TopCard, Waiting, fact } from "./ui";
 
 export { KIMING_RATING };
 
@@ -114,8 +114,7 @@ export function PlaceRows({
               </b>
               {sub.length || tag ? (
                 <small>
-                  {tag ? <span className="bx-rr-tag">{tag}</span> : null}
-                  {sub.join(" · ")}
+                  <Meta facts={[fact.tag(tag), ...sub]} />
                 </small>
               ) : null}
             </span>
@@ -238,12 +237,24 @@ export function RankingPage({
           <div className="bx-eh">
             <div>
               <h1>
-                {kimingShown && league ? `${groupName(league, names.get(league))} · ` : ""}
-                {system.title}
+                {kimingShown && league ? (
+                  <>
+                    {groupName(league, names.get(league))}{" "}
+                    <span className="bx-hush">{system.title}</span>
+                  </>
+                ) : (
+                  system.title
+                )}
               </h1>
               <p>
-                {d.name} · {count} {who}
-                {system.day ? ` · ${dayOf(system.day, board)}` : ""}
+                <Meta
+                  wrap
+                  facts={[
+                    fact.lead(d.name),
+                    `${count} ${who}`,
+                    system.day ? dayOf(system.day, board) : null,
+                  ]}
+                />
               </p>
               {system.about ? <p className="bx-rr-about">{system.about}</p> : null}
             </div>

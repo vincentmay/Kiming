@@ -37,7 +37,7 @@ import {
 import { useGameJudgements, useJudgement } from "../../lib/engine";
 import { BOARDS, PIECES, setPrefs, usePrefs } from "../../lib/prefs";
 import type { SideView } from "../model";
-import { Disc, Flag, Ping } from "../ui";
+import { Disc, Flag, Meta, Ping, fact } from "../ui";
 import { Board, type Shape, type Verdict } from "./board";
 import { MARKS, chances, clock, markOf, said, written } from "./judge";
 import { follow, taken } from "./men";
@@ -471,8 +471,8 @@ export function ChessGame({
     >
       {name ? (
         <div className="bx-cap bx-chess-name">
-          <span>{name}</span>
-          {state ? <span>{state}</span> : null}
+          <Meta facts={[fact.lead(name)]} />
+          {state ? <Meta facts={[state]} /> : null}
         </div>
       ) : null}
       <div className="bx-chess-main">
@@ -621,9 +621,18 @@ export function ChessGame({
             aria-label={atEnd ? "Following the game as it is played" : "Back to the live move"}
           >
             <Ping />
-            {atEnd
-              ? `Live · ${toMove ? "Black" : "White"} to move`
-              : `Back to live${plies.length - base > 0 ? ` · ${plies.length - base} on` : ""}`}
+            {atEnd ? (
+              <>
+                Live <span className="bx-hush">{toMove ? "Black" : "White"} to move</span>
+              </>
+            ) : (
+              <>
+                Back to live
+                {plies.length - base > 0 ? (
+                  <span className="bx-hush">+{plies.length - base}</span>
+                ) : null}
+              </>
+            )}
           </button>
         ) : null}
       </div>
@@ -633,10 +642,12 @@ export function ChessGame({
           <div className="bx-cap">
             <span>The engine</span>
             {judgement && !mated ? (
-              <span>
-                {judgement.by === "Stockfish" ? "Stockfish 19" : "Lichess"} · depth{" "}
-                {judgement.depth}
-              </span>
+              <Meta
+                facts={[
+                  fact.lead(judgement.by === "Stockfish" ? "Stockfish 19" : "Lichess"),
+                  `Depth ${judgement.depth}`,
+                ]}
+              />
             ) : null}
           </div>
         ) : null}

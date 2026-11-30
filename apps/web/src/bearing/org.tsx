@@ -6,7 +6,7 @@ import type { Rated } from "@bearing/domain/rating";
 import { type ClubLine, clubTable } from "@bearing/domain/seasons";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Star, Trophy } from "lucide-react";
-import { type CSSProperties, useMemo } from "react";
+import { type CSSProperties, type ReactNode, useMemo } from "react";
 import { useToggleFollow } from "../lib/account";
 import { useRatings } from "../lib/ratings";
 import { useSeasonBook, useSeasons } from "../lib/seasons";
@@ -19,7 +19,7 @@ import { type Org, answersTo, orgSide, signedTo, useOrgWorld } from "./orgs";
 import { MatchRow } from "./rows";
 import { CardSky, light } from "./sky";
 import { Figures, NowStrip, lineupOf, rankOf } from "./team";
-import { Disc, Ping, Problem, TopCard, Waiting } from "./ui";
+import { Disc, Meta, Ping, Problem, TopCard, Waiting, fact } from "./ui";
 import { rankingLabel } from "./systems";
 
 const MONEY = new Intl.NumberFormat("en", {
@@ -37,7 +37,7 @@ function standingOf(board: Board, team: Team, rating: Rated | undefined) {
 }
 
 /** One line on what a team is doing: playing now, its next match, or how its last one went. */
-function statusOf(board: Board, team: Team): { k: string; text: string } {
+function statusOf(board: Board, team: Team): { k: string; text: ReactNode } {
   const { atlas, now, times } = board;
   const all = atlas.matchesFor(team.id);
   const against = (m: Match) => {
@@ -62,7 +62,12 @@ function statusOf(board: Board, team: Team): { k: string; text: string } {
     const score = me === 1 ? line.reverse().join("–") : line.join("–");
     const how =
       won === true ? `Won ${score}` : won === false ? `Lost ${score}` : won ? "Drew" : "Played";
-    return { k: "last", text: `${how} ${against(last)} · ${times.day(last.scheduledAt, now)}` };
+    return {
+      k: "last",
+      text: (
+        <Meta facts={[fact.lead(`${how} ${against(last)}`), times.day(last.scheduledAt, now)]} />
+      ),
+    };
   }
   return { k: "none", text: "No matches lately" };
 }
@@ -83,7 +88,7 @@ function TeamCard({ team, board, rating }: { team: Team; board: Board; rating?: 
       <Disc side={side} size={48} />
       <span className="bx-og-ct">
         <b>{d.name}</b>
-        <span>{[team.name, team.region].filter(Boolean).join(" · ")}</span>
+        <Meta facts={[fact.lead(team.name), team.region]} />
       </span>
       {place ? (
         <span className="bx-pp-out">
@@ -345,7 +350,7 @@ export function OrgPage({ orgId }: { orgId: string }) {
             </span>
             <div>
               <h1>{org.name}</h1>
-              <p>{games.length ? games.join(" · ") : "Organisation"}</p>
+              <p>{games.length ? games.join(", ") : "Organisation"}</p>
             </div>
             <Figures figs={figs} />
             <div className="bx-eh-acts">

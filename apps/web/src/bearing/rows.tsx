@@ -5,9 +5,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { type Listed, scoreLine } from "../lib/view";
 import type { Board } from "./board";
 import { Go } from "./links";
-import { bestOf } from "./model";
 import { until } from "./time";
-import { Disc, Later, Ping, Tick, revealed } from "./ui";
+import { Disc, Later, Meta, Ping, Tick, fact, revealed } from "./ui";
 
 /** A plain disc with a sign in it, where there is no team to show: a field, a whole round. */
 function Sign({ children }: { children: ReactNode }) {
@@ -28,6 +27,7 @@ export function MatchRow({
   day = false,
   inEvent = false,
   note,
+  above,
   star = true,
 }: {
   match: Match;
@@ -38,6 +38,8 @@ export function MatchRow({
   inEvent?: boolean;
   /** Something to say first in the small line: "If Vitality beat Aurora". */
   note?: string;
+  /** What the heading over the list already says ("Stage 2"): not said again on each row. */
+  above?: string[];
   /**
    * Whether to star what the viewer follows. Off on the page of a team or player itself, where
    * every row is theirs and a star on each would say nothing.
@@ -61,14 +63,21 @@ export function MatchRow({
           ? view.headline
           : undefined;
   const detail = live ? view.status.replace(/^Live(?: · )?/, "") : "";
-  const sub = (
-    inEvent
-      ? [note, match.bestOf > 1 ? bestOf(match.bestOf) : "", view.solo ? "" : view.where, detail]
-      : [view.discipline.short, note, view.event, view.solo ? "" : view.where, detail]
-  )
-    .filter(Boolean)
-    .join(" · ")
-    .replaceAll(" | ", " · ");
+  const sub = inEvent
+    ? [
+        note,
+        fact.bo(match.bestOf, view.discipline.id),
+        view.solo || above?.includes(view.where) ? "" : view.where,
+        fact.live(detail),
+      ]
+    : [
+        // On a team's or player's own page every row is of its one game.
+        fact.tag(star ? view.discipline.short : ""),
+        note,
+        fact.lead(view.event),
+        view.solo ? "" : view.where,
+        fact.live(detail),
+      ];
   const left = Date.parse(match.scheduledAt) - now;
   // Starting within the hour is one of Sunrise's jobs.
   const soon = !live && !done && !match.withdrawn && left <= 3_600_000 && left > -900_000;
@@ -114,7 +123,7 @@ export function MatchRow({
                   ? "Result pending"
                   : elsewhen
                     ? times.clock(match.scheduledAt)
-                    : until(match.scheduledAt, now)}
+                    : until(match.scheduledAt, now, true)}
         </span>
       </div>
       <div>
@@ -155,11 +164,10 @@ export function MatchRow({
             <Disc side={b} size={24} />
           </div>
         )}
-        <div className="bx-rw-ev">
-          {[view.solo && known.length ? known.slice(0, 4).join(", ") : "", sub]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
+        <Meta
+          className="bx-rw-ev"
+          facts={[view.solo && known.length ? known.slice(0, 4).join(", ") : "", ...sub]}
+        />
       </div>
       <span className="bx-rw-end">
         {star && atlas.isFollowed(match) ? (
@@ -219,7 +227,7 @@ export function RoundLine({
                 // a time ago that runs into the line beside it.
                 Date.parse(first.scheduledAt) <= board.now
                 ? "Under way"
-                : until(first.scheduledAt, board.now)}
+                : until(first.scheduledAt, board.now, true)}
         </span>
       </div>
       <div>
@@ -229,11 +237,14 @@ export function RoundLine({
           </Sign>
           <span>{inEvent ? round : tournament.name}</span>
         </div>
-        <div className="bx-rw-ev">
-          {inEvent
-            ? state
-            : `${atlas.discipline(tournament.discipline).short} · ${round} · ${state}`}
-        </div>
+        <Meta
+          className="bx-rw-ev"
+          facts={
+            inEvent
+              ? [state]
+              : [fact.tag(atlas.discipline(tournament.discipline).short), round, state]
+          }
+        />
       </div>
       {matches.some((m) => atlas.isFollowed(m)) ? (
         <span className="bx-rw-star" aria-pressed="true" role="img" aria-label="You follow this">

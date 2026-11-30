@@ -32,7 +32,7 @@ import { AddToCalendar, calendarPath } from "./calendar";
 import { CompareLink } from "./compare";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
-import { type Dot, type SideView, bestOf, fieldPlace, memberOf, sideOf, standIn } from "./model";
+import { type Dot, type SideView, fieldPlace, memberOf, sideOf, standIn } from "./model";
 import {
   More,
   SquadSection,
@@ -53,9 +53,11 @@ import {
   EventMark,
   Flag,
   Later,
+  Meta,
   Ping,
   Problem,
   Role,
+  fact,
   positionOf,
   revealed,
   TopCard,
@@ -201,9 +203,11 @@ export function NowStrip({
       : ""
     : times.day(match.scheduledAt, now);
   const stream = match.stream && match.stream.url !== "#" ? match.stream : undefined;
-  const where = [view.event, two ? view.where : "", match.bestOf > 1 ? bestOf(match.bestOf) : ""]
-    .filter(Boolean)
-    .join(" · ");
+  const where = [
+    fact.lead(view.event),
+    two ? view.where : "",
+    fact.bo(match.bestOf, view.discipline.id),
+  ];
   return (
     <div className="bx-enow">
       <StateTag view={view} now={now} />
@@ -214,7 +218,7 @@ export function NowStrip({
       ) : null}
       <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-enow-t bx-pp-nowt">
         <b>{opponent ? `Against ${opponent.name}` : view.where}</b>
-        <span>{where}</span>
+        <Meta facts={where} />
       </Link>
       {big ? (
         <div className="bx-enow-sc" {...revealed(match.id)}>
@@ -653,9 +657,7 @@ function Earlier({
               />
               <span>
                 <b>{p.opponent}</b>
-                <span>
-                  {when(p.at)} · {p.event}
-                </span>
+                <Meta facts={[when(p.at), p.event]} />
               </span>
               {hide ? (
                 <Later size="s" />
@@ -949,7 +951,12 @@ export function TeamPage({ teamId }: { teamId: string }) {
     ...(rating?.rank
       ? [
           {
-            value: `#${rating.rank} · ${rating.rating}`,
+            value: (
+              <>
+                #{rating.rank}
+                <small className="bx-fig-of">{rating.rating}</small>
+              </>
+            ),
             label: "Kiming rating",
             to: { discipline: team.discipline, kiming: true },
           },

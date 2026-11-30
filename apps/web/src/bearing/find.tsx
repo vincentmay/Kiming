@@ -17,7 +17,7 @@ import { type Board, useBoard } from "./board";
 import { GROUPS, type Target, defined, everything, fideSide, standing, target } from "./lists";
 import { isRated } from "../lib/ratings";
 import { KIMING_RATING, rankingTitle } from "./ranking";
-import { Disc } from "./ui";
+import { Disc, type FactIn, Meta, fact, factsOf } from "./ui";
 
 /** Where a followable thing's page is; whole games have none. */
 function hrefOf(follow: Pick<Follow, "kind" | "id">): string | undefined {
@@ -105,7 +105,7 @@ interface Entry {
   href?: string;
   disc: ReactNode;
   name: string;
-  line: string;
+  line: FactIn[];
   follow?: Follow;
 }
 
@@ -115,7 +115,7 @@ function entryOf(board: Board, item: Target): Entry {
     href: hrefOf(item.follow),
     disc: item.disc,
     name: item.name,
-    line: `${item.game ? `${item.game} · ` : ""}${standing(board, item.follow)}`,
+    line: [fact.tag(item.game), standing(board, item.follow)],
     follow: item.follow,
   };
 }
@@ -171,9 +171,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
             />
           ),
           name: p.name,
-          line: ["Chess", p.title, p.ratings[0] && `${p.ratings[0].value}`]
-            .filter(Boolean)
-            .join(" · "),
+          line: [fact.tag("Chess"), p.title, fact.num(p.ratings[0]?.value)],
           follow: { kind: "player", id: p.id },
         }));
       if (others.length) out.push({ label: "Chess players", entries: others });
@@ -214,14 +212,15 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
         href: "/rankings",
         disc,
         name: "All rankings",
-        line: "Every game · Club Championship",
+        line: ["Every game, and the Club Championship"],
       } satisfies Entry,
       ...listed.map((r): Entry => ({
         key: `ranking:${r.discipline}`,
         href: `/ranking/${encodeURIComponent(r.discipline)}`,
         disc,
-        name: rankingTitle(r, board),
-        line: `${r.entries.length} places`,
+        // "Valve world ranking · Mon 2 Nov 2026": the name, and its day as a fact under it.
+        name: factsOf(rankingTitle(r, board))[0] ?? rankingTitle(r, board),
+        line: [...factsOf(rankingTitle(r, board)).slice(1), `${r.entries.length} places`],
       })),
       // A game without a ranking of its own has Kiming's.
       ...atlas.world.disciplines
@@ -231,7 +230,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
           href: `/ranking/${encodeURIComponent(d.id)}`,
           disc,
           name: KIMING_RATING,
-          line: d.name,
+          line: [d.name],
         })),
     ];
     if (rankings.length) out.push({ label: "Rankings", entries: rankings });
@@ -321,7 +320,9 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
                   <b>
                     <Marked text={entry.name} query={q} />
                   </b>
-                  <small>{entry.line}</small>
+                  <small>
+                    <Meta facts={entry.line} />
+                  </small>
                 </span>
                 {entry.follow ? <FollowChip follow={entry.follow} name={entry.name} /> : <span />}
               </div>

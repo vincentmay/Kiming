@@ -204,7 +204,18 @@
   transform: scale(0.96);
 }
 .bx-ss-ev > span {
+  min-width: 2.5em;
+  flex: 0 4 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-ss-ev > em {
   min-width: 0;
+  flex: 0 1 auto;
+  font-style: normal;
+  font-weight: 750;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

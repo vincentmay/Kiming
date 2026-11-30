@@ -3,7 +3,7 @@ import { ArrowRight, Trophy } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { Board } from "./board";
 import { plainName, sideOf } from "./model";
-import { Disc, Ping } from "./ui";
+import { Disc, Meta, Ping } from "./ui";
 
 /** Where a step stands, in the small line over its name: "Now, round 4", "From Mon 30 Nov". */
 export function stepWhen(board: Board, step: Step): string {
@@ -30,13 +30,13 @@ export function stepWhen(board: Board, step: Step): string {
 }
 
 /** The few words under a step's name: the way it is played, and how many play it. */
-function stepKind(step: Step, team: boolean): string {
+function stepKind(step: Step, team: boolean): string[] {
   const pools = step.pools;
   const kind =
     pools.length > 1
       ? `${pools.length} ${pools.every((p) => p.shape === "tree") ? "group brackets" : "groups"}`
       : (pools[0]?.kind ?? "");
-  return step.size ? `${kind} · ${step.size} ${team ? "teams" : "players"}` : kind;
+  return step.size ? [kind, `${step.size} ${team ? "teams" : "players"}`] : [kind];
 }
 
 /**
@@ -101,7 +101,9 @@ export function EventPath({
                 {stepWhen(board, step)}
               </small>
               {step.name}
-              <i>{stepKind(step, team)}</i>
+              <i>
+                <Meta facts={stepKind(step, team)} />
+              </i>
             </button>
           </Fragment>
         );

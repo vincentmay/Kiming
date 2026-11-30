@@ -1,9 +1,20 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 import type { Board } from "./board";
 import { Go } from "./links";
-import { plainName, sideOf } from "./model";
+import { plainName, sideOf, standIn } from "./model";
+
 import type { Form, Place, System } from "./systems";
-import { Disc } from "./ui";
+import { Disc, Meta, fact } from "./ui";
+
+/** "The MongolZ" → "TM", "1win" → "1W": two letters for a disc. */
+function initials(name: string): string {
+  const words = name
+    .replace(/^the\s+/i, "")
+    .split(/\s+/)
+    .filter(Boolean);
+  const two = words.length > 1 ? `${words[0]![0]}${words[1]![0]}` : (words[0] ?? "").slice(0, 2);
+  return two.toUpperCase();
+}
 
 /**
  * The pictures of the rankings, drawn by hand: each one a single series in the accent, named
@@ -21,10 +32,24 @@ export function nameOfPlace(board: Board, place: Place): string {
 /** A team's or player's mark, or a plain disc for someone Kiming does not know. */
 export function Mark({ place, board, size }: { place: Place; board: Board; size: number }) {
   const known = place.id ? board.atlas.competitor(place.id) : undefined;
+  // One Kiming does not know by its name in this list: its first letters on a quiet disc, not
+  // an empty circle that reads as a picture that failed to load.
   return known ? (
     <Disc side={sideOf(board.atlas, known.id)} size={size} />
   ) : (
-    <span className="bx-disc bx-disc-plain" style={{ "--s": `${size}px` } as CSSProperties} />
+    <Disc
+      side={{
+        ...standIn({
+          name: place.name,
+          short: initials(place.name),
+          image: undefined,
+          person: false,
+        }),
+        color: "var(--sunk)",
+        ink: "var(--ink2)",
+      }}
+      size={size}
+    />
   );
 }
 
@@ -37,7 +62,7 @@ function Figure({
   children,
 }: {
   title: string;
-  sub?: string;
+  sub?: ReactNode;
   label: string;
   read: ReactNode;
   children: ReactNode;
@@ -92,16 +117,17 @@ export function RatingRange({
   return (
     <Figure
       title="How close the top is"
-      sub={`${system.tab} · top ${places.length}`}
+      sub={<Meta facts={[fact.lead(system.tab), `Top ${places.length}`]} />}
       label={`${system.tab} of the top ${places.length}, each with the range it may be off by`}
       read={
         <>
           <b>{nameOfPlace(board, shown)}</b>
-          <span>
-            {shown.value}
-            {sure ? ` ± ${shown.deviation}` : ""}
-            {shown.series ? ` · ${shown.series} series` : ""}
-          </span>
+          <Meta
+            facts={[
+              fact.num(`${shown.value}${sure ? ` ± ${shown.deviation}` : ""}`),
+              shown.series ? `${shown.series} series` : null,
+            ]}
+          />
         </>
       }
     >
@@ -202,10 +228,16 @@ export function SideBySide({
         shown ? (
           <>
             <b>{nameOfPlace(board, shown.p)}</b>
-            <span>
-              {leftName} #{shown.p.rank} · {rightName}{" "}
-              {shown.there ? `#${shown.there.rank}` : "not placed"}
-            </span>
+            <Meta
+              facts={[
+                <>
+                  {leftName} <b>#{shown.p.rank}</b>
+                </>,
+                <>
+                  {rightName} {shown.there ? <b>#{shown.there.rank}</b> : "not placed"}
+                </>,
+              ]}
+            />
           </>
         ) : (
           <span>
@@ -314,7 +346,7 @@ export function Movers({
       <div className="bx-viz-cap">
         <b>Moved most</b>
         <small>
-          {system.tab} · top {TOP_MOVES}, since the update before
+          <Meta facts={[fact.lead(system.tab), `Top ${TOP_MOVES}, since the update before`]} />
         </small>
       </div>
       <div className="bx-mvs">

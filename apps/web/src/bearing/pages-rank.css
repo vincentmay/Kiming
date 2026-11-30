@@ -162,11 +162,13 @@
   outline-offset: -3px;
   border-radius: 14px;
 }
+/* Places line up on their last digit: 9 sits over the 9 of 19. */
 .bx-rr-n {
   font-size: 16px;
   font-weight: 800;
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .bx-rr-who {
   min-width: 0;

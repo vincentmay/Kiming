@@ -357,8 +357,8 @@ function gameDot(game: GameResult, index: number, sides: SideView[], unit: strin
   const label = `${unit} ${index + 1}`;
   if (game.status === "live") return { k: "now", label };
   if (game.status !== "finished" || game.winner === undefined) return { k: "open" };
-  if (game.winner === "draw") return { k: "shared", label: `${label} · draw` };
-  return { k: "won", side: game.winner, label: `${label} · ${sides[game.winner]?.name ?? ""}` };
+  if (game.winner === "draw") return { k: "shared", label: `${label}, draw` };
+  return { k: "won", side: game.winner, label: `${label}, ${sides[game.winner]?.name ?? ""}` };
 }
 
 /** The rounds of a Counter-Strike map from `from` up to `to`, with the one being played and those to come. */
@@ -372,7 +372,7 @@ export function roundDots(game: GameResult, sides: SideView[], from: number, to:
       dots.push({
         k: "won",
         side: r.winner,
-        label: `Round ${i + 1} · ${sides[r.winner]?.name ?? ""}`,
+        label: `Round ${i + 1}, ${sides[r.winner]?.name ?? ""}`,
       });
     else if (live)
       dots.push(i === rounds.length ? { k: "now", label: `Round ${i + 1}` } : { k: "open" });
@@ -402,7 +402,7 @@ export function cupDots(game: GameResult | undefined, sides: SideView[]): Dot[] 
   const dots: Dot[] = rounds.map((order, i) => ({
     k: "won",
     side: order[0] ?? 0,
-    label: `Round ${i + 1} · ${sides[order[0] ?? 0]?.name ?? ""}`,
+    label: `Round ${i + 1}, ${sides[order[0] ?? 0]?.name ?? ""}`,
   }));
   if (game?.status === "live") dots.push({ k: "now", label: `Round ${rounds.length + 1}` });
   return dots;

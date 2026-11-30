@@ -14,7 +14,7 @@ import { scoreLine } from "../lib/view";
 import type { Board } from "./board";
 import { Go } from "./links";
 import { plainName, sideOf } from "./model";
-import { Disc, Ping } from "./ui";
+import { Disc, Meta, Ping, fact } from "./ui";
 
 /** What became of someone in a stage, as a mark: through, out, the winner. */
 export function FateMark({ fate, size = 12 }: { fate: Fate | undefined; size?: number }) {
@@ -76,12 +76,19 @@ export function Way({
     const mine = match.sides.findIndex((s) => s.competitorId === id);
     const other = plainName(atlas, match.sides.find((s) => s.competitorId !== id)?.competitorId);
     if (match.veiled && match.status === "finished")
-      return { k: "next", text: `Against ${other} · score hidden` };
+      return { k: "next", text: `Against ${other}, score hidden` };
     if (match.status === "live") return { k: "live", text: `Against ${other} now` };
     if (match.status !== "finished")
       return {
         k: "next",
-        text: `${other === "TBD" ? "Next" : other} · ${times.day(match.scheduledAt, now)}, ${times.clock(match.scheduledAt)}`,
+        text: (
+          <Meta
+            facts={[
+              fact.lead(other === "TBD" ? "Next" : other),
+              `${times.day(match.scheduledAt, now)}, ${times.clock(match.scheduledAt)}`,
+            ]}
+          />
+        ),
       };
     const tree = trees.find((t) =>
       [...t.upper, ...t.lower].some((r) => r.matchIds.includes(match.id)),

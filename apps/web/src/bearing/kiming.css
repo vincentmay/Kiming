@@ -210,6 +210,151 @@ html:has(.bx[data-theme="dark"]) {
   color: inherit;
   padding: 0 12px;
 }
+/*
+ * A line of facts (`Meta` in ui.tsx): each fact its own group, apart by space and weight, never
+ * by a dot. The naming fact is a step brighter; a game or a format stands in a small chip; a
+ * figure keeps its width. On one line the long facts give way first, the naming one most.
+ */
+/* `[class]` lifts it over a page's own rule for the plain span it took the place of. */
+.bx .bx-meta[class] {
+  display: flex;
+  align-items: center;
+  column-gap: 9px;
+  row-gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 550;
+  color: var(--soft, var(--ink2));
+  white-space: nowrap;
+  overflow: hidden;
+}
+.bx .bx-meta > span {
+  display: block;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx .bx-meta > [data-k="lead"] {
+  /* The naming fact is usually the long one (an event's full name): it gives way first, so
+     that a short "Round 3" beside it is still read whole. */
+  flex-shrink: 4;
+  min-width: 4em;
+  font-weight: 700;
+  color: var(--ink);
+}
+.bx .bx-stage .bx-meta > [data-k="lead"] {
+  color: #fff;
+}
+.bx .bx-meta > [data-k="live"] {
+  font-weight: 700;
+  color: var(--ink);
+}
+.bx .bx-stage .bx-meta > [data-k="live"] {
+  color: #fff;
+}
+/* Figures only: in this face tabular figures space letters as well. */
+.bx .bx-meta > [data-k="num"] {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.bx .bx-meta > [data-k="tag"] {
+  flex: none;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  background: var(--chip, var(--sunk));
+  color: var(--ink2);
+}
+.bx .bx-stage .bx-meta > [data-k="tag"] {
+  color: #fff;
+}
+/* A sign that carries meaning stands just before its words. */
+.bx .bx-meta > span > svg {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 4px;
+}
+/* A figure inside a fact ("Stage 1 3–1") stays on its line, a step brighter. (No tabular
+   figures here: in this face they space the letters too.) */
+.bx .bx-meta[class] > span b {
+  display: inline;
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx .bx-stage .bx-meta[class] > span b {
+  color: #fff;
+}
+.bx .bx-meta[data-wrap] {
+  flex-wrap: wrap;
+}
+.bx .bx-meta[data-wrap] > span {
+  flex-shrink: 1;
+}
+.bx-nobr {
+  white-space: nowrap;
+}
+/* The second half of a short name, a step quieter: "Worlds Play-In". */
+.bx-hush {
+  font-style: normal;
+  font-weight: 600;
+  opacity: 0.72;
+}
+/* Under a score in the middle of a card, the facts stand in the middle too. */
+.bx-fig .bx-meta,
+.bx-cmid .bx-meta {
+  justify-content: center;
+}
+.bx-fig[style] .bx-meta {
+  justify-content: flex-start;
+}
+
+/*
+ * Small controls keep their look but take a thumb: an invisible area of at least 44 px around
+ * the middle of each (the search and account buttons, the game chips on Live, a heading's
+ * "All 12", small chips that lead somewhere).
+ */
+.bx .bx-find,
+.bx .bx-iconbtn,
+.bx .bx-brand,
+.bx .bx-games > button,
+.bx .bx-h2 > a,
+.bx .bx-h2 > button,
+.bx .bx-pp-team,
+.bx .bx-rg-chip,
+.bx .bx-mp-side,
+.bx a.bx-mp-sbn {
+  position: relative;
+}
+.bx .bx-find::before,
+.bx .bx-iconbtn::before,
+.bx .bx-brand::before,
+.bx .bx-games > button::before,
+.bx .bx-h2 > a::before,
+.bx .bx-h2 > button::before,
+.bx .bx-pp-team::before,
+.bx .bx-rg-chip::before,
+.bx .bx-mp-side::before,
+.bx a.bx-mp-sbn::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+.bx .bx-h2 > a:active,
+.bx .bx-h2 > button:active {
+  opacity: 0.6;
+}
+
 .bx .bx-btn {
   height: 44px;
   padding: 0 20px 0 16px;
@@ -1453,6 +1598,15 @@ html:has(.bx[data-theme="dark"]) {
   letter-spacing: -0.04em;
   line-height: 1;
   white-space: nowrap;
+}
+/* A figure's second number, beside it and smaller: a place, then the rating it stands on. */
+.bx-figs b .bx-fig-of {
+  margin-left: 6px;
+  font-size: 0.45em;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
 }
 .bx-figs span {
   display: block;

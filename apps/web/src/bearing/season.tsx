@@ -29,17 +29,27 @@ import {
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  CalendarDays,
   Check,
   ChevronRight,
   CircleDashed,
   CircleHelp,
   Globe,
   ListOrdered,
+  Milestone,
   ScrollText,
   Trophy,
   X,
 } from "lucide-react";
-import { type CSSProperties, Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRatings } from "../lib/ratings";
 import { type SeasonRow, chancesOf, seasonOfTeam, useSeasonBook, useSeasons } from "../lib/seasons";
 import { type Board, useBoard, useWide } from "./board";
@@ -47,7 +57,7 @@ import { Back, Go } from "./links";
 import { plainName, sideOf, standIn } from "./model";
 import { PoolDrawing } from "./pool";
 import { CardSky, light } from "./sky";
-import { Disc, Ping, Problem, Segmented, TopCard, Waiting } from "./ui";
+import { Disc, Meta, Ping, Problem, Segmented, TopCard, Waiting, fact } from "./ui";
 
 /**
  * A season and what it leads to: the steps in order with the one being played lit, its table
@@ -73,9 +83,15 @@ function whenOf(step: StepRead): string {
   return step.start === step.end ? DAY.format(at(step.start)) : dateRange(step.start, step.end);
 }
 
-/** What a place leads to, in the words of a tag: "MSI", "Worlds · Play-In". */
-export function leadWords(lead: Lead): string {
-  return lead.note && lead.note.length <= 14 ? `${lead.label} · ${lead.note}` : lead.label;
+/** What a place leads to, in the words of a tag: "MSI", "Worlds" with a quieter "Play-In". */
+export function leadWords(lead: Lead): ReactNode {
+  return lead.note && lead.note.length <= 14 ? (
+    <>
+      {lead.label} <i className="bx-hush">{lead.note}</i>
+    </>
+  ) : (
+    lead.label
+  );
 }
 
 /** A team's name, whether Kiming has the team or only its name from a source. */
@@ -713,23 +729,40 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
                     {state === "done" ? "Finished" : `From ${first ? whenOf(first) : ""}`}
                   </span>
                 )}
-                <span>{games.map((g) => atlas.discipline(g).name).join(" · ")}</span>
+                {/* Two games are named; more would run off the line, and the steps below name them. */}
+                <span>
+                  {games.length > 2
+                    ? `${games.length} games`
+                    : games.map((g) => atlas.discipline(g).name).join(", ")}
+                </span>
               </div>
               <h1 className="bx-e-name" {...light("var(--accent)", 560, 0.9)}>
                 {season.name}
               </h1>
               <p className="bx-e-facts">
-                {first && last ? <span>{dateRange(first.start, last.end)}</span> : null}{" "}
-                <span>{shown.length} steps</span>
-                {winner ? (
-                  <>
-                    {" "}
-                    <span className="bx-se-crown">
-                      <Trophy size={14} aria-hidden />
-                      {atlas.competitor(winner) ? plainName(atlas, winner) : winner}
-                    </span>
-                  </>
-                ) : null}
+                <Meta
+                  wrap
+                  facts={[
+                    first && last
+                      ? fact.lead(
+                          <>
+                            <CalendarDays size={14} aria-hidden />
+                            {dateRange(first.start, last.end)}
+                          </>,
+                        )
+                      : null,
+                    <>
+                      <Milestone size={14} aria-hidden />
+                      {shown.length} steps
+                    </>,
+                    winner ? (
+                      <span className="bx-se-crown">
+                        <Trophy size={14} aria-hidden />
+                        {atlas.competitor(winner) ? plainName(atlas, winner) : winner}
+                      </span>
+                    ) : null,
+                  ]}
+                />
               </p>
             </div>
           </div>
@@ -819,7 +852,7 @@ interface StripCard {
   /** Its state, as the styles name it. */
   k?: string;
   /** What the place earned, or where the team stands. */
-  sub: string;
+  sub: ReactNode;
   /** What it earned is confirmed by the event it leads to. */
   ok: boolean;
   live?: boolean;
@@ -862,11 +895,13 @@ export function SeasonStrip({ teamId, board }: { teamId: string; board: Board })
       const lead = rank ? leadsOf(step.rule, rank)[0] : undefined;
       // Earned for sure: what it leads to, ticked. Still open: where it stands, and the cut.
       const sub =
-        w.k === "go"
-          ? (lead?.label ?? w.said ?? "")
-          : w.k === "stop"
-            ? (w.said ?? "")
-            : [w.said, cut ? `Needs top ${cut}` : ""].filter(Boolean).join(" · ");
+        w.k === "go" ? (
+          (lead?.label ?? w.said ?? "")
+        ) : w.k === "stop" ? (
+          (w.said ?? "")
+        ) : (
+          <Meta facts={[fact.lead(w.said), cut ? `Needs top ${cut}` : ""]} />
+        );
       return [{ i, step, big: w.place ?? "", k: w.k, sub, ok: w.k === "go", live: true }];
     }
     if (step.state === "done")
@@ -935,8 +970,7 @@ export function SeasonOfEvent({ t }: { t: Tournament }) {
         ))}
       </span>
       <span>
-        <b>{season.name}</b>
-        {n >= 0 ? ` · step ${n + 1} of ${shown.length}` : ""}
+        <Meta facts={[fact.lead(season.name), n >= 0 ? `Step ${n + 1} of ${shown.length}` : ""]} />
       </span>
       <ChevronRight size={16} aria-hidden />
     </Link>

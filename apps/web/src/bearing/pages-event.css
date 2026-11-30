@@ -24,13 +24,15 @@
   display: inline-flex;
   flex: none;
 }
-/* A line that breaks between facts, never inside one; the dot stays with the fact before it. */
-.bx-e-facts > span {
-  white-space: nowrap;
+/* The event's facts, each with its sign, breaking between facts and never inside one. */
+.bx-e-facts .bx-meta {
+  column-gap: 16px;
+  row-gap: 4px;
 }
-.bx-e-facts > span:not(:last-child)::after {
-  content: "·";
-  margin: 0 3px 0 7px;
+.bx .bx-e-facts .bx-meta > span > svg {
+  opacity: 0.75;
+  vertical-align: -2px;
+  margin-right: 6px;
 }
 .bx-e-where {
   display: inline-flex;
@@ -1114,6 +1116,7 @@ a.bx-rg-tie:active {
   font-size: 13px;
   font-weight: 800;
   color: var(--ink3);
+  font-variant-numeric: tabular-nums;
 }
 .bx-st-row[data-k="in"] .bx-st-n {
   color: var(--go);
@@ -2325,9 +2328,12 @@ a.bx-pc:active {
 .bx-st[data-narrow] {
   grid-template-columns: 24px minmax(0, 1fr) auto auto;
 }
+/* Level with the name beside it, which sits 8px down in its row. */
 .bx-st[data-narrow] .bx-st-n {
   grid-column: 1;
   grid-row: 1;
+  align-self: center;
+  padding-top: 8px;
 }
 .bx-st[data-narrow] .bx-st-who {
   grid-column: 2;

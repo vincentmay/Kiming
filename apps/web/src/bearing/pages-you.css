@@ -75,7 +75,7 @@
   display: inline-flex;
   align-items: center;
   max-width: 320px;
-  height: 42px;
+  height: 44px;
   border-radius: 15px;
   background: var(--sunk);
   color: var(--ink);
@@ -186,7 +186,7 @@
 
 /* A choice between a few things: a sunk capsule, the chosen one lifted on the ground. */
 .bx .bx-seg {
-  height: 42px;
+  height: 44px;
   padding: 3px;
   border-radius: 15px;
   background: var(--sunk);
@@ -206,9 +206,21 @@
   font-size: 13.5px;
   font-weight: 700;
   color: var(--ink2);
+  transition:
+    color 0.2s,
+    transform 0.16s var(--out);
 }
 .bx .bx-seg [aria-pressed="true"] {
   color: var(--ink);
+}
+/* The capsule's rim belongs to the choice beside it: a press there is not lost. */
+.bx .bx-seg button::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+}
+.bx .bx-seg button:active {
+  transform: scale(0.97);
 }
 @media (hover: hover) {
   .bx .bx-seg button:hover {
@@ -555,6 +567,10 @@
 }
 .bx-sin-foot {
   padding: 22px 22px max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
   text-align: center;
   font-size: 13px;
   font-weight: 600;

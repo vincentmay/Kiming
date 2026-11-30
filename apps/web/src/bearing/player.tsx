@@ -62,7 +62,19 @@ import {
   sinceOf,
   withStintDates,
 } from "./team";
-import { Champ, Disc, Later, Ping, Problem, Role, positionOf, TopCard, Waiting } from "./ui";
+import {
+  Champ,
+  Disc,
+  Later,
+  Meta,
+  Ping,
+  Problem,
+  Role,
+  positionOf,
+  TopCard,
+  Waiting,
+  fact,
+} from "./ui";
 import { rankingLabel } from "./systems";
 
 /**
@@ -83,8 +95,12 @@ function Run({ board, player, own }: { board: Board; player: Player; own: Match[
       <h2 className="bx-h2">
         {tournament?.name ?? "The event"}
         <small>
-          round by round
-          {finished.length ? ` · ${points(finished, player.id)} of ${finished.length}` : ""}
+          <Meta
+            facts={[
+              "Round by round",
+              finished.length ? `${points(finished, player.id)} of ${finished.length}` : null,
+            ]}
+          />
         </small>
       </h2>
       <div className="bx-panel bx-pp-gs">
@@ -307,7 +323,7 @@ function Listed({ id }: { id: string }) {
         <a href={`https://lichess.org/fide/${id.slice(5)}`} target="_blank" rel="noreferrer">
           FIDE, by way of Lichess
         </a>
-        {player.credit ? ` · Picture: ${player.credit}` : ""}
+        {player.credit ? <span>Picture: {player.credit}</span> : null}
       </p>
     </>
   );
@@ -430,12 +446,25 @@ function stretchSeasons(
   return out;
 }
 
-/** An event as a small pressable chip: its mark, its short name, how it went. */
+/**
+ * An event as a small pressable chip: its mark, its short name, how it went. A part of a series
+ * ("Finals" of a tour) is said after the series' name, which gives way first: five chips that
+ * all read "Total Chess World Championship Tour Pilot 2026" would say nothing.
+ */
 function EventChip({ e }: { e: EventLine }) {
+  const short = e.t.short || e.t.name;
+  const part =
+    short !== e.t.name && e.t.name.startsWith(short)
+      ? e.t.name
+          .slice(short.length)
+          .replace(/^[\s:–—\-|,]+/, "")
+          .trim()
+      : "";
   return (
     <Go to={{ kind: "tournament", id: e.t.id }} className="bx-ss-ev" data-k={e.kind}>
       <EventFace image={e.t.image} size={20} />
-      <span>{e.t.short || e.t.name}</span>
+      <span>{short}</span>
+      {part ? <em>{part}</em> : null}
       <b>
         {e.kind === "won" ? <Trophy size={13} aria-hidden /> : null}
         {e.big}
@@ -700,7 +729,7 @@ function CareerEventRow({
           <>
             <b>{kda}</b>
             <small>
-              KDA · {e.games} {e.games === 1 ? "game" : "games"}
+              <Meta facts={[fact.tag("KDA"), `${e.games} ${e.games === 1 ? "game" : "games"}`]} />
             </small>
           </>
         ) : (

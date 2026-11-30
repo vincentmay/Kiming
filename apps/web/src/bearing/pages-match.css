@@ -733,6 +733,7 @@ a.bx-mp-luh:active {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -740,8 +741,14 @@ a.bx-mp-luh:active {
   white-space: nowrap;
 }
 .bx-mp-tabs > * > b .bx-mp-dot {
+  flex: none;
   width: 8px;
   height: 8px;
+}
+.bx-mp-tabs > * > b > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .bx .bx-mp-tabs > button[aria-selected="true"] {
   background: var(--surface);

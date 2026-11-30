@@ -100,7 +100,7 @@ export function hasRanking(atlas: Atlas, game: string): boolean {
   );
 }
 
-/** Who keeps a game's rankings, in a word each, Kiming first: "Kiming · Valve". */
+/** Who keeps a game's rankings, in a word each, Kiming first: "Kiming, Valve". */
 export function keepersOf(atlas: Atlas, game: string): string {
   const theirs = atlas.world.rankings.find((r) => r.discipline === game && r.entries.length);
   return [
@@ -109,7 +109,7 @@ export function keepersOf(atlas: Atlas, game: string): string {
     game === "chess" && fidePlaces(atlas, game).length ? "FIDE" : undefined,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 /**

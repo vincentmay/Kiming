@@ -7,7 +7,7 @@ import { type Board, useBoard } from "./board";
 import { plainName, sideOf } from "./model";
 import { useFind } from "./shell";
 import { CardSky } from "./sky";
-import { Disc, TopCard } from "./ui";
+import { Disc, type FactIn, Meta, TopCard, fact } from "./ui";
 
 const KEY = "bearing.welcome.v1";
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,7 +32,7 @@ function remember() {
 interface Pick {
   follow: Follow;
   name: string;
-  line: string;
+  line: FactIn[];
   mark: ReactNode;
   game: string;
 }
@@ -48,7 +48,9 @@ function PickCard({ pick }: { pick: Pick }) {
       </span>
       <span>
         <b>{pick.name}</b>
-        <small>{pick.line}</small>
+        <small>
+          <Meta facts={pick.line} />
+        </small>
       </span>
     </button>
   );
@@ -59,7 +61,7 @@ const tier = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
 interface Standing {
   /** Lower is better; only compared within one game. */
   order: number;
-  /** What it rests on, in a few words: "No. 3 in the world", "GM · 2839", an event's name. */
+  /** What it rests on, in a few words: "No. 3 in the world", "GM 2839", an event's name. */
   says: string;
 }
 
@@ -90,7 +92,7 @@ function standings(atlas: Atlas): Map<string, { id: string; standing: Standing }
         const value = p.rating?.value ?? 0;
         return {
           id: p.id,
-          standing: { order: -value, says: p.title ? `${p.title} · ${value}` : `${value}` },
+          standing: { order: -value, says: p.title ? `${p.title} ${value}` : `${value}` },
         };
       })
       .sort((a, b) => a.standing.order - b.standing.order);
@@ -222,7 +224,7 @@ function Picks({
         return {
           follow: { kind: "tournament", id: t.id },
           name: t.name,
-          line: `${atlas.discipline(t.discipline).short} · Day ${day} of ${all}`,
+          line: [fact.tag(atlas.discipline(t.discipline).short), `Day ${day} of ${all}`],
           mark: (
             <span
               className="bx-disc bx-disc-plain"
@@ -261,12 +263,12 @@ function Picks({
     const says = best.get(c.discipline)?.find((e) => e.id === id)?.standing.says;
     const today = doing(board, id);
     // Playing right now is the news; otherwise where they stand, and when they play today.
-    const line = today?.startsWith("Live") ? today : [says, today].filter(Boolean).join(" · ");
+    const line = today?.startsWith("Live") ? [fact.live(today)] : [says, today];
     return [
       {
         follow: { kind: c.kind, id },
         name: plainName(atlas, id),
-        line: `${discipline.short} · ${line}`,
+        line: [fact.tag(discipline.short), ...line],
         mark: <Disc side={sideOf(atlas, id)} size={44} />,
         game: c.discipline,
       },

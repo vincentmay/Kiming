@@ -112,8 +112,11 @@ function shared(prefs: Pick<Prefs, "hours" | "zone">): Times {
   return times;
 }
 
-/** "in 50 min", "in 1 h 20 min", "in 3 days", "now", "2 h ago". */
-export function until(when: string | number, now: number): string {
+/**
+ * "in 50 min", "in 1 h 20 min", "in 3 days", "now", "2 h ago". `short` is for a narrow column
+ * under the clock time itself, which already says the minute: whole hours only ("in 3 h").
+ */
+export function until(when: string | number, now: number, short = false): string {
   const diff = at(when) - now;
   const abs = Math.abs(diff);
   const MIN = 60_000;
@@ -124,7 +127,7 @@ export function until(when: string | number, now: number): string {
   else if (abs < DAY) {
     const h = Math.floor(abs / HOUR);
     const m = Math.round((abs % HOUR) / MIN);
-    text = m && h < 6 ? `${h} h ${m} min` : `${Math.round(abs / HOUR)} h`;
+    text = m && h < 6 && !short ? `${h} h ${m} min` : `${Math.round(abs / HOUR)} h`;
   } else {
     const d = Math.round(abs / DAY);
     text = d === 1 ? "1 day" : `${d} days`;
