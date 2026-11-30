@@ -15,6 +15,7 @@ import {
   Settings,
   Star,
   Target,
+  Trophy,
   UserRound,
   Zap,
 } from "lucide-react";
@@ -162,7 +163,16 @@ function useDarkGround(): boolean {
  * player's picture fills a disc. Where there is no picture, or it does not arrive, the disc is
  * their colour with a short name.
  */
-export function Disc({ side, size = 44 }: { side: SideView; size?: number }) {
+export function Disc({
+  side,
+  size = 44,
+  plain,
+}: {
+  side: SideView;
+  size?: number;
+  /** What a disc without a picture shows instead, on a plain plate (an event's cup). */
+  plain?: ReactNode;
+}) {
   // Many teams have a second mark made for dark grounds. The sky is one in both themes, and so
   // is every page in the dark theme. If that mark does not arrive, the usual one is shown.
   const dark = useDarkGround();
@@ -174,6 +184,7 @@ export function Disc({ side, size = 44 }: { side: SideView; size?: number }) {
       side={side}
       size={size}
       image={image}
+      plain={plain}
       onFailed={image !== side.image ? () => setMissing(true) : undefined}
     />
   );
@@ -183,11 +194,13 @@ function DiscOf({
   side,
   size,
   image,
+  plain,
   onFailed,
 }: {
   side: SideView;
   size: number;
   image: string | undefined;
+  plain?: ReactNode;
   /** There is another picture to try if this one does not arrive. */
   onFailed?: () => void;
 }) {
@@ -199,9 +212,18 @@ function DiscOf({
   const [verdict, setVerdict] = useState(() => (first ? arrivedBefore.get(first) : undefined));
   // A small disc asks for the small picture; if there is none, for the picture itself.
   const [whole, setWhole] = useState(false);
+  // A mark is asked for in a way that lets it be looked at (`judge`); a host that does not allow
+  // that (Lichess's) is asked again plainly, and the mark shown as it is.
+  const [open, setOpen] = useState(false);
   const wanted = image && !whole && size <= 64 ? small(image) : image;
   const picture = image && state !== "failed" ? wanted : undefined;
   const arrived = (img: HTMLImageElement) => {
+    // A banner (Lichess gives events one) is no mark: at this size it is a sliver. Where the
+    // disc has something plain to show instead, it shows that.
+    if (plain && img.naturalWidth > img.naturalHeight * 1.6) {
+      setState("failed");
+      return;
+    }
     const found = side.person ? undefined : judge(img);
     setVerdict(found);
     if (wanted) arrivedBefore.set(wanted, found);
@@ -211,7 +233,7 @@ function DiscOf({
   const ring = side.person && side.own && picture ? side.own : undefined;
   return (
     <span
-      className="bx-disc"
+      className={plain && !picture ? "bx-disc bx-disc-plain" : "bx-disc"}
       data-long={side.short.length > 3 ? "" : undefined}
       data-pic={picture ? (side.person ? "person" : "mark") : undefined}
       data-shown={picture && state === "shown" ? "" : undefined}
@@ -223,8 +245,9 @@ function DiscOf({
         {
           "--s": `${size}px`,
           "--own": ring,
-          background: side.color,
-          color: side.ink,
+          // The plain plate brings its own ground.
+          background: plain && !picture ? undefined : side.color,
+          color: plain && !picture ? undefined : side.ink,
         } as CSSProperties
       }
       aria-hidden
@@ -232,19 +255,21 @@ function DiscOf({
       {side.crest ? (
         <span className="bx-crest" style={{ backgroundImage: `url("${side.crest}")` }} />
       ) : null}
-      {size >= 30 && !picture ? <span>{side.short}</span> : null}
+      {plain && !picture ? plain : null}
+      {size >= 30 && !picture && side.short ? <span>{side.short}</span> : null}
       {/* A small disc of a person without a picture is not left blank: their first letter. */}
       {size < 30 && size >= 18 && !picture && side.name ? (
         <span data-letter="">{side.name.slice(0, 1)}</span>
       ) : null}
       {picture ? (
         <img
+          key={open ? "open" : "read"}
           src={picture}
           alt=""
           decoding="async"
           // Marks are looked at, to see whether they read on the ground; that needs the
           // picture's host to allow it, which it does.
-          crossOrigin={side.person ? undefined : "anonymous"}
+          crossOrigin={side.person || open ? undefined : "anonymous"}
           // A picture already in the cache is there before React listens for it.
           ref={(img) => {
             if (img?.complete && img.naturalWidth > 0 && state === "wait") arrived(img);
@@ -252,6 +277,7 @@ function DiscOf({
           onLoad={(event) => arrived(event.currentTarget)}
           onError={() => {
             if (wanted !== image) setWhole(true);
+            else if (!side.person && !open) setOpen(true);
             else if (onFailed) onFailed();
             else setState("failed");
           }}
@@ -355,6 +381,7 @@ export function EventMark({ image, size = 22 }: { image: string | undefined; siz
   return (
     <Disc
       size={size}
+      plain={<Trophy size={Math.round(size * 0.45)} strokeWidth={2.2} />}
       side={{
         id: null,
         name: "",

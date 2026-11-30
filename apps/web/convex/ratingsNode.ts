@@ -113,7 +113,6 @@ export const recompute = internalAction({
   handler: async (ctx) => {
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const now = Date.now();
-    const monday = mondayOf(now);
     const metas: Meta[] = await ctx.runQuery(internal.ratings.meta, {});
     const metaOf = (key: string) => metas.find((m) => m.key === key);
 
