@@ -125,12 +125,15 @@ http.route({
     const card = found.card as ShareCard;
     const headers = { "Cache-Control": `public, max-age=${maxAge(card)}` };
 
+    // Typographic apostrophes in what previews read: some readers of these tags take a plain
+    // one for the end of the attribute and cut "Kiming's rating" short.
+    const curly = (text: string | undefined) => text?.replaceAll("'", "’");
     if (m[3] === "json")
       return Response.json(
         {
-          title: card.title,
-          description: card.description,
-          alt: card.alt,
+          title: curly(card.title),
+          description: curly(card.description),
+          alt: curly(card.alt),
           type: card.type ?? "website",
           hash: found.hash,
         },
