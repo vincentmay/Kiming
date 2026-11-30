@@ -1,0 +1,15 @@
+{
+  "name": "kiming-spike-lab",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.29.0",
+    "@duckdb/node-api": "2.0.1-r.1",
+    "chessops": "0.15.1",
+    "convex": "^1.51.0",
+    "esbuild": "^0.28.2",
+    "playwright": "1.65.1",
+    "sql.js-httpvfs": "^0.8.12",
+    "wrangler": "^4.169.1"
+  }
+}
