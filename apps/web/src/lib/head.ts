@@ -31,6 +31,8 @@ function named(name: string): HTMLElement {
 }
 
 export function sayHead(atlas: Atlas, path: string): void {
+  // The app has drawn the page: the page the site wrote out beside it has done its part.
+  document.querySelector("[data-pre]")?.remove();
   const clean = cleanPath(path);
   const head = headOf(clean, {
     discipline: (id) =>

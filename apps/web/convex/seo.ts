@@ -46,7 +46,6 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { stored } from "./meetings";
-import { cardOf, fingerprint } from "./shareCard";
 import { disciplineId } from "./validators";
 
 /**
@@ -59,8 +58,6 @@ const answer = v.union(
   v.object({
     state: v.literal("ok"),
     page: v.any(),
-    /** The preview's own words and the fingerprint of its picture, where the page has one. */
-    share: v.optional(v.object({ title: v.string(), description: v.string(), hash: v.string() })),
     /** Whose coming matches belong on the page: the team, or the player and their team. */
     follow: v.optional(v.array(v.string())),
   }),
@@ -72,7 +69,6 @@ type Answer =
   | {
       state: "ok";
       page: SeoPage;
-      share?: { title: string; description: string; hash: string };
       follow?: string[];
     };
 
@@ -127,13 +123,6 @@ async function playersOf(ctx: QueryCtx, team: string): Promise<Player[]> {
   return out;
 }
 
-async function share(ctx: QueryCtx, kind: "match" | "team" | "player" | "tournament", id: string) {
-  const card = await cardOf(ctx, kind, id);
-  return card
-    ? { title: card.title, description: card.description, hash: fingerprint(card) }
-    : undefined;
-}
-
 const args = { origin: v.string(), id: v.string() };
 
 export const match = internalQuery({
@@ -176,7 +165,6 @@ export const match = internalQuery({
         rosters,
         meetings: meetings.filter((m) => m.id !== id).slice(0, 20),
       }),
-      share: await share(ctx, "match", id),
     };
   },
 });
@@ -219,7 +207,6 @@ export const team = internalQuery({
             : undefined,
         events: [],
       }),
-      share: await share(ctx, "team", id),
       follow: [id],
     };
   },
@@ -252,7 +239,6 @@ export const player = internalQuery({
         teams,
         events: [],
       }),
-      share: await share(ctx, "player", id),
       follow: [id, ...teams.filter((t) => !t.to).map((t) => t.team.id)],
     };
   },
@@ -325,7 +311,6 @@ export const event = internalQuery({
         names,
         state,
       }),
-      share: await share(ctx, "tournament", id),
     };
   },
 });

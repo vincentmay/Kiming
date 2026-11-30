@@ -1,5 +1,9 @@
 import { ConvexQueryClient } from "@convex-dev/react-query";
+import type { QueryFunction } from "@tanstack/react-query";
+import type { ConvexHttpClient } from "convex/browser";
 import { ConvexReactClient } from "convex/react";
+import type { FunctionReference } from "convex/server";
+import type { Value } from "convex/values";
 
 /**
  * Where the app gets its data. With a Convex address configured it reads Bearing's own store,
@@ -32,6 +36,48 @@ export const convex = on ? new ConvexReactClient(on) : null;
  */
 export const reader = on ? new ConvexReactClient(on) : null;
 export const convexQueryClient = reader ? new ConvexQueryClient(reader) : null;
+
+/** How long the live connection is given to come up before a question is asked another way. */
+const SOCKET_WAIT = 2000;
+
+let overHttp: Promise<ConvexHttpClient> | undefined;
+
+/**
+ * How the world's questions are asked: over the live connection, which also keeps every answer
+ * current from then on.
+ *
+ * That connection is a WebSocket, and not every reader has one: some networks let none
+ * through, and a search engine that draws the page as a browser would (Google's) opens none.
+ * Such a reader used to wait for ever and was shown nothing but "Loading". So where the
+ * connection has never come up after a moment, the question is asked once over plain HTTP
+ * instead. The answer then stands as it is until the page is loaded again, or until the
+ * connection does come up and puts its own in place. Once it has been up, a question waits
+ * for it as before: a break is mended by the connection itself.
+ */
+export function worldQueryFn(): QueryFunction {
+  const client = reader!;
+  const live = convexQueryClient!.queryFn();
+  return async (context) => {
+    const asked = live(context);
+    const [kind, name, args] = context.queryKey;
+    if (kind !== "convexQuery" || client.connectionState().hasEverConnected) return asked;
+    const waited = await Promise.race([
+      asked.then((answer) => ({ answer })),
+      new Promise<null>((done) => setTimeout(() => done(null), SOCKET_WAIT)),
+    ]);
+    if (waited) return waited.answer;
+    if (client.connectionState().hasEverConnected) return asked;
+    try {
+      overHttp ??= import("convex/browser").then((m) => new m.ConvexHttpClient(on!));
+      return await (
+        await overHttp
+      ).query(name as FunctionReference<"query">, args as Record<string, Value>);
+    } catch {
+      // No way through at all: the page waits for the connection, and says so if none comes.
+      return asked;
+    }
+  };
+}
 
 /** Which store this copy of the app reads; what is kept in the browser is kept per store. */
 export const storeName = on ?? "sample";

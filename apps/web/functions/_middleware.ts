@@ -1,11 +1,16 @@
 // Every address of the app is answered with the same page, which then draws itself. Here that
 // page is first given what it is about, for whatever reads it without running the app (a
-// search engine, a preview in a chat, a reader with scripts off): its own title and
-// description, its one address, its preview picture, a description in schema.org's terms, and
-// the page's facts written out as plain HTML with links. All of it comes from the backend
-// (`convex/seoHttp.ts`, /seo) and is kept at Cloudflare's edge, so that the backend is asked
-// once for everyone. The app replaces the written-out page as soon as it runs; everything else
-// about the page is the app, as before.
+// search engine, a preview in a chat, a reader with scripts off):
+//
+// - its preview: the title, the line and the picture a link to it shows, drawn by the backend
+//   (convex/http.ts, /share/) for a match, a team, a player, an event, a club, a comparison, a
+//   ranking or a season;
+// - its own title and description, its one address, and a description in schema.org's terms;
+// - the page's facts written out as plain HTML with links.
+//
+// All of it comes from the backend in one answer (`convex/seoHttp.ts`, /seo) and is kept at
+// Cloudflare's edge, so that the backend is asked once for everyone. The app takes the
+// written-out page away once it has drawn the page; everything else is the app, as before.
 //
 // An address that names something the store does not have is answered "not found" (404), with
 // the app's page, which says so in its own frame.
@@ -14,22 +19,27 @@
 // its title itself. Only a reader that does not run the app is made to wait for the backend.
 //
 // _routes.json keeps every other address away from here, so that the site's files are served
-// without this step.
+// without this step; the data addresses (/data/, see data/) pass through it untouched.
 //
 // The work done here is waiting, not computing: Cloudflare's free plan allows a few
-// milliseconds of CPU for each request.
+// milliseconds of CPU for each request, and the pictures are drawn by the backend.
 
 import { SITE } from "@bearing/domain/seo";
 import { type Context as Edge, storeOf } from "./_edge.js";
 
-interface Context extends Edge {
+/** What is given here. Without `env` and `waitUntil` nothing is kept, and the backend is asked each time. */
+interface Context {
+  request: Request;
   next: (input?: Request) => Promise<Response>;
+  env?: Edge["env"];
+  waitUntil?: Edge["waitUntil"];
 }
 
 interface Element {
   setAttribute(name: string, value: string): void;
   setInnerContent(content: string, options?: { html: boolean }): void;
   append(content: string, options?: { html: boolean }): void;
+  after(content: string, options?: { html: boolean }): void;
 }
 declare const HTMLRewriter: {
   new (): {
@@ -41,26 +51,81 @@ declare const HTMLRewriter: {
   };
 };
 
-/** What the backend says of one page (`told` in `convex/seoHttp.ts`). */
-interface Told {
-  path: string;
-  title: string;
-  description: string;
-  noindex: boolean;
-  shareTitle: string;
-  shareDescription: string;
-  image: string;
-  html: string;
-  data: unknown[];
-}
-
-/** The backend's word on a page: what it says, that there is no such thing, or nothing. */
-type Word = Told | "missing" | null;
-
+const KINDS = "match|team|player|tournament|org|compare|ranking|season";
+const SHARED = /^\/(match|team|player|tournament|org|season|ranking)\/([^/]+)\/?$/;
+/** `.jpg`; `.png` is the address pictures had before they were JPEG, and still answers. */
+const PICTURE = new RegExp(`^/og/(${KINDS})/([^/]+)\\.(jpg|png)$`);
 /** The app's own addresses (see `public/_redirects`). */
 const PAGE =
   /^\/(?:|schedule|rankings|compare|search|settings|sign-in|following(?:\/add)?|(?:match|team|player|tournament|ranking|org|season)\/[^/]+)\/?$/;
-const PICTURE = /^\/og\/(match|team|player|tournament)\/([^/]+)\.png$/;
+
+/** The page a shared address is, as the backend names it, and its address without the noise. */
+export interface ShareTarget {
+  kind: string;
+  /** As it goes into an address: escaped where it has to be. */
+  id: string;
+  canonical: string;
+}
+
+/**
+ * Which card a page has, if any. Most pages are their path; a comparison is its two sides
+ * (`a`, `b`, and `k=org` for two clubs), and a ranking its game with the system or the group of
+ * teams it was opened on (`by`, `league`), as the app's routes read them.
+ */
+export function shareTarget(url: URL): ShareTarget | null {
+  const search = url.searchParams;
+  if (url.pathname === "/compare" || url.pathname === "/compare/") {
+    const a = search.get("a")?.trim();
+    const b = search.get("b")?.trim();
+    if (!a || !b || a === b) return null;
+    const org = search.get("k") === "org";
+    const query = new URLSearchParams({ a, b, ...(org ? { k: "org" } : {}) });
+    return {
+      kind: "compare",
+      id: [org ? "org" : "", a, b].filter(Boolean).map(encodeURIComponent).join("~"),
+      canonical: `${url.origin}/compare?${query}`,
+    };
+  }
+  const page = url.pathname.match(SHARED);
+  if (!page) return null;
+  const [, kind, id] = page as unknown as [string, string, string];
+  if (kind !== "ranking") return { kind, id, canonical: `${url.origin}/${kind}/${id}` };
+  const by = search.get("by");
+  const league = search.get("league");
+  const group = league && /^(tier:[a-e]|ps-league-\d+)$/.test(league) ? league : undefined;
+  const system = !group && (by === "kiming" || by === "official") ? by : undefined;
+  const rest = group ?? system;
+  const query = group ? `?league=${group}` : system ? `?by=${system}` : "";
+  return {
+    kind,
+    id: rest ? `${id}~${encodeURIComponent(rest)}` : id,
+    canonical: `${url.origin}/ranking/${id}${query}`,
+  };
+}
+
+/** What the backend says of one address (`told` in `convex/seoHttp.ts`). */
+interface Told {
+  /** The page written out; absent for a page nothing is written out for. */
+  page: {
+    path: string;
+    title: string;
+    description: string;
+    noindex: boolean;
+    html: string;
+    data: unknown[];
+  } | null;
+  /** What a preview of the page says, and its picture; absent where it has no card. */
+  share: {
+    title?: string;
+    description?: string;
+    alt?: string;
+    type?: string;
+    image: string;
+  } | null;
+}
+
+/** The backend's word on an address: what it says, that there is no such thing, or nothing. */
+type Word = Told | "missing" | null;
 
 /** How long the backend's word on a page stays at hand once it is no longer fresh. */
 const HELD = 7 * 24 * 60 * 60;
@@ -74,8 +139,14 @@ const UNTIL = "X-Fresh-Until";
 /** Said on a kept answer that stands for the backend's "there is no such thing". */
 const MISSING = "X-Missing";
 
-const esc = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** A value made safe to stand inside an attribute written out as HTML. */
+function attr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 
 /** Programs that read pages: search engines, previews, tools. */
 const READER =
@@ -95,12 +166,13 @@ function inBrowser(request: Request): boolean {
 
 async function read(answer: Response): Promise<Word> {
   if (answer.headers.has(MISSING)) return "missing";
-  const told = (await answer.json().catch(() => null)) as (Told & { pass?: boolean }) | null;
-  return told && !told.pass && typeof told.title === "string" ? told : null;
+  const told = (await answer.json().catch(() => null)) as Partial<Told> | null;
+  if (!told || (!told.page && !told.share)) return null;
+  return { page: told.page ?? null, share: told.share ?? null };
 }
 
 /**
- * What the backend says of the page at `path`.
+ * What the backend says of the page at `path`, and of the card `target` names.
  *
  * Its answer is kept at this location: fresh for as long as the backend allows (two minutes for
  * a match being played, a day for one that is over), and at hand for a week after that.
@@ -112,16 +184,26 @@ async function read(answer: Response): Promise<Word> {
  *   written-out page is not what they see. The backend is asked meanwhile, for the next
  *   reader. Where nothing is at hand they wait a moment at most.
  */
-async function ask(context: Context, origin: string, path: string): Promise<Word> {
-  const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request(`${origin}/__seo${path === "/" ? "/index" : path}`);
-  const kept = await cache.match(key);
+async function ask(
+  context: Context,
+  origin: string,
+  path: string,
+  target: ShareTarget | null,
+): Promise<Word> {
+  const share = target ? `${target.kind}/${target.id}` : "";
+  // Without a place to keep answers (a test, a server that has none), each one is asked for.
+  const cache = context.waitUntil ? (caches as unknown as { default: Cache }).default : undefined;
+  const key = new Request(
+    `${origin}/__seo${path === "/" ? "/index" : path}${share ? `?s=${encodeURIComponent(share)}` : ""}`,
+  );
+  const kept = await cache?.match(key);
   if (kept && Date.now() < Number(kept.headers.get(UNTIL))) return read(kept);
 
   const fresh = (async (): Promise<Word | undefined> => {
     try {
       const answer = await fetch(
-        `${storeOf(context.env)}/seo?path=${encodeURIComponent(path)}&origin=${encodeURIComponent(origin)}`,
+        `${storeOf(context.env)}/seo?path=${encodeURIComponent(path)}&origin=${encodeURIComponent(origin)}` +
+          (share ? `&share=${encodeURIComponent(share)}` : ""),
         { signal: AbortSignal.timeout(PATIENCE) },
       );
       // Only the backend's own word counts, above all its "there is no such thing": an
@@ -136,7 +218,7 @@ async function ask(context: Context, origin: string, path: string): Promise<Word
           ...(answer.status === 404 ? { [MISSING]: "1" } : {}),
         },
       });
-      if (allowed) context.waitUntil(cache.put(key, keep.clone()));
+      if (allowed && cache) context.waitUntil?.(cache.put(key, keep.clone()));
       return await read(keep);
     } catch {
       return undefined;
@@ -144,7 +226,7 @@ async function ask(context: Context, origin: string, path: string): Promise<Word
   })();
 
   if (inBrowser(context.request)) {
-    context.waitUntil(fresh);
+    context.waitUntil?.(fresh);
     if (kept) return read(kept);
     const soon = await Promise.race([
       fresh,
@@ -165,13 +247,13 @@ export async function onRequest(context: Context): Promise<Response> {
   if (picture) {
     const [, kind, id] = picture;
     // The version the page asked for goes along, so that no cache on the way answers with an older one.
-    const answer = await fetch(`${storeOf(context.env)}/share/${kind}/${id}.png${url.search}`, {
+    const answer = await fetch(`${storeOf(context.env)}/share/${kind}/${id}.jpg${url.search}`, {
       cf: { cacheEverything: true },
     } as RequestInit);
     if (!answer.ok) return Response.redirect(`${url.origin}/og.png`, 302);
     return new Response(answer.body, {
       headers: {
-        "Content-Type": "image/png",
+        "Content-Type": answer.headers.get("Content-Type") ?? "image/jpeg",
         "Cache-Control": answer.headers.get("Cache-Control") ?? "public, max-age=300",
       },
     });
@@ -180,6 +262,7 @@ export async function onRequest(context: Context): Promise<Response> {
   const head = request.method === "HEAD";
   if (!PAGE.test(url.pathname) || (request.method !== "GET" && !head)) return next();
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
+  const target = shareTarget(url);
 
   // The page is asked for whole, whatever copy the reader has: the file it is made from is the
   // same for every address and from one hour to the next, while what is written into it here
@@ -190,7 +273,7 @@ export async function onRequest(context: Context): Promise<Response> {
   whole.delete("If-Modified-Since");
   const [response, told] = await Promise.all([
     next(new Request(request, { headers: whole })),
-    ask(context, url.origin, path),
+    ask(context, url.origin, path, target),
   ]);
   if (!response.headers.get("Content-Type")?.includes("text/html")) return response;
 
@@ -214,42 +297,57 @@ export async function onRequest(context: Context): Promise<Response> {
   }
   if (head) return new Response(null, { status: response.status, headers });
 
+  const { page, share } = told;
+  // What a preview shows is the card's; a page without a card is previewed by its own words.
+  const title = page?.title ?? `${share?.title} · Kiming`;
+  const description = page?.description ?? share?.description ?? "";
+  const shownTitle = share?.title ?? page?.title ?? "Kiming";
+  const shownLine = share?.description ?? description;
+  const image = share?.image ?? `${url.origin}/og.png`;
   // The one address the page is known by is on the real host, whichever host answered.
-  const canonical = `${SITE}${told.path}`;
+  const canonical = page && !page.noindex ? `${SITE}${page.path}` : undefined;
   const set = (value: string) => ({
     element: (element: Element) => element.setAttribute("content", value),
   });
-  const data = told.data
+  const data = (page?.data ?? [])
     .map(
       (d) =>
         `<script type="application/ld+json">${JSON.stringify(d).replace(/</g, "\\u003c")}</script>`,
     )
     .join("");
+  let rewriter = new HTMLRewriter()
+    .on("title", { element: (element) => element.setInnerContent(title) })
+    .on('meta[name="description"]', set(description))
+    .on('meta[property="og:type"]', set(share?.type === "profile" ? "profile" : "website"))
+    .on('meta[property="og:title"]', set(shownTitle))
+    .on('meta[property="og:description"]', set(shownLine))
+    .on('meta[property="og:image"]', set(image));
+  if (share)
+    rewriter = rewriter
+      .on('meta[property="og:image:type"]', set("image/jpeg"))
+      .on('meta[property="og:image:alt"]', set(share.alt ?? shownTitle));
   return (
-    new HTMLRewriter()
-      .on("title", { element: (element) => element.setInnerContent(told.title) })
-      .on('meta[name="description"]', set(told.description))
-      .on('meta[property="og:title"]', set(told.shareTitle))
-      .on('meta[property="og:description"]', set(told.shareDescription))
-      .on('meta[property="og:image"]', set(told.image))
+    rewriter
       .on("head", {
         element: (el) =>
           el.append(
-            `<link rel="canonical" href="${esc(canonical)}" />` +
-              `<meta property="og:url" content="${esc(canonical)}" />` +
-              `<meta name="twitter:title" content="${esc(told.shareTitle)}" />` +
-              `<meta name="twitter:description" content="${esc(told.shareDescription)}" />` +
-              `<meta name="twitter:image" content="${esc(told.image)}" />` +
-              (told.noindex || copy ? '<meta name="robots" content="noindex" />' : "") +
+            (canonical ? `<link rel="canonical" href="${attr(canonical)}" />` : "") +
+              `<meta property="og:url" content="${attr(target?.canonical ?? canonical ?? url.origin + path)}" />` +
+              `<meta name="twitter:title" content="${attr(shownTitle)}" />` +
+              `<meta name="twitter:description" content="${attr(shownLine)}" />` +
+              `<meta name="twitter:image" content="${attr(image)}" />` +
+              (page?.noindex || copy ? '<meta name="robots" content="noindex" />' : "") +
               data,
             { html: true },
           ),
       })
-      // The page written out, where the app will draw itself: read by whatever runs no script,
-      // and gone as soon as the app is there.
+      // The page written out, beside where the app draws itself: read by whatever runs no
+      // script, and taken away by the app once it has drawn the page (`src/lib/head.ts`). An
+      // app that never gets that far (its code does not load, the backend is not reached)
+      // leaves it standing.
       .on("#app", {
         element: (app) => {
-          if (told.html) app.append(`<div class="pre" data-pre>${told.html}</div>`, { html: true });
+          if (page?.html) app.after(`<div class="pre" data-pre>${page.html}</div>`, { html: true });
         },
       })
       .transform(new Response(response.body, { status: response.status, headers }))

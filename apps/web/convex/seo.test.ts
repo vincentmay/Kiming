@@ -59,7 +59,6 @@ describe("a page written out", () => {
     expect(found.page.html).toContain("<h1>");
     expect(found.page.html).toContain('href="/player/');
     expect(found.follow).toEqual([team.key]);
-    expect(found.share?.hash).toBeTruthy();
   });
 
   test("a match's page links both sides and its event", async () => {

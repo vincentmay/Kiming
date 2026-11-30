@@ -104,4 +104,9 @@ crons.cron("sitemaps", "50 3 * * *", internal.seo.index, {});
 // changed (`seoAnnounce.ts`): one request.
 crons.cron("page news", "10 4 * * *", internal.seoAnnounce.run, {});
 
+// The pictures of shared pages, drawn before anyone shares them: what is followed, each rated
+// game's best teams, the matches of the next day and the events under way. Only a card whose
+// picture is missing or out of date is drawn, thirty at most a run (`shareRender.ahead`).
+crons.cron("share pictures", "25 */2 * * *", internal.shareRender.ahead, {});
+
 export default crons;

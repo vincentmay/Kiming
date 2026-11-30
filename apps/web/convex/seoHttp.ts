@@ -1,6 +1,7 @@
 // The addresses the site asks for a page written out and for the sitemaps (see `seo.ts`):
 //
-//   /seo?path=/team/<id>&origin=https://…   what the page at that address says of itself
+//   /seo?path=/team/<id>&origin=https://…&share=team/<id>
+//                                           what the page at that address says of itself
 //   /sitemap/index.xml?origin=…             the list of the sitemaps
 //   /sitemap/<name>.xml?origin=…            one sitemap
 //
@@ -36,6 +37,14 @@ import {
 import type { FunctionReturnType } from "convex/server";
 import { api, internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
+import {
+  type ShareCard,
+  type ShareKind,
+  SHARE_KINDS,
+  TICK,
+  previewAge,
+  previewOf,
+} from "./shareCard";
 
 type Found = FunctionReturnType<typeof internal.seo.match>;
 
@@ -73,28 +82,57 @@ const later = () =>
     headers: { "Retry-After": "30", "Cache-Control": "no-store" },
   });
 
-/** What the site is given for one page. */
-function told(
-  origin: string,
-  page: SeoPage,
-  share?: { title: string; description: string; hash: string },
-) {
-  const { kind, id } = partsOf(page.path);
-  const image = share
-    ? `${origin}/og/${kind}/${encodeURIComponent(id)}.png?v=${share.hash}`
-    : `${origin}/og.png`;
+/** What a preview of the page says, and its picture. */
+type Preview = ReturnType<typeof previewOf> & { image: string; keep: number };
+
+/**
+ * The preview of the page the site names (`share=<kind>/<id>`, the id as it stands in an
+ * address): the same card the picture is drawn from (`share.ts`). A comparison and a ranking
+ * opened on one of its tables have a card of their own, which the page's path does not say;
+ * so the site says which card it means.
+ */
+async function previewFor(ctx: ActionCtx, origin: string, url: URL): Promise<Preview | null> {
+  const given = url.searchParams.get("share") ?? "";
+  const cut = given.indexOf("/");
+  const kind = given.slice(0, cut) as ShareKind;
+  const raw = given.slice(cut + 1);
+  if (cut < 1 || !SHARE_KINDS.includes(kind) || !raw || raw.length > 300 || raw.includes("/"))
+    return null;
+  let id: string;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  const now = Math.floor(Date.now() / TICK) * TICK;
+  const found = await ctx.runQuery(internal.share.card, { kind, id, now });
+  if (!found) return null;
+  const card = found.card as ShareCard;
   return {
-    path: page.path,
-    title: page.head.title,
-    description: page.head.description,
-    noindex: !!page.head.noindex,
-    shareTitle: share?.title ?? page.head.title,
-    shareDescription: share?.description ?? page.head.description,
-    image,
-    html: page.html,
-    // An event is described with its picture, which is the page's preview.
-    data: page.data.map((d) => (d["@type"] === "SportsEvent" && !d.image ? { ...d, image } : d)),
+    ...previewOf(card, found.hash),
+    image: `${origin}/og/${kind}/${raw}.jpg?v=${found.hash}`,
+    keep: previewAge(card),
   };
+}
+
+/** What the site is given for one address: the page written out, its preview, or both. */
+function told(page: SeoPage | null, preview: Preview | null): Response {
+  const { keep: previewKeep, ...share } = preview ?? { keep: Infinity };
+  const body = {
+    page: page && {
+      path: page.path,
+      title: page.head.title,
+      description: page.head.description,
+      noindex: !!page.head.noindex,
+      html: page.html,
+      // An event is described with its picture, which is the page's preview.
+      data: page.data.map((d) =>
+        d["@type"] === "SportsEvent" && !d.image && preview ? { ...d, image: preview.image } : d,
+      ),
+    },
+    share: preview ? share : null,
+  };
+  return json(body, 200, Math.min(page?.keep ?? 3600, previewKeep));
 }
 
 /** The store's own clock: the sample lives at its pinned moment, moved on since it was loaded. */
@@ -134,10 +172,16 @@ const coming = (clock: number) => (m: Match) =>
   m.status === "scheduled" && !m.withdrawn && !m.lapsed && Date.parse(m.scheduledAt) > clock;
 
 /** Matches as lines, with the names of who plays and of the event each belongs to. */
-async function rows(ctx: ActionCtx, matches: Match[], games: Map<string, string>): Promise<SeoRow[]> {
+async function rows(
+  ctx: ActionCtx,
+  matches: Match[],
+  games: Map<string, string>,
+): Promise<SeoRow[]> {
   if (!matches.length) return [];
   const competitors = [
-    ...new Set(matches.flatMap((m) => m.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : [])))),
+    ...new Set(
+      matches.flatMap((m) => m.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : []))),
+    ),
   ].sort();
   const tournaments = [...new Set(matches.map((m) => m.tournamentId))].sort();
   const details = await ctx.runQuery(internal.calendars.details, { competitors, tournaments });
@@ -199,8 +243,7 @@ async function front(ctx: ActionCtx, origin: string, path: "/" | "/schedule"): P
         game: games.get(t.discipline),
       })),
   };
-  const page = path === "/" ? homePage(origin, data) : schedulePage(origin, data);
-  return json(told(origin, page), 200, page.keep);
+  return told(path === "/" ? homePage(origin, data) : schedulePage(origin, data), null);
 }
 
 /** A team's or a player's coming matches put into their page, where it has a place for them. */
@@ -212,7 +255,8 @@ async function withUpcoming(ctx: ActionCtx, page: SeoPage, follow: string[]): Pr
   if (base) {
     const clock = clockOf(base.sample, now);
     const all = await matchesFrom(ctx, base.sample, now, clock - DAY);
-    const mine = (m: Match) => m.sides.some((s) => s.competitorId && follow.includes(s.competitorId));
+    const mine = (m: Match) =>
+      m.sides.some((s) => s.competitorId && follow.includes(s.competitorId));
     const next = all.settled
       .filter(coming(clock))
       .filter(mine)
@@ -244,11 +288,18 @@ export const page = httpAction(async (ctx, request) => {
   if (path === "/" || path === "/schedule") return front(ctx, origin, path);
   if (path === "/rankings") {
     const found: Found = await ctx.runQuery(internal.seo.rankings, { origin });
-    if (found.state !== "ok") return later();
-    return json(told(origin, found.page), 200, found.page.keep);
+    return found.state === "ok" ? told(found.page, null) : later();
   }
+  const preview = previewFor(ctx, origin, url);
   const fixed = plainPage(path);
-  if (fixed) return json(told(origin, fixed), 200, fixed.keep);
+  if (fixed) {
+    // A comparison is the one such page with a card: it is titled by who is compared.
+    const card = await preview;
+    const head = card?.title
+      ? { ...fixed.head, title: `${card.title} · Kiming`, description: card.description ?? "" }
+      : fixed.head;
+    return told({ ...fixed, head }, card);
+  }
 
   const { kind, id } = partsOf(path);
   const query = QUERIES[kind as keyof typeof QUERIES];
@@ -257,14 +308,16 @@ export const page = httpAction(async (ctx, request) => {
   if (found.state === "loading") return later();
   if (found.state === "missing") {
     // A chess player the store has in no event is still a page: the app looks them up in
-    // FIDE's list. Nothing is added to that page, and nothing says it is not there.
-    // So is an organisation the app puts together from its teams' names.
-    if ((kind === "player" && /^fide-\d+$/.test(id)) || kind === "org")
-      return json({ pass: true }, 200, 3600);
+    // FIDE's list. So is a club the app puts together from its teams' names. Nothing is
+    // written out for such a page, and nothing says it is not there; it may have a preview.
+    if ((kind === "player" && /^fide-\d+$/.test(id)) || kind === "org") {
+      const only = await preview;
+      return only ? told(null, only) : json({ page: null, share: null }, 200, 3600);
+    }
     return json({ missing: true }, 404, 600);
   }
   const whole = found.follow ? await withUpcoming(ctx, found.page, found.follow) : found.page;
-  return json(told(origin, whole, found.share), 200, whole.keep);
+  return told(whole, await preview);
 });
 
 const STATIC_PATHS = ["/", "/schedule", "/rankings"];

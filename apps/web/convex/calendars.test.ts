@@ -170,9 +170,13 @@ describe("the matches a calendar is made from", () => {
     });
     const got = await t.run((ctx) => windowOf(ctx, day, 12));
     const ids = got.map((m) => m.id);
-    expect(ids.filter((id) => id.startsWith("next-")).sort()).toEqual(
-      ["next-0", "next-1", "next-2", "next-3", "next-4"],
-    );
+    expect(ids.filter((id) => id.startsWith("next-")).sort()).toEqual([
+      "next-0",
+      "next-1",
+      "next-2",
+      "next-3",
+      "next-4",
+    ]);
     // The room left goes to the latest of what is over, and the whole is in order of time.
     expect(got).toHaveLength(12);
     expect(ids).toContain("past-39");
