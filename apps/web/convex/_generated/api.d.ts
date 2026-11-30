@@ -11,6 +11,7 @@
 import type * as alerts from "../alerts.js";
 import type * as ballchasing from "../ballchasing.js";
 import type * as calendars from "../calendars.js";
+import type * as clientErrors from "../clientErrors.js";
 import type * as crons from "../crons.js";
 import type * as edge from "../edge.js";
 import type * as follows from "../follows.js";
@@ -60,6 +61,7 @@ declare const fullApi: ApiFromModules<{
   alerts: typeof alerts;
   ballchasing: typeof ballchasing;
   calendars: typeof calendars;
+  clientErrors: typeof clientErrors;
   crons: typeof crons;
   edge: typeof edge;
   follows: typeof follows;

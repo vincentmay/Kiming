@@ -8,6 +8,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Backend } from "./lib/account";
 import { convexQueryClient } from "./lib/backend";
+import { reportError, watchErrors } from "./lib/errors";
 import { routeTree } from "./routeTree.gen";
 
 // With a backend, queries are subscriptions: Convex pushes every new result into the cache.
@@ -30,6 +31,9 @@ const router = createRouter({
   context: { queryClient },
   defaultPreload: "intent",
   scrollRestoration: true,
+  // What breaks a page while it is drawn is caught by the page's frame, which says so; it is
+  // also reported (lib/errors.ts).
+  defaultOnCatch: (error) => reportError(error, "render"),
   // Going from page to page, the browser carries the old one out and the new one in (see the
   // end of kiming.css). A change within a page (another day, another stage) is not a move.
   defaultViewTransition: {
@@ -48,6 +52,7 @@ declare module "@tanstack/react-router" {
 // Vite says so with this event; the answer is to load the app afresh, a few times at most
 // (see the page's own script, which does the same when its first piece of code is missing).
 window.addEventListener("vite:preloadError", () => window.bearingAgain?.());
+watchErrors();
 
 createRoot(document.getElementById("app")!).render(
   <StrictMode>
