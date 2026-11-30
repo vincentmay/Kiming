@@ -115,7 +115,8 @@ export type HistorySpeed = "s" | "r" | "b" | "";
  * One game in a player's list, as an array to keep the file small:
  * [game id, day, colour (0 White, 1 Black), opponent (index into `o`, -1 unknown), result,
  * ECO code, plies, round (index into `r`), own Elo (0 unknown), opponent's Elo, opening
- * (index into `op`, -1 unknown), speed].
+ * (index into `op`, -1 unknown), speed, and, for a game that does not count, its mark
+ * (`GameMark`)]. Readers that know no mark read the first twelve and are none the worse.
  */
 export type ListRow = [
   string,
@@ -130,10 +131,23 @@ export type ListRow = [
   number,
   number,
   HistorySpeed,
+  GameMark?,
 ];
 
-/** Someone a player has met: [player id, name, title]. */
-export type ListPerson = [string, string, string];
+/**
+ * A game that is on record but does not count towards a player's score or peak:
+ * "e", played as an exhibition (a simul, a show match, an exhibition event);
+ * "s", not a game at all but the moves that lead to the set position an exhibition was played
+ * from (Casablanca Chess starts each game from a famous game's position, and the broadcast keeps
+ * only the moves up to it), or a famous old game shown again in a broadcast.
+ */
+export type GameMark = "e" | "s";
+
+/**
+ * Someone a player has met: [player id, name, title, picture]. The picture is a Commons
+ * thumbnail as `commonsPicture` reads it, where Wikidata has one of them.
+ */
+export type ListPerson = [string, string, string, string?];
 /** A round: [round id, round name, hash of its moves file, event (index into `e`)]. */
 export type ListRound = [string, string, string, number];
 
@@ -143,6 +157,8 @@ export interface HistoryPlayer {
   /** As the games write it: "Carlsen, Magnus". */
   name: string;
   fide?: number;
+  /** The person on Wikidata, "Q1001", where the FIDE id (or, for the dead, the name) leads there. */
+  qid?: string;
   title?: string;
   /** The federation, where a game says it. */
   fed?: string;
@@ -174,7 +190,10 @@ export type Tally = [number, number, number, number];
 export interface PlayerStats {
   v: 1;
   player: HistoryPlayer;
+  /** The games that count: every one on record but those marked (`GameMark`). */
   all: Tally;
+  /** Games on record that do not count, where there are any: exhibitions and set positions. */
+  marked?: number;
   /** First and last day on record. */
   first: string;
   last: string;
@@ -229,8 +248,8 @@ export interface RoundFile {
  * One game's header in a block, by game id:
  * [day, White's id, White's name, White's title, White's Elo, Black's id, Black's name,
  * Black's title, Black's Elo, result, ECO, opening, event (index into the block's `e`), round
- * name, round id, round file hash, plies, speed]. The game on Lichess is its round's address and
- * the game id.
+ * name, round id, round file hash, plies, speed, and the game's mark where it has one
+ * (`GameMark`)]. The game on Lichess is its round's address and the game id.
  */
 export type BlockHeader = [
   string,
@@ -251,6 +270,7 @@ export type BlockHeader = [
   string,
   number,
   HistorySpeed,
+  GameMark?,
 ];
 
 export interface HeaderBlock {
@@ -267,7 +287,7 @@ export interface HistoryGame {
   day: string;
   year: number;
   colour: 0 | 1;
-  opponent?: { id: string; name: string; title?: string };
+  opponent?: { id: string; name: string; title?: string; picture?: string };
   result: HistoryResult;
   eco: string;
   opening: string;
@@ -278,6 +298,8 @@ export interface HistoryGame {
   speed: HistorySpeed;
   event: string;
   round: { id: string; name: string; hash: string };
+  /** Played as an exhibition, or only a set position: on record, but not counted. */
+  mark?: GameMark;
 }
 
 /** "Sicilian Defense: Najdorf Variation" belongs to the "Sicilian Defense". */
@@ -287,30 +309,38 @@ export function openingFamily(name: string): string {
 
 /** The games of a list, as objects. */
 export function gamesOf(list: Pick<PlayerList, "o" | "e" | "r" | "op" | "g">): HistoryGame[] {
-  return list.g.map(([id, day, colour, opp, result, eco, plies, r, own, theirs, op, speed]) => {
-    const person = list.o[opp];
-    const round = list.r[r]!;
-    const opening = list.op[op] ?? "";
-    return {
-      id,
-      day,
-      year: Number(day.slice(0, 4)),
-      colour,
-      ...(person && {
-        opponent: { id: person[0], name: person[1], ...(person[2] && { title: person[2] }) },
-      }),
-      result,
-      eco,
-      opening,
-      family: opening ? openingFamily(opening) : "",
-      plies,
-      ...(own && { own }),
-      ...(theirs && { theirs }),
-      speed,
-      event: list.e[round[3]] ?? "",
-      round: { id: round[0], name: round[1], hash: round[2] },
-    };
-  });
+  return list.g.map(
+    ([id, day, colour, opp, result, eco, plies, r, own, theirs, op, speed, mark]) => {
+      const person = list.o[opp];
+      const round = list.r[r]!;
+      const opening = list.op[op] ?? "";
+      return {
+        id,
+        day,
+        year: Number(day.slice(0, 4)),
+        colour,
+        ...(person && {
+          opponent: {
+            id: person[0],
+            name: person[1],
+            ...(person[2] && { title: person[2] }),
+            ...(person[3] && { picture: person[3] }),
+          },
+        }),
+        result,
+        eco,
+        opening,
+        family: opening ? openingFamily(opening) : "",
+        plies,
+        ...(own && { own }),
+        ...(theirs && { theirs }),
+        speed,
+        event: list.e[round[3]] ?? "",
+        round: { id: round[0], name: round[1], hash: round[2] },
+        ...(mark && { mark }),
+      };
+    },
+  );
 }
 
 /** Add one result to a tally. */
@@ -330,7 +360,8 @@ function ranked<K>(map: Map<K, Tally>, key: (k: K) => string): [K, Tally][] {
 
 /**
  * A player's numbers from their games: written by the importer as the stats file, and worked
- * out again in the browser for whatever the filters leave.
+ * out again in the browser for whatever the filters leave. A marked game (an exhibition, a set
+ * position) counts for nothing but the days on record and the number of marked games.
  */
 export function statsOf(
   player: HistoryPlayer,
@@ -347,12 +378,19 @@ export function statsOf(
   const elos = new Map<number, { n: number; day: string }>();
   let first = "";
   let last = "";
+  let marked = 0;
   const add = <K>(map: Map<K, Tally>, key: K, result: HistoryResult) => {
     let t = map.get(key);
     if (!t) map.set(key, (t = blank()));
     tally(t, result);
   };
   for (const g of games) {
+    if (!first || g.day < first) first = g.day;
+    if (g.day > last) last = g.day;
+    if (g.mark) {
+      marked++;
+      continue;
+    }
     tally(all, g.result);
     add(years, g.year, g.result);
     tally(colours[g.colour], g.result);
@@ -366,8 +404,6 @@ export function statsOf(
       const seen = elos.get(g.own);
       elos.set(g.own, { n: (seen?.n ?? 0) + 1, day: seen && seen.day < g.day ? seen.day : g.day });
     }
-    if (!first || g.day < first) first = g.day;
-    if (g.day > last) last = g.day;
   }
   // The peak is classical: an online event writes the site's own rating ("3358" for a blitz
   // player on Chess.com), which is not FIDE's. And a board operator's slip writes a rating once;
@@ -379,6 +415,7 @@ export function statsOf(
     v: 1,
     player,
     all,
+    ...(marked && { marked }),
     first,
     last,
     ...(peak && { peak }),
@@ -420,4 +457,94 @@ export function filterGames(games: HistoryGame[], f: HistoryFilter): HistoryGame
 export function scoreOf(t: Tally): string {
   const whole = t[1] + Math.floor(t[2] / 2);
   return t[2] % 2 ? (whole ? `${whole}½` : "½") : String(whole);
+}
+
+// ---------------------------------------------------------------------------------------------
+// People
+
+/**
+ * Chess people from Wikidata (CC0), with their picture on Wikimedia Commons where there is one:
+ * every human Wikidata knows as a chess player, by occupation, FIDE id or chessgames.com id, who
+ * has an article on some Wikipedia. Kept beside the games, under a root of their own:
+ *
+ *     chess/wikidata-people/v1/people.json          manifest: the shards' hashes
+ *     chess/wikidata-people/v1/q/<shard>.<hash>.json  the people whose id falls in the shard
+ *
+ * A person's id is the one the app uses for players: `fide-<id>` where Wikidata has their FIDE
+ * id, so that a page already known keeps its address, and `wd-<QID>` for the rest (the great
+ * players of before FIDE's ids), which the older games will be attached to.
+ */
+export const PEOPLE_ROOT = "chess/wikidata-people/v1";
+export const PEOPLE_SHARDS = 256;
+
+export const peopleKeys = {
+  manifest: (root: string) => `${root}/people.json`,
+  shard: (root: string, shard: number, hash: string) => `${root}/q/${shard}.${hash}.json`,
+};
+
+/** Where Wikidata and Commons are credited, on every people file. */
+export const WIKIDATA_PEOPLE: Attribution = {
+  by: "Wikidata",
+  url: "https://www.wikidata.org/",
+  license: "CC0 1.0",
+  licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+  changes:
+    "Pictures from Wikimedia Commons, each under its own licence, named with its author beside it.",
+};
+
+/** One person, as the pages show them. */
+export interface PersonCard {
+  /** Wikidata's id: "Q41314". */
+  q: string;
+  /** Their name as English writes it: "Bobby Fischer". */
+  name: string;
+  /** The family name, for headings and short labels: "Fischer". */
+  family?: string;
+  fide?: number;
+  born?: number;
+  died?: number;
+  /** A two-letter country, as the app's flags are filed. */
+  country?: string;
+  /** The highest chess title Wikidata gives them: "GM". */
+  title?: string;
+  /** A Commons thumbnail (`commonsPicture`), and who made it under which licence. */
+  picture?: string;
+  credit?: string;
+  /** Their article on the English Wikipedia, or on another where English has none. */
+  wiki?: string;
+}
+
+export interface PeopleShard {
+  v: 1;
+  shard: number;
+  people: Record<string, PersonCard>;
+  attribution: Attribution;
+}
+
+export interface PeopleManifest {
+  v: 1;
+  kind: "people";
+  built: string;
+  people: number;
+  hashes: string[];
+  attribution: Attribution;
+}
+
+/**
+ * Where Commons keeps its thumbnails (its API hands them out on `thumb.wikimedia.org`, older
+ * addresses are on `upload.wikimedia.org`); files keep only what comes after it.
+ */
+export const COMMONS_THUMBS = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
+const OLD_THUMBS = "https://upload.wikimedia.org/wikipedia/commons/thumb/";
+
+/** A picture as the files keep it, made whole again. */
+export function commonsPicture(picture: string): string {
+  return /^https?:\/\//.test(picture) ? picture : `${COMMONS_THUMBS}${picture}`;
+}
+
+/** A Commons thumbnail as the files keep it: without the part every one of them shares. */
+export function shortPicture(url: string): string {
+  for (const base of [COMMONS_THUMBS, OLD_THUMBS])
+    if (url.startsWith(base)) return url.slice(base.length);
+  return url;
 }

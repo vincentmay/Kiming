@@ -73,8 +73,31 @@ export function readPictures(answer: unknown): Record<string, string> {
   return out;
 }
 
+/**
+ * The widths Wikimedia makes thumbnails in. Its servers turn away a thumbnail of any other width
+ * (HTTP 400; "240px-" is refused, "250px-" served, checked 2026-12-01). Commons's API rounds a
+ * width it is asked for up to one of these today, but an address of another width, stored before
+ * or made by hand, never arrives.
+ */
+export const THUMB_STEPS = [20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840] as const;
+
+/**
+ * A Commons thumbnail's address at a width Wikimedia serves: the next step up from the width it
+ * asks for ("240px-" becomes "250px-"). Any other address is given back as it is.
+ */
+export function commonsThumb(url: string): string {
+  const m = /^(https:\/\/(?:upload|thumb)\.wikimedia\.org\/.+\/thumb\/.+\/)(\d+)(px-[^/]+)$/.exec(
+    url,
+  );
+  if (!m) return url;
+  const asked = Number(m[2]);
+  if ((THUMB_STEPS as readonly number[]).includes(asked)) return url;
+  const step = THUMB_STEPS.find((w) => w >= asked) ?? THUMB_STEPS.at(-1)!;
+  return `${m[1]}${step}${m[3]}`;
+}
+
 /** Commons's address for the pictures' small copies and their credits, fifty at most. */
-export function commonsInfoUrl(files: string[], width = 240): string {
+export function commonsInfoUrl(files: string[], width = 250): string {
   const titles = files
     .slice(0, 50)
     .map((f) => `File:${f}`)
@@ -135,7 +158,7 @@ export function readCommons(answer: unknown): Record<string, { image: string; cr
     const artist = plainText(info.extmetadata?.Artist?.value ?? "");
     const title = (back.get(page.title) ?? page.title).replace(/^File:/, "").replace(/_/g, " ");
     // The small copy without the tracking words Commons adds to its address.
-    const image = info.thumburl.split("?")[0]!;
+    const image = commonsThumb(info.thumburl.split("?")[0]!);
     out[title] = {
       image,
       credit: [artist.slice(0, 120), license, "Wikimedia Commons"].filter(Boolean).join(", "),

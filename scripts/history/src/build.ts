@@ -2,7 +2,8 @@
  * The canonical archive to the files the app reads (layout in `@bearing/domain/chess-history`).
  * Two passes over the archive: the first reads every game's header, drops games broadcast twice
  * and settles who played; the second reads the moves, a round at a time. Then each player's
- * list and numbers, the directory shards, the header blocks, and the two manifests.
+ * list and numbers, the directory shards, the header blocks, and the two manifests; and, where
+ * Wikidata's chess people have been fetched (`history people`), their cards beside the games.
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -13,6 +14,7 @@ import {
   type BlockHeader,
   type DirectoryShard,
   GAME_BLOCKS,
+  type GameMark,
   type HeaderBlock,
   type HistoryManifest,
   type HistoryPlayer,
@@ -22,20 +24,28 @@ import {
   type ListRound,
   type ListRow,
   OWN_FILE_GAMES,
+  PEOPLE_ROOT,
+  PEOPLE_SHARDS,
   PLAYER_SHARDS,
+  type PeopleManifest,
+  type PeopleShard,
   type PlayerList,
+  WIKIDATA_PEOPLE,
   type RoundFile,
   type RoundGame,
   blockOf,
   fnv1a,
   gamesOf,
+  commonsPicture,
   historyKeys,
   historyRoot,
+  peopleKeys,
   shardOf,
   statsOf,
 } from "@bearing/domain/chess-history";
 import type { CanonicalGame } from "./canonical.ts";
 import { Identities } from "./identity.ts";
+import { type WikiPerson, akaFor, cardOf, slugsOf } from "./people.ts";
 import { IMMUTABLE, PackWriter, SHORT, contentHash, json } from "./store.ts";
 
 /** What the build keeps of a game between its passes. */
@@ -57,6 +67,9 @@ interface Head {
   round: string;
   tour: string | null;
   url: string;
+  mark?: GameMark;
+  /** No result and no clock (`unplayed`). */
+  unplayed?: true;
 }
 
 interface Round {
@@ -76,6 +89,21 @@ export interface SearchRow {
   title?: string;
   country?: string;
   games: number;
+  /** Who they are on Wikidata, where they are a person of note there. */
+  person?: SearchPerson;
+}
+
+/** What search keeps of a Wikidata person: the names they are found by, and their picture. */
+export interface SearchPerson {
+  q: string;
+  /** Other names they go by, in Latin letters: "Bobby Fischer", "Mikhail Tal", "Michail Tal". */
+  aka: string[];
+  /** Wikipedias with an article on them: the better known comes first among equals. */
+  fame: number;
+  image?: string;
+  credit?: string;
+  born?: number;
+  died?: number;
 }
 
 export interface BuildSummary {
@@ -93,6 +121,43 @@ export interface BuildSummary {
   bytes: number;
   byKind: Record<string, { files: number; bytes: number }>;
   biggest: { id: string; games: number; bytes: number };
+  /** Games on record that do not count: exhibitions, and set positions or old games shown. */
+  marked: { e: number; s: number };
+  /** Wikidata's people: in all, with games here, and players matched to one by name. */
+  people?: { cards: number; withGames: number; byName: number; ghosts: number };
+}
+
+/**
+ * Exhibitions by their names: a simul, a show match, an exhibition, and Casablanca Chess,
+ * whose games start from the positions of famous games.
+ */
+const EXHIBITION = /\b(exhibition|simul|simultan\w*|simultaneous|show ?match|casablanca chess)\b/i;
+
+/** A game without a result and without a single clock: shown, not played while broadcast. */
+const unplayed = (g: Pick<CanonicalGame, "result" | "clocks">) => g.result === "*" && !g.clocks;
+
+/**
+ * Whether a game counts, from what the broadcast calls it. A game of an exhibition is marked
+ * "e"; one of them without a result or a clock is no game at all but the moves to the position
+ * the exhibition was played from, "s". So is a game without result or clock that names someone
+ * of note who had died long before it (`ghost`): an old game shown again. A game with a result
+ * or a clock is never taken for an old one by its names alone: a living namesake without FIDE id
+ * ("Evgeny Romanov", "Robert J Fischer") plays under the same name.
+ *
+ * The broadcast's name says what the event is; a game's own Event header is read only where the
+ * broadcast has no name, since organisers copy one section's header into another's (the blitz of
+ * the Hungarian youth championship 2026 is headed "Simultan").
+ */
+export function markOf(
+  g: Pick<CanonicalGame, "broadcast" | "event" | "tour" | "result" | "clocks">,
+  ghost = false,
+): GameMark | undefined {
+  if (ghost && unplayed(g)) return "s";
+  const named = [g.broadcast ?? g.event, g.tour?.replace(/-/g, " ")].some(
+    (n) => n && EXHIBITION.test(n),
+  );
+  if (!named) return undefined;
+  return unplayed(g) ? "s" : "e";
 }
 
 async function* linesOf(files: string[]): AsyncGenerator<CanonicalGame> {
@@ -129,7 +194,11 @@ const resultFor = (result: string, colour: 0 | 1): ListRow[4] =>
         : "u";
 
 /** The name most of a player's games give them, the newest title, the federation if any. */
-function whoOf(id: string, seats: { side: CanonicalGame["white"]; day: string }[]): HistoryPlayer {
+function whoOf(
+  id: string,
+  seats: { side: CanonicalGame["white"]; day: string }[],
+  qid?: string,
+): HistoryPlayer {
   const names = new Map<string, number>();
   let title: string | undefined;
   let fed: string | undefined;
@@ -145,9 +214,10 @@ function whoOf(id: string, seats: { side: CanonicalGame["white"]; day: string }[
     id,
     name,
     ...(fide && { fide }),
+    ...(qid && { qid }),
     ...(title && { title }),
     ...(fed && { fed }),
-    ...(!fide && { unresolved: true as const }),
+    ...(!fide && !qid && { unresolved: true as const }),
   };
 }
 
@@ -163,6 +233,7 @@ export async function build(
   outDir: string,
   log: (line: string) => void = console.log,
   source: HistorySource = "lichess-broadcast",
+  people: WikiPerson[] = [],
 ): Promise<{ summary: BuildSummary; search: SearchRow[] }> {
   const t0 = Date.now();
   const lap = (what: string) => log(`${what} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
@@ -173,7 +244,17 @@ export async function build(
   const heads: Head[] = [];
   const seenGame = new Set<string>();
   const seenContent = new Set<string>();
-  const identities = new Identities();
+  const identities = new Identities(
+    people.map((p) => ({
+      q: p.q,
+      id: p.id,
+      ...(p.fide && { fide: p.fide }),
+      ...(p.born && { born: p.born }),
+      ...(p.died && { died: p.died }),
+      slugs: slugsOf(p),
+    })),
+  );
+  const personById = new Map(people.map((p) => [p.id, p]));
   const rounds = new Map<string, Round>();
   let duplicates = 0;
   let from = "9999";
@@ -224,16 +305,31 @@ export async function build(
       round,
       tour: g.tour,
       url: g.url ?? "",
+      ...(markOf(g) && { mark: markOf(g) }),
+      ...(unplayed(g) && { unplayed: true as const }),
     });
   }
   identities.close();
   const index = new Map<string, number>();
+  let byName = 0;
+  let ghosts = 0;
   heads.forEach((h, i) => {
-    h.wp = identities.key(h.white, h.tour);
-    h.bp = identities.key(h.black, h.tour);
+    h.wp = identities.key(h.white, h.tour, h.day);
+    h.bp = identities.key(h.black, h.tour, h.day);
+    for (const p of [h.wp, h.bp]) if (p?.startsWith("wd-")) byName++;
+    if (h.unplayed && (identities.ghost(h.white, h.day) || identities.ghost(h.black, h.day))) {
+      if (h.mark !== "s") ghosts++;
+      h.mark = "s";
+    }
     index.set(h.gid, i);
   });
-  lap(`read ${heads.length} games (${duplicates} duplicates), ${rounds.size} rounds`);
+  const marked = { e: 0, s: 0 };
+  for (const h of heads) if (h.mark) marked[h.mark]++;
+  lap(
+    `read ${heads.length} games (${duplicates} duplicates), ${rounds.size} rounds; ` +
+      `${marked.e} exhibition games, ${marked.s} set positions or old games (${ghosts} by a ` +
+      `player long dead); ${byName} seats of players of the past by name`,
+  );
 
   const pack = new PackWriter(outDir);
   const byKind: BuildSummary["byKind"] = {};
@@ -305,6 +401,7 @@ export async function build(
           const h = heads[i]!;
           return { side: h.wp === pid ? h.white : h.black, day: h.day };
         }),
+        identities.person(pid)?.q,
       ),
     );
   }
@@ -357,7 +454,10 @@ export async function build(
       const opp = them
         ? at(oi, them, () => {
             const t = who.get(them)!;
-            return o.push([them, t.name, t.title ?? ""]) - 1;
+            const picture = personById.get(them)?.picture;
+            const person: ListPerson = [them, t.name, t.title ?? ""];
+            if (picture) person.push(picture);
+            return o.push(person) - 1;
           })
         : -1;
       const round = rounds.get(h.round)!;
@@ -377,7 +477,8 @@ export async function build(
         theirs.elo ?? 0,
         opening,
         h.speed,
-      ];
+        ...(h.mark ? [h.mark] : []),
+      ] as ListRow;
     });
     const body = { player, o, e, r, op, g: rows };
     const shard = shards[shardOf(pid, PLAYER_SHARDS)]!;
@@ -404,7 +505,7 @@ export async function build(
     const statsHash = contentHash(statsBody);
     put("stats", historyKeys.stats(root, pid, statsHash), statsBody);
     shard.players[pid] = { ...entry, list: listHash, stats: statsHash };
-    if (player.fide) {
+    if (player.fide && !personById.has(pid)) {
       const shown = displayName(player.name);
       search.push({
         key: pid,
@@ -414,6 +515,33 @@ export async function build(
         games: rows.length,
       });
     }
+  }
+  // Every person of note is found, with the games they have here, or none yet.
+  let withGames = 0;
+  for (const p of people) {
+    const player = who.get(p.id);
+    const games = byPlayer.get(p.id)?.length ?? 0;
+    if (games) withGames++;
+    const title = player?.title ?? p.title;
+    const country = player?.fed ?? p.country;
+    const aka = akaFor(p);
+    search.push({
+      key: p.id,
+      name: p.name,
+      handle: p.family ?? (player ? displayName(player.name).handle : p.name),
+      ...(title && { title }),
+      ...(country && { country }),
+      games,
+      person: {
+        q: p.q,
+        aka,
+        fame: p.links,
+        ...(p.picture && { image: commonsPicture(p.picture) }),
+        ...(p.picture && p.credit && { credit: p.credit }),
+        ...(p.born && { born: p.born }),
+        ...(p.died && { died: p.died }),
+      },
+    });
   }
   lap(`players: ${byPlayer.size} (${ownFiles} with files of their own, ${unresolved} unresolved)`);
 
@@ -473,7 +601,8 @@ export async function build(
       round.hash!,
       h.plies,
       h.speed,
-    ];
+      ...(h.mark ? [h.mark] : []),
+    ] as BlockHeader;
     block.g[h.gid] = header;
   }
   const blockHashes = blocks.map((b) => {
@@ -484,6 +613,36 @@ export async function build(
   });
   put("manifests", historyKeys.players(root), manifest("players", shardHashes), SHORT);
   put("manifests", historyKeys.games(root), manifest("games", blockHashes), SHORT);
+
+  // ---- People ----
+  if (people.length) {
+    const groups: PeopleShard[] = Array.from({ length: PEOPLE_SHARDS }, (_, shard) => ({
+      v: 1,
+      shard,
+      people: {},
+      attribution: WIKIDATA_PEOPLE,
+    }));
+    for (const p of people) groups[shardOf(p.id, PEOPLE_SHARDS)]!.people[p.id] = cardOf(p);
+    const hashes = groups.map((g) => {
+      const body = json(g);
+      const hash = contentHash(body);
+      put("people", peopleKeys.shard(PEOPLE_ROOT, g.shard, hash), body);
+      return hash;
+    });
+    put(
+      "manifests",
+      peopleKeys.manifest(PEOPLE_ROOT),
+      json({
+        v: 1,
+        kind: "people",
+        built: new Date().toISOString(),
+        people: people.length,
+        hashes,
+        attribution: WIKIDATA_PEOPLE,
+      } satisfies PeopleManifest),
+      SHORT,
+    );
+  }
   pack.close();
   lap(`${pack.count} files, ${(pack.bytes / 1e6).toFixed(1)} MB`);
 
@@ -502,6 +661,10 @@ export async function build(
     bytes: pack.bytes,
     byKind,
     biggest,
+    marked,
+    ...(people.length && {
+      people: { cards: people.length, withGames, byName, ghosts },
+    }),
   };
   search.sort((a, b) => b.games - a.games || a.key.localeCompare(b.key));
   return { summary, search };

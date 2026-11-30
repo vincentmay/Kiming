@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   commonsInfoUrl,
+  commonsThumb,
   liquipediaPage,
   picturesQuery,
   readCommons,
@@ -71,7 +72,7 @@ describe("pictures from Wikidata and Commons", () => {
             imageinfo: [
               {
                 thumburl:
-                  "https://upload.wikimedia.org/thumb/a/ab/A_b.jpg/240px-A_b.jpg?utm_source=x",
+                  "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/A_b.jpg/240px-A_b.jpg?utm_source=x",
                 extmetadata: {
                   Artist: {
                     value: '<a href="//commons.wikimedia.org/wiki/User:X">Stev Bonhage</a>',
@@ -90,9 +91,23 @@ describe("pictures from Wikidata and Commons", () => {
     };
     expect(readCommons(answer)).toEqual({
       "A b.jpg": {
-        image: "https://upload.wikimedia.org/thumb/a/ab/A_b.jpg/240px-A_b.jpg",
+        // Asked for at 240 pixels, a width Wikimedia no longer serves: kept at the next one up.
+        image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/A_b.jpg/250px-A_b.jpg",
         credit: "Stev Bonhage, CC BY-SA 3.0, Wikimedia Commons",
       },
     });
+  });
+
+  test("a thumbnail is asked for at a width Wikimedia serves", () => {
+    const at = (w: number) =>
+      `https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Hikaru_Nakamura_%282016%29_crop.jpg/${w}px-Hikaru_Nakamura_%282016%29_crop.jpg`;
+    expect(commonsThumb(at(240))).toBe(at(250));
+    expect(commonsThumb(at(250))).toBe(at(250));
+    expect(commonsThumb(at(300))).toBe(at(330));
+    expect(commonsThumb(at(5000))).toBe(at(3840));
+    expect(commonsThumb("https://cdn-api.pandascore.co/images/player/image/1/x.png")).toBe(
+      "https://cdn-api.pandascore.co/images/player/image/1/x.png",
+    );
+    expect(commonsInfoUrl(["A b.jpg"])).toContain("iiurlwidth=250");
   });
 });

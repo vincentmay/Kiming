@@ -75,3 +75,22 @@ describe("search words", () => {
     expect(searchHolds("Fnatic", "liquid")).toBe(false);
   });
 });
+
+describe("other names", () => {
+  test("a person of note is found by every name they go by, words whole", () => {
+    const terms = searchTerms(player("Fischer", "Bobby Fischer"), [
+      "Robert James Fischer",
+      "Michaił Tal",
+    ]);
+    for (const word of ["robert", "james", "fischer", "bobby", "michail"])
+      expect(finds(terms, word)).toBe(true);
+    // Their words are not cut into endings, as a handle's are.
+    expect(terms.split(" ")).not.toContain("ames");
+  });
+
+  test("no more than forty-eight words of them", () => {
+    const many = Array.from({ length: 100 }, (_, i) => `Name${i} Other${i}`);
+    const terms = searchTerms(player("X"), many).split(" ");
+    expect(terms.length).toBeLessThanOrEqual(48 + 4);
+  });
+});

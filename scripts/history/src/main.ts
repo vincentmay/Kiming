@@ -4,18 +4,20 @@
  *     pnpm --filter @bearing/history history run        # everything still to do, resumable
  *     pnpm --filter @bearing/history history fetch      # Lichess's monthly files
  *     pnpm --filter @bearing/history history canonical  # the canonical archive, a month a file
+ *     pnpm --filter @bearing/history history people     # chess people from Wikidata, pictures from Commons
  *     pnpm --filter @bearing/history history build      # the served files, from the archive
  *     pnpm --filter @bearing/history history upload     # the served files to kiming-history
  *     pnpm --filter @bearing/history history archive    # canonical and raw files to kiming-archive
  *     pnpm --filter @bearing/history history prune      # files no current build names, taken away
  *     pnpm --filter @bearing/history history serve      # the latest build on localhost:5830
  *     pnpm --filter @bearing/history history writer     # deploy the writer Worker, set its secret
- *     pnpm --filter @bearing/history history convex --prod   # FIDE players to the search (finds)
+ *     pnpm --filter @bearing/history history convex --prod   # players and people to the search (finds)
  *
  * Options: --data <dir> (default ~/kiming-history-data, or KIMING_HISTORY_DATA), --from and
  * --to <yyyy-mm>, --seed <dir> (earlier downloads to copy instead of fetching), --threads <n>,
  * --max-writes <n> (writes to R2 this run, default 900000), --build <id>. `convex` needs --prod or
- * --deployment <name>: it never picks a deployment by itself.
+ * --deployment <name>: it never picks a deployment by itself; --people-only loads the people of
+ * note alone (to try search on a development deployment without the whole list).
  *
  * Downloads are untrusted data: they stay in the data folder, apart from these scripts.
  */
@@ -31,6 +33,7 @@ import { ensureRaw, fetchChecksums, fileOfMonth, monthOfFile } from "./fetch.ts"
 import { writeMonths } from "./month.ts";
 import { openPack } from "./store.ts";
 import { Uploaded, type Writer, prune, uploadArchive, uploadPack, wrangler } from "./upload.ts";
+import { fetchPeople, readPeople } from "./wikidata.ts";
 
 const SOURCE = "lichess-broadcast" as const;
 const PUBLIC = "kiming-history";
@@ -50,6 +53,7 @@ const { values: opt, positionals } = parseArgs({
     build: { type: "string" },
     prod: { type: "boolean", default: false },
     deployment: { type: "string" },
+    "people-only": { type: "boolean", default: false },
   },
 });
 const command = positionals[0] ?? "run";
@@ -143,10 +147,14 @@ async function buildAll(manifest: Manifest): Promise<string> {
   const id = new Date().toISOString().replace(/[:.]/g, "-");
   const out = path.join(dirs.served, id);
   log(`Building from ${months.length} months into ${out}`);
+  const people = readPeople(data);
+  if (!people) log("No people from Wikidata yet: `history people` adds them.");
   const { summary, search } = await build(
     months.map((m) => path.join(dirs.archive, m.path)),
     out,
     log,
+    "lichess-broadcast",
+    people,
   );
   fs.writeFileSync(path.join(out, "summary.json"), JSON.stringify(summary, null, 1) + "\n");
   fs.writeFileSync(
@@ -251,8 +259,9 @@ function setUpWriter(): void {
 }
 
 /**
- * The FIDE players with files of their own, to the search: `history:loadPlayers`, 150 rows a
- * run, on the deployment named. Rows already right are not written again.
+ * The FIDE players with files of their own and the people from Wikidata, to the search:
+ * `history:loadPlayers`, a batch a run, on the deployment named. Rows already right are not
+ * written again.
  */
 function loadSearch(): void {
   const target = opt.prod ? ["--prod"] : opt.deployment ? ["--deployment", opt.deployment] : null;
@@ -261,27 +270,32 @@ function loadSearch(): void {
     .readFileSync(path.join(latestBuild(), "search.jsonl"), "utf8")
     .split("\n")
     .filter(Boolean)
-    .map((line) => JSON.parse(line) as unknown);
+    .map((line) => JSON.parse(line) as { person?: unknown })
+    .filter((row) => !opt["people-only"] || row.person);
   const cli = path.join(APP, "node_modules", "convex", "bin", "main.js");
-  // A batch is one command line, and Windows allows a line of 32,767 characters.
+  // A batch is one command line, and Windows allows a line of 32,767 characters: rows with
+  // a person's names are long, so a batch is cut by length, at 150 rows at most.
   const BATCH = 150;
-  const total = { written: 0, kept: 0, same: 0 };
-  for (let at = 0; at < rows.length; at += BATCH) {
+  const LINE = 24_000;
+  const total = { written: 0, kept: 0, same: 0, pictured: 0 };
+  for (let at = 0; at < rows.length;) {
+    const batch: unknown[] = [];
+    let length = 0;
+    while (at < rows.length && batch.length < BATCH) {
+      const size = JSON.stringify(rows[at]).length + 1;
+      if (batch.length && length + size > LINE) break;
+      batch.push(rows[at++]);
+      length += size;
+    }
     const run = spawnSync(
       process.execPath,
-      [
-        cli,
-        "run",
-        "history:loadPlayers",
-        JSON.stringify({ rows: rows.slice(at, at + BATCH) }),
-        ...target,
-      ],
+      [cli, "run", "history:loadPlayers", JSON.stringify({ rows: batch }), ...target],
       { cwd: APP, encoding: "utf8" },
     );
     if (run.status !== 0) throw new Error(run.stderr || run.stdout);
-    const out = JSON.parse(run.stdout) as typeof total;
-    for (const k of ["written", "kept", "same"] as const) total[k] += out[k];
-    log(`  ${Math.min(at + BATCH, rows.length)} of ${rows.length}: ${JSON.stringify(total)}`);
+    const out = JSON.parse(run.stdout) as Partial<typeof total>;
+    for (const k of ["written", "kept", "same", "pictured"] as const) total[k] += out[k] ?? 0;
+    log(`  ${at} of ${rows.length}: ${JSON.stringify(total)}`);
   }
 }
 
@@ -319,6 +333,11 @@ switch (command) {
   case "canonical":
     await canonicalAll(await fetchChecksums());
     break;
+  case "people": {
+    const { summary } = await fetchPeople(data, log);
+    log(JSON.stringify(summary, null, 1));
+    break;
+  }
   case "build":
     await buildAll(readManifest());
     break;

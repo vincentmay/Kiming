@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   type PlayerList,
   blockOf,
+  commonsPicture,
   filterGames,
   fnv1a,
   gamesOf,
@@ -10,6 +11,7 @@ import {
   openingFamily,
   scoreOf,
   shardOf,
+  shortPicture,
   statsOf,
 } from "../src/chess-history.ts";
 
@@ -92,6 +94,44 @@ describe("a player's list", () => {
       "g4",
     ]);
     expect(filterGames(games, {})).toHaveLength(4);
+  });
+});
+
+describe("games that do not count", () => {
+  const marked = gamesOf({
+    ...list,
+    o: [["fide-2", "Caruana, Fabiano", "GM", "a/ab/C.jpg/250px-C.jpg"]],
+    g: [
+      ["m1", "2025-06-03", 0, 0, "u", "B45", 16, 0, 2840, 2800, 0, "", "s"],
+      ["m2", "2025-06-04", 1, 0, "w", "B45", 60, 0, 2840, 2800, 0, "s", "e"],
+      ["m3", "2025-06-05", 0, 0, "w", "B45", 60, 0, 2850, 2800, 0, "s"],
+      ["m4", "2025-06-06", 0, 0, "d", "B45", 60, 0, 2850, 2800, 0, "s"],
+    ],
+  });
+
+  test("a mark and an opponent's picture are read out of the arrays", () => {
+    expect(marked[0]!.mark).toBe("s");
+    expect(marked[1]!.mark).toBe("e");
+    expect(marked[2]!.mark).toBeUndefined();
+    expect(marked[0]!.opponent?.picture).toBe("a/ab/C.jpg/250px-C.jpg");
+  });
+
+  test("exhibitions and set positions are left out of every count but their own", () => {
+    const s = statsOf(list.player, marked);
+    expect(s.all).toEqual([2, 1, 1, 0]);
+    expect(s.marked).toBe(2);
+    expect(s.peak).toEqual([2850, "2025-06-05"]);
+    expect(s.opponents[0]).toEqual(["fide-2", "Caruana, Fabiano", 2, 1, 1, 0]);
+    // The days on record are every game's.
+    expect([s.first, s.last]).toEqual(["2025-06-03", "2025-06-06"]);
+    expect(statsOf(list.player, gamesOf(list)).marked).toBeUndefined();
+  });
+
+  test("pictures are kept without the part every Commons thumbnail shares", () => {
+    const url = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/C.jpg/250px-C.jpg";
+    expect(shortPicture(url)).toBe("a/ab/C.jpg/250px-C.jpg");
+    expect(commonsPicture(shortPicture(url))).toBe(url.replace("//upload.", "//thumb."));
+    expect(commonsPicture("https://image.lichess.org/x")).toBe("https://image.lichess.org/x");
   });
 });
 
