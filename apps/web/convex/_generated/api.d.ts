@@ -8,9 +8,11 @@
  * @module
  */
 
+import type * as account from "../account.js";
 import type * as alerts from "../alerts.js";
 import type * as ballchasing from "../ballchasing.js";
 import type * as calendars from "../calendars.js";
+import type * as clerk from "../clerk.js";
 import type * as clientErrors from "../clientErrors.js";
 import type * as crons from "../crons.js";
 import type * as edge from "../edge.js";
@@ -63,9 +65,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  account: typeof account;
   alerts: typeof alerts;
   ballchasing: typeof ballchasing;
   calendars: typeof calendars;
+  clerk: typeof clerk;
   clientErrors: typeof clientErrors;
   crons: typeof crons;
   edge: typeof edge;

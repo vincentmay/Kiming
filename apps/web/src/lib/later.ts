@@ -80,6 +80,13 @@ export function setDeviceMark(mark: Mark) {
   setDevice([...list.filter((m) => !same(m, mark)), mark]);
 }
 
+/** Forgets everything kept on this device: once an account is deleted, its copies go too. */
+export function forgetDeviceMarks() {
+  device = NONE;
+  write(KEY, null);
+  notify();
+}
+
 export function removeDeviceMark(kind: Mark["kind"], id: string) {
   const list = device ?? read(KEY) ?? NONE;
   setDevice(list.filter((m) => !same(m, { kind, id })));

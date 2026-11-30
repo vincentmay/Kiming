@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
+import { webhook as clerkWebhook } from "./clerk";
 import { worldSnapshot } from "./edge";
 import { page as seoPage, sitemap } from "./seoHttp";
 import {
@@ -231,5 +232,10 @@ http.route({
 // (`seoHttp.ts`). Asked for by the app's own server at Cloudflare, which keeps the answers.
 http.route({ path: "/seo", method: "GET", handler: seoPage });
 http.route({ pathPrefix: "/sitemap/", method: "GET", handler: sitemap });
+
+// ---- Accounts ----
+
+// Clerk's webhook: an account deleted at Clerk is cleared here too (`clerk.ts`).
+http.route({ path: "/clerk/webhook", method: "POST", handler: clerkWebhook });
 
 export default http;

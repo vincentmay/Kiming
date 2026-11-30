@@ -101,6 +101,9 @@ device. The variables are described in [apps/web/.env.example](apps/web/.env.exa
 2. **Clerk.** Create an application, and in it a JWT template named `convex`. Then:
    - `npx convex env set CLERK_JWT_ISSUER_DOMAIN <the template's issuer>`
    - put the publishable key into `apps/web/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY`
+   - optional: under Webhooks, add an endpoint at `<deployment>.convex.site/clerk/webhook` for
+     `user.deleted`, and `npx convex env set CLERK_WEBHOOK_SECRET <its signing secret>`, so that an
+     account deleted outside the app is cleared from Kiming's store too
 3. Restart the dev server. The app now reads Kiming's store, and Settings offers an account.
    The shared data (`/data/`) is then passed on to the live site, as for every visitor.
 

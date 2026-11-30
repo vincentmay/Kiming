@@ -2,7 +2,7 @@ import "./pages-you.css";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, LogIn, Settings as Gear, Share, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type Account, useAccount } from "../lib/account";
+import { type Account, useAccount, useDeleteAccount } from "../lib/account";
 import {
   type Alerts,
   type DeviceState,
@@ -23,6 +23,7 @@ import {
 } from "../lib/prefs";
 import { pinned, useMinute } from "../lib/world";
 import { KINDS, Switch } from "./alerts";
+import { DeleteAccountRow } from "./delete";
 import { HomeScreenSteps } from "./invite";
 import { SCORES } from "./later";
 import { LegalLinks } from "./legal";
@@ -237,6 +238,7 @@ export function Settings() {
   const times = useTimes();
   const now = useMinute();
   const account = useAccount();
+  const remove = useDeleteAccount();
   const alerts = useAlerts();
   const offered = useAlertsOffered(account.state === "out");
   const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -393,6 +395,8 @@ export function Settings() {
 
       <h2 className="bx-h2">Privacy</h2>
       <LegalLinks />
+
+      {account.state === "in" && remove ? <DeleteAccountRow remove={remove} /> : null}
     </div>
   );
 }
