@@ -13,6 +13,7 @@ import type {
   Tournament,
   World,
 } from "./model.ts";
+import { takesIn } from "./model.ts";
 import { lapse } from "./freshness.ts";
 import { signatureOf } from "./signature.ts";
 
@@ -131,8 +132,11 @@ export class Atlas {
     switch (f.kind) {
       case "tournament":
         return f.id === match.tournamentId;
-      case "discipline":
-        return this.tournamentOf(match).discipline === f.id;
+      case "discipline": {
+        // A game is its big events, and its small ones only where asked for (`takesIn`).
+        const t = this.tournamentOf(match);
+        return t.discipline === f.id && takesIn(f, t.tier);
+      }
       case "team":
       case "player":
         return match.sides.some((s) => s.competitorId === f.id) || this.rosterTouches(match, f.id);

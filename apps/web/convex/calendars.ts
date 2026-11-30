@@ -1,4 +1,4 @@
-import type { Follow } from "@bearing/domain";
+import { type Follow, type Mark, keepsBack, seriesScore, takesIn } from "@bearing/domain";
 import {
   type Calendar,
   type EventFacts,
@@ -16,12 +16,19 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { disciplineId, follow, match } from "./validators";
+import { calendarOptions, disciplineId, follow, mark, match } from "./validators";
+import { markOf, marksOf } from "./watchLater";
 
 /**
- * Calendars: what a team, a player or an event plays, and everything an account follows, as
- * addresses a calendar app subscribes to (served by `http.ts`). This file holds the reads
- * behind them and the account's own calendar address.
+ * Calendars: everything an account follows, as one address a calendar app subscribes to, and
+ * one match as a file that adds it once (both served by `http.ts`). This file holds the reads
+ * behind them and the account's own calendar: its address and its choices. The account chooses
+ * what its calendar holds and how it looks, and the same address answers with what it chose
+ * from then on, so that nobody subscribes twice.
+ *
+ * What a team, a player or an event plays was a calendar of its own before there was one per
+ * account. The app offers them no more, but their addresses keep working for whoever
+ * subscribed to one.
  *
  * A calendar app asks again every hour or so for as long as it is subscribed, so every read
  * here is kept small and shared. The matches of the weeks around today are read by one query
@@ -40,15 +47,9 @@ const AHEAD = 60 * DAY;
 const WINDOW_LIMIT = 4000;
 const LIVE_LIMIT = 200;
 
-export const fixture = match.pick(
-  "id",
-  "tournamentId",
-  "stageId",
-  "roundId",
-  "scheduledAt",
-  "bestOf",
-  "sides",
-);
+export const fixture = match
+  .pick("id", "tournamentId", "stageId", "roundId", "scheduledAt", "bestOf", "sides", "status")
+  .extend({ score: v.optional(v.array(v.number())) });
 
 const facts = v.object({
   id: v.string(),
@@ -82,7 +83,7 @@ function factsOf(doc: Doc<"tournaments">["doc"]): EventFacts {
   };
 }
 
-function fixtureOf(doc: Doc<"matches">["doc"]): Fixture {
+function fixtureOf(doc: Doc<"matches">["doc"], scored = true): Infer<typeof fixture> {
   return {
     id: doc.id,
     tournamentId: doc.tournamentId,
@@ -91,6 +92,9 @@ function fixtureOf(doc: Doc<"matches">["doc"]): Fixture {
     scheduledAt: doc.scheduledAt,
     bestOf: doc.bestOf,
     sides: doc.sides,
+    status: doc.status,
+    // For the calendars whose owners asked for results, and read by no other.
+    ...(scored && doc.status === "finished" ? { score: seriesScore(doc) } : {}),
   };
 }
 
@@ -108,7 +112,9 @@ export const fixtures = internalQuery({
     // The sample lives at its pinned instant, moved on by the time since it was loaded.
     const now =
       source.kind === "sample" ? Date.parse(SAMPLE_NOW) + (today - source.loadedAt) : today;
-    return (await windowOf(ctx, Math.floor(now / DAY) * DAY, WINDOW_LIMIT)).map(fixtureOf);
+    return (await windowOf(ctx, Math.floor(now / DAY) * DAY, WINDOW_LIMIT)).map((doc) =>
+      fixtureOf(doc),
+    );
   },
 });
 
@@ -168,8 +174,34 @@ const reach = v.object({
   tournaments: v.array(v.string()),
   /** Events that are in the calendar as entries of their own, over the days they are played. */
   events: v.array(facts),
+  /** Say the score of a match that is over: only where the account asked. */
+  results: v.optional(v.boolean()),
+  /** Minutes before each match that the calendar app reminds of it. */
+  reminder: v.optional(v.number()),
+  /** What the account keeps to watch later: those results stay out, results or not. */
+  marks: v.optional(v.array(mark)),
 });
 export type Scope = Infer<typeof reach>;
+
+export type Options = Infer<typeof calendarOptions>;
+
+/**
+ * What a new calendar holds: everything followed, a followed game's big events, no results
+ * (who played, not who won), and a reminder a quarter of an hour before each match.
+ */
+export const DEFAULT_OPTIONS: Options = {
+  competitors: true,
+  events: true,
+  games: "big",
+  results: false,
+  reminder: 15,
+};
+
+/**
+ * What a calendar made before there was a choice holds: the same, without the reminder nobody
+ * asked for then, which would otherwise turn up on every match of a subscription overnight.
+ */
+export const EARLIER: Options = { ...DEFAULT_OPTIONS, reminder: 0 };
 
 /** More teams than an organisation fields, more events than a game holds in the store's weeks. */
 const ORG_TEAMS = 40;
@@ -203,16 +235,26 @@ async function teamOf(ctx: QueryCtx, playerId: string): Promise<string | undefin
 /**
  * What a set of follows puts in a calendar, read the way the app reads them (`Atlas.touches`):
  * a team; a player, and the team they are on now; an organisation's teams; an event; a game's
- * events.
+ * events, its big ones or (`options.games`) all of them. `options` leaves out what the account
+ * chose to leave out.
  */
 async function scopeOf(
   ctx: QueryCtx,
   follows: Follow[],
-): Promise<Omit<Scope, "name" | "description">> {
+  options: Pick<Options, "competitors" | "events" | "games"> = DEFAULT_OPTIONS,
+): Promise<Pick<Scope, "competitors" | "tournaments" | "events">> {
   const competitors = new Set<string>();
   const tournaments = new Set<string>();
   const events: EventFacts[] = [];
   for (const f of follows) {
+    if (
+      f.kind === "tournament"
+        ? !options.events
+        : f.kind === "discipline"
+          ? options.games === "off"
+          : !options.competitors
+    )
+      continue;
     switch (f.kind) {
       case "team":
         competitors.add(f.id);
@@ -246,7 +288,10 @@ async function scopeOf(
           )
           .order("desc")
           .take(GAME_EVENTS);
-        for (const t of rows) if (!t.minor) tournaments.add(t.key);
+        // The same rule as Live and the alerts (`takesIn`), unless the calendar takes in every
+        // match of the games it follows.
+        const all = options.games === "all";
+        for (const t of rows) if (all || takesIn(f, t.doc.tier)) tournaments.add(t.key);
         break;
       }
     }
@@ -275,17 +320,24 @@ export const scope = internalQuery({
         .withIndex("by_token", (q) => q.eq("token", feed.token))
         .unique();
       if (!row) return null;
+      const options = row.options ?? EARLIER;
       const follows = await ctx.db
         .query("follows")
         .withIndex("by_user", (q) => q.eq("user", row.user))
         .take(FOLLOWS);
+      // Results the account keeps to watch later stay out of its calendar too.
+      const marks: Mark[] = options.results ? (await marksOf(ctx, row.user)).map(markOf) : [];
       return {
         name: "Kiming",
         description: "Every match of what you follow on Kiming.",
         ...(await scopeOf(
           ctx,
-          follows.map((r) => ({ kind: r.kind, id: r.target })),
+          follows.map((r) => ({ kind: r.kind, id: r.target, ...(r.minor ? { minor: true } : {}) })),
+          options,
         )),
+        results: options.results,
+        reminder: options.reminder,
+        ...(marks.length ? { marks } : {}),
       };
     }
     const own = await scopeOf(ctx, [{ kind: feed.kind, id: feed.id }]);
@@ -365,16 +417,54 @@ export async function assemble(
   const known = picked.length ? await lookup([...ids], [...events]) : { names: [], events: [] };
   const names = new Map(known.names.map((n) => [n.id, n.name]));
   const eventsById = new Map([...known.events, ...scope.events].map((e) => [e.id, e]));
+  const marks = scope.marks ?? [];
+  // A result is said only where the account asked for results, and not where it keeps the
+  // match to watch later.
+  const said = (m: Fixture) =>
+    !!scope.results && !keepsBack(marks, { ...m, status: m.status ?? "scheduled" });
   return {
     name: scope.name,
     description: scope.description,
     stamp,
+    reminder: scope.reminder,
     entries: [
-      ...picked.map((m) => matchEntry(m, eventsById.get(m.tournamentId), (id) => names.get(id))),
+      ...picked.map((m) =>
+        matchEntry(m, eventsById.get(m.tournamentId), (id) => names.get(id), said(m)),
+      ),
       ...scope.events.map(eventEntry),
     ],
   };
 }
+
+/** One match, to be added to a calendar once: its schedule, its event and the sides' names. */
+export const single = internalQuery({
+  args: { id: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      fixture,
+      event: v.union(v.null(), facts),
+      names: v.array(v.object({ id: v.string(), name: v.string() })),
+    }),
+  ),
+  handler: async (ctx, { id }) => {
+    const row = await ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.eq("key", id))
+      .first();
+    if (!row) return null;
+    const event = await tournamentByKey(ctx, row.doc.tournamentId);
+    const names = [];
+    for (const side of row.doc.sides) {
+      const doc = side.competitorId ? (await competitorByKey(ctx, side.competitorId))?.doc : null;
+      if (doc && side.competitorId)
+        names.push({ id: side.competitorId, name: doc.kind === "team" ? doc.name : doc.handle });
+    }
+    // Who played, never how it went: a file added once does not change with the result.
+    const plain = fixtureOf(row.doc, false);
+    return { fixture: plain, event: event ? factsOf(event.doc) : null, names };
+  },
+});
 
 // ---- The account's own calendar ----
 
@@ -405,7 +495,10 @@ async function rowOf(ctx: QueryCtx | MutationCtx, user: string) {
     .first();
 }
 
-/** The secret of the caller's calendar, or null when they have none or nobody is signed in. */
+/**
+ * The secret of the caller's calendar, or null when they have none or nobody is signed in.
+ * What the app before the calendar's choices asked; `settings` says more.
+ */
 export const mine = query({
   args: {},
   returns: v.union(v.null(), v.string()),
@@ -413,6 +506,26 @@ export const mine = query({
     const user = await caller(ctx);
     if (!user) return null;
     return (await rowOf(ctx, user))?.token ?? null;
+  },
+});
+
+/**
+ * The caller's calendar: its secret, what it holds and how it looks, and whether it has been
+ * taken to a calendar app. Null when they have none or nobody is signed in.
+ */
+export const settings = query({
+  args: {},
+  returns: v.union(
+    v.null(),
+    v.object({ token: v.string(), options: calendarOptions, added: v.boolean() }),
+  ),
+  handler: async (ctx) => {
+    const user = await caller(ctx);
+    if (!user) return null;
+    const row = await rowOf(ctx, user);
+    if (!row) return null;
+    // A calendar from before this was kept was made to be subscribed to.
+    return { token: row.token, options: row.options ?? EARLIER, added: row.added ?? true };
   },
 });
 
@@ -425,8 +538,36 @@ export const open = mutation({
     const row = await rowOf(ctx, user);
     if (row) return row.token;
     const token = newToken();
-    await ctx.db.insert("calendars", { user, token });
+    await ctx.db.insert("calendars", { user, token, options: DEFAULT_OPTIONS, added: false });
     return token;
+  },
+});
+
+/**
+ * What the caller's calendar holds and how it looks. The address stays the same: a calendar
+ * app that has it already gets the new choices the next time it asks.
+ */
+export const configure = mutation({
+  args: { options: calendarOptions },
+  returns: v.null(),
+  handler: async (ctx, { options }) => {
+    const user = await signedIn(ctx);
+    const row = await rowOf(ctx, user);
+    if (row) await ctx.db.patch("calendars", row._id, { options });
+    else await ctx.db.insert("calendars", { user, token: newToken(), options, added: false });
+    return null;
+  },
+});
+
+/** The caller took their calendar to a calendar app: from now on it is theirs, "Your calendar". */
+export const added = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const user = await signedIn(ctx);
+    const row = await rowOf(ctx, user);
+    if (row && row.added === false) await ctx.db.patch("calendars", row._id, { added: true });
+    return null;
   },
 });
 
@@ -442,7 +583,7 @@ export const rotate = mutation({
     const row = await rowOf(ctx, user);
     const token = newToken();
     if (row) await ctx.db.patch("calendars", row._id, { token });
-    else await ctx.db.insert("calendars", { user, token });
+    else await ctx.db.insert("calendars", { user, token, options: DEFAULT_OPTIONS, added: false });
     return token;
   },
 });

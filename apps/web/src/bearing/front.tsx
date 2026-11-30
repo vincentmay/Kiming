@@ -9,6 +9,7 @@ import type { MatchView, SideView } from "./model";
 import { CardSky, light } from "./sky";
 import { until } from "./time";
 import { timeControlOf } from "./match";
+import { MatchCalendar } from "./calendar";
 import {
   Disc,
   EventMark,
@@ -261,6 +262,11 @@ export function Front({
   // Before a start the viewer is waiting for, first light: a pale indigo glow from below.
   const first = !live && !over && followed.length ? 0.9 : 0;
   const stream = match.stream && match.stream.url !== "#" ? match.stream : undefined;
+  // On its own page, before it begins: the match once in the viewer's calendar.
+  const calendar =
+    page && match.status === "scheduled" && !match.withdrawn ? (
+      <MatchCalendar atlas={board.atlas} match={match} />
+    ) : null;
   const open = (children: ReactNode, k: "main" | "quiet") => (
     <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-btn" data-k={k}>
       {children}
@@ -377,7 +383,10 @@ export function Front({
               </small>
             </div>
           </div>
-          <div className="bx-hfoot">{watch}</div>
+          <div className="bx-hfoot">
+            {watch}
+            {calendar}
+          </div>
         </div>
       </TopCard>
     );
@@ -466,7 +475,10 @@ export function Front({
           </div>
           {/* A star for one of two sides could not say whose it was: following a side is
               done on its line-up, its page or in search. */}
-          <div className="bx-cr">{watch}</div>
+          <div className="bx-cr">
+            {watch}
+            {calendar}
+          </div>
         </div>
       </TopCard>
     );
@@ -546,6 +558,7 @@ export function Front({
         <div className="bx-hfoot">
           {watch}
           {way}
+          {calendar}
           {/* On its own page the games are told under the card, as tabs. */}
           {page ? null : <Chips view={view} />}
         </div>

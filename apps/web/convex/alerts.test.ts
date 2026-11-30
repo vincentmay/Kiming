@@ -530,6 +530,33 @@ describe("alerts", () => {
     expect(sent.some((s) => s.url === none.device!.target.endpoint)).toBe(false);
   });
 
+  test("a followed game sends its big events, and its tiers C and D only where asked", async () => {
+    const t = await setup();
+    const qualifier = { ...event("cs2-qual", "cs2", "Some Qualifier", "Qual"), tier: "D" as const };
+    await t.run((ctx) =>
+      ctx.db.insert("tournaments", {
+        key: qualifier.id,
+        end: qualifier.end,
+        minor: true,
+        doc: qualifier,
+      }),
+    );
+    const big = await account(t, "big", [{ kind: "discipline", id: "cs2" }]);
+    const every = await account(t, "every", [{ kind: "discipline", id: "cs2" }]);
+    await every.who.mutation(api.follows.setMinor, { id: "cs2", minor: true });
+    const fan = await account(t, "fan", [{ kind: "team", id: "cs2-faze" }]);
+    await put(t, game("cs2-q1", qualifier, NOW + 10 * MINUTE, ["cs2-vitality", "cs2-faze"]));
+    await tick(t);
+    // The qualifier reaches whoever follows a side, and whoever asked for the game's every tier.
+    expect(sent.map((s) => s.url).sort()).toEqual(
+      [every, fan].map((a) => a.device!.target.endpoint).sort(),
+    );
+    // A big event reaches every follower of the game.
+    await put(t, game("cs2-b1", cologne, NOW + 11 * MINUTE, ["cs2-vitality", "cs2-faze"]));
+    await tick(t);
+    expect(sent.some((s) => s.url === big.device!.target.endpoint)).toBe(true);
+  });
+
   test("nothing is sent to an account without a device", async () => {
     const t = await setup();
     await account(t, "ada", [{ kind: "team", id: "cs2-vitality" }], false);

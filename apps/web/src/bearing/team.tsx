@@ -28,7 +28,6 @@ import { useTeamHistory } from "../lib/rosters";
 import { achievements, didWin, scoreLine } from "../lib/view";
 import { useAtlas, useFollow } from "../lib/world";
 import { type Board, useBoard } from "./board";
-import { AddToCalendar, calendarPath } from "./calendar";
 import { CompareLink } from "./compare";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
@@ -912,11 +911,6 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const follow = (
     <>
       <FollowButton follow={{ kind: "team", id: team.id }} name={team.name} />
-      <AddToCalendar
-        path={calendarPath("team", team.id)}
-        what={team.name}
-        line="Every match in your calendar. Times only, no results."
-      />
       <CompareLink a={team.id} />
     </>
   );

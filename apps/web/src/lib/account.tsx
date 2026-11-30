@@ -1,11 +1,12 @@
 import type { Follow, Mark } from "@bearing/domain";
 import { ClerkProvider, SignIn, useAuth, useClerk, useUser } from "@clerk/react";
 import { ConvexProvider, useConvexAuth, useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import { clerkKey, convex } from "./backend";
-import { storedFollows, toggleFollow } from "./follows";
+import { setGameMinor, storedFollows, toggleFollow } from "./follows";
 import {
   accountCopy,
   keepAccountCopy,
@@ -27,68 +28,153 @@ export const accounts = clerkKey !== null;
 
 const DARK = "(prefers-color-scheme: dark)";
 
-/** Clerk's own screens, restyled to the identity: indigo, Zalando Sans, one card. */
+/**
+ * The ways in beside the email code, in the order they are offered: Google, Discord, Twitch.
+ * Clerk shows those its instance has switched on, by itself, side by side in one row, but in
+ * the order of their names; each is put in its place here. One switched off in Clerk is simply
+ * not there.
+ */
+const SOCIAL_ORDER = ["google", "discord", "twitch"] as const;
+
+const socialOrder = Object.fromEntries(
+  SOCIAL_ORDER.flatMap((name, i) => [
+    [`socialButtonsBlockButton__${name}`, { order: i + 1 }],
+    [`socialButtonsIconButton__${name}`, { order: i + 1 }],
+  ]),
+);
+
+/**
+ * Clerk's screens, restyled to Kiming everywhere they appear (signing in, making an account and
+ * its codes, the profile): Zalando Sans, the indigo accent, black and white grounds, round
+ * buttons, rows like the Settings page's, glass behind the profile. Told by Clerk's own
+ * variables and element names alone, never by its inner structure, which may change under it:
+ * the "simple" theme leaves out Clerk's own sheens and shadows, so nothing has to undo them.
+ */
+const FACE = '"Zalando Sans Variable", system-ui, sans-serif';
+
+/** Where the ways in stand: above the email field, each as a button with its name. */
+const OPTIONS = {
+  socialButtonsPlacement: "top",
+  socialButtonsVariant: "blockButton",
+} as const;
+
 function useClerkLook() {
   const { theme } = usePrefs();
   const dark = theme === "dark" || (theme === "system" && window.matchMedia(DARK).matches);
   const ink = dark ? "#ffffff" : "#020307";
-  const surface = dark ? "#0f1119" : "#ffffff";
-  const sunk = dark ? "#1d2029" : "#edeef3";
   const ink2 = dark ? "#c1c4cc" : "#5a5d67";
+  const surface = dark ? "#0d0d10" : "#ffffff";
+  const sunk = dark ? "#1c1c21" : "#eeeef1";
   const hair = dark ? "rgb(255 255 255 / 0.12)" : "rgb(19 22 31 / 0.1)";
   const accent = dark ? "#9fb5fe" : "#3140d6";
+  const shadow = dark ? "0 24px 60px -24px #000" : "0 24px 50px -28px rgb(5 15 47 / 0.45)";
+  // A round button: the app's own shape for every press.
+  const pill = { borderRadius: "999px", boxShadow: "none", textTransform: "none" } as const;
   return {
+    theme: "simple",
     variables: {
       colorPrimary: accent,
-      colorText: ink,
-      colorTextSecondary: ink2,
-      colorTextOnPrimaryBackground: dark ? "#020307" : "#ffffff",
+      colorPrimaryForeground: dark ? "#020307" : "#ffffff",
+      colorForeground: ink,
+      colorMutedForeground: ink2,
+      colorMuted: sunk,
       colorBackground: surface,
-      colorInputBackground: sunk,
-      colorInputText: ink,
+      colorInput: sunk,
+      colorInputForeground: ink,
       colorNeutral: ink,
-      colorDanger: ink,
-      colorSuccess: ink,
+      colorBorder: hair,
+      colorRing: accent,
+      colorShadow: "transparent",
+      colorModalBackdrop: "rgb(2 3 14 / 0.38)",
+      colorDanger: dark ? "#ff8a80" : "#c62828",
+      colorSuccess: dark ? "#9fb5fe" : "#3140d6",
       colorWarning: ink,
-      fontFamily: '"Zalando Sans Variable", system-ui, sans-serif',
-      fontFamilyButtons: '"Zalando Sans Variable", system-ui, sans-serif',
-      borderRadius: "14px",
+      fontFamily: FACE,
+      fontFamilyButtons: FACE,
+      fontSize: "14.5px",
+      borderRadius: "15px",
     },
     elements: {
-      // One box, with the same hairline, shadow and corners as every other card.
-      cardBox: {
-        borderRadius: "24px",
-        border: `1px solid ${hair}`,
-        boxShadow: dark ? "0 12px 28px -14px #000" : "0 10px 24px -14px rgb(0 0 0 / 0.28)",
-      },
-      // No box inside the box: the card and its footer are one flat surface.
-      card: { boxShadow: "none", borderRadius: "0", border: "0", background: surface },
-      footer: {
-        background: surface,
-        backgroundImage: "none",
-        "& > *": { background: surface, backgroundImage: "none" },
-      },
-      headerTitle: { fontWeight: 800, letterSpacing: "-0.03em", fontSize: "26px" },
-      // Flat: Clerk's own button has a sheen and a shadow, which the identity does not allow.
-      formButtonPrimary: {
-        borderRadius: "999px",
-        boxShadow: "none",
-        backgroundImage: "none",
-        textTransform: "none",
-        fontWeight: 600,
-        "&::before, &::after": { display: "none" },
-        "&:hover, &:focus, &:active": { boxShadow: "none", backgroundImage: "none" },
-      },
-      socialButtonsBlockButton: {
-        borderRadius: "999px",
-        boxShadow: "none",
-        border: `1px solid ${hair}`,
-      },
-      formFieldInput: { borderRadius: "999px", boxShadow: "none", border: "0" },
+      // One card, with the hairline, shadow and corners of every other card.
+      cardBox: { borderRadius: "28px", border: `1px solid ${hair}`, boxShadow: shadow },
+      card: { boxShadow: "none", border: "0", background: surface },
+      footer: { background: surface, backgroundImage: "none" },
+      headerTitle: { fontWeight: 800, letterSpacing: "-0.03em", fontSize: "24px" },
+      headerSubtitle: { color: ink2, fontWeight: 550 },
+      formButtonPrimary: { ...pill, height: "46px", fontSize: "15px", fontWeight: 750 },
+      formButtonReset: { ...pill, fontWeight: 700 },
+      socialButtonsBlockButton: { ...pill, height: "44px", border: `1px solid ${hair}` },
+      socialButtonsBlockButtonText: { fontWeight: 700 },
+      ...socialOrder,
+      formFieldLabel: { fontWeight: 650 },
+      formFieldInput: { height: "44px", borderRadius: "15px", border: "0", boxShadow: "none" },
+      otpCodeFieldInput: { borderRadius: "12px", border: "0", background: sunk },
       dividerLine: { background: hair },
+      dividerText: { color: ink2 },
+      footerActionLink: { color: accent, fontWeight: 700 },
+      identityPreview: { borderRadius: "999px", border: `1px solid ${hair}` },
+      // The profile: a sheet of glass over the page, its own menu on the left like Settings'.
+      modalBackdrop: { backdropFilter: "blur(10px) saturate(1.2)" },
+      modalContent: { borderRadius: "30px", boxShadow: shadow },
+      modalCloseButton: { borderRadius: "999px", background: sunk, color: ink2 },
+      navbar: { background: dark ? "#08080b" : "#f7f7f9", borderRight: `1px solid ${hair}` },
+      navbarButton: { borderRadius: "999px", fontWeight: 650, color: ink2 },
+      navbarButtonIcon: { color: "inherit" },
+      navbarMobileMenuButton: { ...pill, fontWeight: 700 },
+      navbarMobileMenuRow: { background: surface, borderBottom: `1px solid ${hair}` },
+      scrollBox: { background: surface, boxShadow: "none", borderRadius: "0" },
+      profilePage: { gap: "8px" },
+      profileSection: { borderTop: `1px solid ${hair}`, padding: "18px 0" },
+      profileSectionTitleText: { fontSize: "16px", fontWeight: 750, letterSpacing: "-0.01em" },
+      profileSectionContent: { gap: "4px" },
+      profileSectionItem: { borderRadius: "15px", padding: "6px 10px" },
+      profileSectionPrimaryButton: { ...pill, fontWeight: 700 },
+      menuButton: { borderRadius: "999px" },
+      menuList: { borderRadius: "18px", border: `1px solid ${hair}`, boxShadow: shadow },
+      menuItem: { borderRadius: "12px", fontWeight: 600 },
+      badge: {
+        borderRadius: "999px",
+        background: dark ? "rgb(159 181 254 / 0.14)" : "#eef1fe",
+        color: accent,
+        fontWeight: 700,
+        textTransform: "none",
+        letterSpacing: "0",
+      },
+      avatarBox: { borderRadius: "50%" },
+      actionCard: { borderRadius: "22px", border: `1px solid ${hair}`, boxShadow: "none" },
+      accordionTriggerButton: { borderRadius: "15px", background: "transparent" },
+      tableHead: { color: ink2 },
+      selectButton: { borderRadius: "15px", background: sunk, border: "0" },
+      selectOptionsContainer: { borderRadius: "15px", border: `1px solid ${hair}` },
+      // The way out of an account, said plainly and in red, but drawn like every other button.
+      profileSectionPrimaryButton__danger: { ...pill, fontWeight: 700 },
+      formButtonPrimary__danger: { ...pill, fontWeight: 750 },
+      userButtonPopoverCard: {
+        borderRadius: "22px",
+        border: `1px solid ${hair}`,
+        boxShadow: shadow,
+      },
+      userButtonPopoverActionButton: { borderRadius: "14px", fontWeight: 600 },
+      userPreviewMainIdentifier: { fontWeight: 800 },
     },
+    options: OPTIONS,
   } as const;
 }
+
+/**
+ * Clerk's own words where they say less than ours: one form signs in or makes an account.
+ * The rest stays as Clerk writes it.
+ */
+const WORDS = {
+  signIn: {
+    start: {
+      title: "Sign in or create an account",
+      titleCombined: "Sign in or create an account",
+      subtitle: "Your email address is all it takes.",
+      subtitleCombined: "Your email address is all it takes.",
+    },
+  },
+};
 
 /** Moves the app to an address, the way its own links do. */
 export type Navigate = (to: string, replace: boolean) => void;
@@ -106,6 +192,7 @@ function WithClerk({ children, navigate }: { children: ReactNode; navigate?: Nav
       publishableKey={clerkKey!}
       afterSignOutUrl="/"
       appearance={appearance}
+      localization={WORDS}
       {...(navigate ? { routerPush: move(false), routerReplace: move(true) } : {})}
     >
       <ConvexProviderWithClerk client={convex!} useAuth={useAuth}>
@@ -123,18 +210,31 @@ export function Backend({ children, navigate }: { children: ReactNode; navigate?
   return <WithClerk navigate={navigate}>{children}</WithClerk>;
 }
 
-/** Clerk's form on the sky: white on the dark, the one button white, no card around it. */
+/**
+ * Clerk's form on the sky: white on the dark, the one button white, no card around it, the ways
+ * in as glass, the way the app's own buttons stand on the sky.
+ */
 const ON_SKY = {
+  theme: "simple",
   variables: {
     colorPrimary: "#ffffff",
-    colorTextOnPrimaryBackground: "#050f2f",
-    colorText: "#ffffff",
-    colorTextSecondary: "#e2e9ff",
+    colorPrimaryForeground: "#050f2f",
+    colorForeground: "#ffffff",
+    colorMutedForeground: "#e2e9ff",
+    colorMuted: "rgba(5, 15, 47, 0.42)",
     colorBackground: "#050f2f",
-    colorInputBackground: "rgba(5, 15, 47, 0.42)",
-    colorInputText: "#ffffff",
+    colorInput: "rgba(5, 15, 47, 0.42)",
+    colorInputForeground: "#ffffff",
     colorNeutral: "#ffffff",
-    colorDanger: "#ffffff",
+    colorBorder: "rgba(255, 255, 255, 0.28)",
+    colorRing: "#ffffff",
+    colorShadow: "transparent",
+    colorDanger: "#ffb4ab",
+    colorSuccess: "#ffffff",
+    fontFamily: FACE,
+    fontFamilyButtons: FACE,
+    fontSize: "14.5px",
+    borderRadius: "15px",
   },
   elements: {
     rootBox: { width: "100%" },
@@ -151,26 +251,49 @@ const ON_SKY = {
     },
     card: { padding: "0", background: "transparent", boxShadow: "none", overflow: "visible" },
     otpCodeFieldInputs: { overflow: "visible" },
-    // The page says what this is; the form needs no title of its own.
-    header: { display: "none" },
-    footer: {
-      background: "transparent",
-      "& > *": { background: "transparent" },
-    },
-    formFieldLabel: { color: "#e2e9ff" },
-    formFieldInput: {
+    otpCodeFieldInput: {
+      borderRadius: "12px",
+      border: "0",
       background: "rgba(5, 15, 47, 0.42)",
       boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.28)",
     },
-    formButtonPrimary: { background: "#ffffff", color: "#050f2f" },
+    // Its title, small: the page's own sentence stands large beside it.
+    headerTitle: { color: "#ffffff", fontSize: "20px", fontWeight: 800, letterSpacing: "-0.02em" },
+    headerSubtitle: { color: "#e2e9ff", fontWeight: 550 },
+    footer: { background: "transparent", backgroundImage: "none" },
+    footerActionLink: { color: "#ffffff", fontWeight: 700 },
+    formFieldLabel: { color: "#e2e9ff", fontWeight: 650 },
+    formFieldInput: {
+      height: "46px",
+      borderRadius: "999px",
+      border: "0",
+      background: "rgba(5, 15, 47, 0.42)",
+      boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.28)",
+    },
+    formButtonPrimary: {
+      height: "46px",
+      borderRadius: "999px",
+      boxShadow: "none",
+      textTransform: "none",
+      fontSize: "15px",
+      fontWeight: 750,
+    },
+    identityPreview: { borderRadius: "999px", border: "1px solid rgba(255, 255, 255, 0.28)" },
+    // Glass on the sky, like the app's own buttons there: round, with the provider's name.
     socialButtonsBlockButton: {
+      height: "46px",
+      borderRadius: "999px",
       background: "rgba(5, 15, 47, 0.42)",
       border: "1px solid rgba(255, 255, 255, 0.28)",
+      boxShadow: "none",
       color: "#ffffff",
     },
+    socialButtonsBlockButtonText: { color: "#ffffff", fontWeight: 700 },
+    ...socialOrder,
     dividerLine: { background: "rgba(255, 255, 255, 0.2)" },
     dividerText: { color: "#c3d1fe" },
   },
+  options: OPTIONS,
 } as const;
 
 /**
@@ -280,6 +403,42 @@ export const useToggleFollow: () => (f: Follow) => void = accounts
   ? useAccountToggle
   : () => toggleFollow;
 
+function useAccountSetMinor(): (id: string, minor: boolean) => void {
+  const { isAuthenticated } = useConvexAuth();
+  const setMinor = useMutation(api.follows.setMinor).withOptimisticUpdate(
+    (store, { id, minor }) => {
+      const list = store.getQuery(api.follows.list, {});
+      if (!list) return;
+      store.setQuery(
+        api.follows.list,
+        {},
+        list.map((x) =>
+          x.kind === "discipline" && x.id === id
+            ? minor
+              ? { ...x, minor: true }
+              : { kind: x.kind, id: x.id }
+            : x,
+        ),
+      );
+    },
+  );
+  return useCallback(
+    (id: string, minor: boolean) => {
+      if (isAuthenticated) void setMinor({ id, minor });
+      else setGameMinor(id, minor);
+    },
+    [isAuthenticated, setMinor],
+  );
+}
+
+/**
+ * A followed game with its events of tiers C and D too, or only its big ones: in the account
+ * when signed in, on this device otherwise.
+ */
+export const useSetMinor: () => (id: string, minor: boolean) => void = accounts
+  ? useAccountSetMinor
+  : () => setGameMinor;
+
 function useSignedInMarks(): Mark[] | null {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const data = useQuery(api.watchLater.list, isAuthenticated ? {} : "skip");
@@ -333,21 +492,48 @@ function useAccountMarkWriter(): MarkWriter {
 /** Keep to watch later or let go: in the account when signed in, on this device otherwise. */
 export const useMarkWriter: () => MarkWriter = accounts ? useAccountMarkWriter : () => ON_DEVICE;
 
-/** The account's own calendar: its secret once there is one, and the ways to make or renew it. */
+/** What an account's calendar holds and how it looks (`convex/calendars.ts`). */
+export type CalendarOptions = NonNullable<
+  FunctionReturnType<typeof api.calendars.settings>
+>["options"];
+
+/**
+ * The account's own calendar: its secret once there is one, what it holds, whether it has been
+ * taken to a calendar app, and the ways to make it, change it and renew its address.
+ */
 export interface OwnCalendar {
-  /** Null until the account has asked for a calendar. */
-  token: string | null;
+  /** Undefined while it is asked for; null until the account has a calendar. */
+  settings: { token: string; options: CalendarOptions; added: boolean } | null | undefined;
   open: () => Promise<string>;
+  configure: (options: CalendarOptions) => void;
+  added: () => void;
   rotate: () => Promise<string>;
 }
 
 function useSignedInCalendar(): OwnCalendar | null {
   const { isAuthenticated } = useConvexAuth();
-  const token = useQuery(api.calendars.mine, isAuthenticated ? {} : "skip");
+  const settings = useQuery(api.calendars.settings, isAuthenticated ? {} : "skip");
   const open = useMutation(api.calendars.open);
   const rotate = useMutation(api.calendars.rotate);
+  // A switch answers at once; the server confirms a moment later.
+  const configure = useMutation(api.calendars.configure).withOptimisticUpdate(
+    (store, { options }) => {
+      const now = store.getQuery(api.calendars.settings, {});
+      if (now) store.setQuery(api.calendars.settings, {}, { ...now, options });
+    },
+  );
+  const added = useMutation(api.calendars.added).withOptimisticUpdate((store) => {
+    const now = store.getQuery(api.calendars.settings, {});
+    if (now) store.setQuery(api.calendars.settings, {}, { ...now, added: true });
+  });
   if (!isAuthenticated) return null;
-  return { token: token ?? null, open: () => open({}), rotate: () => rotate({}) };
+  return {
+    settings,
+    open: () => open({}),
+    configure: (options) => void configure({ options }),
+    added: () => void added({}),
+    rotate: () => rotate({}),
+  };
 }
 
 /** The signed-in account's calendar; null when nobody is signed in or there are no accounts. */

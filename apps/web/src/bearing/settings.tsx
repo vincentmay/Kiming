@@ -1,18 +1,17 @@
 import "./pages-you.css";
 import { Link } from "@tanstack/react-router";
-import {
-  Check,
-  ChevronDown,
-  LogIn,
-  RotateCw,
-  Settings as Gear,
-  Share,
-  UserRound,
-} from "lucide-react";
+import { ChevronDown, LogIn, Settings as Gear, Share, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type Account, type OwnCalendar, useAccount, useOwnCalendar } from "../lib/account";
-import { type Alerts, type DeviceState, useAlerts, useDevice } from "../lib/alerts";
-import { reader, siteUrl } from "../lib/backend";
+import { type Account, useAccount } from "../lib/account";
+import {
+  type Alerts,
+  type DeviceState,
+  useAlerts,
+  useAlertsOffered,
+  useDevice,
+} from "../lib/alerts";
+import { reader } from "../lib/backend";
+import { invite } from "../lib/invite";
 import {
   BOARDS,
   type BoardStyle,
@@ -24,9 +23,10 @@ import {
 } from "../lib/prefs";
 import { pinned, useMinute } from "../lib/world";
 import { KINDS, Switch } from "./alerts";
-import { AddToCalendar } from "./calendar";
+import { HomeScreenSteps } from "./invite";
 import { SCORES } from "./later";
 import { LegalLinks } from "./legal";
+import { Sheet } from "./sheet";
 import { Back } from "./links";
 import { CardSky } from "./sky";
 import { useTimes } from "./time";
@@ -116,42 +116,6 @@ function who(account: Account): string {
   }
 }
 
-/**
- * Everything the account follows, in the viewer's own calendar. The address is made the first
- * time it is asked for, and can be swapped for a new one, which ends the old.
- */
-function YourCalendar({ calendar }: { calendar: OwnCalendar }) {
-  const [renewed, setRenewed] = useState(false);
-  return (
-    <Row
-      name="What you follow, in your calendar"
-      line="Every match of what you follow, kept up to date in the calendar app you use. Anyone with the link can see it; a new link ends the old one."
-    >
-      <AddToCalendar
-        path={calendar.token ? `me/${calendar.token}` : null}
-        what="What you follow"
-        line="Every match of what you follow in your calendar. Times only, no results."
-        label="Add to calendar"
-        prepare={calendar.open}
-      >
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() =>
-            void calendar.rotate().then(() => {
-              setRenewed(true);
-              setTimeout(() => setRenewed(false), 2000);
-            })
-          }
-        >
-          {renewed ? <Check size={16} aria-hidden /> : <RotateCw size={16} aria-hidden />}
-          {renewed ? "New link made" : "Make a new link"}
-        </button>
-      </AddToCalendar>
-    </Row>
-  );
-}
-
 /** Why this device cannot have alerts, where it cannot. */
 function deviceLine(state: DeviceState, failed: boolean): ReactNode {
   switch (state.kind) {
@@ -159,7 +123,7 @@ function deviceLine(state: DeviceState, failed: boolean): ReactNode {
       return (
         <>
           On iPhone, add Kiming to the Home Screen first: <Share size={13} aria-label="Share" />{" "}
-          then Add to Home Screen, and open it from there.
+          then Add to Home Screen.
         </>
       );
     case "unsupported":
@@ -179,6 +143,7 @@ function YourAlerts({ alerts }: { alerts: Alerts }) {
   const device = useDevice(alerts.publicKey);
   const d = alerts.defaults;
   const can = device.state.kind === "on" || device.state.kind === "off";
+  const [showing, setShowing] = useState(false);
   return (
     <>
       <h2 className="bx-h2">Alerts</h2>
@@ -191,6 +156,16 @@ function YourAlerts({ alerts }: { alerts: Alerts }) {
               disabled={device.busy}
               onClick={device.on ? device.turnOff : device.turnOn}
             />
+          ) : device.state.kind === "home-screen" ? (
+            <button
+              type="button"
+              className="bx-btn"
+              data-k="quiet"
+              aria-haspopup="dialog"
+              onClick={() => setShowing(true)}
+            >
+              Show me how
+            </button>
           ) : null}
         </Row>
         {KINDS.map(({ key, label, line }) => (
@@ -203,21 +178,67 @@ function YourAlerts({ alerts }: { alerts: Alerts }) {
           </Row>
         ))}
       </div>
+      <Sheet
+        open={showing}
+        onClose={() => setShowing(false)}
+        title="Alerts on iPhone"
+        line="An iPhone sends alerts to sites on its Home Screen. Three taps put Kiming there."
+      >
+        <HomeScreenSteps />
+      </Sheet>
+    </>
+  );
+}
+
+/**
+ * Alerts, signed out: what they would be, dimmed, and what an account unlocks. A switch asks
+ * for the account, naming alerts as the reason.
+ */
+function AlertsSignedOut() {
+  return (
+    <>
+      <h2 className="bx-h2">Alerts</h2>
+      <div className="bx-panel">
+        <Row
+          name="Alerts come with an account"
+          line="A message on this device when what you follow is about to start, or goes live."
+        >
+          <Link
+            to="/sign-in"
+            search={{ from: "/settings", why: "alerts" }}
+            className="bx-btn"
+            data-k="quiet"
+          >
+            <LogIn size={16} aria-hidden />
+            Sign in
+          </Link>
+        </Row>
+        <div className="bx-set-dim">
+          <Row name="Alerts on this device">
+            <Switch on={false} label="Alerts on this device" onClick={() => invite("alerts")} />
+          </Row>
+          {KINDS.map(({ key, label, line }) => (
+            <Row key={key} name={label} line={line}>
+              <Switch on={false} label={label} onClick={() => invite("alerts")} />
+            </Row>
+          ))}
+        </div>
+      </div>
     </>
   );
 }
 
 /**
  * Appearance and time, which stay on this device, and what the account holds besides its
- * follows: its calendar and its alerts.
+ * follows: its alerts. (Its calendar is on the Schedule, behind Subscribe, and only there.)
  */
 export function Settings() {
   const prefs = usePrefs();
   const times = useTimes();
   const now = useMinute();
   const account = useAccount();
-  const calendar = useOwnCalendar();
   const alerts = useAlerts();
+  const offered = useAlertsOffered(account.state === "out");
   const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <div className="bx-page-set bx-set">
@@ -311,16 +332,7 @@ export function Settings() {
         </Row>
       </div>
 
-      {calendar && siteUrl ? (
-        <>
-          <h2 className="bx-h2">Calendar</h2>
-          <div className="bx-panel">
-            <YourCalendar calendar={calendar} />
-          </div>
-        </>
-      ) : null}
-
-      {alerts ? <YourAlerts alerts={alerts} /> : null}
+      {alerts ? <YourAlerts alerts={alerts} /> : offered ? <AlertsSignedOut /> : null}
 
       <h2 className="bx-h2">Chess</h2>
       <div className="bx-panel">

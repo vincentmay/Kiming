@@ -68,6 +68,18 @@ function useSignedInAlerts(): Alerts | null {
 /** The signed-in account's alerts; null without accounts, without keys, or when signed out. */
 export const useAlerts: () => Alerts | null = accounts ? useSignedInAlerts : () => null;
 
+function useDeploymentAlerts(ask: boolean): boolean {
+  return useQuery(api.alerts.offered, ask ? {} : "skip") === true;
+}
+
+/**
+ * Whether this deployment sends alerts at all, for someone not signed in (`ask`); false while it
+ * is asked and without accounts.
+ */
+export const useAlertsOffered: (ask: boolean) => boolean = accounts
+  ? useDeploymentAlerts
+  : () => false;
+
 // ---------------------------------------------------------------------------------------------
 // This device
 

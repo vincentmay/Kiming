@@ -7,6 +7,7 @@ import {
   fold,
   matchEntry,
   matchMinutes,
+  scoreSaid,
   writeCalendar,
 } from "../src/calendar.ts";
 
@@ -148,6 +149,64 @@ describe("a match as an entry", () => {
     expect(matchMinutes(1, "chess")).toBe(300);
     const entry = matchEntry(g2Fnatic, lec, name);
     expect("start" in entry && entry.end - entry.start).toBe(3 * 60 * 60 * 1000);
+  });
+});
+
+describe("a calendar that asked for results", () => {
+  const over: Fixture = { ...g2Fnatic, status: "finished", score: [2, 1] };
+
+  test("says the score of a match that is over, and only then", () => {
+    expect(matchEntry(over, lec, name, true).summary).toBe("G2 Esports 2–1 Fnatic · LEC");
+    expect(matchEntry({ ...over, status: "live" }, lec, name, true).summary).toBe(
+      "G2 Esports vs Fnatic · LEC",
+    );
+  });
+
+  test("by default says who played, not who won", () => {
+    expect(matchEntry(over, lec, name).summary).toBe("G2 Esports vs Fnatic · LEC");
+  });
+
+  test("writes chess's halves as they are said", () => {
+    expect(scoreSaid([1.5, 0.5])).toBe("1½–½");
+    expect(scoreSaid([0.5, 0.5])).toBe("½–½");
+    expect(scoreSaid([3, 0])).toBe("3–0");
+  });
+});
+
+describe("reminders, and one match added once", () => {
+  const entries = [matchEntry(g2Fnatic, lec, name), eventEntry(lec)];
+  const stamp = Date.parse("2027-01-10T08:00:00Z");
+
+  test("a reminder goes on each match, before it begins, and not on an event's days", () => {
+    const lines = unfolded(
+      writeCalendar({ name: "Kiming", description: "", stamp, entries, reminder: 15 }),
+    );
+    expect(lines.filter((l) => l === "BEGIN:VALARM")).toHaveLength(1);
+    expect(lines).toContain("TRIGGER:-PT15M");
+    expect(lines).toContain("ACTION:DISPLAY");
+    // Inside its entry.
+    const alarm = lines.indexOf("BEGIN:VALARM");
+    expect(
+      lines
+        .slice(0, alarm)
+        .reverse()
+        .find((l) => l.startsWith("UID:")),
+    ).toBe("UID:match-lol-lec-w1-g2-fnc@kiming.vincentmay.com");
+    expect(lines.indexOf("END:VALARM")).toBeLessThan(lines.lastIndexOf("END:VEVENT"));
+  });
+
+  test("without a reminder there is none", () => {
+    const lines = unfolded(writeCalendar({ name: "Kiming", description: "", stamp, entries }));
+    expect(lines.some((l) => l.startsWith("BEGIN:VALARM"))).toBe(false);
+  });
+
+  test("a match added once carries no hint to ask again", () => {
+    const once = unfolded(
+      writeCalendar({ name: "Kiming", description: "", stamp, entries, once: true }),
+    );
+    expect(once.some((l) => l.startsWith("REFRESH-INTERVAL"))).toBe(false);
+    const kept = unfolded(writeCalendar({ name: "Kiming", description: "", stamp, entries }));
+    expect(kept).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT1H");
   });
 });
 
