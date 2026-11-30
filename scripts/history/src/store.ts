@@ -45,6 +45,8 @@ export class PackWriter {
 
   /** Add one file; a key already added is not added twice. */
   put(key: string, body: string, cache: string = IMMUTABLE): void {
+    // The writer takes plain names only (`writer/worker.ts`); better to fail here than mid-upload.
+    if (!/^[A-Za-z0-9._~/-]+$/.test(key)) throw new Error(`Not a plain name: ${key}`);
     if (this.keys.has(key)) return;
     this.keys.add(key);
     const gz = zlib.gzipSync(body, { level: 9 });

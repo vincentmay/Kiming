@@ -575,9 +575,38 @@ a.bx-ag-seat {
   font-variant-numeric: tabular-nums;
 }
 .bx-ag-line {
-  color: rgb(255 255 255 / 0.85);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  color: rgb(255 255 255 / 0.8);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
+}
+.bx-ag-line b {
+  color: #fff;
+  font-weight: 800;
+}
+.bx-ag-facts .bx-pp-bm {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.bx-ag-facts .bx-pp-bm > span:empty {
+  display: none;
+}
+.bx-ag-facts .bx-pp-bm > span:last-child,
+.bx-ag-facts .bx-pp-bm > svg {
+  justify-self: end;
+  min-width: 0;
+  white-space: normal;
+  text-align: right;
+}
+a.bx-pp-bm {
+  transition: opacity 0.2s;
+}
+@media (hover: hover) {
+  a.bx-pp-bm:hover {
+    opacity: 0.75;
+  }
 }
 .bx-ag-board {
   margin-top: 22px;

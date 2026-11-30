@@ -478,9 +478,11 @@ not API calls. Design and measurements: `docs/research/HISTORY-SPIKE.md`.
   Measured for 2026-10 (34,193 games): **29,377 writes** (2,838 rounds, 12,496 lists, 7,897
   numbers, every directory shard and header block, two manifests), about 265 MB uploaded, 24,361
   replaced files taken away; the build takes about 2 minutes.
-- **The first upload** was 203,253 files, 962 MB: 203,253 class A writes, a fifth of the free
-  million a month, at 40–140 files a second through the writer Worker (about 30–80 minutes).
-  The archive bucket took 167 files through Wrangler.
+- **The first upload** was 203,253 files, 962 MB: about 204,000 class A writes with the files
+  of two trial builds, a fifth of the free million a month. Alone on the line the writer took
+  about 120 files a second (the last 17,943 in 149 s), so a whole upload is about half an hour;
+  sharing the line with the archive copy it fell to about 25. The archive bucket took 166 files
+  (1.3 GB) through Wrangler in 15 minutes.
 - **Writes go through a Worker**, `kiming-history-writer` (`scripts/history/writer`, on
   workers.dev). The Cloudflare API lets a token write about four objects a second (1,200 requests
   in five minutes), which made the first upload half a day; the Worker writes through its

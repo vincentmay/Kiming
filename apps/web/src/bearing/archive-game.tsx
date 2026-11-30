@@ -8,7 +8,7 @@ import { HistoryCredit } from "./history";
 import { fideSide } from "./lists";
 import { Back } from "./links";
 import { CardSky } from "./sky";
-import { Disc, Meta, Problem, TopCard, Waiting } from "./ui";
+import { Disc, Problem, TopCard, Waiting } from "./ui";
 
 const DAY = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
@@ -111,7 +111,10 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
         <CardSky />
         <div className="bx-ent-in">
           <p className="bx-ag-line">
-            <Meta facts={[g.event, round, DAY.format(new Date(`${day}T12:00:00Z`))]} />
+            <b>{g.event}</b>
+            <span>
+              {[round, DAY.format(new Date(`${day}T12:00:00Z`))].filter(Boolean).join(" · ")}
+            </span>
           </p>
           <div className="bx-ag-top">
             <SeatHead id={wp} raw={wn} title={wt} elo={we} at="w" />

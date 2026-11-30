@@ -41,7 +41,8 @@ kind. What exists now:
 - **Numbers of the first run.** 82 months, 732 MB raw; canonical 1,195,382 games, 603 MB
   (clocks and judgements kept); served 1,187,519 games after 7,863 duplicates, 169,197 players
   (52,196 with files of their own, 76,183 unresolved), 92,715 rounds: **203,253 files, 962 MB**.
-  Canonical 2.6 min on 12 threads, build 2–3 min, upload about 40–140 files a second. Costs and
+  Canonical 2.6 min on 12 threads, build 2–3 min, upload about half an hour (about 120 files a
+  second). Costs and
   monthly writes: DATA-SOURCES.md.
 - **Seams left.** The position index (phase B) can read `h/` and `r/` as they are; Lumbra gets
   its own root (`chess/lumbra/v1`) and licence; the nightly writer would post to the same writer

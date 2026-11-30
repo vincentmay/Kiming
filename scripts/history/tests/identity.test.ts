@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { Identities, nameSlug, nameWords, nobody, thinName } from "../src/identity.ts";
+import { Identities, asciiSlug, nameSlug, nameWords, nobody, thinName } from "../src/identity.ts";
 
 describe("names", () => {
   test("folded, family first, titles in front dropped", () => {
@@ -62,6 +62,13 @@ describe("Identities", () => {
   test("the federation, where known, keeps namesakes apart", () => {
     expect(ids.key({ name: "Doe, Johnathan", fed: "NZL" }, "x")).toBe("name-doe-johnathan.nzl");
     expect(ids.key({ name: "Doe, Johnathan" }, "x")).toBe("name-doe-johnathan");
+  });
+
+  test("a name in another script makes an address of Latin letters", () => {
+    expect(ids.key({ name: "刘政楠" }, "x")).toMatch(/^name-x[0-9a-z]+~[0-9a-z]+$/);
+    expect(ids.key({ name: "Иванов, Пётр" }, "x")).toMatch(/^name-x[0-9a-z]+$/);
+    expect(ids.key({ name: "Иванов, Пётр" }, "x")).not.toBe(ids.key({ name: "Петров, Иван" }, "x"));
+    expect(asciiSlug("li-刘")).toMatch(/^li-x[0-9a-z]+$/);
   });
 
   test("nobody is no player", () => {

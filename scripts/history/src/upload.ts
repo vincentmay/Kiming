@@ -206,7 +206,7 @@ export async function uploadPack(
       await sendSplitting(writer, pack, b);
       uploaded.add(b);
       writes += b.length;
-      if (writes - shown >= 5_000 || next === batches.length) {
+      if (writes - shown >= 2_000 || next === batches.length) {
         shown = writes;
         log(`  ${writes} of ${now.length} files up (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
       }

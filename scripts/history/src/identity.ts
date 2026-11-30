@@ -116,6 +116,20 @@ export class Identities {
     if (!slug) return null;
     const fed = seat.fed ? `.${seat.fed.toLowerCase().replace(/[^a-z]/g, "")}` : "";
     const scope = this.common(seat.name) ? `~${eventTag(tour ?? "")}` : "";
-    return `name-${slug.slice(0, 80)}${fed}${scope}`;
+    return `name-${asciiSlug(slug)}${fed}${scope}`;
   }
+}
+
+/**
+ * A slug fit for a file name and an address: Latin letters, digits and dashes. A name written in
+ * another script ("刘政楠", "Иванов") keeps what Latin it has and is told apart by a hash of the
+ * rest.
+ */
+export function asciiSlug(slug: string): string {
+  if (/^[a-z0-9-]+$/.test(slug)) return slug.slice(0, 80);
+  const latin = slug
+    .replace(/[^a-z0-9-]+/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${latin.slice(0, 60)}${latin ? "-" : ""}x${fnv1a(slug).toString(36)}`;
 }
