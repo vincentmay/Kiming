@@ -52,32 +52,30 @@ const find = async (query) => {
 };
 
 await open("/");
-await step("first visit asks what is followed, and a card follows and lets go", async () => {
-  expect(/What do you follow/.test(await text()), "no question on the first visit");
-  const cards = await page.locator(".bx-pk").count();
-  expect(cards >= 4, `only ${cards} cards to pick from`);
-  const card = page.locator(".bx-pk").first();
-  await card.click();
-  await page.waitForTimeout(200);
-  expect((await card.getAttribute("aria-pressed")) === "true", "the card did not take");
-  expect(
-    /Done, 1 picked/.test(await page.locator(".bx-eh-acts").innerText()),
-    "Done does not count the pick",
-  );
-  await card.click();
-  await page.waitForTimeout(200);
-  expect((await card.getAttribute("aria-pressed")) === "false", "the card did not let go");
-  await page.locator(".bx-btn", { hasText: "Skip for now" }).click();
-  await page.waitForTimeout(400);
-  expect(!/What do you follow/.test(await text()), "skip did not put it aside");
-  return `${cards} cards`;
-});
-await step("the question is not asked again after a reload", async () => {
+await step(
+  "first visit lands on Live, with an offer to follow a game that follows and lets go",
+  async () => {
+    expect((await page.locator("main .bx-stage").count()) >= 1, "no hero on the first visit");
+    const offer = page.locator(".lv-yours");
+    expect((await offer.count()) === 1, "no offer to make Live yours");
+    const chip = offer.locator(".bx-games-follow").first();
+    await chip.click();
+    await page.waitForTimeout(200);
+    expect((await chip.getAttribute("aria-pressed")) === "true", "the game did not take");
+    await chip.click();
+    await page.waitForTimeout(200);
+    expect((await chip.getAttribute("aria-pressed")) === "false", "the game did not let go");
+    await offer.locator(".lv-yours-x").click();
+    await page.waitForTimeout(300);
+    expect((await page.locator(".lv-yours").count()) === 0, "closing did not put it aside");
+  },
+);
+await step("the offer stays closed after a reload", async () => {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForSelector(".bx-tabs");
   await page.waitForSelector("main .bx-wt", { state: "detached", timeout: 30000 });
   await page.waitForTimeout(1500);
-  expect(!/What do you follow/.test(await text()), "asked again");
+  expect((await page.locator(".lv-yours").count()) === 0, "offered again");
 });
 await step("live shows a match in front and lists", async () => {
   expect((await page.locator("main .bx-stage").count()) === 1, "no match in front");

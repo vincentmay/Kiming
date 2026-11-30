@@ -21,6 +21,7 @@ import { AboutRatings } from "./about-ratings";
 import { LeaguePicks, Leagues } from "./leagues";
 import { Back, Go } from "./links";
 import { CardSky } from "./sky";
+import { FollowButton } from "./team";
 import {
   KIMING_RATING,
   type Place,
@@ -257,6 +258,9 @@ export function RankingPage({
                 />
               </p>
               {system.about ? <p className="bx-rr-about">{system.about}</p> : null}
+            </div>
+            <div className="bx-eh-acts">
+              <FollowButton follow={{ kind: "discipline", id: d.id }} name={d.name} />
             </div>
           </div>
           {games.length > 1 ? (
