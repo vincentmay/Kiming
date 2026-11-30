@@ -198,9 +198,11 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   from the chosen day on, day by day: what one person follows is a few matches a week, and a day
   picked at random has none.
 - **S6 (Proposed, built 2026-11-30).** A calendar button turns the week of days into a whole
-  month in the same card: a day to a cell, and in each cell how many matches it holds, the
-  events that matter most that day, and the marks of whoever the viewer follows that plays; on
-  a phone, the day's number over its dots. A press picks the day. The day, "Following" and the
+  month in the same card, the one folding into the other: a week to a row, a day to a cell
+  with how many matches it holds and the marks of whoever the viewer follows that plays, and
+  every event that lasts as one bar over the days it runs (a festival's sections as one; what
+  the viewer follows in white; a league of months is not a bar). A press on a day picks it, a
+  press on a bar leads to the event. The day, "Following" and the
   month are in the address, so that coming back from a match is coming back to the same view.
 
 ### 4.4 Rankings

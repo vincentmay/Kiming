@@ -89,16 +89,28 @@ function TickEl({ play, text }: { play: boolean; text: string }) {
   return <span className={on ? "bx-tick" : undefined}>{text}</span>;
 }
 
+/**
+ * What is found out about a mark by looking at it: `dim`, it would be lost on a dark ground;
+ * `pale`, on a light one; `flat`, it is one dark shape and nothing else, so that it can be
+ * shown in white on the sky. A dark mark that is not flat (a black plate with yellow letters)
+ * drawn in white would be a white slab: it keeps its colours and stands on a plate instead.
+ */
+interface Verdict {
+  dim: boolean;
+  pale: boolean;
+  flat: boolean;
+}
+
 /** The pictures that have arrived during this visit, by address, with what was found out about each mark. */
-const arrivedBefore = new Map<string, { dim: boolean; pale: boolean } | undefined>();
+const arrivedBefore = new Map<string, Verdict | undefined>();
 
 /** Whether a mark would be lost on a dark ground, or on a light one; worked out once each. */
-const verdicts = new Map<string, { dim: boolean; pale: boolean }>();
+const verdicts = new Map<string, Verdict>();
 
-function judge(img: HTMLImageElement): { dim: boolean; pale: boolean } {
+function judge(img: HTMLImageElement): Verdict {
   const known = verdicts.get(img.src);
   if (known) return known;
-  let verdict = { dim: false, pale: false };
+  let verdict: Verdict = { dim: false, pale: false, flat: false };
   try {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 24;
@@ -118,7 +130,12 @@ function judge(img: HTMLImageElement): { dim: boolean; pale: boolean } {
       }
       // A mark that is half dark is already lost on a dark ground: what is left of it is a
       // fragment. A pale one has to be nearly all pale to be lost on a light ground.
-      verdict = { dim: seen > 0 && dark / seen > 0.48, pale: seen > 0 && light / seen > 0.62 };
+      verdict = {
+        dim: seen > 0 && dark / seen > 0.48,
+        pale: seen > 0 && light / seen > 0.62,
+        // Nearly nothing but the dark: a shape in one ink, with at most a soft edge.
+        flat: seen > 0 && dark / seen > 0.88,
+      };
     }
   } catch {
     // A picture that may not be read is taken to be fine as it is.
@@ -241,6 +258,7 @@ function DiscOf({
       data-shown={picture && state === "shown" ? "" : undefined}
       data-dim={verdict?.dim ? "" : undefined}
       data-pale={verdict?.pale ? "" : undefined}
+      data-flat={verdict?.flat ? "" : undefined}
       data-own={ring ? "" : undefined}
       data-none={!side.id && !image && !plain ? "" : undefined}
       data-crest={side.crest && !picture ? (side.ink === "#000" ? "light" : "dark") : undefined}

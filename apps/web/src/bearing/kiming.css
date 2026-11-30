@@ -549,8 +549,14 @@ html:has(.bx[data-theme="dark"]) {
   height: 100%;
   filter: drop-shadow(0 0 16px rgb(255 255 255 / 0.28));
 }
-.bx .bx-stage .bx-disc.bx-disc[data-pic="mark"][data-dim] img {
+/* Only a mark that is one dark shape is turned white. One with colours in its dark (a black
+   plate with yellow letters) would become a white slab: it keeps its colours and stands free as
+   the others do, with a fine light round its edge so that its dark is not lost in a night sky. */
+.bx .bx-stage .bx-disc.bx-disc[data-pic="mark"][data-dim][data-flat] img {
   filter: brightness(0) invert(1) drop-shadow(0 0 16px rgb(255 255 255 / 0.28));
+}
+.bx .bx-stage .bx-disc.bx-disc[data-pic="mark"][data-dim]:not([data-flat]) img {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.85)) drop-shadow(0 0 14px rgb(255 255 255 / 0.4));
 }
 /* A disc with letters keeps a fine ring there, so that a black one is not lost on the dark. */
 .bx-stage .bx-disc:not([data-pic]) {
