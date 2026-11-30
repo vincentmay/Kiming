@@ -296,6 +296,73 @@ describe("the ratings", () => {
     expect(await t.query(api.ratings.top, { game: "lol" })).toEqual([]);
   });
 
+  describe("start.gg's sets (RATINGS.md §15)", () => {
+    /** The season, and a side known only from start.gg that beat team 4 every week. */
+    async function withStartgg() {
+      const t = await season();
+      await t.run(async (ctx) => {
+        for (let week = 40; week > 0; week--)
+          await ctx.db.insert("results", {
+            key: `sgg-set-${week}`,
+            game: "lol",
+            at: NOW - week * 7 * DAY + 3_600_000,
+            teams: ["sgg-roster-1-2-3", "ps-team-4"],
+            names: ["Roster", "TEAM FOUR"],
+            winner: 0,
+            score: [3, 0],
+            tier: "c",
+            source: "start.gg",
+          });
+      });
+      return t;
+    }
+    const rows = (t: Awaited<ReturnType<typeof season>>) =>
+      t.run(async (ctx) =>
+        (await ctx.db.query("ratings").collect()).map(({ team, series, name, rank }) => ({
+          team,
+          series,
+          name,
+          rank,
+        })),
+      );
+
+    test("they count for nothing until switched on", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      const plain = await season();
+      await recompute(plain);
+      const t = await withStartgg();
+      await recompute(t);
+      expect(await rows(t)).toEqual(await rows(plain));
+    });
+
+    test("switched on, they count; a side only start.gg knows is neither written nor placed", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      vi.stubEnv("STARTGG_RATINGS", "on");
+      const t = await withStartgg();
+      await recompute(t);
+      const all = await rows(t);
+      expect(all.some((r) => r.team.startsWith("sgg-"))).toBe(false);
+      // Team 4 has its forty series more, under the name PandaScore gives it.
+      expect(all.find((r) => r.team === "ps-team-4")).toMatchObject({
+        series: 160,
+        name: "Team 4",
+      });
+      const top = await t.query(api.ratings.top, { game: "lol" });
+      expect(top.map((r) => [r.team, r.rank])).toEqual([
+        ["ps-team-1", 1],
+        ["ps-team-2", 2],
+        ["ps-team-3", 3],
+        ["ps-team-4", 4],
+      ]);
+      const history = await t.run((ctx) => ctx.db.query("ratingHistory").collect());
+      expect(history.some((p) => p.key.startsWith("sgg-"))).toBe(false);
+      const seasons = await t.run((ctx) => ctx.db.query("ratingSeasons").collect());
+      expect(seasons.some((s) => s.team.startsWith("sgg-"))).toBe(false);
+    });
+  });
+
   test("a page asks about at most sixty teams", async () => {
     const t = await season();
     vi.useFakeTimers();

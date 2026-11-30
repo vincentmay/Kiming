@@ -82,16 +82,21 @@ export function rateByStrength(
 /**
  * The store's rows from strengths already fitted: for a caller that also wants something else
  * of the same fit (the tier middles, a forecast), without fitting twice. `names` are the names
- * the teams last played under.
+ * the teams last played under. Only the teams `placeable` allows are given places: a side known
+ * only from start.gg is rated, so that its results count, but never placed (RATINGS.md §15).
  */
 export function ratedOf(
   game: DisciplineId,
   model: Strengths,
   names: ReadonlyMap<string, string>,
   now: number,
+  { placeable = () => true }: { placeable?: (team: string) => boolean } = {},
 ): StoredRating[] {
   const strengths = model.strengths();
-  const places = placesOf(strengths, now);
+  const places = placesOf(
+    strengths.filter((s) => placeable(s.team)),
+    now,
+  );
   return strengths.map((s) =>
     rounded({
       team: s.team,

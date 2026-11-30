@@ -1,14 +1,7 @@
 "use node";
 
 import { PANDA_GAMES } from "@bearing/domain/pandascore";
-import {
-  type SeriesPlayed,
-  TIERS,
-  RECENT,
-  ratedOf,
-  strengthOptionsFor,
-  strengthsOf,
-} from "@bearing/domain/predict";
+import { TIERS, RECENT, ratedOf, strengthOptionsFor, strengthsOf } from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -17,12 +10,15 @@ import { internalAction } from "./_generated/server";
 import { disciplineId } from "./validators";
 import {
   HISTORY_WEEKS,
+  type KeptResult,
   type Spans,
   WEEK,
   lineupsBy,
   mondayOf,
+  seriesOf,
   shownLeagues,
   spansOf,
+  startggOnly,
   walkWeeks,
 } from "./ratingsWalk";
 
@@ -79,16 +75,6 @@ interface Group {
   tier?: string;
   cross?: number;
   above?: number;
-}
-
-interface Result {
-  league?: string;
-  at: number;
-  teams: string[];
-  names: string[];
-  winner?: number;
-  score: number[];
-  tier?: string;
 }
 
 /** Write a list in batches through a mutation. */
@@ -211,42 +197,35 @@ export const rate = internalAction({
     spans = {};
 
     {
-      const list: SeriesPlayed[] = [];
-      const names = new Map<string, string>();
+      // start.gg's sets count only once switched on, after the backtest of RATINGS.md §15; until
+      // then they are not even read.
+      const startgg = process.env.STARTGG_RATINGS === "on";
+      const stored: KeptResult[] = [];
       let page: string | null = null;
       do {
         const found: {
-          results: Result[];
+          results: KeptResult[];
           isDone: boolean;
           continueCursor: string;
         } = await ctx.runQuery(internal.ratings.page, {
           game,
           paginationOpts: { numItems: READ, cursor: page },
+          startgg,
         });
-        for (const r of found.results) {
-          const [a, b] = r.teams;
-          if (!a || !b) continue;
-          list.push({
-            at: r.at,
-            teams: [a, b],
-            score: r.score,
-            winner: r.winner,
-            tier: r.tier,
-            lineups: [lineupAt(a, r.at), lineupAt(b, r.at)],
-            ...(r.league && { league: r.league }),
-          });
-          // The name a team played under last is the one it goes by.
-          if (r.names[0]) names.set(a, r.names[0]);
-          if (r.names[1]) names.set(b, r.names[1]);
-        }
+        stored.push(...found.results);
         page = found.isDone ? null : found.continueCursor;
       } while (page);
+      const { list, names } = seriesOf(stored, lineupAt, { startgg });
+      stored.length = 0;
 
       // A run that goes on with the walk leaves the strengths as the run before it wrote them.
       if (!walking) {
         // League middles for League alone (RATINGS.md §11.7).
         const model = strengthsOf(list, now, strengthOptionsFor(game));
-        const all: Rated[] = ratedOf(game, model, names, now);
+        // A side known only from start.gg counts in the fit, and is not written.
+        const all: Rated[] = ratedOf(game, model, names, now, {
+          placeable: (team) => !startggOnly(team),
+        }).filter((r) => !startggOnly(r.team));
         await inBatches(all, WRITE, (ratings) =>
           ctx.runMutation(internal.ratings.putRatings, { ratings }),
         );
@@ -311,10 +290,12 @@ export const rate = internalAction({
           seasons: seasons ?? -Infinity,
           until: started + BUDGET,
         });
-        await inBatches(walked.points, POINTS, (points) =>
+        const points = walked.points.filter((p) => !startggOnly(p.key));
+        await inBatches(points, POINTS, (points) =>
           ctx.runMutation(internal.ratings.putHistory, { game, points }),
         );
-        await inBatches(walked.seasons, WRITE, (seasons) =>
+        const deltas = walked.seasons.filter((s) => !startggOnly(s.team));
+        await inBatches(deltas, WRITE, (seasons) =>
           ctx.runMutation(internal.ratings.putSeasons, { game, seasons }),
         );
         await ctx.runMutation(internal.ratings.putMeta, {

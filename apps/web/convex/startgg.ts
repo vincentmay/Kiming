@@ -1,10 +1,13 @@
 import { isMinor } from "@bearing/domain";
 import {
   API,
+  ENTRANTS_QUERY,
   type KnownMatch,
   type KnownTeam,
   type Picked,
+  type RosterTeam,
   SETS_QUERY,
+  type SggEntrant,
   type SggEvent,
   type SggSet,
   type SggTournament,
@@ -15,11 +18,15 @@ import {
   knownTeam,
   mapEvent,
   pairSets,
+  phasesWithout,
   pickEvents,
   readWatch,
+  resultsOf,
   type Watch,
   sameEvent,
   scoresOf,
+  sideKeyOf,
+  threeAside,
 } from "@bearing/domain/startgg";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -31,6 +38,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { fingerprint } from "./ingest";
+import { result } from "./ratings";
 import { recording } from "./validators";
 
 /**
@@ -51,6 +59,11 @@ import { recording } from "./validators";
  *   the sets changed in the last minutes.
  * - When PandaScore sees a Rocket League match end (`rocket.ended`), `fill` reads the events it
  *   fills again, at most every four hours, for the goals of the games just played.
+ * - Once an event it follows is over, its sets go into `results` for the ratings (`rate`), with
+ *   each entrant's players read once (`ENTRANTS_QUERY`): the sets of an event PandaScore lacks,
+ *   and of an event PandaScore has, only the phases PandaScore has none of. The daily fit counts
+ *   them only with `STARTGG_RATINGS=on` (docs/research/RATINGS.md §15). `history` does the same
+ *   once for the RLCS events of a stretch of the past, run by hand.
  *
  * What it spends of start.gg's allowance of eighty requests a minute: one request at a time,
  * 0.8 s apart, and at most `PER_RUN` in one run. Every piece it hands over is fingerprinted
@@ -70,6 +83,14 @@ const EVENTS_PER_RUN = 10;
 /** Who the goals are credited to on a match's page, and the start of every key of this job. */
 const SOURCE = "start.gg";
 const WATCH = "sgg-watch:";
+/** The RLCS events `history` has looked at, one key each. */
+const HISTORY = "sgg-history:";
+/** Pages of entrants read for one event: fifty entrants a page. */
+const ENTRANT_PAGES = 20;
+/** Results written at once. */
+const RESULTS_AT_ONCE = 200;
+/** How far back a player's stretch in a team may have ended and still say who the team is. */
+const ROSTER_REACH = 180 * DAY;
 
 function token(): string | undefined {
   return process.env.STARTGG_TOKEN || undefined;
@@ -310,9 +331,137 @@ export const watch = internalMutation({
   },
 });
 
+/** A digest of `history`'s, written as it is given. */
+export const mark = internalMutation({
+  args: { key: v.string(), hash: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { key, hash }) => {
+    await upsert(ctx, key, hash);
+    return null;
+  },
+});
+
+const rosterTeam = v.object({
+  id: v.string(),
+  name: v.string(),
+  short: v.string(),
+  handles: v.array(v.string()),
+});
+
+/**
+ * Kiming's Rocket League teams of some days with the handles of their players then: every
+ * player's stretch in a team (`tenures`, from PandaScore's line-ups) that had begun by `to` and
+ * had not ended before `from`. What an entrant is matched against (`teamOfEntrant`): a few
+ * hundred stretches, their players and their teams.
+ */
+export const rosters = internalQuery({
+  args: { from: v.string(), to: v.string() },
+  returns: v.array(rosterTeam),
+  handler: async (ctx, { from, to }) => {
+    const stretches = [];
+    for (const minor of [undefined, true]) {
+      // Stretches still running have no end; the others ended on their last day played.
+      stretches.push(
+        ...(await ctx.db
+          .query("tenures")
+          .withIndex("by_game_and_minor_and_to", (q) =>
+            q.eq("game", "rocket-league").eq("minor", minor).eq("to", undefined),
+          )
+          .take(800)),
+        ...(await ctx.db
+          .query("tenures")
+          .withIndex("by_game_and_minor_and_to", (q) =>
+            q.eq("game", "rocket-league").eq("minor", minor).gte("to", from),
+          )
+          .take(800)),
+      );
+    }
+    const handles = new Map<string, string[]>();
+    const doc = async (key: string) =>
+      (
+        await ctx.db
+          .query("competitors")
+          .withIndex("by_key", (q) => q.eq("key", key))
+          .first()
+      )?.doc;
+    const players = new Map<string, string | undefined>();
+    for (const s of stretches) {
+      if ((s.first ?? s.from ?? "") > to) continue;
+      // A stretch still running counts only if the player has played in it lately.
+      if (!s.to && s.last && s.last < from) continue;
+      if (!players.has(s.player)) {
+        const found = await doc(s.player);
+        players.set(s.player, found?.kind === "player" ? found.handle : undefined);
+      }
+      const handle = players.get(s.player);
+      if (!handle) continue;
+      handles.set(s.team, [...(handles.get(s.team) ?? []), handle]);
+    }
+    const out = [];
+    for (const [id, list] of handles) {
+      const team = await doc(id);
+      if (team?.kind !== "team") continue;
+      out.push({ id, name: team.name, short: team.short, handles: [...new Set(list)] });
+    }
+    return out;
+  },
+});
+
+/**
+ * start.gg's finished sets for the ratings, each written only where it is new or changed. A set
+ * between two PandaScore teams that PandaScore already lists, within a day either way, is that
+ * series and is not written a second time. Returns how many were written.
+ */
+export const putResults = internalMutation({
+  args: {
+    results: v.array(result),
+    digest: v.optional(v.object({ key: v.string(), hash: v.string() })),
+  },
+  returns: v.number(),
+  handler: async (ctx, { results, digest }) => {
+    let written = 0;
+    for (const fresh of results) {
+      const [a, b] = fresh.teams;
+      if (a?.startsWith("ps-") && b?.startsWith("ps-")) {
+        let twin = false;
+        for (const teams of [
+          [a, b],
+          [b, a],
+        ]) {
+          const rows = await ctx.db
+            .query("results")
+            .withIndex("by_teams_and_at", (q) =>
+              q
+                .eq("teams", teams)
+                .gte("at", fresh.at - DAY)
+                .lte("at", fresh.at + DAY),
+            )
+            .take(10);
+          if (rows.some((row) => row.source !== SOURCE)) twin = true;
+        }
+        if (twin) continue;
+      }
+      const row = await ctx.db
+        .query("results")
+        .withIndex("by_key", (q) => q.eq("key", fresh.key))
+        .first();
+      if (!row) await ctx.db.insert("results", fresh);
+      else {
+        const { _id, _creationTime, ...was } = row;
+        if (JSON.stringify(was) === JSON.stringify(fresh)) continue;
+        await ctx.db.replace("results", _id, fresh);
+      }
+      written++;
+    }
+    if (digest) await upsert(ctx, digest.key, digest.hash);
+    return written;
+  },
+});
+
 /**
  * An event once made from start.gg that PandaScore now has too: start.gg's copy steps aside,
- * a few hundred matches at a time. Returns how many rows went; none once it is all gone.
+ * a few hundred matches at a time, with the results its sets gave the ratings. Returns how many
+ * rows went; none once it is all gone.
  */
 export const retire = internalMutation({
   args: { key: v.string() },
@@ -330,10 +479,26 @@ export const retire = internalMutation({
         .query("matches")
         .withIndex("by_key", (q) => q.eq("key", id))
         .first();
-      if (!doc) continue;
-      await ctx.db.delete("matches", doc._id);
-      gone++;
+      if (doc) {
+        await ctx.db.delete("matches", doc._id);
+        gone++;
+      }
+      // The ratings' copy of the set: PandaScore's own result of the series takes its place.
+      const counted = await ctx.db
+        .query("results")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      if (counted?.source === SOURCE) {
+        await ctx.db.delete("results", counted._id);
+        gone++;
+      }
     }
+    // The event's sets may still give the ratings the phases PandaScore has none of.
+    const rated = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", `sgg:${key.replace("sgg-event-", "")}:results`))
+      .first();
+    if (rated) await ctx.db.delete("digests", rated._id);
     const pieces = await ctx.db
       .query("digests")
       .withIndex("by_key", (q) => q.gte("key", `${key}:`).lt("key", `${key}:￿`))
@@ -449,8 +614,16 @@ async function follow(
     const digest = { key: `sgg:${event.id}:fill`, hash: fingerprint(fills) };
     if (held[digest.key] !== digest.hash)
       await ctx.runMutation(internal.startgg.scores, { fills, digest });
-    if (known.events.some((e) => e.key === id) || before?.mode === "make")
-      while ((await ctx.runMutation(internal.startgg.retire, { key: id })) > 0);
+    const retired = known.events.some((e) => e.key === id) || before?.mode === "make";
+    if (retired) while ((await ctx.runMutation(internal.startgg.retire, { key: id })) > 0);
+    // Only where it is known which phases PandaScore has: those with a set found among its matches.
+    if (event.state === "COMPLETED" && pairs.length)
+      await rate(ctx, key, budget, event, sets, picked, retired ? {} : held, {
+        phases: phasesWithout(
+          event,
+          pairs.map((p) => p.set),
+        ),
+      });
     const keys = [
       ...new Set([...pairs.map((p) => p.match.tournamentId), ...named.map((e) => e.key)]),
     ];
@@ -460,6 +633,7 @@ async function follow(
   const mapped = mapEvent(event, sets, picked, known.teams, now);
   if (!mapped) return watch;
   await make(ctx, plain(mapped));
+  if (event.state === "COMPLETED") await rate(ctx, key, budget, event, sets, picked, held);
   const links: Record<string, string> = {};
   for (const set of sets)
     for (const slot of set.slots ?? []) {
@@ -468,6 +642,67 @@ async function follow(
       if (name && team) links[name] = team.id;
     }
   return { ...watch, mode: "make", links, done: event.state === "COMPLETED" };
+}
+
+/** Every page of an event's entrants with their players. Null where start.gg failed. */
+async function readEntrants(key: string, budget: Budget, id: number): Promise<SggEntrant[] | null> {
+  const out: SggEntrant[] = [];
+  for (let page = 1; page <= ENTRANT_PAGES; page++) {
+    const data = await ask<{
+      event: {
+        entrants?: { pageInfo?: { totalPages?: number }; nodes?: SggEntrant[] } | null;
+      } | null;
+    }>(key, budget, ENTRANTS_QUERY, { id, page });
+    if (!data?.event?.entrants) return null;
+    out.push(...(data.event.entrants.nodes ?? []));
+    if (page >= (data.event.entrants.pageInfo?.totalPages ?? 1)) break;
+  }
+  return out;
+}
+
+/**
+ * An event that is over, into `results` for the ratings, once (`sgg:<id>:results`): its entrants'
+ * players are read, each entrant is matched to Kiming's teams of those days or keyed by its
+ * players, and its finished sets written (`resultsOf`), only those of `phases` where given. An
+ * event not played three against three gives nothing and costs no request.
+ */
+async function rate(
+  ctx: ActionCtx,
+  key: string,
+  budget: Budget,
+  event: SggEvent,
+  sets: SggSet[],
+  picked: Pick<Picked, "rlcs">,
+  held: Record<string, string>,
+  { phases }: { phases?: Set<number> } = {},
+) {
+  const done = `sgg:${event.id}:results`;
+  if (held[done] !== undefined) return;
+  const tournament = event.tournament;
+  let results: ReturnType<typeof resultsOf> = [];
+  if (tournament && threeAside(tournament, event) && (!phases || phases.size)) {
+    const entrants = await readEntrants(key, budget, event.id);
+    // No answer: tried again the next time the event is read.
+    if (!entrants) return;
+    const startMs = (tournament.startAt ?? event.startAt ?? 0) * 1000;
+    const endMs = Math.max((tournament.endAt ?? 0) * 1000, startMs);
+    const teams: RosterTeam[] = await ctx.runQuery(internal.startgg.rosters, {
+      from: dayOf(startMs - ROSTER_REACH),
+      to: dayOf(endMs),
+    });
+    const sides = new Map<number, string>();
+    for (const entrant of entrants) {
+      const side = sideKeyOf(entrant, teams);
+      if (side) sides.set(entrant.id, side);
+    }
+    results = resultsOf(event, sets, picked, sides, phases);
+  }
+  const digest = { key: done, hash: fingerprint(results) };
+  for (let i = 0; i < results.length; i += RESULTS_AT_ONCE)
+    await ctx.runMutation(internal.startgg.putResults, {
+      results: results.slice(i, i + RESULTS_AT_ONCE),
+    });
+  await ctx.runMutation(internal.startgg.putResults, { results: [], digest });
 }
 
 interface Known {
@@ -643,6 +878,87 @@ export const fill = internalAction({
       console.log(error.message);
     }
     return null;
+  },
+});
+
+/**
+ * Once, by hand: the RLCS events of a stretch of the past into `results`, as `rate` does for an
+ * event the daily run follows, so that the backtest of RATINGS.md §15 has more than the weeks
+ * since start.gg was first read. Nothing is shown from it: no event, match or team is made.
+ *
+ *     npx convex run startgg:history '{"from":"2025-11-01","to":"2026-09-30"}' --prod
+ *
+ * Each run reads at most `EVENTS_PER_RUN` events within its share of requests and goes on in
+ * another two minutes later, until every RLCS event of the stretch has been looked at once
+ * (`sgg-history:<id>`). An event PandaScore has gives only the phases PandaScore has none of.
+ */
+export const history = internalAction({
+  args: { from: v.string(), to: v.string() },
+  returns: v.number(),
+  handler: async (ctx, { from, to }) => {
+    const key = token();
+    if (!key || !(await ctx.runQuery(internal.ingest.enabled, {}))) return 0;
+    const budget = new Budget();
+    const held: Record<string, string> = {
+      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg" })),
+      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg-history" })),
+    };
+    const knownOf = knownReader(ctx);
+    let looked = 0;
+    let more = false;
+    try {
+      const listed: SggTournament[] = [];
+      const window = {
+        after: Math.floor(Date.parse(`${from}T00:00:00Z`) / 1000),
+        before: Math.floor(Date.parse(`${to}T00:00:00Z`) / 1000),
+      };
+      for (let page = 1; page <= 10; page++) {
+        const data = await ask<{
+          tournaments: { pageInfo?: { totalPages?: number }; nodes?: SggTournament[] } | null;
+        }>(key, budget, TOURNAMENTS_QUERY, { page, ...window, name: "RLCS" });
+        listed.push(...(data?.tournaments?.nodes ?? []));
+        if (!data || page >= (data.tournaments?.pageInfo?.totalPages ?? 1)) break;
+      }
+      const todo = pickEvents(listed).filter(
+        (p) => p.rlcs && p.event.state === "COMPLETED" && !held[`${HISTORY}${p.event.id}`],
+      );
+      for (const p of todo.slice(0, EVENTS_PER_RUN)) {
+        const read = await readSets(key, budget, p.event.id);
+        if (read) {
+          const { event, sets } = read;
+          const startMs = (p.tournament.startAt ?? event.startAt ?? 0) * 1000;
+          const endMs = Math.max((p.tournament.endAt ?? 0) * 1000, startMs + DAY);
+          const known = await knownOf(dayOf(startMs - DAY), dayOf(endMs + DAY));
+          const pairs = pairSets(sets, known.matches);
+          const span = { name: p.tournament.name, start: dayOf(startMs), end: dayOf(endMs) };
+          const named = known.events.some((e) => !e.key.startsWith("sgg-") && sameEvent(span, e));
+          // As the daily run does: PandaScore's phases are its own; an event it has under the
+          // same name but in which no set was found gives nothing, its coverage not being known.
+          if (pairs.length)
+            await rate(ctx, key, budget, event, sets, p, held, {
+              phases: phasesWithout(
+                event,
+                pairs.map((x) => x.set),
+              ),
+            });
+          else if (!named) await rate(ctx, key, budget, event, sets, p, held);
+        }
+        // Looked at once, answered or not, so that a run cannot ask for the same event for ever.
+        await ctx.runMutation(internal.startgg.mark, {
+          key: `${HISTORY}${p.event.id}`,
+          hash: read ? "read" : "unanswered",
+        });
+        looked++;
+      }
+      more = todo.length > looked;
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error;
+      console.log(`${error.message} The rest waits for the next run.`);
+      more = true;
+    }
+    console.log(`start.gg history: ${looked} events, ${budget.spent} requests.`);
+    if (more) await ctx.scheduler.runAfter(2 * 60_000, internal.startgg.history, { from, to });
+    return looked;
   },
 });
 

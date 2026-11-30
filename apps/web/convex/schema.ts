@@ -292,7 +292,7 @@ export default defineSchema({
    * the daily recompute, a page at a time.
    */
   results: defineTable({
-    /** The match's id as the store names it: `ps-match-<id>`. */
+    /** The match's id as the store names it: `ps-match-<id>`, or `sgg-set-<id>` from start.gg. */
     key: v.string(),
     game: disciplineId,
     /** When it ended, in milliseconds. */
@@ -315,9 +315,16 @@ export default defineSchema({
     event: v.optional(v.string()),
     stage: v.optional(v.string()),
     lan: v.optional(v.boolean()),
+    /**
+     * "start.gg" for a set read from start.gg (`startgg.ts`, key `sgg-set-<id>`), counted in the
+     * ratings only once that is switched on (RATINGS.md §15). Absent for PandaScore's.
+     */
+    source: v.optional(v.literal("start.gg")),
   })
     .index("by_key", ["key"])
     .index("by_game_and_at", ["game", "at"])
+    // PandaScore's alone, for the daily fit while start.gg's are not counted: not read at all.
+    .index("by_game_and_source_and_at", ["game", "source", "at"])
     // Two teams' series against each other, by the pair in either order (`meetings.between`).
     .index("by_teams_and_at", ["teams", "at"]),
   /**

@@ -65,6 +65,10 @@ its own middle, moved mainly by internationals, cuts League's log-loss by a furt
 test window, all of it in series between leagues. It also supports a ranking of League's
 leagues, with its uncertainty (§11.6). CS2 and Rocket League stay as they are.
 
+**start.gg** (§15, added 2026-11-30). Rocket League's sets from start.gg are kept from now on
+but not yet counted. A stand-in backtest finds that extra lower-tier results neither help nor
+harm; start.gg's own history could not be read for a real one, which decides the switch.
+
 **Naming.** The League and Rocket League tables are called "World ranking" in the app. They are
 Kiming's estimate, not an official ranking. Call them **"Kiming rating"**, with the official
 rankings (Valve's, FIDE's, RLCS points, league standings) as their own tabs beside it (§10.4).
@@ -1424,7 +1428,140 @@ eight. Until then, Kiming should show no Trackmania rating.
   thousands of games.
 - **Trackmania:** the cup archive makes §12 possible at all.
 
-## 15. References
+## 15. start.gg's Rocket League results (added 2026-11-30)
+
+### 15.1 The question
+
+Rocket League is the thinnest of the rated games. PandaScore's results (§3.1) end on 2026-09-20
+with the RLCS World Championship: 1,405 series and 261 teams in two years, of which 75 series
+(all tier S) by 22 teams fall within the 180 days the table asks for, and 9 teams are placed.
+start.gg runs the RLCS's open brackets and most community cups, and Kiming has read it since
+2026-11-29 (`convex/startgg.ts`). Can its sets be added to the fit without making forecasts
+worse or saying anything untrue?
+
+### 15.2 What there is
+
+- **Stored, as of 2026-11-30:** one event made from start.gg, `sgg-event-1749372` (RPD Rocket
+  League Heatseeker Tournament, 2026-11-28 to 30, 32 entrants, tier D). It is the Heatseeker mode
+  played one against one: every entrant is a single player ("KOZ | AntoinyeJr"). No RLCS event
+  was on start.gg in the job's window since it began. Nothing else from start.gg is stored, and
+  no past.
+- **start.gg's past** needs the token kept on the deployment (`STARTGG_TOKEN`). No copy of it was
+  available to this study, so start.gg's history could not be read and **the real backtest could
+  not be run** (§15.5 says what was run instead).
+- **What a set gives** (`SETS_QUERY`): its two entrants, the winner, each side's games won, the
+  winner and goals of each game where the organiser entered them, its phase and when it ended.
+  An entrant's players (start.gg's player ids and gamer tags) take a second query, once per
+  event (`ENTRANTS_QUERY`, fifty entrants a request).
+
+### 15.3 Rules
+
+- **Events:** those the daily job already follows (every RLCS event, the four largest community
+  events of 32 entrants or more), played three against three in the usual mode (`threeAside`:
+  no 1v1/2v2 or other mode in the names, a team size of three or more where start.gg gives it).
+  Tiers as the events made from start.gg have them (`tierOf`): an RLCS event of up to 32 teams
+  B, a larger RLCS bracket C, a community event of 64 or more C, else D. PandaScore files the
+  RLCS regionals' later stages as A, so an open's early bracket sits below them, as it should.
+- **Sets:** finished, both entrants known, a winner, and a game score that agrees with it. A
+  forfeit, a disqualification, or a set with a winner and no score says nothing of play and is
+  left out.
+- **Teams:** an entrant is a PandaScore team only with the same name (`knownTeam`) **and** at least
+  two of that team's players among its own, from the team's stretches (`tenures`) of the 180
+  days before the event, and only where one team fits. Any other entrant of three or more players
+  is keyed by its players (`sgg-roster-<start.gg player ids>`): the same three are the same side
+  in every event. Fewer than three is no team.
+- **What the table shows:** a `sgg-roster-` side counts in the fit (its results move the teams it
+  played) but is never written, placed, charted or given a season: it has no page, and Kiming
+  cannot say more of it than its players' tags. A team goes by the name PandaScore gives it.
+- **No series twice:** an event PandaScore lacks gives all its sets; an event PandaScore has
+  gives only the phases in which no set was found among PandaScore's matches (`phasesWithout`),
+  and nothing where PandaScore has it under the same name but no set was found; a set between two
+  PandaScore teams that PandaScore lists within a day either way is not written; an event that
+  PandaScore takes over later loses its start.gg results with its copy (`retire`).
+- **Switch:** the rows are kept from now on (`results`, `source: "start.gg"`) but the daily fit
+  reads them only with `STARTGG_RATINGS=on` on the deployment; until then it does not even read
+  them (index `by_game_and_source_and_at`).
+
+### 15.4 The matching rule, checked
+
+On PandaScore's own line-ups, where the truth is known (`startgg.ts match`): each of the 908
+Rocket League line-ups of three or more became an entrant (the team's name, its players'
+handles) and was matched against the teams of its days.
+
+| Case                                               | Right | None | Wrong |
+| -------------------------------------------------- | ----: | ---: | ----: |
+| The team as it was                                 |   902 |    6 |     0 |
+| The same players under another team's name         |     – |    – |     0 |
+| The team's name, one of its players, two strangers |     – |  908 |     0 |
+
+The six left unmatched were read by hand. "1" and "Team X" (two line-ups, "X" once "Team" is
+dropped) are one character, too short to match anything. MIBR and Gen.G share their short name
+and players with another team of the same organisation (MIBR.LOS, Gen.G Mobil1 Racing), and
+Dekubopdumnem is one roster under two PandaScore ids: two teams fit, so neither is taken. Each is
+the rule refusing to guess.
+
+The 32 entrants of the one stored start.gg event were also read by hand: all single players of a
+Heatseeker cup, and all 32 are now left out (its name says Heatseeker, and an entrant of fewer
+than three players is no side). No start.gg entrant has yet been matched to a PandaScore team,
+so the rule's precision on start.gg's own names and tags is **not measured**; it should be, on
+the first RLCS event read.
+
+### 15.5 Backtest
+
+`startgg.ts proxy`: the nearest question the data can answer. PandaScore's tier C and D results
+(536 series, 138 teams, only 12 of them also in tiers S to B) stand in for start.gg's. Two
+walk-forwards of the chosen model (§7) on the same days, one fed tiers S to B only, one fed the
+added rows too, scored on the same series of tiers S to B; paired, 95% block bootstrap over
+weeks.
+
+| Added rows                         | Window |   n | Log-loss without | with   | Δ [95% CI]                 | Brier Δ |
+| ---------------------------------- | ------ | --: | ---------------: | ------ | -------------------------- | ------: |
+| As PandaScore has them (line-ups)  | tuning | 287 |           0.5604 | 0.5562 | −0.0042 [−0.0158, +0.0083] | −0.0011 |
+| As PandaScore has them (line-ups)  | test   | 197 |           0.5288 | 0.5295 | +0.0008 [−0.0072, +0.0094] | +0.0004 |
+| Teams known, no line-ups           | tuning | 287 |           0.5604 | 0.5621 | +0.0016 [−0.0034, +0.0067] | +0.0010 |
+| Teams known, no line-ups           | test   | 197 |           0.5288 | 0.5281 | −0.0007 [−0.0022, +0.0010] | −0.0002 |
+| Every team unknown (`sgg-roster-`) | both   | 484 |           0.5475 | 0.5475 | 0.0000 [0.0000, 0.0000]    |  0.0000 |
+
+What it shows: the fit takes extra lower-tier results without harm and, here, without measurable
+gain; every interval holds 0 and is within ±0.016. Sides the fit cannot link to the main pool
+change nothing at all. What it cannot show: how start.gg's own data behaves (its organisers'
+reporting, its open brackets' stomps), or what a wrong match would do. That is the real
+backtest, `startgg.ts real`, on the same protocol once start.gg's rows are in `results`.
+
+### 15.6 Decision
+
+**Not switched on.** The proxy finds no harm, but the data that matters has not been seen. The
+rows are kept from now on, and `startgg.history` reads the RLCS events of a stretch of the past
+once (§15.8). Switch on (`npx convex env set STARTGG_RATINGS on --prod`) when `startgg.ts real`
+finds the paired difference on PandaScore's series of the test window at or below 0 with its
+upper bound under +0.005, and when a sample of matched entrants checked by hand holds no wrong
+match. Until then the ratings and the table are exactly as before: 9 Rocket League teams placed,
+and switching on today would place no more, since no start.gg set of three against three is
+stored. More placed teams would come only from PandaScore teams found in start.gg's events.
+
+### 15.7 Cost
+
+- **start.gg:** per followed event that ends, one request per fifty entrants, once. `history`
+  spends the daily job's allowance per run (150 requests), two minutes apart, until done.
+- **Convex:** per event that ends, one `rosters` read (the Rocket League stretches by their
+  index, at most 3,200, and their players and teams), and one write per set counted, about 0.3 KB
+  each. An RLCS open of a few hundred teams gives up to a few hundred sets for each phase
+  PandaScore does not have. While switched off the daily fit reads none of them; switched on, it
+  reads each once a day, about 3 MB a day for ten thousand sets.
+
+### 15.8 Reproducing
+
+```sh
+# copies as in §3.5, plus rl-competitors.json (every team and player the line-ups name,
+# from `world:archive`); results.jsonl must carry the start.gg rows for `real`
+node scripts/research/ratings/startgg.ts proxy   # §15.5
+node scripts/research/ratings/startgg.ts match   # §15.4
+node scripts/research/ratings/startgg.ts real    # the real backtest, once there are rows
+# the past's RLCS events, once, on the deployment (owner):
+npx convex run startgg:history '{"from":"2025-11-01","to":"2026-09-30"}' --prod
+```
+
+## 16. References
 
 - Agresti, A. (2013). _Categorical Data Analysis_, 3rd ed. Wiley. Ch. 11 (paired comparisons).
 - Bradley, R. A., & Terry, M. E. (1952). Rank analysis of incomplete block designs I. _Biometrika_

@@ -31,7 +31,7 @@ export const TOURNAMENTS_QUERY = `query RocketLeague($page: Int!, $after: Timest
     pageInfo { totalPages }
     nodes {
       id name slug startAt endAt isOnline countryCode city venueName
-      events(filter: {videogameId: [${ROCKET_LEAGUE}]}) { id name slug startAt state numEntrants }
+      events(filter: {videogameId: [${ROCKET_LEAGUE}]}) { id name slug startAt state numEntrants teamRosterSize { minPlayers maxPlayers } }
     }
   }
 }`;
@@ -39,7 +39,7 @@ export const TOURNAMENTS_QUERY = `query RocketLeague($page: Int!, $after: Timest
 /** One page of an event's sets; with `updatedAfter` in the filters, only those changed since. */
 export const SETS_QUERY = `query Sets($id: ID!, $page: Int!, $filters: SetFilters) {
   event(id: $id) {
-    id name slug startAt state numEntrants
+    id name slug startAt state numEntrants teamRosterSize { minPlayers maxPlayers }
     tournament { id name slug startAt endAt isOnline countryCode city venueName }
     phases { id name phaseOrder bracketType }
     sets(page: $page, perPage: ${SETS_PER_PAGE}, sortType: STANDARD, filters: $filters) {
@@ -63,6 +63,8 @@ export interface SggEventRef {
   /** CREATED, ACTIVE or COMPLETED. */
   state?: string | null;
   numEntrants?: number | null;
+  /** How many players a team of the event has: 3 for Rocket League's usual game. */
+  teamRosterSize?: { minPlayers?: number | null; maxPlayers?: number | null } | null;
 }
 
 export interface SggTournament {
@@ -168,6 +170,29 @@ export function dataOf<T>(body: unknown): T | null {
 const RLCS = /\bRLCS\b|Rocket League Championship|Club Champ/i;
 /** Formats Kiming does not follow: Rocket League is played three against three. */
 const SMALL = /\b(1v1|2v2|1s|2s|duos?|solos?)\b/i;
+/**
+ * Rocket League's other modes: the same game with other rules, which neither PandaScore's
+ * results nor Kiming's ratings are about.
+ */
+const OTHER_MODE =
+  /\b(heat ?seeker|hoops|drop ?shot|rumble|snow ?day|spike ?rush|knockout|gridiron)\b/i;
+
+/**
+ * Whether an event is played three against three in the usual mode: neither its names nor its
+ * team size (where start.gg gives it) say otherwise. The first event made from start.gg, a cup
+ * of 2026-11-28, was Heatseeker played one against one: its name says the first, and only its
+ * team size the second.
+ */
+export function threeAside(
+  tournament: Pick<SggTournament, "name">,
+  event: Pick<SggEventRef, "name" | "teamRosterSize">,
+): boolean {
+  const name = `${tournament.name} ${event.name}`;
+  if (SMALL.test(name) || OTHER_MODE.test(name)) return false;
+  const most = event.teamRosterSize?.maxPlayers;
+  return typeof most !== "number" || most >= 3;
+}
+
 /** Community events followed at once, the largest first. */
 const COMMUNITY = 4;
 /** A community event smaller than this is not followed. */
@@ -191,9 +216,7 @@ export function pickEvents(tournaments: SggTournament[]): Picked[] {
       rlcs: RLCS.test(tournament.name) || RLCS.test(event.name),
     })),
   );
-  const fit = all.filter(
-    ({ tournament, event }) => !SMALL.test(`${tournament.name} ${event.name}`),
-  );
+  const fit = all.filter(({ tournament, event }) => threeAside(tournament, event));
   const rlcs = fit.filter((p) => p.rlcs);
   const community = fit
     .filter((p) => !p.rlcs && (p.event.numEntrants ?? 0) >= COMMUNITY_SIZE)
@@ -693,6 +716,174 @@ export function mapEvent(
     competitors: [...competitors.values()].filter((t) => participants.has(t.id)),
     matches: kept,
   };
+}
+
+// ---- Results for Kiming's ratings (docs/research/RATINGS.md §15) ----
+
+/** Entrants asked for in one request: each brings its players, four or five at most. */
+export const ENTRANTS_PER_PAGE = 50;
+
+/** One page of an event's entrants with their players, read once an event is over. */
+export const ENTRANTS_QUERY = `query Entrants($id: ID!, $page: Int!) {
+  event(id: $id) {
+    id
+    entrants(query: {page: $page, perPage: ${ENTRANTS_PER_PAGE}}) {
+      pageInfo { totalPages }
+      nodes { id name participants { gamerTag player { id } } }
+    }
+  }
+}`;
+
+export interface SggEntrant {
+  id: number;
+  name: string;
+  participants?: { gamerTag?: string | null; player?: { id: number | string } | null }[] | null;
+}
+
+/**
+ * A Rocket League team Kiming has from PandaScore, with the handles of the players it fielded
+ * around the event's days (`tenures`): what an entrant is matched against.
+ */
+export interface RosterTeam {
+  id: string;
+  name: string;
+  short: string;
+  handles: string[];
+}
+
+/** A handle as typed without marks, case or anything but letters and digits: "Rw9." is "rw9". */
+export function plainTag(tag: string): string {
+  return tag
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+/** Players of a team who must be among an entrant's for the two to be one team. */
+export const SHARED_PLAYERS = 2;
+
+/**
+ * The PandaScore team an entrant is, where the evidence is strong: the same name (as
+ * `knownTeam` reads names) and at least two of the team's players among the entrant's. A name
+ * alone is not enough (an academy or a namesake), nor are two players alone (a roster that
+ * changed organisation is another team). Where more than one team would do, none is taken.
+ */
+export function teamOfEntrant(entrant: SggEntrant, teams: RosterTeam[]): RosterTeam | undefined {
+  const tags = new Set(
+    (entrant.participants ?? []).flatMap((p) => (p.gamerTag ? [plainTag(p.gamerTag)] : [])),
+  );
+  tags.delete("");
+  const named = teams.filter((t) => knownTeam(entrant.name, [t]));
+  const found = named.filter(
+    (t) => new Set(t.handles.map(plainTag).filter((h) => tags.has(h))).size >= SHARED_PLAYERS,
+  );
+  return new Set(found.map((t) => t.id)).size === 1 ? found[0] : undefined;
+}
+
+/**
+ * The key an entrant is rated under: the PandaScore team it was matched to, or else its three
+ * or more players by their start.gg ids (`sgg-roster-…`), the same players being the same side
+ * in every event. An entrant with fewer than three known players is no Rocket League team (a
+ * solo or duo event) and is not rated.
+ */
+export function sideKeyOf(entrant: SggEntrant, teams: RosterTeam[]): string | undefined {
+  const players = [
+    ...new Set(
+      (entrant.participants ?? []).flatMap((p) => (p.player?.id ? [String(p.player.id)] : [])),
+    ),
+  ].sort();
+  if (players.length < 3) return undefined;
+  return teamOfEntrant(entrant, teams)?.id ?? `sgg-roster-${players.join("-")}`;
+}
+
+/** A finished set as Kiming's `results` keeps it, credited to start.gg. */
+export interface SggResult {
+  key: string;
+  game: "rocket-league";
+  at: number;
+  teams: string[];
+  names: string[];
+  winner: number;
+  score: number[];
+  tier: string;
+  event: string;
+  stage: string;
+  lan: boolean;
+  source: "start.gg";
+}
+
+/**
+ * The sets of an event that count for the ratings: over, between two sides with keys (`sides`,
+ * by entrant id), with a winner and a game score that agrees with it. A set either side forfeited
+ * or was disqualified from, or with only a winner and no games, says nothing about play and is
+ * left out. `phases`, where given, are the only phases taken: those PandaScore does not have.
+ */
+export function resultsOf(
+  event: SggEvent,
+  sets: SggSet[],
+  picked: Pick<Picked, "rlcs">,
+  sides: ReadonlyMap<number, string>,
+  phases?: ReadonlySet<number>,
+): SggResult[] {
+  if (!event.tournament || !threeAside(event.tournament, event)) return [];
+  const tier = tierOf({ event, rlcs: picked.rlcs }).toLowerCase();
+  const out: SggResult[] = [];
+  for (const set of sets) {
+    if (preview(set) || statusOf(set) !== "finished" || !set.winnerId) continue;
+    const slots = set.slots ?? [];
+    const entrants = slots.map((s) => s.entrant);
+    if (entrants.length !== 2 || !entrants[0] || !entrants[1]) continue;
+    const teams = entrants.map((e) => sides.get(e!.id));
+    if (!teams[0] || !teams[1] || teams[0] === teams[1]) continue;
+    const phase = set.phaseGroup?.phase?.id;
+    if (phases && (phase === undefined || !phases.has(phase))) continue;
+    const winner = entrants.findIndex((e) => e!.id === set.winnerId);
+    if (winner < 0) continue;
+    // Games won: the set's score as reported, else counted from its games where every game
+    // has its winner.
+    const stated = slots.map(won);
+    if (stated.some((x) => x !== undefined && x < 0)) continue;
+    const games = gamesOf(set);
+    const counted = [0, 1].map((i) => games.filter((g) => g.winner === i).length);
+    const score = stated.every((x) => typeof x === "number")
+      ? (stated as number[])
+      : games.length && counted[0]! + counted[1]! === games.length
+        ? counted
+        : undefined;
+    if (!score) continue;
+    const [a, b] = score;
+    if (a! + b! === 0 || score[winner]! <= score[1 - winner]!) continue;
+    const when = set.completedAt ?? whenOf(set);
+    if (when === undefined) continue;
+    const at = when * 1000;
+    out.push({
+      key: setId(set.id),
+      game: "rocket-league",
+      at,
+      teams: teams as string[],
+      names: entrants.map((e) => e!.name),
+      winner,
+      score: [a!, b!],
+      tier,
+      event: eventId(event.id),
+      stage: `sgg-phase-${phase ?? event.phases?.[0]?.id ?? 0}`,
+      lan: event.tournament.isOnline === false,
+      source: "start.gg",
+    });
+  }
+  return out;
+}
+
+/**
+ * The phases of an event PandaScore has none of: those in which no set was found among
+ * PandaScore's matches (`pairSets`). Where PandaScore has some of an event (the last days of an
+ * open, say), only the other phases (its early bracket) can add to the ratings without counting a
+ * series twice.
+ */
+export function phasesWithout(event: SggEvent, paired: SggSet[]): Set<number> {
+  const covered = new Set(paired.map((s) => s.phaseGroup?.phase?.id));
+  return new Set((event.phases ?? []).map((p) => p.id).filter((id) => !covered.has(id)));
 }
 
 /** Whether an event is under way or over, and so has sets worth reading. */

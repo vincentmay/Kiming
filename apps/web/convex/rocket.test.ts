@@ -288,6 +288,188 @@ describe("start.gg", () => {
   });
 });
 
+describe("start.gg's sets for the ratings", () => {
+  const players = (...ids: number[]) => ids.map((id) => ({ gamerTag: `Tag${id}`, player: { id } }));
+  const entrants = [
+    { ...KC, participants: players(1, 2, 3) },
+    { ...R1, participants: players(4, 5, 6) },
+  ];
+
+  /** start.gg with the event over, and its entrants' players; every request counted. */
+  function over(rosterSize = 3) {
+    const asked: string[] = [];
+    const done = {
+      ...event,
+      state: "COMPLETED",
+      teamRosterSize: { minPlayers: rosterSize, maxPlayers: rosterSize },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const { query } = JSON.parse(init.body) as { query: string };
+        if (query.includes("tournaments(")) {
+          asked.push("tournaments");
+          return Response.json({
+            data: {
+              tournaments: {
+                pageInfo: { totalPages: 1 },
+                nodes: [{ ...tournament, events: [{ ...done, numEntrants: 2 }] }],
+              },
+            },
+          });
+        }
+        if (query.includes("entrants(")) {
+          asked.push("entrants");
+          return Response.json({
+            data: {
+              event: { id: 1201, entrants: { pageInfo: { totalPages: 1 }, nodes: entrants } },
+            },
+          });
+        }
+        asked.push("sets");
+        return Response.json({ data: { event: done } });
+      }),
+    );
+    return asked;
+  }
+
+  /** Karmine Corp as PandaScore has it, with two of the entrant's three players this season. */
+  async function withRoster() {
+    const t = await live();
+    await t.mutation(internal.ingest.put, {
+      competitors: [
+        rl("ps-team-kc", "Karmine Corp", "KC"),
+        ...["Tag1.", "tag2", "Vatira"].map((handle, i) => ({
+          kind: "player" as const,
+          id: `ps-player-${i + 1}`,
+          discipline: "rocket-league" as const,
+          handle,
+          country: "",
+        })),
+      ],
+    });
+    await t.run(async (ctx) => {
+      for (const n of [1, 2, 3])
+        await ctx.db.insert("tenures", {
+          id: `ps-team-kc|ps-player-${n}|0`,
+          team: "ps-team-kc",
+          player: `ps-player-${n}`,
+          game: "rocket-league",
+          from: "2026-02-01",
+          last: "2026-09-20",
+          sources: ["events"],
+        });
+    });
+    return t;
+  }
+
+  const resultsOf = (t: Awaited<ReturnType<typeof live>>) =>
+    t.run((ctx) => ctx.db.query("results").collect());
+
+  test("an event made from start.gg gives its sets once it is over, its players read once", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW + 3 * 86_400_000);
+    vi.stubEnv("STARTGG_TOKEN", "test");
+    const asked = over();
+    const t = await withRoster();
+    await settle(t.action(internal.startgg.daily, {}));
+    expect(asked.filter((a) => a === "entrants")).toHaveLength(1);
+    const [row, ...rest] = await resultsOf(t);
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({
+      key: "sgg-set-9001",
+      game: "rocket-league",
+      teams: ["ps-team-kc", "sgg-roster-4-5-6"],
+      names: ["Karmine Corp", "Rule One"],
+      winner: 0,
+      score: [3, 1],
+      // An RLCS event of two teams, as `tierOf` has it.
+      tier: "b",
+      event: "sgg-event-1201",
+      source: "start.gg",
+    });
+    // The display keeps its own match, under the id the bracket gives it.
+    expect((await matchOf(t, "sgg-set-9001"))?.status).toBe("finished");
+    asked.length = 0;
+    await settle(t.action(internal.startgg.daily, {}));
+    expect(asked).not.toContain("entrants");
+  });
+
+  test("an event of one against one is not followed, and gives the ratings nothing", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW + 3 * 86_400_000);
+    vi.stubEnv("STARTGG_TOKEN", "test");
+    const asked = over(1);
+    const t = await withRoster();
+    await settle(t.action(internal.startgg.daily, {}));
+    expect(asked).toEqual(["tournaments", "tournaments"]);
+    expect(await resultsOf(t)).toEqual([]);
+  });
+
+  test("a set PandaScore already lists between the same two teams is not counted twice", async () => {
+    const t = await live();
+    const at = Date.parse("2026-11-21T15:00:00Z");
+    await t.run((ctx) =>
+      ctx.db.insert("results", {
+        key: "ps-match-77",
+        game: "rocket-league",
+        at,
+        teams: ["ps-team-r1", "ps-team-kc"],
+        names: ["Rule One", "Karmine Corp"],
+        winner: 1,
+        score: [1, 3],
+      }),
+    );
+    const row = (key: string, teams: string[]) => ({
+      key,
+      game: "rocket-league" as const,
+      at: at + 2 * 3_600_000,
+      teams,
+      names: ["a", "b"],
+      winner: 0,
+      score: [3, 1],
+      tier: "c",
+      source: "start.gg" as const,
+    });
+    const written = await t.mutation(internal.startgg.putResults, {
+      results: [
+        row("sgg-set-1", ["ps-team-kc", "ps-team-r1"]),
+        row("sgg-set-2", ["ps-team-kc", "sgg-roster-4-5-6"]),
+      ],
+    });
+    expect(written).toBe(1);
+    expect((await resultsOf(t)).map((r) => r.key).sort()).toEqual(["ps-match-77", "sgg-set-2"]);
+  });
+
+  test("the past's RLCS events give their sets once each, and nothing to show", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW + 30 * 86_400_000);
+    vi.stubEnv("STARTGG_TOKEN", "test");
+    const asked = over();
+    const t = await withRoster();
+    const range = { from: "2026-11-01", to: "2026-11-30" };
+    expect(await settle(t.action(internal.startgg.history, range))).toBe(1);
+    expect((await resultsOf(t)).map((r) => r.key)).toEqual(["sgg-set-9001"]);
+    expect(await matchOf(t, "sgg-set-9001")).toBeFalsy();
+    asked.length = 0;
+    expect(await settle(t.action(internal.startgg.history, range))).toBe(0);
+    expect(asked).toEqual(["tournaments"]);
+  });
+
+  test("an event that PandaScore takes over takes start.gg's sets out of the ratings", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW + 3 * 86_400_000);
+    vi.stubEnv("STARTGG_TOKEN", "test");
+    over();
+    const t = await withRoster();
+    await settle(t.action(internal.startgg.daily, {}));
+    expect(await resultsOf(t)).toHaveLength(1);
+    while ((await t.mutation(internal.startgg.retire, { key: "sgg-event-1201" })) > 0);
+    expect(await resultsOf(t)).toEqual([]);
+    expect(await matchOf(t, "sgg-set-9001")).toBeFalsy();
+  });
+});
+
 // ---- ballchasing.com ----
 
 const player = (name: string, goals: number, score: number) => ({

@@ -247,6 +247,16 @@ minute are allowed; Kiming asks one at a time, 0.8 s apart, and hands on only wh
 licence, as quoted in a search result (the full text could not be read by program), allows using
 the data to run a website and forbids using it for advertising.
 
+Since 2026-11-30 only events played three against three in the usual mode are followed: the first
+event made from start.gg (2026-11-28) was a Heatseeker cup played one against one, its 32
+"teams" single players. Once a followed event is over its finished sets are also kept in
+`results` (`source: "start.gg"`), with each entrant's players read once (one request per fifty
+entrants): an entrant counts as a PandaScore team only by the same name and two of that team's
+players, else by its own players; an event PandaScore has gives only the phases PandaScore has
+none of. The ratings count them only once `STARTGG_RATINGS=on` is set, which waits on a backtest
+with start.gg's own data (docs/research/RATINGS.md §15); `startgg:history` reads the RLCS events
+of a stretch of the past for it, once, by hand.
+
 ## ballchasing.com (Rocket League)
 
 Since 2026-11-29 (`convex/ballchasing.ts`), when the deployment has `BALLCHASING_KEY`. Fans upload

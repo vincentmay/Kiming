@@ -19,7 +19,9 @@ import { disciplineId } from "./validators";
 import { HISTORY_WEEKS } from "./ratingsWalk";
 
 /**
- * Kiming's own team ratings, from every finished series PandaScore lists for the rated games.
+ * Kiming's own team ratings, from every finished series PandaScore lists for the rated games
+ * (and Rocket League's sets from start.gg, kept by `startgg.ts` and counted only once switched
+ * on: docs/research/RATINGS.md §15).
  *
  * Two jobs. Once an hour `backfill` reads finished matches, the newest first, a hundred to a
  * page: at first back through two years, a little each hour; once that is done, only the pages
@@ -50,7 +52,7 @@ const OVERLAP = DAY;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** A result as it is kept. */
-const result = v.object({
+export const result = v.object({
   key: v.string(),
   game: disciplineId,
   at: v.number(),
@@ -63,6 +65,7 @@ const result = v.object({
   event: v.optional(v.string()),
   stage: v.optional(v.string()),
   lan: v.optional(v.boolean()),
+  source: v.optional(v.literal("start.gg")),
 });
 
 /** A league as kept beside the results (`leagues`). */
@@ -261,9 +264,16 @@ export const backfill = internalAction({
   },
 });
 
-/** One page of a game's results, the oldest first, with only what the ratings need. */
+/**
+ * One page of a game's results, the oldest first, with only what the ratings need: PandaScore's,
+ * and start.gg's too where `startgg` is set (RATINGS.md §15).
+ */
 export const page = internalQuery({
-  args: { game: disciplineId, paginationOpts: paginationOptsValidator },
+  args: {
+    game: disciplineId,
+    paginationOpts: paginationOptsValidator,
+    startgg: v.optional(v.boolean()),
+  },
   returns: v.object({
     results: v.array(
       v.object({
@@ -274,16 +284,22 @@ export const page = internalQuery({
         score: v.array(v.number()),
         tier: v.optional(v.string()),
         league: v.optional(v.string()),
+        source: v.optional(v.literal("start.gg")),
       }),
     ),
     isDone: v.boolean(),
     continueCursor: v.string(),
   }),
-  handler: async (ctx, { game, paginationOpts }) => {
-    const found = await ctx.db
-      .query("results")
-      .withIndex("by_game_and_at", (q) => q.eq("game", game))
-      .paginate(paginationOpts);
+  handler: async (ctx, { game, paginationOpts, startgg }) => {
+    const found = await (
+      startgg
+        ? ctx.db.query("results").withIndex("by_game_and_at", (q) => q.eq("game", game))
+        : ctx.db
+            .query("results")
+            .withIndex("by_game_and_source_and_at", (q) =>
+              q.eq("game", game).eq("source", undefined),
+            )
+    ).paginate(paginationOpts);
     return {
       results: found.page.map((r) => ({
         at: r.at,
@@ -293,6 +309,7 @@ export const page = internalQuery({
         score: r.score,
         tier: r.tier,
         league: r.league,
+        source: r.source,
       })),
       isDone: found.isDone,
       continueCursor: found.continueCursor,

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vite-plus/test";
 import {
   type KnownMatch,
+  type RosterTeam,
+  type SggEntrant,
   type SggEvent,
   type SggSet,
   type SggTournament,
@@ -10,10 +12,15 @@ import {
   knownTeam,
   mapEvent,
   pairSets,
+  phasesWithout,
   pickEvents,
   readWatch,
+  resultsOf,
   sameEvent,
   scoresOf,
+  sideKeyOf,
+  teamOfEntrant,
+  threeAside,
   tierOf,
 } from "../src/sources/startgg.ts";
 
@@ -269,5 +276,122 @@ describe("what is followed", () => {
     expect(readWatch(JSON.stringify(watch))).toEqual(watch);
     expect(readWatch("not ours")).toBeUndefined();
     expect(readWatch(undefined)).toBeUndefined();
+  });
+});
+
+describe("results for the ratings", () => {
+  const players = (...ids: number[]) => ids.map((id) => ({ gamerTag: `p${id}`, player: { id } }));
+  const kc: RosterTeam = {
+    id: "ps-team-2",
+    name: "Karmine Corp",
+    short: "KC",
+    handles: ["P1.", "p2", "p3"],
+  };
+
+  test("only events of three against three in the usual mode", () => {
+    const solo = { name: "RPD Rocket League Heatseeker Tournament" };
+    expect(threeAside(solo, { name: "RPD Rocket League Heatseeker Tournament" })).toBe(false);
+    expect(
+      threeAside({ name: "Weekly Cup" }, { name: "Main", teamRosterSize: { maxPlayers: 1 } }),
+    ).toBe(false);
+    expect(
+      threeAside({ name: "Weekly Cup" }, { name: "Main", teamRosterSize: { maxPlayers: 4 } }),
+    ).toBe(true);
+    // Where start.gg gives no team size, the names decide.
+    expect(threeAside({ name: "RLCS 2027 - Open 1" }, { name: "Open Qualifier" })).toBe(true);
+    const listedSolo: SggTournament[] = [
+      {
+        id: 1,
+        name: "Sunday Cup",
+        slug: "tournament/sunday-cup",
+        events: [
+          { id: 11, name: "Main", slug: "x", numEntrants: 64, teamRosterSize: { maxPlayers: 1 } },
+        ],
+      },
+    ];
+    expect(pickEvents(listedSolo)).toEqual([]);
+  });
+
+  test("an entrant is a team Kiming has by its name and two of its players, not by either alone", () => {
+    const entrant = (name: string, ...ids: number[]): SggEntrant => ({
+      id: 1,
+      name,
+      participants: players(...ids),
+    });
+    expect(teamOfEntrant(entrant("Karmine Corp", 1, 2, 9), [kc])?.id).toBe("ps-team-2");
+    expect(teamOfEntrant(entrant("KC", 1, 3, 9), [kc])?.id).toBe("ps-team-2");
+    // A namesake with other players, and the same players under another name.
+    expect(teamOfEntrant(entrant("Karmine Corp", 1, 8, 9), [kc])).toBeUndefined();
+    expect(teamOfEntrant(entrant("New Org", 1, 2, 3), [kc])).toBeUndefined();
+    // Two teams that would both do: neither is taken.
+    const twin = { ...kc, id: "ps-team-3" };
+    expect(teamOfEntrant(entrant("Karmine Corp", 1, 2, 3), [kc, twin])).toBeUndefined();
+  });
+
+  test("a side is the team matched, else its players; fewer than three players is no team", () => {
+    const team = (name: string, ...ids: number[]) => ({
+      id: 1,
+      name,
+      participants: players(...ids),
+    });
+    expect(sideKeyOf(team("Karmine Corp", 1, 2, 3), [kc])).toBe("ps-team-2");
+    expect(sideKeyOf(team("Rule One", 30, 4, 12), [kc])).toBe("sgg-roster-12-30-4");
+    expect(sideKeyOf(team("Rule One", 12, 4, 30), [])).toBe("sgg-roster-12-30-4");
+    expect(sideKeyOf(team("Solo", 1), [kc])).toBeUndefined();
+    expect(sideKeyOf({ id: 1, name: "Nobody" }, [kc])).toBeUndefined();
+  });
+
+  const sides = new Map([
+    [501, "ps-team-2"],
+    [502, "sgg-roster-4-5-6"],
+    [503, "sgg-roster-7-8-9"],
+    [504, "sgg-roster-10-11-12"],
+  ]);
+
+  test("finished sets with a score count; one under way, one not begun and a preview do not", () => {
+    const rows = resultsOf(event, sets, { rlcs: true }, sides);
+    expect(rows.map((r) => [r.key, r.teams, r.winner, r.score, r.tier, r.source])).toEqual([
+      ["sgg-set-9001", ["ps-team-2", "sgg-roster-4-5-6"], 0, [3, 1], "b", "start.gg"],
+      ["sgg-set-9002", ["sgg-roster-7-8-9", "sgg-roster-10-11-12"], 1, [1, 3], "b", "start.gg"],
+    ]);
+    expect(rows[0]).toMatchObject({
+      game: "rocket-league",
+      at: 1_795_275_600_000,
+      names: ["Karmine Corp", "Rule One"],
+      event: "sgg-event-1201",
+      stage: "sgg-phase-10",
+      lan: false,
+    });
+  });
+
+  test("a forfeit, a side without a key and a set without its score say nothing of play", () => {
+    const base = set(9001);
+    const slots = base.slots!;
+    const forfeit: SggSet = {
+      ...base,
+      slots: [slots[0]!, { ...slots[1]!, standing: { stats: { score: { value: -1 } } } }],
+    };
+    const bare: SggSet = {
+      ...base,
+      games: [],
+      slots: slots.map((s) => ({ ...s, standing: null })),
+    };
+    expect(resultsOf(event, [forfeit, bare], { rlcs: true }, sides)).toEqual([]);
+    const unknown = new Map([[501, "ps-team-2"]]);
+    expect(resultsOf(event, [base], { rlcs: true }, unknown)).toEqual([]);
+  });
+
+  test("where PandaScore has some of an event, only the phases it has none of are taken", () => {
+    const two: SggEvent = {
+      ...event,
+      phases: [...event.phases!, { id: 11, name: "Swiss", phaseOrder: 2, bracketType: "SWISS" }],
+    };
+    const later: SggSet = { ...set(9002), id: 9200, phaseGroup: { id: 71, phase: { id: 11 } } };
+    const without = phasesWithout(two, [later]);
+    expect([...without]).toEqual([10]);
+    expect(
+      resultsOf(two, [set(9001), later], { rlcs: true }, sides, without).map((r) => r.key),
+    ).toEqual(["sgg-set-9001"]);
+    expect(resultsOf(two, [set(9001)], { rlcs: true }, sides, new Set())).toEqual([]);
   });
 });

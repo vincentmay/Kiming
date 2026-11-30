@@ -60,6 +60,56 @@ export function lineupsBy(spans: Spans): (team: string, at: number) => string[] 
   };
 }
 
+/**
+ * A side known only from start.gg (`sgg-roster-…`, a team by its players there): its results
+ * count in the fit, but it has no page, so it gets no row, place, history or season.
+ */
+export const startggOnly = (team: string) => team.startsWith("sgg-");
+
+/** A result as `ratings.page` gives it. */
+export interface KeptResult {
+  at: number;
+  teams: string[];
+  names: string[];
+  winner?: number;
+  score: number[];
+  tier?: string;
+  league?: string;
+  source?: "start.gg";
+}
+
+/**
+ * The series one game's fit reads, from the results kept, with each side's line-up that day.
+ * start.gg's sets (RATINGS.md §15) are read only with `startgg` on; a team goes by the name it
+ * last played under at PandaScore, never by an entrant's name at start.gg.
+ */
+export function seriesOf(
+  results: Iterable<KeptResult>,
+  lineupAt: (team: string, at: number) => string[] | undefined,
+  { startgg = false }: { startgg?: boolean } = {},
+): { list: SeriesPlayed[]; names: Map<string, string> } {
+  const list: SeriesPlayed[] = [];
+  const names = new Map<string, string>();
+  for (const r of results) {
+    if (r.source === "start.gg" && !startgg) continue;
+    const [a, b] = r.teams;
+    if (!a || !b) continue;
+    list.push({
+      at: r.at,
+      teams: [a, b],
+      score: r.score,
+      winner: r.winner,
+      tier: r.tier,
+      lineups: [lineupAt(a, r.at), lineupAt(b, r.at)],
+      ...(r.league && { league: r.league }),
+    });
+    if (r.source) continue;
+    if (r.names[0]) names.set(a, r.names[0]);
+    if (r.names[1]) names.set(b, r.names[1]);
+  }
+  return { list, names };
+}
+
 /** One weekly point of a team's or a group's history. */
 export interface Point {
   key: string;
