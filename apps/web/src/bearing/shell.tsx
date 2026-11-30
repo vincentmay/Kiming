@@ -25,6 +25,7 @@ import { FinderOver } from "./find";
 import { WatchDock } from "./streams";
 import { ScoresPill } from "./later";
 import { Invitations } from "./invite";
+import { Farewell } from "./delete";
 import { AccountLink, Logo, Waiting } from "./ui";
 
 const TABS = [
@@ -321,6 +322,8 @@ export function Shell() {
         <WatchDock />
         {/* An account offered where it is worth something, and alerts once something is followed. */}
         <Invitations />
+        {/* Once an account is deleted, a word that it is gone. */}
+        <Farewell />
       </Origin>
     </Chrome>
   );

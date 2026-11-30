@@ -1,0 +1,165 @@
+/*
+ * Deleting an account (`delete.tsx`): the row at the foot of Settings, the sheet that says what
+ * goes, and the word at the top of Live afterwards. Red is kept for the one step that deletes,
+ * as Clerk's own screens have it; it is never a status colour anywhere else.
+ */
+
+.bx {
+  --danger: #c62828;
+  --on-danger: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  .bx:not([data-theme="light"]) {
+    --danger: #ff8a80;
+    --on-danger: #1a0402;
+  }
+}
+.bx[data-theme="dark"] {
+  --danger: #ff8a80;
+  --on-danger: #1a0402;
+}
+
+/* The row's button: quiet like its neighbours, its words in red. */
+.bx .bx-del-open {
+  color: var(--danger);
+}
+
+.bx-del-rows {
+  margin: 0;
+  list-style: none;
+}
+.bx-del h3:first-of-type {
+  margin-top: 18px;
+}
+.bx .bx-del-stays {
+  margin: 0;
+  padding: 15px 16px;
+  border-radius: 22px;
+  border: 1px solid var(--hair);
+  font-size: 14.5px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--ink2);
+}
+.bx .bx-del-stays b {
+  color: var(--ink);
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.bx .bx-sheet-go .bx-btn[data-k="danger"] {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+.bx .bx-sheet-go .bx-btn:disabled {
+  cursor: default;
+  transform: none;
+  filter: none;
+}
+.bx .bx-sheet-go .bx-btn[data-k="danger"]:disabled {
+  opacity: 0.82;
+}
+.bx .bx-sheet-go .bx-btn[data-k="quiet"]:disabled {
+  opacity: 0.4;
+}
+.bx .bx-sheet-go .bx-btn[data-k="danger"]:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 3px;
+}
+.bx-del-spin {
+  animation: bx-del-spin 0.8s linear infinite;
+}
+@keyframes bx-del-spin {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+.bx .bx-del-failed {
+  margin-top: 10px;
+  color: var(--danger);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* ---- Afterwards, at the top of Live ---- */
+
+.bx-bye {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 80px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+.bx .bx-bye-in {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 10px 22px 10px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: var(--sh), var(--gloss);
+  color: var(--ink);
+  text-align: left;
+  animation: bx-bye-in 0.5s var(--spring) both;
+}
+.bx-bye[data-leaving] .bx-bye-in {
+  animation: bx-bye-out 0.28s var(--out) both;
+}
+.bx-bye-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.bx-bye-in b {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.bx-bye-in small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+@keyframes bx-bye-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}
+@keyframes bx-bye-out {
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+}
+@media (max-width: 899.98px) {
+  .bx-bye {
+    top: calc(env(safe-area-inset-top) + 68px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx .bx-bye-in,
+  .bx-bye[data-leaving] .bx-bye-in {
+    animation-duration: 1ms;
+  }
+  .bx-del-spin {
+    animation-duration: 2.4s;
+  }
+}

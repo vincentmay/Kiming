@@ -118,7 +118,9 @@ export function Privacy() {
         </li>
         <li>
           <HardDrive size={20} aria-hidden />
-          <span>An account holds only what it needs to work, and you can have it deleted.</span>
+          <span>
+            An account holds only what it needs to work, and you can delete it in the app.
+          </span>
         </li>
       </ul>
 
@@ -224,7 +226,7 @@ export function Privacy() {
           </Item>
           <Item
             name="At Convex"
-            keep="Until you remove it, or the account is deleted. The record of sent alerts: 3 days."
+            keep="Until you remove it, or the account is deleted, which deletes it at once. The record of sent alerts: 3 days."
           >
             Stored under an ID from Clerk, not your email: what you follow, with its alert switches;
             the matches whose hidden score you revealed; the secret part of your calendar link; your
@@ -291,9 +293,14 @@ export function Privacy() {
           77).
         </p>
         <p>
-          <b>Deleting your account.</b> Email <Mail /> from the address of your account. We then
-          delete the account at Clerk and everything Kiming holds for it, within one month at the
-          latest. What you follow can be removed in the app at any time.
+          <b>Deleting your account.</b> In Settings, under Delete account. Everything Kiming holds
+          for the account at Convex is deleted at once, then the account at Clerk, which removes its
+          own copy under{" "}
+          <a href="https://clerk.com/legal/privacy" rel="noreferrer" target="_blank">
+            its privacy policy
+          </a>
+          . If you cannot sign in any more, email <Mail /> from the address of your account and we
+          delete it for you, within one month at the latest.
         </p>
         <p>
           You do not have to give us any data: all of Kiming works without an account. An account

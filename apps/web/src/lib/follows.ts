@@ -8,6 +8,8 @@ import { useSyncExternalStore } from "react";
 const KEY = "bearing.follows.v1";
 const listeners = new Set<() => void>();
 let current: Follow[] | null = null;
+/** The defaults the device starts from, as last given. */
+let given: Follow[] = [];
 
 function load(fallback: Follow[]): Follow[] {
   try {
@@ -42,6 +44,7 @@ export function storedFollows(): Follow[] | null {
 }
 
 export function useFollows(defaults: Follow[]): Follow[] {
+  given = defaults;
   if (current === null) current = load(defaults);
   return useSyncExternalStore(
     (l) => {
@@ -86,4 +89,18 @@ export function setGameMinor(id: string, minor: boolean) {
 
 export function resetFollows(defaults: Follow[]) {
   set(defaults);
+}
+
+/**
+ * Forgets what this device follows, as if it had never followed anything: once an account is
+ * deleted, whatever was carried into it from here goes too.
+ */
+export function forgetDeviceFollows() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage unavailable: nothing was kept in it.
+  }
+  current = given;
+  for (const l of listeners) l();
 }
