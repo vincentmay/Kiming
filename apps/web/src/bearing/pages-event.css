@@ -1103,7 +1103,8 @@ a.bx-rg-tie:active {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--edge);
 }
-/* A season of matches in one stage: whom each was against, on the colour of how it went. */
+/* A season of matches in one stage: whom each was against, on the colour of how it went
+   (green won, red lost), and nothing else drawn on it. */
 .bx-way-marks {
   display: flex;
   flex-wrap: wrap;
@@ -1121,11 +1122,9 @@ a.bx-rg-tie:active {
 }
 .bx-way-marks a[data-k="won"] {
   background: var(--go-soft);
-  box-shadow: inset 0 -2px 0 var(--go);
 }
 .bx-way-marks a[data-k="lost"] {
   background: var(--stop-soft);
-  box-shadow: inset 0 -2px 0 var(--stop);
 }
 .bx-way-marks a[data-k="live"] {
   box-shadow: inset 0 0 0 1.5px var(--accent);
