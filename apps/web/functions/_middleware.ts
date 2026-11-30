@@ -130,9 +130,7 @@ type Word = Told | "missing" | null;
 /** How long the backend's word on a page stays at hand once it is no longer fresh. */
 const HELD = 7 * 24 * 60 * 60;
 /** How long a reader that does not run the app is made to wait for the backend. */
-const PATIENCE = 4000;
-/** How long someone opening the app is, and only where nothing at all is at hand. */
-const HURRY = 600;
+const PATIENCE = 8000;
 
 /** Until when a kept answer is fresh, in milliseconds, on the answer itself. */
 const UNTIL = "X-Fresh-Until";
@@ -148,20 +146,29 @@ function attr(value: string): string {
     .replace(/>/g, "&gt;");
 }
 
-/** Programs that read pages: search engines, previews, tools. */
+/**
+ * Programs that read pages, by what they call themselves: search engines, previews, tools.
+ * No name of a company is in it on its own: the Bing, Yandex, Baidu and DuckDuckGo apps are
+ * browsers that people open pages in, and their crawlers all call themselves a bot or a spider.
+ */
 const READER =
-  /bot|crawl|spider|slurp|preview|fetch|scrape|monitor|lighthouse|headless|facebookexternalhit|whatsapp|telegram|discord|slack|embedly|google|bing|yandex|baidu|duckduck|curl|wget|python|node|okhttp|java\b/i;
+  /bot|crawl|spider|slurp|preview|fetch|scrap|monitor|lighthouse|headless|facebookexternalhit|whatsapp|embedly|google-|-google|googleother|googleproducer|curl|wget|python|node|okhttp|java\b/i;
+
+/** What a browser calls itself, as far as that goes. */
+const BROWSER = /^Mozilla\/5\.0 \(.*(AppleWebKit|Gecko)\//;
 
 /**
- * Whether the request is someone opening the app in a browser: it says so itself (browsers of
- * the last years mark a page being opened), and does not name itself a program. Anything that
- * leaves a doubt is taken for a reader that runs no script, and is given the whole page.
+ * Whether the request is someone opening the app in a browser: it does not name itself a
+ * program, and either says that a page is being opened (browsers of the last years do) or,
+ * saying nothing of the kind, calls itself a browser (older ones, an iPhone a few years old).
+ * Erring this way costs a program the written-out page once, where none is at hand; erring
+ * the other way would keep a person waiting.
  */
 function inBrowser(request: Request): boolean {
-  return (
-    request.headers.get("Sec-Fetch-Mode") === "navigate" &&
-    !READER.test(request.headers.get("User-Agent") ?? "")
-  );
+  const agent = request.headers.get("User-Agent") ?? "";
+  if (READER.test(agent)) return false;
+  const mode = request.headers.get("Sec-Fetch-Mode");
+  return mode === "navigate" || (mode === null && BROWSER.test(agent));
 }
 
 async function read(answer: Response): Promise<Word> {
@@ -171,6 +178,9 @@ async function read(answer: Response): Promise<Word> {
   return { page: told.page ?? null, share: told.share ?? null };
 }
 
+/** The questions on their way to the backend, by address: a second reader waits for the first's. */
+const asking = new Map<string, Promise<Word | undefined>>();
+
 /**
  * What the backend says of the page at `path`, and of the card `target` names.
  *
@@ -178,11 +188,13 @@ async function read(answer: Response): Promise<Word> {
  * a match being played, a day for one that is over), and at hand for a week after that.
  *
  * - A fresh answer is given to everyone.
- * - A reader that runs no script is otherwise made to wait for the backend, so that what it
- *   reads is current; only where the backend does not answer is it given the older one.
- * - Someone opening the app never waits for an answer that is at hand, however old: the
- *   written-out page is not what they see. The backend is asked meanwhile, for the next
- *   reader. Where nothing is at hand they wait a moment at most.
+ * - Someone opening the app never waits: they are given what is at hand, however old, or
+ *   nothing. The written-out page is not what they see, and the app says its own title. The
+ *   backend is asked meanwhile, for the next reader.
+ * - A reader that runs no script is made to wait for the backend, so that what it reads is
+ *   current. Where the backend does not answer it is given the older page; an older "there is
+ *   no such thing" is not repeated on the backend's behalf, since the thing may be there by
+ *   now: the page then goes out as it is, and the app says what it is.
  */
 async function ask(
   context: Context,
@@ -193,49 +205,53 @@ async function ask(
   const share = target ? `${target.kind}/${target.id}` : "";
   // Without a place to keep answers (a test, a server that has none), each one is asked for.
   const cache = context.waitUntil ? (caches as unknown as { default: Cache }).default : undefined;
-  const key = new Request(
-    `${origin}/__seo${path === "/" ? "/index" : path}${share ? `?s=${encodeURIComponent(share)}` : ""}`,
-  );
+  const address = `${origin}/__seo${path === "/" ? "/index" : path}${share ? `?s=${encodeURIComponent(share)}` : ""}`;
+  const key = new Request(address);
   const kept = await cache?.match(key);
   if (kept && Date.now() < Number(kept.headers.get(UNTIL))) return read(kept);
 
-  const fresh = (async (): Promise<Word | undefined> => {
-    try {
-      const answer = await fetch(
-        `${storeOf(context.env)}/seo?path=${encodeURIComponent(path)}&origin=${encodeURIComponent(origin)}` +
-          (share ? `&share=${encodeURIComponent(share)}` : ""),
-        { signal: AbortSignal.timeout(PATIENCE) },
-      );
-      // Only the backend's own word counts, above all its "there is no such thing": an
-      // answer from anything else (a backend without this yet) says nothing about the page.
-      if (!answer.headers.has("X-Kiming-Seo")) return undefined;
-      const allowed = Number(/max-age=(\d+)/.exec(answer.headers.get("Cache-Control") ?? "")?.[1]);
-      const keep = new Response(answer.body, {
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": `public, max-age=${HELD}`,
-          [UNTIL]: String(Date.now() + (allowed || 0) * 1000),
-          ...(answer.status === 404 ? { [MISSING]: "1" } : {}),
-        },
-      });
-      if (allowed && cache) context.waitUntil?.(cache.put(key, keep.clone()));
-      return await read(keep);
-    } catch {
-      return undefined;
-    }
-  })();
+  let fresh = asking.get(address);
+  if (!fresh) {
+    fresh = (async (): Promise<Word | undefined> => {
+      try {
+        const answer = await fetch(
+          `${storeOf(context.env)}/seo?path=${encodeURIComponent(path)}&origin=${encodeURIComponent(origin)}` +
+            (share ? `&share=${encodeURIComponent(share)}` : ""),
+          { signal: AbortSignal.timeout(PATIENCE) },
+        );
+        // Only the backend's own word counts, above all its "there is no such thing": an
+        // answer from anything else (a backend without this yet) says nothing about the page.
+        if (!answer.headers.has("X-Kiming-Seo")) return undefined;
+        const allowed = Number(
+          /max-age=(\d+)/.exec(answer.headers.get("Cache-Control") ?? "")?.[1],
+        );
+        const keep = new Response(answer.body, {
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": `public, max-age=${HELD}`,
+            [UNTIL]: String(Date.now() + (allowed || 0) * 1000),
+            ...(answer.status === 404 ? { [MISSING]: "1" } : {}),
+          },
+        });
+        if (allowed && cache) context.waitUntil?.(cache.put(key, keep.clone()));
+        return await read(keep);
+      } catch {
+        return undefined;
+      } finally {
+        asking.delete(address);
+      }
+    })();
+    asking.set(address, fresh);
+  }
 
   if (inBrowser(context.request)) {
     context.waitUntil?.(fresh);
-    if (kept) return read(kept);
-    const soon = await Promise.race([
-      fresh,
-      new Promise<undefined>((done) => setTimeout(() => done(undefined), HURRY)),
-    ]);
-    return soon ?? null;
+    return kept ? read(kept) : null;
   }
   const word = await fresh;
-  return word !== undefined ? word : kept ? read(kept) : null;
+  if (word !== undefined) return word;
+  const older = kept ? await read(kept) : null;
+  return older === "missing" ? null : older;
 }
 
 export async function onRequest(context: Context): Promise<Response> {
@@ -299,7 +315,7 @@ export async function onRequest(context: Context): Promise<Response> {
 
   const { page, share } = told;
   // What a preview shows is the card's; a page without a card is previewed by its own words.
-  const title = page?.title ?? `${share?.title} · Kiming`;
+  const title = page?.title ?? (share?.title ? `${share.title} · Kiming` : "Kiming");
   const description = page?.description ?? share?.description ?? "";
   const shownTitle = share?.title ?? page?.title ?? "Kiming";
   const shownLine = share?.description ?? description;

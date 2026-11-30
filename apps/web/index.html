@@ -45,6 +45,10 @@
       crossorigin
       href="/node_modules/@fontsource-variable/zalando-sans/files/zalando-sans-latin-wdth-normal.woff2"
     />
+    <script>
+      // Scripts run here: said before anything is drawn, for the page's own styles (below).
+      document.documentElement.classList.add("scripted");
+    </script>
     <style>
       /* Before anything has loaded: the ground in the right colour and the mark in its place,
          so that the page does not begin as a white or an empty one. */
@@ -61,79 +65,35 @@
       .boot {
         display: none;
       }
-      /* The page written out for a reader that runs no script (functions/_middleware.ts):
-         there for a search engine and a screen reader, out of sight while the app draws the
-         same in its own way, and taken away once it has. */
+      /* The page written out for a reader that runs no script (functions/_middleware.ts). It
+         is a plain page, in plain sight. Where scripts run (the mark set on the page below),
+         the app draws the same in its own way: the written-out page is then out of sight,
+         there for a screen reader while the app loads, and taken away once the app has drawn
+         the page. */
       .pre {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px 16px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      .pre a {
+        color: inherit;
+      }
+      .scripted .pre {
         position: absolute;
         width: 1px;
         height: 1px;
+        margin: 0;
+        padding: 0;
         overflow: hidden;
         clip-path: inset(50%);
         white-space: nowrap;
       }
-      .boot .m1 {
-        fill: #c3d1fe;
-      }
-      .boot .m2 {
-        fill: #6a85fd;
-      }
-      .boot .m3 {
-        fill: #3140d6;
-      }
-      @media (prefers-color-scheme: dark) {
-        .boot .m1 {
-          fill: #2232ae;
-        }
-        .boot .m2 {
-          fill: #4761f0;
-        }
-        .boot .m3 {
-          fill: #9fb5fe;
-        }
-      }
-      @media (min-width: 900px) {
-        .boot {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          max-width: 1040px;
-          height: 74px;
-          margin: 0 auto;
-          padding: 0 32px;
-          box-sizing: border-box;
-          font:
-            800 24px/1 system-ui,
-            sans-serif;
-          letter-spacing: -0.05em;
-          opacity: 0.9;
-        }
-      }
     </style>
   </head>
   <body>
-    <!-- Without scripts the app never comes: the page written out is then the page. -->
-    <noscript>
-      <style>
-        .pre {
-          position: static;
-          width: auto;
-          height: auto;
-          overflow: visible;
-          clip-path: none;
-          white-space: normal;
-          max-width: 720px;
-          margin: 0 auto;
-          padding: 24px 16px;
-          font:
-            16px/1.5 system-ui,
-            sans-serif;
-        }
-        .pre a {
-          color: inherit;
-        }
-      </style>
-    </noscript>
     <div id="app">
       <div class="boot" aria-hidden="true">
         <svg height="19" viewBox="-1904.8 -769.47 5883 973.47">

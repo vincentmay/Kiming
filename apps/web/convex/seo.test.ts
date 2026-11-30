@@ -3,9 +3,9 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import schema from "./schema";
+import { SHARD } from "./seo";
 
 const modules = import.meta.glob("./**/*.ts");
-const origin = "https://example.test";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -29,7 +29,7 @@ async function rows(t: Awaited<ReturnType<typeof sampleStore>>) {
 describe("a page written out", () => {
   test("an empty store says nothing about any page", async () => {
     const t = convexTest(schema, modules);
-    expect(await t.query(internal.seo.team, { origin, id: "x" })).toEqual({ state: "loading" });
+    expect(await t.query(internal.seo.team, { id: "x" })).toEqual({ state: "loading" });
     expect(await t.query(internal.seo.base, {})).toBeNull();
   });
 
@@ -37,14 +37,14 @@ describe("a page written out", () => {
     const t = await sampleStore();
     const { competitors } = await rows(t);
     const player = competitors.find((c) => c.doc.kind === "player")!;
-    expect(await t.query(internal.seo.team, { origin, id: "nobody" })).toEqual({
+    expect(await t.query(internal.seo.team, { id: "nobody" })).toEqual({
       state: "missing",
     });
-    expect(await t.query(internal.seo.team, { origin, id: player.key })).toEqual({
+    expect(await t.query(internal.seo.team, { id: player.key })).toEqual({
       state: "missing",
     });
-    expect(await t.query(internal.seo.match, { origin, id: "none" })).toEqual({ state: "missing" });
-    expect(await t.query(internal.seo.ranking, { origin, id: "golf" })).toEqual({
+    expect(await t.query(internal.seo.match, { id: "none" })).toEqual({ state: "missing" });
+    expect(await t.query(internal.seo.ranking, { id: "golf" })).toEqual({
       state: "missing",
     });
   });
@@ -53,7 +53,7 @@ describe("a page written out", () => {
     const t = await sampleStore();
     const { competitors } = await rows(t);
     const team = competitors.find((c) => c.doc.kind === "team")!;
-    const found = await t.query(internal.seo.team, { origin, id: team.key });
+    const found = await t.query(internal.seo.team, { id: team.key });
     if (found.state !== "ok") throw new Error(found.state);
     expect(found.page.path).toBe(`/team/${team.key}`);
     expect(found.page.html).toContain("<h1>");
@@ -67,7 +67,7 @@ describe("a page written out", () => {
     const match = matches.find(
       (m) => m.doc.status === "finished" && m.doc.sides.every((s) => s.competitorId),
     )!;
-    const found = await t.query(internal.seo.match, { origin, id: match.key });
+    const found = await t.query(internal.seo.match, { id: match.key });
     if (found.state !== "ok") throw new Error(found.state);
     expect(found.page.html).toContain(`href="/tournament/${match.doc.tournamentId}"`);
     for (const side of match.doc.sides.slice(0, 2))
@@ -80,10 +80,10 @@ describe("a page written out", () => {
     const t = await sampleStore();
     const { tournaments } = await rows(t);
     for (const { key } of tournaments.slice(0, 4)) {
-      const found = await t.query(internal.seo.event, { origin, id: key });
+      const found = await t.query(internal.seo.event, { id: key });
       expect(found.state, key).toBe("ok");
     }
-    const all = await t.query(internal.seo.rankings, { origin });
+    const all = await t.query(internal.seo.rankings, {});
     expect(all.state).toBe("ok");
   });
 });
@@ -196,5 +196,150 @@ describe("the sitemaps' lists", () => {
     const after = await listed(t);
     const added = after.match!.filter((id) => id.startsWith("round-"));
     expect([...added].sort()).toEqual(round);
+  });
+});
+
+describe("a list of the sitemaps", () => {
+  test("never grows past what a row may hold: a full one is followed by another", async () => {
+    const t = await sampleStore();
+    await t.mutation(internal.seo.index, {});
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(100));
+    // More new players than one list holds.
+    const many = SHARD + 300;
+    await t.run(async (ctx) => {
+      for (let i = 0; i < many; i++)
+        await ctx.db.insert("competitors", {
+          key: `crowd-${i}`,
+          doc: {
+            kind: "player",
+            id: `crowd-${i}`,
+            discipline: "chess",
+            handle: `P${i}`,
+            country: "NO",
+          },
+        });
+    });
+    await t.mutation(internal.seo.index, {});
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(100));
+    const { count } = (await t.query(internal.seo.lists, {})).find((l) => l.kind === "player")!;
+    expect(count).toBeGreaterThanOrEqual(2);
+    const all: string[] = [];
+    for (let n = 0; n < count; n++) {
+      const ids = (await t.query(internal.seo.shard, { kind: "player", n }))!;
+      expect(ids.length).toBeLessThanOrEqual(SHARD);
+      all.push(...ids);
+    }
+    expect(all.filter((id) => id.startsWith("crowd-"))).toHaveLength(many);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  test("is filled a set number of steps a day, and goes on the next day from where it stopped", async () => {
+    const t = await sampleStore();
+    // One step only: the run stops there, with what it has reached kept.
+    await t.mutation(internal.seo.index, { left: 1 });
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(100));
+    const after = await t.query(internal.seo.lists, {});
+    expect(after.find((l) => l.kind === "team")!.count).toBe(1);
+    expect(after.find((l) => l.kind === "match")!.count).toBe(0);
+    // The next day's run takes up the rest.
+    await t.mutation(internal.seo.index, {});
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(100));
+    const done = await t.query(internal.seo.lists, {});
+    expect(done.find((l) => l.kind === "match")!.count).toBe(1);
+    const teams = (await t.query(internal.seo.shard, { kind: "team", n: 0 }))!;
+    expect(new Set(teams).size).toBe(teams.length);
+  });
+});
+
+describe("what the site is told over HTTP", () => {
+  const ask = async (t: Awaited<ReturnType<typeof sampleStore>>, query: string) => {
+    const answer = await t.fetch(`/seo?${query}`);
+    return { answer, body: (await answer.json()) as Record<string, any> };
+  };
+
+  test("a page with its preview, written with the site's own address whoever asks", async () => {
+    const t = await sampleStore();
+    const { competitors } = await rows(t);
+    const team = competitors.find((c) => c.doc.kind === "team")!.key;
+    const { answer, body } = await ask(
+      t,
+      `path=/team/${team}&origin=https://somewhere.example&share=team/${team}`,
+    );
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("X-Kiming-Seo")).toBe("1");
+    expect(answer.headers.get("Cache-Control")).toMatch(/max-age=\d+/);
+    expect(body.page.path).toBe(`/team/${team}`);
+    expect(JSON.stringify(body.page.data)).toContain(`https://kiming.vincentmay.com/team/${team}`);
+    expect(JSON.stringify(body)).not.toContain("somewhere.example");
+    expect(body.share.image).toMatch(
+      new RegExp(`^https://kiming\\.vincentmay\\.com/og/team/${team}\\.jpg\\?v=`),
+    );
+  });
+
+  test("the first page and the schedule, with what is on", async () => {
+    const t = await sampleStore();
+    for (const path of ["/", "/schedule", "/rankings"]) {
+      const { answer, body } = await ask(t, `path=${path}`);
+      expect(answer.status, path).toBe(200);
+      expect(body.page.html, path).toContain("<h1>");
+      expect(body.page.html, path).toContain('href="/');
+    }
+  });
+
+  test("'not found' for what is not there, and for what only looks like a kind of page", async () => {
+    const t = await sampleStore();
+    for (const path of [
+      "/team/nobody",
+      "/constructor/x",
+      "/__proto__/x",
+      "/toString/x",
+      "/team/a/b",
+    ]) {
+      const { answer, body } = await ask(t, `path=${path}`);
+      expect(answer.status, path).toBe(404);
+      expect(answer.headers.get("X-Kiming-Seo"), path).toBe("1");
+      expect(body.missing, path).toBe(true);
+    }
+  });
+
+  test("a page the app makes up itself is left to the app", async () => {
+    const t = await sampleStore();
+    for (const path of ["/player/fide-999999999", "/org/no-such-club"]) {
+      const { answer, body } = await ask(t, `path=${path}`);
+      expect(answer.status, path).toBe(200);
+      expect(body.page, path).toBeNull();
+    }
+  });
+
+  test("an address or a card that is not written properly breaks nothing", async () => {
+    const t = await sampleStore();
+    const { competitors } = await rows(t);
+    const team = competitors.find((c) => c.doc.kind === "team")!.key;
+    const odd = await ask(t, `path=/team/${team}&share=team/%25E0%25A4%25A`);
+    expect(odd.answer.status).toBe(200);
+    expect(odd.body.share).toBeNull();
+    expect((await ask(t, `path=/team/%25E0%25A4%25A`)).answer.status).toBe(404);
+    expect((await ask(t, `path=${"/team/".padEnd(400, "x")}`)).answer.status).toBe(404);
+  });
+
+  test("nothing while the store is being loaded, in a way nobody keeps", async () => {
+    const t = convexTest(schema, modules);
+    const answer = await t.fetch("/seo?path=/");
+    expect(answer.status).toBe(503);
+    expect(answer.headers.get("Cache-Control")).toBe("no-store");
+    expect(answer.headers.has("X-Kiming-Seo")).toBe(false);
+  });
+
+  test("the sitemaps, with the site's own addresses", async () => {
+    const t = await sampleStore();
+    await t.mutation(internal.seo.index, {});
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(100));
+    const index = await (await t.fetch("/sitemap/index.xml")).text();
+    for (const name of ["pages", "now", "team-0", "player-0", "tournament-0", "match-0"])
+      expect(index).toContain(`<loc>https://kiming.vincentmay.com/sitemaps/${name}.xml</loc>`);
+    const teams = await (await t.fetch("/sitemap/team-0.xml")).text();
+    expect(teams).toMatch(/<loc>https:\/\/kiming\.vincentmay\.com\/team\/[^<]+<\/loc>/);
+    expect((await t.fetch("/sitemap/team-7.xml")).status).toBe(404);
+    expect((await t.fetch("/sitemap/nonsense.xml")).status).toBe(404);
   });
 });

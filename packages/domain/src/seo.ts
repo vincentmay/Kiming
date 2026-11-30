@@ -252,6 +252,16 @@ export function partsOf(path: string): { kind: string; id: string } {
 }
 
 /**
+ * The one address a page is known by, without the site: the address without its noise, a name
+ * in it written the one way an address writes it. The app and the site come to the same.
+ */
+export function addressOf(path: string): string {
+  const clean = cleanPath(path);
+  const { kind, id } = partsOf(clean);
+  return id && clean.split("/").length === 3 ? `/${kind}/${encodeURIComponent(id)}` : clean;
+}
+
+/**
  * The head of the page at `path`. Null where the page names something `look` does not have
  * (not loaded yet, or not there at all): the caller keeps what it had.
  */
@@ -501,6 +511,16 @@ function eventPlace(t: Tournament): Record<string, unknown> {
   };
 }
 
+/**
+ * An event is described as one only with its place: the search engines that show events ask
+ * for where one is held, and count an event without a place as a mistake in the page. Most
+ * matches are played online or their source names no place; they are then described by the
+ * page's words alone.
+ */
+function placed(data: Record<string, unknown>[]): Record<string, unknown>[] {
+  return data.filter((d) => d["@type"] !== "SportsEvent" || !!d.location);
+}
+
 // ---- Pages ----
 
 export interface MatchData {
@@ -608,7 +628,7 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
   const html = article([
     crumbs.html,
     `<h1>${esc(heading)}</h1>`,
-    `<p>${[d?.name, a(href("tournament", event.id), event.name), esc(where)].filter(Boolean).join(" · ")}</p>`,
+    `<p>${[esc(d?.name), a(href("tournament", event.id), event.name), esc(where)].filter(Boolean).join(" · ")}</p>`,
     result,
     facts([
       ["When", when(match.scheduledAt)],
@@ -639,9 +659,6 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
     ...eventPlace(event),
     ...(event.organizer ? { organizer: { "@type": "Organization", name: event.organizer } } : {}),
     competitor: sides.flatMap((c) => (c ? [sportsTeam(origin, c)] : [])),
-    ...(two && sides[0] && sides[1]
-      ? { homeTeam: sportsTeam(origin, sides[0]), awayTeam: sportsTeam(origin, sides[1]) }
-      : {}),
     superEvent: {
       "@type": "SportsEvent",
       name: event.name,
@@ -654,7 +671,7 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
     path,
     head,
     html,
-    data: [event_, crumbs.data],
+    data: placed([event_, crumbs.data]),
     // A match being played changes by the minute; one still to come may be moved; one that is
     // over stays as it is.
     keep: match.status === "live" ? 120 : over ? 86_400 : 1800,
@@ -870,7 +887,6 @@ export function playerPage(origin: string, data: PlayerData): SeoPage {
         ...(countryName(player.country)
           ? { nationality: { "@type": "Country", name: countryName(player.country) } }
           : {}),
-        ...(d ? { jobTitle: `${d.name} player` } : {}),
         ...(now ? { memberOf: sportsTeam(origin, now.team) } : {}),
       },
       crumbs.data,
@@ -998,7 +1014,7 @@ export function eventPage(origin: string, data: EventData): SeoPage {
     path,
     head,
     html,
-    data: [
+    data: placed([
       {
         "@context": "https://schema.org",
         "@type": "SportsEvent",
@@ -1017,7 +1033,7 @@ export function eventPage(origin: string, data: EventData): SeoPage {
         competitor: participants.slice(0, 40).map((c) => sportsTeam(origin, c)),
       },
       crumbs.data,
-    ],
+    ]),
     keep: data.state === "live" ? 900 : data.state === "final" ? 86_400 : 3600,
   };
 }
@@ -1151,16 +1167,6 @@ export function homePage(origin: string, data: FrontData): SeoPage {
         url: `${origin}/`,
         description: head.description,
         inLanguage: "en",
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        name: BRAND,
-        url: `${origin}/`,
-        applicationCategory: "SportsApplication",
-        operatingSystem: "Any",
-        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        image: `${origin}/icon-512.png`,
       },
     ],
     keep: 600,

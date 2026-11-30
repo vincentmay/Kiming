@@ -121,6 +121,33 @@ describe("a page written out", () => {
     expect(page.keep).toBe(86_400);
   });
 
+  test("an event is described as one only where its place is known", () => {
+    const sides = finished.sides.map((s) => atlas.competitor(s.competitorId));
+    const nowhere = matchPage(ORIGIN, {
+      match: finished,
+      event: { ...event, location: null },
+      disciplines: world.disciplines,
+      sides,
+      rosters: [[], []],
+      meetings: [],
+    });
+    expect(nowhere.data.map((d) => d["@type"])).toEqual(["BreadcrumbList"]);
+    const country = matchPage(ORIGIN, {
+      match: finished,
+      event: { ...event, location: { city: "", country: "SG" } },
+      disciplines: world.disciplines,
+      sides,
+      rosters: [[], []],
+      meetings: [],
+    });
+    const [described] = country.data;
+    expect(described!["@type"]).toBe("SportsEvent");
+    // A country alone does not say the event is played in a hall.
+    expect(described!.eventAttendanceMode).toBeUndefined();
+    expect(JSON.stringify(described)).not.toContain("homeTeam");
+    expect(country.html).toContain("Singapore");
+  });
+
   test("a team lists its players, and leaves a place for its coming matches", () => {
     const players = atlas.roster(team.id).map((r) => r.player);
     const page = teamPage(ORIGIN, {
@@ -217,7 +244,7 @@ describe("a page written out", () => {
       ],
       events: [],
     });
-    expect(page.data[0]!["@type"]).toBe("WebSite");
+    expect(page.data.map((d) => d["@type"])).toEqual(["WebSite"]);
     expect(page.html).toContain("<strong>Live</strong>");
     expect(page.html.match(/<h3>/g)).toHaveLength(2);
     for (const d of world.disciplines) expect(page.html).toContain(`href="/ranking/${d.id}"`);

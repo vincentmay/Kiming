@@ -154,7 +154,6 @@ describe("a page", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    vi.useRealTimers();
   });
 
   test("is given its title, its one address, its data and its facts written out", async () => {
@@ -222,35 +221,104 @@ describe("a page", () => {
   });
 
   test("opened in a browser is not kept waiting for the backend", async () => {
-    vi.useFakeTimers();
-    let answered = false;
-    vi.stubGlobal(
-      "fetch",
-      () =>
-        new Promise<Response>((resolve) =>
-          setTimeout(() => {
-            answered = true;
-            resolve(backend(written));
-          }, 3000),
-        ),
-    );
-    const opening = open(`${HOME}/team/t1`, { headers: { "Sec-Fetch-Mode": "navigate" } });
-    await vi.advanceTimersByTimeAsync(700);
-    const answer = await opening;
-    expect(answered).toBe(false);
-    expect(answer.status).toBe(200);
-    expect(done.appended).toEqual({});
+    let asked = 0;
+    // A backend that never answers.
+    vi.stubGlobal("fetch", () => {
+      asked++;
+      return new Promise<Response>(() => undefined);
+    });
+    const safari =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+    const browsers: Record<string, string>[] = [
+      { "Sec-Fetch-Mode": "navigate", "User-Agent": safari },
+      // An older browser does not say that a page is being opened; it still is one.
+      { "User-Agent": safari.replace("18_0", "15_7").replace("18.0", "15.6") },
+      // An app of a search company is a browser, whatever the company's crawler is called.
+      { "Sec-Fetch-Mode": "navigate", "User-Agent": `${safari} DuckDuckGo/7` },
+    ];
+    for (const [i, headers] of browsers.entries()) {
+      const answer = await open(`${HOME}/team/b${i}`, { headers });
+      expect(answer.status).toBe(200);
+      expect(done.appended).toEqual({});
+    }
+    expect(asked).toBe(browsers.length);
+  });
 
-    // A program that says it is a browser opening a page is still a program, and waits.
-    const reading = open(`${HOME}/team/t1`, {
-      headers: {
-        "Sec-Fetch-Mode": "navigate",
-        "User-Agent": "Mozilla/5.0 (compatible; bingbot/2.0)",
+  test("read by a program waits for the backend, whatever the program says it is", async () => {
+    const agents = [
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+      "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+      "WhatsApp/2.23.20.0",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Google-InspectionTool/1.0",
+      "curl/8.4.0",
+      "",
+    ];
+    for (const [i, agent] of agents.entries()) {
+      done.inner = {};
+      vi.stubGlobal("fetch", async () => backend(written));
+      // Some say, as a browser does, that a page is being opened.
+      await open(`${HOME}/team/p${i}`, {
+        headers: { "User-Agent": agent, ...(i % 2 ? { "Sec-Fetch-Mode": "navigate" } : {}) },
+      });
+      expect(done.inner.title, agent).toBe("T1 – LoL team · Kiming");
+    }
+  });
+
+  test("asked for twice at once is asked of the backend once", async () => {
+    let asked = 0;
+    let answer: (r: Response) => void = () => undefined;
+    vi.stubGlobal("fetch", () => {
+      asked++;
+      return new Promise<Response>((resolve) => (answer = resolve));
+    });
+    const both = [open(`${HOME}/team/twice`), open(`${HOME}/team/twice`)];
+    await new Promise((r) => setTimeout(r, 0));
+    answer(backend(written));
+    await Promise.all(both);
+    expect(asked).toBe(1);
+  });
+
+  test("is given what was kept when the backend does not answer, but never an old 'not found'", async () => {
+    // A place to keep answers, as Cloudflare gives one.
+    const store = new Map<string, Response>();
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (key: Request) => store.get(key.url)?.clone(),
+        put: async (key: Request, answer: Response) => void store.set(key.url, answer),
       },
     });
-    await vi.advanceTimersByTimeAsync(3100);
-    await reading;
+    const waiting: Promise<unknown>[] = [];
+    const visit = (path: string) =>
+      onRequest({
+        request: new Request(path),
+        next: async () => pageFile(),
+        waitUntil: (work) => void waiting.push(work),
+      });
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.includes("gone") ? backend({ missing: true }, 404) : backend(written),
+    );
+    expect((await visit(`${HOME}/team/gone`)).status).toBe(404);
+    await visit(`${HOME}/team/t1`);
+    await Promise.all(waiting);
+    expect(store.size).toBe(2);
+
+    // Later than either answer is fresh, and the backend cannot be reached.
+    vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("unreachable");
+    });
+    done.inner = {};
+    done.appended = {};
+    // The team may be there by now: nothing says it is not.
+    expect((await visit(`${HOME}/team/gone`)).status).toBe(200);
+    expect(done.appended).toEqual({});
+    // What was written out before still stands.
+    await visit(`${HOME}/team/t1`);
     expect(done.inner.title).toBe("T1 – LoL team · Kiming");
+    vi.useRealTimers();
   });
 
   test("that is not the app's is passed on untouched", async () => {

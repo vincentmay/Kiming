@@ -2,8 +2,8 @@
 //
 //   /seo?path=/team/<id>&origin=https://…&share=team/<id>
 //                                           what the page at that address says of itself
-//   /sitemap/index.xml?origin=…             the list of the sitemaps
-//   /sitemap/<name>.xml?origin=…            one sitemap
+//   /sitemap/index.xml                      the list of the sitemaps
+//   /sitemap/<name>.xml                     one sitemap
 //
 // Asked by the app's own server at Cloudflare (`functions/_middleware.ts`), which keeps each
 // answer for as long as `Cache-Control` here says.
@@ -49,17 +49,18 @@ import {
 type Found = FunctionReturnType<typeof internal.seo.match>;
 
 /**
- * The site's own address as it gave it: the one it is known by, or a copy of it on Cloudflare's
- * own addresses or on a developer's machine. Nothing else is taken: the address is written
- * into the answer, and every other one would be an answer kept for nobody.
+ * Where the site answered from, as it says: the address it is known by, or a copy of it on
+ * Cloudflare's own addresses for the project or on a developer's machine. It is used for one
+ * thing, the address of a preview's picture, which a copy serves itself. Any other name is
+ * taken for the site's own: the pages are written with the site's address whoever asks, so a
+ * made-up name has nothing worked out for it.
  */
-function originOf(url: URL): string | null {
+function originOf(url: URL): string {
   const given = url.searchParams.get("origin") ?? "";
-  if (given === SITE) return given;
-  return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)?\.pages\.dev$/.test(given) ||
-    /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(given)
+  return /^https:\/\/([a-z0-9-]+\.)?bearing-1ev\.pages\.dev$/.test(given) ||
+    /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}$/.test(given)
     ? given
-    : null;
+    : SITE;
 }
 
 function json(body: unknown, status: number, keep: number): Response {
@@ -171,22 +172,48 @@ async function matchesFrom(
 const coming = (clock: number) => (m: Match) =>
   m.status === "scheduled" && !m.withdrawn && !m.lapsed && Date.parse(m.scheduledAt) > clock;
 
-/** Matches as lines, with the names of who plays and of the event each belongs to. */
+/** An event as a line of a match names it. */
+type Named = { id: string; name: string; discipline: string };
+
+/**
+ * The events every screen reads at once that are under way or still to come: the same part of
+ * the world's snapshot the edge is given (`edge.ts`), so the store answers from what it kept.
+ * None on the sample, whose events are read with its matches' names.
+ */
+async function openEvents(ctx: ActionCtx, sample: number | null, now: number) {
+  if (sample !== null) return [];
+  return ctx.runQuery(internal.world.frameEvents, {
+    since: eventsSince(now),
+    today: new Date(Math.floor(now / DAY) * DAY).toISOString().slice(0, 10),
+    open: true,
+  });
+}
+
+/**
+ * Matches as lines, with the names of who plays and of the event each belongs to. The events
+ * are the ones given, already at hand; only an event not among them is read, and a whole
+ * event is a large row.
+ */
 async function rows(
   ctx: ActionCtx,
   matches: Match[],
   games: Map<string, string>,
+  known: Named[],
 ): Promise<SeoRow[]> {
   if (!matches.length) return [];
+  const events = new Map<string, Named>(known.map((e) => [e.id, e]));
   const competitors = [
     ...new Set(
       matches.flatMap((m) => m.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : []))),
     ),
   ].sort();
-  const tournaments = [...new Set(matches.map((m) => m.tournamentId))].sort();
+  const tournaments = [...new Set(matches.map((m) => m.tournamentId))]
+    .filter((id) => !events.has(id))
+    .sort()
+    .slice(0, 12);
   const details = await ctx.runQuery(internal.calendars.details, { competitors, tournaments });
   const names = Object.fromEntries(details.names.map((n) => [n.id, n.name]));
-  const events = new Map(details.events.map((e) => [e.id, e]));
+  for (const e of details.events) events.set(e.id, e);
   return matches.map((m) => {
     const event = events.get(m.tournamentId);
     return rowOf(
@@ -202,21 +229,15 @@ const gamesOf = (disciplines: { id: string; name: string }[]) =>
   new Map(disciplines.map((d) => [d.id, d.name]));
 
 /** The first page or the schedule: what is on, and what comes in the next days. */
-async function front(ctx: ActionCtx, origin: string, path: "/" | "/schedule"): Promise<Response> {
+async function front(ctx: ActionCtx, path: "/" | "/schedule"): Promise<Response> {
   const now = Date.now();
   const base = await ctx.runQuery(internal.seo.base, {});
   if (!base) return later();
   const clock = clockOf(base.sample, now);
   const [days, most] = path === "/" ? [3, 60] : [10, 250];
   const [all, open] = await Promise.all([
-    matchesFrom(ctx, base.sample, now, clock - DAY),
-    base.sample === null
-      ? ctx.runQuery(internal.world.frameEvents, {
-          since: eventsSince(now),
-          today: new Date(Math.floor(now / DAY) * DAY).toISOString().slice(0, 10),
-          open: true,
-        })
-      : [],
+    matchesFrom(ctx, base.sample, now, clock),
+    openEvents(ctx, base.sample, now),
   ]);
   const next = all.settled
     .filter(coming(clock))
@@ -225,7 +246,7 @@ async function front(ctx: ActionCtx, origin: string, path: "/" | "/schedule"): P
     .slice(0, most);
   const playing = all.live.slice(0, 40);
   const games = gamesOf(base.disciplines);
-  const lines = await rows(ctx, [...playing, ...next], games);
+  const lines = await rows(ctx, [...playing, ...next], games, open);
   const today = new Date(clock).toISOString().slice(0, 10);
   const data: FrontData = {
     disciplines: base.disciplines,
@@ -243,7 +264,7 @@ async function front(ctx: ActionCtx, origin: string, path: "/" | "/schedule"): P
         game: games.get(t.discipline),
       })),
   };
-  return told(path === "/" ? homePage(origin, data) : schedulePage(origin, data), null);
+  return told(path === "/" ? homePage(SITE, data) : schedulePage(SITE, data), null);
 }
 
 /** A team's or a player's coming matches put into their page, where it has a place for them. */
@@ -254,7 +275,10 @@ async function withUpcoming(ctx: ActionCtx, page: SeoPage, follow: string[]): Pr
   let section = "";
   if (base) {
     const clock = clockOf(base.sample, now);
-    const all = await matchesFrom(ctx, base.sample, now, clock - DAY);
+    const [all, open] = await Promise.all([
+      matchesFrom(ctx, base.sample, now, clock),
+      openEvents(ctx, base.sample, now),
+    ]);
     const mine = (m: Match) =>
       m.sides.some((s) => s.competitorId && follow.includes(s.competitorId));
     const next = all.settled
@@ -262,11 +286,17 @@ async function withUpcoming(ctx: ActionCtx, page: SeoPage, follow: string[]): Pr
       .filter(mine)
       .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
       .slice(0, 8);
-    section = upcomingSection(
-      await rows(ctx, [...all.live.filter(mine).slice(0, 3), ...next], gamesOf(base.disciplines)),
-    );
+    const lines = [...all.live.filter(mine).slice(0, 3), ...next];
+    section = upcomingSection(await rows(ctx, lines, gamesOf(base.disciplines), open));
   }
-  return { ...page, html: page.html.replace(UPCOMING_MARK, section) };
+  // Put in as it is: a name with a "$" in it is not a pattern.
+  return { ...page, html: page.html.replace(UPCOMING_MARK, () => section) };
+}
+
+/** For how long an event's page may be kept: briefly while it runs, a day once it is over. */
+function eventKeep(span: { start: string; end: string }, now: number): number {
+  if (now < Date.parse(span.start)) return 3600;
+  return now > Date.parse(span.end) + DAY ? 86_400 : 900;
 }
 
 const QUERIES = {
@@ -283,18 +313,17 @@ export const page = httpAction(async (ctx, request) => {
   const url = new URL(request.url);
   const origin = originOf(url);
   const path = cleanPath(url.searchParams.get("path") ?? "");
-  if (!origin || !path.startsWith("/") || path.length > 300) return json({ missing: true }, 404, 0);
+  if (!path.startsWith("/") || path.length > 300) return json({ missing: true }, 404, 0);
 
-  if (path === "/" || path === "/schedule") return front(ctx, origin, path);
+  if (path === "/" || path === "/schedule") return front(ctx, path);
   if (path === "/rankings") {
-    const found: Found = await ctx.runQuery(internal.seo.rankings, { origin });
+    const found: Found = await ctx.runQuery(internal.seo.rankings, {});
     return found.state === "ok" ? told(found.page, null) : later();
   }
-  const preview = previewFor(ctx, origin, url);
   const fixed = plainPage(path);
   if (fixed) {
     // A comparison is the one such page with a card: it is titled by who is compared.
-    const card = await preview;
+    const card = await previewFor(ctx, origin, url);
     const head = card?.title
       ? { ...fixed.head, title: `${card.title} · Kiming`, description: card.description ?? "" }
       : fixed.head;
@@ -302,22 +331,26 @@ export const page = httpAction(async (ctx, request) => {
   }
 
   const { kind, id } = partsOf(path);
-  const query = QUERIES[kind as keyof typeof QUERIES];
+  // Only a kind of page there is: not whatever else an object answers to by name.
+  const query = Object.hasOwn(QUERIES, kind) ? QUERIES[kind as keyof typeof QUERIES] : undefined;
   if (!query || !id || path.split("/").length !== 3) return json({ missing: true }, 404, 3600);
-  const found: Found = await ctx.runQuery(query, { origin, id });
+  const found: Found = await ctx.runQuery(query, { id });
   if (found.state === "loading") return later();
   if (found.state === "missing") {
     // A chess player the store has in no event is still a page: the app looks them up in
     // FIDE's list. So is a club the app puts together from its teams' names. Nothing is
     // written out for such a page, and nothing says it is not there; it may have a preview.
     if ((kind === "player" && /^fide-\d+$/.test(id)) || kind === "org") {
-      const only = await preview;
+      const only = await previewFor(ctx, origin, url);
       return only ? told(null, only) : json({ page: null, share: null }, 200, 3600);
     }
     return json({ missing: true }, 404, 600);
   }
-  const whole = found.follow ? await withUpcoming(ctx, found.page, found.follow) : found.page;
-  return told(whole, await preview);
+  const [whole, preview] = await Promise.all([
+    found.follow ? withUpcoming(ctx, found.page, found.follow) : found.page,
+    previewFor(ctx, origin, url),
+  ]);
+  return told(found.span ? { ...whole, keep: eventKeep(found.span, Date.now()) } : whole, preview);
 });
 
 const STATIC_PATHS = ["/", "/schedule", "/rankings"];
@@ -336,16 +369,22 @@ const findable = (m: Match) =>
   !m.withdrawn && m.sides.length >= 2 && m.sides.every((s) => !!s.competitorId);
 
 /**
- * The pages about what is on: the matches being played, those of the last two weeks and those
- * still to come, before they are old enough for the lists that are kept, and their events.
- * Null while the store is being loaded.
+ * The pages about what is on: the matches being played and those from `back` ago to `ahead`
+ * from now, and their events. Null while the store is being loaded.
  */
-export async function pagesOfNow(ctx: ActionCtx, back: number): Promise<string[] | null> {
+export async function pagesOfNow(
+  ctx: ActionCtx,
+  back: number,
+  ahead = Infinity,
+): Promise<string[] | null> {
   const now = Date.now();
   const base = await ctx.runQuery(internal.seo.base, {});
   if (!base) return null;
-  const all = await matchesFrom(ctx, base.sample, now, clockOf(base.sample, now) - back);
-  const known = [...all.live, ...all.settled].filter(findable);
+  const clock = clockOf(base.sample, now);
+  const all = await matchesFrom(ctx, base.sample, now, clock - back);
+  const known = [...all.live, ...all.settled].filter(
+    (m) => findable(m) && Date.parse(m.scheduledAt) < clock + ahead,
+  );
   return [
     ...new Set([
       ...known.map((m) => pathOf("tournament", m.tournamentId)),
@@ -356,14 +395,13 @@ export async function pagesOfNow(ctx: ActionCtx, back: number): Promise<string[]
 
 export const sitemap = httpAction(async (ctx, request) => {
   const url = new URL(request.url);
-  const origin = originOf(url);
   const name = url.pathname.match(/^\/sitemap\/([a-z0-9-]+)\.xml$/)?.[1];
-  if (!origin || !name) return new Response("Not found", { status: 404 });
+  if (!name) return new Response("Not found", { status: 404 });
 
   if (name === "index") {
     const lists = await ctx.runQuery(internal.seo.lists, {});
     return xml(
-      sitemapIndexOf(origin, [
+      sitemapIndexOf(SITE, [
         "pages",
         "now",
         ...lists.flatMap((l) => Array.from({ length: l.count }, (_, n) => `${l.kind}-${n}`)),
@@ -374,7 +412,7 @@ export const sitemap = httpAction(async (ctx, request) => {
   if (name === "pages") {
     const others = await ctx.runQuery(internal.seo.others, {});
     return xml(
-      sitemapOf(origin, [
+      sitemapOf(SITE, [
         ...STATIC_PATHS,
         ...others.games.map((g) => `/ranking/${g}`),
         ...SEASONS.map((s) => `/season/${encodeURIComponent(s.id)}`),
@@ -385,7 +423,7 @@ export const sitemap = httpAction(async (ctx, request) => {
   }
   if (name === "now") {
     const paths = await pagesOfNow(ctx, 14 * DAY);
-    return paths ? xml(sitemapOf(origin, paths), 3600) : later();
+    return paths ? xml(sitemapOf(SITE, paths), 3600) : later();
   }
   const part = name.match(/^(match|team|player|tournament)-(\d{1,4})$/);
   if (!part) return new Response("Not found", { status: 404 });
@@ -394,7 +432,7 @@ export const sitemap = httpAction(async (ctx, request) => {
   if (!ids) return new Response("Not found", { status: 404 });
   return xml(
     sitemapOf(
-      origin,
+      SITE,
       ids.map((id) => pathOf(kind, id)),
     ),
     6 * 3600,
