@@ -81,10 +81,11 @@ export default defineConfig({
     proxy: { "/data/": { target: "https://kiming.vincentmay.com", changeOrigin: true } },
   },
   preview: { port: 5811, strictPort: true },
-  // The backend's functions are tested in the runtime they run in.
+  // The backend's functions, and the site's own at Cloudflare, are tested in a runtime like the
+  // one they run in. The site's are tested from tests/: every file in functions/ is an address.
   test: {
     environment: "edge-runtime",
-    include: ["convex/**/*.test.ts"],
+    include: ["convex/**/*.test.ts", "tests/**/*.test.ts"],
     server: { deps: { inline: ["convex-test"] } },
   },
 });

@@ -34,8 +34,8 @@ function edgeCache(): Cache {
   return (caches as unknown as { default: Cache }).default;
 }
 
-export function storeOf(env: Context["env"]): string {
-  return (env.CONVEX_SITE_URL ?? STORE).replace(/\/+$/, "");
+export function storeOf(env: Context["env"] | undefined): string {
+  return (env?.CONVEX_SITE_URL ?? STORE).replace(/\/+$/, "");
 }
 
 /**

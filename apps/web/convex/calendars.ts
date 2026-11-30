@@ -108,19 +108,42 @@ export const fixtures = internalQuery({
     // The sample lives at its pinned instant, moved on by the time since it was loaded.
     const now =
       source.kind === "sample" ? Date.parse(SAMPLE_NOW) + (today - source.loadedAt) : today;
-    const from = Math.floor(now / DAY) * DAY - BACK;
-    const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_at", (q) =>
-        q
-          .eq("live", false)
-          .gte("at", from)
-          .lt("at", from + BACK + AHEAD + DAY),
-      )
-      .take(WINDOW_LIMIT);
-    return rows.map((r) => fixtureOf(r.doc));
+    return (await windowOf(ctx, Math.floor(now / DAY) * DAY, WINDOW_LIMIT)).map(fixtureOf);
   },
 });
+
+/**
+ * The matches not being played from two weeks before `day` to two months after it, `most` at
+ * the most. What is still to come is read first and whole; the past fills what room is left,
+ * its latest days first. Read in one piece from the oldest on, two weeks of lower-tier chess
+ * alone were more than the room there is, and no calendar had anything still to come.
+ */
+export async function windowOf(
+  ctx: QueryCtx,
+  day: number,
+  most: number,
+): Promise<Doc<"matches">["doc"][]> {
+  const ahead = await ctx.db
+    .query("matches")
+    .withIndex("by_live_and_at", (q) =>
+      q
+        .eq("live", false)
+        .gte("at", day)
+        .lt("at", day + AHEAD + DAY),
+    )
+    .take(most);
+  const back = await ctx.db
+    .query("matches")
+    .withIndex("by_live_and_at", (q) =>
+      q
+        .eq("live", false)
+        .gte("at", day - BACK)
+        .lt("at", day),
+    )
+    .order("desc")
+    .take(Math.max(0, most - ahead.length));
+  return [...back.reverse(), ...ahead].map((r) => r.doc);
+}
 
 /** The matches being played now. Few, and changed every minute: kept out of `fixtures`. */
 export const playing = internalQuery({

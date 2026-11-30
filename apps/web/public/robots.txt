@@ -1,0 +1,9 @@
+# Kiming: esports and chess schedules, scores and rankings.
+# Everything may be read. Nothing is shut out here on purpose: the app draws its pages from
+# its data addresses (/data/), and a search engine that draws a page as a browser does has to
+# be allowed to read them too.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://kiming.vincentmay.com/sitemap.xml

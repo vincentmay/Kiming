@@ -34,6 +34,13 @@ describe("the world in the store", () => {
 
   test("it is played forward only while someone is looking, then rests", async () => {
     vi.useFakeTimers();
+    // The sample plays each beat from a new random seed: the same seeds every run, so that how
+    // many matches are still live at the end is the same every run too.
+    let seed = 1;
+    const random = vi.spyOn(Math, "random").mockImplementation(() => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    });
     const t = convexTest(schema, modules);
     await t.mutation(api.sample.wake, {});
     // Nobody asks again: after a minute and a half the loop stops by itself, which is why
@@ -46,6 +53,7 @@ describe("the world in the store", () => {
     const live = await t.query(api.world.live, {});
     expect(settled.length + live.length).toBeGreaterThan(80);
     expect(live.length).toBeLessThan(7);
+    random.mockRestore();
     vi.useRealTimers();
   });
 

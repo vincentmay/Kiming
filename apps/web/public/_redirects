@@ -4,7 +4,10 @@
 # the page, as a site of this kind does by default, is how a wrong answer came to be kept
 # under a script's name on 2026-11-17 (see _headers).
 /schedule / 200
+/rankings / 200
+/compare / 200
 /following / 200
+/following/add / 200
 /search / 200
 /settings / 200
 /sign-in / 200
@@ -13,4 +16,5 @@
 /player/* / 200
 /tournament/* / 200
 /season/* / 200
+/org/* / 200
 /ranking/* / 200

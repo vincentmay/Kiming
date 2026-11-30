@@ -104,7 +104,13 @@ export function meetingOfMatch(m: Match, a: string): Meeting | null {
 }
 
 /** Everything the store holds on the pair, told from `a`'s side. */
-async function stored(ctx: QueryCtx, a: string, b: string): Promise<Meeting[]> {
+export async function stored(
+  ctx: QueryCtx,
+  a: string,
+  b: string,
+  /** How many matches of each layer are read at most. */
+  most = LAYER,
+): Promise<Meeting[]> {
   const played: Meeting[] = [];
   for (const sides of [
     [{ competitorId: a }, { competitorId: b }],
@@ -114,7 +120,7 @@ async function stored(ctx: QueryCtx, a: string, b: string): Promise<Meeting[]> {
       .query("matches")
       .withIndex("by_doc_sides_and_at", (q) => q.eq("doc.sides", sides))
       .order("desc")
-      .take(LAYER);
+      .take(most);
     for (const row of rows) {
       const m = meetingOfMatch(row.doc, a);
       if (m) played.push(m);
@@ -165,7 +171,7 @@ async function stored(ctx: QueryCtx, a: string, b: string): Promise<Meeting[]> {
       .query("results")
       .withIndex("by_teams_and_at", (q) => q.eq("teams", [...teams]))
       .order("desc")
-      .take(LAYER);
+      .take(most);
     for (const r of rows)
       results.push({
         id: r.key,
