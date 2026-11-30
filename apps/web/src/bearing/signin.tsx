@@ -2,18 +2,36 @@ import "./pages-you.css";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { SignInForm, useAccount } from "../lib/account";
+import type { Reason } from "../lib/invite";
 import { useWide } from "./board";
 import { Logo } from "./logo";
 import { SkyScene } from "./sky";
 import { GameIcon } from "./ui";
+
+/** The page's sentence, for the feature the viewer came from. */
+const HEADS: Record<Reason, string> = {
+  calendar: "Your calendar, updated by itself.",
+  alerts: "Know the moment they play.",
+  sync: "Everything you follow, coming into view.",
+};
+
+/** What an account gives, said for the feature the viewer came from. */
+const BECAUSE: Record<Reason, string> = {
+  calendar:
+    "Sign in for your calendar: every match of what you follow in Apple Calendar, Google Calendar or Outlook, updated by itself.",
+  alerts: "Sign in for alerts: a message on this device when what you follow is about to start.",
+  sync: "Sign in to keep your teams, players and events the same on every device.",
+};
 
 /**
  * Signing in (brand book §11): the whole sky at the viewer's hour, the one place inside the
  * product where the display size is used. The sentence stands large on the left and the form
  * sits beside it in a pane of dark glass; on a phone the words come first and the form under
  * them. Where signing in is not possible, the pane says so in place of the form.
+ *
+ * Reached from a feature (`why`), the page speaks of that feature, not only of every device.
  */
-export function SignInPage({ back }: { back: string }) {
+export function SignInPage({ back, why }: { back: string; why?: Reason }) {
   const account = useAccount();
   const wide = useWide();
   return (
@@ -33,9 +51,9 @@ export function SignInPage({ back }: { back: string }) {
       </header>
       <main className="bx-sin-main">
         <div className="bx-sin-words">
-          <h1>Everything you follow, coming into view.</h1>
+          <h1>{HEADS[why ?? "sync"]}</h1>
           {account.state === "out" || account.state === "loading" ? (
-            <p>Sign in to keep your teams, players and events the same on every device.</p>
+            <p>{BECAUSE[why ?? "sync"]}</p>
           ) : null}
         </div>
         <div className="bx-sin-pane">
@@ -62,11 +80,8 @@ export function SignInPage({ back }: { back: string }) {
             </>
           ) : (
             <>
-              <b>Sign in or create an account</b>
               <div className="bx-sin-form">
-                <SignInForm back={back}>
-                  <small>No account yet? Enter your email, and one is made for you.</small>
-                </SignInForm>
+                <SignInForm back={back} />
               </div>
               <Link to={back} className="bx-sin-alt">
                 Not now, look around first

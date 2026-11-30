@@ -24,6 +24,7 @@ import { useTrail } from "./trail";
 import { FinderOver } from "./find";
 import { WatchDock } from "./streams";
 import { ScoresPill } from "./later";
+import { Invitations } from "./invite";
 import { AccountLink, Logo, Waiting } from "./ui";
 
 const TABS = [
@@ -318,6 +319,8 @@ export function Shell() {
         </main>
         {/* What the viewer is watching keeps playing in a small player while they browse on. */}
         <WatchDock />
+        {/* An account offered where it is worth something, and alerts once something is followed. */}
+        <Invitations />
       </Origin>
     </Chrome>
   );

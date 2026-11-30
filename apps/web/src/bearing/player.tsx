@@ -25,7 +25,6 @@ import { type LeagueCareer, useLeagueCareer } from "../lib/careers";
 import { useCareer } from "../lib/rosters";
 import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
-import { AddToCalendar, calendarPath } from "./calendar";
 import { CompareLink } from "./compare";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "./model";
@@ -1118,15 +1117,6 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   const follow = (
     <>
       <FollowButton follow={{ kind: "player", id: player.id }} name={player.handle} />
-      <AddToCalendar
-        path={calendarPath("player", player.id)}
-        what={player.handle}
-        line={
-          team
-            ? `Every match, and ${team.name}'s, in your calendar. Times only, no results.`
-            : "Every match in your calendar. Times only, no results."
-        }
-      />
       <CompareLink a={player.id} />
     </>
   );

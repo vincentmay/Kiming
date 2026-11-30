@@ -1,0 +1,635 @@
+/*
+ * A sheet (`sheet.tsx`) and what goes in one: the calendar's choices (`calendar.tsx`), the
+ * invitation to make an account and the offer of alerts (`invite.tsx`). From the bottom on a
+ * phone, a card in the middle where there is room, over frosted glass.
+ */
+
+.bx-sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: min(92dvh, 820px);
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--sh);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.bx-sheet[open] {
+  animation: bx-sheet-up 0.42s var(--out);
+}
+.bx-sheet::backdrop {
+  background: rgb(2 3 14 / 0.38);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  animation: bx-sheet-fade 0.3s ease-out;
+}
+@keyframes bx-sheet-up {
+  0% {
+    transform: translateY(100%);
+  }
+}
+@keyframes bx-sheet-fade {
+  0% {
+    opacity: 0;
+  }
+}
+@media (min-width: 720px) {
+  .bx-sheet {
+    max-width: 460px;
+    margin: auto;
+    border-radius: 30px;
+  }
+  .bx-sheet[open] {
+    animation: bx-sheet-in 0.36s var(--spring);
+  }
+  @keyframes bx-sheet-in {
+    0% {
+      transform: scale(0.94);
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx-sheet[open],
+  .bx-sheet::backdrop {
+    animation: none;
+  }
+}
+
+.bx-sheet-in {
+  position: relative;
+  padding: 0 20px calc(22px + env(safe-area-inset-bottom));
+}
+/* The grabber a sheet from the bottom has, on a phone. */
+.bx-sheet-in::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  z-index: 2;
+  width: 38px;
+  height: 5px;
+  margin-left: -19px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink3) 50%, transparent);
+}
+.bx-sheet-in:has(> .bx-sheet-sky)::before {
+  background: rgb(255 255 255 / 0.5);
+}
+@media (min-width: 720px) {
+  .bx-sheet-in::before {
+    display: none;
+  }
+}
+
+.bx-sheet header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 26px 0 4px;
+}
+.bx-sheet header > div {
+  flex: 1;
+  min-width: 0;
+}
+.bx-sheet h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.bx .bx-sheet header p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 550;
+  color: var(--ink2);
+  text-wrap: pretty;
+}
+.bx .bx-sheet-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: -4px -6px 0 0;
+  border-radius: 50%;
+  background: var(--sunk);
+  color: var(--ink2);
+  transition:
+    filter 0.2s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  .bx .bx-sheet-x:hover {
+    filter: brightness(1.06);
+  }
+}
+.bx .bx-sheet-x:active {
+  transform: scale(0.9);
+}
+.bx .bx-sheet-x:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Over the sky, the way out is glass in its top corner. */
+.bx-sheet-sky ~ header .bx-sheet-x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  margin: 0;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* The sky at the head of a sheet that invites, with its picture in the middle. */
+.bx-sheet-sky {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  height: 168px;
+  margin: 0 -20px;
+  background: var(--night);
+  color: #fff;
+}
+.bx-sheet-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgb(5 15 47 / 0) 40%, rgb(5 15 47 / 0.35));
+}
+
+/* A group of choices: its name over a panel of rows. */
+.bx-sheet h3 {
+  margin: 22px 4px 8px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+/* Like the Settings page's panels: the sheet's ground, a hairline round it. */
+.bx-sheet-rows {
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  padding: 2px 16px;
+}
+.bx-sheet-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+}
+.bx-sheet-row:first-child {
+  border-top: 0;
+}
+.bx-sheet-row > svg {
+  color: var(--ink2);
+}
+.bx-sheet-row b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.bx-sheet-row small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink3);
+}
+/* A choice that needs the whole width: under its row, the segments across. */
+.bx-sheet-row > .bx-seg {
+  grid-column: 1 / -1;
+  margin: 0 0 8px;
+}
+.bx-sheet-row[data-off] > :not(.bx-switch) {
+  opacity: 0.45;
+}
+
+/* The calendar apps: four tiles, two by two. */
+.bx-sheet-apps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bx .bx-sheet-app {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 58px;
+  padding: 10px 14px 10px 12px;
+  border-radius: 18px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-align: left;
+  text-decoration: none;
+  transition:
+    transform 0.16s var(--out),
+    filter 0.2s,
+    background 0.2s;
+}
+@media (hover: hover) {
+  .bx .bx-sheet-app:hover {
+    filter: brightness(0.97);
+  }
+}
+.bx .bx-sheet-app:active {
+  transform: scale(0.97);
+}
+.bx .bx-sheet-app:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bx-sheet-app > svg {
+  flex: none;
+}
+.bx .bx-sheet-note {
+  margin: 12px 4px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-weight: 550;
+  color: var(--ink3);
+  text-wrap: pretty;
+}
+.bx .bx-sheet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 4px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx .bx-sheet-link:active {
+  opacity: 0.6;
+}
+
+/* The way on from a sheet: one button across, and a quiet one under it. */
+.bx-sheet-go {
+  display: grid;
+  gap: 6px;
+  margin-top: 22px;
+}
+.bx .bx-sheet-go .bx-btn {
+  width: 100%;
+  height: 50px;
+  border-radius: 25px;
+  font-size: 15.5px;
+}
+.bx .bx-sheet-go .bx-btn[data-k="quiet"] {
+  background: transparent;
+  color: var(--ink2);
+}
+.bx .bx-sheet-small {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+
+/* ---- The pictures on the sky ---- */
+
+/* Glass, in the middle of the sky: a disc with the feature's sign on it. */
+.bx-inv-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.bx-inv-glass {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 26px;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    0 18px 40px -16px rgb(2 3 14 / 0.8);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  animation: bx-inv-rise 0.7s var(--out) both;
+}
+@keyframes bx-inv-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+}
+
+/* A calendar page: the month on top, the day under it, the matches as dots. */
+.bx-inv-cal {
+  width: 52px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+  color: #050f2f;
+  text-align: center;
+  box-shadow: 0 6px 16px -6px rgb(2 3 14 / 0.6);
+}
+.bx-inv-cal small {
+  display: block;
+  padding: 3px 0 2px;
+  background: var(--k-indigo-500);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.bx-inv-cal b {
+  display: block;
+  padding: 2px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.bx-inv-cal i {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 0 6px;
+}
+.bx-inv-cal i::before,
+.bx-inv-cal i::after,
+.bx-inv-cal i span {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--k-indigo-500);
+}
+.bx-inv-cal i span {
+  background: #c3cdf0;
+}
+
+/* Two screens, a phone in front of a laptop, both showing the same three stars. */
+.bx-inv-devices {
+  position: relative;
+  width: 112px;
+  height: 70px;
+}
+.bx-inv-devices > span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.92);
+  color: #2232ae;
+  box-shadow: 0 8px 18px -8px rgb(2 3 14 / 0.7);
+}
+.bx-inv-devices > span:first-child {
+  left: 0;
+  top: 2px;
+  width: 86px;
+  height: 56px;
+}
+.bx-inv-devices > span:first-child::after {
+  content: "";
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  bottom: -6px;
+  height: 6px;
+  border-radius: 0 0 6px 6px;
+  background: rgb(255 255 255 / 0.7);
+}
+.bx-inv-devices > span:last-child {
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 54px;
+  border-radius: 8px;
+  outline: 3px solid var(--night);
+}
+
+/* A notification, the way a phone shows one on its lock screen. */
+.bx-inv-push {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: 232px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.2);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 18px 40px -16px rgb(2 3 14 / 0.8);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  text-align: left;
+  animation: bx-inv-rise 0.7s var(--out) both;
+}
+.bx-inv-push > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #050f2f;
+}
+.bx-inv-push b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+.bx-inv-push small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 550;
+  opacity: 0.86;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Adding Kiming to an iPhone's Home Screen, drawn ---- */
+
+.bx-hs {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: bx-hs;
+}
+.bx-hs li {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 20px;
+  background: var(--sunk);
+  counter-increment: bx-hs;
+}
+.bx-hs li > b {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.bx-hs li > b::before {
+  content: counter(bx-hs);
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+/* Each picture: a small piece of the phone's screen. */
+.bx-hs-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 76px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+/* Safari's toolbar, with the Share button lit. */
+.bx-hs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  width: 100%;
+  height: 34px;
+  margin-top: auto;
+  align-self: end;
+  border-top: 1px solid var(--hair);
+  color: var(--ink3);
+}
+.bx-hs-bar > span[data-on] {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: #0a84ff;
+  animation: bx-hs-tap 1.8s var(--out) infinite;
+}
+@keyframes bx-hs-tap {
+  0%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  70% {
+    transform: scale(0.86);
+  }
+}
+/* The share menu's line, lit. */
+.bx-hs-menu {
+  display: grid;
+  width: 100%;
+  padding: 0 6px;
+  gap: 3px;
+}
+.bx-hs-menu > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--sunk);
+  color: var(--ink3);
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.bx-hs-menu > span[data-on] {
+  height: 24px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 750;
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+/* The Home Screen, with Kiming's icon among the others. */
+.bx-hs-home {
+  display: grid;
+  grid-template-columns: repeat(4, 18px);
+  gap: 7px;
+}
+.bx-hs-home > span {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--sunk);
+}
+.bx-hs-home > img {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px var(--accent);
+  animation: bx-hs-tap 1.8s var(--out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx-hs-bar > span[data-on],
+  .bx-hs-home > img {
+    animation: none;
+  }
+}
+
+/* The calendar's choices on their way: the rows' shapes, breathing. */
+.bx-sheet-wait i {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink3) 22%, transparent);
+  animation: bx-sheet-wait 1.4s ease-in-out infinite alternate;
+}
+.bx-sheet-wait i:first-child {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+@keyframes bx-sheet-wait {
+  100% {
+    opacity: 0.45;
+  }
+}
+/* Copy link's tile: the link's sign on the app's own ground. */
+.bx-sheet-appi {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}

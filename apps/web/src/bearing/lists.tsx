@@ -16,7 +16,6 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   CalendarDays,
-  CalendarPlus,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -37,10 +36,8 @@ import {
   upcomingForYou,
 } from "../lib/view";
 import { useMoves } from "../lib/rosters";
-import { useFollow } from "../lib/world";
-import { useAccount, useOwnCalendar } from "../lib/account";
-import { siteUrl } from "../lib/backend";
-import { AddToCalendar } from "./calendar";
+import { useFollow, useGameReach } from "../lib/world";
+import { Subscribe } from "./calendar";
 import { type Board, useBoard, useWide } from "./board";
 import { Go } from "./links";
 import { type Dot, type SideView, heat, fieldPlace, plainName, sideOf } from "./model";
@@ -61,6 +58,7 @@ import {
   type FactIn,
   Meta,
   Ping,
+  Segmented,
   Tick,
   TopCard,
   fact,
@@ -621,6 +619,7 @@ export function Schedule({
                   </button>
                 ))}
               </div>
+              <Subscribe />
             </div>
           </div>
           {/* The week of days and the month fold into one another: the one closes as the
@@ -1440,10 +1439,32 @@ function ListedRow({ id }: { id: string }) {
   );
 }
 
+const REACH = [
+  { value: "big", label: "Big events" },
+  { value: "all", label: "All matches" },
+] as const;
+
+/**
+ * What following a whole game takes in, for that game: its big events (tiers S to B), or all its
+ * matches, tiers C and D too. The same choice counts on Live, in the alerts and in the calendar.
+ */
+function GameReach({ id, name }: { id: string; name: string }) {
+  const [minor, setMinor] = useGameReach(id);
+  return (
+    <Segmented
+      options={REACH}
+      value={minor ? "all" : "big"}
+      onChange={(value) => setMinor(value === "all")}
+      label={`Which matches of ${name}`}
+    />
+  );
+}
+
 /** A followed organisation or whole game: no page of its own, so a row with what is next. */
 function WiderRow({ item, board }: { item: Target; board: Board }) {
+  const game = item.follow.kind === "discipline";
   return (
-    <div className="bx-prow">
+    <div className="bx-prow" data-game={game ? "" : undefined}>
       <span>
         {item.disc}
         <span>
@@ -1455,33 +1476,8 @@ function WiderRow({ item, board }: { item: Target; board: Board }) {
         <FollowAlerts follow={item.follow} name={item.name} />
         <StopFollowing follow={item.follow} name={item.name} />
       </span>
+      {game ? <GameReach id={item.follow.id} name={item.name} /> : null}
     </div>
-  );
-}
-
-/**
- * Everything followed as one calendar to subscribe to. An account is what keeps that calendar,
- * so without one the button leads to signing in, and back here. Without accounts there is none.
- */
-function OwnCalendarButton() {
-  const account = useAccount();
-  const calendar = useOwnCalendar();
-  if (!siteUrl) return null;
-  if (account.state === "in" && calendar)
-    return (
-      <AddToCalendar
-        path={calendar.token ? `me/${calendar.token}` : null}
-        what="What you follow"
-        line="Every match of what you follow in your calendar. Times only, no results."
-        prepare={calendar.open}
-      />
-    );
-  if (account.state !== "out") return null;
-  return (
-    <Link to="/sign-in" search={{ from: "/following" }} className="bx-btn" data-k="quiet">
-      <CalendarPlus size={17} aria-hidden />
-      Calendar
-    </Link>
   );
 }
 
@@ -1593,7 +1589,6 @@ export function Following() {
                 <Plus size={17} aria-hidden />
                 Follow more
               </Link>
-              <OwnCalendarButton />
             </div>
           </div>
         </div>

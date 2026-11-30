@@ -34,7 +34,6 @@ import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from "r
 import { scoreLine } from "../lib/view";
 import { useDetailed, useFollow } from "../lib/world";
 import { type Board, useBoard, useWide } from "./board";
-import { AddToCalendar, calendarPath } from "./calendar";
 import { leadOf } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { Source, fielded, timeControlOf } from "./match";
@@ -840,11 +839,6 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
             </div>
             <div className="bx-eh-acts" {...light(colour, 420, 0.6)}>
               <FollowEvent id={t.id} name={name} />
-              <AddToCalendar
-                path={calendarPath("event", t.id)}
-                what={name}
-                line="Every match and the event's days in your calendar. Times only, no results."
-              />
             </div>
           </div>
           {lead ? <NowStrip view={board.view(lead)} others={live.length - 1} /> : null}

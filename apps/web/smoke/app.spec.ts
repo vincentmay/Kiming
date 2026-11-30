@@ -101,6 +101,38 @@ test("the tab bar goes to each tab", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("a match still to come goes into a calendar once, without an account", async ({ page }) => {
+  const problems = await open(page);
+  // Scheduled for the morning after the sample's instant.
+  await page.goto("/match/lol-sample-lck-rounds-1-2-2026-r15-m3");
+  await standing(page);
+  await page.getByRole("button", { name: "Add to calendar" }).click();
+  const google = page.getByRole("menuitem", { name: "Google Calendar" });
+  await expect(google).toHaveAttribute(
+    "href",
+    /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/,
+  );
+  // Without a backend the file is written in the browser.
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: "Apple Calendar or Outlook" }).click(),
+  ]);
+  const text = await (await download.createReadStream()).toArray();
+  const ics = Buffer.concat(text).toString("utf8");
+  expect(ics).toContain("BEGIN:VEVENT");
+  expect(ics).toMatch(/SUMMARY:.+ vs .+/);
+  expect(ics).toContain("TRIGGER:-PT15M");
+  expect(problems).toEqual([]);
+});
+
+test("without a backend there is no calendar to subscribe to", async ({ page }) => {
+  const problems = await open(page);
+  await page.goto("/schedule");
+  await standing(page);
+  await expect(page.getByRole("button", { name: "Subscribe" })).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test("a page further in leads back to its tab", async ({ page }) => {
   const problems = await open(page);
   await page.goto("/team/cs2-vitality");

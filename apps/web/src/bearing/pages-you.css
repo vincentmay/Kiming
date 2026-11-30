@@ -45,6 +45,19 @@
 .bx-set-row:first-child {
   border-top: 0;
 }
+/* What an account would unlock, signed out: there to be seen, dimmed, and a tap asks for it. */
+.bx-set-dim > .bx-set-row {
+  border-top: 1px solid var(--hair);
+}
+.bx-set-dim > .bx-set-row > * {
+  opacity: 0.42;
+  transition: opacity 0.2s;
+}
+@media (hover: hover) {
+  .bx-set-dim > .bx-set-row:hover > * {
+    opacity: 0.6;
+  }
+}
 .bx-set-row > div:first-child {
   min-width: 0;
 }

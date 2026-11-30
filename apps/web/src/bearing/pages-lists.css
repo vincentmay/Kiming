@@ -938,6 +938,14 @@
 .bx-prow + .bx-prow {
   border-top: 1px solid var(--hair);
 }
+/* A whole game: under its row, what following it takes in. */
+.bx-prow[data-game] {
+  flex-wrap: wrap;
+}
+.bx-prow[data-game] > .bx-seg {
+  flex-basis: 100%;
+  margin: 2px 0 4px;
+}
 .bx-prow > :first-child {
   min-width: 0;
   display: flex;
@@ -1018,6 +1026,14 @@
   }
   .bx .bx-dayc .bx-eh-acts > .bx-btn {
     padding: 0 14px;
+  }
+  /* The calendar has no room beside the choice of what to show: a row of its own, across. */
+  .bx-dayc .bx-eh-acts {
+    flex-wrap: wrap;
+  }
+  .bx .bx-dayc .bx-eh-acts > .bx-subscribe {
+    flex: 1 1 100%;
+    order: 9;
   }
 
   /* The week back and on sit by the day's name; the seven days fill the card's width whole,

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SignInPage } from "../bearing/signin";
+import type { Reason } from "../lib/invite";
 
 /** Only an address on this site is a place to come back to. */
 function backTo(value: unknown): string {
@@ -8,11 +9,19 @@ function backTo(value: unknown): string {
     : "/";
 }
 
+const REASONS: readonly Reason[] = ["calendar", "alerts", "sync"];
+
+/**
+ * Signing in, and coming back to `from` afterwards. `why` names the feature that brought the
+ * viewer here (`/sign-in?why=calendar`), which the page then speaks of.
+ */
 export const Route = createFileRoute("/sign-in")({
-  validateSearch: (search: Record<string, unknown>): { from?: string } =>
-    search.from === undefined ? {} : { from: backTo(search.from) },
+  validateSearch: (search: Record<string, unknown>): { from?: string; why?: Reason } => ({
+    ...(search.from === undefined ? {} : { from: backTo(search.from) }),
+    ...(REASONS.includes(search.why as Reason) ? { why: search.why as Reason } : {}),
+  }),
   component: function SignInRoute() {
-    const { from } = Route.useSearch();
-    return <SignInPage back={from ?? "/"} />;
+    const { from, why } = Route.useSearch();
+    return <SignInPage back={from ?? "/"} why={why} />;
   },
 });
