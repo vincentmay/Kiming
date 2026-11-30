@@ -537,23 +537,45 @@ export function Role({ role, bare }: { role: string | undefined; bare?: boolean 
 }
 
 /**
- * A champion as its own picture, from the game's public files; its first letters where there
- * is no picture or it does not arrive.
+ * Where a champion's or a hero's picture is: League's on Riot's Data Dragon, by the game's
+ * version; Dota 2's on Valve's own servers, where the game's client takes them from. Kiming
+ * keeps only the name each is filed under, never the picture.
+ */
+export function championArt(
+  champion: Champion,
+  patch: string | undefined,
+  game?: string,
+): string | undefined {
+  if (!champion.key) return undefined;
+  if (game === "dota2")
+    return `https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/${champion.key}.png`;
+  return patch
+    ? `https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${champion.key}.png`
+    : undefined;
+}
+
+/**
+ * A champion (or a Dota 2 hero) as its own picture, from the game's public files; its first
+ * letters where there is no picture or it does not arrive.
  */
 export function Champ({
   champion,
   patch,
+  game,
   size = 28,
   out,
 }: {
   champion: Champion;
   patch: string | undefined;
+  /** The game, where it is not League: its pictures are filed elsewhere. */
+  game?: string;
   size?: number;
   /** Denied to the other side rather than played. */
   out?: boolean;
 }) {
   const [state, setState] = useState<"wait" | "shown" | "failed">("wait");
-  const picture = champion.key && patch && state !== "failed";
+  const art = championArt(champion, patch, game);
+  const picture = art && state !== "failed";
   return (
     <span
       className="bx-champ"
@@ -564,7 +586,7 @@ export function Champ({
     >
       {picture ? (
         <img
-          src={`https://ddragon.leagueoflegends.com/cdn/${patch}/img/champion/${champion.key}.png`}
+          src={art}
           alt={champion.name}
           loading="lazy"
           decoding="async"

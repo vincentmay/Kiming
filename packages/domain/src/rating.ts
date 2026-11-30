@@ -17,7 +17,39 @@
 import type { DisciplineId } from "./model.ts";
 
 /** The games Kiming rates: those whose results it reads from PandaScore, all played by teams. */
-export const RATED: readonly DisciplineId[] = ["cs2", "lol", "rocket-league"];
+export const RATED: readonly DisciplineId[] = [
+  "cs2",
+  "lol",
+  "rocket-league",
+  "valorant",
+  "dota2",
+  "r6siege",
+];
+
+/**
+ * The rated games whose chances to win are shown (and kept for scoring), one switch a game. A
+ * game's chances are shown only once a backtest of its own results has passed the gate of
+ * docs/research/RATINGS.md §5: on the test window, the chances shown are as often right as they
+ * say (calibration within that of the games already shown) and better than a coin. Valorant,
+ * Dota 2 and Rainbow Six Siege (added 2026-11-30) are rated and ranked, but say no chance until
+ * theirs has been run and passed.
+ */
+export const PREDICTED: Readonly<Record<DisciplineId, boolean>> = {
+  cs2: true,
+  lol: true,
+  "rocket-league": true,
+  valorant: false,
+  dota2: false,
+  r6siege: false,
+  // Chess has its own chances, from FIDE ratings (RATINGS.md §8), not Kiming's.
+  chess: false,
+  trackmania: false,
+};
+
+/** Whether a team match of this game shows Kiming's chance to win. */
+export function isPredicted(game: string): boolean {
+  return RATED.some((g) => g === game) && PREDICTED[game as DisciplineId] === true;
+}
 
 /** A rating as Glicko-2 keeps it, on the familiar scale where a newcomer is 1500. */
 export interface Glicko {

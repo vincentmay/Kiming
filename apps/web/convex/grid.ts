@@ -1,6 +1,7 @@
 import {
   CENTRAL,
   type Candidate,
+  LOL_TITLE,
   type GridSeries,
   type GridSeriesPage,
   type GridSeriesState,
@@ -8,11 +9,15 @@ import {
   SERIES_QUERY,
   STATE,
   STATE_QUERY,
+  TITLES_QUERY,
+  VALORANT_STATE_QUERY,
   dataOf,
   lightOfficial,
   pickMatch,
   readState,
   seriesOf,
+  seriesQuery,
+  titleOf,
 } from "@bearing/domain/grid";
 import { championKeys } from "@bearing/domain/leaguepedia";
 import { type Infer, v } from "convex/values";
@@ -69,7 +74,23 @@ import { game } from "./validators";
  *
  * And of Convex, per day: 24 runs, each one query for the fingerprints, one for what is over,
  * the mutations for what changed (a handful) and one per finished series: about 150 calls.
+ *
+ * Valorant (added 2026-11-30, behind `GRID_VALORANT=on`): the same run does the same for
+ * Valorant's series, matched to the Valorant matches PandaScore gave, and read with the
+ * Valorant question (`VALORANT_STATE_QUERY`: each map's name and round score, the players'
+ * lines with their agents). GRID's id of the title is found once by its name (`grid-title:` in
+ * `digests`). About as many requests again as League's; Central Data stays under 20 a minute,
+ * as the run is one request at a time, 3.5 s apart. **Not tried against GRID's real API**: the
+ * key is only on the deployment. Before switching it on, run
+ * `npx convex run grid:probe '{"title":"valorant"}' --prod` and check that the answer has maps,
+ * scores and lines.
  */
+
+/** The games GRID's Open Access gives Kiming: League always, Valorant once switched on. */
+const TITLES: { game: "lol" | "valorant"; title?: string; name?: RegExp; on: () => boolean }[] = [
+  { game: "lol", title: LOL_TITLE, on: () => true },
+  { game: "valorant", name: /^valorant$/i, on: () => process.env.GRID_VALORANT === "on" },
+];
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -123,12 +144,13 @@ async function ask<T>(
   return dataOf<T>(body);
 }
 
-/** The store's matches, with their teams, scheduled between two moments. */
+/** The store's matches of a game, with their teams, scheduled between two moments. */
 async function candidates(
   ctx: QueryCtx,
   from: number,
   to: number,
   teams: Map<string, Doc<"competitors">["doc"] | null>,
+  game: "lol" | "valorant" = "lol",
 ): Promise<(Candidate & { event: string })[]> {
   const out: (Candidate & { event: string })[] = [];
   for (const minor of [undefined, true] as const)
@@ -140,7 +162,7 @@ async function candidates(
         )
         .take(300);
       for (const row of rows) {
-        // League matches come from PandaScore; chess and the sample are not looked at.
+        // League and Valorant matches come from PandaScore; chess and the sample are not looked at.
         if (!row.key.startsWith("ps-match-") || row.doc.sides.length !== 2) continue;
         const sides = [];
         for (const side of row.doc.sides) {
@@ -154,7 +176,7 @@ async function candidates(
             teams.set(id, found?.doc ?? null);
           }
           const team = teams.get(id);
-          if (team?.kind !== "team" || team.discipline !== "lol") break;
+          if (team?.kind !== "team" || team.discipline !== game) break;
           sides.push({ id, name: team.name, short: team.short });
         }
         if (sides.length === 2)
@@ -197,6 +219,16 @@ const series = v.object({
   hash: v.string(),
 });
 
+/** One digest, kept: GRID's id of a title (`grid-title:` in `digests`). */
+export const keep = internalMutation({
+  args: { key: v.string(), hash: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { key: k, hash }) => {
+    await put(ctx, k, hash);
+    return null;
+  },
+});
+
 /** A digest, written only where it says something new. */
 async function put(ctx: MutationCtx, k: string, hash: string) {
   const row = await ctx.db
@@ -215,9 +247,16 @@ async function put(ctx: MutationCtx, k: string, hash: string) {
  * tournament is part of (`grid-event:`).
  */
 export const link = internalMutation({
-  args: { series: v.array(series), now: v.number() },
+  args: {
+    series: v.array(series),
+    now: v.number(),
+    /** League where not said. */
+    game: v.optional(v.literal("valorant")),
+  },
   returns: v.object({ linked: v.number(), missed: v.number() }),
-  handler: async (ctx, { series: list, now }) => {
+  handler: async (ctx, { series: list, now, game }) => {
+    // A team of Valorant is linked apart from League's, in case GRID gives both one id.
+    const teamKey = (id: string) => (game ? `grid-team:${game}:${id}` : `grid-team:${id}`);
     let linked = 0;
     let missed = 0;
     const waiting: Infer<typeof series>[] = [];
@@ -248,7 +287,8 @@ export const link = internalMutation({
     }
     const teams = new Map<string, Doc<"competitors">["doc"] | null>();
     const pool: (Candidate & { event: string })[] = [];
-    for (const [from, to] of stretches) pool.push(...(await candidates(ctx, from, to, teams)));
+    for (const [from, to] of stretches)
+      pool.push(...(await candidates(ctx, from, to, teams, game ?? "lol")));
 
     const links: Record<string, string> = {};
     for (const s of waiting)
@@ -256,7 +296,7 @@ export const link = internalMutation({
         if (t.id in links) continue;
         const row = await ctx.db
           .query("digests")
-          .withIndex("by_key", (q) => q.eq("key", `grid-team:${t.id}`))
+          .withIndex("by_key", (q) => q.eq("key", teamKey(t.id)))
           .first();
         if (row) links[t.id] = row.hash;
       }
@@ -285,13 +325,14 @@ export const link = internalMutation({
         at: Date.parse(s.scheduledAt),
         scheduledAt: s.scheduledAt,
         status: "scheduled",
+        ...(game && { game }),
         done: false,
         checkedAt: now,
       });
       for (const [side, i] of found.order.entries()) {
         const theirs = s.teams[i]!.id;
         links[theirs] = match.sides[side]!.id;
-        await put(ctx, `grid-team:${theirs}`, match.sides[side]!.id);
+        await put(ctx, teamKey(theirs), match.sides[side]!.id);
       }
       await put(ctx, `grid-event:${s.tournament.id}`, match.event);
       await put(ctx, `grid:${s.id}`, s.hash);
@@ -315,6 +356,7 @@ export const due = internalQuery({
       teams: v.array(v.string()),
       scheduledAt: v.string(),
       last: v.boolean(),
+      game: v.optional(v.literal("valorant")),
     }),
   ),
   handler: async (ctx, { now }) => {
@@ -341,6 +383,7 @@ export const due = internalQuery({
           teams: row.teams,
           scheduledAt: row.scheduledAt,
           last,
+          ...(row.game && { game: row.game }),
         });
       if (out.length >= STATES_PER_RUN) break;
     }
@@ -407,42 +450,75 @@ export const sync = internalAction({
     const far = new Date(now).getUTCHours() % 6 === 0;
     const from = new Date(now - 12 * HOUR).toISOString();
     const to = new Date(now + (far ? 14 : 3) * DAY).toISOString();
-    const listed: GridSeries[] = [];
-    let after: string | null = null;
-    try {
-      for (let page = 0; page < MAX_PAGES; page++) {
-        if (page) await pause(BREATH);
-        const data: GridSeriesPage | null = await ask<GridSeriesPage>(
-          CENTRAL,
-          SERIES_QUERY,
-          { after, from, to },
-          k,
-        );
-        asked++;
-        if (!data) break;
-        listed.push(...seriesOf(data));
-        const info: { hasNextPage?: boolean; endCursor?: string | null } | undefined =
-          data.allSeries?.pageInfo;
-        if (!info?.hasNextPage || !info.endCursor) break;
-        after = info.endCursor;
+    let changes = 0;
+    for (const title of TITLES) {
+      if (!title.on()) continue;
+      const listed: GridSeries[] = [];
+      let after: string | null = null;
+      try {
+        // Valorant's id among GRID's titles, found once by its name and kept.
+        let id = title.title;
+        if (!id) {
+          const kept: Record<string, string> = await ctx.runQuery(internal.grid.prints, {
+            keys: [`grid-title:${title.game}`],
+          });
+          id = kept[`grid-title:${title.game}`];
+          if (!id) {
+            await pause(BREATH);
+            const titles = await ask<Parameters<typeof titleOf>[0]>(CENTRAL, TITLES_QUERY, {}, k);
+            asked++;
+            id = titleOf(titles, title.name!);
+            if (!id) {
+              console.warn(`grid: no title named ${title.name} among GRID's titles`);
+              continue;
+            }
+            await ctx.runMutation(internal.grid.keep, {
+              key: `grid-title:${title.game}`,
+              hash: id,
+            });
+          }
+        }
+        const text = title.game === "lol" ? SERIES_QUERY : seriesQuery(id);
+        for (let page = 0; page < MAX_PAGES; page++) {
+          if (page || asked) await pause(BREATH);
+          const data: GridSeriesPage | null = await ask<GridSeriesPage>(
+            CENTRAL,
+            text,
+            { after, from, to },
+            k,
+          );
+          asked++;
+          if (!data) break;
+          listed.push(...seriesOf(data));
+          const info: { hasNextPage?: boolean; endCursor?: string | null } | undefined =
+            data.allSeries?.pageInfo;
+          if (!info?.hasNextPage || !info.endCursor) break;
+          after = info.endCursor;
+        }
+      } catch (error) {
+        console.warn(`grid: ${(error as Error).message}`);
+        return { ...none, asked };
       }
-    } catch (error) {
-      console.warn(`grid: ${(error as Error).message}`);
-      return { ...none, asked };
-    }
 
-    // 2. Only what changed since last time is handed over.
-    const keys = listed.map((s) => `grid:${s.id}`);
-    const known: Record<string, string> = await ctx.runQuery(internal.grid.prints, { keys });
-    const turn = Math.floor(now / RETRY);
-    const changed = listed
-      .map((s) => ({ ...plain(s), hash: fingerprint(s) }))
-      .filter((s) => {
-        const was = known[`grid:${s.id}`];
-        return was !== s.hash && was !== `miss:${turn}:${s.hash}`;
-      });
-    for (let i = 0; i < changed.length; i += CHUNK)
-      await ctx.runMutation(internal.grid.link, { series: changed.slice(i, i + CHUNK), now });
+      // 2. Only what changed since last time is handed over.
+      const keys = listed.map((s) => `grid:${s.id}`);
+      const known: Record<string, string> = await ctx.runQuery(internal.grid.prints, { keys });
+      const turn = Math.floor(now / RETRY);
+      const changed = listed
+        .map((s) => ({ ...plain(s), hash: fingerprint(s) }))
+        .filter((s) => {
+          const was = known[`grid:${s.id}`];
+          return was !== s.hash && was !== `miss:${turn}:${s.hash}`;
+        });
+      const game = title.game === "valorant" ? { game: title.game } : {};
+      for (let i = 0; i < changed.length; i += CHUNK)
+        await ctx.runMutation(internal.grid.link, {
+          series: changed.slice(i, i + CHUNK),
+          now,
+          ...game,
+        });
+      changes += changed.length;
+    }
 
     // 3. Each series that is over, read once.
     const over = await ctx.runQuery(internal.grid.due, { now });
@@ -453,7 +529,7 @@ export const sync = internalAction({
         await pause(1_000);
         const data = await ask<{ seriesState?: GridSeriesState | null }>(
           STATE,
-          STATE_QUERY,
+          row.game === "valorant" ? VALORANT_STATE_QUERY : STATE_QUERY,
           { id: row.series },
           k,
         );
@@ -470,8 +546,15 @@ export const sync = internalAction({
             });
           continue;
         }
-        if (state.finished && pictures === null) pictures = await art();
-        const read = readState(state, row.teams, row.scheduledAt, pictures ?? undefined);
+        // Champions' pictures are League's alone.
+        if (state.finished && pictures === null && !row.game) pictures = await art();
+        const read = readState(
+          state,
+          row.teams,
+          row.scheduledAt,
+          row.game ? undefined : (pictures ?? undefined),
+          row.game,
+        );
         const done = read.status === "finished" || row.last;
         await ctx.runMutation(internal.grid.settle, {
           key: row.key,
@@ -486,7 +569,7 @@ export const sync = internalAction({
     } catch (error) {
       console.warn(`grid: ${(error as Error).message}`);
     }
-    return { asked, changed: changed.length, settled };
+    return { asked, changed: changes, settled };
   },
 });
 
@@ -498,11 +581,13 @@ export const sync = internalAction({
  *
  *     npx convex run grid:probe --prod
  *     npx convex run grid:probe '{"series":"<id>"}' --prod
+ *     npx convex run grid:probe '{"title":"valorant"}' --prod
  *
- * Three requests at most.
+ * With "valorant", the same for Valorant: its id among the titles, a page of its series and one
+ * series asked with the Valorant question. Three requests at most.
  */
 export const probe = internalAction({
-  args: { series: v.optional(v.string()) },
+  args: { series: v.optional(v.string()), title: v.optional(v.literal("valorant")) },
   returns: v.any(),
   handler: async (_ctx, args) => {
     const k = key();
@@ -520,9 +605,13 @@ export const probe = internalAction({
       return { status: response.status, errors: body?.errors?.map((e) => e.message), body };
     };
     const now = Date.now();
-    const titles = await raw(CENTRAL, "{ titles { id name } }");
+    const titles = await raw(CENTRAL, TITLES_QUERY);
+    const valorant = args.title
+      ? titleOf(titles.body?.data as Parameters<typeof titleOf>[0], /^valorant$/i)
+      : undefined;
+    if (args.title && !valorant) return { titles: titles.body, error: "No title named Valorant." };
     await pause(BREATH);
-    const page = await raw(CENTRAL, SERIES_QUERY, {
+    const page = await raw(CENTRAL, valorant ? seriesQuery(valorant) : SERIES_QUERY, {
       after: null,
       from: new Date(now - 3 * DAY).toISOString(),
       to: new Date(now + 3 * DAY).toISOString(),
@@ -531,7 +620,9 @@ export const probe = internalAction({
     const id =
       args.series ?? listed.find((s) => Date.parse(s.scheduledAt) < now - 3 * HOUR)?.id ?? null;
     await pause(BREATH);
-    const state = id ? await raw(STATE, STATE_QUERY, { id }) : null;
+    const state = id
+      ? await raw(STATE, valorant ? VALORANT_STATE_QUERY : STATE_QUERY, { id })
+      : null;
     const read = state ? dataOf<{ seriesState?: GridSeriesState | null }>(state.body) : null;
     const series = read?.seriesState;
     return {
@@ -553,6 +644,8 @@ export const probe = internalAction({
               series,
               (series.teams ?? []).map((t) => t.id),
               "",
+              undefined,
+              args.title,
             )
           : undefined,
         // What GRID calls League's objectives, to check the names `readGridGame` looks for.

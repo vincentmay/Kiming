@@ -133,6 +133,11 @@ around 1% of the free plan's million calls. The heavier cost is reads:
 2. Score: map dots with the winner only. The free plan has no map names or rounds, and no free
    source has them (siege.gg has no API; Liquipedia refused Kiming).
 
+**Built on 2026-11-30:** the three games through PandaScore, rated but not yet predicted
+(RATINGS.md §5.4), and OpenDota for Dota 2. The census and how the hour is now shared are in
+DATA-SOURCES.md ("How the hour's 1,000 requests are shared"): 3,376 Valorant, 4,130 Dota 2 and
+906 Siege series in 2025, fewer than the estimates above for Valorant and Siege.
+
 **Before any of them:** take a census with the token (one `per_page=1` request per game and
 year; read `X-Total`) to replace the series estimates. Decide how to share the 1,000 requests an
 hour: history backfill first, or new games first.

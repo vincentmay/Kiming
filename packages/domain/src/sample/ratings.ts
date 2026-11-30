@@ -3,6 +3,7 @@ import { type Rated, type SeriesResult, WEEK, rateGame } from "../rating.ts";
 import { cs2Teams } from "./cs2.ts";
 import { SAMPLE_NOW, rng, winChance } from "./kit.ts";
 import { lolTeams } from "./lol.ts";
+import { dotaTeams, r6Teams, valTeams } from "./more-games.ts";
 import { rlTeams } from "./rocket-league.ts";
 import { lckTeams } from "./seasons.ts";
 
@@ -14,9 +15,10 @@ import { lckTeams } from "./seasons.ts";
  */
 
 /** Each game's teams, the strongest first: the same order as the sample's own rankings. */
-const FIELDS: { game: DisciplineId; teams: Team[]; order: string[] }[] = [
+const FIELDS: { game: DisciplineId; prefix: string; teams: Team[]; order: string[] }[] = [
   {
     game: "cs2",
+    prefix: "cs2",
     teams: cs2Teams,
     order: [
       "vitality",
@@ -39,6 +41,7 @@ const FIELDS: { game: DisciplineId; teams: Team[]; order: string[] }[] = [
   },
   {
     game: "lol",
+    prefix: "lol",
     teams: [...lolTeams, ...lckTeams],
     order: [
       "geng",
@@ -60,6 +63,7 @@ const FIELDS: { game: DisciplineId; teams: Team[]; order: string[] }[] = [
   },
   {
     game: "rocket-league",
+    prefix: "rl",
     teams: rlTeams,
     order: [
       "kc",
@@ -80,6 +84,24 @@ const FIELDS: { game: DisciplineId; teams: Team[]; order: string[] }[] = [
       "pwr",
     ],
   },
+  {
+    game: "valorant",
+    prefix: "val",
+    teams: valTeams,
+    order: ["fnatic", "heretics", "prx", "sen", "g2", "liquid", "edg", "nrg"],
+  },
+  {
+    game: "dota2",
+    prefix: "dota2",
+    teams: dotaTeams,
+    order: ["falcons", "spirit", "tundra", "xg", "liquid", "gg", "betboom", "parivision"],
+  },
+  {
+    game: "r6siege",
+    prefix: "r6",
+    teams: r6Teams,
+    order: ["faze", "bds", "w7m", "g2", "furia", "secret", "ssg", "wildcard"],
+  },
 ];
 
 /** Weeks of invented series behind the sample's ratings. */
@@ -87,8 +109,7 @@ const WEEKS = 78;
 
 export function sampleRatings(): Rated[] {
   const now = Date.parse(SAMPLE_NOW);
-  return FIELDS.flatMap(({ game, teams, order }, g) => {
-    const prefix = game === "rocket-league" ? "rl" : game;
+  return FIELDS.flatMap(({ game, prefix, teams, order }, g) => {
     const ids = order.map((id) => `${prefix}-${id}`).filter((id) => teams.some((t) => t.id === id));
     const strength = (i: number) => 0.95 - (0.5 * i) / ids.length;
     const r = rng(2026 + g);

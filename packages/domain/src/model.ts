@@ -8,7 +8,15 @@
  * - Unknown stays `undefined`; nothing is filled in by guessing.
  */
 
-export type DisciplineId = "cs2" | "lol" | "trackmania" | "chess" | "rocket-league";
+export type DisciplineId =
+  | "cs2"
+  | "lol"
+  | "trackmania"
+  | "chess"
+  | "rocket-league"
+  | "valorant"
+  | "dota2"
+  | "r6siege";
 
 /** Whether a discipline's matches are contested by teams or by individual players. */
 export type CompetitorKind = "team" | "player";

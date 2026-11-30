@@ -1,5 +1,5 @@
 import type { Atlas } from "@bearing/domain";
-import type { Rated } from "@bearing/domain/rating";
+import { type Rated, isPredicted } from "@bearing/domain/rating";
 import {
   type KnownPlace,
   SEASONS,
@@ -145,7 +145,8 @@ export function chancesOf(
   for (const { a, b, match } of table.fixtures) {
     const ra = ratings.get(a);
     const rb = ratings.get(b);
-    if (!ra || !rb) return undefined;
+    // A game whose chances have not passed their backtest says none here either.
+    if (!ra || !rb || !isPredicted(ra.game)) return undefined;
     const f = chanceOf(ra, rb, (match && lengthOf(match)) || 3, now);
     if (!f.shown) return undefined;
     // A drawn series (a best of two) is shared: half of it to each side.

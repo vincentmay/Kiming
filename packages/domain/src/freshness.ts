@@ -166,6 +166,10 @@ const PER_GAME: Record<DisciplineId, number> = {
   cs2: 2 * HOUR,
   lol: 75 * MINUTE,
   "rocket-league": 30 * MINUTE,
+  // A Valorant or Siege map to 13 with overtime; a Dota 2 game can pass the hour and a half.
+  valorant: 90 * MINUTE,
+  r6siege: 90 * MINUTE,
+  dota2: 2 * HOUR,
   // A cup or a field race is one "game" of a couple of hours.
   trackmania: 3 * HOUR,
 };

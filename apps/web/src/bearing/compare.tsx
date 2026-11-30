@@ -1812,7 +1812,16 @@ function useCupRows(atlas: Atlas, now: number, orgs: [Org | undefined, Org | und
   );
 }
 
-const GAMES: DisciplineId[] = ["cs2", "lol", "rocket-league", "trackmania", "chess"];
+const GAMES: DisciplineId[] = [
+  "cs2",
+  "lol",
+  "valorant",
+  "dota2",
+  "r6siege",
+  "rocket-league",
+  "trackmania",
+  "chess",
+];
 
 /** Where a team stands: Valve's world ranking, or Kiming's place. */
 function placeOf(atlas: Atlas, team: Team, rating: Rated | undefined) {

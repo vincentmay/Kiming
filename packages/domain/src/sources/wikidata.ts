@@ -18,6 +18,9 @@ export const LIQUIPEDIA_WIKI: Record<string, string> = {
   cs2: "counterstrike",
   "rocket-league": "rocketleague",
   lol: "leagueoflegends",
+  valorant: "valorant",
+  dota2: "dota2",
+  r6siege: "rainbowsix",
   trackmania: "trackmania",
 };
 

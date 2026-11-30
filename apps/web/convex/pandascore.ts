@@ -22,7 +22,8 @@ import {
 import { fingerprint } from "./ingest";
 
 /**
- * Counter-Strike 2, League of Legends and Rocket League from PandaScore.
+ * Counter-Strike 2, League of Legends, Rocket League, Valorant, Dota 2 and Rainbow Six Siege
+ * from PandaScore.
  *
  * It runs only on real data, and only when the deployment has a token:
  *
@@ -31,21 +32,36 @@ import { fingerprint } from "./ingest";
  * Three jobs read whole editions ("series") the same way (`readSerie`): stages, matches,
  * brackets, rosters.
  *
- * - Every hour `sync` reads, for each game, the ten editions of tiers S to B with the most
- *   matches around now, and a sixth of the editions of tiers C and D, in turn, so that each of
- *   those is read every six hours. Between those runs `ingest.tick` asks for the matches under
- *   way, of every tier.
+ * - Every hour `sync` reads, for each game, the editions of tiers S to B with the most matches
+ *   around now (`FOLLOW`: ten for the first three games, five for the three added on
+ *   2026-11-30), and for the first three a sixth of the editions of tiers C and D, in turn, so
+ *   that each of those is read every six hours. Between those runs `ingest.tick` asks for the
+ *   matches under way, of every tier.
  * - Every hour `history` reads editions that are over, from this year back as far as the plan
  *   answers, the top tier of each year first (`HISTORY_BUDGET`).
  *
- * The free plan allows 1,000 requests an hour and refuses bursts. What each job spends:
+ * The free plan allows 1,000 requests an hour and 60 a minute, and refuses bursts. An edition
+ * read whole costs about eight requests (its stages, one or two pages of matches, a bracket and
+ * a roster per stage). What each job spends in an hour:
  *
- *     sync, tiers S-B      about 250 (three lists and ten editions per game)
- *     sync, tiers C-D      at most about 90 (four editions per game)
- *     refresh, while live  at most 130 (two a minute, and the matches just over)
- *     ratings              at most 120 (`ratings.ts`)
- *     head to head         about 10 (`meetings.ts`)
- *     history              at most 350, and none once PandaScore says fewer than 250 are left
+ *     sync, tiers S-B, CS2, League, Rocket League       about 250 (3 lists + 10 editions, each)
+ *     sync, tiers C-D, the same three                    at most about 90 (4 editions each)
+ *     sync, tiers S-B, Valorant, Dota 2, Siege           about 130 (3 lists + 5 editions, each,
+ *                                                        at most 50 a game, a second apart)
+ *     refresh, while live                                at most 140 (two a minute, and the
+ *                                                        matches just over: about 10 more with
+ *                                                        three more games)
+ *     ratings                                            at most 120, shared by all six games
+ *                                                        (`ratings.ts`)
+ *     head to head                                       about 10 (`meetings.ts`)
+ *     history                                            at most 210 (was 350), and none once
+ *                                                        PandaScore says 250 or fewer are left
+ *                                                        -----
+ *                                                        about 950
+ *
+ * The three new games took their 130 from the history, which therefore reads about 40% fewer
+ * old editions an hour; nothing the first three games follow now is read less often. The
+ * history also stops for whatever the hour's other jobs still need: it is the one that waits.
  */
 
 const BASE = "https://api.pandascore.co";
@@ -53,6 +69,26 @@ const BASE = "https://api.pandascore.co";
 const TIERS = ["s", "a", "b"] as const;
 /** Editions of those tiers followed at once, per game. */
 const SERIES = 10;
+/**
+ * How much of a game the hourly sync follows, where it is not the first three games' ten
+ * editions of tiers S to B and their tiers C and D in turn. Valorant, Dota 2 and Rainbow Six
+ * Siege (2026-11-30) start smaller, to fit the hour's allowance: five editions of tiers S to B,
+ * none below, at most `budget` requests, `pace` milliseconds apart, so that no game's run goes
+ * past PandaScore's sixty a minute.
+ */
+export const FOLLOW: Record<
+  string,
+  { editions: number; low: boolean; budget?: number; pace?: number }
+> = {
+  valorant: { editions: 5, low: false, budget: 50, pace: 1_000 },
+  dota2: { editions: 5, low: false, budget: 50, pace: 1_000 },
+  r6siege: { editions: 5, low: false, budget: 50, pace: 1_000 },
+};
+const followOf = (slug: string) => FOLLOW[slug] ?? { editions: SERIES, low: true };
+/** Between the hourly runs of two games, so that their requests are spread out. */
+const GAME_GAP = 20_000;
+/** A game whose run is paced takes about a minute: the next one waits that long. */
+const PACED_GAP = 60_000;
 /** The tiers below, followed in turn: each edition every `TURNS` hours. */
 const LOW_TIERS = ["c", "d"] as const;
 const TURNS = 6;
@@ -192,13 +228,16 @@ async function store(
   // A League event of the top tiers that is followed now is named apart, with its last day: the
   // jobs that fill in what happened inside its games find it there without reading every event
   // (`lolesports.targets`, `leaguepedia.targets`).
-  // So is a Counter-Strike event worth a Wikipedia article, of any year (`wikipedia.events`).
+  // So is a Counter-Strike event worth a Wikipedia article, of any year (`wikipedia.events`),
+  // and a Dota 2 event of the top tiers followed now, for OpenDota (`opendota.targets`).
   const league = discipline === "lol" && !minor && !past;
+  const dota = discipline === "dota2" && !minor && !past;
   const { name, tier } = mapped.tournament;
   const major = discipline === "cs2" && (tier === "S" || /\bmajor\b/i.test(name));
   await ctx.runMutation(internal.ingest.put, {
     tournament: mapped.tournament,
     ...(league && { digest: { key: `league:${scope}`, hash: end } }),
+    ...(dota && { digest: { key: `dota:${scope}`, hash: end } }),
     ...(major && { digest: { key: `major:${scope}`, hash: JSON.stringify({ name, start, end }) } }),
   });
   return JSON.stringify(mapped).length;
@@ -275,32 +314,75 @@ export const sync = internalAction({
     const key = token();
     const entry = PANDA_GAMES.find((g) => g.slug === game);
     if (!key || !entry || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
-    // Unlimited: only what PandaScore says is left is noted, for tiers C and D.
-    const allowance = new Allowance();
-    const lists = await Promise.all(
-      ["running", "upcoming", "past"].map((kind) =>
-        get<Listed[]>(`/${game}/matches/${kind}?per_page=100`, key, allowance),
-      ),
-    );
-    const listed = lists.flatMap((l) => l ?? []);
-    const top = seriesToFollow(listed, TIERS, SERIES);
-    const low = seriesToFollow(listed, LOW_TIERS, 200).filter((id) => !top.includes(id));
-    // What is followed here is not read again by the history.
-    const followed = [...top, ...low].sort((a, b) => a - b).join(",");
-    const held: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-      scope: "followed",
-    });
-    if (held[`followed:${game}`] !== followed)
-      await ctx.runMutation(internal.ingest.put, {
-        digest: { key: `followed:${game}`, hash: followed },
-      });
-    for (const id of top) await readSerie(ctx, key, id, entry.discipline, { allowance });
-    if (allowance.remaining !== undefined && allowance.remaining < LOW_RESERVE) return null;
-    for (const id of lowTurn(low, Math.floor(Date.now() / HOUR)))
-      await readSerie(ctx, key, id, entry.discipline, { allowance });
+    const follow = followOf(game);
+    // The first three games are unlimited: only what PandaScore says is left is noted, for
+    // tiers C and D. A game with a budget of its own keeps to it, at its pace.
+    const allowance = new Allowance(follow.budget, follow.pace);
+    try {
+      await followGame(ctx, key, game, entry.discipline, follow, allowance);
+    } catch (error) {
+      // A paced game's share is spent: what it did not reach waits for the next hour.
+      if (!(error instanceof Spent)) throw error;
+    }
     return null;
   },
 });
+
+/** One game's hour: its lists, then each edition worth following, read whole. */
+async function followGame(
+  ctx: ActionCtx,
+  key: string,
+  game: string,
+  discipline: DisciplineId,
+  follow: ReturnType<typeof followOf>,
+  allowance: Allowance,
+): Promise<void> {
+  // The lists one after another where the game is paced; together where it is not.
+  const lists = follow.pace
+    ? [
+        await get<Listed[]>(`/${game}/matches/running?per_page=100`, key, allowance),
+        await get<Listed[]>(`/${game}/matches/upcoming?per_page=100`, key, allowance),
+        await get<Listed[]>(`/${game}/matches/past?per_page=100`, key, allowance),
+      ]
+    : await Promise.all(
+        ["running", "upcoming", "past"].map((kind) =>
+          get<Listed[]>(`/${game}/matches/${kind}?per_page=100`, key, allowance),
+        ),
+      );
+  const listed = lists.flatMap((l) => l ?? []);
+  const top = seriesToFollow(listed, TIERS, follow.editions);
+  const low = follow.low
+    ? seriesToFollow(listed, LOW_TIERS, 200).filter((id) => !top.includes(id))
+    : [];
+  // What is followed here is not read again by the history.
+  const followed = [...top, ...low].sort((a, b) => a - b).join(",");
+  const held: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
+    scope: "followed",
+  });
+  if (held[`followed:${game}`] !== followed)
+    await ctx.runMutation(internal.ingest.put, {
+      digest: { key: `followed:${game}`, hash: followed },
+    });
+  for (const id of top) await readSerie(ctx, key, id, discipline, { allowance });
+  if (allowance.remaining !== undefined && allowance.remaining < LOW_RESERVE) return;
+  for (const id of lowTurn(low, Math.floor(Date.now() / HOUR)))
+    await readSerie(ctx, key, id, discipline, { allowance });
+}
+
+/**
+ * When each game's hourly run begins, in milliseconds after the first: twenty seconds apart,
+ * and a minute after a paced game, which takes about that long. The first three games keep the
+ * moments they always had.
+ */
+export function startsOf(slugs: readonly string[]): number[] {
+  let at = 0;
+  return slugs.map((slug, i) => {
+    if (i > 0) at += FOLLOW[slugs[i - 1]!]?.pace ? PACED_GAP : GAME_GAP;
+    // The first paced game waits for the unpaced ones before it to be well on their way.
+    if (i > 0 && FOLLOW[slug]?.pace && !FOLLOW[slugs[i - 1]!]?.pace) at += PACED_GAP;
+    return at;
+  });
+}
 
 /** Every hour: each game in turn, a little apart, so that the requests are spread out. */
 export const syncAll = internalAction({
@@ -308,8 +390,11 @@ export const syncAll = internalAction({
   returns: v.null(),
   handler: async (ctx) => {
     if (!token() || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    // A game added to Kiming since the store was loaded is offered from now on.
+    await ctx.runMutation(internal.ingest.games, {});
+    const starts = startsOf(PANDA_GAMES.map((g) => g.slug));
     for (const [i, game] of PANDA_GAMES.entries())
-      await ctx.scheduler.runAfter(i * 20_000, internal.pandascore.sync, { game: game.slug });
+      await ctx.scheduler.runAfter(starts[i]!, internal.pandascore.sync, { game: game.slug });
     return null;
   },
 });
@@ -351,8 +436,12 @@ export const refresh = internalAction({
 // ---------------------------------------------------------------------------------------------
 // History
 
-/** Requests one hour's run of the history may spend, across every game. */
-const HISTORY_BUDGET = 350;
+/**
+ * Requests one hour's run of the history may spend, across every game: 350 until 2026-11-30,
+ * when Valorant, Dota 2 and Rainbow Six Siege took 130 of them for their hourly sync and 10 for
+ * the matches they finish (see the sums at the top).
+ */
+export const HISTORY_BUDGET = 210;
 /** Between two of its requests: PandaScore refuses bursts. */
 const HISTORY_PACE = 1_200;
 /** Below this many requests left in the hour, as PandaScore counts them, the history waits. */
@@ -445,7 +534,7 @@ export const historyState = internalQuery({
     const followed = await ctx.db
       .query("digests")
       .withIndex("by_key", (q) => q.gte("key", "followed:").lt("key", "followed:￿"))
-      .take(10);
+      .take(20);
     const written = await ctx.db
       .query("digests")
       .withIndex("by_key", (q) => q.eq("key", "historybytes"))
@@ -656,7 +745,7 @@ export const census = internalAction({
     const key = token();
     if (!key) return [];
     const out: { game: string; year: number; series: number }[] = [];
-    const allowance = new Allowance(80, HISTORY_PACE, HISTORY_RESERVE);
+    const allowance = new Allowance(120, HISTORY_PACE, HISTORY_RESERVE);
     try {
       for (const game of PANDA_GAMES)
         for (let year = new Date().getUTCFullYear(); year >= FLOOR; year--) {

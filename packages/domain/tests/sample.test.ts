@@ -74,7 +74,16 @@ describe("sample world integrity", () => {
 describe("playing the sample forward", () => {
   test("the sample has a live match in every game", () => {
     const live = new Set(atlas.live().map((m) => atlas.tournamentOf(m).discipline));
-    expect([...live].sort()).toEqual(["chess", "cs2", "lol", "rocket-league", "trackmania"]);
+    expect([...live].sort()).toEqual([
+      "chess",
+      "cs2",
+      "dota2",
+      "lol",
+      "r6siege",
+      "rocket-league",
+      "trackmania",
+      "valorant",
+    ]);
   });
 
   test("timed events add up to the score they explain", () => {

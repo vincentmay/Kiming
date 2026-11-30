@@ -11,8 +11,11 @@ import { isTeam } from "./leaguepedia.ts";
 import { sameTeam } from "./lolesports.ts";
 
 /**
- * League of Legends as Riot's official esports data has it, served by GRID under its Open
- * Access programme (docs.grid.gg). Nothing here fetches anything; `convex/grid.ts` asks.
+ * League of Legends, and since 2026-11-30 Valorant, as Riot's official esports data has them,
+ * served by GRID under its Open Access programme (docs.grid.gg). Nothing here fetches anything;
+ * `convex/grid.ts` asks. For Valorant GRID is the record of the same things as for League,
+ * as far as its Series State has them for a shooter: each map's name and round score, and the
+ * players' kills, deaths, assists and agents (`readValorantGame`).
  *
  * Two of GRID's interfaces are read, both GraphQL, both on the Open Access host:
  *
@@ -59,15 +62,31 @@ export const STATE = "https://api-op.grid.gg/live-data-feed/series-state/graphql
 export const LOL_TITLE = "3";
 
 /**
- * One page of the series between two moments, the earliest first. Fifty is the most a page
- * holds. Only real matches (`ESPORTS`): not the loop that plays day and night for testing.
+ * GRID's titles, by id and name. Valorant's id is not written down anywhere Kiming could read
+ * without a key, so it is found here by its name, once (`titleOf`).
  */
-export const SERIES_QUERY = `query Series($after: String, $from: String!, $to: String!) {
+export const TITLES_QUERY = `{ titles { id name nameShortened } }`;
+
+/** The id of the title whose name or short name matches, from an answer to `TITLES_QUERY`. */
+export function titleOf(
+  data: { titles?: { id: string; name?: string | null; nameShortened?: string | null }[] } | null,
+  name: RegExp,
+): string | undefined {
+  return data?.titles?.find((t) => name.test(t.name ?? "") || name.test(t.nameShortened ?? ""))?.id;
+}
+
+/**
+ * One page of the series of a title between two moments, the earliest first. Fifty is the most
+ * a page holds. Only real matches (`ESPORTS`): not the loop that plays day and night for testing.
+ */
+export const seriesQuery = (
+  title: string,
+) => `query Series($after: String, $from: String!, $to: String!) {
   allSeries(
     first: 50
     after: $after
     filter: {
-      titleIds: { in: ["${LOL_TITLE}"] }
+      titleIds: { in: ["${title}"] }
       types: [ESPORTS]
       startTimeScheduled: { gte: $from, lte: $to }
     }
@@ -83,6 +102,48 @@ export const SERIES_QUERY = `query Series($after: String, $from: String!, $to: S
         format { name nameShortened }
         tournament { id name nameShortened }
         teams { baseInfo { id name nameShortened logoUrl } }
+      }
+    }
+  }
+}`;
+
+/** League's series (`seriesQuery`). */
+export const SERIES_QUERY = seriesQuery(LOL_TITLE);
+
+/**
+ * One Valorant series as it stands (added 2026-11-30): each map's name, the rounds each team
+ * won (`score`), and every player's kills, deaths, assists and agent. Written from GRID's
+ * Series State reference and its fields shared by the shooters (CS2's maps and round scores);
+ * like the League query it was not tried against the real thing when written, as the key lives
+ * only on the deployment. `grid:probe '{"title":"valorant"}'` tries it.
+ */
+export const VALORANT_STATE_QUERY = `query State($id: ID!) {
+  seriesState(id: $id) {
+    id
+    valid
+    started
+    finished
+    teams { id name won score }
+    games {
+      sequenceNumber
+      started
+      finished
+      map { name }
+      teams {
+        id
+        name
+        won
+        score
+        kills
+        deaths
+        players {
+          id
+          name
+          kills
+          deaths
+          killAssistsGiven
+          character { name }
+        }
       }
     }
   }
@@ -170,7 +231,10 @@ export interface GridGameTeam {
   /** "blue" or "red". */
   side?: string | null;
   won?: boolean | null;
+  /** Valorant: the rounds the team won on the map. */
+  score?: number | null;
   kills?: number | null;
+  deaths?: number | null;
   netWorth?: number | null;
   objectives?: { type: string; completionCount?: number | null }[] | null;
   players?: GridPlayerState[] | null;
@@ -182,6 +246,8 @@ export interface GridGame {
   finished?: boolean | null;
   /** How long the game lasted, as an ISO 8601 duration: "PT31M24.512S". */
   duration?: string | null;
+  /** Valorant: the map it was played on. */
+  map?: { name?: string | null } | null;
   teams?: GridGameTeam[] | null;
   draftActions?:
     | {
@@ -452,14 +518,51 @@ export function readGridGame(
 }
 
 /**
+ * One Valorant map, by the match's sides (`teams`, as for `readGridGame`): its name where GRID
+ * gives one, who won it, the rounds each side won, and every player's line with the agent
+ * played. A map whose teams are not those two is not read.
+ */
+export function readValorantGame(game: GridGame, teams: string[]): GameResult | null {
+  const theirs = game.teams ?? [];
+  const bySide = teams.map((id) => theirs.find((t) => t.id === id));
+  if (bySide.some((t) => !t) || teams.length !== 2) return null;
+  const status: MatchStatus = game.finished ? "finished" : game.started ? "live" : "scheduled";
+  const label = game.map?.name?.trim() || `Map ${game.sequenceNumber}`;
+  if (status === "scheduled") return { label, status };
+  const [one, two] = bySide as [GridGameTeam, GridGameTeam];
+  const [a, b] = [num(one.score), num(two.score)];
+  const winner = bySide.findIndex((t) => t?.won);
+  const lines: PlayerLine[] = bySide.flatMap((team, side) =>
+    (team?.players ?? []).map((p) => ({
+      playerId: "",
+      handle: p.name,
+      side,
+      kills: num(p.kills) ?? 0,
+      deaths: num(p.deaths) ?? 0,
+      assists: num(p.killAssistsGiven) ?? 0,
+      champion: p.character?.name || undefined,
+    })),
+  );
+  return {
+    label,
+    status,
+    ...(status === "finished" && winner >= 0 && { winner }),
+    ...(a !== undefined && b !== undefined && { scores: [a, b] }),
+    ...(lines.length && { lines }),
+  };
+}
+
+/**
  * A series as it stands, by the match's sides (`teams`: GRID's id of the team on each side).
- * Only what GRID says is written; nothing is guessed.
+ * Only what GRID says is written; nothing is guessed. `game` is the store's name of the game;
+ * League where not said.
  */
 export function readState(
   state: GridSeriesState,
   teams: string[],
   scheduledAt: string,
   art?: { patch?: string; keys?: Map<string, string> },
+  game?: string,
 ): Official {
   const status: MatchStatus = state.finished ? "finished" : state.started ? "live" : "scheduled";
   const series = teams.map((id) => state.teams?.find((t) => t.id === id));
@@ -469,7 +572,7 @@ export function readState(
   const games = [...(state.games ?? [])]
     .sort((x, y) => x.sequenceNumber - y.sequenceNumber)
     .flatMap((g) => {
-      const read = readGridGame(g, teams, art);
+      const read = game === "valorant" ? readValorantGame(g, teams) : readGridGame(g, teams, art);
       return read ? [read] : [];
     });
   return {
@@ -499,6 +602,9 @@ export function lightOfficial<T extends Official>(record: T): T {
 }
 
 const plain = (text: string | undefined) => (text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** A game called only by its number: "Map 2", "Game 3". */
+const NUMBERED = /^(map|game) \d+$/i;
 
 /**
  * The match with GRID's record laid over it, as the pages about one match or one event show it.
@@ -548,6 +654,8 @@ export function laidOver(match: Match, official: Official): Match {
       );
     merged.push({
       ...ours,
+      // A map's name (Valorant's) where the store has only its number.
+      label: NUMBERED.test(ours.label) && !NUMBERED.test(theirs.label) ? theirs.label : ours.label,
       status: "finished",
       winner: theirs.winner ?? ours.winner,
       firstSide: theirs.firstSide ?? ours.firstSide,

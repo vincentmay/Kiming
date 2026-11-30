@@ -15,6 +15,7 @@ describe("the world in the store", () => {
     expect((await t.query(api.world.frame, {})).tournaments).toEqual([]);
   });
 
+  // Eight games of sample load in a few seconds, and more on a busy machine.
   test("asking for it loads the sample, with a live match in every game", async () => {
     vi.useFakeTimers();
     const t = convexTest(schema, modules);
@@ -24,13 +25,13 @@ describe("the world in the store", () => {
     expect(await t.query(api.world.ready, {})).toBe(true);
     const frame = await t.query(api.world.frame, {});
     expect(frame.clock).not.toBeNull();
-    expect(frame.disciplines).toHaveLength(5);
+    expect(frame.disciplines).toHaveLength(8);
     expect(frame.tournaments.length).toBeGreaterThan(5);
     const settled = await t.query(api.world.settled, { since: 0 });
     expect(settled.length).toBeGreaterThan(50);
     expect(settled.every((m) => m.status !== "live")).toBe(true);
     vi.useRealTimers();
-  });
+  }, 20_000);
 
   test("it is played forward only while someone is looking, then rests", async () => {
     vi.useFakeTimers();
@@ -52,7 +53,8 @@ describe("the world in the store", () => {
     const settled = await t.query(api.world.settled, { since: 0 });
     const live = await t.query(api.world.live, {});
     expect(settled.length + live.length).toBeGreaterThan(80);
-    expect(live.length).toBeLessThan(7);
+    // Valorant, Dota 2 and Siege tell only who won a map, and a map takes a while.
+    expect(live.length).toBeLessThan(10);
     random.mockRestore();
     vi.useRealTimers();
   });

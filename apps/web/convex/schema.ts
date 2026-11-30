@@ -137,7 +137,7 @@ export default defineSchema({
     clocks: v.optional(v.array(v.number())),
   }).index("by_key", ["key"]),
   /**
-   * GRID's official record of a League series the store already has (`grid.ts`): the start
+   * GRID's official record of a League or Valorant series the store already has (`grid.ts`): the start
    * time Riot set, the series score, and once it is over every game as GRID has it. Kept apart
    * from `matches` on purpose. GRID's terms allow its data to be shown in the app but not handed
    * on, so none of it goes into what the backend serves outside the app (the snapshot of the
@@ -162,6 +162,8 @@ export default defineSchema({
     score: v.optional(v.array(v.number())),
     /** Every game, by the match's sides, once GRID's record of the finished series is read. */
     games: v.optional(v.array(game)),
+    /** The game, where it is not League: Valorant since 2026-11-30. */
+    game: v.optional(v.literal("valorant")),
     /** True once the finished series has been read: it is never asked about again. */
     done: v.boolean(),
     /** When GRID was last asked about the series as it stands, in milliseconds. */

@@ -1,4 +1,4 @@
-import { isMinor } from "@bearing/domain";
+import { GAMES, isMinor } from "@bearing/domain";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
@@ -138,12 +138,36 @@ function keepDetail(before: Doc | undefined, fresh: Doc): Doc {
         lines: game.lines ?? old.lines,
         draft: game.draft ?? old.draft,
         lead: game.lead ?? old.lead,
+        // The game's own record elsewhere, such as its OpenDota match (`opendota.ts`).
+        ref: game.ref ?? old.ref,
         // Recordings come from lolesports and start.gg, not from the source writing the match.
         vods: game.vods ?? old.vods,
       };
     }),
   };
 }
+
+/**
+ * The games the store offers, kept in step with the domain's list (`GAMES`): a game added to
+ * Kiming after the store was loaded (Valorant, Dota 2 and Rainbow Six Siege, 2026-11-30) is
+ * written in once, and one whose name or colours changed is written again. A screen offers a
+ * game only once something of it is in the store, so an empty one stays out of sight. The hourly
+ * PandaScore run calls it (`pandascore.syncAll`); it reads a handful of rows and writes nothing
+ * when all is in step.
+ */
+export const games = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("disciplines").take(50);
+    for (const doc of GAMES) {
+      const row = rows.find((r) => r.doc.id === doc.id);
+      if (!row) await ctx.db.insert("disciplines", { doc });
+      else if (!sameShape(row.doc, doc)) await ctx.db.replace("disciplines", row._id, { doc });
+    }
+    return null;
+  },
+});
 
 /** True when the deployment is on real data and not in the middle of being reloaded. */
 export const enabled = internalQuery({

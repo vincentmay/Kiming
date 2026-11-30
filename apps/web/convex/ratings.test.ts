@@ -148,7 +148,7 @@ describe("the backfill", () => {
       { key: "ps-league-77", name: "CCT Europe" },
     ]);
     // One short page per game ends its first pass; the next pass begins where it did.
-    expect(asked).toHaveLength(3);
+    expect(asked).toHaveLength(6);
     expect(asked[0]).toContain(
       "/csgo/matches/past?filter[status]=finished&sort=-begin_at&per_page=100&page=1",
     );
@@ -182,8 +182,8 @@ describe("the backfill", () => {
       }),
     );
     const t = await live();
-    await settle(t.action(internal.ratings.backfill, { budget: 9 }));
-    expect(calls).toBe(9);
+    await settle(t.action(internal.ratings.backfill, { budget: 18 }));
+    expect(calls).toBe(18);
     const digests = await t.query(internal.ingest.digests, { scope: "results" });
     // Three pages each, and the fourth is where each game carries on.
     expect(JSON.parse(digests["results:lol"]!).page).toBe(4);

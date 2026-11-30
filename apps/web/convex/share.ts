@@ -2,6 +2,7 @@
 // ranking or a season says in a preview, and the picture it shows. The page's addresses are
 // answered by the site (apps/web/functions), which asks here; the picture is drawn by
 // shareRender.ts, on demand or ahead of time (`wanted`, `stale`).
+import { RATED } from "@bearing/domain/rating";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { type ShareCard, Reader, cardOf, fingerprint } from "./shareCard";
@@ -125,7 +126,7 @@ export const wanted = internalQuery({
     // The events under way are those of these matches: read from the matches already at hand,
     // not from the events themselves, which are large.
     for (const m of [...live, ...soon]) add("tournament", m.doc.tournamentId);
-    for (const game of ["lol", "cs2", "rocket-league"] as const) {
+    for (const game of RATED) {
       const best = await ctx.db
         .query("ratings")
         .withIndex("by_game_and_rank", (q) => q.eq("game", game).gte("rank", 1))

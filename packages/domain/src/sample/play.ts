@@ -109,7 +109,22 @@ const STEP: Record<DisciplineId, (m: Match, r: Rand) => Match> = {
   "rocket-league": stepRocketLeague,
   chess: stepChess,
   trackmania: stepCup,
+  valorant: (m, r) => stepBare(m, r, "valorant"),
+  dota2: (m, r) => stepBare(m, r, "dota2"),
+  r6siege: (m, r) => stepBare(m, r, "r6siege"),
 };
+
+/**
+ * Valorant, Dota 2 and Rainbow Six Siege as PandaScore's free plan gives them: while a map is
+ * played nothing of it is known, then who won it. About as long as one is played, in beats.
+ */
+function stepBare(m: Match, r: Rand, d: DisciplineId): Match {
+  const i = liveIndex(m);
+  if (i < 0) return r() < 0.6 ? openNext(m, d, r) : m;
+  if (r() > 0.02) return m;
+  const game: GameResult = { ...m.games[i]!, status: "finished", winner: r() < 0.5 ? 0 : 1 };
+  return settle(withGame(m, i, game));
+}
 
 function liveIndex(m: Match): number {
   return m.games.findIndex((g) => g.status === "live");
@@ -134,7 +149,10 @@ function openNext(m: Match, d: DisciplineId, r: Rand): Match {
     const labels =
       d === "cs2"
         ? shuffle(r, CS_MAPS)
-        : Array.from({ length: m.bestOf }, (_, i) => `Game ${i + 1}`);
+        : Array.from(
+            { length: m.bestOf },
+            (_, i) => `${d === "valorant" || d === "r6siege" ? "Map" : "Game"} ${i + 1}`,
+          );
     games = [
       ...games,
       ...labels
@@ -194,6 +212,11 @@ function openNext(m: Match, d: DisciplineId, r: Rand): Match {
         detail: "Round 1",
         cup: { limit: CUP_LIMIT, round: 1, finalists: [], rounds: [] },
       };
+      break;
+    case "valorant":
+    case "dota2":
+    case "r6siege":
+      opened = { ...game, status: "live" };
       break;
   }
   return { ...m, games: games.map((g, i) => (i === index ? opened : g)) };

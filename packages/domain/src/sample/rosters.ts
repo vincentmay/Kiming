@@ -301,6 +301,133 @@ const RL: Record<string, Row[]> = {
   ],
 };
 
+// Valorant, Dota 2 and Rainbow Six Siege (added 2026-11-30): handles only, from memory of the
+// 2025 seasons; who is in which team now is not checked. Countries left empty where unsure, and
+// players left out where unsure: of the Siege teams only one has its players here.
+const VAL: Record<string, Row[]> = {
+  fnatic: [
+    ["Boaster", "", "GB", "Controller", "2025-01", 0],
+    ["Chronicle", "", "RU", "Flex", "2025-01", 0],
+    ["Alfajer", "", "TR", "Sentinel", "2025-01", 0],
+    ["kaajak", "", "PL", "Duelist", "2025-01", 0],
+    ["crashies", "", "US", "Initiator", "2025-01", 0],
+  ],
+  heretics: [
+    ["Boo", "", "LT", "Controller", "2025-01", 0],
+    ["benjyfishy", "", "GB", "Sentinel", "2025-01", 0],
+    ["MiniBoo", "", "LT", "Duelist", "2025-01", 0],
+    ["RieNs", "", "TR", "Initiator", "2025-01", 0],
+    ["Wo0t", "", "TR", "Flex", "2025-01", 0],
+  ],
+  prx: [
+    ["f0rsakeN", "", "ID", "Flex", "2025-01", 0],
+    ["d4v41", "", "MY", "Initiator", "2025-01", 0],
+    ["Jinggg", "", "SG", "Duelist", "2025-01", 0],
+    ["something", "", "RU", "Duelist", "2025-01", 0],
+  ],
+  sen: [
+    ["zekken", "", "US", "Duelist", "2025-01", 0],
+    ["johnqt", "", "MA", "Flex", "2025-01", 0],
+    ["Sacy", "", "BR", "Initiator", "2025-01", 0],
+    ["N4RRATE", "", "US", "Flex", "2025-01", 0],
+  ],
+  g2: [
+    ["valyn", "", "US", "Controller", "2025-01", 0],
+    ["trent", "", "US", "Initiator", "2025-01", 0],
+    ["leaf", "", "US", "Sentinel", "2025-01", 0],
+    ["jawgemo", "", "US", "Duelist", "2025-01", 0],
+    ["JonahP", "", "CA", "Flex", "2025-01", 0],
+  ],
+  edg: [
+    ["ZmjjKK", "", "CN", "Duelist", "2025-01", 0],
+    ["CHICHOO", "", "CN", "Flex", "2025-01", 0],
+    ["nobody", "", "CN", "Controller", "2025-01", 0],
+    ["Smoggy", "", "CN", "Initiator", "2025-01", 0],
+    ["S1Mon", "", "CN", "Sentinel", "2025-01", 0],
+  ],
+  liquid: [
+    ["kamyk", "", "PL", "Duelist", "2025-01", 0],
+    ["nAts", "", "RU", "Sentinel", "2025-01", 0],
+    ["Keiko", "", "GB", "Flex", "2025-01", 0],
+    ["paTiTek", "", "PL", "Initiator", "2025-01", 0],
+    ["purp0", "", "RU", "Controller", "2025-01", 0],
+  ],
+  nrg: [
+    ["s0m", "", "US", "Controller", "2025-01", 0],
+    ["Ethan", "", "US", "Initiator", "2025-01", 0],
+    ["brawk", "", "US", "Initiator", "2025-01", 0],
+    ["mada", "", "CA", "Duelist", "2025-01", 0],
+    ["skuba", "", "US", "Sentinel", "2025-01", 0],
+  ],
+};
+
+const DOTA: Record<string, Row[]> = {
+  spirit: [
+    ["Yatoro", "", "UA", "Carry", "2025-01", 0],
+    ["Larl", "", "RU", "Mid", "2025-01", 0],
+    ["Collapse", "", "RU", "Offlane", "2025-01", 0],
+    ["rue", "", "RU", "Support", "2025-01", 0],
+    ["Miposhka", "", "RU", "Support", "2025-01", 0],
+  ],
+  falcons: [
+    ["skiter", "", "SK", "Carry", "2025-01", 0],
+    ["Malr1ne", "", "KZ", "Mid", "2025-01", 0],
+    ["ATF", "", "JO", "Offlane", "2025-01", 0],
+    ["Cr1t-", "", "DK", "Support", "2025-01", 0],
+    ["Sneyking", "", "US", "Support", "2025-01", 0],
+  ],
+  tundra: [
+    ["Crystallis", "", "", "Carry", "2025-01", 0],
+    ["bzm", "", "", "Mid", "2025-01", 0],
+    ["33", "", "IL", "Offlane", "2025-01", 0],
+    ["Saksa", "", "MK", "Support", "2025-01", 0],
+    ["Whitemon", "", "ID", "Support", "2025-01", 0],
+  ],
+  gg: [
+    ["dyrachyo", "", "RU", "Carry", "2025-01", 0],
+    ["Quinn", "", "US", "Mid", "2025-01", 0],
+    ["Ace", "", "DK", "Offlane", "2025-01", 0],
+    ["tOfu", "", "DE", "Support", "2025-01", 0],
+    ["Seleri", "", "", "Support", "2025-01", 0],
+  ],
+  liquid: [
+    ["miCKe", "", "SE", "Carry", "2025-01", 0],
+    ["Nisha", "", "PL", "Mid", "2025-01", 0],
+    ["SabeRLight-", "", "", "Offlane", "2025-01", 0],
+    ["Boxi", "", "SE", "Support", "2025-01", 0],
+    ["Insania", "", "SE", "Support", "2025-01", 0],
+  ],
+  betboom: [
+    ["Pure", "", "RU", "Carry", "2025-01", 0],
+    ["gpk", "", "RU", "Mid", "2025-01", 0],
+    ["Save-", "", "", "Support", "2025-01", 0],
+  ],
+  xg: [
+    ["Ame", "", "CN", "Carry", "2025-01", 0],
+    ["Xm", "", "CN", "Mid", "2025-01", 0],
+    ["Xxs", "", "CN", "Offlane", "2025-01", 0],
+    ["XinQ", "", "CN", "Support", "2025-01", 0],
+    ["Dy", "", "CN", "Support", "2025-01", 0],
+  ],
+  parivision: [
+    ["Satanic", "", "RU", "Carry", "2025-01", 0],
+    ["No[o]ne", "", "UA", "Mid", "2025-01", 0],
+    ["DM", "", "RU", "Offlane", "2025-01", 0],
+    ["9Class", "", "", "Support", "2025-01", 0],
+    ["Dukalis", "", "", "Support", "2025-01", 0],
+  ],
+};
+
+const R6: Record<string, Row[]> = {
+  bds: [
+    ["BriD", "", "FR", "Player", "2025-01", 0],
+    ["LikEfac", "", "", "Player", "2025-01", 0],
+    ["Solotov", "", "", "Player", "2025-01", 0],
+    ["Yuzus", "", "FR", "Player", "2025-01", 0],
+    ["Elemzje", "", "", "Player", "2025-01", 0],
+  ],
+};
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 /** Player ids are `<prefix>-<handle>`, so a player who changed teams stays one person. */
@@ -340,6 +467,9 @@ function build(discipline: DisciplineId, prefix: string, table: Record<string, R
 export const cs2Rosters = build("cs2", "cs2", CS2);
 export const lolRosters = build("lol", "lol", LOL);
 export const rlRosters = build("rocket-league", "rl", RL);
+export const valRosters = build("valorant", "val", VAL);
+export const dotaRosters = build("dota2", "dota2", DOTA);
+export const r6Rosters = build("r6siege", "r6", R6);
 
 /** How much more than average each player tends to frag or carry. Default 1. */
 export const IMPACT: Record<string, number> = {

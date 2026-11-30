@@ -9,7 +9,22 @@ import { sampleImage } from "./images.ts";
 import { buildLol, lolPlayers, lolStints, lolTeams } from "./lol.ts";
 import { buildRocketLeague, buildRocketLeagueOpen, rlTeams } from "./rocket-league.ts";
 import { buildSeason, lckTeams } from "./seasons.ts";
-import { cs2Rosters, lolRosters, rlRosters } from "./rosters.ts";
+import {
+  buildDota,
+  buildSiege,
+  buildValorant,
+  dotaTeams,
+  r6Teams,
+  valTeams,
+} from "./more-games.ts";
+import {
+  cs2Rosters,
+  dotaRosters,
+  lolRosters,
+  r6Rosters,
+  rlRosters,
+  valRosters,
+} from "./rosters.ts";
 import { decorateCs2, decorateLol, decorateRocketLeague, rosterIndex } from "./stats.ts";
 import { buildCotd, buildTrackmania, tmPlayers } from "./trackmania.ts";
 
@@ -64,6 +79,12 @@ export function buildSampleWorld(): World {
     ...cotd.players,
     ...rlTeams,
     ...rlRosters.players,
+    ...valTeams,
+    ...valRosters.players,
+    ...dotaTeams,
+    ...dotaRosters.players,
+    ...r6Teams,
+    ...r6Rosters.players,
   ]).map((c) => {
     const image = sampleImage(c.id);
     return image ? { ...c, image } : c;
@@ -74,7 +95,16 @@ export function buildSampleWorld(): World {
     ...lolStints,
     ...lolRosters.stints.filter((s) => s.teamId !== "lol-t1"),
     ...rlRosters.stints,
+    ...valRosters.stints,
+    ...dotaRosters.stints,
+    ...r6Rosters.stints,
   ];
+  const valorant = buildValorant();
+  const dota = buildDota(
+    dotaRosters.stints,
+    new Map(dotaRosters.players.map((p) => [p.id, p.handle])),
+  );
+  const siege = buildSiege();
   const rosters = rosterIndex(stints);
   // The events that are over get the brackets that led to their final standings.
   const past = otherEvents();
@@ -92,6 +122,9 @@ export function buildSampleWorld(): World {
     lol.tournament,
     rl.tournament,
     rlOpen.tournament,
+    valorant.tournament,
+    dota.tournament,
+    siege.tournament,
     ...season.tournaments,
     ...past,
   ];
@@ -112,6 +145,9 @@ export function buildSampleWorld(): World {
       ...cotd.matches,
       ...rl.matches,
       ...rlOpen.matches,
+      ...valorant.matches,
+      ...dota.matches,
+      ...siege.matches,
       ...season.matches,
       ...history,
     ],

@@ -30,6 +30,9 @@ export const disciplineId = v.union(
   v.literal("trackmania"),
   v.literal("chess"),
   v.literal("rocket-league"),
+  v.literal("valorant"),
+  v.literal("dota2"),
+  v.literal("r6siege"),
 );
 
 const colors = v.object({ primary: text, secondary: text });

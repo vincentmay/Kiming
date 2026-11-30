@@ -23,6 +23,9 @@ const PAGES = [
   ["a match", "/match/cs2-copenhagen-masters-2026-swiss-r1-m1"],
   ["an event", "/tournament/cs2-copenhagen-masters-2026"],
   ["a game's ranking", "/ranking/cs2"],
+  // A game PandaScore gives only the map winners of, and one OpenDota fills in.
+  ["a Valorant team", "/team/val-fnatic"],
+  ["a Dota 2 match", "/match/dota2-slam-sample-2026-qf2"],
   ["a comparison", "/compare?a=cs2-vitality&b=cs2-mouz"],
   ["the settings", "/settings"],
   ["the privacy policy", "/privacy"],

@@ -10,7 +10,11 @@ describe("enriched sample", () => {
     for (const c of world.competitors) {
       if (c.kind !== "team") continue;
       const size = atlas.roster(c.id).filter((r) => r.stint.role !== "Coach").length;
-      expect(size, c.id).toBeGreaterThanOrEqual(c.discipline === "rocket-league" ? 3 : 5);
+      // Valorant, Dota 2 and Siege name only the players the sample is sure of: a team has
+      // three of its five or more, or none.
+      const added = ["valorant", "dota2", "r6siege"].includes(c.discipline);
+      const need = c.discipline === "rocket-league" ? 3 : added ? (size ? 3 : 0) : 5;
+      expect(size, c.id).toBeGreaterThanOrEqual(need);
     }
   });
 

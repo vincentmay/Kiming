@@ -14,8 +14,9 @@ import { broadcastOf, orderBroadcasts } from "../broadcasts.ts";
 import { teamColors } from "./colors.ts";
 
 /**
- * PandaScore, mapped into the canonical model: Counter-Strike 2, League of Legends and Rocket
- * League. Nothing here fetches anything, so it can be tested against saved answers.
+ * PandaScore, mapped into the canonical model: Counter-Strike 2, League of Legends, Rocket
+ * League, Valorant, Dota 2 and Rainbow Six Siege. Nothing here fetches anything, so it can be
+ * tested against saved answers.
  *
  * API: https://developers.pandascore.co. This uses what the free plan gives: every match with
  * its series score and the winner of each game, the bracket, the teams and their players, the
@@ -153,6 +154,9 @@ const UNIT: Record<DisciplineId, string> = {
   "rocket-league": "Game",
   chess: "Game",
   trackmania: "Round",
+  valorant: "Map",
+  dota2: "Game",
+  r6siege: "Map",
 };
 
 const ROLES: Record<string, string> = {
@@ -593,12 +597,18 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
 }
 
 /**
- * PandaScore's names for each game: `slug` in its addresses, `videogame` on a match.
+ * PandaScore's names for each game: `slug` in its addresses, `videogame` on a match. Checked on
+ * the free plan on 2026-11-30: `/valorant/`, `/dota2/` and `/r6siege/` answer for matches,
+ * editions, stages and teams, and their matches name the game "valorant", "dota-2" and
+ * "r6-siege".
  */
 export const PANDA_GAMES: { slug: string; videogame: string; discipline: DisciplineId }[] = [
   { slug: "csgo", videogame: "cs-go", discipline: "cs2" },
   { slug: "lol", videogame: "league-of-legends", discipline: "lol" },
   { slug: "rl", videogame: "rl", discipline: "rocket-league" },
+  { slug: "valorant", videogame: "valorant", discipline: "valorant" },
+  { slug: "dota2", videogame: "dota-2", discipline: "dota2" },
+  { slug: "r6siege", videogame: "r6-siege", discipline: "r6siege" },
 ];
 
 /**

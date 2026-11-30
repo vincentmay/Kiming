@@ -171,9 +171,10 @@ describe("the history", () => {
     const asked: string[] = [];
     vi.stubGlobal("fetch", pandascore(asked));
     const t = await live();
-    // Three lists (two games' 2026, and Rocket League's empty one), then room for one edition.
-    await settle(t.action(internal.pandascore.history, { budget: 8 }));
-    expect(asked.length).toBeLessThanOrEqual(8);
+    // Six lists (two games' 2026, and the empty ones of the other four), then room for one
+    // edition.
+    await settle(t.action(internal.pandascore.history, { budget: 11 }));
+    expect(asked.length).toBeLessThanOrEqual(11);
     expect(read(asked)).toEqual([2]);
 
     const refused: string[] = [];

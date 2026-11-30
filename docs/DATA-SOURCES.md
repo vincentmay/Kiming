@@ -17,6 +17,9 @@ Bearing's own store.
 | Counter-Strike 2  | PandaScore, free, Valve's standings, and Wikipedia           | Events with stages, every match with its series score and the winner of each map, bracket links, teams, players, prize; the world ranking with points and places gained; lineups dated to their first counted match; for Majors, every map's name and score                                                                                                                    | Map names and scores outside the Majors, rounds, player statistics, when a player joined                                   |
 | League of Legends | PandaScore, free, the lolesports feed, Leaguepedia, and GRID | The same, the length of each game, from the feed what happened inside it (kills, towers, dragons and barons by the minute, during the game and afterwards, the gold lead, players' lines while it is played), from Leaguepedia every game's picks, bans and player lines once it is over, rosters with contracts and careers, and from GRID Riot's official record of a series | Little: games before the recent years one by one                                                                           |
 | Rocket League     | PandaScore, free, start.gg, and ballchasing.com              | The same as Counter-Strike; from start.gg the open qualifiers and each game's goals; from ballchasing every player's line where fans uploaded the replays                                                                                                                                                                                                                      | Goals and lines for events start.gg does not run and replays nobody uploaded; when a player joined                         |
+| Valorant          | PandaScore, free (since 2026-11-30)                          | Events with stages, every match with its series score and the winner of each map, brackets, teams, players, prize                                                                                                                                                                                                                                                              | Map names, rounds, player lines (GRID's official record of them is built and switched off: below)                          |
+| Dota 2            | PandaScore, free, and OpenDota (since 2026-11-30)            | The same as Valorant; from OpenDota, for tiers S to B, each finished game's draft (picks and bans), every player's hero, kills, deaths, assists, net worth, last hits and damage, each side's kills and the length                                                                                                                                                             | The course of a game while it is played; positions                                                                         |
+| Rainbow Six Siege | PandaScore, free (since 2026-11-30)                          | The same as Valorant                                                                                                                                                                                                                                                                                                                                                           | Map names, rounds, player lines: no free source has them (siege.gg has no API; Liquipedia refused Kiming)                  |
 | Trackmania        | Nadeo's own services (Meet API)                              | Cup of the Day and Cup of the Week (the Elite Cup's qualifiers): the qualifier's 64 fastest with their times, Division 1's finishing order, the track, drivers' countries                                                                                                                                                                                                      | Display names (only through Trackmania's OAuth API), the lower divisions, the round-by-round of a knockout, the LAN events |
 
 Team colours come from no source. The well-known ones are kept by hand in
@@ -25,7 +28,8 @@ Team colours come from no source. The well-known ones are kept by hand in
 How often: schedules every hour; anything live or due every thirty seconds, and only then;
 League games that are over and still lack their detail every half hour, three games a run. Which
 events: Lichess broadcasts of tier 4 and 5 (up to five at once, the top tier first); PandaScore
-tiers S, A and B (up to ten editions per game). Nothing is removed once it is over (since
+tiers S, A and B (up to ten editions per game; five for Valorant, Dota 2 and Siege, whose tiers C
+and D are not followed). Nothing is removed once it is over (since
 2026-11-28, the owner's decision): screens read the events of the last sixty days at once, and an
 older event, team or player when a page asks for it.
 
@@ -106,6 +110,47 @@ uses that have nothing to do with betting, which fits; its data is shown only on
 be deleted when the plan ends (6.5). The token lives on the Convex deployment as
 `PANDASCORE_TOKEN`.
 
+### How the hour's 1,000 requests are shared (since 2026-11-30)
+
+The free plan allows 1,000 requests an hour and, since its version 2.63.0, 60 a minute. Valorant,
+Dota 2 and Rainbow Six Siege were added on 2026-11-30. Checked that day on the free token (21
+requests): `/valorant/`, `/dota2/` and `/r6siege/` answer for matches, editions (`series/past`),
+stages (`tournaments`) and teams, and their matches carry each map's winner. Finished series
+(PandaScore's matches) a year, counted with `per_page=1` and `X-Total`:
+
+| Game              |  2025 | 2026 to 2026-11-30 | All years | Editions, all years |
+| ----------------- | ----: | -----------------: | --------: | ------------------: |
+| Valorant          | 3,376 |              3,157 |    18,947 |                 768 |
+| Dota 2            | 4,130 |              3,586 |    41,693 |               1,893 |
+| Rainbow Six Siege |   906 |              1,337 |     8,652 |                 294 |
+
+An edition read whole costs about eight requests. What each job plans to spend in an hour
+(`apps/web/convex/pandascore.ts`):
+
+| Job                                                          | Before | Since 2026-11-30 |
+| ------------------------------------------------------------ | -----: | ---------------: |
+| Sync, tiers S–B, CS2, League, Rocket League (3 lists + 10)   |    250 |              250 |
+| Sync, tiers C–D, the same three (4 editions each)            |     90 |               90 |
+| Sync, tiers S–B, Valorant, Dota 2, Siege (3 lists + 5 each)  |      – |              130 |
+| Refresh while live (two a minute, and the matches just over) |    130 |              140 |
+| Ratings' results (`ratings.ts`, shared by all six games)     |    120 |              120 |
+| Head to head (`meetings.ts`)                                 |     10 |               10 |
+| History (none once 250 or fewer are left)                    |    350 |              210 |
+| **Planned**                                                  |    950 |          **950** |
+
+- The new games start small: five editions of tiers S to B each, none of tiers C and D, at most
+  50 requests a game, a second apart, so that no game's run passes 60 a minute. They run after
+  the first three, two, three and four minutes past the hourly run's start; the first three keep
+  the moments and the share they had, so nothing they follow is read less often.
+- The history gives way: 350 an hour became 210, so it reads about 40% fewer old editions an hour,
+  and it still stops whenever PandaScore says 250 or fewer are left. The new games' own history
+  (about 2,950 editions, some 24,000 requests) joins the queue, this year and the top tier first.
+- The ratings' share of 120 is split between six games now. The three that are read up to date
+  need one request each most hours, so the new ones get about 38 each until their two years
+  (about 65, 77 and 23 pages) are in: two or three hours.
+- Raise the new games to ten editions, or add their tiers C and D, only by taking as much from
+  the history again.
+
 ## The lolesports feed
 
 The pages of lolesports.com read two addresses: a schedule (`esports-api.lolesports.com`), which
@@ -158,6 +203,46 @@ owner registered; the key is the deployment variable `GRID_API_KEY`.
   says so under "sources disagree".
 - Cost: about 140 requests a day to GRID and 150 calls to Convex; no write to what the screens
   read (`convex/grid.ts`).
+- **Valorant (built 2026-11-30, switched off).** The same "Two titles. One key" covers Valorant.
+  With `GRID_VALORANT=on` the hourly run also lists Valorant's series (GRID's id of the title
+  found once by its name), matches them to the Valorant matches PandaScore gave, and reads each
+  finished one with a question of its own: each map's name and the rounds each team won, and
+  every player's kills, deaths, assists and agent. It goes into the same `official` table
+  (marked `game: "valorant"`), is shown only on the match and event pages, with the same credit
+  "Official Riot Esports Data powered by GRID", and names the maps where PandaScore numbers them.
+  About as many requests again as League's. **Not tried against GRID's real API**: the queries
+  follow GRID's reference, and Valorant's map and round-score fields (`map { name }`, a team's
+  `score`) and which Valorant tiers Open Access holds are unverified. Before switching it on:
+  `npx convex run grid:probe '{"title":"valorant"}' --prod`.
+
+## OpenDota (Dota 2)
+
+Since 2026-11-30 (`convex/opendota.ts`, mapped by `packages/domain/src/sources/opendota.ts`).
+[OpenDota](https://docs.opendota.com/) is an open-source project (MIT) that parses Valve's match
+data. No key: 60 requests a minute and 3,000 a day (checked 2026-11-30:
+`X-Rate-Limit-Remaining-Day: 2999`). No terms page was found beyond the API's own; it is named
+as the source on every match page that shows what it gave (the match's `also`, linked).
+
+- What it gives Kiming: for each finished Dota 2 game of tiers S to B, the heroes each side picked
+  and banned, every player's hero, kills, deaths, assists, net worth, last hits and damage to
+  heroes, each side's kills, who played Radiant, and the length.
+- How a game is found: `/proMatches` lists every professional map, a hundred a page, newest
+  first (about ten days a page in November 2026, amateur leagues without teams among them). A
+  PandaScore series is matched to the maps of the same two teams whose first map began between
+  two hours before and eight hours after the series was due, grouped by OpenDota's series id; it
+  is filled in only if there are as many maps as the store has finished games and every map's
+  winner agrees. Otherwise it is left alone. Then `/matches/{id}` once per map.
+- When: every three hours (`dota lines`), for the series of the last four days that still lack
+  their lines: two to five pages of the list, the heroes, and one request per map, at most 60 a
+  run, 1.1 s apart; about 10 to 40 requests a run, under 400 a day. A 429 ends the run.
+  `npx convex run opendota:enrich '{"days":30}'` fills in further back.
+- Pictures: none are copied. A hero is kept by its name and the name its picture is filed under
+  on Valve's servers (`antimage`); the page loads the picture from
+  `cdn.cloudflare.steamstatic.com`, as League's champions come from Data Dragon.
+- Not used: the course of a game (gold and experience leads by the minute, teamfights, the
+  objectives' times) is in the same answer and could be drawn later; positions (OpenDota's
+  `lane_role`) are guessed by OpenDota and not shown.
+- Cost on Convex: one query a run and one write per series filled in.
 
 ## Nadeo (Trackmania)
 

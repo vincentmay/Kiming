@@ -51,7 +51,16 @@ export const wanting = internalQuery({
   handler: async (ctx) => {
     const out: { key: string; kind: string; id: string }[] = [];
     const cursors: { game: string; at: number }[] = [];
-    for (const game of ["chess", "cs2", "lol", "rocket-league", "trackmania"] as const) {
+    for (const game of [
+      "chess",
+      "cs2",
+      "lol",
+      "rocket-league",
+      "trackmania",
+      "valorant",
+      "dota2",
+      "r6siege",
+    ] as const) {
       const held = await ctx.db
         .query("digests")
         .withIndex("by_key", (q) => q.eq("key", `${CURSOR}${game}`))

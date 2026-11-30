@@ -265,3 +265,163 @@ describe("GRID's hourly sync", () => {
     expect(asked).toEqual({ central: 0, state: 0, other: 0 });
   });
 });
+
+describe("Valorant on GRID", () => {
+  /** A finished Bo3 of VCT EMEA, as the store has it from PandaScore: Fnatic beat Heretics 2-1. */
+  const VAL = {
+    ...MATCH,
+    id: "ps-match-2",
+    tournamentId: "ps-serie-10",
+    sides: [{ competitorId: "ps-team-fnc" }, { competitorId: "ps-team-th" }],
+    games: [1, 0, 0].map((winner, i) => ({
+      label: `Map ${i + 1}`,
+      status: "finished" as const,
+      winner,
+    })),
+  };
+
+  const map = (n: number, name: string, th: number, fnc: number) => ({
+    sequenceNumber: n,
+    started: true,
+    finished: true,
+    map: { name },
+    teams: [
+      { id: "th", won: th > fnc, score: th, players: [] },
+      {
+        id: "fnc",
+        won: fnc > th,
+        score: fnc,
+        players: [
+          {
+            id: "p",
+            name: "Boaster",
+            kills: 12,
+            deaths: 13,
+            killAssistsGiven: 9,
+            character: { name: "Astra" },
+          },
+        ],
+      },
+    ],
+  });
+
+  /** GRID with Valorant: its titles, a page of its series, and the series as it stands. */
+  function valorant() {
+    const asked = { titles: 0, lol: 0, valorant: 0, state: [] as string[] };
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const body = typeof init?.body === "string" ? init.body : "";
+      if (url === CENTRAL && body.includes("titles")) {
+        asked.titles++;
+        return Response.json({
+          data: {
+            titles: [
+              { id: "3", name: "League of Legends" },
+              { id: "25", name: "VALORANT" },
+            ],
+          },
+        });
+      }
+      if (url === CENTRAL && body.includes('\\"25\\"')) {
+        asked.valorant++;
+        const node = {
+          id: "200",
+          startTimeScheduled: VAL.scheduledAt,
+          format: { nameShortened: "Bo3" },
+          tournament: { id: "900", name: "VCT 2027: EMEA Kickoff" },
+          teams: [
+            { baseInfo: { id: "th", name: "Team Heretics", nameShortened: "TH" } },
+            { baseInfo: { id: "fnc", name: "FNATIC", nameShortened: "FNC" } },
+          ],
+        };
+        return Response.json({
+          data: { allSeries: { pageInfo: { hasNextPage: false }, edges: [{ node }] } },
+        });
+      }
+      if (url === CENTRAL) {
+        asked.lol++;
+        return Response.json({ data: { allSeries: { pageInfo: {}, edges: [] } } });
+      }
+      if (url === STATE) {
+        asked.state.push(body);
+        return Response.json({
+          data: {
+            seriesState: {
+              id: "200",
+              started: true,
+              finished: true,
+              teams: [
+                { id: "th", score: 1 },
+                { id: "fnc", score: 2 },
+              ],
+              games: [map(1, "Ascent", 13, 11), map(2, "Bind", 7, 13), map(3, "Lotus", 9, 13)],
+            },
+          },
+        });
+      }
+      return Response.json({});
+    });
+    return asked;
+  }
+
+  async function valorantStore() {
+    const t = await store();
+    await t.mutation(internal.ingest.put, {
+      competitors: [
+        { ...team("ps-team-fnc", "Fnatic", "FNC"), discipline: "valorant" as const },
+        { ...team("ps-team-th", "Team Heretics", "TH"), discipline: "valorant" as const },
+        // Fnatic's League team: not the one GRID's Valorant series means.
+        team("ps-team-fnc-lol", "Fnatic", "FNC"),
+      ],
+      matches: [VAL],
+    });
+    return t;
+  }
+
+  test("switched off, Valorant is not asked about at all", async () => {
+    const t = await valorantStore();
+    const asked = valorant();
+    await settle(t.action(internal.grid.sync, {}));
+    expect(asked).toMatchObject({ titles: 0, valorant: 0, lol: 1 });
+    expect(await t.run((ctx) => ctx.db.query("official").collect())).toEqual([]);
+  });
+
+  test("switched on, a series is matched, read with maps and rounds, and kept apart", async () => {
+    const t = await valorantStore();
+    vi.stubEnv("GRID_VALORANT", "on");
+    const asked = valorant();
+    const before = await screens(t);
+    const run = await settle(t.action(internal.grid.sync, {}));
+    expect(run.settled).toBe(1);
+    expect(asked).toMatchObject({ titles: 1, valorant: 1, lol: 1 });
+    // Asked with the Valorant question, not League's.
+    expect(asked.state[0]).toContain("map { name }");
+    expect(asked.state[0]).not.toContain("draftActions");
+    const row = await t.run((ctx) =>
+      ctx.db
+        .query("official")
+        .withIndex("by_key", (q) => q.eq("key", "ps-match-2"))
+        .first(),
+    );
+    expect(row).toMatchObject({
+      game: "valorant",
+      teams: ["fnc", "th"],
+      score: [2, 1],
+      done: true,
+    });
+    expect(row?.games?.map((g) => [g.label, g.winner, g.scores])).toEqual([
+      ["Ascent", 1, [11, 13]],
+      ["Bind", 0, [13, 7]],
+      ["Lotus", 0, [13, 9]],
+    ]);
+    expect(row?.games?.[0]?.lines?.[0]).toMatchObject({ handle: "Boaster", champion: "Astra" });
+    expect(await digest(t, "grid-title:valorant")).toBe("25");
+    expect(await digest(t, "grid-team:valorant:fnc")).toBe("ps-team-fnc");
+    // GRID's record stays out of what every screen reads.
+    expect(await screens(t)).toEqual(before);
+
+    // The title is known from now on: the next hour does not ask for it again.
+    vi.setSystemTime(NOW + HOUR);
+    await settle(t.action(internal.grid.sync, {}));
+    expect(asked.titles).toBe(1);
+  });
+});
