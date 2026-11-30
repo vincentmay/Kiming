@@ -96,6 +96,14 @@ crons.interval("player pictures", { hours: 24 }, internal.wikidata.pictures, {})
 // The colour of each new picture of a player, for their signature (`photoColours.ts`).
 crons.interval("picture colours", { hours: 24 }, internal.photoColoursRead.read, {});
 
+// The sitemaps' lists: whatever is new since yesterday is added (`seo.index`). At an hour of
+// its own, when little else runs.
+crons.cron("sitemaps", "50 3 * * *", internal.seo.index, {});
+
+// The search engines that listen for it are told once a day which pages are new or have
+// changed (`seoAnnounce.ts`): one request.
+crons.cron("page news", "10 4 * * *", internal.seoAnnounce.run, {});
+
 // The pictures of shared pages, drawn before anyone shares them: what is followed, each rated
 // game's best teams, the matches of the next day and the events under way. Only a card whose
 // picture is missing or out of date is drawn, thirty at most a run (`shareRender.ahead`).

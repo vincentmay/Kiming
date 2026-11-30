@@ -1142,3 +1142,22 @@ export function fingerprint(card: ShareCard): string {
   }
   return (h >>> 0).toString(36);
 }
+
+/** How long a preview may be kept: briefly while something is on, a day once it is over. */
+export function previewAge(card: ShareCard): number {
+  return card.state === "live" ? 120 : card.state === "final" ? 86_400 : 900;
+}
+
+/** What a preview of a page says, as the site is told it (`http.ts`, `seoHttp.ts`). */
+export function previewOf(card: ShareCard, hash: string) {
+  // Typographic apostrophes in what previews read: some readers of these tags take a plain
+  // one for the end of the attribute and cut "Kiming's rating" short.
+  const curly = (text: string | undefined) => text?.replaceAll("'", "’");
+  return {
+    title: curly(card.title),
+    description: curly(card.description),
+    alt: curly(card.alt),
+    type: card.type ?? "website",
+    hash,
+  };
+}
