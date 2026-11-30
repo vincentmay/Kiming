@@ -153,19 +153,23 @@
 }
 .bx-mon-g {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 /* A week: the days side by side, each as tall as the week; over them a line for each event. */
 .bx-mon-wk {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: 36px repeat(var(--lanes, 0), 24px) minmax(6px, 1fr);
-  column-gap: 6px;
-  min-height: 60px;
+  column-gap: 0;
+  min-height: 64px;
+  padding-top: 4px;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
 }
 .bx-mon-wk[data-k="names"] {
   grid-template-rows: auto;
   min-height: 0;
+  padding: 0;
+  border: 0;
 }
 .bx-mon-wk[data-k="names"] > span {
   padding: 0 10px;
@@ -182,24 +186,23 @@
   align-items: flex-start;
   gap: 3px;
   text-align: left;
-  /* Quiet, so that the bars over the days are what is read first. */
-  background: rgb(255 255 255 / 0.09);
+  /* No plate of its own: a clean grid, so that the bars over the days are what is read. */
+  background: none;
   color: #fff;
   transition:
     background 0.2s,
     box-shadow 0.2s,
     transform 0.16s var(--out);
 }
-.bx .bx-mon-d[data-none] {
-  background: rgb(255 255 255 / 0.04);
+.bx .bx-mon-d[data-none] > b {
+  opacity: 0.6;
 }
 .bx .bx-mon-d[data-out] {
   opacity: 0.5;
 }
 /* The day picked: a ring round its cell, its number on white. Today: its number ringed. */
 .bx .bx-mon-d[aria-pressed="true"] {
-  background: rgb(255 255 255 / 0.16);
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.9);
+  background: rgb(255 255 255 / 0.12);
   opacity: 1;
 }
 .bx .bx-mon-d:active {
@@ -208,7 +211,7 @@
 @media (hover: hover) {
   .bx .bx-mon-d:not([aria-pressed="true"]):hover,
   .bx .bx-mon-h button:hover {
-    background: rgb(255 255 255 / 0.17);
+    background: rgb(255 255 255 / 0.1);
   }
 }
 .bx-mon-d > b {
@@ -248,16 +251,14 @@
   z-index: 1;
   align-self: start;
   min-width: 0;
-  height: 21px;
-  margin: 0 4px;
-  padding: 0 7px;
-  border-radius: 7px;
+  height: 20px;
+  margin: 0 3px;
+  padding: 0 8px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   gap: 5px;
-  background: rgb(255 255 255 / 0.24);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgb(255 255 255 / 0.2);
   color: #fff;
   font-size: 11.5px;
   font-weight: 700;
@@ -1057,8 +1058,7 @@
   }
   .bx-mon-wk {
     grid-template-rows: 32px repeat(var(--lanes, 0), 20px) minmax(4px, 1fr);
-    column-gap: 4px;
-    min-height: 46px;
+    min-height: 48px;
   }
   .bx-mon-wk[data-k="names"] > span {
     padding: 0;
