@@ -164,3 +164,124 @@ test("the settings lead to the privacy policy and the imprint, and back", async 
   await expect(page).toHaveURL("/privacy");
   expect(problems).toEqual([]);
 });
+
+/** A small archive of chess games, as the history host serves it (`@bearing/domain/chess-history`). */
+function archive(path: string): unknown {
+  const attribution = {
+    by: "Lichess broadcasts",
+    url: "https://database.lichess.org/#broadcasts",
+    license: "CC BY-SA 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+    changes: "",
+  };
+  const player = { id: "name-doe-johnathan", name: "Doe, Johnathan", unresolved: true };
+  const list = {
+    player,
+    o: [["fide-1503014", "Carlsen, Magnus", "GM"]],
+    e: ["Test Open 2026"],
+    r: [["round001", "1", "aaaaaaaaaaaa", 0]],
+    op: ["Sicilian Defense: Najdorf Variation", "Ruy Lopez: Berlin Defense"],
+    g: [
+      ["game0002", "2026-10-02", 1, 0, "d", "C67", 6, 0, 2100, 2830, 1, "s"],
+      ["game0001", "2026-10-01", 0, 0, "l", "B90", 4, 0, 2100, 2830, 0, "s"],
+    ],
+  };
+  const manifest = (kind: string, count: number) => ({
+    v: 1,
+    kind,
+    source: "lichess-broadcast",
+    built: "2026-11-30T00:00:00Z",
+    games: 2,
+    players: 2,
+    from: "2026-10",
+    to: "2026-10",
+    hashes: Array.from({ length: count }, () => "000000000000"),
+    attribution,
+  });
+  const header = (moves: number, result: string) => [
+    "2026-10-01",
+    "name-doe-johnathan",
+    "Doe, Johnathan",
+    "",
+    2100,
+    "fide-1503014",
+    "Carlsen, Magnus",
+    "GM",
+    2830,
+    result,
+    "B90",
+    "Sicilian Defense: Najdorf Variation",
+    0,
+    "1",
+    "round001",
+    "aaaaaaaaaaaa",
+    moves,
+    "s",
+  ];
+  if (path.endsWith("/players.json")) return manifest("players", 2048);
+  if (path.endsWith("/games.json")) return manifest("games", 4096);
+  if (path.includes("/d/"))
+    return {
+      v: 1,
+      shard: 0,
+      players: { [player.id]: { n: 2, name: player.name, unresolved: true, games: list } },
+    };
+  if (path.includes("/h/"))
+    return {
+      v: 1,
+      block: 0,
+      e: ["Test Open 2026"],
+      g: { game0001: header(4, "0-1"), game0002: header(6, "1/2-1/2") },
+      attribution,
+    };
+  if (path.includes("/r/"))
+    return {
+      v: 1,
+      round: "round001",
+      name: "1",
+      event: "Test Open 2026",
+      url: "https://lichess.org/broadcast/test-open/round-1/round001",
+      g: [
+        [
+          "game0001",
+          player.id,
+          "fide-1503014",
+          "0-1",
+          "e4 c5 Nf3 d6",
+          [5400, 5390, 5380, 5370],
+          null,
+        ],
+        ["game0002", "fide-1503014", player.id, "1/2-1/2", "e4 e5 Nf3 Nc6 Bb5 Nf6", null, null],
+      ],
+      attribution,
+    };
+  return undefined;
+}
+
+test("a chess player's games on record: filters, and a game on the board", async ({ page }) => {
+  const problems = await open(page);
+  // The archive's files are answered here, not by the history host.
+  await page.route(
+    (url) => url.hostname === "history.kiming.vincentmay.com",
+    (route) => {
+      const body = archive(new URL(route.request().url()).pathname);
+      return body
+        ? route.fulfill({ json: body, headers: { "Access-Control-Allow-Origin": "*" } })
+        : route.fulfill({ status: 404 });
+    },
+  );
+  await page.goto("/player/name-doe-johnathan");
+  await standing(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Doe" })).toBeVisible();
+  const history = page.getByRole("region", { name: "Games on record" });
+  await expect(history.locator("a.bx-hx-row")).toHaveCount(2);
+  await history.getByRole("button", { name: /^Lost/ }).click();
+  await expect(history.locator("a.bx-hx-row")).toHaveCount(1);
+  await history.locator("a.bx-hx-row").click();
+  await expect(page).toHaveURL("/game/game0001");
+  await standing(page);
+  await expect(page.locator(".bx-ag-res")).toHaveText("0–1");
+  await expect(page.locator(".bx-seat")).toHaveCount(2);
+  expect(await sideways(page), "the page scrolls sideways").toBeLessThanOrEqual(1);
+  expect(problems).toEqual([]);
+});

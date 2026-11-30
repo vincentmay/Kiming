@@ -21,6 +21,7 @@ import { Route as AppScheduleRouteImport } from './routes/_app.schedule'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppFollowingAddRouteImport } from './routes/_app.following_.add'
+import { Route as AppGameGameIdRouteImport } from './routes/_app.game.$gameId'
 import { Route as AppMatchMatchIdRouteImport } from './routes/_app.match.$matchId'
 import { Route as AppOrgOrgIdRouteImport } from './routes/_app.org.$orgId'
 import { Route as AppPlayerPlayerIdRouteImport } from './routes/_app.player.$playerId'
@@ -88,6 +89,11 @@ const AppFollowingAddRoute = AppFollowingAddRouteImport.update({
   path: '/following/add',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGameGameIdRoute = AppGameGameIdRouteImport.update({
+  id: '/game/$gameId',
+  path: '/game/$gameId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMatchMatchIdRoute = AppMatchMatchIdRouteImport.update({
   id: '/match/$matchId',
   path: '/match/$matchId',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/following/add': typeof AppFollowingAddRoute
+  '/game/$gameId': typeof AppGameGameIdRoute
   '/match/$matchId': typeof AppMatchMatchIdRoute
   '/org/$orgId': typeof AppOrgOrgIdRoute
   '/player/$playerId': typeof AppPlayerPlayerIdRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
   '/following/add': typeof AppFollowingAddRoute
+  '/game/$gameId': typeof AppGameGameIdRoute
   '/match/$matchId': typeof AppMatchMatchIdRoute
   '/org/$orgId': typeof AppOrgOrgIdRoute
   '/player/$playerId': typeof AppPlayerPlayerIdRoute
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/following_/add': typeof AppFollowingAddRoute
+  '/_app/game/$gameId': typeof AppGameGameIdRoute
   '/_app/match/$matchId': typeof AppMatchMatchIdRoute
   '/_app/org/$orgId': typeof AppOrgOrgIdRoute
   '/_app/player/$playerId': typeof AppPlayerPlayerIdRoute
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/following/add'
+    | '/game/$gameId'
     | '/match/$matchId'
     | '/org/$orgId'
     | '/player/$playerId'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/'
     | '/following/add'
+    | '/game/$gameId'
     | '/match/$matchId'
     | '/org/$orgId'
     | '/player/$playerId'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/'
     | '/_app/following_/add'
+    | '/_app/game/$gameId'
     | '/_app/match/$matchId'
     | '/_app/org/$orgId'
     | '/_app/player/$playerId'
@@ -342,6 +354,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFollowingAddRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/game/$gameId': {
+      id: '/_app/game/$gameId'
+      path: '/game/$gameId'
+      fullPath: '/game/$gameId'
+      preLoaderRoute: typeof AppGameGameIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/match/$matchId': {
       id: '/_app/match/$matchId'
       path: '/match/$matchId'
@@ -405,6 +424,7 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppFollowingAddRoute: typeof AppFollowingAddRoute
+  AppGameGameIdRoute: typeof AppGameGameIdRoute
   AppMatchMatchIdRoute: typeof AppMatchMatchIdRoute
   AppOrgOrgIdRoute: typeof AppOrgOrgIdRoute
   AppPlayerPlayerIdRoute: typeof AppPlayerPlayerIdRoute
@@ -425,6 +445,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppFollowingAddRoute: AppFollowingAddRoute,
+  AppGameGameIdRoute: AppGameGameIdRoute,
   AppMatchMatchIdRoute: AppMatchMatchIdRoute,
   AppOrgOrgIdRoute: AppOrgOrgIdRoute,
   AppPlayerPlayerIdRoute: AppPlayerPlayerIdRoute,

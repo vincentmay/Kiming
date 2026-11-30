@@ -1,0 +1,610 @@
+/* A chess player's games on record (history.tsx), and an archived game's page (archive-game.tsx). */
+
+.bx-hx {
+  margin-top: 8px;
+}
+
+/* What the games add up to: the score large, the bar of wins, draws and losses, four figures. */
+.bx-hx-sum {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  padding: 20px 24px;
+}
+.bx-hx-big {
+  display: grid;
+}
+.bx-hx-big b {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.bx-hx-big span {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx-hx-split {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.bx-hx-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--sunk);
+  gap: 2px;
+}
+.bx-hx-bar > i {
+  min-width: 0;
+  transition: width 0.5s var(--out);
+}
+.bx-hx-bar > i:not([style*="width: 0%"]) {
+  min-width: 3px;
+}
+.bx-hx-bar > i[data-k="w"] {
+  background: var(--accent);
+}
+.bx-hx-bar > i[data-k="d"] {
+  background: color-mix(in srgb, var(--accent) 38%, var(--sunk));
+}
+.bx-hx-bar > i[data-k="l"] {
+  background: var(--ink3);
+  opacity: 0.45;
+}
+.bx-hx-wdl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-hx-wdl b {
+  color: var(--ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bx-hx-figs {
+  display: flex;
+  gap: 24px;
+}
+.bx-hx-figs > span {
+  display: grid;
+  justify-items: end;
+  white-space: nowrap;
+}
+.bx-hx-figs b {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.bx-hx-figs small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-hx-wait {
+  display: block;
+  height: 104px;
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--sunk) 60%, transparent);
+}
+
+/* The filters: rows of chips, each with how many games it would leave. */
+.bx-hx-filters {
+  margin: 18px 0 0;
+  display: grid;
+  gap: 10px;
+}
+.bx .bx-hx-picks > button {
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.bx-hx-picks > button small {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+.bx .bx-hx-picks > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (hover: hover) {
+  .bx .bx-hx-picks > button:not([aria-pressed="true"]):not(:disabled):hover {
+    background: color-mix(in srgb, var(--ink) 9%, var(--sunk));
+  }
+}
+.bx-hx-picks[data-wrap] {
+  flex-wrap: wrap;
+}
+.bx-hx-gap {
+  flex: none;
+  width: 1px;
+  margin: 8px 4px;
+  background: var(--hair);
+}
+.bx .bx-hx-more {
+  background: transparent;
+  color: var(--ink2);
+}
+.bx-hx-more svg {
+  transition: transform 0.25s var(--out);
+}
+.bx-hx-more svg[data-open] {
+  transform: rotate(180deg);
+}
+.bx-hx-opps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bx-hx-opps > .bx-picks {
+  flex: 1;
+  min-width: 0;
+}
+.bx-hx-find {
+  flex: none;
+  height: 40px;
+  width: 168px;
+  padding: 0 14px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--sunk);
+  color: var(--ink2);
+  transition: box-shadow 0.2s;
+}
+.bx-hx-find:focus-within {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.bx-hx-find input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.bx .bx-hx-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: var(--accent);
+}
+
+/* Head to head: both players, the score between them, the bar of how it went. */
+.bx-hx-h2h {
+  margin-top: 18px;
+  padding: 18px 22px;
+  display: grid;
+  gap: 14px;
+  animation: bx-hx-in 0.35s var(--out);
+}
+@keyframes bx-hx-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.bx-hx-h2h-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.bx-hx-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.bx-hx-who b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-hx-who[data-k="them"] {
+  justify-content: flex-end;
+  border-radius: 999px;
+  transition: opacity 0.2s;
+}
+@media (hover: hover) {
+  .bx-hx-who[data-k="them"]:hover {
+    opacity: 0.8;
+  }
+}
+.bx-hx-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.bx-hx-score i {
+  font-style: normal;
+  color: var(--ink3);
+}
+.bx-hx-h2h-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+
+/* The games: one row each, the whole row the way to the board. */
+.bx-hx-list {
+  padding: 6px 10px;
+}
+.bx-hx-row {
+  display: grid;
+  grid-template-columns: 52px 14px minmax(0, 1fr) 40px 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 10px;
+  border-radius: 18px;
+  position: relative;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx-hx-row + .bx-hx-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  border-top: 1px solid var(--hair);
+}
+@media (hover: hover) {
+  a.bx-hx-row:hover {
+    background: var(--hover);
+  }
+  a.bx-hx-row:hover::before,
+  a.bx-hx-row:hover + .bx-hx-row::before {
+    opacity: 0;
+  }
+  a.bx-hx-row:hover .bx-hx-go {
+    transform: translateX(2px);
+    color: var(--ink2);
+  }
+}
+a.bx-hx-row:active {
+  transform: scale(0.99);
+}
+.bx-hx-day {
+  display: grid;
+  line-height: 1.2;
+}
+.bx-hx-day b {
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.bx-hx-day small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+/* The colour the player had: a small piece of it, ringed so that White shows on white. */
+.bx-hx-side {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--ink3);
+}
+.bx-hx-side[data-c="w"] {
+  background: #fff;
+}
+.bx-hx-side[data-c="b"] {
+  background: #17171b;
+}
+.bx-hx-main {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.bx-hx-main > b {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-hx-main > b em,
+.bx-hx-op i {
+  flex: none;
+  align-self: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-hx-main > b small {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+}
+.bx-hx-main > span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-hx-main > .bx-hx-op {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink3);
+}
+.bx-hx-op i {
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.bx-hx-res {
+  justify-self: end;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 800;
+  background: var(--sunk);
+}
+.bx-hx-res[data-k="w"] {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.bx-hx-res[data-k="d"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-hx-res[data-k="l"],
+.bx-hx-res[data-k="u"] {
+  color: var(--ink3);
+}
+.bx-hx-go {
+  color: var(--ink3);
+  transition:
+    transform 0.2s var(--out),
+    color 0.2s;
+}
+.bx-hx-row[data-k="wait"] i {
+  display: block;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+.bx-hx-row[data-k="wait"] .bx-hx-day i {
+  width: 40px;
+}
+.bx-hx-row[data-k="wait"] .bx-hx-main {
+  gap: 9px;
+}
+.bx-hx-row[data-k="wait"] .bx-hx-side {
+  box-shadow: none;
+  background: var(--sunk);
+}
+.bx .bx-hx-next {
+  display: flex;
+  margin: 14px auto 0;
+  gap: 6px;
+}
+.bx-hx-next small {
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-hx-src {
+  margin-top: 22px;
+}
+
+@media (max-width: 899.98px) {
+  .bx-hx-sum {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px 20px;
+    padding: 18px;
+  }
+  .bx-hx-big b {
+    font-size: 38px;
+  }
+  .bx-hx-figs {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .bx-hx-figs > span {
+    justify-items: start;
+    align-content: start;
+    white-space: normal;
+  }
+  .bx-hx-figs b {
+    font-size: 17px;
+  }
+  .bx-hx-figs small {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  .bx-hx-wdl {
+    gap: 2px 10px;
+    font-size: 12.5px;
+  }
+  .bx-hx-opps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bx-hx-find {
+    width: 100%;
+  }
+  .bx-hx-list {
+    padding: 4px 6px;
+  }
+  .bx-hx-row {
+    grid-template-columns: 44px 12px minmax(0, 1fr) 34px;
+    gap: 10px;
+    padding: 10px 8px;
+  }
+  .bx-hx-side {
+    width: 12px;
+    height: 12px;
+  }
+  .bx-hx-res {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+  .bx-hx-go {
+    display: none;
+  }
+  .bx-hx-score {
+    font-size: 28px;
+  }
+  .bx-hx-who {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 15px;
+  }
+  .bx-hx-who[data-k="them"] {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+  .bx-hx-who b {
+    max-width: 100%;
+  }
+  .bx-hx-h2h {
+    padding: 16px;
+  }
+}
+
+/* An archived game's page: the two players over the board, the score between them. */
+.bx-ag-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+.bx-ag-seat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  color: #fff;
+}
+.bx-ag-seat[data-at="b"] {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.bx-ag-seat > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.bx-ag-seat b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-ag-seat small {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+a.bx-ag-seat {
+  border-radius: 999px;
+  transition: opacity 0.2s;
+}
+@media (hover: hover) {
+  a.bx-ag-seat:hover {
+    opacity: 0.85;
+  }
+}
+.bx-ag-res {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.bx-ag-line {
+  color: rgb(255 255 255 / 0.85);
+  font-size: 14px;
+  font-weight: 700;
+}
+.bx-ag-board {
+  margin-top: 22px;
+}
+.bx-ag-facts {
+  margin-top: 22px;
+}
+
+@media (max-width: 899.98px) {
+  .bx-ag-top {
+    gap: 10px;
+  }
+  .bx-ag-seat {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .bx-ag-seat[data-at="b"] {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .bx-ag-seat b {
+    font-size: 18px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  .bx-ag-res {
+    font-size: 30px;
+  }
+}

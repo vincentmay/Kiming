@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": [
+          "https://kiming.vincentmay.com",
+          "https://*.kiming.pages.dev",
+          "http://localhost:5810",
+          "http://127.0.0.1:5810",
+          "http://localhost:5811",
+          "http://127.0.0.1:5811",
+          "http://localhost:5812",
+          "http://127.0.0.1:5812",
+          "http://localhost:5813",
+          "http://127.0.0.1:5813",
+          "http://localhost:5814",
+          "http://127.0.0.1:5814",
+          "http://localhost:5815",
+          "http://127.0.0.1:5815",
+          "http://localhost:5816",
+          "http://127.0.0.1:5816",
+          "http://localhost:5817",
+          "http://127.0.0.1:5817",
+          "http://localhost:5818",
+          "http://127.0.0.1:5818",
+          "http://localhost:5819",
+          "http://127.0.0.1:5819",
+          "http://localhost:4173",
+          "http://localhost:5173"
+        ],
+        "methods": ["GET", "HEAD"],
+        "headers": ["*"]
+      },
+      "exposeHeaders": ["Content-Length", "Content-Encoding", "ETag", "Age", "Cf-Cache-Status"],
+      "maxAgeSeconds": 86400
+    }
+  ]
+}

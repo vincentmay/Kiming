@@ -75,8 +75,24 @@ export default defineSchema({
    * find the middle of a word itself. Kept apart from `competitors`, which the screens read
    * whole, so that the words cost nothing there. Written with the competitor; rows older than
    * the table are given theirs by `world.fillTerms`.
+   *
+   * A chess player of the archive who is in no event Kiming has (`history.loadPlayers`) is a
+   * row here alone, with the little the search shows of them in `chess`: their games are files
+   * on R2 (docs/research/HISTORY-SPIKE.md), not rows.
    */
-  finds: defineTable({ key: v.string(), terms: v.string() })
+  finds: defineTable({
+    key: v.string(),
+    terms: v.string(),
+    chess: v.optional(
+      v.object({
+        name: v.string(),
+        handle: v.string(),
+        title: v.optional(v.string()),
+        country: v.optional(v.string()),
+        games: v.number(),
+      }),
+    ),
+  })
     .index("by_key", ["key"])
     .searchIndex("search_terms", { searchField: "terms" }),
   tournaments: defineTable({

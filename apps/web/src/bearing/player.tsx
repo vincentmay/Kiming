@@ -18,7 +18,9 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ChevronDown, ChevronRight, Trophy } from "lucide-react";
 import { type CSSProperties, useState } from "react";
+import { countryOfFederation } from "@bearing/domain/lichess";
 import { useFidePlayer } from "../lib/fide";
+import { shownName, usePlayerHistory } from "../lib/history";
 import { withheldOf } from "../lib/later";
 import { useChampionPool } from "../lib/pool";
 import { type LeagueCareer, useLeagueCareer } from "../lib/careers";
@@ -26,6 +28,7 @@ import { useCareer } from "../lib/rosters";
 import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { CompareLink } from "./compare";
+import { ChessHistory } from "./history";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "./model";
 import {
@@ -240,7 +243,10 @@ function Face({ side, second }: { side: SideView; second?: string }) {
  */
 function Listed({ id }: { id: string }) {
   const { player, waiting } = useFidePlayer(id);
+  const history = usePlayerHistory(id);
   if (!player) {
+    // FIDE's list does not have them (or could not be asked), the archive may.
+    if (!waiting && history.state !== "none") return <ArchiveOnly id={id} />;
     return (
       <>
         <Back />
@@ -314,16 +320,115 @@ function Listed({ id }: { id: string }) {
           </div>
         </>
       ) : null}
-      <p className="bx-quiet">
-        {player.family} is not playing in an event Kiming has at the moment. Their games appear here
-        as soon as they are.
-      </p>
+      {history.state === "none" ? (
+        <p className="bx-quiet">
+          {player.family} is not playing in an event Kiming has at the moment. Their games appear
+          here as soon as they are.
+        </p>
+      ) : (
+        <ChessHistory pid={id} name={player.name} />
+      )}
       <p className="bx-pp-src">
         <a href={`https://lichess.org/fide/${id.slice(5)}`} target="_blank" rel="noreferrer">
           FIDE, by way of Lichess
         </a>
         {player.credit ? <span>Picture: {player.credit}</span> : null}
       </p>
+    </>
+  );
+}
+
+/**
+ * A chess player Kiming knows only from the archive of broadcast games: who they are as the games
+ * write it, their numbers, and the games. A player without a FIDE id is known by name alone,
+ * and says so.
+ */
+function ArchiveOnly({ id }: { id: string }) {
+  const history = usePlayerHistory(id);
+  useVisit("player", id, history.state === "ready");
+  if (history.state === "none" || history.state === "failed")
+    return (
+      <>
+        <Back />
+        <Problem
+          title={
+            history.state === "none"
+              ? "This player could not be found."
+              : "This could not be loaded."
+          }
+        >
+          {history.state === "none"
+            ? "They may have been removed, or the link is wrong."
+            : "The archive did not answer. It may be a moment away."}
+        </Problem>
+      </>
+    );
+  const who = history.player;
+  if (!who) return <Waiting inner at="player" />;
+  const { name, family } = shownName(who.name);
+  const pair = signatureOf({ id, country: countryOfFederation(who.fed) });
+  const stats = history.stats;
+  return (
+    <>
+      <Back />
+      <TopCard className="bx-stage">
+        <CardSky />
+        <div className="bx-ent-in">
+          <div className="bx-eh">
+            <Face
+              side={{
+                ...standIn({
+                  name,
+                  short: family.slice(0, 2).toUpperCase(),
+                  image: undefined,
+                  person: true,
+                }),
+                color: pair.primary,
+                ink: inkFor(pair.primary),
+                own: pair.primary,
+                crest: crestImage(id, pair),
+              }}
+              second={pair.secondary}
+            />
+            <div>
+              <h1>{family}</h1>
+              <p className="bx-pp-real">
+                {who.title ? <span className="bx-pp-badge">{who.title}</span> : null}
+                {name}
+              </p>
+              <Facts
+                facts={[
+                  { label: "Game", value: "Chess" },
+                  countryFact(countryOfFederation(who.fed)),
+                  // No FIDE id in any game: games under this name are put together only where
+                  // the name is rare enough to be one person.
+                  !!who.unresolved && { label: "Known by", value: "Name only" },
+                ]}
+              />
+              {who.maybe ? (
+                // A FIDE player carries exactly this name: likely the same person, never merged.
+                <Go to={{ kind: "player", id: who.maybe }} className="bx-pp-team">
+                  <b>{family}</b>
+                  <span>with a FIDE id</span>
+                  <ChevronRight size={15} aria-hidden />
+                </Go>
+              ) : null}
+            </div>
+            <Figures
+              figs={[
+                ...(history.count ? [{ value: history.count, label: "Games on record" }] : []),
+                ...(stats?.peak ? [{ value: stats.peak[0], label: "Peak classical Elo" }] : []),
+              ]}
+            />
+            {who.fide ? (
+              <div className="bx-eh-acts">
+                <FollowButton follow={{ kind: "player", id }} name={name} />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </TopCard>
+      <ChessHistory pid={id} name={who.name} />
     </>
   );
 }
@@ -919,6 +1024,8 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   // One from before the weeks the screens read at once arrives a moment after the page.
   if (!player && board.loading) return <Waiting inner at="player" />;
   if (!player && playerId.startsWith("fide-")) return <Listed id={playerId} />;
+  // Someone the archive of chess games knows by name alone.
+  if (!player && playerId.startsWith("name-")) return <ArchiveOnly id={playerId} />;
   if (!player) {
     return (
       <>
@@ -1316,6 +1423,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
           {!team && wide ? coming : null}
         </div>
       </div>
+      {player.discipline === "chess" ? <ChessHistory pid={player.id} name={player.name} /> : null}
       {player.imageCredit ? (
         <p className="bx-pp-src">Picture: {player.imageCredit.replace(/\s*<[^>]*>/g, "")}</p>
       ) : null}
