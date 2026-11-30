@@ -2,13 +2,14 @@ import type { DisciplineId, Match, Round, Stage, Tournament } from "./model.ts";
 
 /**
  * Matches as a calendar: the text of an iCalendar file (RFC 5545) that a calendar app
- * subscribes to and asks for again every so often.
+ * subscribes to and asks for again every so often, or that adds one match once.
  *
- * A calendar says when, never who won. An entry is written from the schedule alone: the two
- * sides, the event, the stage and round, the start. No score, no winner and no length of play
- * goes into it, so that a calendar on a phone's lock screen gives nothing away; and an entry
- * reads the same before, during and after the match, so that nothing can be read from it
- * having changed.
+ * A calendar says when, not who won, unless its owner asked for results. An entry is written
+ * from the schedule: the two sides, the event, the stage and round, the start. No score, no
+ * winner and no length of play goes into it, so that a calendar on a phone's lock screen gives
+ * nothing away; and an entry reads the same before, during and after the match, so that nothing
+ * can be read from it having changed. Only a calendar that asks for results (`results` in
+ * `matchEntry`) says the score of a match that is over.
  */
 
 /** Where the app lives. Every entry links to its match there. */
@@ -16,11 +17,18 @@ export const SITE = "https://kiming.vincentmay.com";
 /** What makes an entry's UID unique beyond this calendar, as RFC 5545 asks. */
 const DOMAIN = "kiming.vincentmay.com";
 
-/** What of a match a calendar needs: the schedule and who is in it, nothing that is played. */
+/**
+ * What of a match a calendar needs: the schedule and who is in it. How it went (`status`, and
+ * `score` once it is over) is there for the calendars that ask for results, and read by no other.
+ */
 export type Fixture = Pick<
   Match,
   "id" | "tournamentId" | "stageId" | "roundId" | "scheduledAt" | "bestOf" | "sides"
->;
+> & {
+  status?: Match["status"];
+  /** Games won per side, or points where a game gives them; only once the match is over. */
+  score?: number[];
+};
 
 /** What of an event a calendar needs: its names, its game, its dates and its rounds' names. */
 export type EventFacts = Pick<
@@ -45,6 +53,20 @@ export interface Calendar {
   /** When the file is written, in milliseconds. */
   stamp: number;
   entries: Entry[];
+  /** Minutes before a match begins that the calendar app reminds of it. None without. */
+  reminder?: number;
+  /** One match added once, not a subscription: the file carries no hint to ask again. */
+  once?: boolean;
+}
+
+/** A score as it is said: "2–1", chess's halves as "½": "2½–1½". */
+export function scoreSaid(score: number[]): string {
+  return score
+    .map((n) => {
+      const whole = Math.floor(n);
+      return n === whole ? String(n) : whole ? `${whole}½` : "½";
+    })
+    .join("–");
 }
 
 /**
@@ -69,6 +91,8 @@ export function matchEntry(
   match: Fixture,
   event: EventFacts | undefined,
   name: (id: string) => string | undefined,
+  /** Say the score of a match that is over: "G2 2–1 Fnatic". Only where the owner asked. */
+  results = false,
 ): Entry {
   const stage = event?.stages.find((s) => s.id === match.stageId);
   const round = stage?.rounds.find((r) => r.id === match.roundId);
@@ -76,9 +100,12 @@ export function matchEntry(
     const side = match.sides[i];
     return (side?.competitorId && name(side.competitorId)) || side?.placeholder || "TBD";
   };
+  const over = results && match.status === "finished" && match.score?.length === 2;
   const who =
     match.sides.length === 2
-      ? `${sideName(0)} vs ${sideName(1)}`
+      ? over
+        ? `${sideName(0)} ${scoreSaid(match.score!)} ${sideName(1)}`
+        : `${sideName(0)} vs ${sideName(1)}`
       : (round?.name ?? stage?.name ?? "Match");
   const start = Date.parse(match.scheduledAt);
   const url = `${SITE}/match/${encodeURIComponent(match.id)}`;
@@ -194,10 +221,11 @@ export function writeCalendar(calendar: Calendar): string {
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeText(calendar.name)}`,
     `X-WR-CALDESC:${escapeText(calendar.description)}`,
-    // Asked for again every hour, by the apps that listen; the others choose for themselves.
-    "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
-    "X-PUBLISHED-TTL:PT1H",
   ];
+  // Asked for again every hour, by the apps that listen; the others choose for themselves.
+  if (!calendar.once) lines.push("REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H");
+  const reminder =
+    calendar.reminder && calendar.reminder > 0 ? Math.round(calendar.reminder) : undefined;
   const startOf = (e: Entry) => ("start" in e ? e.start : Date.parse(e.first));
   const entries = [...calendar.entries].sort(
     (a, b) => startOf(a) - startOf(b) || a.uid.localeCompare(b.uid),
@@ -217,8 +245,18 @@ export function writeCalendar(calendar: Calendar): string {
       `URL:${e.url}`,
       // Watching a match is not being busy: the time stays free for invitations.
       "TRANSP:TRANSPARENT",
-      "END:VEVENT",
     );
+    // A reminder before a match; an event over whole days needs none.
+    if (reminder && "start" in e) {
+      lines.push(
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:${escapeText(e.summary)}`,
+        `TRIGGER:-PT${reminder}M`,
+        "END:VALARM",
+      );
+    }
+    lines.push("END:VEVENT");
   }
   lines.push("END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";

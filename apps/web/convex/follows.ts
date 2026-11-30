@@ -36,7 +36,11 @@ export const list = query({
   handler: async (ctx): Promise<Follow[] | null> => {
     const user = await caller(ctx);
     if (!user) return null;
-    return (await rowsOf(ctx, user)).map((r) => ({ kind: r.kind, id: r.target }));
+    return (await rowsOf(ctx, user)).map((r) => ({
+      kind: r.kind,
+      id: r.target,
+      ...(r.minor ? { minor: true } : {}),
+    }));
   },
 });
 
@@ -61,7 +65,33 @@ export const toggle = mutation({
     if ((await rowsOf(ctx, user)).length >= LIMIT) {
       throw new ConvexError(`An account can follow up to ${LIMIT} things.`);
     }
-    await ctx.db.insert("follows", { user, kind, target: id });
+    await ctx.db.insert("follows", { user, kind, target: id, ...minorOf(args.follow) });
+    return null;
+  },
+});
+
+/** Whether a follow takes in the lower tiers: a whole game's only, and only where asked. */
+function minorOf(f: Follow): { minor?: true } {
+  return f.kind === "discipline" && f.minor ? { minor: true } : {};
+}
+
+/**
+ * A followed game with its events of tiers C and D as well as its big ones, or without them
+ * again (`takesIn` in the domain). Live, the alerts and the calendar all read it.
+ */
+export const setMinor = mutation({
+  args: { id: v.string(), minor: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await signedIn(ctx);
+    const row = await ctx.db
+      .query("follows")
+      .withIndex("by_user_and_kind_and_target", (q) =>
+        q.eq("user", user).eq("kind", "discipline").eq("target", args.id),
+      )
+      .first();
+    if (!row) throw new ConvexError("Follow the game first.");
+    await ctx.db.patch("follows", row._id, { minor: args.minor || undefined });
     return null;
   },
 });
@@ -81,7 +111,7 @@ export const merge = mutation({
     for (const f of args.follows) {
       const key = `${f.kind}:${f.id}`;
       if (room <= 0 || have.has(key) || f.id.length > 200) continue;
-      await ctx.db.insert("follows", { user, kind: f.kind, target: f.id });
+      await ctx.db.insert("follows", { user, kind: f.kind, target: f.id, ...minorOf(f) });
       have.add(key);
       room--;
     }

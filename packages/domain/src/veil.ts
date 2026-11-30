@@ -26,7 +26,10 @@ export interface Mark {
 }
 
 /** Whether a mark on a team, a player or an event reaches this match at all. */
-export function reaches(mark: Pick<Mark, "kind" | "id">, match: Match): boolean {
+export function reaches(
+  mark: Pick<Mark, "kind" | "id">,
+  match: Pick<Match, "id" | "tournamentId" | "sides">,
+): boolean {
   if (mark.kind === "match") return mark.id === match.id;
   if (mark.kind === "tournament") return match.tournamentId === mark.id;
   return match.sides.some((s) => s.competitorId === mark.id);
@@ -39,9 +42,15 @@ export function reaches(mark: Pick<Mark, "kind" | "id">, match: Match): boolean 
  */
 export type Covers = (match: Match) => boolean;
 
-/** Whether the viewer's marks, or what they hide by choice, keep this match's result from them. */
-export function hides(marks: Mark[], match: Match, covers?: Covers): boolean {
-  let hidden = !!covers && begun(match) && covers(match);
+/**
+ * What the viewer's marks alone say of a match's result: kept back (true), seen (false: a match
+ * marked as watched, whatever else reaches it), or nothing (undefined).
+ */
+function marked(
+  marks: Mark[],
+  match: Pick<Match, "id" | "tournamentId" | "sides" | "status" | "scheduledAt">,
+): boolean | undefined {
+  let hidden: boolean | undefined;
   for (const mark of marks) {
     if (!reaches(mark, match)) continue;
     if (mark.kind === "match") {
@@ -56,6 +65,19 @@ export function hides(marks: Mark[], match: Match, covers?: Covers): boolean {
     }
   }
   return hidden;
+}
+
+/** Whether the viewer's marks keep this match's result from them. Needs only the schedule. */
+export function keepsBack(
+  marks: Mark[],
+  match: Pick<Match, "id" | "tournamentId" | "sides" | "status" | "scheduledAt">,
+): boolean {
+  return marked(marks, match) === true;
+}
+
+/** Whether the viewer's marks, or what they hide by choice, keep this match's result from them. */
+export function hides(marks: Mark[], match: Match, covers?: Covers): boolean {
+  return marked(marks, match) ?? (!!covers && begun(match) && covers(match));
 }
 
 /**

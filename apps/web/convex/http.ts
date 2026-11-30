@@ -1,8 +1,8 @@
-import { writeCalendar } from "@bearing/domain/calendar";
+import { matchEntry, writeCalendar } from "@bearing/domain/calendar";
 import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { httpAction } from "./_generated/server";
+import { type ActionCtx, httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
 import { worldSnapshot } from "./edge";
 import { page as seoPage, sitemap } from "./seoHttp";
@@ -18,10 +18,14 @@ import {
 /**
  * What the backend answers at plain addresses, outside the app: calendars, as iCalendar files.
  *
+ *   /ics/me/<secret>.ics   everything an account follows, as the account chose
+ *   /ics/match/<id>.ics    one match, to add once
  *   /ics/team/<id>.ics     a team's matches
  *   /ics/player/<id>.ics   a player's matches, and their team's
  *   /ics/event/<id>.ics    an event's matches, and the event over its days
- *   /ics/me/<secret>.ics   everything an account follows
+ *
+ * The app offers the calendars of a team, a player and an event no more (an account has one
+ * calendar of everything it follows); they keep working for whoever subscribed to one.
  *
  * what a shared page shows in a preview (/share/), and the snapshot of the world that the
  * edge keeps for everyone (/world.json); see below.
@@ -34,7 +38,45 @@ const http = httpRouter();
 const DAY = 24 * 60 * 60 * 1000;
 
 const KINDS = { team: "team", player: "player", event: "tournament" } as const;
-const PATH = /^\/ics\/(team|player|event|me)\/([^/]+)\.ics$/;
+const PATH = /^\/ics\/(team|player|event|me|match)\/([^/]+)\.ics$/;
+
+/** A file's name, in letters a download keeps everywhere: "g2-esports-vs-fnatic.ics". */
+function fileName(summary: string): string {
+  const plain = summary
+    .normalize("NFKD")
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase()
+    .slice(0, 60);
+  return `${plain || "match"}.ics`;
+}
+
+/**
+ * One match as a file that adds it to a calendar once: who plays and when, a reminder a
+ * quarter of an hour before, and never how it went. No account is needed.
+ */
+async function oneMatch(ctx: ActionCtx, id: string): Promise<Response> {
+  const found = await ctx.runQuery(internal.calendars.single, { id });
+  if (!found) return plain(404, "There is no such match.");
+  const names = new Map(found.names.map((n) => [n.id, n.name]));
+  const entry = matchEntry(found.fixture, found.event ?? undefined, (c) => names.get(c));
+  const text = writeCalendar({
+    name: "Kiming",
+    description: entry.summary,
+    stamp: Date.now(),
+    entries: [entry],
+    reminder: 15,
+    once: true,
+  });
+  return new Response(text, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${fileName(entry.summary)}"`,
+      "Cache-Control": "public, max-age=900",
+    },
+  });
+}
 
 function plain(status: number, text: string): Response {
   return new Response(text, {
@@ -55,7 +97,8 @@ http.route({
       id = undefined;
     }
     if (!found || !id || id.length > 200) return plain(404, "There is no calendar here.");
-    const kind = found[1] as keyof typeof KINDS | "me";
+    const kind = found[1] as keyof typeof KINDS | "me" | "match";
+    if (kind === "match") return oneMatch(ctx, id);
     const feed = kind === "me" ? { kind, token: id } : ({ kind: KINDS[kind], id } as const);
 
     const now = Date.now();

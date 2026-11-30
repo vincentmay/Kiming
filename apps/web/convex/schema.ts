@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
   alertSwitches,
+  calendarOptions,
   careerEvent,
   careerSpan,
   competitor,
@@ -546,6 +547,8 @@ export default defineSchema({
     user: v.string(),
     kind: follow.fields.kind,
     target: v.string(),
+    /** A whole game only: its events of tiers C and D too, where the account asked. */
+    minor: v.optional(v.boolean()),
     /** Which alerts this follow sends. Without it, the account's defaults (`alertDefaults`). */
     alerts: v.optional(alertSwitches),
   })
@@ -578,6 +581,16 @@ export default defineSchema({
     /** The identity's token identifier, as in `follows`. */
     user: v.string(),
     token: v.string(),
+    /**
+     * What the calendar holds and how it looks, once the account has chosen. A calendar made
+     * before there was a choice holds what it always did (`calendars.ts`, `EARLIER`).
+     */
+    options: v.optional(calendarOptions),
+    /**
+     * False while the address has been made but not yet taken to a calendar app. Absent on the
+     * calendars made before this was kept, which were made to be subscribed to.
+     */
+    added: v.optional(v.boolean()),
   })
     .index("by_token", ["token"])
     .index("by_user", ["user"]),

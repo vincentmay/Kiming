@@ -572,6 +572,22 @@ export const follow = v.object({
     v.literal("organization"),
   ),
   id: text,
+  /** A whole game only: its events of tiers C and D too (`takesIn` in the domain). */
+  minor: v.optional(v.boolean()),
+});
+
+/**
+ * What an account's calendar holds and how it looks (`calendars.ts`): the matches of the teams
+ * and players it follows (and its organisations' teams), of the events it follows, of the games
+ * it follows (their big events, or every match), with or without the results of matches that
+ * are over, and a reminder so many minutes before each match (0 for none).
+ */
+export const calendarOptions = v.object({
+  competitors: v.boolean(),
+  events: v.boolean(),
+  games: v.union(v.literal("off"), v.literal("big"), v.literal("all")),
+  results: v.boolean(),
+  reminder: v.union(v.literal(0), v.literal(15), v.literal(60)),
 });
 
 /** A result kept to watch later: one match, or a team, a player or an event from a moment on. */

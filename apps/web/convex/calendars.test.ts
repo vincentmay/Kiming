@@ -141,6 +141,200 @@ describe("calendar files", () => {
   });
 });
 
+describe("an account's calendar, as it chose", () => {
+  test("starts with what most want, and its choices change what the same address returns", async () => {
+    vi.useFakeTimers();
+    const t = await sampleStore();
+    const a = t.withIdentity(ada);
+    await a.mutation(api.follows.merge, {
+      follows: [
+        { kind: "team", id: "cs2-vitality" },
+        { kind: "tournament", id: "cs2-world-final-2026" },
+      ],
+    });
+    const token = await a.mutation(api.calendars.open, {});
+    expect(await a.query(api.calendars.settings, {})).toEqual({
+      token,
+      options: { competitors: true, events: true, games: "big", results: false, reminder: 15 },
+      added: false,
+    });
+    const read = async () => lines(await (await t.fetch(`/ics/me/${token}.ics`)).text());
+
+    // A reminder a quarter of an hour before each match; who played, never who won.
+    let all = await read();
+    const matches = all.filter((l) => l.startsWith("UID:match-")).length;
+    expect(matches).toBeGreaterThan(0);
+    expect(all.filter((l) => l === "TRIGGER:-PT15M")).toHaveLength(matches);
+    for (const s of all.filter((l) => l.startsWith("SUMMARY:")))
+      expect(s).not.toMatch(/\d+\s*[–:-]\s*\d+/);
+
+    // Results, and a reminder an hour before: the same address, the same entries.
+    const options = {
+      competitors: true,
+      events: true,
+      games: "big",
+      results: true,
+      reminder: 60,
+    } as const;
+    await a.mutation(api.calendars.configure, { options });
+    all = await read();
+    expect(all.filter((l) => l.startsWith("UID:match-"))).toHaveLength(matches);
+    expect(all.filter((l) => l === "TRIGGER:-PT60M")).toHaveLength(matches);
+    expect(all.some((l) => /^SUMMARY:.+ \d+½?–\d+½? .+/.test(l))).toBe(true);
+
+    // No reminders, and without the event the account follows.
+    await a.mutation(api.calendars.configure, {
+      options: { ...options, reminder: 0, events: false },
+    });
+    all = await read();
+    expect(all.some((l) => l.startsWith("TRIGGER:"))).toBe(false);
+    expect(all).not.toContain("UID:event-cs2-world-final-2026@kiming.vincentmay.com");
+
+    // Nothing of what it follows: an empty calendar, still at its address.
+    await a.mutation(api.calendars.configure, {
+      options: { ...options, events: false, competitors: false },
+    });
+    expect((await read()).some((l) => l.startsWith("UID:"))).toBe(false);
+    vi.useRealTimers();
+  });
+
+  test("a result kept to watch later stays out, results or not", async () => {
+    vi.useFakeTimers();
+    const t = await sampleStore();
+    const a = t.withIdentity(ada);
+    await a.mutation(api.follows.merge, { follows: [{ kind: "team", id: "cs2-vitality" }] });
+    const token = await a.mutation(api.calendars.open, {});
+    await a.mutation(api.calendars.configure, {
+      options: { competitors: true, events: true, games: "big", results: true, reminder: 0 },
+    });
+    await a.mutation(api.watchLater.set, {
+      mark: { kind: "team", id: "cs2-vitality", since: "2020-01-01T00:00:00Z" },
+    });
+    const all = lines(await (await t.fetch(`/ics/me/${token}.ics`)).text());
+    expect(all.filter((l) => l.startsWith("UID:match-")).length).toBeGreaterThan(0);
+    for (const s of all.filter((l) => l.startsWith("SUMMARY:")))
+      expect(s).not.toMatch(/\d+½?–\d+½?/);
+    vi.useRealTimers();
+  });
+
+  test("is the account's own: the button reads Your calendar once it is added", async () => {
+    const t = convexTest(schema, modules);
+    const a = t.withIdentity(ada);
+    await expect(
+      t.mutation(api.calendars.configure, {
+        options: { competitors: true, events: true, games: "big", results: false, reminder: 15 },
+      }),
+    ).rejects.toThrow();
+    await expect(t.mutation(api.calendars.added, {})).rejects.toThrow();
+    await a.mutation(api.calendars.open, {});
+    await a.mutation(api.calendars.added, {});
+    expect((await a.query(api.calendars.settings, {}))?.added).toBe(true);
+    expect(await t.withIdentity(ben).query(api.calendars.settings, {})).toBeNull();
+  });
+
+  test("a calendar made before there were choices keeps what it held, without reminders", async () => {
+    vi.useFakeTimers();
+    const t = await sampleStore();
+    const a = t.withIdentity(ada);
+    await a.mutation(api.follows.merge, { follows: [{ kind: "team", id: "cs2-vitality" }] });
+    const user = await a.run(async (ctx) => (await ctx.auth.getUserIdentity())!.tokenIdentifier);
+    await t.run((ctx) => ctx.db.insert("calendars", { user, token: "f".repeat(48) }));
+    expect(await a.query(api.calendars.settings, {})).toEqual({
+      token: "f".repeat(48),
+      options: { competitors: true, events: true, games: "big", results: false, reminder: 0 },
+      added: true,
+    });
+    const all = lines(await (await t.fetch(`/ics/me/${"f".repeat(48)}.ics`)).text());
+    expect(all.filter((l) => l.startsWith("UID:match-")).length).toBeGreaterThan(0);
+    expect(all.some((l) => l.startsWith("BEGIN:VALARM"))).toBe(false);
+    vi.useRealTimers();
+  });
+
+  test("a whole game: its big events, its every tier where asked, or nothing", async () => {
+    const t = convexTest(schema, modules);
+    const a = t.withIdentity(ada);
+    const event = (id: string, tier: "S" | "B" | "C" | "D") => ({
+      id,
+      discipline: "cs2" as const,
+      name: id,
+      short: id,
+      tier,
+      organizer: "Test",
+      location: null,
+      start: "2026-11-27",
+      end: "2026-11-30",
+      participantIds: [],
+      stages: [],
+      provenance: { source: "test", checkedAt: "2026-11-28T00:00:00Z" },
+    });
+    await t.run(async (ctx) => {
+      for (const [id, tier] of [
+        ["major", "S"],
+        ["league", "B"],
+        ["cup", "C"],
+        ["qualifier", "D"],
+      ] as const)
+        await ctx.db.insert("tournaments", {
+          key: id,
+          end: "2026-11-30",
+          ...(tier === "C" || tier === "D" ? { minor: true } : {}),
+          doc: event(id, tier),
+        });
+    });
+    await a.mutation(api.follows.toggle, { follow: { kind: "discipline", id: "cs2" } });
+    const token = await a.mutation(api.calendars.open, {});
+    const reach = async () =>
+      (await t.query(internal.calendars.scope, {
+        feed: { kind: "me", token },
+      }))!.tournaments.sort();
+    const options = { competitors: true, events: true, results: false, reminder: 15 } as const;
+
+    expect(await reach()).toEqual(["league", "major"]);
+    // The game's every tier, asked for that game: the same as Live and the alerts.
+    await a.mutation(api.follows.setMinor, { id: "cs2", minor: true });
+    expect(await a.query(api.follows.list, {})).toEqual([
+      { kind: "discipline", id: "cs2", minor: true },
+    ]);
+    expect(await reach()).toEqual(["cup", "league", "major", "qualifier"]);
+    await a.mutation(api.follows.setMinor, { id: "cs2", minor: false });
+    expect(await reach()).toEqual(["league", "major"]);
+    // All matches of every game followed, for the calendar alone.
+    await a.mutation(api.calendars.configure, { options: { ...options, games: "all" } });
+    expect(await reach()).toEqual(["cup", "league", "major", "qualifier"]);
+    await a.mutation(api.calendars.configure, { options: { ...options, games: "off" } });
+    expect(await reach()).toEqual([]);
+  });
+});
+
+describe("one match, added once", () => {
+  test("is a file with the match and a reminder, never its result, and no account", async () => {
+    vi.useFakeTimers();
+    const t = await sampleStore();
+    const row = await t.run((ctx) =>
+      ctx.db
+        .query("matches")
+        .withIndex("by_doc_status_and_at", (q) => q.eq("doc.status", "finished"))
+        .first(),
+    );
+    const id = row!.doc.id;
+    const response = await t.fetch(`/ics/match/${encodeURIComponent(id)}.ics`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("text/calendar; charset=utf-8");
+    expect(response.headers.get("Content-Disposition")).toMatch(
+      /^attachment; filename="[a-z0-9-]+\.ics"$/,
+    );
+    const all = lines(await response.text());
+    expect(all.filter((l) => l === "BEGIN:VEVENT")).toHaveLength(1);
+    expect(all).toContain(`UID:match-${id}@kiming.vincentmay.com`);
+    expect(all).toContain("TRIGGER:-PT15M");
+    expect(all.some((l) => l.startsWith("REFRESH-INTERVAL"))).toBe(false);
+    // A match that is over is still told by who played.
+    expect(all.find((l) => l.startsWith("SUMMARY:"))).not.toMatch(/\d+½?–\d+½?/);
+    expect((await t.fetch("/ics/match/no-such-match.ics")).status).toBe(404);
+    vi.useRealTimers();
+  });
+});
+
 describe("the matches a calendar is made from", () => {
   test("what is still to come is never crowded out by what is over", async () => {
     const t = convexTest(schema, modules);

@@ -512,6 +512,11 @@ export interface Match {
 export interface Follow {
   kind: "team" | "player" | "tournament" | "discipline" | "organization";
   id: string;
+  /**
+   * A whole game only: its events of tiers C and D as well as its big ones (`takesIn`). Asked
+   * for one game at a time; absent otherwise.
+   */
+  minor?: boolean;
 }
 
 /** A self-contained snapshot of everything Bearing knows. */
@@ -546,4 +551,13 @@ export interface Ranking {
 /** The tiers below the top three: kept in the store, read only by the pages that show them. */
 export function isMinor(tier: Tournament["tier"]): boolean {
   return tier === "C" || tier === "D";
+}
+
+/**
+ * What following a whole game takes in, the one rule Live, the alerts and the calendar read:
+ * its big events, tiers S to B, and the events of tiers C and D only where the viewer asked
+ * for them for that game. A followed game sends nobody every qualifier it has.
+ */
+export function takesIn(follow: Pick<Follow, "minor">, tier: Tournament["tier"]): boolean {
+  return !isMinor(tier) || follow.minor === true;
 }

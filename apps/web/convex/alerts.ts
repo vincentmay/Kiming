@@ -1,3 +1,4 @@
+import { takesIn } from "@bearing/domain";
 import { hides } from "@bearing/domain/veil";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -91,6 +92,16 @@ async function defaultsOf(ctx: QueryCtx | MutationCtx, user: string): Promise<Sw
 // The account's side
 
 const own = v.object({ kind: follow.fields.kind, id: v.string(), ...alertSwitches.fields });
+
+/**
+ * Whether this deployment sends alerts at all: for the screens of someone not signed in, which
+ * show what an account would unlock only where it would.
+ */
+export const offered = query({
+  args: {},
+  returns: v.boolean(),
+  handler: async () => vapidKeys() !== null,
+});
 
 /**
  * What the screens need: the key a device subscribes with, the account's defaults, and the
@@ -313,7 +324,7 @@ class Reader {
   /**
    * Every account with a device that follows what a match touches, the way the app reads a
    * follow (`Atlas.touches`): a side, the organisation of a team, a player on a team, the
-   * event, the game.
+   * event, the game (its big events, `takesIn`).
    */
   async listeners(row: MatchRow): Promise<Map<string, Listener>> {
     const reached: { follow: Doc<"follows">; player?: string }[] = [];
@@ -332,7 +343,14 @@ class Reader {
     }
     add(await this.followers("tournament", row.doc.tournamentId));
     const event = await this.tournament(row.doc.tournamentId);
-    if (event) add(await this.followers("discipline", event.discipline));
+    // A whole game is its big events; its tiers C and D only for whoever asked for them, so
+    // that following a game never brings every qualifier it has (`takesIn`).
+    if (event)
+      add(
+        (await this.followers("discipline", event.discipline)).filter((f) =>
+          takesIn({ minor: f.minor }, event.tier),
+        ),
+      );
 
     const out = new Map<string, Listener>();
     for (const { follow: f, player } of reached) {
