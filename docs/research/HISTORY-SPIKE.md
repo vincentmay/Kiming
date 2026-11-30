@@ -6,6 +6,47 @@ extrapolates to 14 million games. Nothing in the app, its deployments, DNS or ot
 changed. Marks: **[ran]** measured today, **[read]** official page read today, **[assume]** my
 estimate, with the assumption stated.
 
+## Built (phase A, 2026-11-30)
+
+The owner approved the design below, with two changes: the canonical archive is gzipped NDJSON
+(no new library), and players' list files carry content hashes behind a short-lived manifest per
+kind. What exists now:
+
+- **Buckets.** `kiming-history` (public, on `history.kiming.vincentmay.com`, CORS for GET and
+  HEAD from Kiming and local ports, `scripts/history/r2/cors.json`) and `kiming-archive`
+  (private). The cache rule could not be made with the tokens at hand; its steps are in
+  DATA-SOURCES.md, "Lichess's broadcast archive". Until it exists, every read is an R2 read.
+- **Importer, `scripts/history`** (`@bearing/history`, no new dependency: Node's zlib for zstd and
+  gzip, chessops for the moves). `pnpm --filter @bearing/history history run` does all that is
+  left, in order, and can be stopped and run again: fetch the months Lichess has published
+  (one at a time, checked against `sha256sums.txt`), write the canonical months, build, upload,
+  prune, archive. The data lives in `~/kiming-history-data` (`raw/`, `archive/`, `served/`,
+  `state/`), outside the repository.
+- **Layout** (`packages/domain/src/chess-history.ts`): `chess/lichess-broadcast/v1/` with
+  `players.json` → 2,048 directory shards → a list (`p/`) and numbers (`s/`) per player of ten
+  games or more, the rest inside their shard; `r/` a round's moves with clocks and judgements;
+  `games.json` → 4,096 header blocks (`h/`), which also serve `/game/<id>`.
+- **Identity.** `fide-<id>` (the app's own player id) where a game gives one; otherwise
+  `name-<slug>` (with `.<federation>` where known), marked unresolved, and kept apart event by
+  event when the name is thin or carried by two FIDE players or more. Never merged into a FIDE
+  player by name; a rare name that one FIDE player carries links to them.
+- **App.** A chess player's page (in an event, FIDE-listed only, or known by name alone) shows
+  "Games on record": score, results, peak classical Elo, filters by year, colour, result, speed,
+  opening and opponent with counts, a head-to-head, and the games 40 at a time. A game opens at
+  `/game/<id>` on the existing board, with clocks and judgements. Credit and licence wherever
+  games show.
+- **Search.** `history:loadPlayers` gives the archive's FIDE players of ten games or more
+  (35,660) a slim row of `finds`; `world.search` returns them as chess players. Not run on any
+  deployment; the owner runs `pnpm --filter @bearing/history history convex --prod`.
+- **Numbers of the first run.** 82 months, 732 MB raw; canonical 1,195,382 games, 603 MB
+  (clocks and judgements kept); served 1,187,519 games after 7,863 duplicates, 169,197 players
+  (52,196 with files of their own, 76,183 unresolved), 92,715 rounds: **203,253 files, 962 MB**.
+  Canonical 2.6 min on 12 threads, build 2–3 min, upload about 40–140 files a second. Costs and
+  monthly writes: DATA-SOURCES.md.
+- **Seams left.** The position index (phase B) can read `h/` and `r/` as they are; Lumbra gets
+  its own root (`chess/lumbra/v1`) and licence; the nightly writer would post to the same writer
+  Worker.
+
 ## The answer
 
 **Build it on files now, and keep a Parquet archive that loads into Convex or Postgres in one

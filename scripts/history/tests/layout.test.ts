@@ -222,10 +222,12 @@ describe("upload", () => {
   describe("the writer", () => {
     const secret = "test-secret";
     const puts: { key: string; options: unknown }[] = [];
+    const deleted: string[][] = [];
     const env = {
       HMAC_SECRET: secret,
       HISTORY: {
         put: async (key: string, _: unknown, options: unknown) => void puts.push({ key, options }),
+        delete: async (keys: string[]) => void deleted.push(keys),
       },
     };
     const request = (body: Buffer, sig?: string, ts = String(Date.now())) =>
@@ -256,6 +258,24 @@ describe("upload", () => {
           },
         },
       });
+    });
+
+    test("deletes files named by a hash, never a manifest", async () => {
+      const ask = (keys: string[]) => {
+        const body = Buffer.from(JSON.stringify({ keys }));
+        const ts = String(Date.now());
+        return worker.fetch(
+          new Request("https://writer.test/delete", {
+            method: "POST",
+            headers: { "x-kiming-ts": ts, "x-kiming-sig": signBatch(secret, ts, body) },
+            body: new Uint8Array(body),
+          }),
+          env,
+        );
+      };
+      expect(await (await ask([files[0]!.key])).json()).toEqual({ deleted: 1 });
+      expect(deleted).toEqual([[files[0]!.key]]);
+      expect((await ask([`${root}/players.json`])).status).toBe(400);
     });
 
     test("refuses a wrong signature, an old request, and names outside the layout", async () => {

@@ -54,6 +54,46 @@ export class Uploaded {
   get size(): number {
     return this.map.size;
   }
+  keys(): string[] {
+    return [...this.map.keys()];
+  }
+  /** Forget names taken away, and write the list again without them. */
+  remove(keys: string[]): void {
+    for (const key of keys) this.map.delete(key);
+    fs.writeFileSync(this.file, [...this.map].map(([key, sha]) => `${sha} ${key}\n`).join(""));
+  }
+}
+
+/**
+ * Take away files that no build of the two newest names: what a month's build replaced. The
+ * build before stays a while, for a browser that read the old manifest a moment ago. Deletes
+ * are free on R2.
+ */
+export async function prune(
+  writer: Writer,
+  uploaded: Uploaded,
+  keep: Set<string>,
+  log: (line: string) => void,
+): Promise<number> {
+  const gone = uploaded.keys().filter((k) => !keep.has(k) && /\.[0-9a-f]{12}\.json$/.test(k));
+  for (let at = 0; at < gone.length; at += 500) {
+    const keys = gone.slice(at, at + 500);
+    const body = Buffer.from(JSON.stringify({ keys }));
+    const ts = String(Date.now());
+    const res = await fetch(`${writer.url}/delete`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-kiming-ts": ts,
+        "x-kiming-sig": signBatch(writer.secret, ts, body),
+      },
+      body: new Uint8Array(body),
+    });
+    if (!res.ok) throw new Error(`writer: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    uploaded.remove(keys);
+    log(`  ${Math.min(at + 500, gone.length)} of ${gone.length} taken away`);
+  }
+  return gone.length;
 }
 
 /** A batch's body, as the writer reads it. */

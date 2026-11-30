@@ -7,6 +7,8 @@
  *     pnpm --filter @bearing/history history build      # the served files, from the archive
  *     pnpm --filter @bearing/history history upload     # the served files to kiming-history
  *     pnpm --filter @bearing/history history archive    # canonical and raw files to kiming-archive
+ *     pnpm --filter @bearing/history history prune      # files no current build names, taken away
+ *     pnpm --filter @bearing/history history serve      # the latest build on localhost:5830
  *     pnpm --filter @bearing/history history writer     # deploy the writer Worker, set its secret
  *     pnpm --filter @bearing/history history convex --prod   # FIDE players to the search (finds)
  *
@@ -28,7 +30,7 @@ import { type Manifest, type MonthEntry, SCHEMA, canonicalPath } from "./canonic
 import { ensureRaw, fetchChecksums, fileOfMonth, monthOfFile } from "./fetch.ts";
 import { writeMonths } from "./month.ts";
 import { openPack } from "./store.ts";
-import { Uploaded, type Writer, uploadArchive, uploadPack, wrangler } from "./upload.ts";
+import { Uploaded, type Writer, prune, uploadArchive, uploadPack, wrangler } from "./upload.ts";
 
 const SOURCE = "lichess-broadcast" as const;
 const PUBLIC = "kiming-history";
@@ -182,6 +184,35 @@ async function uploadServed(): Promise<boolean> {
   return r.complete;
 }
 
+/**
+ * Once the latest build is wholly up: take away the files neither it nor the build before it
+ * names, and the local copies of builds older than those two.
+ */
+async function pruneOld(): Promise<void> {
+  const latest = latestBuild();
+  const builds = fs
+    .readdirSync(dirs.served)
+    .filter((d) => fs.existsSync(path.join(dirs.served, d, "index.ndjson")))
+    .sort();
+  const at = builds.indexOf(path.basename(latest));
+  const kept = builds.slice(Math.max(0, at - 1), at + 1);
+  const keep = new Set<string>();
+  for (const id of kept) {
+    const p = openPack(path.join(dirs.served, id));
+    for (const o of p.objects) keep.add(o.key);
+    p.close();
+  }
+  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}.txt`));
+  const pack = openPack(latest);
+  const up = pack.objects.every((o) => uploaded.has(o.key, o.sha256));
+  pack.close();
+  if (!up) throw new Error("The latest build is not wholly up yet: run `history upload` first.");
+  const gone = await prune(writerOf(), uploaded, keep, log);
+  for (const id of builds.slice(0, Math.max(0, at - 1)))
+    fs.rmSync(path.join(dirs.served, id), { recursive: true, force: true });
+  log(`Pruned ${gone} files; builds kept: ${kept.join(", ")}.`);
+}
+
 function uploadPrivate(manifest: Manifest): void {
   const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PRIVATE}.txt`));
   const files = [
@@ -294,6 +325,9 @@ switch (command) {
   case "upload":
     await uploadServed();
     break;
+  case "prune":
+    await pruneOld();
+    break;
   case "archive":
     uploadPrivate(readManifest());
     break;
@@ -311,7 +345,7 @@ switch (command) {
     const before = latest ? fs.statSync(path.join(dirs.served, "latest.txt")).mtimeMs : 0;
     // A new build only when the archive has changed since the last one.
     if (!latest || fs.statSync(manifestFile).mtimeMs > before) await buildAll(manifest);
-    await uploadServed();
+    if (await uploadServed()) await pruneOld();
     uploadPrivate(manifest);
     log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);
     break;
