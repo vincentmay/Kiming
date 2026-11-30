@@ -247,6 +247,9 @@ catalogs:
     convex-test:
       specifier: ^0.0.71
       version: 0.0.71
+    jpeg-js:
+      specifier: ^0.4.4
+      version: 0.4.4
     lucide-react:
       specifier: ^1.73.0
       version: 1.73.0
@@ -312,6 +315,9 @@ importers:
       convex:
         specifier: 'catalog:'
         version: 1.50.0(@clerk/clerk-react@5.61.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@clerk/react@6.18.8(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      jpeg-js:
+        specifier: 'catalog:'
+        version: 0.4.4
       lucide-react:
         specifier: 'catalog:'
         version: 1.73.0(@types/react@19.3.0)(react@19.3.1)
@@ -1660,6 +1666,9 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jpeg-js@0.4.4:
+    resolution: {integrity: sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg==}
 
   js-cookie@3.0.7:
     resolution: {integrity: sha512-z/wZZgDrkNV1eA0ULjM/F9/50Ya8fbzgKneSpoPsXSGd0KnpdtHfOZWK+GcwLk+EZbS4F9RBhU+K2RgzuDaItw==}
@@ -3056,6 +3065,8 @@ snapshots:
   isbot@5.2.3: {}
 
   jiti@2.7.0: {}
+
+  jpeg-js@0.4.4: {}
 
   js-cookie@3.0.7:
     optional: true

@@ -1,5 +1,16 @@
 {
   "version": 1,
-  "include": ["/match/*", "/team/*", "/player/*", "/tournament/*", "/og/*", "/data/*"],
+  "include": [
+    "/match/*",
+    "/team/*",
+    "/player/*",
+    "/tournament/*",
+    "/org/*",
+    "/season/*",
+    "/ranking/*",
+    "/compare",
+    "/og/*",
+    "/data/*"
+  ],
   "exclude": []
 }

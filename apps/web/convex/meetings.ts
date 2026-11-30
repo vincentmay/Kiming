@@ -104,7 +104,7 @@ export function meetingOfMatch(m: Match, a: string): Meeting | null {
 }
 
 /** Everything the store holds on the pair, told from `a`'s side. */
-async function stored(ctx: QueryCtx, a: string, b: string): Promise<Meeting[]> {
+export async function stored(ctx: QueryCtx, a: string, b: string): Promise<Meeting[]> {
   const played: Meeting[] = [];
   for (const sides of [
     [{ competitorId: a }, { competitorId: b }],

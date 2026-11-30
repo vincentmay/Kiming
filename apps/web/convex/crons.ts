@@ -96,4 +96,9 @@ crons.interval("player pictures", { hours: 24 }, internal.wikidata.pictures, {})
 // The colour of each new picture of a player, for their signature (`photoColours.ts`).
 crons.interval("picture colours", { hours: 24 }, internal.photoColoursRead.read, {});
 
+// The pictures of shared pages, drawn before anyone shares them: what is followed, each rated
+// game's best teams, the matches of the next day and the events under way. Only a card whose
+// picture is missing or out of date is drawn, thirty at most a run (`shareRender.ahead`).
+crons.cron("share pictures", "25 */2 * * *", internal.shareRender.ahead, {});
+
 export default crons;

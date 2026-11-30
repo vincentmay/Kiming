@@ -5,7 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
 import { worldSnapshot } from "./edge";
-import type { ShareCard, ShareKind } from "./shareCard";
+import { type ShareCard, type ShareKind, SHARE_KINDS, TICK } from "./shareCard";
 
 /**
  * What the backend answers at plain addresses, outside the app: calendars, as iCalendar files.
@@ -90,7 +90,6 @@ http.route({
 
 // ---- Shared pages ----
 
-const SHARE_KINDS = new Set<ShareKind>(["match", "team", "player", "tournament"]);
 /** A picture that is out of date is still shown for this long, so that a live score is not drawn anew on every point. */
 const FRESH_ENOUGH = 2 * 60_000;
 
@@ -101,25 +100,40 @@ function maxAge(card: ShareCard): number {
 
 /**
  * GET /share/<kind>/<id>.json: what a preview of the page says, and where its picture is.
- * GET /share/<kind>/<id>.png: the picture.
+ * GET /share/<kind>/<id>.jpg: the picture. `.png`, the address of the pictures before they were
+ * JPEG, answers the same, so that links shared before still show one.
  */
 http.route({
   pathPrefix: "/share/",
   method: "GET",
   handler: httpAction(async (ctx, request) => {
     const path = new URL(request.url).pathname.slice("/share/".length);
-    const m = path.match(/^([a-z]+)\/(.+)\.(json|png)$/);
+    const m = path.match(/^([a-z]+)\/(.+)\.(json|jpg|png)$/);
     const kind = m?.[1] as ShareKind | undefined;
-    if (!m || !kind || !SHARE_KINDS.has(kind)) return new Response("Not found", { status: 404 });
-    const id = decodeURIComponent(m[2]!);
-    const found = await ctx.runQuery(internal.share.card, { kind, id });
+    if (!m || !kind || !SHARE_KINDS.includes(kind))
+      return new Response("Not found", { status: 404 });
+    let id: string;
+    try {
+      id = decodeURIComponent(m[2]!);
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+    if (id.length > 300) return new Response("Not found", { status: 404 });
+    const now = Math.floor(Date.now() / TICK) * TICK;
+    const found = await ctx.runQuery(internal.share.card, { kind, id, now });
     if (!found) return new Response("Not found", { status: 404 });
     const card = found.card as ShareCard;
     const headers = { "Cache-Control": `public, max-age=${maxAge(card)}` };
 
     if (m[3] === "json")
       return Response.json(
-        { title: card.title, description: card.description, hash: found.hash },
+        {
+          title: card.title,
+          description: card.description,
+          alt: card.alt,
+          type: card.type ?? "website",
+          hash: found.hash,
+        },
         { headers },
       );
 
@@ -136,7 +150,9 @@ http.route({
     });
     const blob = await ctx.storage.get(file);
     if (!blob) return new Response("Not found", { status: 404 });
-    return new Response(blob, { headers: { ...headers, "Content-Type": "image/png" } });
+    // A picture kept from before the pictures were JPEG says what it is.
+    const type = blob.type || "image/jpeg";
+    return new Response(blob, { headers: { ...headers, "Content-Type": type } });
   }),
 });
 
