@@ -25,6 +25,7 @@
     "./leaguepedia-career": "./src/sources/leaguepedia-career.ts",
     "./leaguepedia-roster": "./src/sources/leaguepedia-roster.ts",
     "./grid": "./src/sources/grid.ts",
+    "./opendota": "./src/sources/opendota.ts",
     "./valve": "./src/sources/valve.ts",
     "./wikidata": "./src/sources/wikidata.ts",
     "./wikipedia": "./src/sources/wikipedia.ts",

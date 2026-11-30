@@ -231,6 +231,107 @@ function Scoreboard({ game, sides }: { game: GameResult; sides: SideView[] }) {
   );
 }
 
+/**
+ * A game of Dota 2 as OpenDota records it: each side's five, the richest first, with the hero
+ * they played, their net worth and their kills, deaths and assists; beneath them the heroes each
+ * side banned. Dota's positions are not in the record, so players are not set against one
+ * another position by position as League's lanes are.
+ */
+function DotaBoard({ game }: { game: GameResult }) {
+  const atlas = useAtlas();
+  const { draft, lines } = game;
+  if (!draft && !lines?.length) return null;
+  const of = (side: number) =>
+    (lines ?? []).filter((l) => l.side === side).sort((x, y) => (y.gold ?? 0) - (x.gold ?? 0));
+  const [left, right] = [of(0), of(1)];
+  const rows = Math.max(left.length, right.length, lines?.length ? 0 : 5);
+  const half = (line: PlayerLine | undefined, side: number, row: number) => {
+    const name = line?.champion ?? draft?.picks[side]?.[row]?.name;
+    const hero = name ? (draft?.picks[side]?.find((c) => c.name === name) ?? { name }) : undefined;
+    const who = (line?.playerId ? atlas.player(line.playerId)?.handle : undefined) ?? line?.handle;
+    return (
+      <span className="bx-mp-sbh" data-side={side}>
+        {hero ? (
+          <Champ champion={hero} patch={undefined} game="dota2" />
+        ) : (
+          <span className="bx-champ" />
+        )}
+        {line ? (
+          <>
+            {line.playerId ? (
+              <Go to={{ kind: "player", id: line.playerId }} className="bx-mp-sbn">
+                {who ?? hero?.name}
+              </Go>
+            ) : (
+              <span className="bx-mp-sbn">{who ?? hero?.name}</span>
+            )}
+            {line.gold !== undefined ? (
+              <span className="bx-mp-sbg">{thousands(line.gold)}</span>
+            ) : null}
+            <span className="bx-mp-sbk">
+              <b>{line.kills}</b>–{line.deaths}–{line.assists}
+            </span>
+          </>
+        ) : (
+          <span className="bx-mp-sbn">{hero?.name}</span>
+        )}
+      </span>
+    );
+  };
+  // Over the five of each side: which side of the map it played, and its net worth at the end.
+  const worth = netWorths(game);
+  const head = [0, 1].map((side) =>
+    [
+      game.firstSide === undefined ? "" : game.firstSide === side ? "Radiant" : "Dire",
+      worth ? `${thousands(worth[side]!)} net worth` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  return (
+    <div className="bx-mp-x bx-mp-sb" data-game="dota2">
+      {head.some(Boolean) ? (
+        <div className="bx-mp-sbr">
+          {head.map((text, side) => [
+            side ? <span key="mid" /> : null,
+            <span key={side} className="bx-mp-sbh" data-side={side}>
+              <small>{text}</small>
+            </span>,
+          ])}
+        </div>
+      ) : null}
+      {Array.from({ length: rows }, (_, row) => (
+        <div key={row} className="bx-mp-sbr">
+          {half(left[row], 0, row)}
+          <span />
+          {half(right[row], 1, row)}
+        </div>
+      ))}
+      {draft?.bans.some((b) => b.length) ? (
+        <div className="bx-mp-sbr bx-mp-sbb">
+          {[0, 1].flatMap((side) => [
+            side ? <span key="mid" /> : null,
+            <span key={side} className="bx-mp-sbh" data-side={side}>
+              {(draft.bans[side] ?? []).map((c) => (
+                <Champ key={c.name} champion={c} patch={undefined} game="dota2" size={20} out />
+              ))}
+            </span>,
+          ])}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Each side's net worth at the end of a game, from its players' lines; undefined without them. */
+export function netWorths(game: GameResult): number[] | undefined {
+  const lines = game.lines ?? [];
+  if (!lines.length || lines.some((l) => l.gold === undefined)) return undefined;
+  return [0, 1].map((side) =>
+    lines.filter((l) => l.side === side).reduce((sum, l) => sum + (l.gold ?? 0), 0),
+  );
+}
+
 /** A Rocket League line's figures, in the order the board shows them, and what each is. */
 const ROCKET: {
   key: "goals" | "assists" | "saves" | "shots" | "boost";
@@ -459,6 +560,31 @@ export function GameRow({
         ) : null}
         {game.lead && game.lead.length > 2 ? <GoldLead lead={game.lead} sides={sides} /> : null}
         <Scoreboard game={game} sides={sides} />
+      </Row>
+    );
+  }
+
+  if (d === "dota2") {
+    // What OpenDota gives of a game that is over: the kills and the length here; who played
+    // Radiant, each side's net worth, the draft and every player's line on the board.
+    return (
+      <Row
+        name={game.label}
+        live={live}
+        score={
+          score ? (
+            <>
+              {score}
+              <small>kills</small>
+            </>
+          ) : undefined
+        }
+        line={said(
+          live ? "being played" : winner && `won by ${winner}`,
+          game.clock ? `${Math.round(game.clock / 60)} min` : undefined,
+        )}
+      >
+        <DotaBoard game={game} />
       </Row>
     );
   }

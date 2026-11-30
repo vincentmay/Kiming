@@ -1,0 +1,694 @@
+[
+  {
+    "match_id": 9110755125,
+    "start_time": 1795965574,
+    "duration": 3294,
+    "radiant_win": false,
+    "radiant_score": 28,
+    "dire_score": 31,
+    "radiant_team_id": 9823272,
+    "radiant_name": "Team Yandex",
+    "dire_team_id": 2163,
+    "dire_name": "Team Liquid",
+    "leagueid": 20208,
+    "series_id": 1174261,
+    "series_type": 2,
+    "patch": 61,
+    "picks_bans": [
+      {
+        "is_pick": false,
+        "hero_id": 114,
+        "team": 0,
+        "order": 0
+      },
+      {
+        "is_pick": false,
+        "hero_id": 155,
+        "team": 0,
+        "order": 1
+      },
+      {
+        "is_pick": false,
+        "hero_id": 62,
+        "team": 1,
+        "order": 2
+      },
+      {
+        "is_pick": false,
+        "hero_id": 66,
+        "team": 1,
+        "order": 3
+      },
+      {
+        "is_pick": false,
+        "hero_id": 65,
+        "team": 0,
+        "order": 4
+      },
+      {
+        "is_pick": false,
+        "hero_id": 97,
+        "team": 1,
+        "order": 5
+      },
+      {
+        "is_pick": false,
+        "hero_id": 47,
+        "team": 1,
+        "order": 6
+      },
+      {
+        "is_pick": true,
+        "hero_id": 7,
+        "team": 0,
+        "order": 7
+      },
+      {
+        "is_pick": true,
+        "hero_id": 137,
+        "team": 1,
+        "order": 8
+      },
+      {
+        "is_pick": false,
+        "hero_id": 50,
+        "team": 0,
+        "order": 9
+      },
+      {
+        "is_pick": false,
+        "hero_id": 33,
+        "team": 0,
+        "order": 10
+      },
+      {
+        "is_pick": false,
+        "hero_id": 1,
+        "team": 1,
+        "order": 11
+      },
+      {
+        "is_pick": true,
+        "hero_id": 30,
+        "team": 1,
+        "order": 12
+      },
+      {
+        "is_pick": true,
+        "hero_id": 37,
+        "team": 0,
+        "order": 13
+      },
+      {
+        "is_pick": true,
+        "hero_id": 21,
+        "team": 0,
+        "order": 14
+      },
+      {
+        "is_pick": true,
+        "hero_id": 55,
+        "team": 1,
+        "order": 15
+      },
+      {
+        "is_pick": true,
+        "hero_id": 71,
+        "team": 1,
+        "order": 16
+      },
+      {
+        "is_pick": true,
+        "hero_id": 19,
+        "team": 0,
+        "order": 17
+      },
+      {
+        "is_pick": false,
+        "hero_id": 54,
+        "team": 0,
+        "order": 18
+      },
+      {
+        "is_pick": false,
+        "hero_id": 69,
+        "team": 1,
+        "order": 19
+      },
+      {
+        "is_pick": false,
+        "hero_id": 145,
+        "team": 0,
+        "order": 20
+      },
+      {
+        "is_pick": false,
+        "hero_id": 129,
+        "team": 1,
+        "order": 21
+      },
+      {
+        "is_pick": true,
+        "hero_id": 135,
+        "team": 0,
+        "order": 22
+      },
+      {
+        "is_pick": true,
+        "hero_id": 48,
+        "team": 1,
+        "order": 23
+      }
+    ],
+    "radiant_team": {
+      "team_id": 9823272,
+      "name": "Team Yandex",
+      "tag": "TY",
+      "logo_url": "https://cdn.steamusercontent.com/ugc/17599312477106395083/DEE09659361BE8BDB1438FCFE6BF03C8B62A45F9/"
+    },
+    "dire_team": {
+      "team_id": 2163,
+      "name": "Team Liquid",
+      "tag": "Liquid",
+      "logo_url": "https://steamcdn-a.akamaihd.net/apps/dota2/images/team_logos/2163.png"
+    },
+    "players": [
+      {
+        "player_slot": 0,
+        "isRadiant": true,
+        "account_id": 171262902,
+        "name": "医者watson`",
+        "personaname": "Blade of Miquella",
+        "hero_id": 19,
+        "kills": 10,
+        "deaths": 5,
+        "assists": 10,
+        "net_worth": 27728,
+        "last_hits": 472,
+        "denies": 10,
+        "hero_damage": 48594,
+        "gold_per_min": 613,
+        "level": 27
+      },
+      {
+        "player_slot": 1,
+        "isRadiant": true,
+        "account_id": 312436974,
+        "name": "CHIRA_JUNIOR",
+        "personaname": "CHIRA_JUNIOR",
+        "hero_id": 7,
+        "kills": 4,
+        "deaths": 5,
+        "assists": 14,
+        "net_worth": 27786,
+        "last_hits": 456,
+        "denies": 18,
+        "hero_damage": 40377,
+        "gold_per_min": 550,
+        "level": 26
+      },
+      {
+        "player_slot": 2,
+        "isRadiant": true,
+        "account_id": 183719386,
+        "name": "AMMAR_THE_F",
+        "personaname": "Ame",
+        "hero_id": 135,
+        "kills": 7,
+        "deaths": 3,
+        "assists": 16,
+        "net_worth": 35649,
+        "last_hits": 671,
+        "denies": 8,
+        "hero_damage": 45369,
+        "gold_per_min": 709,
+        "level": 28
+      },
+      {
+        "player_slot": 3,
+        "isRadiant": true,
+        "account_id": 93817671,
+        "name": "Maladych",
+        "personaname": "; ]",
+        "hero_id": 37,
+        "kills": 1,
+        "deaths": 9,
+        "assists": 15,
+        "net_worth": 12726,
+        "last_hits": 106,
+        "denies": 3,
+        "hero_damage": 23904,
+        "gold_per_min": 308,
+        "level": 22
+      },
+      {
+        "player_slot": 4,
+        "isRadiant": true,
+        "account_id": 103735745,
+        "name": "Saksa",
+        "personaname": "skiter mindset",
+        "hero_id": 21,
+        "kills": 6,
+        "deaths": 9,
+        "assists": 14,
+        "net_worth": 14327,
+        "last_hits": 138,
+        "denies": 2,
+        "hero_damage": 17068,
+        "gold_per_min": 334,
+        "level": 22
+      },
+      {
+        "player_slot": 128,
+        "isRadiant": false,
+        "account_id": 16497807,
+        "name": "tOfu",
+        "personaname": "tOfu",
+        "hero_id": 30,
+        "kills": 4,
+        "deaths": 8,
+        "assists": 19,
+        "net_worth": 17383,
+        "last_hits": 67,
+        "denies": 1,
+        "hero_damage": 24802,
+        "gold_per_min": 375,
+        "level": 25
+      },
+      {
+        "player_slot": 129,
+        "isRadiant": false,
+        "account_id": 898455820,
+        "name": "Malr1ne",
+        "personaname": "Буська",
+        "hero_id": 137,
+        "kills": 8,
+        "deaths": 5,
+        "assists": 14,
+        "net_worth": 28280,
+        "last_hits": 465,
+        "denies": 4,
+        "hero_damage": 41467,
+        "gold_per_min": 602,
+        "level": 28
+      },
+      {
+        "player_slot": 130,
+        "isRadiant": false,
+        "account_id": 292921272,
+        "name": "Wisper",
+        "personaname": "Bc",
+        "hero_id": 55,
+        "kills": 6,
+        "deaths": 4,
+        "assists": 18,
+        "net_worth": 33984,
+        "last_hits": 591,
+        "denies": 4,
+        "hero_damage": 40201,
+        "gold_per_min": 670,
+        "level": 27
+      },
+      {
+        "player_slot": 131,
+        "isRadiant": false,
+        "account_id": 77490514,
+        "name": "Boxi",
+        "personaname": "Boxi",
+        "hero_id": 71,
+        "kills": 2,
+        "deaths": 7,
+        "assists": 19,
+        "net_worth": 10839,
+        "last_hits": 82,
+        "denies": 2,
+        "hero_damage": 8298,
+        "gold_per_min": 275,
+        "level": 23
+      },
+      {
+        "player_slot": 132,
+        "isRadiant": false,
+        "account_id": 152962063,
+        "name": "m1CKe",
+        "personaname": "yondaime",
+        "hero_id": 48,
+        "kills": 11,
+        "deaths": 5,
+        "assists": 12,
+        "net_worth": 38905,
+        "last_hits": 859,
+        "denies": 4,
+        "hero_damage": 57364,
+        "gold_per_min": 817,
+        "level": 27
+      }
+    ]
+  },
+  {
+    "match_id": 9111239590,
+    "start_time": 1795987422,
+    "duration": 2742,
+    "radiant_win": false,
+    "radiant_score": 19,
+    "dire_score": 37,
+    "radiant_team_id": 9823272,
+    "radiant_name": "Team Yandex",
+    "dire_team_id": 2163,
+    "dire_name": "Team Liquid",
+    "leagueid": 20208,
+    "series_id": 1174261,
+    "series_type": 2,
+    "patch": 61,
+    "picks_bans": [
+      {
+        "is_pick": false,
+        "hero_id": 62,
+        "team": 1,
+        "order": 0
+      },
+      {
+        "is_pick": false,
+        "hero_id": 47,
+        "team": 1,
+        "order": 1
+      },
+      {
+        "is_pick": false,
+        "hero_id": 7,
+        "team": 0,
+        "order": 2
+      },
+      {
+        "is_pick": false,
+        "hero_id": 16,
+        "team": 0,
+        "order": 3
+      },
+      {
+        "is_pick": false,
+        "hero_id": 66,
+        "team": 1,
+        "order": 4
+      },
+      {
+        "is_pick": false,
+        "hero_id": 137,
+        "team": 0,
+        "order": 5
+      },
+      {
+        "is_pick": false,
+        "hero_id": 33,
+        "team": 0,
+        "order": 6
+      },
+      {
+        "is_pick": true,
+        "hero_id": 97,
+        "team": 1,
+        "order": 7
+      },
+      {
+        "is_pick": true,
+        "hero_id": 65,
+        "team": 0,
+        "order": 8
+      },
+      {
+        "is_pick": false,
+        "hero_id": 79,
+        "team": 1,
+        "order": 9
+      },
+      {
+        "is_pick": false,
+        "hero_id": 114,
+        "team": 1,
+        "order": 10
+      },
+      {
+        "is_pick": false,
+        "hero_id": 38,
+        "team": 0,
+        "order": 11
+      },
+      {
+        "is_pick": true,
+        "hero_id": 102,
+        "team": 0,
+        "order": 12
+      },
+      {
+        "is_pick": true,
+        "hero_id": 21,
+        "team": 1,
+        "order": 13
+      },
+      {
+        "is_pick": true,
+        "hero_id": 30,
+        "team": 1,
+        "order": 14
+      },
+      {
+        "is_pick": true,
+        "hero_id": 129,
+        "team": 0,
+        "order": 15
+      },
+      {
+        "is_pick": true,
+        "hero_id": 86,
+        "team": 0,
+        "order": 16
+      },
+      {
+        "is_pick": true,
+        "hero_id": 145,
+        "team": 1,
+        "order": 17
+      },
+      {
+        "is_pick": false,
+        "hero_id": 74,
+        "team": 1,
+        "order": 18
+      },
+      {
+        "is_pick": false,
+        "hero_id": 126,
+        "team": 0,
+        "order": 19
+      },
+      {
+        "is_pick": false,
+        "hero_id": 93,
+        "team": 1,
+        "order": 20
+      },
+      {
+        "is_pick": false,
+        "hero_id": 29,
+        "team": 0,
+        "order": 21
+      },
+      {
+        "is_pick": true,
+        "hero_id": 120,
+        "team": 1,
+        "order": 22
+      },
+      {
+        "is_pick": true,
+        "hero_id": 17,
+        "team": 0,
+        "order": 23
+      }
+    ],
+    "radiant_team": {
+      "team_id": 9823272,
+      "name": "Team Yandex",
+      "tag": "TY",
+      "logo_url": "https://cdn.steamusercontent.com/ugc/17599312477106395083/DEE09659361BE8BDB1438FCFE6BF03C8B62A45F9/"
+    },
+    "dire_team": {
+      "team_id": 2163,
+      "name": "Team Liquid",
+      "tag": "Liquid",
+      "logo_url": "https://steamcdn-a.akamaihd.net/apps/dota2/images/team_logos/2163.png"
+    },
+    "players": [
+      {
+        "player_slot": 0,
+        "isRadiant": true,
+        "account_id": 171262902,
+        "name": "医者watson`",
+        "personaname": "Blade of Miquella",
+        "hero_id": 65,
+        "kills": 3,
+        "deaths": 7,
+        "assists": 5,
+        "net_worth": 21162,
+        "last_hits": 429,
+        "denies": 7,
+        "hero_damage": 14278,
+        "gold_per_min": 520,
+        "level": 22
+      },
+      {
+        "player_slot": 1,
+        "isRadiant": true,
+        "account_id": 312436974,
+        "name": "CHIRA_JUNIOR",
+        "personaname": "CHIRA_JUNIOR",
+        "hero_id": 17,
+        "kills": 8,
+        "deaths": 6,
+        "assists": 5,
+        "net_worth": 18593,
+        "last_hits": 373,
+        "denies": 3,
+        "hero_damage": 19262,
+        "gold_per_min": 512,
+        "level": 21
+      },
+      {
+        "player_slot": 2,
+        "isRadiant": true,
+        "account_id": 183719386,
+        "name": "AMMAR_THE_F",
+        "personaname": "Ame",
+        "hero_id": 129,
+        "kills": 1,
+        "deaths": 7,
+        "assists": 11,
+        "net_worth": 21902,
+        "last_hits": 458,
+        "denies": 4,
+        "hero_damage": 20875,
+        "gold_per_min": 543,
+        "level": 24
+      },
+      {
+        "player_slot": 3,
+        "isRadiant": true,
+        "account_id": 93817671,
+        "name": "Maladych",
+        "personaname": "; ]",
+        "hero_id": 102,
+        "kills": 0,
+        "deaths": 10,
+        "assists": 10,
+        "net_worth": 8215,
+        "last_hits": 54,
+        "denies": 2,
+        "hero_damage": 7979,
+        "gold_per_min": 263,
+        "level": 18
+      },
+      {
+        "player_slot": 4,
+        "isRadiant": true,
+        "account_id": 103735745,
+        "name": "Saksa",
+        "personaname": "skiter mindset",
+        "hero_id": 86,
+        "kills": 5,
+        "deaths": 7,
+        "assists": 9,
+        "net_worth": 10934,
+        "last_hits": 135,
+        "denies": 6,
+        "hero_damage": 12804,
+        "gold_per_min": 329,
+        "level": 19
+      },
+      {
+        "player_slot": 128,
+        "isRadiant": false,
+        "account_id": 16497807,
+        "name": "tOfu",
+        "personaname": "tOfu",
+        "hero_id": 30,
+        "kills": 3,
+        "deaths": 6,
+        "assists": 24,
+        "net_worth": 13168,
+        "last_hits": 56,
+        "denies": 2,
+        "hero_damage": 16024,
+        "gold_per_min": 333,
+        "level": 23
+      },
+      {
+        "player_slot": 129,
+        "isRadiant": false,
+        "account_id": 898455820,
+        "name": "Malr1ne",
+        "personaname": "Буська",
+        "hero_id": 120,
+        "kills": 6,
+        "deaths": 2,
+        "assists": 22,
+        "net_worth": 32443,
+        "last_hits": 533,
+        "denies": 8,
+        "hero_damage": 36372,
+        "gold_per_min": 738,
+        "level": 27
+      },
+      {
+        "player_slot": 130,
+        "isRadiant": false,
+        "account_id": 292921272,
+        "name": "Wisper",
+        "personaname": "Bc",
+        "hero_id": 97,
+        "kills": 9,
+        "deaths": 2,
+        "assists": 15,
+        "net_worth": 27874,
+        "last_hits": 463,
+        "denies": 10,
+        "hero_damage": 18139,
+        "gold_per_min": 648,
+        "level": 28
+      },
+      {
+        "player_slot": 131,
+        "isRadiant": false,
+        "account_id": 77490514,
+        "name": "Boxi",
+        "personaname": "Boxi",
+        "hero_id": 21,
+        "kills": 5,
+        "deaths": 5,
+        "assists": 16,
+        "net_worth": 13426,
+        "last_hits": 60,
+        "denies": 8,
+        "hero_damage": 12226,
+        "gold_per_min": 336,
+        "level": 23
+      },
+      {
+        "player_slot": 132,
+        "isRadiant": false,
+        "account_id": 152962063,
+        "name": "m1CKe",
+        "personaname": "yondaime",
+        "hero_id": 145,
+        "kills": 12,
+        "deaths": 4,
+        "assists": 19,
+        "net_worth": 32545,
+        "last_hits": 558,
+        "denies": 15,
+        "hero_damage": 39577,
+        "gold_per_min": 780,
+        "level": 27
+      }
+    ]
+  }
+]

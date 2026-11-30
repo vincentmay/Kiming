@@ -37,6 +37,10 @@ crons.cron("league official", "10 * * * *", internal.grid.sync, {});
 // And the draft and every player's line of those games, once the wiki has them.
 crons.interval("league lines", { hours: 6 }, internal.leaguepedia.enrich, {});
 
+// The heroes, the draft and every player's line of the Dota 2 games of tiers S to B that are
+// over, from OpenDota: ten to forty requests a run, of its 3,000 a day (`opendota.ts`).
+crons.cron("dota lines", "25 */3 * * *", internal.opendota.enrich, {});
+
 // A live match is at most thirty seconds behind: once a minute, if anything is on or due, the
 // sources are asked now and again half a minute later. The same minute sends the alerts to the
 // phones of whoever follows a match about to begin, begun or over (`alerts.check`).
