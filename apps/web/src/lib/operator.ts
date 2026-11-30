@@ -12,14 +12,14 @@ const FILL = "FILL IN";
 
 export const OPERATOR = {
   /** The operator's full name, as on their ID: a private individual. */
-  NAME: `${FILL}: full name`,
+  NAME: "Vincent May",
   /** Street and house number. */
-  STREET: `${FILL}: street and number`,
+  STREET: "Rüggenweg 5",
   /** Postcode and city, for example "10115 Berlin". */
-  POSTCODE_CITY: `${FILL}: postcode and city`,
+  POSTCODE_CITY: "45529 Hattingen",
   COUNTRY: "Germany",
   /** An address that is read: the imprint's quick electronic contact, and for privacy requests. */
-  EMAIL: `${FILL}: email address`,
+  EMAIL: "contact@vincentmay.com",
 } as const;
 
 export type Operator = Record<keyof typeof OPERATOR, string>;
