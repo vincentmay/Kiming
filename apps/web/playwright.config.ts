@@ -6,7 +6,8 @@ import { defineConfig } from "@playwright/test";
  * without a backend whatever the local environment files say: a value set when the build
  * starts outranks theirs, and an empty address is no backend.
  */
-const PORT = 5812;
+// Another checkout's smoke run may hold the port, and would be reused with its own build.
+const PORT = Number(process.env.SMOKE_PORT ?? 5812);
 
 export default defineConfig({
   testDir: "smoke",
