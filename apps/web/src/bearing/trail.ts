@@ -3,6 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { plainName } from "./model";
 import { orgById } from "./orgs";
+import { historyName } from "../lib/history";
 
 /**
  * Where the viewer has been, step by step, so that "back" can lead to the page they came from
@@ -68,7 +69,11 @@ export function nameOf(atlas: Atlas, path: string): string {
   if (tab) return tab;
   const [, kind, raw] = path.split("/");
   const id = raw ? decodeURIComponent(raw) : "";
-  if (kind === "team" || kind === "player") return plainName(atlas, id) || "Back";
+  if (kind === "team") return plainName(atlas, id) || "Back";
+  // A chess player or game the archive knows, and Kiming's events do not.
+  if (kind === "player")
+    return (atlas.player(id) && plainName(atlas, id)) || historyName(id) || "Back";
+  if (kind === "game") return historyName(id) ?? "Game";
   if (kind === "tournament") return atlas.tournament(id)?.name ?? "Back";
   // A game's rankings page is named for its game: which table it showed is in its address.
   if (kind === "ranking") {

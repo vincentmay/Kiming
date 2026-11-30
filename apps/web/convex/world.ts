@@ -1,7 +1,9 @@
+import { countryOfFederation } from "@bearing/domain/lichess";
 import { searchTerms, searchText } from "@bearing/domain";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Doc as Row } from "./_generated/dataModel";
 import { type QueryCtx, internalMutation, internalQuery, query } from "./_generated/server";
 import {
   competitor,
@@ -399,6 +401,22 @@ export const archive = query({
 /** What one search returns at most, of each kind. */
 const FOUND = 8;
 
+/** A chess player the search knows from the archive alone, as the screens know players. */
+export function archivePlayer(
+  key: string,
+  chess: NonNullable<Row<"finds">["chess"]>,
+): Infer<typeof competitor> {
+  return {
+    kind: "player",
+    id: key,
+    discipline: "chess",
+    handle: chess.handle,
+    name: chess.name,
+    country: countryOfFederation(chess.country),
+    ...(chess.title && { title: chess.title }),
+  };
+}
+
 /**
  * Teams, players and events by name, for the search: the ones no screen has at hand (a team of
  * an earlier year, an event long over) are found here. Whole words, the last one as typed so
@@ -446,6 +464,8 @@ export const search = query({
         .withIndex("by_key", (q) => q.eq("key", find.key))
         .first();
       if (row) terms.push(row);
+      // A chess player of the archive alone: their page reads their games from the files.
+      else if (find.chess) terms.push({ key: find.key, doc: archivePlayer(find.key, find.chess) });
     }
     const competitors = [...terms, ...handles, ...names].flatMap((row) => {
       if (seen.has(row.key)) return [];

@@ -13,7 +13,7 @@ Bearing's own store.
 
 | Game              | Source                                                       | What Bearing gets                                                                                                                                                                                                                                                                                                                                                              | What it does not get                                                                                                       |
 | ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Chess             | Lichess broadcasts                                           | Events, rounds, pairings, results, the position and clocks of games in progress, players with title, rating, federation                                                                                                                                                                                                                                                        | Organiser, prize money, a format Bearing can draw (only "round robin" when named)                                          |
+| Chess             | Lichess broadcasts                                           | Events, rounds, pairings, results, the position and clocks of games in progress, players with title, rating, federation; every broadcast game since 2020 from the monthly archive                                                                                                                                                                                              | Organiser, prize money, a format Bearing can draw (only "round robin" when named)                                          |
 | Counter-Strike 2  | PandaScore, free, Valve's standings, and Wikipedia           | Events with stages, every match with its series score and the winner of each map, bracket links, teams, players, prize; the world ranking with points and places gained; lineups dated to their first counted match; for Majors, every map's name and score                                                                                                                    | Map names and scores outside the Majors, rounds, player statistics, when a player joined                                   |
 | League of Legends | PandaScore, free, the lolesports feed, Leaguepedia, and GRID | The same, the length of each game, from the feed what happened inside it (kills, towers, dragons and barons by the minute, during the game and afterwards, the gold lead, players' lines while it is played), from Leaguepedia every game's picks, bans and player lines once it is over, rosters with contracts and careers, and from GRID Riot's official record of a series | Little: games before the recent years one by one                                                                           |
 | Rocket League     | PandaScore, free, start.gg, and ballchasing.com              | The same as Counter-Strike; from start.gg the open qualifiers and each game's goals; from ballchasing every player's line where fans uploaded the replays                                                                                                                                                                                                                      | Goals and lines for events start.gg does not run and replays nobody uploaded; when a player joined                         |
@@ -436,6 +436,83 @@ Stockfish 19 as stockfish.js builds it for the browser (GPLv3), and the rules ar
   Most of the 1,117 chess players without a picture are untitled or FM/IM players of whom no
   free picture exists anywhere Kiming may read (Lichess, Wikidata, Commons); FIDE's own
   profile photos are only on its rating pages, which have no API.
+
+## Lichess's broadcast archive: chess history (since 2026-11-30)
+
+[database.lichess.org/#broadcasts](https://database.lichess.org/#broadcasts): every broadcast
+game since January 2020, one file a month (PGN, zstd), published early the next month with
+`sha256sums.txt`. **CC BY-SA 4.0**, not CC0 like the rest of Lichess's database: every file
+Kiming serves from it carries an `attribution` (who, licence, what was changed), and every page
+that shows the games says "Games from Lichess broadcasts · CC BY-SA 4.0" with links. Downloads,
+not API calls. Design and measurements: `docs/research/HISTORY-SPIKE.md`.
+
+- **Where it lives.** Not in Convex. The canonical archive (gzipped NDJSON, one game a line, `id`
+  = source and Lichess's game id, `schema`, `license`, partitioned
+  `canonical/lichess-broadcast/<yyyy>/<yyyy-mm>.ndjson.gz`, with `canonical/MANIFEST.json` of
+  counts and sha256) and the untouched raw files are in the private R2 bucket `kiming-archive`.
+  The files the app reads are in the public bucket `kiming-history`, served at
+  `https://history.kiming.vincentmay.com/chess/lichess-broadcast/v1/`; the layout is in
+  `packages/domain/src/chess-history.ts`. Convex holds only slim search rows (below).
+- **What it holds** (first run, 2026-11-30): 82 months, 2020-01 to 2026-10. 1,195,382 standard
+  games in the canonical archive (skipped: 90,101 empty boards, 11,654 variants, 2,206 set-up
+  positions); 1,187,519 served after 7,863 games broadcast twice; 169,197 players, 52,196 of them
+  with ten games or more, 76,183 known by name alone; 92,715 rounds. Of October 2026's games, 97 %
+  have clocks and 85 % engine judgements, and both are kept. Moves are replayed with chessops and cut at the first
+  illegal one (arbiters setting the kings in the middle after a game).
+- **Players.** By FIDE id (`fide-<id>`, the app's own id) where the game gives one. Otherwise by
+  normalised name, and federation where known, marked unresolved; a name that two FIDE players
+  carry, or a thin one ("Kumar, A"), is kept apart event by event. Names are never merged into a
+  FIDE player; Abdusattorov, for one, has 452 games under his name without the id, which his
+  page links to and does not add up.
+- **Run it** (owner's machine; data in `~/kiming-history-data`, outside the repository):
+
+      pnpm --filter @bearing/history history run
+
+  It fetches what Lichess has published since, writes the new canonical months, builds,
+  uploads what changed, takes away what no build names any more, and copies the archive. Each
+  step resumes where it stopped. `--max-writes <n>` stops a run after so many R2 writes.
+  `history serve` shows the latest build on `localhost:5830`
+  (`VITE_HISTORY_URL=http://localhost:5830`).
+
+- **Each month.** Run the command once Lichess has published the month (early in the next one).
+  Measured for 2026-10 (34,193 games): **29,377 writes** (2,838 rounds, 12,496 lists, 7,897
+  numbers, every directory shard and header block, two manifests), about 265 MB uploaded, 24,361
+  replaced files taken away; the build takes about 2 minutes.
+- **The first upload** was 203,253 files, 962 MB: about 204,000 class A writes with the files
+  of two trial builds, a fifth of the free million a month. Alone on the line the writer took
+  about 120 files a second (the last 17,943 in 149 s), so a whole upload is about half an hour;
+  sharing the line with the archive copy it fell to about 25. The archive bucket took 166 files
+  (1.3 GB) through Wrangler in 15 minutes.
+- **Writes go through a Worker**, `kiming-history-writer` (`scripts/history/writer`, on
+  workers.dev). The Cloudflare API lets a token write about four objects a second (1,200 requests
+  in five minutes), which made the first upload half a day; the Worker writes through its
+  binding. It accepts only batches signed with an HMAC secret (kept in
+  `~/kiming-history-data/state/writer.json` and as the Worker's secret), at most five minutes
+  old, only under `chess/`, and deletes only files named by a hash. On the free plan it has 10 ms
+  of CPU a request; a batch it cannot finish is sent again in halves. No S3 keys and no SDK.
+- **Cost.** R2: about 1 GB public and 1.3 GB private, inside the 10 GB free; about 30,000 of the
+  free million writes a month; reads are free up to 10 million. Workers: the writer's few
+  thousand requests a month are inside the free 100,000 a day. Convex: the search rows, about
+  35,660 small rows of `finds` with their search index, once loaded.
+- **The cache rule (still to make; the tokens at hand may only read the zone).** Without it every
+  read is an R2 read: free, but slower than the edge. Every file is stored with its own
+  `Cache-Control` (a year and `immutable` for files named by a hash, five minutes for
+  `players.json` and `games.json`), so one rule does it. Dashboard → vincentmay.com → Caching →
+  Cache Rules → Create rule: name "History files"; custom filter expression
+  `(http.host eq "history.kiming.vincentmay.com")`; Cache eligibility: **Eligible for cache**;
+  Edge TTL: **Use cache-control header if present, bypass cache if not**; Browser TTL:
+  **Respect origin TTL**; Deploy. Then Caching → Tiered Cache → **Smart Tiered Caching** on. To
+  check: `curl -sI https://history.kiming.vincentmay.com/chess/lichess-broadcast/v1/players.json`
+  twice; the second answer says `cf-cache-status: HIT`.
+- **Search.** The FIDE players with ten games or more (35,660) can be found by name: one slim row
+  of `finds` each, with name, title, federation and games (`history:loadPlayers`, internal, 300
+  rows a run at most, idempotent; a player Kiming already has keeps their own row). Run by the
+  owner, never by an agent:
+
+      pnpm --filter @bearing/history history convex --prod
+
+  About 238 runs of `npx convex run`, a few minutes. Deploy the schema change (`finds.chess`,
+  optional, so no table is scanned) first.
 
 ## Organisations' marks and their teams (since 2026-11-29)
 

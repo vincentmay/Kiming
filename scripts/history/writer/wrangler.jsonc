@@ -1,0 +1,11 @@
+// The history bucket's writer (see worker.ts). Deployed by `pnpm history writer`, which also sets
+// its secret; nothing else uses it.
+{
+  "name": "kiming-history-writer",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "r2_buckets": [{ "binding": "HISTORY", "bucket_name": "kiming-history" }],
+  "observability": { "enabled": false },
+}

@@ -1,0 +1,423 @@
+/**
+ * Chess history as files: what the importer (`scripts/history`) writes to R2 and what the
+ * player and game pages read back. This file is the contract between the two.
+ *
+ * Every file is JSON, stored gzipped and served with `Content-Encoding: gzip`. Every file but
+ * a manifest is named by a hash of what it holds and never changes; a manifest, one per kind,
+ * is small, lives five minutes, and names the files of its kind that are current:
+ *
+ *     <root>/players.json              manifest: the directory shards' hashes
+ *     <root>/d/<shard>.<hash>.json     a directory shard: the players whose id falls in it,
+ *                                      each with their list's and stats' hashes, or, for a
+ *                                      player of fewer than ten games, the list itself
+ *     <root>/p/<pid>.<hash>.json       one player's games, headers only (`PlayerList`)
+ *     <root>/s/<pid>.<hash>.json       the same player's counts (`PlayerStats`)
+ *     <root>/r/<round>.<hash>.json     the moves of every game of one round (`RoundFile`)
+ *     <root>/games.json                manifest: the header blocks' hashes
+ *     <root>/h/<block>.<hash>.json     headers of the games whose id falls in the block
+ *
+ * A source keeps to its own root, so that games under different licences never share a file
+ * (Lichess's broadcasts are CC BY-SA 4.0; Lumbra's Gigabase, later, is CC BY-NC 4.0).
+ */
+
+/** Where the files are served: a public R2 bucket behind Kiming's own host, cached. */
+export const HISTORY_HOST = "https://history.kiming.vincentmay.com";
+
+/** The sources of chess history Kiming has files for. */
+export type HistorySource = "lichess-broadcast";
+
+/** The folder a source's files live under. A change that old readers cannot read bumps `v1`. */
+export function historyRoot(source: HistorySource): string {
+  return `chess/${source}/v1`;
+}
+
+/** Who made the games, under which licence, and what Kiming changed. Carried by every file. */
+export interface Attribution {
+  by: string;
+  url: string;
+  license: string;
+  licenseUrl: string;
+  changes: string;
+}
+
+export const LICHESS_BROADCASTS: Attribution = {
+  by: "Lichess broadcasts",
+  url: "https://database.lichess.org/#broadcasts",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  changes:
+    "Games normalised: comments and side lines removed, players matched by FIDE id, moves checked.",
+};
+
+/** Directory shards a source's players are spread over, and header blocks its games are. */
+export const PLAYER_SHARDS = 2048;
+export const GAME_BLOCKS = 4096;
+/** A player with fewer games than this has no files of their own: their directory shard holds them. */
+export const OWN_FILE_GAMES = 10;
+
+/** FNV-1a, 32 bits, over the text's UTF-8: the same number in the importer and the browser. */
+export function fnv1a(text: string): number {
+  let h = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(text)) {
+    h ^= byte;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/** The directory shard a player is listed in. */
+export function shardOf(pid: string, shards: number): number {
+  return fnv1a(pid) % shards;
+}
+
+/** The header block a game's header is in. */
+export function blockOf(gid: string, blocks: number): number {
+  return fnv1a(gid) % blocks;
+}
+
+/** The names of the files, from the root down. */
+export const historyKeys = {
+  players: (root: string) => `${root}/players.json`,
+  games: (root: string) => `${root}/games.json`,
+  shard: (root: string, shard: number, hash: string) => `${root}/d/${shard}.${hash}.json`,
+  list: (root: string, pid: string, hash: string) => `${root}/p/${pid}.${hash}.json`,
+  stats: (root: string, pid: string, hash: string) => `${root}/s/${pid}.${hash}.json`,
+  round: (root: string, round: string, hash: string) => `${root}/r/${round}.${hash}.json`,
+  block: (root: string, block: number, hash: string) => `${root}/h/${block}.${hash}.json`,
+};
+
+/** A manifest: the hash of every file of its kind, by shard or block number. */
+export interface HistoryManifest {
+  v: 1;
+  kind: "players" | "games";
+  source: HistorySource;
+  /** When it was built, ISO. */
+  built: string;
+  games: number;
+  players: number;
+  /** Months covered, "2020-01" to "2026-10". */
+  from: string;
+  to: string;
+  hashes: string[];
+  attribution: Attribution;
+}
+
+/**
+ * A player's result in one game: won, drawn, lost, or not known (a game broadcast without its
+ * result).
+ */
+export type HistoryResult = "w" | "d" | "l" | "u";
+
+/** How fast a game was played, as FIDE classes it: standard, rapid, blitz, or not known. */
+export type HistorySpeed = "s" | "r" | "b" | "";
+
+/**
+ * One game in a player's list, as an array to keep the file small:
+ * [game id, day, colour (0 White, 1 Black), opponent (index into `o`, -1 unknown), result,
+ * ECO code, plies, round (index into `r`), own Elo (0 unknown), opponent's Elo, opening
+ * (index into `op`, -1 unknown), speed].
+ */
+export type ListRow = [
+  string,
+  string,
+  0 | 1,
+  number,
+  HistoryResult,
+  string,
+  number,
+  number,
+  number,
+  number,
+  number,
+  HistorySpeed,
+];
+
+/** Someone a player has met: [player id, name, title]. */
+export type ListPerson = [string, string, string];
+/** A round: [round id, round name, hash of its moves file, event (index into `e`)]. */
+export type ListRound = [string, string, string, number];
+
+/** Who a player is, as the history knows them. */
+export interface HistoryPlayer {
+  id: string;
+  /** As the games write it: "Carlsen, Magnus". */
+  name: string;
+  fide?: number;
+  title?: string;
+  /** The federation, where a game says it. */
+  fed?: string;
+  /**
+   * Known by name alone: no game gave a FIDE id. Such a player is never merged with another
+   * of the same name unless the name is rare enough to be one person (`scripts/history`).
+   */
+  unresolved?: true;
+  /** A FIDE player of exactly this name, who may be the same person; not merged. */
+  maybe?: string;
+}
+
+/** One player's games, newest first. */
+export interface PlayerList {
+  v: 1;
+  player: HistoryPlayer;
+  o: ListPerson[];
+  e: string[];
+  r: ListRound[];
+  op: string[];
+  g: ListRow[];
+  attribution: Attribution;
+}
+
+/** Counts of one slice of a player's games: [games, won, drawn, lost]. */
+export type Tally = [number, number, number, number];
+
+/** A player's numbers, small enough to come before the list. */
+export interface PlayerStats {
+  v: 1;
+  player: HistoryPlayer;
+  all: Tally;
+  /** First and last day on record. */
+  first: string;
+  last: string;
+  /** The highest Elo two classical games or more gave the player, and the first day of it. */
+  peak?: [number, string];
+  years: [number, ...Tally][];
+  /** White first, then Black. */
+  colours: [Tally, Tally];
+  speeds: [HistorySpeed, ...Tally][];
+  /** By opening family ("Sicilian Defense"), most played first. */
+  openings: [string, ...Tally][];
+  /** Most met first: [player id, name, ...tally]. */
+  opponents: [string, string, ...Tally][];
+}
+
+/** A player in a directory shard: their files' hashes, or their few games themselves. */
+export interface ShardEntry {
+  n: number;
+  name: string;
+  title?: string;
+  unresolved?: true;
+  list?: string;
+  stats?: string;
+  games?: Omit<PlayerList, "v" | "attribution">;
+}
+
+export interface DirectoryShard {
+  v: 1;
+  shard: number;
+  players: Record<string, ShardEntry>;
+}
+
+/**
+ * One round's moves: [game id, White's id, Black's id, result, moves in SAN separated by
+ * spaces, clocks (seconds left after each move, -1 unknown) or null, engine judgements (pawns;
+ * a mate as a thousand less the moves to it) or null].
+ */
+export type RoundGame = [string, string, string, string, string, number[] | null, number[] | null];
+
+export interface RoundFile {
+  v: 1;
+  round: string;
+  name: string;
+  event: string;
+  /** Where the round is on Lichess. */
+  url?: string;
+  g: RoundGame[];
+  attribution: Attribution;
+}
+
+/**
+ * One game's header in a block, by game id:
+ * [day, White's id, White's name, White's title, White's Elo, Black's id, Black's name,
+ * Black's title, Black's Elo, result, ECO, opening, event (index into the block's `e`), round
+ * name, round id, round file hash, plies, speed]. The game on Lichess is its round's address and
+ * the game id.
+ */
+export type BlockHeader = [
+  string,
+  string,
+  string,
+  string,
+  number,
+  string,
+  string,
+  string,
+  number,
+  string,
+  string,
+  string,
+  number,
+  string,
+  string,
+  string,
+  number,
+  HistorySpeed,
+];
+
+export interface HeaderBlock {
+  v: 1;
+  block: number;
+  e: string[];
+  g: Record<string, BlockHeader>;
+  attribution: Attribution;
+}
+
+/** A player's game, read out of the list's arrays. */
+export interface HistoryGame {
+  id: string;
+  day: string;
+  year: number;
+  colour: 0 | 1;
+  opponent?: { id: string; name: string; title?: string };
+  result: HistoryResult;
+  eco: string;
+  opening: string;
+  family: string;
+  plies: number;
+  own?: number;
+  theirs?: number;
+  speed: HistorySpeed;
+  event: string;
+  round: { id: string; name: string; hash: string };
+}
+
+/** "Sicilian Defense: Najdorf Variation" belongs to the "Sicilian Defense". */
+export function openingFamily(name: string): string {
+  return name.split(":")[0]!.trim();
+}
+
+/** The games of a list, as objects. */
+export function gamesOf(list: Pick<PlayerList, "o" | "e" | "r" | "op" | "g">): HistoryGame[] {
+  return list.g.map(([id, day, colour, opp, result, eco, plies, r, own, theirs, op, speed]) => {
+    const person = list.o[opp];
+    const round = list.r[r]!;
+    const opening = list.op[op] ?? "";
+    return {
+      id,
+      day,
+      year: Number(day.slice(0, 4)),
+      colour,
+      ...(person && {
+        opponent: { id: person[0], name: person[1], ...(person[2] && { title: person[2] }) },
+      }),
+      result,
+      eco,
+      opening,
+      family: opening ? openingFamily(opening) : "",
+      plies,
+      ...(own && { own }),
+      ...(theirs && { theirs }),
+      speed,
+      event: list.e[round[3]] ?? "",
+      round: { id: round[0], name: round[1], hash: round[2] },
+    };
+  });
+}
+
+/** Add one result to a tally. */
+export function tally(t: Tally, result: HistoryResult): void {
+  t[0]++;
+  if (result === "w") t[1]++;
+  else if (result === "d") t[2]++;
+  else if (result === "l") t[3]++;
+}
+
+const blank = (): Tally => [0, 0, 0, 0];
+
+/** How many of each, most first, ties by name. */
+function ranked<K>(map: Map<K, Tally>, key: (k: K) => string): [K, Tally][] {
+  return [...map].sort((a, b) => b[1][0] - a[1][0] || key(a[0]).localeCompare(key(b[0])));
+}
+
+/**
+ * A player's numbers from their games: written by the importer as the stats file, and worked
+ * out again in the browser for whatever the filters leave.
+ */
+export function statsOf(
+  player: HistoryPlayer,
+  games: HistoryGame[],
+  limits: { openings?: number; opponents?: number } = {},
+): PlayerStats {
+  const all = blank();
+  const years = new Map<number, Tally>();
+  const colours: [Tally, Tally] = [blank(), blank()];
+  const speeds = new Map<HistorySpeed, Tally>();
+  const openings = new Map<string, Tally>();
+  const opponents = new Map<string, Tally>();
+  const names = new Map<string, string>();
+  const elos = new Map<number, { n: number; day: string }>();
+  let first = "";
+  let last = "";
+  const add = <K>(map: Map<K, Tally>, key: K, result: HistoryResult) => {
+    let t = map.get(key);
+    if (!t) map.set(key, (t = blank()));
+    tally(t, result);
+  };
+  for (const g of games) {
+    tally(all, g.result);
+    add(years, g.year, g.result);
+    tally(colours[g.colour], g.result);
+    add(speeds, g.speed, g.result);
+    if (g.family) add(openings, g.family, g.result);
+    if (g.opponent) {
+      add(opponents, g.opponent.id, g.result);
+      names.set(g.opponent.id, g.opponent.name);
+    }
+    if (g.own && g.speed === "s") {
+      const seen = elos.get(g.own);
+      elos.set(g.own, { n: (seen?.n ?? 0) + 1, day: seen && seen.day < g.day ? seen.day : g.day });
+    }
+    if (!first || g.day < first) first = g.day;
+    if (g.day > last) last = g.day;
+  }
+  // The peak is classical: an online event writes the site's own rating ("3358" for a blitz
+  // player on Chess.com), which is not FIDE's. And a board operator's slip writes a rating once;
+  // a rating the player really had is written at every game of an event, so it takes two.
+  let peak: [number, string] | undefined;
+  for (const [elo, { n, day }] of elos)
+    if ((n >= 2 || elos.size === 1) && (!peak || elo > peak[0])) peak = [elo, day];
+  return {
+    v: 1,
+    player,
+    all,
+    first,
+    last,
+    ...(peak && { peak }),
+    years: [...years].sort((a, b) => b[0] - a[0]).map(([y, t]) => [y, ...t]),
+    colours,
+    speeds: ranked(speeds, String).map(([s, t]) => [s, ...t]),
+    openings: ranked(openings, String)
+      .slice(0, limits.openings ?? Infinity)
+      .map(([o, t]) => [o, ...t]),
+    opponents: ranked(opponents, (id) => names.get(id) ?? id)
+      .slice(0, limits.opponents ?? Infinity)
+      .map(([id, t]) => [id, names.get(id) ?? id, ...t]),
+  };
+}
+
+/** What a player's games are narrowed to. Each part left out lets everything through. */
+export interface HistoryFilter {
+  year?: number;
+  colour?: 0 | 1;
+  result?: HistoryResult;
+  family?: string;
+  opponent?: string;
+  speed?: HistorySpeed;
+}
+
+export function filterGames(games: HistoryGame[], f: HistoryFilter): HistoryGame[] {
+  return games.filter(
+    (g) =>
+      (f.year === undefined || g.year === f.year) &&
+      (f.colour === undefined || g.colour === f.colour) &&
+      (f.result === undefined || g.result === f.result) &&
+      (f.family === undefined || g.family === f.family) &&
+      (f.opponent === undefined || g.opponent?.id === f.opponent) &&
+      (f.speed === undefined || g.speed === f.speed),
+  );
+}
+
+/** A score in chess's way: wins and half the draws, "6½". */
+export function scoreOf(t: Tally): string {
+  const whole = t[1] + Math.floor(t[2] / 2);
+  return t[2] % 2 ? (whole ? `${whole}½` : "½") : String(whole);
+}

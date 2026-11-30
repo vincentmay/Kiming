@@ -1,0 +1,122 @@
+import { describe, expect, test } from "vite-plus/test";
+import {
+  type PlayerList,
+  blockOf,
+  filterGames,
+  fnv1a,
+  gamesOf,
+  historyKeys,
+  historyRoot,
+  openingFamily,
+  scoreOf,
+  shardOf,
+  statsOf,
+} from "../src/chess-history.ts";
+
+const list: Omit<PlayerList, "v" | "attribution"> = {
+  player: { id: "fide-1", name: "Carlsen, Magnus", fide: 1 },
+  o: [
+    ["fide-2", "Caruana, Fabiano", "GM"],
+    ["name-doe-john", "Doe, John", ""],
+  ],
+  e: ["Norway Chess 2025", "Titled Tuesday"],
+  r: [
+    ["r1", "1", "aaaaaaaaaaaa", 0],
+    ["r2", "2", "bbbbbbbbbbbb", 1],
+  ],
+  op: ["Sicilian Defense: Najdorf Variation", "Ruy Lopez: Berlin Defense"],
+  g: [
+    ["g4", "2025-06-02", 1, 0, "d", "C67", 80, 0, 2840, 2800, 1, "s"],
+    ["g3", "2025-06-01", 0, 0, "w", "B90", 60, 0, 2839, 2801, 0, "s"],
+    ["g2", "2025-05-01", 0, 1, "l", "", 30, 1, 3358, 0, -1, "b"],
+    ["g1", "2024-01-01", 1, -1, "w", "B90", 41, 1, 2830, 0, 0, "s"],
+  ],
+};
+
+describe("a player's list", () => {
+  const games = gamesOf(list);
+
+  test("reads out of its arrays", () => {
+    expect(games[0]).toEqual({
+      id: "g4",
+      day: "2025-06-02",
+      year: 2025,
+      colour: 1,
+      opponent: { id: "fide-2", name: "Caruana, Fabiano", title: "GM" },
+      result: "d",
+      eco: "C67",
+      opening: "Ruy Lopez: Berlin Defense",
+      family: "Ruy Lopez",
+      plies: 80,
+      own: 2840,
+      theirs: 2800,
+      speed: "s",
+      event: "Norway Chess 2025",
+      round: { id: "r1", name: "1", hash: "aaaaaaaaaaaa" },
+    });
+    expect(games[3]!.opponent).toBeUndefined();
+  });
+
+  test("adds up: by year, colour, opening and opponent, most first", () => {
+    const s = statsOf(list.player, games);
+    expect(s.all).toEqual([4, 2, 1, 1]);
+    expect(s.years).toEqual([
+      [2025, 3, 1, 1, 1],
+      [2024, 1, 1, 0, 0],
+    ]);
+    expect(s.colours).toEqual([
+      [2, 1, 0, 1],
+      [2, 1, 1, 0],
+    ]);
+    expect(s.openings[0]).toEqual(["Sicilian Defense", 2, 2, 0, 0]);
+    expect(s.opponents[0]).toEqual(["fide-2", "Caruana, Fabiano", 2, 1, 1, 0]);
+    expect([s.first, s.last]).toEqual(["2024-01-01", "2025-06-02"]);
+  });
+
+  test("the peak is classical and written twice: no online rating, no slip", () => {
+    expect(statsOf(list.player, games).peak).toBeUndefined();
+    const twice = gamesOf({
+      ...list,
+      g: [...list.g, ["g0", "2023-01-01", 0, 0, "w", "", 9, 0, 2839, 0, -1, "s"]],
+    });
+    expect(statsOf(list.player, twice).peak).toEqual([2839, "2023-01-01"]);
+  });
+
+  test("filters narrow, each part on its own", () => {
+    expect(filterGames(games, { year: 2025, colour: 0 }).map((g) => g.id)).toEqual(["g3", "g2"]);
+    expect(filterGames(games, { family: "Sicilian Defense" }).map((g) => g.id)).toEqual([
+      "g3",
+      "g1",
+    ]);
+    expect(filterGames(games, { opponent: "fide-2", result: "d" }).map((g) => g.id)).toEqual([
+      "g4",
+    ]);
+    expect(filterGames(games, {})).toHaveLength(4);
+  });
+});
+
+describe("the layout", () => {
+  test("hashes are the same everywhere: FNV-1a over UTF-8", () => {
+    expect(fnv1a("")).toBe(0x811c9dc5);
+    expect(fnv1a("a")).toBe(0xe40c292c);
+    expect(fnv1a("fide-1503014")).toBe(fnv1a("fide-1503014"));
+    expect(shardOf("fide-1503014", 2048)).toBe(fnv1a("fide-1503014") % 2048);
+    expect(blockOf("gET308sb", 4096)).toBeLessThan(4096);
+  });
+
+  test("names", () => {
+    const root = historyRoot("lichess-broadcast");
+    expect(root).toBe("chess/lichess-broadcast/v1");
+    expect(historyKeys.list(root, "fide-1", "abc")).toBe(
+      "chess/lichess-broadcast/v1/p/fide-1.abc.json",
+    );
+    expect(historyKeys.players(root)).toBe("chess/lichess-broadcast/v1/players.json");
+  });
+
+  test("scores and openings", () => {
+    expect(scoreOf([11, 4, 5, 2])).toBe("6½");
+    expect(scoreOf([1, 0, 1, 0])).toBe("½");
+    expect(scoreOf([2, 1, 0, 1])).toBe("1");
+    expect(openingFamily("Sicilian Defense: Najdorf Variation")).toBe("Sicilian Defense");
+  });
+});
