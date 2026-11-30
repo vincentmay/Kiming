@@ -6,35 +6,51 @@
 //
 // Asked by the app's own server at Cloudflare (`functions/_middleware.ts`), which keeps each
 // answer for as long as `Cache-Control` here says.
-import { DAY, eventsSince } from "@bearing/domain/freshness";
+//
+// The matches being played and still to come are not read for this: they are the parts of the
+// world's snapshot (`world.live`, `world.matchSpan`, see `edge.ts`) that the store already
+// works out for every screen and keeps, asked for here by the same names. They hold the events
+// every screen reads at once (tiers S to B); a team that plays only below them has its page
+// without its coming matches.
+import type { Match } from "@bearing/domain";
+import { DAY, eventsSince, matchSpans, matchesSince } from "@bearing/domain/freshness";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { SEASONS } from "@bearing/domain/seasons";
 import {
   type FrontData,
   type SeoPage,
   type SeoRow,
+  SITE,
   UPCOMING_MARK,
   cleanPath,
   homePage,
   partsOf,
   pathOf,
   plainPage,
+  rowOf,
   schedulePage,
   sitemapIndexOf,
   sitemapOf,
   upcomingSection,
 } from "@bearing/domain/seo";
 import type { FunctionReturnType } from "convex/server";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
 
-type Fixture = NonNullable<FunctionReturnType<typeof internal.calendars.fixtures>>[number];
 type Found = FunctionReturnType<typeof internal.seo.match>;
 
-/** The site's own address as it gave it: nothing but a scheme and a host is taken. */
+/**
+ * The site's own address as it gave it: the one it is known by, or a copy of it on Cloudflare's
+ * own addresses or on a developer's machine. Nothing else is taken: the address is written
+ * into the answer, and every other one would be an answer kept for nobody.
+ */
 function originOf(url: URL): string | null {
   const given = url.searchParams.get("origin") ?? "";
-  return /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(given) ? given : null;
+  if (given === SITE) return given;
+  return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)?\.pages\.dev$/.test(given) ||
+    /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(given)
+    ? given
+    : null;
 }
 
 function json(body: unknown, status: number, keep: number): Response {
@@ -64,6 +80,9 @@ function told(
   share?: { title: string; description: string; hash: string },
 ) {
   const { kind, id } = partsOf(page.path);
+  const image = share
+    ? `${origin}/og/${kind}/${encodeURIComponent(id)}.png?v=${share.hash}`
+    : `${origin}/og.png`;
   return {
     path: page.path,
     title: page.head.title,
@@ -71,11 +90,10 @@ function told(
     noindex: !!page.head.noindex,
     shareTitle: share?.title ?? page.head.title,
     shareDescription: share?.description ?? page.head.description,
-    image: share
-      ? `${origin}/og/${kind}/${encodeURIComponent(id)}.png?v=${share.hash}`
-      : `${origin}/og.png`,
+    image,
     html: page.html,
-    data: page.data,
+    // An event is described with its picture, which is the page's preview.
+    data: page.data.map((d) => (d["@type"] === "SportsEvent" && !d.image ? { ...d, image } : d)),
   };
 }
 
@@ -84,82 +102,92 @@ function clockOf(sample: number | null, now: number): number {
   return sample === null ? now : Date.parse(SAMPLE_NOW) + (now - sample);
 }
 
-/** Fixtures as lines, with the names of who plays and of the event each belongs to. */
-async function rows(ctx: ActionCtx, fixtures: Fixture[], live: Set<string>): Promise<SeoRow[]> {
-  if (!fixtures.length) return [];
+/**
+ * The matches being played, and those from `since` on that are not: the same parts of the
+ * world's snapshot every screen is given, so the store answers from what it has kept.
+ */
+async function matchesFrom(
+  ctx: ActionCtx,
+  sample: number | null,
+  now: number,
+  since: number,
+): Promise<{ live: Match[]; settled: Match[] }> {
+  const live = ctx.runQuery(api.world.live, {});
+  if (sample !== null) {
+    const clock = clockOf(sample, now);
+    const settled = await ctx.runQuery(api.world.settled, { since: matchesSince(clock) });
+    return { live: await live, settled: settled.filter((m) => Date.parse(m.scheduledAt) >= since) };
+  }
+  const spans = matchSpans(matchesSince(now), now).filter((s) => (s.to ?? Infinity) > since);
+  const parts = await Promise.all(spans.map((s) => ctx.runQuery(internal.world.matchSpan, s)));
+  const seen = new Set<string>();
+  const settled = parts.flat().filter((m) => {
+    if (seen.has(m.id) || Date.parse(m.scheduledAt) < since) return false;
+    seen.add(m.id);
+    return true;
+  });
+  return { live: await live, settled };
+}
+
+/** Still to come: not begun, not taken out of its event. */
+const coming = (clock: number) => (m: Match) =>
+  m.status === "scheduled" && !m.withdrawn && !m.lapsed && Date.parse(m.scheduledAt) > clock;
+
+/** Matches as lines, with the names of who plays and of the event each belongs to. */
+async function rows(ctx: ActionCtx, matches: Match[], games: Map<string, string>): Promise<SeoRow[]> {
+  if (!matches.length) return [];
   const competitors = [
-    ...new Set(
-      fixtures.flatMap((f) => f.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : []))),
-    ),
+    ...new Set(matches.flatMap((m) => m.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : [])))),
   ].sort();
-  const tournaments = [...new Set(fixtures.map((f) => f.tournamentId))].sort();
+  const tournaments = [...new Set(matches.map((m) => m.tournamentId))].sort();
   const details = await ctx.runQuery(internal.calendars.details, { competitors, tournaments });
-  const names = new Map(details.names.map((n) => [n.id, n.name]));
+  const names = Object.fromEntries(details.names.map((n) => [n.id, n.name]));
   const events = new Map(details.events.map((e) => [e.id, e]));
-  return fixtures.map((f) => {
-    const event = events.get(f.tournamentId);
-    return {
-      id: f.id,
-      at: f.scheduledAt,
-      names: f.sides.map((s) =>
-        s.competitorId
-          ? (names.get(s.competitorId) ?? "To be decided")
-          : (s.placeholder ?? "To be decided"),
-      ),
-      event: event ? { id: event.id, name: event.name } : undefined,
-      bestOf: f.bestOf,
-      live: live.has(f.id),
-    };
+  return matches.map((m) => {
+    const event = events.get(m.tournamentId);
+    return rowOf(
+      m,
+      names,
+      event ? { id: event.id, name: event.name } : undefined,
+      event ? games.get(event.discipline) : undefined,
+    );
   });
 }
 
-/** The matches not being played around today, and those being played. Null while loading. */
-async function around(ctx: ActionCtx, now: number) {
-  const today = Math.floor(now / DAY) * DAY;
-  const [fixtures, playing] = await Promise.all([
-    ctx.runQuery(internal.calendars.fixtures, { today }),
-    ctx.runQuery(internal.calendars.playing, {}),
-  ]);
-  return fixtures ? { fixtures, playing } : null;
-}
+const gamesOf = (disciplines: { id: string; name: string }[]) =>
+  new Map(disciplines.map((d) => [d.id, d.name]));
 
-/** The first page or the schedule: what is on, and what comes in the next `days`. */
+/** The first page or the schedule: what is on, and what comes in the next days. */
 async function front(ctx: ActionCtx, origin: string, path: "/" | "/schedule"): Promise<Response> {
   const now = Date.now();
   const base = await ctx.runQuery(internal.seo.base, {});
-  const all = base ? await around(ctx, now) : null;
-  if (!base || !all) return later();
+  if (!base) return later();
   const clock = clockOf(base.sample, now);
-  // Only the events every screen reads at once: the lower tiers have their own pages.
-  const open =
+  const [days, most] = path === "/" ? [3, 60] : [10, 250];
+  const [all, open] = await Promise.all([
+    matchesFrom(ctx, base.sample, now, clock - DAY),
     base.sample === null
-      ? await ctx.runQuery(internal.world.frameEvents, {
+      ? ctx.runQuery(internal.world.frameEvents, {
           since: eventsSince(now),
           today: new Date(Math.floor(now / DAY) * DAY).toISOString().slice(0, 10),
           open: true,
         })
-      : null;
-  const major = open ? new Set(open.map((t) => t.id)) : null;
-  const wanted = (f: Fixture) => !major || major.has(f.tournamentId);
-  const [days, most] = path === "/" ? [3, 60] : [10, 250];
-  const until = clock + days * DAY;
-  const coming = all.fixtures
-    .filter(
-      (f) => wanted(f) && Date.parse(f.scheduledAt) > clock && Date.parse(f.scheduledAt) < until,
-    )
+      : [],
+  ]);
+  const next = all.settled
+    .filter(coming(clock))
+    .filter((m) => Date.parse(m.scheduledAt) < clock + days * DAY)
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
     .slice(0, most);
-  const playing = all.playing.filter(wanted).slice(0, 40);
-  const lines = await rows(ctx, [...playing, ...coming], new Set(playing.map((f) => f.id)));
-  const games = new Map(
-    (base.disciplines as { id: string; name: string }[]).map((d) => [d.id, d.name]),
-  );
+  const playing = all.live.slice(0, 40);
+  const games = gamesOf(base.disciplines);
+  const lines = await rows(ctx, [...playing, ...next], games);
   const today = new Date(clock).toISOString().slice(0, 10);
   const data: FrontData = {
     disciplines: base.disciplines,
     live: lines.slice(0, playing.length),
     upcoming: lines.slice(playing.length),
-    events: (open ?? [])
+    events: open
       .filter((t) => t.end >= today)
       .sort((a, b) => a.start.localeCompare(b.start))
       .slice(0, 40)
@@ -179,19 +207,19 @@ async function front(ctx: ActionCtx, origin: string, path: "/" | "/schedule"): P
 async function withUpcoming(ctx: ActionCtx, page: SeoPage, follow: string[]): Promise<SeoPage> {
   if (!page.html.includes(UPCOMING_MARK)) return page;
   const now = Date.now();
-  const [base, all] = await Promise.all([ctx.runQuery(internal.seo.base, {}), around(ctx, now)]);
+  const base = await ctx.runQuery(internal.seo.base, {});
   let section = "";
-  if (base && all) {
+  if (base) {
     const clock = clockOf(base.sample, now);
-    const mine = (f: Fixture) =>
-      f.sides.some((s) => s.competitorId && follow.includes(s.competitorId));
-    const playing = all.playing.filter(mine).slice(0, 3);
-    const coming = all.fixtures
-      .filter((f) => mine(f) && Date.parse(f.scheduledAt) > clock)
+    const all = await matchesFrom(ctx, base.sample, now, clock - DAY);
+    const mine = (m: Match) => m.sides.some((s) => s.competitorId && follow.includes(s.competitorId));
+    const next = all.settled
+      .filter(coming(clock))
+      .filter(mine)
       .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
       .slice(0, 8);
     section = upcomingSection(
-      await rows(ctx, [...playing, ...coming], new Set(playing.map((f) => f.id))),
+      await rows(ctx, [...all.live.filter(mine).slice(0, 3), ...next], gamesOf(base.disciplines)),
     );
   }
   return { ...page, html: page.html.replace(UPCOMING_MARK, section) };
@@ -214,12 +242,12 @@ export const page = httpAction(async (ctx, request) => {
   if (!origin || !path.startsWith("/") || path.length > 300) return json({ missing: true }, 404, 0);
 
   if (path === "/" || path === "/schedule") return front(ctx, origin, path);
-  const fixed = plainPage(path);
   if (path === "/rankings") {
     const found: Found = await ctx.runQuery(internal.seo.rankings, { origin });
-    if (found.state === "loading") return later();
-    if (found.state === "ok") return json(told(origin, found.page), 200, found.page.keep);
+    if (found.state !== "ok") return later();
+    return json(told(origin, found.page), 200, found.page.keep);
   }
+  const fixed = plainPage(path);
   if (fixed) return json(told(origin, fixed), 200, fixed.keep);
 
   const { kind, id } = partsOf(path);
@@ -248,6 +276,29 @@ function xml(body: string, keep: number): Response {
       "Cache-Control": `public, max-age=${keep}`,
     },
   });
+}
+
+/** A match with a page worth finding: between sides that are all known, and not taken out. */
+const findable = (m: Match) =>
+  !m.withdrawn && m.sides.length >= 2 && m.sides.every((s) => !!s.competitorId);
+
+/**
+ * The pages about what is on: the matches being played, those of the last two weeks and those
+ * still to come, before they are old enough for the lists that are kept, and their events.
+ * Null while the store is being loaded.
+ */
+export async function pagesOfNow(ctx: ActionCtx, back: number): Promise<string[] | null> {
+  const now = Date.now();
+  const base = await ctx.runQuery(internal.seo.base, {});
+  if (!base) return null;
+  const all = await matchesFrom(ctx, base.sample, now, clockOf(base.sample, now) - back);
+  const known = [...all.live, ...all.settled].filter(findable);
+  return [
+    ...new Set([
+      ...known.map((m) => pathOf("tournament", m.tournamentId)),
+      ...known.map((m) => pathOf("match", m.id)),
+    ]),
+  ];
 }
 
 export const sitemap = httpAction(async (ctx, request) => {
@@ -279,15 +330,9 @@ export const sitemap = httpAction(async (ctx, request) => {
       86_400,
     );
   }
-  // What is on: the matches of the last two weeks and the coming two months that two known
-  // sides play, before they are old enough for the lists that are kept.
   if (name === "now") {
-    const all = await around(ctx, Date.now());
-    if (!all) return later();
-    const known = [...all.playing, ...all.fixtures].filter(
-      (f) => f.sides.length >= 2 && f.sides.every((s) => !!s.competitorId),
-    );
-    return xml(sitemapOf(origin, [...new Set(known.map((f) => pathOf("match", f.id)))]), 3600);
+    const paths = await pagesOfNow(ctx, 14 * DAY);
+    return paths ? xml(sitemapOf(origin, paths), 3600) : later();
   }
   const part = name.match(/^(match|team|player|tournament)-(\d{1,4})$/);
   if (!part) return new Response("Not found", { status: 404 });

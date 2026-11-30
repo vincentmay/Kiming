@@ -50,6 +50,12 @@ export interface SeoPage {
 
 const branded = (title: string) => `${title} · ${BRAND}`;
 
+/** A head with its spaces put right: a source's name may come with two in a row. */
+function tidy(head: Head): Head {
+  const clean = (text: string) => text.replace(/\s+/g, " ").trim();
+  return { ...head, title: clean(head.title), description: clean(head.description) };
+}
+
 /** The games Kiming follows, as a sentence names them. */
 const GAMES = "Counter-Strike 2, League of Legends, Rocket League, Trackmania and chess";
 
@@ -113,47 +119,47 @@ const game = (d: Discipline | undefined) => d?.short ?? d?.name ?? "";
 
 export function teamHead(team: Team, d: Discipline | undefined): Head {
   const g = game(d);
-  return {
+  return tidy({
     title: branded(`${team.name} – ${g} team: matches, results and roster`.replace("–  ", "– ")),
     description:
       `${team.name}${team.region ? ` (${team.region})` : ""}: upcoming ${d?.name ?? ""} matches, latest results, the current line-up, roster history, rating and events.`.replace(
         /\s+/g,
         " ",
       ),
-  };
+  });
 }
 
 export function playerHead(player: Player, d: Discipline | undefined, team?: string): Head {
   const name = nameOfCompetitor(player);
   if (player.discipline === "chess") {
     const rating = player.rating ? `, ${player.rating.system} ${player.rating.value}` : "";
-    return {
+    return tidy({
       title: branded(`${name} – chess player: rating, games and results`),
       description: `${[player.title, name].filter(Boolean).join(" ")}${rating}: live and recent games move by move, tournaments, results and head-to-head records.`,
-    };
+    });
   }
   const real = player.name && player.name !== player.handle ? ` (${player.name})` : "";
-  return {
+  return tidy({
     title: branded(`${name} – ${game(d)} player: team, matches and career`),
     description:
       `${name}${real}${team ? `, ${player.role ? `${player.role} for ` : "plays for "}${team}` : ""}: upcoming ${d?.name ?? ""} matches, results, teams played for and career.`.replace(
         /\s+/g,
         " ",
       ),
-  };
+  });
 }
 
 export function eventHead(t: Tournament, d: Discipline | undefined): Head {
   const bracket = t.stages.some((s) => s.format === "single-elim" || s.format === "double-elim");
   const where = placeOf(t);
-  return {
+  return tidy({
     title: branded(
       `${t.name} – ${game(d)}: schedule, ${bracket ? "bracket" : "standings"} and results`,
     ),
     description: `${t.name} (${d?.name ?? ""}), ${span(t.start, t.end)}${where ? `, ${where}` : ""}: every stage, match and result${
       t.participantIds.length ? `, ${t.participantIds.length} ${noun(d)}s` : ""
     }${t.prize ? `, ${money(t.prize)} prize pool` : ""}.`,
-  };
+  });
 }
 
 /** A match's two names where both are known. */
@@ -195,36 +201,36 @@ export function matchHead(match: Match, event: Tournament, look: SeoLookup): Hea
     lead = `Result: ${names[0]} ${formatPoints(s[0] ?? 0)}–${formatPoints(s[1] ?? 0)} ${names[1]}`;
   } else if (match.status === "live") lead = `Live now: ${who}${best}`;
   else lead = `${who}, ${utc(match.scheduledAt)}${best}`;
-  return {
+  return tidy({
     title: branded(title),
     description: `${lead}. ${[d?.name, event.name, where].filter(Boolean).join(" · ")}: score, ${
       d?.unit.many ?? "games"
-    }, line-ups, head-to-head and where to watch.`,
+    }, ${d?.competitor === "player" ? "" : "line-ups, "}head-to-head and where to watch.`,
     // A pairing nobody is in yet says nothing a search could look for.
     noindex: !names || match.withdrawn ? true : undefined,
-  };
+  });
 }
 
 export function rankingHead(d: Discipline): Head {
   const who = noun(d);
-  return {
+  return tidy({
     title: branded(`${d.name} ${who} rankings${d.short !== d.name ? ` (${d.short})` : ""}`),
     description: `The best ${d.name} ${who}s right now: the official ranking and Kiming's own rating, updated daily, with every ${who}'s matches and results.`,
-  };
+  });
 }
 
 export function orgHead(org: { name: string }): Head {
-  return {
+  return tidy({
     title: branded(`${org.name} – esports organisation: teams and players`),
     description: `${org.name} across every game: its teams, players, matches and results.`,
-  };
+  });
 }
 
 export function seasonHead(season: { name: string }): Head {
-  return {
+  return tidy({
     title: branded(`${season.name}: format, events and qualification`),
     description: `${season.name}: how the season works, its events in order, the standings, and what each place leads to.`,
-  };
+  });
 }
 
 /** The address without what follows a `?` or a trailing slash. */
@@ -336,9 +342,11 @@ function placeOf(t: Tournament): string {
     .join(", ");
 }
 
-/** A country's name from its two letters, where the runtime knows it. */
+/** A country's name: from its two letters where the runtime knows them, or as the source wrote it. */
 export function countryName(code: string | undefined): string {
-  if (!code || !/^[A-Za-z]{2}$/.test(code)) return "";
+  if (!code) return "";
+  // Some sources write the country out ("Hungary", "Hrvatska"): it is then already its name.
+  if (!/^[A-Za-z]{2}$/.test(code)) return code.trim();
   try {
     return new Intl.DisplayNames(["en"], { type: "region" }).of(code.toUpperCase()) ?? "";
   } catch {
@@ -466,24 +474,30 @@ function sportsTeam(origin: string, c: Competitor): Record<string, unknown> {
       };
 }
 
-function eventPlace(origin: string, t: Tournament, path: string): Record<string, unknown> {
+/**
+ * Where an event is held, as far as its source says. An event with no place given is not
+ * said to be played online, and one with only a country is not said to be played in a hall:
+ * its source has not said either.
+ */
+function eventPlace(t: Tournament): Record<string, unknown> {
   const l = t.location;
-  if (l && (l.city || l.venue))
-    return {
-      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-      location: {
-        "@type": "Place",
-        name: l.venue ?? l.city,
-        address: {
-          "@type": "PostalAddress",
-          ...(l.city ? { addressLocality: l.city } : {}),
-          ...(l.country ? { addressCountry: l.country } : {}),
-        },
-      },
-    };
+  const country = countryName(l?.country);
+  if (!l || !(l.city || l.venue || country)) return {};
   return {
-    eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
-    location: { "@type": "VirtualLocation", url: `${origin}${path}` },
+    ...(l.city || l.venue
+      ? { eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode" }
+      : {}),
+    location: {
+      "@type": "Place",
+      name: l.venue ?? (l.city || country),
+      address: {
+        "@type": "PostalAddress",
+        ...(l.city ? { addressLocality: l.city } : {}),
+        ...(country
+          ? { addressCountry: /^[A-Za-z]{2}$/.test(l.country) ? l.country.toUpperCase() : country }
+          : {}),
+      },
+    },
   };
 }
 
@@ -553,7 +567,8 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
           : g.status === "live"
             ? " · Live"
             : "";
-    return `${esc(g.label)}${g.detail ? ` (${esc(g.detail)})` : ""}:${s}${who}`;
+    const said = `${s}${who}`.replace(/^ · /, " ");
+    return `${esc(g.label)}${g.detail ? ` (${esc(g.detail)})` : ""}${said ? `:${said}` : ""}`;
   });
 
   const lineups = match.sides
@@ -578,6 +593,8 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
         } ${esc(names[1]!)} in ${meetings.length} series on record.</p>`
       : "";
   const watch = (match.streams ?? (match.stream ? [{ ...match.stream, language: undefined }] : []))
+    // Only an address on the web is a link.
+    .filter((s) => /^https?:\/\//i.test(s.url))
     .slice(0, 8)
     .map(
       (s) =>
@@ -619,7 +636,7 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
     startDate: match.scheduledAt,
     eventStatus: status,
     sport: d?.name,
-    ...eventPlace(origin, event, path),
+    ...eventPlace(event),
     ...(event.organizer ? { organizer: { "@type": "Organization", name: event.organizer } } : {}),
     competitor: sides.flatMap((c) => (c ? [sportsTeam(origin, c)] : [])),
     ...(two && sides[0] && sides[1]
@@ -957,7 +974,7 @@ export function eventPage(origin: string, data: EventData): SeoPage {
     facts([
       ["Game", d ? a(href("ranking", d.id), d.name) : undefined],
       ["Dates", esc(span(event.start, event.end))],
-      ["Place", placeOf(event) ? esc(placeOf(event)) : "Online"],
+      ["Place", placeOf(event) ? esc(placeOf(event)) : undefined],
       ["Organiser", event.organizer ? esc(event.organizer) : undefined],
       ["Prize pool", event.prize ? esc(money(event.prize)) : undefined],
       [
@@ -993,7 +1010,7 @@ export function eventPage(origin: string, data: EventData): SeoPage {
         eventStatus: "https://schema.org/EventScheduled",
         sport: d?.name,
         ...(event.image ? { image: event.image } : {}),
-        ...eventPlace(origin, event, path),
+        ...eventPlace(event),
         ...(event.organizer
           ? { organizer: { "@type": "Organization", name: event.organizer } }
           : {}),

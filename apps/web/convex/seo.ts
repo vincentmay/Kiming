@@ -38,6 +38,7 @@ import {
 } from "@bearing/domain/seo";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import {
   type MutationCtx,
   type QueryCtx,
@@ -489,8 +490,8 @@ export const base = internalQuery({
 
 /** How many addresses one list holds: well under what a sitemap may (50,000) and a row can. */
 const SHARD = 10_000;
-/** Rows looked at in one step of the daily job. */
-const STEP = 200;
+/** Matches looked at in one step of the daily job; a match with all its games is a large row. */
+const STEP = 100;
 /** A match is listed for good once it is this long past: by then it is over or never was. */
 const SETTLED = 14 * 24 * 60 * 60 * 1000;
 
@@ -512,6 +513,8 @@ interface Progress {
   generation: number;
   created: { competitors: number; tournaments: number; matches: number };
   at: number;
+  /** Within the moment `at`, the moment of creation of the last match read. */
+  tie?: number;
   lists: Record<Kind, number>;
 }
 
@@ -561,6 +564,31 @@ async function list(ctx: MutationCtx, state: Progress, what: Kind, ids: string[]
     state.lists[what] = Math.max(state.lists[what], n + 1);
     rest = rest.slice(room);
   }
+}
+
+/**
+ * Rows of a table made after `cursor`, the oldest first: `most` of them, and with them any made
+ * at the very moment of the last, so that the next step, which begins after that moment, misses
+ * none. `more` says whether there may be others.
+ */
+async function made<T extends "competitors" | "tournaments" | "matches">(
+  ctx: QueryCtx,
+  table: T,
+  cursor: number,
+  most: number,
+): Promise<{ rows: Doc<T>[]; more: boolean }> {
+  const rows = (await ctx.db
+    .query(table as "competitors" | "tournaments" | "matches")
+    .withIndex("by_creation_time", (q) => q.gt("_creationTime", cursor))
+    .take(most)) as unknown as Doc<T>[];
+  if (rows.length < most) return { rows, more: false };
+  const last = rows.at(-1)!._creationTime;
+  const same = (await ctx.db
+    .query(table as "competitors" | "tournaments" | "matches")
+    .withIndex("by_creation_time", (q) => q.eq("_creationTime", last))
+    .take(500)) as unknown as Doc<T>[];
+  const had = new Set(rows.map((r) => r._id));
+  return { rows: [...rows, ...same.filter((r) => !had.has(r._id))], more: true };
 }
 
 /** A match with a page of its own worth finding: over, and between two that are known. */
@@ -614,10 +642,7 @@ export const index = internalMutation({
     let more = false;
 
     if (phase === 0) {
-      const rows = await ctx.db
-        .query("competitors")
-        .withIndex("by_creation_time", (q) => q.gt("_creationTime", state.created.competitors))
-        .take(STEP * 2);
+      const { rows, more: left } = await made(ctx, "competitors", state.created.competitors, 400);
       await list(
         ctx,
         state,
@@ -631,12 +656,9 @@ export const index = internalMutation({
         rows.filter((r) => r.doc.kind === "player").map((r) => r.key),
       );
       if (rows.length) state.created.competitors = rows.at(-1)!._creationTime;
-      more = rows.length === STEP * 2;
+      more = left;
     } else if (phase === 1) {
-      const rows = await ctx.db
-        .query("tournaments")
-        .withIndex("by_creation_time", (q) => q.gt("_creationTime", state.created.tournaments))
-        .take(40);
+      const { rows, more: left } = await made(ctx, "tournaments", state.created.tournaments, 40);
       await list(
         ctx,
         state,
@@ -644,13 +666,10 @@ export const index = internalMutation({
         rows.map((r) => r.key),
       );
       if (rows.length) state.created.tournaments = rows.at(-1)!._creationTime;
-      more = rows.length === 40;
+      more = left;
     } else if (phase === 2) {
       // New to the store, but played before the edge the lists had already reached.
-      const rows = await ctx.db
-        .query("matches")
-        .withIndex("by_creation_time", (q) => q.gt("_creationTime", state.created.matches))
-        .take(STEP);
+      const { rows, more: left } = await made(ctx, "matches", state.created.matches, STEP);
       await list(
         ctx,
         state,
@@ -658,12 +677,29 @@ export const index = internalMutation({
         rows.filter((r) => r.at <= state.at && listed(r.doc)).map((r) => r.key),
       );
       if (rows.length) state.created.matches = rows.at(-1)!._creationTime;
-      more = rows.length === STEP;
+      more = left;
     } else if (phase === 3) {
+      // Many matches share a moment (a round of chess is a hundred games at one time), so the
+      // place reached is a moment and, within it, the last row read: first the rest of that
+      // moment, then what comes after it.
       const rows = await ctx.db
         .query("matches")
-        .withIndex("by_live_and_at", (q) => q.eq("live", false).gt("at", state.at).lte("at", edge))
+        .withIndex("by_live_and_at", (q) =>
+          q
+            .eq("live", false)
+            .eq("at", state.at)
+            .gt("_creationTime", state.tie ?? 0),
+        )
         .take(STEP);
+      if (rows.length < STEP)
+        rows.push(
+          ...(await ctx.db
+            .query("matches")
+            .withIndex("by_live_and_at", (q) =>
+              q.eq("live", false).gt("at", state.at).lte("at", edge),
+            )
+            .take(STEP - rows.length)),
+        );
       await list(
         ctx,
         state,
@@ -671,10 +707,10 @@ export const index = internalMutation({
         rows.filter((r) => listed(r.doc)).map((r) => r.key),
       );
       more = rows.length === STEP;
-      // Several matches may share a moment; the next step begins after the last one read, and
-      // one sharing its moment with a match beyond this step is given up for the sake of
-      // never listing one twice.
-      state.at = more ? rows.at(-1)!.at : edge;
+      const last = rows.at(-1);
+      // Through: everything up to the edge has been seen, whatever shares its last moment.
+      state.at = more && last ? last.at : edge;
+      state.tie = more && last ? last._creationTime : Number.MAX_SAFE_INTEGER;
     }
 
     await setProgress(ctx, state);

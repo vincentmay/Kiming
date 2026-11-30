@@ -157,4 +157,45 @@ describe("the sitemaps' lists", () => {
     expect(next.match).toEqual([...first.match!, "late-arrival"]);
     expect(next.team).toEqual(first.team);
   });
+
+  test("a round of many games at one moment is listed whole, each game once", async () => {
+    const t = await sampleStore();
+    await t.mutation(internal.seo.index, {});
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(100));
+    const before = await listed(t);
+    // More games at one moment than one step of the job reads, long enough ago to be settled.
+    const at = Date.now() - 20 * 24 * 60 * 60 * 1000;
+    const round = Array.from({ length: 260 }, (_, i) => `round-${String(i).padStart(3, "0")}`);
+    await t.run(async (ctx) => {
+      const like = (await ctx.db.query("matches").take(5000)).find((m) =>
+        before.match!.includes(m.key),
+      )!;
+      const { _id, _creationTime, ...row } = like;
+      for (const key of round)
+        await ctx.db.insert("matches", {
+          ...row,
+          key,
+          at,
+          doc: { ...row.doc, id: key, scheduledAt: new Date(at).toISOString() },
+        });
+    });
+    // As if the lists had not reached that time yet: the games are found by their time.
+    await t.run(async (ctx) => {
+      const state = (await ctx.db.query("digests").take(5000)).find((d) => d.key === "sitemap")!;
+      const was = JSON.parse(state.hash) as { at: number; created: { matches: number } };
+      await ctx.db.patch("digests", state._id, {
+        hash: JSON.stringify({
+          ...was,
+          at: at - 1000,
+          tie: Number.MAX_SAFE_INTEGER,
+          created: { ...was.created, matches: Date.now() + 1000 },
+        }),
+      });
+    });
+    await t.mutation(internal.seo.index, {});
+    await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(100));
+    const after = await listed(t);
+    const added = after.match!.filter((id) => id.startsWith("round-"));
+    expect([...added].sort()).toEqual(round);
+  });
 });
