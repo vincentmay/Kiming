@@ -579,10 +579,12 @@ function Veto({ view }: { view: MatchView }) {
   );
 }
 
-/** A Counter-Strike map as each player played it, where the source has their lines. */
+/** A Counter-Strike or Valorant map as each player played it, where the source has their lines. */
 function MapLines({ game, view }: { game: GameResult; view: MatchView }) {
   const lines = game.lines ?? [];
   if (!lines.length) return null;
+  // Valorant's lines (GRID's) have the agent played and the assists, not damage or a rating.
+  const agents = view.discipline.id === "valorant";
   return (
     <div className="bx-mp-ml">
       {view.sides.slice(0, 2).map((side, s) => (
@@ -592,9 +594,9 @@ function MapLines({ game, view }: { game: GameResult; view: MatchView }) {
               <i className="bx-mp-dot" style={{ background: side.color }} aria-hidden />
               {side.label}
             </span>
-            <span>K–D</span>
-            <span>ADR</span>
-            <span>Rating</span>
+            <span>{agents ? "K–D–A" : "K–D"}</span>
+            <span>{agents ? "" : "ADR"}</span>
+            <span>{agents ? "Agent" : "Rating"}</span>
           </div>
           {lines
             .filter((l) => l.side === s)
@@ -612,9 +614,16 @@ function MapLines({ game, view }: { game: GameResult; view: MatchView }) {
                   )}
                   <span>
                     {l.kills}–{l.deaths}
+                    {agents ? `–${l.assists}` : ""}
                   </span>
-                  <span>{l.adr === undefined ? "–" : Math.round(l.adr)}</span>
-                  <span>{l.rating === undefined ? "–" : l.rating.toFixed(2)}</span>
+                  <span>{agents ? "" : l.adr === undefined ? "–" : Math.round(l.adr)}</span>
+                  <span>
+                    {agents
+                      ? (l.champion ?? "–")
+                      : l.rating === undefined
+                        ? "–"
+                        : l.rating.toFixed(2)}
+                  </span>
                 </div>
               );
             })}
@@ -744,7 +753,9 @@ function Series({ view }: { view: MatchView }) {
       </div>
       <div role="tabpanel" id={`${id}p`} aria-labelledby={`${id}t${at}`} className="bx-mp-tp">
         <GameRow game={game} index={at} view={view} />
-        {view.discipline.id === "cs2" ? <MapLines game={game} view={view} /> : null}
+        {view.discipline.id === "cs2" || view.discipline.id === "valorant" ? (
+          <MapLines game={game} view={view} />
+        ) : null}
         {/* The game's recording goes here, once a source gives one (`streams.tsx`). */}
       </div>
       <Veto view={view} />
