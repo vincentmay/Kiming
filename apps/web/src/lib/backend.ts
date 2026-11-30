@@ -37,8 +37,14 @@ export const convex = on ? new ConvexReactClient(on) : null;
 export const reader = on ? new ConvexReactClient(on) : null;
 export const convexQueryClient = reader ? new ConvexQueryClient(reader) : null;
 
-/** How long the live connection is given to come up before a question is asked another way. */
+/**
+ * How long the live connection is given to come up, counted once from when the page began:
+ * a question asked later waits only for what is left of it. Each question waiting the whole
+ * time again had a page that asks in waves (the world, then each game's ratings) complete
+ * only after ten seconds and more, past the moment a search engine takes its picture.
+ */
 const SOCKET_WAIT = 2000;
+const SOCKET_BY = performance.now() + SOCKET_WAIT;
 
 let overHttp: Promise<ConvexHttpClient> | undefined;
 
@@ -63,7 +69,9 @@ export function worldQueryFn(): QueryFunction {
     if (kind !== "convexQuery" || client.connectionState().hasEverConnected) return asked;
     const waited = await Promise.race([
       asked.then((answer) => ({ answer })),
-      new Promise<null>((done) => setTimeout(() => done(null), SOCKET_WAIT)),
+      new Promise<null>((done) =>
+        setTimeout(() => done(null), Math.max(0, SOCKET_BY - performance.now())),
+      ),
     ]);
     if (waited) return waited.answer;
     if (client.connectionState().hasEverConnected) return asked;
