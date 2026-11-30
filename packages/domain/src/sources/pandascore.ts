@@ -638,7 +638,12 @@ export interface PandaPast {
   winner_id?: number | null;
   opponents?: { type?: string; opponent?: { id?: number; name?: string } | null }[];
   results?: { team_id?: number; score: number }[];
-  tournament?: { tier?: string | null } | null;
+  /** The stage: its tier, and whether it was played on a LAN ("offline"), online, or both. */
+  tournament?: { tier?: string | null; type?: string | null } | null;
+  league_id?: number | null;
+  serie_id?: number | null;
+  tournament_id?: number | null;
+  league?: { id?: number; name?: string | null; image_url?: string | null } | null;
 }
 
 /** One finished series between two teams, as Kiming keeps it for its ratings. */
@@ -657,6 +662,48 @@ export interface PandaResult {
   score: [number, number];
   /** "s" to "d", where PandaScore says. */
   tier?: string;
+  /** The league (`ps-league-<id>`), the event (`ps-serie-<id>`) and the stage (`ps-stage-<id>`). */
+  league?: string;
+  event?: string;
+  stage?: string;
+  /** True for a stage played on a LAN, false for one played online; absent for both or unknown. */
+  lan?: boolean;
+}
+
+/** A league as Kiming keeps it beside the results: its name and picture, by its id. */
+export interface KeptLeague {
+  key: string;
+  name: string;
+  image?: string;
+}
+
+/** The store's id of a PandaScore league. */
+export const leagueKey = (id: number) => `ps-league-${id}`;
+
+/**
+ * The league of a past match, from what its own payload says of it (RATINGS.md §11.8): no
+ * further request. Undefined where the payload names none.
+ */
+export function leagueOf(m: PandaPast): KeptLeague | undefined {
+  const id = m.league?.id ?? m.league_id;
+  const name = m.league?.name?.trim();
+  if (!id || !name) return undefined;
+  return { key: leagueKey(id), name, ...(m.league?.image_url && { image: m.league.image_url }) };
+}
+
+/**
+ * The league of an event as the store keeps the event (`Tournament`): its id is in the
+ * league's picture's address (`/images/league/image/<id>/…`), its name is the event's
+ * `series`. For results stored before the league was kept with them (RATINGS.md §11.6).
+ */
+export function leagueOfEvent(t: {
+  image?: string;
+  series?: string;
+  name: string;
+}): KeptLeague | undefined {
+  const id = t.image?.match(/images\/league\/image\/(\d+)\//)?.[1];
+  const name = t.series?.trim() || t.name.replace(/\s+\d{4}.*$/, "");
+  return id ? { key: leagueKey(Number(id)), name, ...(t.image && { image: t.image }) } : undefined;
 }
 
 /**
@@ -685,5 +732,13 @@ export function mapResult(m: PandaPast, discipline: DisciplineId): PandaResult |
     ...(winner !== undefined && { winner }),
     score: [score(a.id), score(b.id)],
     ...(m.tournament?.tier && { tier: m.tournament.tier }),
+    ...((m.league?.id ?? m.league_id) && { league: leagueKey((m.league?.id ?? m.league_id)!) }),
+    ...(m.serie_id && { event: `ps-serie-${m.serie_id}` }),
+    ...(m.tournament_id && { stage: `ps-stage-${m.tournament_id}` }),
+    ...(m.tournament?.type === "offline"
+      ? { lan: true }
+      : m.tournament?.type === "online"
+        ? { lan: false }
+        : {}),
   };
 }

@@ -7,6 +7,8 @@ import {
   type PandaMatch,
   type PandaPast,
   type PandaSerie,
+  leagueOf,
+  leagueOfEvent,
   mapResult,
   mapSerie,
   prizeOf,
@@ -263,6 +265,47 @@ describe("results for the ratings", () => {
       score: [1, 2],
       tier: "s",
     });
+  });
+
+  test("the league, event, stage and LAN come with it, from the same payload (§11.8)", () => {
+    const full: PandaPast = {
+      ...base,
+      league_id: 4106,
+      serie_id: 9001,
+      tournament_id: 17000,
+      tournament: { tier: "c", type: "offline" },
+      league: {
+        id: 4106,
+        name: "LCK Challengers League",
+        image_url: "https://cdn.pandascore.co/images/league/image/4106/lck-cl.png",
+      },
+    };
+    expect(mapResult(full, "lol")).toMatchObject({
+      league: "ps-league-4106",
+      event: "ps-serie-9001",
+      stage: "ps-stage-17000",
+      lan: true,
+      tier: "c",
+    });
+    expect(mapResult({ ...full, tournament: { type: "online" } }, "lol")?.lan).toBe(false);
+    expect(
+      mapResult({ ...full, tournament: { type: "online/offline" } }, "lol")?.lan,
+    ).toBeUndefined();
+    expect(leagueOf(full)).toEqual({
+      key: "ps-league-4106",
+      name: "LCK Challengers League",
+      image: "https://cdn.pandascore.co/images/league/image/4106/lck-cl.png",
+    });
+    expect(leagueOf(base)).toBeUndefined();
+    // An event kept before: its league from its picture's address and its series.
+    expect(
+      leagueOfEvent({
+        name: "LCK Challengers League 2026 Rounds 1-2",
+        series: "LCK Challengers League",
+        image: "https://cdn.pandascore.co/images/league/image/4106/lck-cl.png",
+      }),
+    ).toMatchObject({ key: "ps-league-4106", name: "LCK Challengers League" });
+    expect(leagueOfEvent({ name: "Some Cup 2026" })).toBeUndefined();
   });
 
   test("a draw is kept without a winner; what says nothing about strength is left out", () => {

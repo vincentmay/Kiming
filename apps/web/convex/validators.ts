@@ -471,6 +471,8 @@ export const game = v.object({
       bans: v.array(v.array(champion)),
     }),
   ),
+  // LoL: the version of the game it was played on, from Leaguepedia (RATINGS.md §11.8).
+  patch: maybeText,
   objectives: v.optional(
     v.object({ towers: numbers, dragons: numbers, barons: numbers, gold: numbers }),
   ),

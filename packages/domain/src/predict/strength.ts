@@ -57,6 +57,13 @@ export interface StrengthOptions {
   tolerance: number;
   /** Newton steps at most; from the last fit one or two are enough, from nothing about ten. */
   maxSteps: number;
+  /**
+   * §11.5: how far, on the logistic scale, a league's middle may stray from its tier's middle.
+   * With it, a team is measured against the league it usually plays in (tier → league → team)
+   * instead of its tier. Off where not given, which leaves the fit exactly as without leagues.
+   * The study adopted 1.5 for League only (§11.7; `strengthOptionsFor`).
+   */
+  leagueSd?: number;
 }
 
 /** The settings the study chose (RATINGS.md §7). */
@@ -82,6 +89,35 @@ export interface SeriesPlayed {
   tier?: string;
   /** Who played for each side, by player id, where known. */
   lineups?: readonly [readonly string[] | undefined, readonly string[] | undefined];
+  /** The league it was played in (`ps-league-<id>`), where known; used only with `leagueSd`. */
+  league?: string;
+}
+
+/** A league's middle as last fitted (RATINGS.md §11.6). */
+export interface LeagueStrength {
+  league: string;
+  /** Where a typical team of the league stands, on the familiar scale. */
+  rating: number;
+  /**
+   * How sure its gap to the average of the compared leagues (closed, with four usual teams or
+   * more) is, in points: from the full curvature, so it counts how well the league is tied to
+   * the others by maps between them. NaN for a league outside that group.
+   */
+  deviation: number;
+  /** The tier most of its maps are played at. */
+  tier: Tier;
+  /**
+   * An international or open event: a tier-S league, or one whose participants play under a
+   * third of their maps in it. Nobody's usual league, and never shown as a league.
+   */
+  open: boolean;
+  /** The league's share of its participants' maps (each participant weighted by its maps there). */
+  share: number;
+  /** Teams whose usual league it is. */
+  teams: number;
+  /** Maps, at their time weight, between two of its usual teams, and against other leagues' teams. */
+  inside: number;
+  cross: number;
 }
 
 /** A team's strength on the familiar scale: 1500 in the middle, 173.7 points to one logit. */
@@ -112,6 +148,18 @@ interface Rec {
   tier: number;
   la: Int32Array;
   lb: Int32Array;
+  /** The league's index, or −1. */
+  league: number;
+}
+
+/** What one fit knew of each league, and how to ask how sure a contrast of its parts is. */
+interface LeagueFit {
+  /** Where the leagues' parts begin in the fit's vector, and the tiers'. */
+  at: number;
+  tierAt: number;
+  info: Omit<LeagueStrength, "league" | "rating" | "deviation">[];
+  /** cᵀH⁻¹c for a contrast c of the fit's parts, on the logistic scale. */
+  variance: (c: ReadonlyMap<number, number>) => number;
 }
 
 /**
@@ -138,6 +186,11 @@ export class Strengths {
   private home = new Int8Array(0);
   private middle = new Float64Array(TIERS.length);
   private hMiddle = new Float64Array(TIERS.length);
+  private leagueIndex = new Map<string, number>();
+  private leagueIds: string[] = [];
+  private leagueMid = new Float64Array(0);
+  private homeLeague = new Int32Array(0);
+  private leagueFit: LeagueFit | undefined;
   private fittedAt: number | undefined;
 
   constructor(options: Partial<StrengthOptions> = {}) {
@@ -167,6 +220,17 @@ export class Strengths {
     return i;
   }
 
+  private league(id: string | undefined): number {
+    if (!id || !this.options.leagueSd) return -1;
+    let i = this.leagueIndex.get(id);
+    if (i === undefined) {
+      i = this.leagueIds.length;
+      this.leagueIndex.set(id, i);
+      this.leagueIds.push(id);
+    }
+    return i;
+  }
+
   private lineup(ids: readonly string[] | undefined): Int32Array {
     if (!ids?.length || this.options.playerSd <= 0) return new Int32Array(0);
     return Int32Array.from(ids, (p) => this.player(p));
@@ -186,7 +250,7 @@ export class Strengths {
     const la = this.lineup(s.lineups?.[0]);
     const lb = this.lineup(s.lineups?.[1]);
     const tier = TIERS.indexOf(tierOf(s.tier) ?? "d");
-    this.recs.push({ a, b, wa, wb, at: s.at, tier, la, lb });
+    this.recs.push({ a, b, wa, wb, at: s.at, tier, la, lb, league: this.league(s.league) });
     for (const [t, l] of [
       [a, la],
       [b, lb],
@@ -227,7 +291,11 @@ export class Strengths {
     const n = this.teamIds.length;
     const m = this.playerIds.length;
     const K = TIERS.length;
-    const size = n + m + K;
+    const leagued = !!o.leagueSd;
+    const NL = leagued ? this.leagueIds.length : 0;
+    // The leagues' parts come last, after the tiers'.
+    const L0 = n + m + K;
+    const size = n + m + K + NL;
     const lambda = Math.LN2 / (o.halfLife * DAY);
     const recs = this.recs.filter((r) => r.at < now);
     const R = recs.length;
@@ -263,11 +331,26 @@ export class Strengths {
       home[t] = best;
     }
 
-    // All parts in one vector: teams, then players, then the tiers' middles.
+    // §11.5: each league's usual tier, which leagues are open, and each team's usual league.
+    const leagues = leagued ? leaguesOf(recs, weights, n, NL) : undefined;
+    const homeLeague = leagues?.home ?? new Int32Array(n).fill(-1);
+    // What each team's own part is pulled towards: its usual league's middle, or else its tier's
+    // middle (or nothing, in a fit without middles); −1 for nothing.
+    const anchor = Int32Array.from({ length: n }, (_, t) =>
+      homeLeague[t]! >= 0 ? L0 + homeLeague[t]! : tiered ? n + m + home[t]! : -1,
+    );
+    // And each league's middle towards its usual tier's.
+    const precL = leagued ? 1 / (o.leagueSd! * o.leagueSd!) : 0;
+    const leagueAnchor = Int32Array.from({ length: NL }, (_, l) =>
+      tiered ? n + m + leagues!.info[l]!.tierIndex : -1,
+    );
+
+    // All parts in one vector: teams, then players, then the tiers' middles, then the leagues'.
     const x = new Float64Array(size);
     x.set(this.gamma.subarray(0, n), 0);
     x.set(this.beta.subarray(0, m), n);
     if (tiered) x.set(this.middle, n + m);
+    if (NL) x.set(this.leagueMid.subarray(0, Math.min(NL, this.leagueMid.length)), L0);
 
     const sideOf = (v: Float64Array, t: number, l: Int32Array) => {
       let s = v[t]!;
@@ -303,11 +386,21 @@ export class Strengths {
         for (const q of r.lb) grad[n + q]! -= res / r.lb.length;
       }
       for (let t = 0; t < n; t++) {
-        const gap = v[t]! - (tiered ? v[n + m + home[t]!]! : 0);
+        const a = anchor[t]!;
+        const gap = v[t]! - (a >= 0 ? v[a]! : 0);
         f += 0.5 * precT * gap * gap;
         if (grad) {
           grad[t]! += precT * gap;
-          if (tiered) grad[n + m + home[t]!]! -= precT * gap;
+          if (a >= 0) grad[a]! -= precT * gap;
+        }
+      }
+      for (let l = 0; l < NL; l++) {
+        const a = leagueAnchor[l]!;
+        const gap = v[L0 + l]! - (a >= 0 ? v[a]! : 0);
+        f += 0.5 * precL * gap * gap;
+        if (grad) {
+          grad[L0 + l]! += precL * gap;
+          if (a >= 0) grad[a]! -= precL * gap;
         }
       }
       for (let q = 0; q < m; q++) {
@@ -334,9 +427,16 @@ export class Strengths {
         for (const q of r.lb) out[n + q]! -= hs / r.lb.length;
       }
       for (let t = 0; t < n; t++) {
-        const gap = v[t]! - (tiered ? v[n + m + home[t]!]! : 0);
+        const a = anchor[t]!;
+        const gap = v[t]! - (a >= 0 ? v[a]! : 0);
         out[t]! += precT * gap;
-        if (tiered) out[n + m + home[t]!]! -= precT * gap;
+        if (a >= 0) out[a]! -= precT * gap;
+      }
+      for (let l = 0; l < NL; l++) {
+        const a = leagueAnchor[l]!;
+        const gap = v[L0 + l]! - (a >= 0 ? v[a]! : 0);
+        out[L0 + l]! += precL * gap;
+        if (a >= 0) out[a]! -= precL * gap;
       }
       for (let q = 0; q < m; q++) out[n + q]! += precP * v[n + q]!;
       if (tiered) for (let k = 0; k < K; k++) out[n + m + k]! += precM * v[n + m + k]!;
@@ -366,7 +466,11 @@ export class Strengths {
       }
       for (let t = 0; t < n; t++) {
         dg[t]! += precT;
-        if (tiered) dg[n + m + home[t]!]! += precT;
+        if (anchor[t]! >= 0) dg[anchor[t]!]! += precT;
+      }
+      for (let l = 0; l < NL; l++) {
+        dg[L0 + l]! += precL;
+        if (leagueAnchor[l]! >= 0) dg[leagueAnchor[l]!]! += precL;
       }
       for (let q = 0; q < m; q++) {
         dg[n + q]! += precP;
@@ -442,8 +546,32 @@ export class Strengths {
     const { dg, mm } = diagonal();
     this.gamma = x.slice(0, n);
     this.beta = x.slice(n, n + m);
-    this.middle = tiered ? x.slice(n + m) : new Float64Array(K);
-    this.hMiddle = tiered ? dg.slice(n + m) : new Float64Array(K);
+    this.middle = tiered ? x.slice(n + m, n + m + K) : new Float64Array(K);
+    this.hMiddle = tiered ? dg.slice(n + m, n + m + K) : new Float64Array(K);
+    this.leagueMid = x.slice(L0, L0 + NL);
+    this.homeLeague = homeLeague;
+    this.leagueFit = {
+      at: L0,
+      tierAt: n + m,
+      info: (leagues?.info ?? []).map(({ tier, open, share, teams, inside, cross }) => ({
+        tier,
+        open,
+        share,
+        teams,
+        inside,
+        cross,
+      })),
+      // A contrast's variance from the curvature at the fit: one solve by conjugate gradients
+      // with the fit's own curvature-times-vector (the maps' curvatures of its last evaluate).
+      variance: (c) => {
+        const rhs = new Float64Array(size);
+        for (const [i, w] of c) rhs[i] = w;
+        const out = solve(times, dg, rhs);
+        let v = 0;
+        for (const [i, w] of c) v += w * out[i]!;
+        return v;
+      },
+    };
     this.hGamma = dg.slice(0, n);
     // A player's sureness is the information of their team's maps shared among its players
     // (each gets h/n of a map of curvature h), not the h/n² of the exact diagonal, which would
@@ -525,18 +653,69 @@ export class Strengths {
    */
   middles(): Record<Tier, { rating: number; deviation: number }> {
     const o = this.options;
+    const fit = this.leagueFit;
+    // How sure each tier's gap to the five tiers' average is, from the full curvature (§11.5):
+    // the whole scale can slide a little, since only differences are seen in results.
+    const group = TIERS.map((_, k) => (fit?.tierAt ?? 0) + k);
     return Object.fromEntries(
       TIERS.map((t, k) => {
         const h = o.tierPrior ? (this.hMiddle[k] ?? 0) : 0;
-        return [
-          t,
-          {
-            rating: 1500 + SCALE * (o.tierPrior ? (this.middle[k] ?? 0) : 0),
-            deviation: SCALE * (h > 0 ? Math.sqrt(1 / h) : o.teamSd),
-          },
-        ];
+        const deviation =
+          o.tierPrior && fit
+            ? this.contrast(fit.tierAt + k, group)
+            : SCALE * (h > 0 ? Math.sqrt(1 / h) : o.teamSd);
+        return [t, { rating: 1500 + SCALE * (o.tierPrior ? (this.middle[k] ?? 0) : 0), deviation }];
       }),
     ) as Record<Tier, { rating: number; deviation: number }>;
+  }
+
+  /**
+   * The deviation, in points, of part `i` less the average of the parts `group`, from the full
+   * curvature of the last fit.
+   */
+  private contrast(i: number, group: readonly number[]): number {
+    const fit = this.leagueFit;
+    if (!fit) return NaN;
+    const c = new Map<number, number>();
+    for (const j of group) c.set(j, -1 / group.length);
+    c.set(i, (c.get(i) ?? 0) + 1);
+    return SCALE * Math.sqrt(Math.max(0, fit.variance(c)));
+  }
+
+  /** The league a team usually plays in, as of the last fit (§11.6); none for a fit without. */
+  homeLeagueOf(team: string): string | undefined {
+    const t = this.teams.get(team);
+    const l = t === undefined ? -1 : (this.homeLeague[t] ?? -1);
+    return l >= 0 ? this.leagueIds[l] : undefined;
+  }
+
+  /**
+   * Every league's middle as of the last fit (§11.6), with how sure its gap to the average of
+   * the compared leagues is: the closed leagues with at least `minTeams` usual teams. One solve
+   * per compared league. Empty for a fit without leagues.
+   */
+  leagues(minTeams = 4): LeagueStrength[] {
+    const fit = this.leagueFit;
+    if (!this.options.leagueSd || !fit) return [];
+    const group = this.leagueIds
+      .map((_, l) => l)
+      .filter((l) => !fit.info[l]!.open && fit.info[l]!.teams >= minTeams)
+      .map((l) => fit.at + l);
+    return this.leagueIds.map((league, l) => ({
+      league,
+      rating: 1500 + SCALE * (this.leagueMid[l] ?? 0),
+      deviation: group.includes(fit.at + l) ? this.contrast(fit.at + l, group) : NaN,
+      ...fit.info[l]!,
+    }));
+  }
+
+  /** How sure the gap between two leagues' middles is, in points (§11.6). */
+  leagueGap(a: string, b: string): number {
+    const fit = this.leagueFit;
+    const i = this.leagueIndex.get(a);
+    const j = this.leagueIndex.get(b);
+    if (!fit || i === undefined || j === undefined || i >= this.leagueMid.length) return NaN;
+    return this.contrast(fit.at + i, [fit.at + j]);
   }
 
   /** The tier a team mostly plays at, as of the last fit. */
@@ -584,6 +763,124 @@ export class Strengths {
       { a: away(a), b: away(b) },
     );
   }
+}
+
+/**
+ * §11.5: what the maps say of each league as of a fit. Its usual tier (most of its weighted
+ * maps); whether it is open, being tier S (an international) or holding under a third of its
+ * participants' maps (each participant weighted by its maps there); each team's usual league
+ * among the closed ones (most of its weighted maps; none where every league it played is
+ * open); and the maps between two of a league's usual teams and against other leagues' teams.
+ * The rule and its numbers are the study's (`dynamic.ts`, `league.open`).
+ */
+function leaguesOf(recs: readonly Rec[], weights: Float64Array, n: number, NL: number) {
+  const K = TIERS.length;
+  const byLeague = new Map<number, Map<number, number>>();
+  const leagueTier = new Float64Array(NL * K);
+  for (let k = 0; k < recs.length; k++) {
+    const r = recs[k]!;
+    if (r.league < 0) continue;
+    const w = weights[k]! * (r.wa + r.wb);
+    leagueTier[r.league * K + r.tier]! += w;
+    for (const t of [r.a, r.b]) {
+      const mm = byLeague.get(t) ?? new Map<number, number>();
+      mm.set(r.league, (mm.get(r.league) ?? 0) + w);
+      byLeague.set(t, mm);
+    }
+  }
+  const own = new Float64Array(NL);
+  const theirs = new Float64Array(NL);
+  for (const mm of byLeague.values()) {
+    let total = 0;
+    for (const w of mm.values()) total += w;
+    for (const [l, w] of mm) {
+      own[l]! += (w * w) / total;
+      theirs[l]! += w;
+    }
+  }
+  const share = Float64Array.from(own, (w, l) => (theirs[l]! > 0 ? w / theirs[l]! : 0));
+  const tierIndex = new Int8Array(NL);
+  for (let l = 0; l < NL; l++) {
+    let best = K - 1;
+    for (let k = 0; k < K; k++) if (leagueTier[l * K + k]! > leagueTier[l * K + best]!) best = k;
+    tierIndex[l] = best;
+  }
+  const open = Uint8Array.from(share, (x, l) => (x < 1 / 3 || tierIndex[l] === 0 ? 1 : 0));
+  const home = new Int32Array(n).fill(-1);
+  for (const [t, mm] of byLeague) {
+    let best = -1;
+    let top = 0;
+    for (const [l, w] of mm)
+      if (!open[l] && (w > top || (w === top && l < best))) [best, top] = [l, w];
+    home[t] = best;
+  }
+  const info = Array.from({ length: NL }, (_, l) => ({
+    tierIndex: tierIndex[l]!,
+    tier: TIERS[tierIndex[l]!]!,
+    open: open[l] === 1,
+    share: share[l]!,
+    teams: 0,
+    inside: 0,
+    cross: 0,
+  }));
+  for (let t = 0; t < n; t++) if (home[t]! >= 0) info[home[t]!]!.teams++;
+  for (let k = 0; k < recs.length; k++) {
+    const r = recs[k]!;
+    const ha = home[r.a]!;
+    const hb = home[r.b]!;
+    const maps = weights[k]! * (r.wa + r.wb);
+    if (ha >= 0 && hb >= 0 && ha !== hb) {
+      info[ha]!.cross += maps;
+      info[hb]!.cross += maps;
+    } else if (ha >= 0 && ha === hb) info[ha]!.inside += maps;
+  }
+  return { home, info };
+}
+
+/**
+ * H⁻¹·rhs by conjugate gradients preconditioned by the diagonal, for a contrast's variance:
+ * the same method as the fit's Newton steps, run to a tighter end.
+ */
+function solve(
+  times: (v: Float64Array, out: Float64Array) => void,
+  dg: Float64Array,
+  rhs: Float64Array,
+): Float64Array {
+  const size = rhs.length;
+  const out = new Float64Array(size);
+  const res = Float64Array.from(rhs);
+  const z = Float64Array.from(res, (r, i) => r / dg[i]!);
+  const dir = Float64Array.from(z);
+  const hd = new Float64Array(size);
+  let rz = 0;
+  let rr0 = 0;
+  for (let i = 0; i < size; i++) {
+    rz += res[i]! * z[i]!;
+    rr0 += res[i]! * res[i]!;
+  }
+  for (let it = 0; it < 2000 && rr0 > 0; it++) {
+    times(dir, hd);
+    let dHd = 0;
+    for (let i = 0; i < size; i++) dHd += dir[i]! * hd[i]!;
+    if (dHd <= 0) break;
+    const alpha = rz / dHd;
+    let rr = 0;
+    for (let i = 0; i < size; i++) {
+      out[i]! += alpha * dir[i]!;
+      res[i]! -= alpha * hd[i]!;
+      rr += res[i]! * res[i]!;
+    }
+    if (rr < 1e-12 * rr0) break;
+    let next = 0;
+    for (let i = 0; i < size; i++) {
+      z[i] = res[i]! / dg[i]!;
+      next += res[i]! * z[i]!;
+    }
+    const beta = next / rz;
+    rz = next;
+    for (let i = 0; i < size; i++) dir[i] = z[i]! + beta * dir[i]!;
+  }
+  return out;
 }
 
 /** Strengths fitted once, as of `now`, from results in any order. */

@@ -304,6 +304,119 @@ describe("strengths (§4.5)", () => {
   });
 });
 
+/**
+ * A made-up world of two leagues (§11.5): eight teams each, the first league a whole logit
+ * stronger, playing best of threes inside their league week after week, meeting only at a few
+ * cross matches, and once a year at an international of tier S that every team attends.
+ */
+function twoLeagues(seed: number) {
+  const random = rng(seed);
+  const teams = [
+    ...Array.from({ length: 8 }, (_, i) => ({
+      id: `a${i}`,
+      league: "ps-league-1",
+      theta: 0.5 + (i - 4) / 8,
+    })),
+    ...Array.from({ length: 8 }, (_, i) => ({
+      id: `b${i}`,
+      league: "ps-league-2",
+      theta: -0.5 + (i - 4) / 8,
+    })),
+  ];
+  const start = Date.UTC(2025, 0, 6);
+  const results: SeriesPlayed[] = [];
+  const play = (
+    a: (typeof teams)[0],
+    b: (typeof teams)[0],
+    at: number,
+    league: string,
+    tier: string,
+  ) => {
+    const p = 1 / (1 + Math.exp(-(a.theta - b.theta)));
+    let wa = 0;
+    let wb = 0;
+    while (wa < 2 && wb < 2) {
+      if (random() < p) wa++;
+      else wb++;
+    }
+    results.push({
+      at,
+      teams: [a.id, b.id],
+      score: [wa, wb],
+      winner: wa > wb ? 0 : 1,
+      tier,
+      league,
+    });
+  };
+  for (let w = 0; w < 40; w++)
+    for (const pool of [teams.slice(0, 8), teams.slice(8)])
+      for (let k = 0; k < 6; k++) {
+        const a = pool[Math.floor(random() * 8)]!;
+        const b = pool[Math.floor(random() * 8)]!;
+        if (a !== b) play(a, b, start + w * 7 * DAY + k * 3600_000, a.league, "c");
+      }
+  // A few cross matches, in a small cup of its own (open: under a third of its teams' maps).
+  for (let k = 0; k < 12; k++)
+    play(
+      teams[k % 8]!,
+      teams[8 + ((k * 3) % 8)]!,
+      start + (5 + 3 * k) * 7 * DAY,
+      "ps-league-9",
+      "b",
+    );
+  // An international: every team, round robin, in one week.
+  for (let i = 0; i < 16; i++)
+    for (let j = i + 1; j < 16; j++)
+      play(teams[i]!, teams[j]!, start + 30 * 7 * DAY + i * 3600_000, "ps-league-7", "s");
+  return { teams, results, end: start + 40 * 7 * DAY };
+}
+
+describe("league middles (§11.5–§11.7)", () => {
+  test("with no league on any result, the fit is today's exactly", () => {
+    const { results, end } = league(21);
+    const shipped = strengthsOf(results, end).strengths();
+    expect(strengthsOf(results, end, { leagueSd: 1.5 }).strengths()).toEqual(shipped);
+    // And with leagues on the results but the option off, they are not looked at.
+    const labelled = results.map((r, i) => ({ ...r, league: `ps-league-${i % 3}` }));
+    expect(strengthsOf(labelled, end).strengths()).toEqual(shipped);
+  });
+
+  test("the league middles recover the gap between two leagues that rarely meet", () => {
+    const { results, end } = twoLeagues(4);
+    const s = strengthsOf(results, end, { leagueSd: 1.5, playerSd: 0 });
+    const rows = s.leagues();
+    const one = rows.find((l) => l.league === "ps-league-1")!;
+    const two = rows.find((l) => l.league === "ps-league-2")!;
+    // The true gap is a logit, 174 points; the priors pull it in a little.
+    expect(one.rating - two.rating).toBeGreaterThan(90);
+    expect(one.rating - two.rating).toBeLessThan(260);
+    expect(one.teams).toBe(8);
+    expect(one.deviation).toBeGreaterThan(0);
+    expect(s.leagueGap("ps-league-1", "ps-league-2")).toBeGreaterThan(0);
+    // A team of the strong league stands above a team of the weak one it was as strong as
+    // inside its own league.
+    expect(s.strength("a4")!.rating).toBeGreaterThan(s.strength("b4")!.rating);
+  });
+
+  test("an international or an open cup is never a team's usual league", () => {
+    const { teams, results, end } = twoLeagues(5);
+    const s = strengthsOf(results, end, { leagueSd: 1.5, playerSd: 0 });
+    for (const t of teams) expect(s.homeLeagueOf(t.id)).toBe(t.league);
+    const rows = s.leagues();
+    expect(rows.find((l) => l.league === "ps-league-7")).toMatchObject({
+      open: true,
+      teams: 0,
+      tier: "s",
+    });
+    expect(rows.find((l) => l.league === "ps-league-9")).toMatchObject({ open: true, teams: 0 });
+    expect(rows.find((l) => l.league === "ps-league-7")!.deviation).toBeNaN();
+    // Teams are tagged with their league in the store's rows.
+    expect(ratedOf("lol", s, new Map(), end).find((r) => r.team === "a1")?.league).toBe(
+      "ps-league-1",
+    );
+  });
+});
+
 describe("chess (§8)", () => {
   test("the three ends add up, and White has the edge between equals", () => {
     const o = chessOutcome(2500, 2500);

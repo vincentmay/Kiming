@@ -188,17 +188,58 @@ export interface RatingGroup {
   deviation: number;
   /** Teams of the group seen within half a year. */
   teams: number;
-  /** Its best placed teams, best first. */
+  /** Its best teams, best first: a tier's placed three; a league's usual teams. */
   best: string[];
+  /** A league's (RATINGS.md §11.6): its name and picture, place among the shown leagues, usual
+   * tier, maps against other leagues, and the chance it stands above the next one down. */
+  name?: string;
+  image?: string;
+  rank?: number;
+  tier?: string;
+  cross?: number;
+  above?: number;
 }
 
 /** The history key of a group of a game. */
 export const groupHistoryKey = (game: string, group: string) => `group:${game}:${group}`;
 
 /** A group's name for the screens: "Tier S" for PandaScore's tiers. */
-export function groupName(key: string): string {
+export function groupName(key: string, name?: string): string {
   const tier = /^tier:(\w)$/.exec(key)?.[1];
-  return tier ? `Tier ${tier.toUpperCase()}` : key.replace(/^league:/, "");
+  return tier ? `Tier ${tier.toUpperCase()}` : (name ?? "League");
+}
+
+/**
+ * What a game's Leagues view shows (RATINGS.md §11.6): League's own leagues where the store
+ * keeps them, by Kiming's strength, each with the chance it stands above the next; elsewhere
+ * the level of each tier's events. Tier S is left out for CS2, whose top tier's middle swings as
+ * teams' usual tier flips between S and A. Undefined while on its way; empty where the store
+ * keeps nothing yet.
+ */
+export function useLeagueView(
+  game: string,
+): { kind: "league" | "tier"; groups: RatingGroup[] } | undefined {
+  const groups = useRatingGroups(game);
+  return useMemo(() => {
+    if (!groups) return undefined;
+    const leagues = groups
+      .filter((g) => g.kind === "league")
+      .sort((x, y) => (x.rank ?? 99) - (y.rank ?? 99));
+    if (leagues.length) return { kind: "league", groups: leagues };
+    return {
+      kind: "tier",
+      groups: groups.filter((g) => g.kind === "tier" && !(game === "cs2" && g.key === "tier:s")),
+    };
+  }, [groups, game]);
+}
+
+/** The names of a game's leagues, by key, for the tags of its tables. */
+export function useLeagueNames(game: string): Map<string, string> {
+  const groups = useRatingGroups(game);
+  return useMemo(
+    () => new Map((groups ?? []).flatMap((g) => (g.name ? [[g.key, g.name] as const] : []))),
+    [groups],
+  );
 }
 
 /** A game's groups, the strongest first; empty where the store keeps none yet. */

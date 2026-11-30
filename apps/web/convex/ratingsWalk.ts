@@ -1,4 +1,10 @@
-import { RECENT, type SeriesPlayed, Strengths, bestOfScore } from "@bearing/domain/predict";
+import {
+  RECENT,
+  type SeriesPlayed,
+  Strengths,
+  bestOfScore,
+  strengthOptionsFor,
+} from "@bearing/domain/predict";
 
 /**
  * The pure part of Kiming's ratings jobs (`ratingsNode.ts`, `ratings.ts`): weeks, line-ups in
@@ -98,7 +104,7 @@ export function walkWeeks(
   }: { from: number; to: number; keep?: number; seasons?: number },
 ): { points: Point[]; seasons: SeasonDelta[] } {
   const sorted = [...results].sort((x, y) => x.at - y.at);
-  const model = new Strengths();
+  const model = new Strengths(strengthOptionsFor(game));
   const points: Point[] = [];
   const seasons = new Map<string, SeasonDelta>();
   const yearOf = (t: number) => String(new Date(t).getUTCFullYear());
@@ -159,7 +165,7 @@ export function walkWeeks(
       if (!season.peak || p.rating > season.peak.rating) season.peak = { at, rating: p.rating };
       season.start ??= { at, rating: p.rating };
     }
-    if (at >= keep)
+    if (at >= keep) {
       for (const [tier, m] of Object.entries(model.middles()))
         points.push({
           key: groupKey(game, `tier:${tier}`),
@@ -167,6 +173,92 @@ export function walkWeeks(
           rating: Math.round(m.rating),
           deviation: Math.round(m.deviation),
         });
+      // A league's history starts at its first week under the gate (RATINGS.md §11.6).
+      for (const l of shownLeagues(model, at))
+        points.push({
+          key: groupKey(game, l.key),
+          at,
+          rating: Math.round(l.rating),
+          deviation: Math.round(l.deviation),
+        });
+    }
   }
   return { points, seasons: [...seasons.values()] };
+}
+
+/** §11.6: a league is shown only while its gap to the others is surer than this, in points. */
+export const LEAGUE_SHOWN = 120;
+/** §11.6: and only with at least this many usual teams that played within half a year. */
+const LEAGUE_TEAMS = 4;
+
+/** A league as the Leagues ranking shows it (RATINGS.md §11.6). */
+export interface ShownLeague {
+  key: string;
+  rating: number;
+  deviation: number;
+  /** 1 for the strongest, among the shown only. */
+  rank: number;
+  /** The chance it stands above the next one down, from the deviation of the gap between them. */
+  above?: number;
+  tier: string;
+  /** Its usual teams that played within half a year, strongest first. */
+  teams: string[];
+  /** Its maps against other leagues' teams, at their time weight. */
+  cross: number;
+}
+
+/**
+ * The leagues of a fit that the Leagues ranking shows (RATINGS.md §11.6): not open, four or more
+ * usual teams that played within half a year, most of their play inside the league (maps
+ * between its own teams at least half its maps against other leagues), and a gap to the others
+ * known to better than 120 points. The strongest first, each with the chance it stands above
+ * the next. Empty for a fit without leagues.
+ */
+export function shownLeagues(model: Strengths, at: number): ShownLeague[] {
+  const rows = model.leagues();
+  if (!rows.length) return [];
+  const active = new Map<string, { team: string; rating: number }[]>();
+  for (const s of model.strengths()) {
+    if (at - s.lastPlayed > RECENT) continue;
+    const league = model.homeLeagueOf(s.team);
+    if (!league) continue;
+    const list = active.get(league) ?? [];
+    list.push({ team: s.team, rating: s.rating });
+    active.set(league, list);
+  }
+  const shown = rows
+    .filter(
+      (l) =>
+        !l.open &&
+        (active.get(l.league)?.length ?? 0) >= LEAGUE_TEAMS &&
+        l.inside >= l.cross / 2 &&
+        l.deviation < LEAGUE_SHOWN,
+    )
+    .sort((x, y) => y.rating - x.rating);
+  return shown.map((l, i) => {
+    const next = shown[i + 1];
+    const gap = next ? model.leagueGap(l.league, next.league) : NaN;
+    return {
+      key: l.league,
+      rating: l.rating,
+      deviation: l.deviation,
+      rank: i + 1,
+      ...(next && gap > 0 && { above: normal((l.rating - next.rating) / gap) }),
+      tier: l.tier,
+      teams: (active.get(l.league) ?? []).sort((x, y) => y.rating - x.rating).map((t) => t.team),
+      cross: l.cross,
+    };
+  });
+}
+
+/** The standard normal's distribution function (Abramowitz & Stegun 7.1.26, to 1.5e-7). */
+export function normal(z: number): number {
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const y =
+    1 -
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
+      t *
+      Math.exp(-x * x);
+  return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
 }

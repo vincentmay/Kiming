@@ -305,6 +305,16 @@ export default defineSchema({
     /** Series score, in the order of the teams. */
     score: v.array(v.number()),
     tier: v.optional(v.string()),
+    /**
+     * RATINGS.md §11.8, from the same payload, where it says: the league (`ps-league-<id>`), the
+     * event (`ps-serie-<id>`), the stage (`ps-stage-<id>`), and whether the stage was played
+     * on a LAN (true) or online (false). Results kept before these came are filled in from the
+     * events once (`ratings.fillLeagues`).
+     */
+    league: v.optional(v.string()),
+    event: v.optional(v.string()),
+    stage: v.optional(v.string()),
+    lan: v.optional(v.boolean()),
   })
     .index("by_key", ["key"])
     .index("by_game_and_at", ["game", "at"])
@@ -352,6 +362,30 @@ export default defineSchema({
     // A group's placed teams, best first (`ratings.group`).
     .index("by_game_and_league_and_rank", ["game", "league", "rank"]),
   /**
+   * The leagues the results name, by PandaScore's id: their names and pictures, kept as the
+   * results are read (no request of their own), for the Leagues ranking (RATINGS.md §11.6).
+   */
+  leagues: defineTable({
+    key: v.string(),
+    game: disciplineId,
+    name: v.string(),
+    image: v.optional(v.string()),
+  })
+    .index("by_key", ["key"])
+    .index("by_game", ["game"]),
+  /**
+   * A team's region as a source names it, where one does: Valve's regional standings for CS2
+   * ("europe", "americas", "asia"), read with the invitations the seasons job reads anyway
+   * (RATINGS.md §11.8). One row per team, rewritten when the region changes.
+   */
+  regions: defineTable({
+    team: v.string(),
+    game: disciplineId,
+    region: v.string(),
+    /** The day of the standings it was read from. */
+    day: v.string(),
+  }).index("by_team", ["team"]),
+  /**
    * Where each group of teams stands in Kiming's strengths, per game (RATINGS.md §4.6): for now
    * the tiers, whose middles the fit works out with the teams; a league's own row can join them
    * under its own key. Written by the daily recompute where a figure changed.
@@ -365,8 +399,16 @@ export default defineSchema({
     deviation: v.number(),
     /** Teams of the group with a strength, seen within half a year. */
     teams: v.number(),
-    /** Its best placed teams, best first, three at most. */
+    /** Its best teams, best first: a tier's placed three; a league's usual teams (§11.6). */
     best: v.array(v.string()),
+    /** A league's name and picture, place among the shown leagues, usual tier, maps against
+     * other leagues (at their weight), and the chance it stands above the next one down. */
+    name: v.optional(v.string()),
+    image: v.optional(v.string()),
+    rank: v.optional(v.number()),
+    tier: v.optional(v.string()),
+    cross: v.optional(v.number()),
+    above: v.optional(v.number()),
   }).index("by_game_and_key", ["game", "key"]),
   /**
    * Kiming's strengths over time, one point a week (the Monday's fit) per team and per group,

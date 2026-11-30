@@ -7,7 +7,8 @@ import {
   groupName,
   isRated,
   isStrength,
-  useRatingGroups,
+  useLeagueNames,
+  useLeagueView,
   useRatings,
   useSeasonRating,
   useStrengthHistory,
@@ -32,6 +33,7 @@ export function KimingRating({
 }) {
   const history = useStrengthHistory(team, board.now);
   const season = useSeasonRating(team);
+  const names = useLeagueNames(rating?.game ?? "");
   if (!rating || !isStrength(rating) || (history.length < 2 && !season)) return null;
   return (
     <section className="bx-kr">
@@ -40,7 +42,9 @@ export function KimingRating({
           Kiming rating
           <AboutRatings />
         </span>
-        {rating.league ? <small>Measured against {groupName(rating.league)}</small> : null}
+        {rating.league ? (
+          <small>Measured against {groupName(rating.league, names.get(rating.league))}</small>
+        ) : null}
       </h2>
       <div className="bx-panel bx-kr-in">
         <div className="bx-kr-now">
@@ -183,7 +187,7 @@ export function FieldStrength({
   render: (title: string, sub: string) => ReactNode;
 }) {
   const ratings = useRatings(ids);
-  const groups = useRatingGroups(game);
+  const groups = useLeagueView(game)?.groups;
   if (!isRated(game) || !groups?.length) return null;
   const best = [...ratings.values()]
     .filter(isStrength)
@@ -197,6 +201,6 @@ export function FieldStrength({
   );
   return render(
     `Field strength ${mean}`,
-    `Best ${best.length} · about ${groupName(near.key)} level`,
+    `Best ${best.length} · about ${groupName(near.key, near.name)} level`,
   );
 }

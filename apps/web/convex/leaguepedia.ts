@@ -246,6 +246,7 @@ export const apply = internalMutation({
         scores: v.optional(numbers),
         objectives: game.fields.objectives,
         clock: v.optional(v.number()),
+        patch: v.optional(v.string()),
       }),
     ),
   },
@@ -268,6 +269,7 @@ export const apply = internalMutation({
         scores: g.scores ?? read.scores,
         objectives: g.objectives ?? read.objectives,
         clock: g.clock ?? read.clock,
+        patch: g.patch ?? read.patch,
       };
     });
     await ctx.db.patch("matches", row._id, { doc: { ...row.doc, games } });
@@ -375,6 +377,7 @@ export const enrich = internalAction({
             scores: game.scores,
             objectives: game.objectives,
             clock: game.clock,
+            patch: game.patch,
           })),
         });
       }

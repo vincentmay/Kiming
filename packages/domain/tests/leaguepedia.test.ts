@@ -85,6 +85,12 @@ describe("Leaguepedia", () => {
     expect(four?.scores).toEqual([21, 11]);
     expect(four?.objectives?.towers).toEqual([10, 5]);
     expect(four?.draft?.patch).toBe("16.22.1");
+    // The game's own version, where the wiki gives it (RATINGS.md §11.8), apart from the
+    // pictures' version above.
+    expect(four?.patch).toBeUndefined();
+    expect(readGame({ ...games[3]!, patch: "25.22" }, players, sides, rosters)?.patch).toBe(
+      "25.22",
+    );
     expect(four?.draft?.picks[0]?.map((c) => c.name)).toEqual([
       "Gwen",
       "Nocturne",

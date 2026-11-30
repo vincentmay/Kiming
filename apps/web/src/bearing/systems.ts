@@ -2,7 +2,14 @@ import { type Atlas, type DisciplineId, type Match, winnerOf } from "@bearing/do
 import { useMemo } from "react";
 import { withheldOf } from "../lib/later";
 import { type Rated } from "@bearing/domain/rating";
-import { isRated, useGroupRatings, useStrengthHistories, useTopRatings } from "../lib/ratings";
+import {
+  groupName,
+  isRated,
+  useGroupRatings,
+  useLeagueNames,
+  useStrengthHistories,
+  useTopRatings,
+} from "../lib/ratings";
 import { useArchived } from "../lib/world";
 import type { Board } from "./board";
 
@@ -33,8 +40,10 @@ export interface Place {
   lastPlayed?: number;
   /** A word about who it is: a chess title. */
   note?: string;
-  /** Kiming's: the group its strength is measured against (`tier:a`). */
+  /** Kiming's: the group its strength is measured against (`tier:a`, `ps-league-293`), and its
+   * name for a tag ("Tier A", "LCK"). */
   league?: string;
+  leagueName?: string;
   /** Kiming's: the rating week by week over the last half year, oldest first. */
   trend?: number[];
 }
@@ -134,6 +143,7 @@ export function useSystems(
   const ids = useMemo(() => top?.map((r) => r.team) ?? NONE, [top]);
   const archived = useArchived(own.atlas, NONE, ids);
   const trends = useStrengthHistories(ids, own.now);
+  const names = useLeagueNames(game);
   const atlas = archived.atlas;
   const board = useMemo(() => ({ ...own, atlas }), [own, atlas]);
   const systems = useMemo(() => {
@@ -155,6 +165,7 @@ export function useSystems(
           series: r.series,
           lastPlayed: r.lastPlayed,
           league: r.league,
+          leagueName: r.league ? groupName(r.league, names.get(r.league)) : undefined,
           trend: trends.get(r.team)?.map((p) => p.rating),
         })),
       });
@@ -188,7 +199,7 @@ export function useSystems(
         places: fide,
       });
     return out;
-  }, [top, atlas, game, trends]);
+  }, [top, atlas, game, trends, names]);
   return { systems, board, waiting: isRated(game) && top === undefined };
 }
 

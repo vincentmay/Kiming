@@ -65,6 +65,14 @@ function Teams() {
         towards 50% and marked <em>rough</em>; when it knows too little, it says so instead of
         guessing.
       </p>
+      <h3>Leagues and tier levels</h3>
+      <p>
+        A League of Legends league's figure is where a typical team of it stands, from every map its
+        teams played, including against other leagues; its teams are measured against it. A league
+        is shown only once enough of those meetings tie it to the others, and the percentage is the
+        chance it stands above the next league down. For CS2 and Rocket League, the figure is the
+        level of each tier's events instead.
+      </p>
       <h3>How good is it?</h3>
       <p>
         Tested on every series from March to November 2026, before each was played: the favourite

@@ -27,9 +27,22 @@ export * from "./season.ts";
 export * from "./series.ts";
 export * from "./strength.ts";
 
+/** §11.7: the spread of a league's middle around its tier's, for the one game it helps. */
+export const LEAGUE_SD = 1.5;
+
+/**
+ * The settings for one game: the study's, with league middles for League alone (RATINGS.md
+ * §11.7). CS2's "leagues" are organisers' circuits and Rocket League's regions are lopsided, so
+ * both keep the tier middles.
+ */
+export function strengthOptionsFor(game: string): Partial<StrengthOptions> {
+  return game === "lol" ? { leagueSd: LEAGUE_SD } : {};
+}
+
 /**
  * The key of the group a team's strength is measured against, as the store keeps it: its usual
- * tier for now (`tier:a`). A study of leagues' own middles may add `league:<id>` keys beside.
+ * usual league where the fit has leagues (`ps-league-<id>`, League only), else its usual tier
+ * (`tier:a`).
  */
 export const groupOf = (tier: Tier | undefined): string | undefined =>
   tier ? `tier:${tier}` : undefined;
@@ -58,7 +71,12 @@ export function rateByStrength(
       }
     });
   }
-  return ratedOf(game, strengthsOf(list, now, options), names, now);
+  return ratedOf(
+    game,
+    strengthsOf(list, now, { ...strengthOptionsFor(game), ...options }),
+    names,
+    now,
+  );
 }
 
 /**
@@ -85,7 +103,7 @@ export function ratedOf(
       series: s.series,
       lastPlayed: s.lastPlayed,
       rank: places.get(s.team),
-      league: groupOf(model.homeTier(s.team)),
+      league: model.homeLeagueOf(s.team) ?? groupOf(model.homeTier(s.team)),
     }),
   );
 }

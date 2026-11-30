@@ -38,6 +38,8 @@ export interface LpGame {
   dragons2: string;
   barons1: string;
   barons2: string;
+  /** The version of the game it was played on: "26.01" (RATINGS.md §11.8). */
+  patch: string;
 }
 
 /** One row of the table of player lines, with the names asked for in `playersUrl`. */
@@ -79,6 +81,7 @@ const GAME_FIELDS: Record<keyof LpGame, string> = {
   dragons2: "Team2Dragons",
   barons1: "Team1Barons",
   barons2: "Team2Barons",
+  patch: "Patch",
 };
 
 const PLAYER_FIELDS: Record<keyof LpPlayer, string> = {
@@ -266,7 +269,7 @@ export function readGame(
   art?: { patch: string; keys: Map<string, string> },
 ): Pick<
   GameResult,
-  "firstSide" | "draft" | "lines" | "scores" | "objectives" | "clock" | "winner"
+  "firstSide" | "draft" | "lines" | "scores" | "objectives" | "clock" | "winner" | "patch"
 > | null {
   const blue = sides.findIndex((s) => isTeam(game.team1, s));
   if (blue < 0 || sides.length !== 2) return null;
@@ -315,6 +318,7 @@ export function readGame(
     scores: pair(game.kills1, game.kills2),
     objectives: towers && dragons && barons && gold ? { towers, dragons, barons, gold } : undefined,
     clock: minutes ? Math.round(minutes * 60) : undefined,
+    patch: game.patch?.trim() || undefined,
   };
 }
 

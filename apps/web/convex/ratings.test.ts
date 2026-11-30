@@ -101,7 +101,17 @@ describe("the backfill", () => {
         const page = Number(new URL(url).searchParams.get("page"));
         if (!url.includes("/csgo/") || page > 1) return Response.json([]);
         return Response.json([
-          past(1, 1, 10, 11, 10),
+          past(1, 1, 10, 11, 10, {
+            league_id: 77,
+            serie_id: 88,
+            tournament_id: 99,
+            tournament: { tier: "c", type: "offline" },
+            league: {
+              id: 77,
+              name: "CCT Europe",
+              image_url: "https://x/images/league/image/77/a.png",
+            },
+          }),
           past(2, 2, 11, 12, 12),
           past(3, 3, 10, 12, 10, { forfeit: true }),
           past(4, 4, 10, 13, 10, { opponents: [{ type: "Team", opponent: { id: 10 } }] }),
@@ -122,6 +132,15 @@ describe("the backfill", () => {
       score: [1, 2],
       tier: "c",
     });
+    expect(rows.find((r) => r.key === "ps-match-1")).toMatchObject({
+      league: "ps-league-77",
+      event: "ps-serie-88",
+      stage: "ps-stage-99",
+      lan: true,
+    });
+    expect(await t.query(internal.ratings.leaguesOf, { game: "cs2" })).toMatchObject([
+      { key: "ps-league-77", name: "CCT Europe" },
+    ]);
     // One short page per game ends its first pass; the next pass begins where it did.
     expect(asked).toHaveLength(3);
     expect(asked[0]).toContain(
@@ -440,5 +459,170 @@ describe("a season, week by week", () => {
     expect(won).toBe(counted.length);
     expect(expected).toBeCloseTo(counted.length, 9);
     expect(points.some((p) => p.key === "group:cs2:tier:a")).toBe(true);
+  });
+});
+
+describe("leagues (RATINGS.md §11)", () => {
+  /** Two League leagues a logit apart, meeting at a few cross matches, as the store keeps them. */
+  async function twoLeagues() {
+    const t = await live();
+    await t.run(async (ctx) => {
+      let id = 0;
+      const strength = (team: number) => (team < 6 ? 0.6 : -0.6) + ((team % 6) - 2.5) / 6;
+      // The same made-up results every run: a fixed sequence, no randomness.
+      const play = async (a: number, b: number, at: number, league: string, tier: string) => {
+        const p = 1 / (1 + Math.exp(-(strength(a) - strength(b))));
+        const wins = p > 0.5 ? [2, (id % 3) % 2] : [(id % 3) % 2, 2];
+        await ctx.db.insert("results", {
+          key: `ps-match-${++id}`,
+          game: "lol",
+          at,
+          teams: [`ps-team-${a}`, `ps-team-${b}`],
+          names: [`Team ${a}`, `Team ${b}`],
+          winner: wins[0]! > wins[1]! ? 0 : 1,
+          score: wins,
+          tier,
+          league,
+        });
+      };
+      for (let week = 30; week > 0; week--)
+        for (const base of [0, 6])
+          for (let i = 0; i < 6; i++)
+            await play(
+              base + i,
+              base + ((i + week) % 6 === i ? (i + 1) % 6 : (i + week) % 6),
+              NOW - week * 7 * DAY + i * 60_000,
+              base ? "ps-league-2" : "ps-league-1",
+              "c",
+            );
+      for (let k = 0; k < 10; k++)
+        await play(
+          k % 6,
+          6 + ((k * 5) % 6),
+          NOW - (25 - 2 * k) * 7 * DAY + 3_600_000,
+          "ps-league-9",
+          "b",
+        );
+      await ctx.db.insert("leagues", { key: "ps-league-1", game: "lol", name: "Strong League" });
+      await ctx.db.insert("leagues", { key: "ps-league-2", game: "lol", name: "Weak League" });
+    });
+    return t;
+  }
+
+  test("League's leagues are ranked, with their names, a chance above the next, and a history", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const t = await twoLeagues();
+    await t.action(internal.ratingsNode.recompute, {});
+    const groups = await t.query(api.ratings.groups, { game: "lol" });
+    const leagues = groups.filter((g) => g.kind === "league").sort((x, y) => x.rank! - y.rank!);
+    expect(leagues.map((l) => [l.key, l.name, l.rank])).toEqual([
+      ["ps-league-1", "Strong League", 1],
+      ["ps-league-2", "Weak League", 2],
+    ]);
+    expect(leagues[0]!.rating).toBeGreaterThan(leagues[1]!.rating);
+    expect(leagues[0]!.above).toBeGreaterThan(0.5);
+    expect(leagues[1]!.above).toBeUndefined();
+    expect(leagues[0]!.teams).toBe(6);
+    expect(leagues[0]!.deviation).toBeLessThan(120);
+    // The cup the two leagues met in is open: nobody's league, never shown.
+    expect(groups.some((g) => g.key === "ps-league-9")).toBe(false);
+    // Each team is tagged with its league, and a league's table is its own teams.
+    const one = await t.query(api.ratings.group, { game: "lol", league: "ps-league-1" });
+    expect(one.length).toBeGreaterThan(0);
+    expect(one.every((r) => r.league === "ps-league-1")).toBe(true);
+    const [history] = await t.query(api.ratings.history, { keys: ["group:lol:ps-league-1"] });
+    expect(history!.points.length).toBeGreaterThan(0);
+  });
+
+  test("CS2 keeps its tiers: no league rows, whatever the results say", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const t = await live();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 40; i++)
+        await ctx.db.insert("results", {
+          key: `ps-match-${i}`,
+          game: "cs2",
+          at: NOW - (i + 1) * DAY,
+          teams: [`ps-team-${i % 5}`, `ps-team-${(i % 5) + 1}`],
+          names: ["A", "B"],
+          winner: 0,
+          score: [2, 1],
+          tier: "c",
+          league: "ps-league-5",
+        });
+    });
+    await t.action(internal.ratingsNode.recompute, {});
+    const groups = await t.query(api.ratings.groups, { game: "cs2" });
+    expect(groups.every((g) => g.kind === "tier")).toBe(true);
+    const rows = await t.query(api.ratings.of, { ids: ["ps-team-1"] });
+    expect(rows[0]!.league).toMatch(/^tier:/);
+  });
+
+  test("results kept before get their league, event and stage from the events, once", async () => {
+    const t = await live();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("results", {
+        key: "ps-match-77",
+        game: "lol",
+        at: NOW,
+        teams: ["ps-team-1", "ps-team-2"],
+        names: ["A", "B"],
+        winner: 0,
+        score: [2, 0],
+      });
+      const doc = {
+        id: "ps-serie-500",
+        discipline: "lol" as const,
+        name: "LCK Challengers League 2026 Rounds 1-2",
+        short: "LCK CL",
+        series: "LCK Challengers League",
+        image: "https://cdn.pandascore.co/images/league/image/4106/lck-cl.png",
+        tier: "C" as const,
+        organizer: "",
+        location: null,
+        start: "2026-04-01",
+        end: "2026-05-31",
+        participantIds: [],
+        stages: [
+          {
+            id: "ps-stage-9",
+            name: "Regular season",
+            format: "round-robin" as const,
+            start: "2026-04-01",
+            end: "2026-05-31",
+            explainer: "",
+            rounds: [
+              { id: "r1", name: "Week 1", short: "W1", matchIds: ["ps-match-77", "ps-match-78"] },
+            ],
+          },
+        ],
+        provenance: { source: "PandaScore", checkedAt: "2026-11-28T00:00:00Z" },
+      };
+      await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, doc });
+    });
+    expect(await t.action(internal.ratings.fillLeagues, {})).toBe(1);
+    const row = await t.run((ctx) =>
+      ctx.db
+        .query("results")
+        .withIndex("by_key", (q) => q.eq("key", "ps-match-77"))
+        .first(),
+    );
+    expect(row).toMatchObject({
+      league: "ps-league-4106",
+      event: "ps-serie-500",
+      stage: "ps-stage-9",
+    });
+    expect(await t.query(internal.ratings.leaguesOf, { game: "lol" })).toEqual([
+      {
+        key: "ps-league-4106",
+        game: "lol",
+        name: "LCK Challengers League",
+        image: "https://cdn.pandascore.co/images/league/image/4106/lck-cl.png",
+      },
+    ]);
+    // Run again: nothing more to write.
+    expect(await t.action(internal.ratings.fillLeagues, {})).toBe(0);
   });
 });

@@ -788,21 +788,43 @@
   font-size: 14px;
   font-weight: 850;
 }
+/* A league's name may take two lines rather than lose its end. */
+.bx-lg-row .bx-rr-who b {
+  white-space: normal;
+  line-height: 1.2;
+}
+/* A league's own picture, on a light disc so that dark marks show in dark mode too. */
+.bx-lg-mark[data-image] {
+  background: #fff;
+  overflow: hidden;
+}
+.bx-lg-mark img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
 .bx-rr-who small.bx-lg-best {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 3px 4px;
+  /* Room for the marks' rings when they wrap under the words on a narrow screen. */
+  padding: 1px 0 1px 2px;
+  overflow: visible;
 }
 .bx-lg-best > span {
   margin-right: 6px;
 }
-/* The best three as a small stack of marks, each a little over the one before. */
-.bx-lg-best > .bx-disc {
+/* The best three as a small stack of marks, each a little over the one before; the stack goes
+   under the words as one where the row is narrow. */
+.bx-lg-marks {
+  display: inline-flex;
+  padding-left: 5px;
+  font-style: normal;
+}
+.bx-lg-marks > .bx-disc {
   margin-left: -5px;
   box-shadow: 0 0 0 2px var(--surface);
-}
-.bx-lg-best > span + .bx-disc {
-  margin-left: 0;
 }
 /* The groups as smaller picks over the table they narrow. */
 .bx .bx-lg-picks {

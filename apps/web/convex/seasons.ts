@@ -234,6 +234,30 @@ export const setListed = internalMutation({
   },
 });
 
+/**
+ * CS2 teams' regions as Valve's regional standings place them (RATINGS.md §11.8), from the
+ * files the invitations are read from anyway: a team's row is written only when its region is
+ * new or changed, and never from an older file than the one it was read from.
+ */
+export const putRegions = internalMutation({
+  args: {
+    regions: v.array(v.object({ team: v.string(), region: v.string(), day: v.string() })),
+  },
+  returns: v.null(),
+  handler: async (ctx, { regions }) => {
+    for (const r of regions) {
+      const row = await ctx.db
+        .query("regions")
+        .withIndex("by_team", (q) => q.eq("team", r.team))
+        .first();
+      if (!row) await ctx.db.insert("regions", { ...r, game: "cs2" });
+      else if (row.region !== r.region && row.day <= r.day)
+        await ctx.db.patch("regions", row._id, { region: r.region, day: r.day });
+    }
+    return null;
+  },
+});
+
 export const setPlaces = internalMutation({
   args: { season: v.string(), places: v.array(known) },
   returns: v.null(),
@@ -560,6 +584,7 @@ export const sync = internalAction({
       for (const { season, day } of due) {
         const rules = seasonById(season)!;
         const places: Infer<typeof known>[] = [];
+        const regions: { team: string; region: string; day: string }[] = [];
         let failed = false;
         for (const region of ["europe", "americas", "asia"] as const) {
           const step = rules.steps.find((s) => s.key === `vrs-${region}`);
@@ -572,16 +597,24 @@ export const sync = internalAction({
             failed = true;
             break;
           }
-          for (const s of readStandings(text).slice(0, deep))
+          const standings = readStandings(text);
+          for (const s of standings.slice(0, deep))
             places.push({
               step: `${season}/vrs-${region}`,
               place: s.rank,
               team: idOf(teams, s.team) ?? s.team,
             });
+          // Every team the file places in its region and the store knows: its region.
+          for (const s of standings) {
+            const id = idOf(teams, s.team);
+            if (id) regions.push({ team: id, region, day });
+          }
         }
         // A file that did not come is asked for again tomorrow; nothing half is kept.
         if (!failed && places.length)
           await ctx.runMutation(internal.seasons.setPlaces, { season, places });
+        if (!failed && regions.length)
+          await ctx.runMutation(internal.seasons.putRegions, { regions });
       }
     }
 

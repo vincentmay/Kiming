@@ -1,8 +1,20 @@
-import { type PandaPast, PANDA_GAMES, mapResult } from "@bearing/domain/pandascore";
+import {
+  type PandaPast,
+  PANDA_GAMES,
+  leagueOf,
+  leagueOfEvent,
+  mapResult,
+} from "@bearing/domain/pandascore";
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
+import {
+  type MutationCtx,
+  internalAction,
+  internalMutation,
+  internalQuery,
+  query,
+} from "./_generated/server";
 import { disciplineId } from "./validators";
 import { HISTORY_WEEKS } from "./ratingsWalk";
 
@@ -47,7 +59,34 @@ const result = v.object({
   winner: v.optional(v.number()),
   score: v.array(v.number()),
   tier: v.optional(v.string()),
+  league: v.optional(v.string()),
+  event: v.optional(v.string()),
+  stage: v.optional(v.string()),
+  lan: v.optional(v.boolean()),
 });
+
+/** A league as kept beside the results (`leagues`). */
+const leagueRow = v.object({
+  key: v.string(),
+  game: disciplineId,
+  name: v.string(),
+  image: v.optional(v.string()),
+});
+
+/** Leagues as the results name them, each written only where it is new or changed. */
+async function putLeagueRows(ctx: MutationCtx, leagues: Infer<typeof leagueRow>[]) {
+  for (const doc of leagues) {
+    const row = await ctx.db
+      .query("leagues")
+      .withIndex("by_key", (q) => q.eq("key", doc.key))
+      .first();
+    if (!row) await ctx.db.insert("leagues", doc);
+    else {
+      const { _id, _creationTime, ...was } = row;
+      if (!same(was, doc)) await ctx.db.replace("leagues", _id, doc);
+    }
+  }
+}
 
 /** A team's rating as it is kept and read. */
 export const rated = v.object({
@@ -113,21 +152,33 @@ export function nextProgress(
 
 /** One page of results, and where the reading stands after it; both in one transaction. */
 export const putResults = internalMutation({
-  args: { results: v.array(result), digest: v.object({ key: v.string(), hash: v.string() }) },
+  args: {
+    results: v.array(result),
+    digest: v.object({ key: v.string(), hash: v.string() }),
+    leagues: v.optional(v.array(leagueRow)),
+  },
   returns: v.null(),
-  handler: async (ctx, { results, digest }) => {
-    for (const doc of results) {
+  handler: async (ctx, { results, digest, leagues }) => {
+    for (const fresh of results) {
       const row = await ctx.db
         .query("results")
-        .withIndex("by_key", (q) => q.eq("key", doc.key))
+        .withIndex("by_key", (q) => q.eq("key", fresh.key))
         .first();
-      if (!row) await ctx.db.insert("results", doc);
+      if (!row) await ctx.db.insert("results", fresh);
       else {
         const { _id, _creationTime, ...was } = row;
+        // What the events filled in (`fillLeagues`) stays where the payload says nothing.
+        const doc = {
+          ...fresh,
+          ...(fresh.league === undefined && was.league !== undefined && { league: was.league }),
+          ...(fresh.event === undefined && was.event !== undefined && { event: was.event }),
+          ...(fresh.stage === undefined && was.stage !== undefined && { stage: was.stage }),
+        };
         // A result read again, as the overlap between looks does, is written only if it changed.
         if (!same(was, doc)) await ctx.db.replace("results", _id, doc);
       }
     }
+    if (leagues?.length) await putLeagueRows(ctx, leagues);
     const row = await ctx.db
       .query("digests")
       .withIndex("by_key", (q) => q.eq("key", digest.key))
@@ -178,6 +229,15 @@ export const backfill = internalAction({
           ? ((await response.json().catch(() => null)) as PandaPast[] | null)
           : null;
         const results = (list ?? []).flatMap((m) => mapResult(m, game.discipline) ?? []);
+        // The leagues the page names, once each: kept beside the results for their names.
+        const leagues = [
+          ...new Map(
+            (list ?? []).flatMap((m) => {
+              const l = leagueOf(m);
+              return l ? [[l.key, { ...l, game: game.discipline }] as const] : [];
+            }),
+          ).values(),
+        ];
         const ends = list
           ? list.flatMap((m) => {
               const at = Date.parse(m.begin_at ?? "");
@@ -191,6 +251,7 @@ export const backfill = internalAction({
         await ctx.runMutation(internal.ratings.putResults, {
           results: wanted,
           digest: { key, hash: JSON.stringify(next.progress) },
+          leagues,
         });
         progress = next.progress;
         if (next.over) break;
@@ -212,6 +273,7 @@ export const page = internalQuery({
         winner: v.optional(v.number()),
         score: v.array(v.number()),
         tier: v.optional(v.string()),
+        league: v.optional(v.string()),
       }),
     ),
     isDone: v.boolean(),
@@ -230,6 +292,7 @@ export const page = internalQuery({
         winner: r.winner,
         score: r.score,
         tier: r.tier,
+        league: r.league,
       })),
       isDone: found.isDone,
       continueCursor: found.continueCursor,
@@ -376,13 +439,32 @@ const groupRow = v.object({
   deviation: v.number(),
   teams: v.number(),
   best: v.array(v.string()),
+  // A league's (RATINGS.md §11.6): its name and picture, place among the shown, usual tier,
+  // maps against other leagues and the chance it stands above the next one down.
+  name: v.optional(v.string()),
+  image: v.optional(v.string()),
+  rank: v.optional(v.number()),
+  tier: v.optional(v.string()),
+  cross: v.optional(v.number()),
+  above: v.optional(v.number()),
 });
 
 /** A game's groups as worked out, each written only where it changed. */
 export const putGroups = internalMutation({
-  args: { game: disciplineId, groups: v.array(groupRow) },
+  args: { game: disciplineId, groups: v.array(groupRow), prune: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { game, groups }) => {
+  handler: async (ctx, { game, groups, prune }) => {
+    // A league no longer shown goes: the Leagues ranking shows only those under its gate.
+    if (prune) {
+      const keys = new Set(groups.map((g) => g.key));
+      const rows = await ctx.db
+        .query("ratingGroups")
+        .withIndex("by_game_and_key", (q) => q.eq("game", game))
+        .take(500);
+      for (const row of rows)
+        if (row.kind === "league" && !keys.has(row.key))
+          await ctx.db.delete("ratingGroups", row._id);
+    }
     for (const g of groups) {
       const doc = { game, ...g };
       const row = await ctx.db
@@ -473,6 +555,150 @@ export const putSeasons = internalMutation({
       });
     }
     return null;
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// Leagues of the results kept before they came with them (RATINGS.md §11.6)
+
+/**
+ * One page of a game's events: each one's league (from its picture's address), its own key,
+ * and its stages' match ids. Read only by `fillLeagues`.
+ */
+export const eventsPage = internalQuery({
+  args: { game: disciplineId, paginationOpts: paginationOptsValidator },
+  returns: v.object({
+    events: v.array(
+      v.object({
+        event: v.string(),
+        league: v.optional(leagueRow),
+        stages: v.array(v.object({ stage: v.string(), matches: v.array(v.string()) })),
+      }),
+    ),
+    isDone: v.boolean(),
+    continueCursor: v.string(),
+  }),
+  handler: async (ctx, { game, paginationOpts }) => {
+    const found = await ctx.db
+      .query("tournaments")
+      .withIndex("by_doc_discipline", (q) => q.eq("doc.discipline", game))
+      .paginate(paginationOpts);
+    return {
+      events: found.page
+        .filter((t) => t.key.startsWith("ps-serie-"))
+        .map(({ key, doc }) => {
+          const league = leagueOfEvent(doc);
+          return {
+            event: key,
+            ...(league && { league: { ...league, game } }),
+            stages: doc.stages.map((s) => ({
+              stage: s.id,
+              matches: s.rounds.flatMap((r) => r.matchIds),
+            })),
+          };
+        }),
+      isDone: found.isDone,
+      continueCursor: found.continueCursor,
+    };
+  },
+});
+
+/** Results' league, event and stage, written only where a result has none yet. */
+export const fillResults = internalMutation({
+  args: {
+    items: v.array(
+      v.object({
+        key: v.string(),
+        league: v.optional(v.string()),
+        event: v.string(),
+        stage: v.string(),
+      }),
+    ),
+    leagues: v.array(leagueRow),
+  },
+  returns: v.number(),
+  handler: async (ctx, { items, leagues }) => {
+    let written = 0;
+    for (const item of items) {
+      const row = await ctx.db
+        .query("results")
+        .withIndex("by_key", (q) => q.eq("key", item.key))
+        .first();
+      if (!row) continue;
+      const patch = {
+        ...(row.league === undefined && item.league !== undefined && { league: item.league }),
+        ...(row.event === undefined && { event: item.event }),
+        ...(row.stage === undefined && { stage: item.stage }),
+      };
+      if (!Object.keys(patch).length) continue;
+      await ctx.db.patch("results", row._id, patch);
+      written++;
+    }
+    await putLeagueRows(ctx, leagues);
+    return written;
+  },
+});
+
+/**
+ * Once, after the deployment that keeps leagues with the results (and safe to run again): the
+ * league, event and stage of every result kept before, from the events the store has, by the
+ * match ids their stages list (RATINGS.md §11.6, as the study joined them). Reads each rated
+ * game's events once, about 4 MB in all; writes only where a result has none yet.
+ */
+export const fillLeagues = internalAction({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    let written = 0;
+    for (const { discipline: game } of PANDA_GAMES) {
+      const items: { key: string; league?: string; event: string; stage: string }[] = [];
+      const leagues = new Map<string, Infer<typeof leagueRow>>();
+      let cursor: string | null = null;
+      do {
+        const found: {
+          events: {
+            event: string;
+            league?: Infer<typeof leagueRow>;
+            stages: { stage: string; matches: string[] }[];
+          }[];
+          isDone: boolean;
+          continueCursor: string;
+        } = await ctx.runQuery(internal.ratings.eventsPage, {
+          game,
+          paginationOpts: { numItems: 100, cursor },
+        });
+        for (const e of found.events) {
+          if (e.league) leagues.set(e.league.key, e.league);
+          for (const s of e.stages)
+            for (const key of s.matches)
+              items.push({ key, league: e.league?.key, event: e.event, stage: s.stage });
+        }
+        cursor = found.isDone ? null : found.continueCursor;
+      } while (cursor);
+      const all = [...leagues.values()];
+      for (let i = 0; i < items.length; i += FILL)
+        written += await ctx.runMutation(internal.ratings.fillResults, {
+          items: items.slice(i, i + FILL),
+          leagues: i === 0 ? all : [],
+        });
+    }
+    return written;
+  },
+});
+
+/** Results filled in at once. */
+const FILL = 250;
+
+/** A game's leagues by key, for their names and pictures (`ratingsNode.recompute`). */
+export const leaguesOf = internalQuery({
+  args: { game: disciplineId },
+  returns: v.array(leagueRow),
+  handler: async (ctx, { game }) => {
+    const rows = await ctx.db
+      .query("leagues")
+      .withIndex("by_game", (q) => q.eq("game", game))
+      .take(2000);
+    return rows.map(({ _id, _creationTime, ...doc }) => doc);
   },
 });
 

@@ -6,7 +6,7 @@ import { ChevronDown, Star } from "lucide-react";
 import { useState } from "react";
 import type { Board } from "./board";
 import { useBoard } from "./board";
-import { groupName } from "../lib/ratings";
+import { groupName, useLeagueNames } from "../lib/ratings";
 import {
   Mark,
   Movers,
@@ -100,7 +100,7 @@ export function PlaceRows({
               p.lastPlayed ? `last ${times.date(p.lastPlayed)}` : undefined,
             ].filter(Boolean)
           : [];
-        const tag = full && p.league ? groupName(p.league) : undefined;
+        const tag = full ? p.leagueName : undefined;
         const body = (
           <>
             <span className="bx-rr-n">{p.rank}</span>
@@ -192,6 +192,7 @@ export function RankingPage({
 }) {
   const own = useBoard();
   const { systems, board, waiting } = useSystems(own, discipline, league);
+  const names = useLeagueNames(discipline);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const { atlas } = board;
@@ -237,7 +238,7 @@ export function RankingPage({
           <div className="bx-eh">
             <div>
               <h1>
-                {kimingShown && league ? `${groupName(league)} · ` : ""}
+                {kimingShown && league ? `${groupName(league, names.get(league))} · ` : ""}
                 {system.title}
               </h1>
               <p>

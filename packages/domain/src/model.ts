@@ -338,6 +338,8 @@ export interface GameResult {
   lead?: number[];
   /** LoL: which champions each side took and which it denied the other. */
   draft?: Draft;
+  /** LoL: the version of the game it was played on, as Leaguepedia names it ("26.01"). */
+  patch?: string;
   /**
    * Recordings of this game, one per broadcast that kept one: League's from lolesports, a
    * start.gg set's on its first game, a chess game's own page on Lichess. Never a channel.

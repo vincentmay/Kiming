@@ -1,7 +1,14 @@
 "use node";
 
 import { PANDA_GAMES } from "@bearing/domain/pandascore";
-import { type SeriesPlayed, TIERS, RECENT, ratedOf, strengthsOf } from "@bearing/domain/predict";
+import {
+  type SeriesPlayed,
+  TIERS,
+  RECENT,
+  ratedOf,
+  strengthOptionsFor,
+  strengthsOf,
+} from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -13,6 +20,7 @@ import {
   WEEK,
   lineupsBy,
   mondayOf,
+  shownLeagues,
   spansOf,
   walkWeeks,
 } from "./ratingsWalk";
@@ -49,7 +57,24 @@ interface Played {
   who: string[];
 }
 
+/** A group as `ratings.putGroups` takes it: a tier, or a league (RATINGS.md §11.6). */
+interface Group {
+  key: string;
+  kind: "tier" | "league";
+  rating: number;
+  deviation: number;
+  teams: number;
+  best: string[];
+  name?: string;
+  image?: string;
+  rank?: number;
+  tier?: string;
+  cross?: number;
+  above?: number;
+}
+
 interface Result {
+  league?: string;
   at: number;
   teams: string[];
   names: string[];
@@ -163,6 +188,7 @@ export const recompute = internalAction({
             winner: r.winner,
             tier: r.tier,
             lineups: [lineupAt(a, r.at), lineupAt(b, r.at)],
+            ...(r.league && { league: r.league }),
           });
           // The name a team played under last is the one it goes by.
           if (r.names[0]) names.set(a, r.names[0]);
@@ -171,20 +197,22 @@ export const recompute = internalAction({
         page = found.isDone ? null : found.continueCursor;
       } while (page);
 
-      const model = strengthsOf(list, now);
+      // League middles for League alone (RATINGS.md §11.7).
+      const model = strengthsOf(list, now, strengthOptionsFor(game));
       const all: Rated[] = ratedOf(game, model, names, now);
       await inBatches(all, WRITE, (ratings) =>
         ctx.runMutation(internal.ratings.putRatings, { ratings }),
       );
 
-      // Each tier's middle, how many teams it holds, and its best.
+      // Each tier's middle, how many teams play mostly at it, and its best.
       const middles = model.middles();
-      const groups = TIERS.map((tier) => {
-        const key = `tier:${tier}`;
-        const own = all.filter((r) => r.league === key && now - r.lastPlayed <= RECENT);
+      const groups: Group[] = TIERS.map((tier) => {
+        const own = all.filter(
+          (r) => model.homeTier(r.team) === tier && now - r.lastPlayed <= RECENT,
+        );
         const placed = own.filter((r) => r.rank).sort((x, y) => x.rank! - y.rank!);
         return {
-          key,
+          key: `tier:${tier}`,
           kind: "tier" as const,
           rating: Math.round(middles[tier].rating),
           deviation: Math.round(middles[tier].deviation),
@@ -192,7 +220,33 @@ export const recompute = internalAction({
           best: placed.slice(0, 3).map((r) => r.team),
         };
       });
-      await ctx.runMutation(internal.ratings.putGroups, { game, groups });
+      // The leagues the Leagues ranking shows (§11.6; League only), named as the results name
+      // them. A league that no longer passes the gate is taken out.
+      const shown = shownLeagues(model, now);
+      if (shown.length) {
+        const named: { key: string; name: string; image?: string }[] = await ctx.runQuery(
+          internal.ratings.leaguesOf,
+          { game },
+        );
+        for (const l of shown) {
+          const kept = named.find((n) => n.key === l.key);
+          groups.push({
+            key: l.key,
+            kind: "league",
+            rating: Math.round(l.rating),
+            deviation: Math.round(l.deviation),
+            teams: l.teams.length,
+            best: l.teams.slice(0, 20),
+            name: kept?.name ?? l.key,
+            ...(kept?.image && { image: kept.image }),
+            rank: l.rank,
+            tier: l.tier,
+            cross: Math.round(l.cross),
+            ...(l.above !== undefined && { above: Math.round(l.above * 1000) / 1000 }),
+          });
+        }
+      }
+      await ctx.runMutation(internal.ratings.putGroups, { game, groups, prune: true });
 
       // Once a week, the Monday's history and the week's series.
       if (kept?.week !== monday) {
