@@ -643,4 +643,33 @@ export default defineSchema({
     .index("by_key", ["key"])
     .index("by_at", ["at"])
     .index("by_next", ["next"]),
+  /**
+   * What went wrong in the app in someone's browser (`clientErrors.ts`): one row for each
+   * error, told apart by its message, where it was thrown and the build, with how often and
+   * when it was seen. Nothing about who saw it: the page's path and the kind of browser.
+   */
+  clientErrors: defineTable({
+    /** `hashOf` the message, the frame and the release. */
+    key: v.string(),
+    kind: v.union(v.literal("error"), v.literal("rejection"), v.literal("render")),
+    message: v.string(),
+    /** Where it was thrown: the top line of its stack, the file without its address. */
+    frame: v.string(),
+    /** The build it came from (`__BUILD__`). */
+    release: v.string(),
+    /** The page it was last seen on. */
+    path: v.string(),
+    /** The browser it was last seen in, as a family and a major version: "Safari 18 iOS". */
+    agent: v.string(),
+    count: v.number(),
+    firstSeen: v.number(),
+    lastSeen: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_lastSeen", ["lastSeen"]),
+  /** How many errors were reported in one hour, and how many of them were new: the caps. */
+  clientErrorHours: defineTable({ hour: v.number(), reports: v.number(), added: v.number() }).index(
+    "by_hour",
+    ["hour"],
+  ),
 });

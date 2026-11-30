@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite-plus";
@@ -42,16 +42,36 @@ function engine(): Plugin {
 }
 
 /**
+ * The version of the store's client, put into the page: the page opens the client's connection
+ * before the client's code arrives (index.html), at the address the client would open, which
+ * names that version.
+ */
+function convexVersion(): Plugin {
+  const { version } = createRequire(import.meta.url)("convex/package.json") as { version: string };
+  return {
+    name: "bearing-convex-version",
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html) => html.replaceAll("%CONVEX_VERSION%", version),
+    },
+  };
+}
+
+/**
  * A copy of the page under the name Cloudflare Pages answers unknown addresses with. With it
  * there, an address that is nothing is answered "not found" and not with the page as if all
  * were well; the addresses that are something are listed in `public/_redirects`.
  */
 function notFound(): Plugin {
+  // Wherever this build goes: the smoke checks build into a folder of their own.
+  let out = join(import.meta.dirname, "dist");
   return {
     name: "bearing-not-found",
     apply: "build",
+    configResolved(config) {
+      out = resolve(config.root, config.build.outDir);
+    },
     closeBundle() {
-      const out = join(import.meta.dirname, "dist");
       if (existsSync(join(out, "index.html")))
         copyFileSync(join(out, "index.html"), join(out, "404.html"));
     },
@@ -63,14 +83,34 @@ export default defineConfig({
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     engine(),
+    convexVersion(),
     notFound(),
   ],
   // Each build knows itself by the moment it was made; what a browser kept from another
   // build is then told apart from this one's.
   define: { __BUILD__: JSON.stringify(new Date().toISOString()) },
-  // Where the built code goes. Not `assets`: see `public/_headers` for why that address is
-  // not used again.
-  build: { assetsDir: "static" },
+  build: {
+    // Where the built code goes. Not `assets`: see `public/_headers` for why that address is
+    // not used again.
+    assetsDir: "static",
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // The libraries every page starts with (React, the router, the store's client and
+            // the accounts') in a file of their own. They change only when one of them is
+            // updated, so a release of the app's own code leaves the browser's copy good: it is
+            // told "unchanged" and does not fetch the larger half of the code again. Before, they
+            // shared a file with the app's own first code, and every release was all new.
+            {
+              name: "vendor",
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler|convex|@convex-dev|@clerk|@tanstack|use-sync-external-store)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5810,
     strictPort: true,
@@ -80,7 +120,13 @@ export default defineConfig({
     // its own (`X-Store`) and asks its backend, as before.
     proxy: { "/data/": { target: "https://kiming.vincentmay.com", changeOrigin: true } },
   },
-  preview: { port: 5811, strictPort: true },
+  // A build looked at locally reads the shared data from the live site's edge too (see above),
+  // as it does once deployed; without it, it asked the backend for the whole world each time.
+  preview: {
+    port: 5811,
+    strictPort: true,
+    proxy: { "/data/": { target: "https://kiming.vincentmay.com", changeOrigin: true } },
+  },
   // The backend's functions, and the site's own at Cloudflare, are tested in a runtime like the
   // one they run in. The site's are tested from tests/: every file in functions/ is an address.
   test: {

@@ -35,3 +35,8 @@ dist-ssr
 
 # TanStack Router plugin scratch files
 .tanstack/
+
+# The smoke checks (apps/web/smoke): their build and what Playwright keeps of a run
+dist-smoke
+test-results
+playwright-report

@@ -101,4 +101,7 @@ crons.interval("picture colours", { hours: 24 }, internal.photoColoursRead.read,
 // picture is missing or out of date is drawn, thirty at most a run (`shareRender.ahead`).
 crons.cron("share pictures", "25 */2 * * *", internal.shareRender.ahead, {});
 
+// The app's errors not seen for thirty days are let go (`clientErrors.prune`).
+crons.cron("client errors", "45 3 * * *", internal.clientErrors.prune, {});
+
 export default crons;
