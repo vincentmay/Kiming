@@ -65,7 +65,10 @@ export function SignInPage({ back }: { back: string }) {
               <b>Sign in or create an account</b>
               <div className="bx-sin-form">
                 <SignInForm back={back}>
-                  <small>No account yet? Enter your email, and one is made for you.</small>
+                  <small>
+                    No account yet? Enter your email, and one is made for you. How we handle your
+                    data: our <Link to="/privacy">privacy policy</Link>.
+                  </small>
                 </SignInForm>
               </div>
               <Link to={back} className="bx-sin-alt">

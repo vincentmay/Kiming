@@ -5,6 +5,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite-plus";
 import { defineConfig } from "vite-plus";
+import { unfilled } from "./src/lib/operator";
 
 /**
  * The chess engine is two files that have to sit side by side under their own names: a
@@ -78,6 +79,27 @@ function notFound(): Plugin {
   };
 }
 
+/**
+ * The imprint and the privacy policy name who runs Kiming (src/lib/operator.ts). A production
+ * build with a backend is the one that is deployed, so it stops while any of those values is
+ * still a placeholder. A build without a backend (CI, the smoke checks) goes on: it is never
+ * deployed.
+ */
+function operatorFilled(): Plugin {
+  return {
+    name: "kiming-operator-filled",
+    apply: "build",
+    configResolved(config) {
+      if (config.mode !== "production" || !config.env.VITE_CONVEX_URL) return;
+      const missing = unfilled();
+      if (missing.length)
+        throw new Error(
+          `The imprint is incomplete: fill in ${missing.join(", ")} in src/lib/operator.ts before a production build.`,
+        );
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
@@ -85,6 +107,7 @@ export default defineConfig({
     engine(),
     convexVersion(),
     notFound(),
+    operatorFilled(),
   ],
   // Each build knows itself by the moment it was made; what a browser kept from another
   // build is then told apart from this one's.

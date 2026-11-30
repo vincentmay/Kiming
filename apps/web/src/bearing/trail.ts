@@ -57,6 +57,9 @@ const TABS: Record<string, string> = {
   "/following/add": "Follow more",
   "/search": "Search",
   "/settings": "Settings",
+  "/sign-in": "Sign in",
+  "/privacy": "Privacy policy",
+  "/imprint": "Imprint",
 };
 
 /** What a page is called on the button that leads back to it. */
