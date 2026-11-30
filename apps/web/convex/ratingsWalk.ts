@@ -92,6 +92,8 @@ export const groupKey = (game: string, group: string) => `group:${game}:${group}
  * worked out (a season's peak needs them) but not handed back. A season is counted only where
  * it began at `seasons` or later: the first walk counts only from a season's first day, so that
  * none is counted from its middle; a walk that carries on from the last counts every week.
+ * With `until` (a time on the clock) the walk stops at the first Monday past it, which it
+ * hands back as `through`, so that another run can go on from there; else `through` is `to`.
  */
 export function walkWeeks(
   game: string,
@@ -101,8 +103,9 @@ export function walkWeeks(
     to,
     keep = from,
     seasons: firstSeason = from,
-  }: { from: number; to: number; keep?: number; seasons?: number },
-): { points: Point[]; seasons: SeasonDelta[] } {
+    until,
+  }: { from: number; to: number; keep?: number; seasons?: number; until?: number },
+): { points: Point[]; seasons: SeasonDelta[]; through: number } {
   const sorted = [...results].sort((x, y) => x.at - y.at);
   const model = new Strengths(strengthOptionsFor(game));
   const points: Point[] = [];
@@ -121,7 +124,11 @@ export function walkWeeks(
   };
   let i = 0;
   while (i < sorted.length && sorted[i]!.at < from) model.add(sorted[i++]!);
+  let through = from;
   for (let at = from; at <= to; at += WEEK) {
+    // At least one week on, so that a walk carried on in runs always gets further.
+    if (at > from + WEEK && until !== undefined && Date.now() > until) break;
+    through = at;
     if (at > from) {
       // The week's series, each with the chance the fit of its Monday gave it.
       while (i < sorted.length && sorted[i]!.at < at) {
@@ -183,7 +190,8 @@ export function walkWeeks(
         });
     }
   }
-  return { points, seasons: [...seasons.values()] };
+  for (const s of seasons.values()) s.through = through;
+  return { points, seasons: [...seasons.values()], through };
 }
 
 /** §11.6: a league is shown only while its gap to the others is surer than this, in points. */

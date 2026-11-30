@@ -14,6 +14,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
+import { disciplineId } from "./validators";
 import {
   HISTORY_WEEKS,
   type Spans,
@@ -40,6 +41,13 @@ const LINEUPS_READ = 1000;
 const POINTS = 400;
 /** Each look for changed line-ups reaches back a little, for a write that was still under way. */
 const LINEUPS_OVERLAP = 60 * 60 * 1000;
+/** The games are rated half a minute apart (`rate`). */
+const GAP = 30_000;
+/**
+ * How long a run walks through the weeks before it leaves the rest to the next: well within the
+ * time an action has, with the fit and the writes before and after it.
+ */
+const BUDGET = 3.5 * 60_000;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -138,34 +146,72 @@ export const recompute = internalAction({
       cursor = found.isDone ? null : found.continueCursor;
     } while (cursor);
 
-    for (const { discipline: game } of PANDA_GAMES) {
+    for (const [i, { discipline: game }] of PANDA_GAMES.entries()) {
       const kept = metaOf(game);
-      // The game's line-ups: the copy kept, with what changed laid over it.
-      let spans: Spans = {};
-      if (kept?.file) {
-        const blob = await ctx.storage.get(kept.file);
-        if (blob) spans = JSON.parse(await blob.text()) as Spans;
+      const read = Object.entries(changed.get(game) ?? {});
+      if (read.length) {
+        // The game's line-ups: the copy kept, with what changed laid over it.
+        let spans: Spans = {};
+        if (kept?.file) {
+          const blob = await ctx.storage.get(kept.file);
+          if (blob) spans = JSON.parse(await blob.text()) as Spans;
+        }
+        // What was read again only for the overlap between looks, unchanged, changes nothing.
+        const fresh = read.filter(([key, row]) => !same(spans[key], row));
+        if (fresh.length) {
+          const file = await ctx.storage.store(
+            new Blob([JSON.stringify({ ...spans, ...Object.fromEntries(fresh) })], {
+              type: "application/json",
+            }),
+          );
+          await ctx.runMutation(internal.ratings.putMeta, {
+            key: game,
+            at: now,
+            week: kept?.week,
+            file,
+          });
+        }
       }
-      // What was read again only for the overlap between looks, unchanged, changes nothing.
-      const fresh = Object.entries(changed.get(game) ?? {}).filter(
-        ([key, row]) => !same(spans[key], row),
-      );
-      let file = kept?.file;
-      if (fresh.length) {
-        spans = { ...spans, ...Object.fromEntries(fresh) };
-        file = await ctx.storage.store(
-          new Blob([JSON.stringify(spans)], { type: "application/json" }),
-        );
-        await ctx.runMutation(internal.ratings.putMeta, {
-          key: game,
-          at: now,
-          week: kept?.week,
-          file,
-        });
-      }
-      const lineupAt = lineupsBy(spans);
-      spans = {};
+      // Each game is rated in a run of its own, so that no game waits on another's time.
+      await ctx.scheduler.runAfter(i * GAP, internal.ratingsNode.rate, { game });
+    }
+    await ctx.runMutation(internal.ratings.putMeta, { key: "lineups", at: now, mark });
+    return null;
+  },
+});
 
+/**
+ * One game's ratings (`recompute`): its strengths from all its results, written with its groups;
+ * then, once a week, its history and seasons. A walk through many weeks (the first, half a year
+ * and more) goes on in further runs (`walking`), each within the time an action has, as far as
+ * it got kept in `week`.
+ */
+export const rate = internalAction({
+  args: {
+    game: disciplineId,
+    /** A run that only goes on with the walk through the weeks. */
+    walking: v.optional(v.boolean()),
+    /** The first season a first walk counts, carried on to the runs that go on with it. */
+    seasons: v.optional(v.number()),
+  },
+  returns: v.null(),
+  handler: async (ctx, { game, walking, seasons: firstSeason }) => {
+    const started = Date.now();
+    const now = started;
+    const monday = mondayOf(now);
+    const metas: Meta[] = await ctx.runQuery(internal.ratings.meta, {});
+    const kept = metas.find((m) => m.key === game);
+    if (walking && kept?.week === monday) return null;
+    const file = kept?.file;
+    let spans: Spans = {};
+    if (file) {
+      const blob = await ctx.storage.get(file);
+      if (blob) spans = JSON.parse(await blob.text()) as Spans;
+    }
+    const lineupAt = lineupsBy(spans);
+    spans = {};
+
+    {
       const list: SeriesPlayed[] = [];
       const names = new Map<string, string>();
       let page: string | null = null;
@@ -197,72 +243,74 @@ export const recompute = internalAction({
         page = found.isDone ? null : found.continueCursor;
       } while (page);
 
-      // League middles for League alone (RATINGS.md §11.7).
-      const model = strengthsOf(list, now, strengthOptionsFor(game));
-      const all: Rated[] = ratedOf(game, model, names, now);
-      await inBatches(all, WRITE, (ratings) =>
-        ctx.runMutation(internal.ratings.putRatings, { ratings }),
-      );
+      // A run that goes on with the walk leaves the strengths as the run before it wrote them.
+      if (!walking) {
+        // League middles for League alone (RATINGS.md §11.7).
+        const model = strengthsOf(list, now, strengthOptionsFor(game));
+        const all: Rated[] = ratedOf(game, model, names, now);
+        await inBatches(all, WRITE, (ratings) =>
+          ctx.runMutation(internal.ratings.putRatings, { ratings }),
+        );
 
-      // Each tier's middle, how many teams play mostly at it, and its best.
-      const middles = model.middles();
-      const groups: Group[] = TIERS.map((tier) => {
-        const own = all.filter(
-          (r) => model.homeTier(r.team) === tier && now - r.lastPlayed <= RECENT,
-        );
-        const placed = own.filter((r) => r.rank).sort((x, y) => x.rank! - y.rank!);
-        return {
-          key: `tier:${tier}`,
-          kind: "tier" as const,
-          rating: Math.round(middles[tier].rating),
-          deviation: Math.round(middles[tier].deviation),
-          teams: own.length,
-          best: placed.slice(0, 3).map((r) => r.team),
-        };
-      });
-      // The leagues the Leagues ranking shows (§11.6; League only), named as the results name
-      // them. A league that no longer passes the gate is taken out.
-      const shown = shownLeagues(model, now);
-      if (shown.length) {
-        const named: { key: string; name: string; image?: string }[] = await ctx.runQuery(
-          internal.ratings.leaguesOf,
-          { game },
-        );
-        for (const l of shown) {
-          const kept = named.find((n) => n.key === l.key);
-          groups.push({
-            key: l.key,
-            kind: "league",
-            rating: Math.round(l.rating),
-            deviation: Math.round(l.deviation),
-            teams: l.teams.length,
-            best: l.teams.slice(0, 20),
-            name: kept?.name ?? l.key,
-            ...(kept?.image && { image: kept.image }),
-            rank: l.rank,
-            tier: l.tier,
-            cross: Math.round(l.cross),
-            ...(l.above !== undefined && { above: Math.round(l.above * 1000) / 1000 }),
-          });
+        // Each tier's middle, how many teams play mostly at it, and its best.
+        const middles = model.middles();
+        const groups: Group[] = TIERS.map((tier) => {
+          const own = all.filter(
+            (r) => model.homeTier(r.team) === tier && now - r.lastPlayed <= RECENT,
+          );
+          const placed = own.filter((r) => r.rank).sort((x, y) => x.rank! - y.rank!);
+          return {
+            key: `tier:${tier}`,
+            kind: "tier" as const,
+            rating: Math.round(middles[tier].rating),
+            deviation: Math.round(middles[tier].deviation),
+            teams: own.length,
+            best: placed.slice(0, 3).map((r) => r.team),
+          };
+        });
+        // The leagues the Leagues ranking shows (§11.6; League only), named as the results name
+        // them. A league that no longer passes the gate is taken out.
+        const shown = shownLeagues(model, now);
+        if (shown.length) {
+          const named: { key: string; name: string; image?: string }[] = await ctx.runQuery(
+            internal.ratings.leaguesOf,
+            { game },
+          );
+          for (const l of shown) {
+            const kept = named.find((n) => n.key === l.key);
+            groups.push({
+              key: l.key,
+              kind: "league",
+              rating: Math.round(l.rating),
+              deviation: Math.round(l.deviation),
+              teams: l.teams.length,
+              best: l.teams.slice(0, 20),
+              name: kept?.name ?? l.key,
+              ...(kept?.image && { image: kept.image }),
+              rank: l.rank,
+              tier: l.tier,
+              cross: Math.round(l.cross),
+              ...(l.above !== undefined && { above: Math.round(l.above * 1000) / 1000 }),
+            });
+          }
         }
+        await ctx.runMutation(internal.ratings.putGroups, { game, groups, prune: true });
       }
-      await ctx.runMutation(internal.ratings.putGroups, { game, groups, prune: true });
 
       // Once a week, the Monday's history and the week's series.
       if (kept?.week !== monday) {
         const first = kept?.week === undefined;
+        const start = monday - (HISTORY_WEEKS - 1) * WEEK;
         const from = first
-          ? Math.min(
-              monday - (HISTORY_WEEKS - 1) * WEEK,
-              mondayOf(Date.UTC(new Date(monday).getUTCFullYear(), 0, 1)),
-            )
+          ? Math.min(start, mondayOf(Date.UTC(new Date(monday).getUTCFullYear(), 0, 1)))
           : kept.week!;
-        const keep = first ? monday - (HISTORY_WEEKS - 1) * WEEK : from + WEEK;
+        const seasons = first ? from : firstSeason;
         const walked = walkWeeks(game, list, {
           from,
           to: monday,
-          keep,
-          seasons: first ? from : -Infinity,
+          keep: first ? start : Math.max(from + WEEK, start),
+          seasons: seasons ?? -Infinity,
+          until: started + BUDGET,
         });
         await inBatches(walked.points, POINTS, (points) =>
           ctx.runMutation(internal.ratings.putHistory, { game, points }),
@@ -270,10 +318,20 @@ export const recompute = internalAction({
         await inBatches(walked.seasons, WRITE, (seasons) =>
           ctx.runMutation(internal.ratings.putSeasons, { game, seasons }),
         );
-        await ctx.runMutation(internal.ratings.putMeta, { key: game, at: now, week: monday, file });
+        await ctx.runMutation(internal.ratings.putMeta, {
+          key: game,
+          at: now,
+          week: walked.through,
+          file,
+        });
+        if (walked.through < monday)
+          await ctx.scheduler.runAfter(0, internal.ratingsNode.rate, {
+            game,
+            walking: true,
+            ...(seasons !== undefined && { seasons }),
+          });
       }
     }
-    await ctx.runMutation(internal.ratings.putMeta, { key: "lineups", at: now, mark });
     return null;
   },
 });

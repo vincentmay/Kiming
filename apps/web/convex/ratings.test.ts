@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { convexTest } from "convex-test";
+import { type TestConvex, convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import { nextProgress, progressOf } from "./ratings";
@@ -7,6 +7,12 @@ import { HISTORY_WEEKS, mondayOf, walkWeeks } from "./ratingsWalk";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
+
+/** The daily job, with the run of each game it schedules and the runs those go on in. */
+async function recompute(t: TestConvex<typeof schema>) {
+  await t.action(internal.ratingsNode.recompute, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+}
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 10, 28, 12);
 
@@ -254,7 +260,7 @@ describe("the ratings", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const t = await season();
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const top = await t.query(api.ratings.top, { game: "lol" });
     expect(top.map((r) => [r.team, r.rank])).toEqual([
       ["ps-team-1", 1],
@@ -277,16 +283,16 @@ describe("the ratings", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const t = await season();
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const before = await t.run((ctx) => ctx.db.query("ratings").collect());
     // The same week: no new results, and no week has passed for anyone's deviation to grow.
     vi.setSystemTime(NOW + 60_000);
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const after = await t.run((ctx) => ctx.db.query("ratings").collect());
     expect(after).toEqual(before);
     // A team that does not play for half a year loses its place.
     vi.setSystemTime(NOW + 200 * DAY);
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     expect(await t.query(api.ratings.top, { game: "lol" })).toEqual([]);
   });
 
@@ -294,7 +300,7 @@ describe("the ratings", () => {
     const t = await season();
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const many = [...Array.from({ length: 60 }, (_, i) => `nobody-${i}`), "ps-team-1"];
     expect(await t.query(api.ratings.of, { ids: many })).toEqual([]);
   });
@@ -302,7 +308,7 @@ describe("the ratings", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const t = await season();
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const [one] = await t.query(api.ratings.history, { keys: ["ps-team-1"] });
     expect(one!.points.length).toBeGreaterThan(5);
     expect(one!.points.length).toBeLessThanOrEqual(HISTORY_WEEKS);
@@ -346,7 +352,7 @@ describe("the ratings", () => {
     // The same week again: nothing more is written to the history or the seasons.
     const before = await t.run((ctx) => ctx.db.query("ratingHistory").collect());
     vi.setSystemTime(NOW + 60_000);
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     expect(await t.run((ctx) => ctx.db.query("ratingHistory").collect())).toEqual(before);
     expect(await t.query(api.ratings.season, { team: "ps-team-1" })).toEqual(year);
     // A week on, with one more series: counted once, however often the job runs.
@@ -362,8 +368,8 @@ describe("the ratings", () => {
       }),
     );
     vi.setSystemTime(NOW + 7 * DAY);
-    await t.action(internal.ratingsNode.recompute, {});
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
+    await recompute(t);
     const [later] = await t.query(api.ratings.history, { keys: ["ps-team-1"] });
     expect(later!.points.at(-1)!.at).toBeLessThanOrEqual(monday + 7 * DAY);
     const next = await t.query(api.ratings.season, { team: "ps-team-1" });
@@ -396,7 +402,7 @@ describe("the ratings", () => {
         at: NOW - 30 * DAY,
       });
     });
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const metaOf = (key: string) =>
       t.run((ctx) =>
         ctx.db
@@ -414,7 +420,7 @@ describe("the ratings", () => {
 
     // Nothing changed: the same file.
     vi.setSystemTime(NOW + 60_000);
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     expect((await metaOf("lol"))!.file).toBe(first!.file);
 
     // One line-up changed: a new file with it, and the old one gone.
@@ -429,7 +435,7 @@ describe("the ratings", () => {
       });
     });
     vi.setSystemTime(NOW + 120_000);
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const second = await metaOf("lol");
     expect(second!.file).not.toBe(first!.file);
     expect(await t.run((ctx) => ctx.storage.get(first!.file!))).toBeNull();
@@ -459,6 +465,40 @@ describe("a season, week by week", () => {
     expect(won).toBe(counted.length);
     expect(expected).toBeCloseTo(counted.length, 9);
     expect(points.some((p) => p.key === "group:cs2:tier:a")).toBe(true);
+  });
+
+  test("a walk cut short and carried on from where it stopped adds up to the whole walk", () => {
+    const results = Array.from({ length: 60 }, (_, i) => ({
+      at: NOW - (60 - i) * 2 * DAY,
+      teams: [`t${i % 3}`, `t${(i % 3) + 3}`] as const,
+      score: i % 4 ? [2, 1] : [1, 2],
+      winner: i % 4 ? 0 : 1,
+      tier: "a",
+    }));
+    const from = mondayOf(Date.UTC(2026, 0, 1));
+    const to = mondayOf(NOW);
+    const whole = walkWeeks("cs2", results, { from, to });
+    expect(whole.through).toBe(to);
+    // Out of time from the start: each run still gets a week further.
+    const parts = [];
+    let at = from;
+    for (let run = 0; at < to && run < 100; run++) {
+      const part = walkWeeks("cs2", results, {
+        from: at,
+        to,
+        keep: run ? at + 7 * DAY : from,
+        seasons: from,
+        until: 0,
+      });
+      expect(part.through).toBe(at + 7 * DAY);
+      parts.push(part);
+      at = part.through;
+    }
+    expect(at).toBe(to);
+    const sum = (list: { played: number; won: number }[]) =>
+      list.reduce((n, s) => [n[0]! + s.played, n[1]! + s.won], [0, 0]);
+    expect(sum(parts.flatMap((p) => p.seasons))).toEqual(sum(whole.seasons));
+    expect(parts.flatMap((p) => p.points)).toEqual(whole.points);
   });
 });
 
@@ -513,7 +553,7 @@ describe("leagues (RATINGS.md §11)", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const t = await twoLeagues();
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const groups = await t.query(api.ratings.groups, { game: "lol" });
     const leagues = groups.filter((g) => g.kind === "league").sort((x, y) => x.rank! - y.rank!);
     expect(leagues.map((l) => [l.key, l.name, l.rank])).toEqual([
@@ -553,7 +593,7 @@ describe("leagues (RATINGS.md §11)", () => {
           league: "ps-league-5",
         });
     });
-    await t.action(internal.ratingsNode.recompute, {});
+    await recompute(t);
     const groups = await t.query(api.ratings.groups, { game: "cs2" });
     expect(groups.every((g) => g.kind === "tier")).toBe(true);
     const rows = await t.query(api.ratings.of, { ids: ["ps-team-1"] });
