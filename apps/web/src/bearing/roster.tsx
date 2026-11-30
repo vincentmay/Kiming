@@ -534,8 +534,11 @@ export function WhoPlayedWhen({
                 const size = Math.max(0.8, at(bar.to) - left);
                 const handle = atlas.player(bar.t.player)?.handle ?? plainName(atlas, bar.t.player);
                 const words = `${handle}: ${spanWords(bar.t, unknown.has(bar.t.id))}`;
-                // The name goes in the bar where it fits.
-                const fits = (size / 100) * width >= handle.length * 7 + 14;
+                // The name goes in the bar where it fits; a short stint carries the first two
+                // letters, so that no bar is a blank block.
+                const room = (size / 100) * width;
+                const fits = room >= handle.length * 7 + 14;
+                const tag = fits ? handle : room >= 26 ? handle.slice(0, 2) : null;
                 return (
                   <button
                     key={bar.t.id}
@@ -553,7 +556,7 @@ export function WhoPlayedWhen({
                       if (e.pointerType === "mouse") setPicked(bar.t.id);
                     }}
                   >
-                    <span>{byPosition && fits ? handle : null}</span>
+                    <span>{byPosition ? tag : null}</span>
                   </button>
                 );
               }),
