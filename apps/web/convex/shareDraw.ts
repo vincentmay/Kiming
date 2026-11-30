@@ -11,6 +11,7 @@
 import { Resvg, initWasm } from "@resvg/resvg-wasm";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import jpeg from "jpeg-js";
 import satori from "satori";
 import type { ShareCard, ShareFace, ShareFact, SharePlace } from "./shareCard";
 import { FONTS, LOCKUP, LOCKUP_RATIO } from "./shareAssets";
@@ -42,7 +43,6 @@ function img(src: string, style: Record<string, unknown>): Node {
 }
 
 const require = createRequire(import.meta.url);
-const { encode } = require("jpeg-js") as typeof import("jpeg-js");
 
 let ready: Promise<void> | undefined;
 /** Makes resvg ready, once. */
@@ -637,5 +637,6 @@ export async function draw(card: ShareCard, given: Map<string, string>): Promise
     fitTo: { mode: "width", value: WIDTH },
     background: GROUND,
   }).render();
-  return encode({ data: image.pixels, width: image.width, height: image.height }, QUALITY).data;
+  return jpeg.encode({ data: image.pixels, width: image.width, height: image.height }, QUALITY)
+    .data;
 }
