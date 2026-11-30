@@ -527,3 +527,20 @@ PandaScore and GRID and Riot's word on the feed; that is a cost to weigh against
 would earn, when the time comes. Lichess, Leaguepedia and Wikipedia (CC BY-SA, with credit) would
 still hold. Team marks and player pictures are shown from the addresses the sources give;
 nobody has licensed them to Kiming.
+
+## Permission requests
+
+Sent from the owner's address on 2026-11-30. Nothing is built on any of them until a written yes.
+
+| To                           | Address                                      | Asked                                                                                               | Answer       |
+| ---------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------ |
+| PandaScore                   | sales@pandascore.co                          | Donations to cover costs on the free plan; a hobby rate for history that may stay after a plan ends | —            |
+| HLTV                         | maria@hltv.org                               | A non-commercial licence for map results, or access to demos                                        | —            |
+| FIDE                         | admin@fide.com                               | The monthly rating lists and ratings over time; whether today's "FIDE, by way of Lichess" is fine   | —            |
+| TWIC (Mark Crowther)         | mdcrowth@btinternet.com (from an older page) | TWIC's games since 1994 on player and event pages                                                   | —            |
+| chess-results (Heinz Herzog) | h.herzog@swiss-manager.at                    | Reading standings by program where Lichess has none                                                 | —            |
+| Nadeo / Ubisoft              | trackmania-esports@ubisoft.com               | Whether the cups' API use is fine; a source for TMWT, TMGL and World Cup results                    | —            |
+| BLAST                        | partnerships@blast.tv                        | RLCS results from blast.tv, with credit                                                             | —            |
+| octane.gg's former team      | Discord or GitHub, by the owner              | The archived RLCS data                                                                              | not sent yet |
+| Liquipedia                   | —                                            | Free access refused on 2026-11-16; ask the price of paid access only if money comes in              | —            |
+| Esports Earnings             | sign-up on esportsearnings.com/dev           | API key; registered twice on 2026-11-30, login refused so far (probably approval by hand)           | pending      |
