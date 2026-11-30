@@ -6,6 +6,8 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
 const DAY = 24 * 60 * 60 * 1000;
+/** The moment the sample is played forward from where the time of day matters. */
+const MOMENT = Date.UTC(2026, 10, 30, 12);
 
 describe("the world in the store", () => {
   test("an empty store is not ready and reads as an empty world", async () => {
@@ -34,6 +36,8 @@ describe("the world in the store", () => {
 
   test("it is played forward only while someone is looking, then rests", async () => {
     vi.useFakeTimers();
+    // A fixed moment: how many of the sample's matches are live depends on the time of day.
+    vi.setSystemTime(MOMENT);
     const t = convexTest(schema, modules);
     await t.mutation(api.sample.wake, {});
     // Nobody asks again: after a minute and a half the loop stops by itself, which is why

@@ -52,7 +52,10 @@ describe("an account's calendar", () => {
       .withIdentity(ada)
       .mutation(api.calendars.open, {});
     expect(one).not.toBe(two);
-    expect(one).not.toContain("ada");
+    // Not the account's own id, nor anything the sign-in says about it. (A shorter piece, such
+    // as "ada", turns up in a random hex secret now and then by chance.)
+    expect(one).not.toContain(`${ada.issuer}|${ada.subject}`);
+    expect(one).toMatch(/^[0-9a-f]{32,}$/);
   });
 
   test("a new secret replaces the old one, which stops working at once", async () => {
