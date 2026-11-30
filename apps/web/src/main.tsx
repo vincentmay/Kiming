@@ -7,8 +7,8 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Backend } from "./lib/account";
-import { convexQueryClient } from "./lib/backend";
 import { reportError, watchErrors } from "./lib/errors";
+import { convexQueryClient, worldQueryFn } from "./lib/backend";
 import { routeTree } from "./routeTree.gen";
 
 // With a backend, queries are subscriptions: Convex pushes every new result into the cache.
@@ -18,7 +18,7 @@ const queryClient = new QueryClient(
         defaultOptions: {
           queries: {
             queryKeyHashFn: convexQueryClient.hashFn(),
-            queryFn: convexQueryClient.queryFn(),
+            queryFn: worldQueryFn(),
           },
         },
       }

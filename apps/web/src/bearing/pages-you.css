@@ -425,6 +425,11 @@
   position: relative;
   z-index: 1;
 }
+.bx-sin-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
 .bx-sin-top {
   display: flex;
   align-items: center;

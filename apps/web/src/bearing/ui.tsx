@@ -2,12 +2,14 @@ import "./pages-you.css";
 import "./later.css";
 import type { Champion, Follow, GameEvent } from "@bearing/domain";
 import { flagCode } from "@bearing/domain/lichess";
+import { GAME_MARKS } from "./game-marks";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   ClipboardList,
   Contrast,
   Crosshair,
   Eye,
+  Gamepad2,
   LogIn,
   LogOut,
   Megaphone,
@@ -87,16 +89,28 @@ function TickEl({ play, text }: { play: boolean; text: string }) {
   return <span className={on ? "bx-tick" : undefined}>{text}</span>;
 }
 
+/**
+ * What is found out about a mark by looking at it: `dim`, it would be lost on a dark ground;
+ * `pale`, on a light one; `flat`, it is one dark shape and nothing else, so that it can be
+ * shown in white on the sky. A dark mark that is not flat (a black plate with yellow letters)
+ * drawn in white would be a white slab: it keeps its colours and stands on a plate instead.
+ */
+interface Verdict {
+  dim: boolean;
+  pale: boolean;
+  flat: boolean;
+}
+
 /** The pictures that have arrived during this visit, by address, with what was found out about each mark. */
-const arrivedBefore = new Map<string, { dim: boolean; pale: boolean } | undefined>();
+const arrivedBefore = new Map<string, Verdict | undefined>();
 
 /** Whether a mark would be lost on a dark ground, or on a light one; worked out once each. */
-const verdicts = new Map<string, { dim: boolean; pale: boolean }>();
+const verdicts = new Map<string, Verdict>();
 
-function judge(img: HTMLImageElement): { dim: boolean; pale: boolean } {
+function judge(img: HTMLImageElement): Verdict {
   const known = verdicts.get(img.src);
   if (known) return known;
-  let verdict = { dim: false, pale: false };
+  let verdict: Verdict = { dim: false, pale: false, flat: false };
   try {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 24;
@@ -116,7 +130,12 @@ function judge(img: HTMLImageElement): { dim: boolean; pale: boolean } {
       }
       // A mark that is half dark is already lost on a dark ground: what is left of it is a
       // fragment. A pale one has to be nearly all pale to be lost on a light ground.
-      verdict = { dim: seen > 0 && dark / seen > 0.48, pale: seen > 0 && light / seen > 0.62 };
+      verdict = {
+        dim: seen > 0 && dark / seen > 0.48,
+        pale: seen > 0 && light / seen > 0.62,
+        // Nearly nothing but the dark: a shape in one ink, with at most a soft edge.
+        flat: seen > 0 && dark / seen > 0.88,
+      };
     }
   } catch {
     // A picture that may not be read is taken to be fine as it is.
@@ -239,7 +258,9 @@ function DiscOf({
       data-shown={picture && state === "shown" ? "" : undefined}
       data-dim={verdict?.dim ? "" : undefined}
       data-pale={verdict?.pale ? "" : undefined}
+      data-flat={verdict?.flat ? "" : undefined}
       data-own={ring ? "" : undefined}
+      data-none={!side.id && !image && !plain ? "" : undefined}
       data-crest={side.crest && !picture ? (side.ink === "#000" ? "light" : "dark") : undefined}
       style={
         {
@@ -257,8 +278,9 @@ function DiscOf({
       ) : null}
       {plain && !picture ? plain : null}
       {size >= 30 && !picture && side.short ? <span>{side.short}</span> : null}
-      {/* A small disc of a person without a picture is not left blank: their first letter. */}
-      {size < 30 && size >= 18 && !picture && side.name ? (
+      {/* A small disc of a person without a picture is not left blank: their first letter. Of
+          no one yet (a side still to be decided) there is no letter to show: an empty ring. */}
+      {size < 30 && size >= 18 && !picture && side.name && side.id ? (
         <span data-letter="">{side.name.slice(0, 1)}</span>
       ) : null}
       {picture ? (
@@ -376,12 +398,27 @@ export function Flag({ country, keep }: { country: string | undefined; keep?: bo
  * An event's own mark, where there is one. It is drawn the way a team's is: whole, on nothing,
  * and on a plain plate only where it would be lost on the ground.
  */
-export function EventMark({ image, size = 22 }: { image: string | undefined; size?: number }) {
+export function EventMark({
+  image,
+  size = 22,
+  game,
+}: {
+  image: string | undefined;
+  size?: number;
+  /** The event's game: its sign stands in where the picture turns out to be no mark. */
+  game?: string;
+}) {
   if (!image) return null;
   return (
     <Disc
       size={size}
-      plain={<Trophy size={Math.round(size * 0.45)} strokeWidth={2.2} />}
+      plain={
+        game ? (
+          <GameIcon game={game} size={Math.round(size * 0.5)} />
+        ) : (
+          <Trophy size={Math.round(size * 0.45)} strokeWidth={2.2} />
+        )
+      }
       side={{
         id: null,
         name: "",
@@ -394,6 +431,61 @@ export function EventMark({ image, size = 22 }: { image: string | undefined; siz
         person: false,
       }}
     />
+  );
+}
+
+/**
+ * A game's mark (`game-marks.ts`), in the ink of where it stands. A mark much wider than it is
+ * tall (Trackmania's) takes more width than the others and less height, as a wide team mark
+ * does. A game with no mark here has a controller.
+ */
+export function GameIcon({ game, size = 16 }: { game: string; size?: number }) {
+  const mark = GAME_MARKS[game];
+  if (!mark) return <Gamepad2 className="bx-game" size={size} strokeWidth={2.2} aria-hidden />;
+  const [, , w = 1, h = 1] = mark.box.split(" ").map(Number);
+  const wide = w / h > 2;
+  const width = wide ? Math.round(size * 1.7) : size;
+  return (
+    <svg
+      className="bx-game"
+      viewBox={mark.box}
+      width={width}
+      height={wide ? Math.round((width * h) / w) : size}
+      fill="currentColor"
+      fillRule={mark.evenodd ? "evenodd" : undefined}
+      aria-hidden
+    >
+      {mark.paths.map((d, i) => (
+        <path key={i} d={d} />
+      ))}
+      {mark.dot ? <circle cx={mark.dot[0]} cy={mark.dot[1]} r={mark.dot[2]} /> : null}
+    </svg>
+  );
+}
+
+/**
+ * An event's face in a list: its own mark where it has one, else its game's sign on a plain
+ * disc, so that rows line up and a list of events tells its games apart at a glance.
+ */
+export function EventFace({
+  image,
+  game,
+  size = 30,
+}: {
+  image: string | undefined;
+  game: string;
+  size?: number;
+}) {
+  return image ? (
+    <EventMark image={image} size={size} game={game} />
+  ) : (
+    <span
+      className="bx-disc bx-disc-plain"
+      style={{ "--s": `${size}px` } as CSSProperties}
+      aria-hidden
+    >
+      <GameIcon game={game} size={Math.round(size * 0.52)} />
+    </span>
   );
 }
 
@@ -700,7 +792,13 @@ export function Meta({
       data-wrap={wrap ? "" : undefined}
     >
       {shown.map((f, i) => (
-        <span key={i} data-k={f.k} title={f.title}>
+        <span
+          key={i}
+          data-k={f.k}
+          // A few words ("Tue 24 Nov", "Stage 2") stay whole; a long name beside them gives way.
+          data-short={typeof f.v === "string" && f.v.length <= 18 ? "" : undefined}
+          title={f.title}
+        >
           {f.v}
         </span>
       ))}

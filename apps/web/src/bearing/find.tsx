@@ -17,7 +17,7 @@ import { type Board, useBoard } from "./board";
 import { GROUPS, type Target, defined, everything, fideSide, standing, target } from "./lists";
 import { isRated } from "../lib/ratings";
 import { KIMING_RATING, rankingTitle } from "./ranking";
-import { Disc, type FactIn, Meta, fact, factsOf } from "./ui";
+import { Disc, type FactIn, GameIcon, Meta, fact, factsOf } from "./ui";
 
 /** Where a followable thing's page is; whole games have none. */
 function hrefOf(follow: Pick<Follow, "kind" | "id">): string | undefined {
@@ -204,6 +204,16 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
         <ListOrdered size={15} />
       </span>
     );
+    /** A game's own ranking stands under the game's mark. */
+    const discOf = (game: string) => (
+      <span
+        className="bx-disc bx-disc-plain"
+        style={{ "--s": "32px" } as CSSProperties}
+        aria-hidden
+      >
+        <GameIcon game={game} size={16} />
+      </span>
+    );
     const listed = atlas.world.rankings.filter((r) => r.entries.length);
     const rankings = [
       // Every game's at a glance, and the clubs across games.
@@ -217,7 +227,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
       ...listed.map((r): Entry => ({
         key: `ranking:${r.discipline}`,
         href: `/ranking/${encodeURIComponent(r.discipline)}`,
-        disc,
+        disc: discOf(r.discipline),
         // "Valve world ranking · Mon 2 Nov 2026": the name, and its day as a fact under it.
         name: factsOf(rankingTitle(r, board))[0] ?? rankingTitle(r, board),
         line: [...factsOf(rankingTitle(r, board)).slice(1), `${r.entries.length} places`],
@@ -228,7 +238,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
         .map((d): Entry => ({
           key: `ranking:${d.id}`,
           href: `/ranking/${encodeURIComponent(d.id)}`,
-          disc,
+          disc: discOf(d.id),
           name: KIMING_RATING,
           line: [d.name],
         })),

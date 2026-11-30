@@ -30,7 +30,7 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
     enabled: both && !!reader,
   });
   useEffect(() => {
-    if (!a || !b || !reader || !/^ps-team-/.test(a) || !/^ps-team-/.test(b)) return;
+    if (!a || !b || !reader || !a.startsWith("ps-team-") || !b.startsWith("ps-team-")) return;
     // Nothing waits on the answer: what is looked up arrives through `between`.
     reader.mutation(api.meetings.want, { a, b }).catch(() => undefined);
   }, [a, b]);

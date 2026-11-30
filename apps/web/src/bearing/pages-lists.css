@@ -54,6 +54,282 @@
   color: var(--k-indigo-900);
 }
 
+/* The week of days, or the whole month: a round button turns the one into the other. */
+.bx .bx-jump {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--chip);
+  color: #fff;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-jump[aria-pressed="true"] {
+  background: #fff;
+  color: var(--k-indigo-900);
+}
+.bx .bx-jump:active {
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  .bx .bx-jump:not([aria-pressed="true"]):hover {
+    background: rgb(255 255 255 / 0.22);
+  }
+}
+
+/* The week of days and the month, the one folding away as the other opens. */
+.bx-cal {
+  display: grid;
+  min-width: 0;
+}
+.bx-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  min-width: 0;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.36s var(--out),
+    opacity 0.22s var(--out);
+}
+.bx-fold[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.36s var(--out),
+    opacity 0.3s var(--out) 0.08s;
+}
+.bx-fold > div {
+  min-width: 0;
+  min-height: 0;
+}
+/* Cut off while it moves and while it is shut; open and at rest, a focus ring has its room. */
+.bx-fold:not([data-open]) > div,
+.bx-cal[data-moving] > .bx-fold > div {
+  overflow: hidden;
+}
+
+/* A month on the sky: a week to a row, a day to a cell, and an event that lasts as one bar
+   over its days. */
+.bx-mon {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.bx-mon-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bx-mon-h b {
+  min-width: 172px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.bx .bx-mon-h button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--chip);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-mon-h button:active {
+  transform: scale(0.92);
+}
+.bx-mon-g {
+  display: grid;
+  gap: 4px;
+}
+/* A week: the days side by side, each as tall as the week; over them a line for each event. */
+.bx-mon-wk {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 36px repeat(var(--lanes, 0), 24px) minmax(6px, 1fr);
+  column-gap: 0;
+  min-height: 64px;
+  padding-top: 4px;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+.bx-mon-wk[data-k="names"] {
+  grid-template-rows: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+.bx-mon-wk[data-k="names"] > span {
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.bx .bx-mon-d {
+  grid-row: 1 / -1;
+  min-width: 0;
+  padding: 6px 10px 0 6px;
+  border-radius: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  /* No plate of its own: a clean grid, so that the bars over the days are what is read. */
+  background: none;
+  color: #fff;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-mon-d[data-none] > b {
+  opacity: 0.6;
+}
+.bx .bx-mon-d[data-out] {
+  opacity: 0.5;
+}
+/* The day picked: a ring round its cell, its number on white. Today: its number ringed. */
+.bx .bx-mon-d[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.12);
+  opacity: 1;
+}
+.bx .bx-mon-d:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) {
+  .bx .bx-mon-d:not([aria-pressed="true"]):hover,
+  .bx .bx-mon-h button:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+.bx-mon-d > b {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  margin-right: auto;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.bx-mon-d[data-today] > b {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.85);
+}
+.bx-mon-d[aria-pressed="true"] > b {
+  background: #fff;
+  color: var(--k-indigo-900);
+  box-shadow: none;
+}
+.bx-mon-d > .bx-disc {
+  margin-top: 4px;
+}
+.bx-mon-d > small {
+  margin: 6px 0 0 3px;
+  font-size: 11.5px;
+  font-weight: 750;
+  line-height: 1;
+  opacity: 0.7;
+}
+/* An event over the days it runs. One that came from the week before, or goes on into the
+   next, runs out to the row's edge with a straight end. */
+.bx-mon-bar {
+  z-index: 1;
+  align-self: start;
+  min-width: 0;
+  height: 20px;
+  margin: 0 3px;
+  padding: 0 8px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgb(255 255 255 / 0.2);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.18s,
+    transform 0.16s var(--out);
+}
+.bx-mon-bar > svg {
+  flex: none;
+}
+.bx-mon-bar > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mon-bar[data-from] {
+  margin-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.bx-mon-bar[data-on] {
+  margin-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+/* What the viewer follows stands out: white, as whatever is chosen does on the sky. */
+.bx-mon-bar[data-own] {
+  background: #fff;
+  color: var(--k-indigo-900);
+}
+@media (hover: hover) {
+  .bx-mon-bar:hover {
+    background: rgb(255 255 255 / 0.4);
+  }
+  .bx-mon-bar[data-own]:hover {
+    background: rgb(255 255 255 / 0.88);
+  }
+}
+.bx-mon-bar:active {
+  transform: scale(0.98);
+}
+.bx-mon-bar:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* The games under the day's card, as over Live. */
+.bx-dayc + .bx-games {
+  margin-top: 14px;
+}
+
+/* What the viewer follows, day by day: the day as a heading, its matches under it. */
+.bx-agd-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 30px 4px 12px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.bx-agd-h span {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink2);
+}
+
 /* The strip of days, with a week back and a week on at its ends. */
 .bx-strip {
   display: flex;
@@ -729,11 +1005,19 @@
   }
   .bx-scope {
     flex: 1;
+    min-width: 0;
   }
   .bx .bx-scope button {
     flex: 1;
+    min-width: 0;
     height: 40px;
     padding: 0 10px;
+  }
+  .bx-dayc .bx-eh-acts {
+    gap: 8px;
+  }
+  .bx .bx-dayc .bx-eh-acts > .bx-btn {
+    padding: 0 14px;
   }
 
   /* The week back and on sit by the day's name; the seven days fill the card's width whole,
@@ -767,6 +1051,50 @@
   }
   .bx-strip .bx-picks small {
     font-size: 10.5px;
+  }
+  /* A month on a phone: the same, smaller; a dot by the number where one of the viewer's plays. */
+  .bx-mon-g {
+    gap: 4px;
+  }
+  .bx-mon-wk {
+    grid-template-rows: 32px repeat(var(--lanes, 0), 20px) minmax(4px, 1fr);
+    min-height: 48px;
+  }
+  .bx-mon-wk[data-k="names"] > span {
+    padding: 0;
+    text-align: center;
+    font-size: 11px;
+  }
+  .bx .bx-mon-d {
+    position: relative;
+    padding: 4px 0 0;
+    border-radius: 13px;
+    justify-content: center;
+  }
+  .bx-mon-d > b {
+    margin: 0;
+    font-size: 14.5px;
+  }
+  .bx-mon-mine {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .bx-mon-bar {
+    height: 18px;
+    margin: 0 2px;
+    padding: 0 4px;
+    gap: 3px;
+    border-radius: 6px;
+    font-size: 10.5px;
+  }
+  .bx-mon-h b {
+    flex: 1;
+    min-width: 0;
   }
 
   .bx-sev-h {

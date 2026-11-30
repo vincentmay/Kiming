@@ -46,7 +46,6 @@ import {
   type EventLine,
   sinceWords,
   type Fact,
-  EventFace,
   Events,
   Facts,
   Figures,
@@ -65,6 +64,7 @@ import {
 import {
   Champ,
   Disc,
+  EventFace,
   Later,
   Meta,
   Ping,
@@ -462,7 +462,7 @@ function EventChip({ e }: { e: EventLine }) {
       : "";
   return (
     <Go to={{ kind: "tournament", id: e.t.id }} className="bx-ss-ev" data-k={e.kind}>
-      <EventFace image={e.t.image} size={20} />
+      <EventFace image={e.t.image} game={e.t.discipline} size={20} />
       <span>{short}</span>
       {part ? <em>{part}</em> : null}
       <b>

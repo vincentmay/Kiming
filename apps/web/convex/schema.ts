@@ -582,6 +582,21 @@ export default defineSchema({
     .index("by_token", ["token"])
     .index("by_user", ["user"]),
   /**
+   * The addresses a sitemap lists (`seo.ts`): the ids of every team, player, event and settled
+   * match, in lists of ten thousand. Filled once a day from the rows new since the day before;
+   * a sitemap is answered from one of these rows and never from the tables themselves.
+   */
+  sitemaps: defineTable({
+    kind: v.union(
+      v.literal("match"),
+      v.literal("team"),
+      v.literal("player"),
+      v.literal("tournament"),
+    ),
+    n: v.number(),
+    ids: v.array(v.string()),
+  }).index("by_kind_and_n", ["kind", "n"]),
+  /**
    * The picture a shared page shows, drawn once for what its card says (`hash`) and kept in
    * file storage; drawn again when the card changes.
    */

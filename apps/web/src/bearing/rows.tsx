@@ -1,12 +1,24 @@
-import { type Match, winnerOf } from "@bearing/domain";
+import { type Atlas, type Match, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { Rows3, Star, Users } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
-import { type Listed, scoreLine } from "../lib/view";
+import { type Listed, type Upcoming, scoreLine } from "../lib/view";
 import type { Board } from "./board";
 import { Go } from "./links";
+import { plainName } from "./model";
 import { until } from "./time";
 import { Disc, Later, Meta, Ping, Tick, fact, revealed } from "./ui";
+
+/** "If Vitality beat Aurora": a match that only happens for the viewer if something else goes their way. */
+export function conditionOf(atlas: Atlas, item: Upcoming): string | undefined {
+  const c = item.conditional;
+  if (!c) return undefined;
+  const who = plainName(atlas, c.competitorId);
+  const team = atlas.competitor(c.competitorId)?.kind === "team";
+  if (c.via.sides.length > 2) return `If ${who} ${team ? "go" : "goes"} through`;
+  const other = c.via.sides.find((s) => s.competitorId !== c.competitorId);
+  return `If ${who} ${team ? "beat" : "beats"} ${plainName(atlas, other?.competitorId)}`;
+}
 
 /** A plain disc with a sign in it, where there is no team to show: a field, a whole round. */
 function Sign({ children }: { children: ReactNode }) {
@@ -141,6 +153,12 @@ export function MatchRow({
                 {view.race === "time-attack" ? "fastest" : "won"}
               </small>
             ) : null}
+          </div>
+        ) : !a.id && !b.id ? (
+          // Neither side is known yet: said once, not twice with "vs" between.
+          <div className="bx-rw-vs" data-open="">
+            <Disc side={a} size={24} />
+            <span>{a.name === b.name ? a.name : `${a.name} vs ${b.name}`}</span>
           </div>
         ) : (
           <div className="bx-rw-vs">

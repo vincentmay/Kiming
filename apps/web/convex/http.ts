@@ -5,7 +5,15 @@ import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
 import { worldSnapshot } from "./edge";
-import { type ShareCard, type ShareKind, SHARE_KINDS, TICK } from "./shareCard";
+import { page as seoPage, sitemap } from "./seoHttp";
+import {
+  type ShareCard,
+  type ShareKind,
+  SHARE_KINDS,
+  TICK,
+  previewAge,
+  previewOf,
+} from "./shareCard";
 
 /**
  * What the backend answers at plain addresses, outside the app: calendars, as iCalendar files.
@@ -93,11 +101,6 @@ http.route({
 /** A picture that is out of date is still shown for this long, so that a live score is not drawn anew on every point. */
 const FRESH_ENOUGH = 2 * 60_000;
 
-/** How long a preview may be kept: briefly while something is on, a day once it is over. */
-function maxAge(card: ShareCard): number {
-  return card.state === "live" ? 120 : card.state === "final" ? 86_400 : 900;
-}
-
 /**
  * GET /share/<kind>/<id>.json: what a preview of the page says, and where its picture is.
  * GET /share/<kind>/<id>.jpg: the picture. `.png`, the address of the pictures before they were
@@ -123,22 +126,9 @@ http.route({
     const found = await ctx.runQuery(internal.share.card, { kind, id, now });
     if (!found) return new Response("Not found", { status: 404 });
     const card = found.card as ShareCard;
-    const headers = { "Cache-Control": `public, max-age=${maxAge(card)}` };
+    const headers = { "Cache-Control": `public, max-age=${previewAge(card)}` };
 
-    // Typographic apostrophes in what previews read: some readers of these tags take a plain
-    // one for the end of the attribute and cut "Kiming's rating" short.
-    const curly = (text: string | undefined) => text?.replaceAll("'", "’");
-    if (m[3] === "json")
-      return Response.json(
-        {
-          title: curly(card.title),
-          description: curly(card.description),
-          alt: curly(card.alt),
-          type: card.type ?? "website",
-          hash: found.hash,
-        },
-        { headers },
-      );
+    if (m[3] === "json") return Response.json(previewOf(card, found.hash), { headers });
 
     const key = `${kind}:${id}`;
     const kept = await ctx.runQuery(internal.share.kept, { key });
@@ -191,5 +181,12 @@ http.route({
     });
   }),
 });
+
+// ---- Pages written out, and the sitemaps ----
+
+// What a page says of itself to a reader that runs no script, and the lists of every address
+// (`seoHttp.ts`). Asked for by the app's own server at Cloudflare, which keeps the answers.
+http.route({ path: "/seo", method: "GET", handler: seoPage });
+http.route({ pathPrefix: "/sitemap/", method: "GET", handler: sitemap });
 
 export default http;

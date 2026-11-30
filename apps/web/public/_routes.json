@@ -1,16 +1,26 @@
 {
   "version": 1,
   "include": [
+    "/",
+    "/schedule",
+    "/rankings",
+    "/compare",
+    "/search",
+    "/settings",
+    "/sign-in",
+    "/following",
+    "/following/*",
     "/match/*",
     "/team/*",
     "/player/*",
     "/tournament/*",
+    "/ranking/*",
     "/org/*",
     "/season/*",
-    "/ranking/*",
-    "/compare",
     "/og/*",
-    "/data/*"
+    "/data/*",
+    "/sitemap.xml",
+    "/sitemaps/*"
   ],
   "exclude": []
 }

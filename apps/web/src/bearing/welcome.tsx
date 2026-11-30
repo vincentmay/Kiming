@@ -1,13 +1,13 @@
 import { type Atlas, type DisciplineId, type Follow, tournamentStatus } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { Check, Plus, Search, Star, Trophy } from "lucide-react";
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import { Check, Plus, Search, Star } from "lucide-react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useFollow } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { plainName, sideOf } from "./model";
 import { useFind } from "./shell";
 import { CardSky } from "./sky";
-import { Disc, type FactIn, Meta, TopCard, fact } from "./ui";
+import { Disc, EventFace, type FactIn, Meta, TopCard, fact } from "./ui";
 
 const KEY = "bearing.welcome.v1";
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,7 +61,7 @@ const tier = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
 interface Standing {
   /** Lower is better; only compared within one game. */
   order: number;
-  /** What it rests on, in a few words: "No. 3 in the world", "GM 2839", an event's name. */
+  /** What it rests on, in a few words: "World No. 3", "GM 2839", an event's name. */
   says: string;
 }
 
@@ -74,11 +74,11 @@ function standings(atlas: Atlas): Map<string, { id: string; standing: Standing }
   const out = new Map<string, { id: string; standing: Standing }[]>();
   for (const d of atlas.world.disciplines) {
     const ranking = atlas.world.rankings.find((r) => r.discipline === d.id);
-    const world = ranking && /world/i.test(ranking.title) ? " in the world" : "";
+    const world = ranking && /world/i.test(ranking.title) ? "World " : "";
     const ranked = (ranking?.entries ?? [])
       .map((e, i) => ({
         id: e.competitorId,
-        standing: { order: i, says: `No. ${e.rank ?? i + 1}${world}` },
+        standing: { order: i, says: `${world}No. ${e.rank ?? i + 1}` },
       }))
       .filter((e) => atlas.competitor(e.id)?.kind === d.competitor);
     if (ranked.length) {
@@ -225,15 +225,7 @@ function Picks({
           follow: { kind: "tournament", id: t.id },
           name: t.name,
           line: [fact.tag(atlas.discipline(t.discipline).short), `Day ${day} of ${all}`],
-          mark: (
-            <span
-              className="bx-disc bx-disc-plain"
-              style={{ "--s": "44px" } as CSSProperties}
-              aria-hidden
-            >
-              <Trophy size={20} />
-            </span>
-          ),
+          mark: <EventFace image={t.image} game={t.discipline} size={44} />,
           game: t.discipline,
         };
       })

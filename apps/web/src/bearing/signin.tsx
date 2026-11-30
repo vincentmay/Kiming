@@ -5,6 +5,7 @@ import { SignInForm, useAccount } from "../lib/account";
 import { useWide } from "./board";
 import { Logo } from "./logo";
 import { SkyScene } from "./sky";
+import { GameIcon } from "./ui";
 
 /**
  * Signing in (brand book §11): the whole sky at the viewer's hour, the one place inside the
@@ -75,11 +76,20 @@ export function SignInPage({ back }: { back: string }) {
         </div>
       </main>
       <footer className="bx-sin-foot">
-        {["Counter-Strike", "League of Legends", "Rocket League", "Chess", "Trackmania"].map(
-          (game) => (
-            <span key={game}>{game}</span>
-          ),
-        )}
+        {(
+          [
+            ["cs2", "Counter-Strike"],
+            ["lol", "League of Legends"],
+            ["rocket-league", "Rocket League"],
+            ["chess", "Chess"],
+            ["trackmania", "Trackmania"],
+          ] as const
+        ).map(([id, game]) => (
+          <span key={id}>
+            <GameIcon game={id} size={14} />
+            {game}
+          </span>
+        ))}
       </footer>
     </div>
   );

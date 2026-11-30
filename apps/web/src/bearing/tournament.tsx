@@ -118,7 +118,11 @@ function NowStrip({ view, others }: { view: MatchView; others: number }) {
           {view.veiled ? (
             <Later id={match.id} />
           ) : (
-            <b {...revealed(match.id)}>
+            // A single game of chess has no score while it is played: its move, said smaller.
+            <b
+              data-words={match.bestOf > 1 || view.headline.length > 1 ? undefined : ""}
+              {...revealed(match.id)}
+            >
               {match.bestOf > 1 ? scoreLine(match) : view.headline.join("–")}
             </b>
           )}
@@ -740,6 +744,9 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     (step.pools.length > 1 || ["records", "tree", "heats"].includes(step.pools[0]?.shape ?? ""));
   // Someone picked on another event is not followed here.
   const focus = followed && pools.some((p) => p.field.includes(followed)) ? followed : undefined;
+  // Whose way through the event can be shown: a field that fits a row of marks. In an open of
+  // two hundred the table's own rows pick one.
+  const offered = entrants.length <= 40 ? entrants : [];
   const tint = colour ? ({ "--event": colour } as CSSProperties) : undefined;
   // A stage picked in the card is shown below it. Where what it shows begins out of sight, under
   // the fold of a phone, the page goes down to it: a press that changes nothing seen does nothing.
@@ -813,7 +820,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
               <h1 className="bx-e-name" {...light(colour, 560, 0.9)}>
                 {t.image ? (
                   <span className="bx-e-mark">
-                    <EventMark image={t.image} size={52} />
+                    <EventMark image={t.image} size={52} game={t.discipline} />
                   </span>
                 ) : null}
                 {/* A day in a name ("Cup of the Week 2026-11-28") is never broken at its dashes. */}
@@ -849,13 +856,14 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
         </div>
       </TopCard>
 
-      {event && focus ? (
+      {event && offered.length > 2 ? (
         <Way
           event={event}
+          ids={offered}
           id={focus}
           at={at}
           onStep={choose}
-          onClose={() => setFocus(undefined)}
+          onPick={setFocus}
           board={board}
         />
       ) : null}

@@ -1,7 +1,7 @@
 import { seriesScore, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronRight, Rows3, Star, Zap } from "lucide-react";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type PointerEvent, type ReactNode, useSyncExternalStore } from "react";
 import type { Board } from "./board";
 import { MainWatch, watch as play } from "./streams";
 import { Go } from "./links";
@@ -176,6 +176,17 @@ function figure(view: MatchView, board: Board): { kind?: "time" | "words"; node:
   return { kind: "words", node: <Score view={view} times={board.times} /> };
 }
 
+/**
+ * Tells the card where the pointer is, for the light that follows it over the whole card, its
+ * buttons included (`.bx-stretch` in the styles).
+ */
+function glow(event: PointerEvent<HTMLElement>) {
+  if (event.pointerType !== "mouse") return;
+  const box = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty("--px", `${Math.round(event.clientX - box.left)}px`);
+  event.currentTarget.style.setProperty("--py", `${Math.round(event.clientY - box.top)}px`);
+}
+
 /** What stands under the figure: where the game is, when it was, or how long it will be. */
 function under(view: MatchView, board: Board, page = false): FactIn[] {
   const { match } = view;
@@ -183,9 +194,11 @@ function under(view: MatchView, board: Board, page = false): FactIn[] {
     const where = view.status.replace(/^Live( · )?/, "");
     // A single game of chess leads with its move count: the line under it says the round instead.
     if (view.headline.length === 1 && view.headline[0]?.toLowerCase() === where.toLowerCase())
-      return [view.subs[1] || view.where];
+      // (Not where the line over the names already says it.)
+      return [view.subs[1] && view.subs[1] !== view.where ? view.subs[1] : ""];
     const label = view.discipline.id === "cs2" ? view.game?.label : undefined;
-    return [fact.lead(label), where];
+    // Where nothing more is known of a map than which it is, it is said once.
+    return [fact.lead(label), label?.toLowerCase() === where.toLowerCase() ? undefined : where];
   }
   if (match.status === "finished")
     return [
@@ -301,7 +314,9 @@ export function Front({
   const named = page ? (
     toEvent(
       <>
-        {view.tournament.image ? <EventMark image={view.tournament.image} size={20} /> : null}
+        {view.tournament.image ? (
+          <EventMark image={view.tournament.image} size={20} game={view.tournament.discipline} />
+        ) : null}
         <b>{view.tournament.name}</b>
       </>,
     )
@@ -331,7 +346,12 @@ export function Front({
   if (view.solo || !a || !b) {
     // A field of more than two: the event leads, and who is ahead in it.
     return (
-      <TopCard className="bx-stage" data-size="stage" data-live={live ? "" : undefined}>
+      <TopCard
+        className="bx-stage"
+        data-size="stage"
+        data-live={live ? "" : undefined}
+        onPointerMove={page ? undefined : glow}
+      >
         {sky}
         {page ? null : (
           <Link
@@ -365,7 +385,12 @@ export function Front({
 
   if (size === "row") {
     return (
-      <TopCard className="bx-stage" data-size="row" data-live={live ? "" : undefined}>
+      <TopCard
+        className="bx-stage"
+        data-size="row"
+        data-live={live ? "" : undefined}
+        onPointerMove={page ? undefined : glow}
+      >
         {sky}
         {/* On a phone the whole card is the way into the match, as any card is; the buttons
             and the teams' marks on it keep their own ways. */}
@@ -398,14 +423,15 @@ export function Front({
                 <b>{view.tournament.name}</b>
                 <small>
                   <Meta
+                    // The part first: it is short, and what gives way is the reason after it.
                     facts={[
+                      view.where,
                       why ? (
                         <>
                           {mine ? <Star size={12} aria-hidden /> : <Zap size={12} aria-hidden />}
                           {why}
                         </>
                       ) : null,
-                      view.where,
                     ]}
                   />
                 </small>
@@ -447,7 +473,12 @@ export function Front({
   }
 
   return (
-    <TopCard className="bx-stage" data-size="stage" data-live={live ? "" : undefined}>
+    <TopCard
+      className="bx-stage"
+      data-size="stage"
+      data-live={live ? "" : undefined}
+      onPointerMove={page ? undefined : glow}
+    >
       {sky}
       {page ? null : (
         <Link

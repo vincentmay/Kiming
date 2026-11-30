@@ -231,14 +231,15 @@ html:has(.bx[data-theme="dark"]) {
 .bx .bx-meta > span {
   display: block;
   min-width: 0;
-  flex: 0 1 auto;
+  /* What is long gives way long before what is a few words. */
+  flex: 0 30 auto;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .bx .bx-meta > [data-k="lead"] {
   /* The naming fact is usually the long one (an event's full name): it gives way first, so
      that a short "Round 3" beside it is still read whole. */
-  flex-shrink: 4;
+  flex-shrink: 120;
   min-width: 4em;
   font-weight: 700;
   color: var(--ink);
@@ -252,6 +253,9 @@ html:has(.bx[data-theme="dark"]) {
 }
 .bx .bx-stage .bx-meta > [data-k="live"] {
   color: #fff;
+}
+.bx .bx-meta > [data-short] {
+  flex-shrink: 1;
 }
 /* Figures only: in this face tabular figures space letters as well. */
 .bx .bx-meta > [data-k="num"] {
@@ -400,6 +404,9 @@ html:has(.bx[data-theme="dark"]) {
   fill: var(--amber, var(--sunrise));
   color: var(--amber, var(--sunrise));
 }
+.bx-contents {
+  display: contents;
+}
 .bx-h2 {
   margin: 32px 4px 14px;
   display: flex;
@@ -542,8 +549,14 @@ html:has(.bx[data-theme="dark"]) {
   height: 100%;
   filter: drop-shadow(0 0 16px rgb(255 255 255 / 0.28));
 }
-.bx .bx-stage .bx-disc.bx-disc[data-pic="mark"][data-dim] img {
+/* Only a mark that is one dark shape is turned white. One with colours in its dark (a black
+   plate with yellow letters) would become a white slab: it keeps its colours and stands free as
+   the others do, with a fine light round its edge so that its dark is not lost in a night sky. */
+.bx .bx-stage .bx-disc.bx-disc[data-pic="mark"][data-dim][data-flat] img {
   filter: brightness(0) invert(1) drop-shadow(0 0 16px rgb(255 255 255 / 0.28));
+}
+.bx .bx-stage .bx-disc.bx-disc[data-pic="mark"][data-dim]:not([data-flat]) img {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.85)) drop-shadow(0 0 14px rgb(255 255 255 / 0.4));
 }
 /* A disc with letters keeps a fine ring there, so that a black one is not lost on the dark. */
 .bx-stage .bx-disc:not([data-pic]) {
@@ -1021,6 +1034,9 @@ html:has(.bx[data-theme="dark"]) {
 /* Where room runs out, the long name gives way; a short one is never cut. */
 .bx-rw-vs > span[data-short] {
   flex: none;
+}
+.bx-rw-vs[data-open] > span {
+  color: var(--ink2);
 }
 .bx-rw-vs small {
   font-size: 13px;
@@ -2224,16 +2240,64 @@ html {
   overflow-wrap: break-word;
 }
 
-/* A card that is a way in as a whole answers the pointer as the other cards do. */
+/* The match in front answers the pointer with its own sky: the two sides' colours in it swell,
+   and a soft light follows the pointer, brightest on the card's edge beside it. The card does
+   not move, and nothing is drawn while the pointer is elsewhere. */
+.bx-stretch::before,
+.bx-stretch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s var(--out);
+}
+.bx-stretch::before {
+  background: radial-gradient(
+    440px circle at var(--px, 50%) var(--py, 50%),
+    rgb(255 255 255 / 0.14),
+    transparent 62%
+  );
+}
+/* Only the card's edge: the inside of this one is masked away. */
+.bx-stretch::after {
+  padding: 1.5px;
+  background: radial-gradient(
+    380px circle at var(--px, 50%) var(--py, 50%),
+    rgb(255 255 255 / 0.85),
+    rgb(255 255 255 / 0.14) 55%,
+    transparent 78%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.bx-cardsky > .bx-neb[data-on] {
+  transition:
+    opacity 0.7s var(--out),
+    filter 0.7s var(--out),
+    transform 1.1s var(--out);
+}
+.bx-stage:has(> .bx-stretch) .bx-btn svg:last-child {
+  transition: transform 0.25s var(--out);
+}
 @media (hover: hover) {
-  .bx-stage:has(> .bx-stretch) {
-    transition:
-      transform 0.25s var(--out),
-      box-shadow 0.25s var(--out);
+  /* Anywhere on the card, its own buttons included: the light is the card's, not the link's. */
+  .bx-stage:hover > .bx-stretch::before,
+  .bx-stage:hover > .bx-stretch::after {
+    opacity: 1;
   }
-  .bx-stage:has(> .bx-stretch:hover) {
-    transform: translateY(-2px);
-    box-shadow: 0 30px 60px -28px rgb(5 15 47 / 0.85);
+  .bx-stage:has(> .bx-stretch):hover .bx-neb {
+    filter: saturate(1.6) brightness(1.35);
+    transform: scale(1.06);
+  }
+  .bx-stage:has(> .bx-stretch:hover) .bx-btn[data-k="quiet"] svg:last-child {
+    transform: translateX(3px);
   }
   .bx-stage:has(> .bx-stretch:hover) .bx-fig b,
   .bx-stage:has(> .bx-stretch:hover) .bx-cduel > b {
@@ -2251,6 +2315,15 @@ html {
   border-radius: 18px;
   font-size: 14px;
   font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.bx .bx-games > button:has(> .bx-game) {
+  padding-left: 13px;
+}
+.bx .bx-games > button:not([aria-pressed="true"]) > .bx-game {
+  color: var(--ink2);
 }
 @media (hover: hover) {
   .bx .bx-games > button:not([aria-pressed="true"]):hover {

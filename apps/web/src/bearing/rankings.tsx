@@ -13,7 +13,7 @@ import { orgById, orgIdOfName, orgSide } from "./orgs";
 import { PlaceRows, SystemTabs, dayOf } from "./ranking";
 import { CardSky } from "./sky";
 import { type SystemId, formLeaders, rankedGames, useSystems } from "./systems";
-import { Disc, TopCard } from "./ui";
+import { Disc, GameIcon, TopCard } from "./ui";
 
 /** How far back "lately" reaches for form. */
 const FORM_DAYS = 30;
@@ -191,6 +191,7 @@ export function RankingsPage({ game }: { game?: string }) {
               aria-pressed={one === g}
               onClick={() => pick(one === g ? undefined : g)}
             >
+              <GameIcon game={g} size={16} />
               {atlas.discipline(g).short}
             </button>
           ))}

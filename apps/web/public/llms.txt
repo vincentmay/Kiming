@@ -1,0 +1,23 @@
+# Kiming
+
+> Kiming is a free web app for following esports and chess: live scores, schedules, brackets, results, rosters and rankings for Counter-Strike 2, League of Legends, Rocket League, Trackmania and chess, with every time shown in the reader's own time zone.
+
+Every page is also written out as plain HTML with links, so it can be read without running the app. Times in that HTML are in UTC.
+
+## Pages
+
+- [Live scores](https://kiming.vincentmay.com/): what is being played now and what comes next
+- [Schedule](https://kiming.vincentmay.com/schedule): upcoming matches and events, day by day
+- [Rankings](https://kiming.vincentmay.com/rankings): every game's ranking and Kiming's own team ratings
+- Match pages: `https://kiming.vincentmay.com/match/<id>`: score, maps or games, line-ups, head-to-head, broadcasts
+- Team pages: `https://kiming.vincentmay.com/team/<id>`: roster, upcoming matches, latest results, rating
+- Player pages: `https://kiming.vincentmay.com/player/<id>`: team, role, rating, matches
+- Event pages: `https://kiming.vincentmay.com/tournament/<id>`: stages, bracket or standings, matches, final places
+
+## Finding pages
+
+- [Sitemap](https://kiming.vincentmay.com/sitemap.xml): every team, player, event and match page
+
+## Sources
+
+Data comes from PandaScore, Lichess, Leaguepedia, Valve's regional standings, Wikipedia and organisers' own feeds, among others. The code is open source: https://github.com/vincentmay/Kiming

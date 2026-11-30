@@ -47,6 +47,7 @@ import {
   Disc,
   Dots,
   EventMark,
+  GameIcon,
   type FactIn,
   FollowStar,
   Meta,
@@ -795,9 +796,11 @@ function Meetings({ view, board }: { view: MatchView; board: Board }) {
               <b>
                 {first.name} {m.score[w]}–{m.score[1 - w]} {other.name}
               </b>
-              <small>{m.event || "Meeting"}</small>
+              {/* When, then where: the day stays whole and the event's long name gives way. */}
+              <small>
+                <Meta facts={[when(m.at), m.event || "Meeting"]} />
+              </small>
             </span>
-            <em>{when(m.at)}</em>
           </>
         );
         return m.matchId ? (
@@ -1203,10 +1206,10 @@ function Road({ view, board }: { view: MatchView; board: Board }) {
         className="bx-mp-li bx-mp-ev"
       >
         {tournament.image ? (
-          <EventMark image={tournament.image} size={36} />
+          <EventMark image={tournament.image} size={36} game={tournament.discipline} />
         ) : (
           <span className="bx-mp-ic">
-            <Trophy size={16} aria-hidden />
+            <GameIcon game={tournament.discipline} size={16} />
           </span>
         )}
         <span className="bx-mp-t">
