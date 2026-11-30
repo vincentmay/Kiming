@@ -358,7 +358,10 @@ shows are looked for and only the lines a page shows are kept. Allowance: two re
 Pictures of players no other source has (`convex/wikidata.ts`): chess players by their FIDE
 number, others by their Liquipedia page. Once a day, each player asked about once; each picture is
 shown with who took it and its licence. Wikidata is CC0; Commons pictures are freely licensed,
-file by file.
+file by file. The daily job reads the store in the order players came into it, about 3,000 chess
+players a day, so a well-known player can wait weeks (Hikaru Nakamura had no picture on
+2026-12-01); the chess people of note get theirs at once from the importer's people step (below,
+"Wikidata's chess people").
 
 ## Broadcasts and recordings
 
@@ -504,15 +507,95 @@ not API calls. Design and measurements: `docs/research/HISTORY-SPIKE.md`.
   **Respect origin TTL**; Deploy. Then Caching → Tiered Cache → **Smart Tiered Caching** on. To
   check: `curl -sI https://history.kiming.vincentmay.com/chess/lichess-broadcast/v1/players.json`
   twice; the second answer says `cf-cache-status: HIT`.
-- **Search.** The FIDE players with ten games or more (35,660) can be found by name: one slim row
-  of `finds` each, with name, title, federation and games (`history:loadPlayers`, internal, 300
-  rows a run at most, idempotent; a player Kiming already has keeps their own row). Run by the
-  owner, never by an agent:
+- **Search.** The FIDE players with ten games or more and the chess people of note can be found
+  by name: one slim row of `finds` each, with name, title, federation and games, and for a person
+  their other names and picture (`history:loadPlayers`, internal, 300 rows a run at most,
+  idempotent; a player Kiming already has keeps their own record). Since 2026-12-01: 42,646 rows,
+  9,620 of them people (33,026 plain FIDE players). Run by the owner, never by an agent:
 
       pnpm --filter @bearing/history history convex --prod
 
-  About 238 runs of `npx convex run`, a few minutes. Deploy the schema change (`finds.chess`,
-  optional, so no table is scanned) first.
+  A batch is cut at 24,000 characters of command line (Windows allows 32,767), so about 320 runs
+  of `npx convex run`, about twenty minutes. Deploy the schema change first (`finds.person`,
+  optional, so no table is scanned). `--people-only` loads the people alone, for a development
+  deployment; there the sample world is reloaded every three hours, and `finds` with it.
+
+## Wikidata's chess people (since 2026-12-01)
+
+Who the great players are, by every name they go by, with their picture: a step of the history
+importer, `pnpm --filter @bearing/history history people` (`scripts/history/src/people.ts` decides,
+`wikidata.ts` asks). Wikidata is **CC0**; each Commons picture keeps its own licence and author,
+and is shown with them.
+
+- **Who is in.** Every human Wikidata knows as a chess player (occupation Q10873124), or with a
+  FIDE id (P1440) or a chessgames.com id (P1665), who has an article on at least one Wikipedia:
+  the article keeps the list to people of note (Wikidata holds tens of thousands of FIDE players
+  nobody has written about). Measured 2026-12-01: 9,931 candidates with any sitelink, **9,620 with
+  a Wikipedia article**; 5,898 of them with a FIDE id, 3,722 without (the players before FIDE's
+  ids: Morphy, Steinitz, Capablanca, Tal, Fischer), 3,539 with a year of death.
+- **What is kept.** QID, FIDE id, chessgames.com id, birth and death years, a country (the one
+  they played for, P1532, else the citizenship of the country they were born in, else the lowest
+  QID of their citizenships), the highest chess title (P2962), the family name (P734), every label
+  and alias in every language (63,096 names) and of those the Latin ones each once whatever the
+  accents (27,403: Mikhail, Michail, Mihail Tal; "Bobby Fischer", "Robert James Fischer"), the
+  number of Wikipedias with an article (how well known), their article (English first), and the
+  Commons picture: **3,909 people have one**, each with author and licence from Commons's
+  `extmetadata` (a picture without a named licence is left out; none was).
+- **Ids.** A person with a FIDE id is `fide-<id>`, the id the app already uses, so no address
+  changes; two items of one FIDE id (none today) leave it to the better known. Everyone else is
+  `wd-<QID>` ("wd-Q41314" is Fischer), which phase C (Lumbra's historic games) attaches games to.
+  The build gives every FIDE player who is a person their `qid`, and a seat without FIDE id whose
+  name is one dead person's alone, at a game of their lifetime, their `wd-` id.
+- **Asking politely.** One question at a time, at least 1.5 s apart, User-Agent
+  "Kiming/1.0 (https://kiming.vincentmay.com; non-commercial)", Retry-After honoured and a growing
+  wait on 429, 502, 503 and 504. 123 SPARQL questions (three lists, one per way of being a chess
+  player, since one list with an order to page by runs close to the endpoint's minute; then facts,
+  names and articles 250 people at a time) and 78 Commons questions (50 pictures each,
+  `maxlag=5`). Every answer is kept in `~/kiming-history-data/people/` (`wikidata/`, `commons/`),
+  so a run that stops carries on, and a second run asks nothing again. A whole run is about ten
+  minutes.
+- **Served.** `chess/wikidata-people/v1/people.json` (manifest) and 256 shards
+  `chess/wikidata-people/v1/q/<shard>.<hash>.json`, a card per person (name, family, years,
+  country, title, picture and credit, article), written by `history build` beside the games and
+  uploaded with them: 257 writes when they change. A player's page reads one shard
+  (`usePerson`), and so does a game's page for each player; a player's list carries each
+  opponent's picture.
+- **Search.** Every person is a row of `finds` (`history:loadPlayers`, with `person`: the QID, up
+  to 24 other names, how well known, the picture and years). Their names are words of the row
+  (`searchTerms(c, aka)`, at most 48 words), the screen ranks a name by every name the person goes
+  by and, among equals, the better known first. A competitor Kiming already has keeps its own
+  record, gains the names, and, where it has no picture, gains the person's.
+- **Thumbnails.** Wikimedia serves thumbnails only at its standard widths (20, 40, 60, 120, 250,
+  330, 500, 960, 1280, …); any other width is answered with HTTP 400 (checked 2026-12-01: 240
+  pixels is refused, 250 is served). Commons's API answers a request for 240 pixels, which the
+  daily picture job made, with a 250-pixel address today; it now asks for 250 itself, and the app,
+  the colour reader and the share pictures ask any address of another width at the next standard
+  one (`commonsThumb`), in case an older one was stored.
+
+## Games that do not count (since 2026-12-01)
+
+The build marks a game (`GameMark`, the thirteenth field of a list row and the nineteenth of a
+header) that is on record but must not count towards a player's score or peak:
+
+- **"e", an exhibition**: the broadcast, the event or the tour names it a simul, a "Simultan", an
+  exhibition, a show match, or Casablanca Chess (whose games start from famous games' positions).
+- **"s", a set position**: a game of such an exhibition without a result or a clock, which is no
+  game but the moves to the position the exhibition was played from (Casablanca Chess 2024's
+  "Kasparov v Karpov, 8 moves, no result" is the opening of their 1987 game), or a game naming
+  someone of note who had died before the year it is dated (an old game shown again).
+
+Marked games are listed and opened like any other, with the mark on the row and the game's page,
+and are left out of every count but the days on record and `marked` in the numbers. The build of
+2026-12-01 marked **137 games**: 127 exhibition games (simuls, exhibition matches, Casablanca
+Chess 2024's twelve played games) and 10 set positions (Casablanca Chess's six, four simul boards
+without result or clock). Reading names was tried and dropped for games that were played: a seat
+named after someone long dead turned out, every time, to be a living namesake without FIDE id
+(Evgeny Romanov, a "Robert J Fischer" in a 2024 open). Six seats are a dead player's by name, at
+games of their lifetime: Jan Przewoźnik (1957–2023) in the Polish league of 2021.
+
+The rebuild of 2026-12-01 (people, pictures in lists, marks) was **22,141 writes**: 16,581 lists,
+2,686 numbers, 2,048 directory shards, 561 header blocks, 256 people shards, 6 rounds, 3
+manifests.
 
 ## Organisations' marks and their teams (since 2026-11-29)
 

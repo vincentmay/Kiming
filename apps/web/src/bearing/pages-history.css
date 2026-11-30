@@ -267,7 +267,7 @@
 }
 .bx-hx-row {
   display: grid;
-  grid-template-columns: 52px 14px minmax(0, 1fr) 40px 16px;
+  grid-template-columns: 52px 34px minmax(0, 1fr) 40px 16px;
   align-items: center;
   gap: 12px;
   min-height: 72px;
@@ -425,9 +425,10 @@ a.bx-hx-row:active {
 .bx-hx-row[data-k="wait"] .bx-hx-main {
   gap: 9px;
 }
-.bx-hx-row[data-k="wait"] .bx-hx-side {
-  box-shadow: none;
-  background: var(--sunk);
+.bx-hx-row[data-k="wait"] .bx-hx-face i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
 }
 .bx .bx-hx-next {
   display: flex;
@@ -484,7 +485,7 @@ a.bx-hx-row:active {
     padding: 4px 6px;
   }
   .bx-hx-row {
-    grid-template-columns: 44px 12px minmax(0, 1fr) 34px;
+    grid-template-columns: 44px 34px minmax(0, 1fr) 34px;
     gap: 10px;
     padding: 10px 8px;
   }
@@ -636,4 +637,101 @@ a.bx-pp-bm {
   .bx-ag-res {
     font-size: 30px;
   }
+}
+
+/*
+ * The opponent's face in a row of games, with the pieces the player had as a small stone on its
+ * edge: white or black, ringed in the row's ground so that it stands off the face.
+ */
+.bx-hx-face {
+  position: relative;
+  width: 34px;
+  height: 34px;
+}
+.bx-hx-face > .bx-hx-side {
+  --ring: var(--surface);
+  --stone-edge: rgb(0 0 0 / 0.28);
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 13px;
+  height: 13px;
+  box-shadow:
+    0 0 0 2px var(--ring),
+    inset 0 0 0 1px var(--stone-edge);
+}
+/* A black stone keeps a fine light edge, so that it is not lost on a dark face or ground. */
+.bx-hx-face > .bx-hx-side[data-c="b"] {
+  --stone-edge: rgb(255 255 255 / 0.34);
+}
+@media (hover: hover) {
+  a.bx-hx-row:hover .bx-hx-face > .bx-hx-side {
+    --ring: var(--hover);
+  }
+}
+
+/* A game that does not count: named so on its row, and its result quieter. */
+.bx-hx-main > span > .bx-hx-tag {
+  display: inline-grid;
+  place-items: center;
+  height: 17px;
+  margin-right: 7px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  vertical-align: 1px;
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.bx-hx-res[data-marked] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--hair);
+  color: var(--ink3);
+}
+.bx-hx-marked {
+  margin: 12px 0 2px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+
+/* Nothing that counts on record: said plainly, in a panel of its own. */
+.bx-hx-none {
+  display: grid;
+  gap: 4px;
+  padding: 18px 20px;
+}
+.bx-hx-none > b {
+  font-size: 16px;
+  font-weight: 800;
+}
+.bx-hx-none > span {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink2);
+  line-height: 1.45;
+}
+
+/* A game that does not count, at the top of its page: the tag under the score. */
+.bx-ag-res[data-marked] {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.bx-ag-res > small {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgb(255 255 255 / 0.16);
+  color: rgb(255 255 255 / 0.92);
+  /* The score's figures are tabular; in this font that makes a space as wide as a figure. */
+  font-variant-numeric: normal;
+}
+.bx-ag-mark {
+  margin-top: 16px;
 }

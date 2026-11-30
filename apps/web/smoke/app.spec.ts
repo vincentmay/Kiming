@@ -218,6 +218,28 @@ function archive(path: string): unknown {
     moves,
     "s",
   ];
+  // Wikidata's people beside the games: Carlsen's card, with his picture.
+  if (path.endsWith("/wikidata-people/v1/people.json"))
+    return { ...manifest("people", 256), people: 1 };
+  if (path.includes("/wikidata-people/v1/q/"))
+    return {
+      v: 1,
+      shard: 0,
+      people: {
+        "fide-1503014": {
+          q: "Q106807",
+          name: "Magnus Carlsen",
+          family: "Carlsen",
+          fide: 1503014,
+          born: 1990,
+          country: "NO",
+          title: "GM",
+          picture: "1/1a/Magnus_Carlsen_in_2025.jpg/250px-Magnus_Carlsen_in_2025.jpg",
+          credit: "Miroslav.vajdic, CC BY 4.0, Wikimedia Commons",
+        },
+      },
+      attribution,
+    };
   if (path.endsWith("/players.json")) return manifest("players", 2048);
   if (path.endsWith("/games.json")) return manifest("games", 4096);
   if (path.includes("/d/"))
@@ -282,6 +304,12 @@ test("a chess player's games on record: filters, and a game on the board", async
   await standing(page);
   await expect(page.locator(".bx-ag-res")).toHaveText("0–1");
   await expect(page.locator(".bx-seat")).toHaveCount(2);
+  // Carlsen's picture is Wikidata's; the other player, without one, wears a monogram.
+  await expect(page.locator('.bx-ag-seat[data-at="b"] .bx-disc img')).toHaveAttribute(
+    "src",
+    /Magnus_Carlsen_in_2025/,
+  );
+  await expect(page.locator('.bx-ag-seat[data-at="w"] .bx-disc [data-initials]')).toHaveText("JD");
   expect(await sideways(page), "the page scrolls sideways").toBeLessThanOrEqual(1);
   expect(problems).toEqual([]);
 });

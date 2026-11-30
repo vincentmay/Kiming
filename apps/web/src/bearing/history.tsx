@@ -1,5 +1,6 @@
 import "./pages-history.css";
 import {
+  type GameMark,
   type HistoryFilter,
   type HistoryGame,
   type HistoryResult,
@@ -7,6 +8,7 @@ import {
   LICHESS_BROADCASTS,
   type PlayerStats,
   type Tally,
+  commonsPicture,
   filterGames,
   scoreOf,
   statsOf,
@@ -14,7 +16,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight, Search as SearchIcon, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { hintGame, shownName, usePlayerHistory } from "../lib/history";
+import { hintGame, shownName, usePerson, usePlayerHistory } from "../lib/history";
 import { fideSide } from "./lists";
 import { Disc } from "./ui";
 
@@ -33,6 +35,18 @@ const RESULTS: { k: HistoryResult; label: string }[] = [
   { k: "l", label: "Lost" },
 ];
 const MARK: Record<HistoryResult, string> = { w: "1", d: "½", l: "0", u: "–" };
+
+/** What a game that does not count is called, on its row and its page. */
+export const MARKED: Record<GameMark, { tag: string; says: string }> = {
+  e: {
+    tag: "Exhibition",
+    says: "Played as an exhibition: on record, but left out of the score and the peak rating.",
+  },
+  s: {
+    tag: "Set position",
+    says: "Not a game played here: the moves that lead to the position an exhibition was played from, as the broadcast showed them. Left out of the score.",
+  },
+};
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const MONTH = new Intl.DateTimeFormat("en-GB", {
@@ -126,6 +140,17 @@ function countsBy<V>(
 /** What the page shows of a player's numbers: the stats file first, then the games' own. */
 function Summary({ stats, games }: { stats: PlayerStats; games: number }) {
   const t = stats.all;
+  const marked = stats.marked ?? 0;
+  if (!games && marked)
+    return (
+      <div className="bx-panel bx-hx-none">
+        <b>Only exhibitions on record</b>
+        <span>
+          {marked === 1 ? "One game" : `${marked} games`} played for show or from a set position:
+          listed below, and left out of the score.
+        </span>
+      </div>
+    );
   const span =
     stats.first.slice(0, 4) === stats.last.slice(0, 4)
       ? stats.first.slice(0, 4)
@@ -162,6 +187,11 @@ function Summary({ stats, games }: { stats: PlayerStats; games: number }) {
           <small>On record</small>
         </span>
       </div>
+      {marked ? (
+        <p className="bx-hx-marked">
+          {marked} {marked === 1 ? "exhibition game" : "exhibition games"} not counted
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -172,8 +202,8 @@ function HeadToHead({
   them,
   games,
 }: {
-  me: { id: string; name: string };
-  them: { id: string; name: string; title?: string };
+  me: { id: string; name: string; picture?: string };
+  them: { id: string; name: string; title?: string; picture?: string };
   games: HistoryGame[];
 }) {
   const s = statsOf({ id: me.id, name: me.name }, games);
@@ -185,7 +215,7 @@ function HeadToHead({
     <section className="bx-panel bx-hx-h2h" aria-label={`${mine.name} against ${theirs.name}`}>
       <div className="bx-hx-h2h-top">
         <span className="bx-hx-who">
-          <Disc side={fideSide(me.id, mine.name, null)} size={40} />
+          <Disc side={fideSide(me.id, mine.name, { image: me.picture })} size={40} />
           <b>{mine.family}</b>
         </span>
         <span className="bx-hx-score">
@@ -200,7 +230,7 @@ function HeadToHead({
           data-k="them"
         >
           <b>{theirs.family}</b>
-          <Disc side={fideSide(them.id, theirs.name, null)} size={40} />
+          <Disc side={fideSide(them.id, theirs.name, { image: them.picture })} size={40} />
         </Link>
       </div>
       <Bar t={t} />
@@ -219,6 +249,7 @@ function HeadToHead({
 /** One game of the list: when, against whom with which colour, how it went, where. */
 function GameRow({ g }: { g: HistoryGame }) {
   const opp = g.opponent ? shownName(g.opponent.name) : undefined;
+  const marked = g.mark ? MARKED[g.mark] : undefined;
   return (
     <Link
       to="/game/$gameId"
@@ -227,13 +258,22 @@ function GameRow({ g }: { g: HistoryGame }) {
       onClick={() => hintGame(g)}
       aria-label={`${opp?.name ?? "Unknown"}, ${g.colour ? "Black" : "White"}, ${
         RESULTS.find((r) => r.k === g.result)?.label ?? "no result"
-      }, ${g.day}`}
+      }${marked ? `, ${marked.tag.toLowerCase()}` : ""}, ${g.day}`}
     >
       <span className="bx-hx-day">
         <b>{DAY.format(at(g.day))}</b>
         <small>{g.year}</small>
       </span>
-      <span className="bx-hx-side" data-c={g.colour ? "b" : "w"} aria-hidden />
+      {/* Who they played, and with which pieces: a small white or black stone on the face. */}
+      <span className="bx-hx-face" aria-hidden>
+        <Disc
+          side={fideSide(g.opponent?.id ?? `name-${g.id}`, opp?.name ?? "?", {
+            image: g.opponent?.picture && commonsPicture(g.opponent.picture),
+          })}
+          size={34}
+        />
+        <span className="bx-hx-side" data-c={g.colour ? "b" : "w"} />
+      </span>
       <span className="bx-hx-main">
         <b>
           {g.opponent?.title ? <em>{g.opponent.title}</em> : null}
@@ -241,6 +281,7 @@ function GameRow({ g }: { g: HistoryGame }) {
           {g.theirs ? <small>{g.theirs}</small> : null}
         </b>
         <span>
+          {marked ? <i className="bx-hx-tag">{marked.tag}</i> : null}
           {[g.event, g.round.name && `Round ${g.round.name.replace(/^0+(?=\d)/, "")}`]
             .filter(Boolean)
             .join(" · ")}
@@ -252,7 +293,7 @@ function GameRow({ g }: { g: HistoryGame }) {
           </span>
         ) : null}
       </span>
-      <span className="bx-hx-res" data-k={g.result}>
+      <span className="bx-hx-res" data-k={g.result} data-marked={g.mark ? "" : undefined}>
         {MARK[g.result]}
       </span>
       <ChevronRight size={16} aria-hidden className="bx-hx-go" />
@@ -268,7 +309,9 @@ function Skeleton() {
           <span className="bx-hx-day">
             <i />
           </span>
-          <span className="bx-hx-side" />
+          <span className="bx-hx-face">
+            <i />
+          </span>
           <span className="bx-hx-main">
             <i style={{ width: `${w}%` }} />
             <i style={{ width: `${w - 20}%` }} />
@@ -305,6 +348,7 @@ export function HistoryCredit({ game }: { game?: string }) {
  */
 export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
   const history = usePlayerHistory(pid);
+  const person = usePerson(pid);
   const [filter, setFilter] = useState<HistoryFilter>({});
   const [shown, setShown] = useState(PAGE);
   const [openings, setOpenings] = useState(false);
@@ -480,8 +524,15 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
 
       {picked && games ? (
         <HeadToHead
-          me={{ id: pid, name: who }}
-          them={{ id: picked[0], name: picked[1] }}
+          me={{ id: pid, name: who, picture: person.picture }}
+          them={{
+            id: picked[0],
+            name: picked[1],
+            picture: (() => {
+              const p = games.find((g) => g.opponent?.id === picked[0])?.opponent?.picture;
+              return p && commonsPicture(p);
+            })(),
+          }}
           games={filterGames(games, { opponent: picked[0] })}
         />
       ) : null}

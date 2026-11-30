@@ -7,7 +7,6 @@ import {
   type Match,
   type Player,
   type Tournament,
-  crestImage,
   formatPoints,
   inkFor,
   liveGame,
@@ -52,8 +51,13 @@ export interface SideView {
    * the second tone beside the team's colour.
    */
   own?: string;
-  /** A player's crest (`crestOf` in the domain), drawn where there is no picture of them. */
-  crest?: string;
+  /**
+   * The colour of a person's monogram (`monogramOf` in the domain): their initials on a soft
+   * gradient of it, drawn where there is no picture of them.
+   */
+  mono?: string;
+  /** A person's whole name, where it is more than `name`: what their initials are taken from. */
+  full?: string;
 }
 
 export type Dot =
@@ -196,7 +200,9 @@ export function sideOf(atlas: Atlas, id: string): SideView {
       image: c.image,
       person: true,
       own,
-      crest: crestImage(c.id, atlas.signature(c)),
+      mono: own,
+      // A chess player is known by their name, a gamer by their handle.
+      ...(c.discipline === "chess" && c.name && { full: c.name }),
     };
   }
   // A colour that is nearly white or nearly black disappears on one of the two grounds, so a
@@ -248,7 +254,7 @@ export function memberOf(atlas: Atlas, playerId: string, teamId?: string): SideV
     color: pair.primary,
     ink: inkFor(pair.primary),
     own: pair.secondary,
-    crest: crestImage(playerId, pair),
+    mono: pair.primary,
   };
 }
 
@@ -319,7 +325,7 @@ function sidesOf(atlas: Atlas, match: Match, subject?: string): SideView[] {
       side.color = "var(--ink)";
       side.ink = inkOn(side.color);
       side.own = undefined;
-      side.crest = undefined;
+      side.mono = undefined;
     }
     if (match.sides.length > 2) {
       side.color = FIELD[i % FIELD.length] ?? "var(--ink)";

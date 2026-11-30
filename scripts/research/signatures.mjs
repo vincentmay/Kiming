@@ -2,7 +2,7 @@
 // the colour their id alone gives beside it. Pictures come from Wikimedia Commons, found through
 // Wikidata by FIDE number as the backend finds them, and their colour is read the way the
 // backend reads it (resvg, 32 by 32 pixels). One request at a time, a second apart; what was
-// fetched once is kept in <cache dir> and not asked for again. Below them, the crests of forty
+// fetched once is kept in <cache dir> and not asked for again. Below them, the monograms of forty
 // players of every game from the sample world.
 //
 //   node scripts/research/signatures.mjs <cache dir> <out png>
@@ -13,10 +13,11 @@ import { join, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import {
   Atlas,
-  crestImage,
   flagColour,
   idColour,
+  initialsOf,
   inkFor,
+  monogramOf,
   signatureOf,
   vividIn,
   wornWith,
@@ -140,8 +141,8 @@ writeFileSync(
   ),
 );
 
-// Forty players of every game in the sample world, as their crest: what they wear where there
-// is no picture of them. Beside it, the crest they wear in their team's colour.
+// Forty players of every game in the sample world, as their monogram: what they wear where there
+// is no picture of them. Beside it, the monogram they wear in their team's colour.
 const world = buildSampleWorld();
 const atlas = new Atlas(world);
 const games = ["cs2", "lol", "rocket-league", "trackmania", "chess"];
@@ -174,16 +175,19 @@ const disc = (colour, letters, picture, ring) =>
 const swatch = (c, label) =>
   c ? `<i style="background:${c}" title="${label}"></i>` : `<i class="none" title="${label}"></i>`;
 
-const crestDisc = (id, pair, letters, size) =>
-  `<span class="d c" style="width:${size}px;height:${size}px;font-size:${Math.round(size * (size < 30 ? 0.46 : 0.28))}px;background-image:url('${crestImage(id, pair)}');color:${inkFor(pair.primary)}">${size < 18 ? "" : size < 30 ? letters.slice(0, 1) : letters}</span>`;
+const crestDisc = (id, pair, letters, size) => {
+  const m = monogramOf(pair.primary);
+  const shown = size < 18 ? "" : size < 24 ? letters.slice(0, 1) : letters;
+  return `<span class="d c" style="width:${size}px;height:${size}px;font-size:${Math.round(size * (shown.length > 1 ? 0.4 : 0.46))}px;background:linear-gradient(180deg,${m.top},${m.bottom});color:#fff">${shown}</span>`;
+};
 
 const crests = (theme) => `
   <section class="${theme}">
-    <h2>Crests, forty players without a picture · ${theme === "light" ? "light" : "dark"}</h2>
+    <h2>Monograms, forty players without a picture · ${theme === "light" ? "light" : "dark"}</h2>
     <div class="grid crests">
       ${crestRows
         .map(({ p, own, worn, team }) => {
-          const letters = p.handle.slice(0, 2).toUpperCase();
+          const letters = initialsOf(p.name ?? p.handle);
           return `<figure>
         <div class="row">${crestDisc(p.id, own, letters, 64)}${crestDisc(p.id, own, letters, 36)}${crestDisc(p.id, own, letters, 22)}</div>
         <div class="row">${worn ? `${crestDisc(p.id, worn, letters, 36)}<small>with ${team}</small>` : `<small>no team</small>`}</div>
@@ -237,7 +241,7 @@ const html = `<!doctype html><meta charset="utf-8"><style>
   .d.c { background-size: cover; flex: none; }
   .dark .d.c { text-shadow: 0 1px 3px rgb(0 0 0 / .35); }
 </style>
-<div class="key">Real chess players: the colour of their id alone (small), their signature (large; picture ringed in it where Commons has one), then swatches: signature, second tone, the picture's vivid colour. Below: crests of sample players of every game, at 64, 36 and 22 pixels, and the crest worn in their team's colour.</div>
+<div class="key">Real chess players: the colour of their id alone (small), their signature (large; picture ringed in it where Commons has one), then swatches: signature, second tone, the picture's vivid colour. Below: monograms of sample players of every game, at 64, 36 and 22 pixels, and the monogram worn in their team's colour.</div>
 ${panel("light")}${panel("dark")}${crests("light")}${crests("dark")}`;
 const htmlPath = join(cacheDir, "sheet.html");
 writeFileSync(htmlPath, html);

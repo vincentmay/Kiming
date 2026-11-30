@@ -7,7 +7,6 @@ import {
   type Tournament,
   champion,
   dateRange,
-  crestImage,
   form,
   inkFor,
   signatureOf,
@@ -63,7 +62,7 @@ import {
   fact,
 } from "./ui";
 import { MoveRow } from "./roster";
-import { type FidePlayer, useFidePlayer } from "../lib/fide";
+import { useFidePlayer } from "../lib/fide";
 import "./pages-lists.css";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -1389,13 +1388,14 @@ function FollowingMoves({ board }: { board: Board }) {
 }
 
 /**
- * A chess player from FIDE's list, in their signature: the colour they keep once they play at
- * an event Kiming has.
+ * A chess player Kiming has no record of (from FIDE's list, from the archive of games, from
+ * Wikidata), in their signature: the colour they keep once they play at an event Kiming has.
+ * Their picture, where FIDE's list or Wikidata has one; their monogram where none has.
  */
 export function fideSide(
   id: string,
   name: string,
-  player: FidePlayer | null | undefined,
+  player: { country?: string; image?: string } | null | undefined,
 ): SideView {
   const pair = signatureOf({ id, country: player?.country ?? "" });
   const own = pair.primary;
@@ -1410,7 +1410,7 @@ export function fideSide(
     image: player?.image,
     person: true,
     own,
-    crest: crestImage(id, pair),
+    mono: own,
   };
 }
 

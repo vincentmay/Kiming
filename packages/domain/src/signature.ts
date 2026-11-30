@@ -19,8 +19,8 @@ import { flagColour } from "./sources/flags.ts";
  * What is worked out and what is kept:
  *
  * - Worked out in the browser every time, nothing kept: the hue from the id, the lean towards
- *   the flag, the blend with a team's or an organisation's colour (`wornWith`), and the crest
- *   drawn for a player without a picture (`crestOf`). A player who changes team changes colour
+ *   the flag, the blend with a team's or an organisation's colour (`wornWith`), and the monogram
+ *   drawn for a player without a picture (`monogramOf`). A player who changes team changes colour
  *   at once.
  * - Kept with the player: only the colour read from their picture (`photoColour`), with a key of
  *   the picture it was read from (`pictureKey`: the address, or for Lichess, whose addresses
@@ -185,7 +185,7 @@ export function inBand(L: number, C: number, hue: number): string {
 /**
  * A colour made lighter or darker (`dL`, in Oklab lightness), richer or softer (`chroma`, as a
  * factor) and turned (`dh`, in degrees), as near as the screen can show it. Not held to the band:
- * for the light and the shade inside a crest.
+ * for a lighter or deeper tone of a colour.
  */
 export function shade(hex: string, dL: number, chroma = 1, dh = 0): string {
   const rgb = rgbOf(hex);
@@ -193,6 +193,25 @@ export function shade(hex: string, dL: number, chroma = 1, dh = 0): string {
   const [L, C, h] = lchOf(rgb);
   const l = Math.min(0.97, Math.max(0.12, L + dL));
   return hexOf(inGamut(l, C * chroma, (h + dh + 360) % 360).rgb);
+}
+
+/**
+ * The colour's hue at the lightness that gives it this luminance (`y`, 0 to 1), with its chroma
+ * scaled by `chroma` and its hue turned by `dh` degrees, as near as the screen can show it.
+ */
+export function atLuminance(hex: string, y: number, chroma = 1, dh = 0): string {
+  const rgb = rgbOf(hex);
+  if (!rgb) return hex;
+  const [, C, h0] = lchOf(rgb);
+  const h = (h0 + dh + 360) % 360;
+  const at = (l: number) => inGamut(l, C * chroma, h).rgb;
+  let [lo, hi] = [0, 1];
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (luminance(at(mid)) < y) lo = mid;
+    else hi = mid;
+  }
+  return hexOf(at((lo + hi) / 2));
 }
 
 /** Black or white, whichever reads better on the colour. */

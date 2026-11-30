@@ -195,7 +195,9 @@ describe("exhibitions", () => {
       "s",
     );
     // An old game naming someone long dead: only without result or clock.
-    expect(markOf({ ...base, broadcast: "Tata Steel Masters", result: "*", clocks: null }, true)).toBe("s");
+    expect(
+      markOf({ ...base, broadcast: "Tata Steel Masters", result: "*", clocks: null }, true),
+    ).toBe("s");
     expect(markOf({ ...base, broadcast: "Tata Steel Masters" }, true)).toBeUndefined();
     // The broadcast's name, not a section's copied header.
     expect(

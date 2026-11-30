@@ -487,19 +487,25 @@ body {
   opacity: 1;
 }
 /*
- * A player's crest, where there is no picture of them, and behind a picture until it arrives
- * (and through a cut-out one). The letters stand on it with a soft shade of their own.
+ * A person's monogram, where there is no picture of them: their initials in white on a soft
+ * gradient of their own colour (`monogramOf`), set large enough to read in a list row. A fine
+ * light edge at the top gives the disc its roundness, as glass catches light.
  */
-.bx-disc > .bx-crest {
-  place-self: stretch;
-  border-radius: 50%;
-  background: center / cover no-repeat;
+.bx-disc[data-mono] {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
-.bx-disc[data-crest="dark"] > span:not(.bx-crest) {
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+.bx-disc > span[data-initials] {
+  font-size: calc(var(--s) * 0.4);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-shadow: 0 0.5px 1px rgb(0 0 0 / 0.2);
+  font-variant-numeric: lining-nums;
 }
-.bx-disc[data-crest="light"] > span:not(.bx-crest) {
-  text-shadow: 0 1px 3px rgb(255 255 255 / 0.35);
+.bx-disc > span[data-initials="1"] {
+  font-size: calc(var(--s) * 0.46);
 }
 /*
  * A player's own colour, as a ring round their face, drawn over the picture's edge. It is

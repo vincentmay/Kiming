@@ -6,14 +6,20 @@ import {
   type HistoryGame,
   type HistoryManifest,
   type HistoryPlayer,
+  PEOPLE_ROOT,
+  type PeopleManifest,
+  type PeopleShard,
+  type PersonCard,
   type PlayerList,
   type PlayerStats,
   type RoundFile,
   type RoundGame,
   blockOf,
+  commonsPicture,
   gamesOf,
   historyKeys,
   historyRoot,
+  peopleKeys,
   shardOf,
 } from "@bearing/domain/chess-history";
 import { useQuery } from "@tanstack/react-query";
@@ -179,5 +185,47 @@ export function useArchivedGame(gid: string): ArchivedGame {
     round: round.data,
     game,
     state: header && game ? "ready" : "waiting",
+  };
+}
+
+export interface Person {
+  state: "waiting" | "none" | "failed" | "ready";
+  card?: PersonCard;
+  /** The picture's whole address, where Commons has one. */
+  picture?: string;
+}
+
+/**
+ * A chess person from Wikidata, by the app's id (`fide-<id>` or `wd-<QID>`): their name, years,
+ * country, picture and article. Two small files, both kept for the visit; a player known by name
+ * alone (`name-…`) is no one's, and nothing is asked.
+ */
+export function usePerson(pid: string | undefined): Person {
+  const wanted = !!pid && /^(fide-\d+|wd-Q\d+)$/.test(pid);
+  const manifest = useQuery({
+    queryKey: ["history", PEOPLE_ROOT, "manifest"],
+    queryFn: () => file<PeopleManifest>(peopleKeys.manifest(PEOPLE_ROOT)),
+    enabled: wanted,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  const shard = manifest.data && pid ? shardOf(pid, manifest.data.hashes.length) : -1;
+  const hash = manifest.data?.hashes[shard];
+  const people = useQuery({
+    queryKey: ["history", PEOPLE_ROOT, "q", shard, hash],
+    queryFn: () => file<PeopleShard>(peopleKeys.shard(PEOPLE_ROOT, shard, hash!)),
+    enabled: wanted && shard >= 0 && !!hash,
+    ...FOREVER,
+  });
+  if (!wanted || !pid) return { state: "none" };
+  if (manifest.isError || people.isError) return { state: "failed" };
+  if (!people.data) return { state: "waiting" };
+  const card = people.data.people[pid];
+  if (!card) return { state: "none" };
+  if (!known.has(pid)) known.set(pid, card.name);
+  return {
+    state: "ready",
+    card,
+    ...(card.picture && { picture: commonsPicture(card.picture) }),
   };
 }

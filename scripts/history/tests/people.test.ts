@@ -117,7 +117,15 @@ describe("what Wikidata answers", () => {
     ]);
     // A title alone is no name.
     expect(
-      personOf("Q9", undefined, [{ lang: "en", name: "A Bc" }, { lang: "en", name: "GM", alias: true }], new Map([["en", "https://en.wikipedia.org/wiki/A"]]))?.aka,
+      personOf(
+        "Q9",
+        undefined,
+        [
+          { lang: "en", name: "A Bc" },
+          { lang: "en", name: "GM", alias: true },
+        ],
+        new Map([["en", "https://en.wikipedia.org/wiki/A"]]),
+      )?.aka,
     ).toEqual(["A Bc"]);
     expect(fischer.names).toContain("Бобби Фишер");
     const tal = personOf("Q182565", f.get("Q182565"), n.get("Q182565")!, a.get("Q182565"))!;

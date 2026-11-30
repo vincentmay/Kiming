@@ -12,7 +12,7 @@ import {
 } from "react";
 import { useFideSearch } from "../lib/fide";
 import { useRecents } from "../lib/recents";
-import { useFollow, useFound } from "../lib/world";
+import { notableOf, useFollow, useFound } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { GROUPS, type Target, defined, everything, fideSide, standing, target } from "./lists";
 import { isRated } from "../lib/ratings";
@@ -110,12 +110,28 @@ interface Entry {
 }
 
 function entryOf(board: Board, item: Target): Entry {
+  // A chess player is known by their whole name, and one of note by their years beside it.
+  const player = item.follow.kind === "player" ? board.atlas.player(item.follow.id) : undefined;
+  const chess = player?.discipline === "chess";
+  const known = chess ? notableOf(item.follow.id) : undefined;
+  const years = known?.died
+    ? `${known.born ?? ""}–${known.died}`
+    : known?.born
+      ? `Born ${known.born}`
+      : undefined;
   return {
     key: `${item.follow.kind}:${item.follow.id}`,
     href: hrefOf(item.follow),
     disc: item.disc,
-    name: item.name,
-    line: [fact.tag(item.game), standing(board, item.follow)],
+    name: chess && player?.name ? player.name : item.name,
+    line: [
+      fact.tag(item.game),
+      chess ? player?.title : undefined,
+      // One with nothing on says when they lived rather than "Nothing is scheduled".
+      years && !board.atlas.matchesFor(item.follow.id).length
+        ? years
+        : standing(board, item.follow),
+    ],
     follow: item.follow,
   };
 }
@@ -143,11 +159,20 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
       const wide = { ...board, atlas: found };
       // A name that starts with what was typed comes before one with a word that does, then
       // one that only contains it, then one a letter away from it (a typo, a missing accent).
+      // A chess player of note is matched by every name they go by ("bobby fischer",
+      // "michail tal"), and among equals the better known comes first.
       const typed = fold(q);
       const hits = everything(found)
-        .map((x) => ({ ...x, rank: rankOf(fold(x.words), typed) }))
+        .map((x) => {
+          const known = x.follow.kind === "player" ? notableOf(x.follow.id) : undefined;
+          const rank = Math.min(
+            rankOf(fold(x.words), typed),
+            ...(known?.aka ?? []).map((name) => rankOf(fold(name), typed)),
+          );
+          return { ...x, rank, fame: known?.fame ?? 0 };
+        })
         .filter((x) => x.rank < 4)
-        .sort((a, b) => a.rank - b.rank);
+        .sort((a, b) => a.rank - b.rank || b.fame - a.fame);
       for (const label of GROUPS) {
         const entries = hits
           .filter((h) => h.group === label)
@@ -164,12 +189,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
         .map((p): Entry => ({
           key: `fide:${p.id}`,
           href: `/player/${encodeURIComponent(p.id)}`,
-          disc: (
-            <Disc
-              size={32}
-              side={{ ...fideSide(p.id, p.name, p), short: p.family.slice(0, 2).toUpperCase() }}
-            />
-          ),
+          disc: <Disc size={32} side={fideSide(p.id, p.name, p)} />,
           name: p.name,
           line: [fact.tag("Chess"), p.title, fact.num(p.ratings[0]?.value)],
           follow: { kind: "player", id: p.id },

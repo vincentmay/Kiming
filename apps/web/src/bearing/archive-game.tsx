@@ -2,9 +2,9 @@ import "./pages-history.css";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { shownName, useArchivedGame } from "../lib/history";
+import { shownName, useArchivedGame, usePerson } from "../lib/history";
 import { ChessGame, type Seat } from "./chess/game";
-import { HistoryCredit } from "./history";
+import { HistoryCredit, MARKED } from "./history";
 import { fideSide } from "./lists";
 import { Back } from "./links";
 import { CardSky } from "./sky";
@@ -19,30 +19,27 @@ const DAY = new Intl.DateTimeFormat("en-GB", {
 });
 const SPEEDS: Record<string, string> = { s: "Classical", r: "Rapid", b: "Blitz" };
 
-/** A player at the top of the page: their mark and name, and the way to their page. */
+/** A player at the top of the page: their face and name, and the way to their page. */
 function SeatHead({
   id,
   raw,
   title,
   elo,
   at,
+  picture,
 }: {
   id: string;
   raw: string;
   title: string;
   elo: number;
   at: "w" | "b";
+  /** Their picture on Commons, where Wikidata has one. */
+  picture?: string;
 }) {
   const { name, family } = shownName(raw);
   const body: ReactNode = (
     <>
-      <Disc
-        side={{
-          ...fideSide(id || `name-${raw}`, name, null),
-          short: family.slice(0, 2).toUpperCase(),
-        }}
-        size={56}
-      />
+      <Disc side={fideSide(id || `name-${raw}`, name, { image: picture })} size={56} />
       <span>
         <b>{family}</b>
         <small>{[title, elo || ""].filter(Boolean).join(" · ")}</small>
@@ -66,6 +63,9 @@ function SeatHead({
  */
 export function ArchivedGamePage({ gameId }: { gameId: string }) {
   const g = useArchivedGame(gameId);
+  // The players' pictures, from Wikidata: asked for at once, beside the header.
+  const white = usePerson(g.header?.[1]);
+  const black = usePerson(g.header?.[5]);
   if (g.state === "failed")
     return (
       <>
@@ -84,10 +84,30 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
     );
   const h = g.header;
   if (!h) return <Waiting inner at="match" />;
-  const [day, wp, wn, wt, we, bp, bn, bt, be, result, eco, opening, , roundName, , , plies, speed] =
-    h;
-  const seat = (id: string, raw: string, title: string, elo: number): Seat => ({
-    side: { ...fideSide(id || `name-${raw}`, shownName(raw).name, null), short: "" },
+  const [
+    day,
+    wp,
+    wn,
+    wt,
+    we,
+    bp,
+    bn,
+    bt,
+    be,
+    result,
+    eco,
+    opening,
+    ,
+    roundName,
+    ,
+    ,
+    plies,
+    speed,
+    mark,
+  ] = h;
+  const marked = mark ? MARKED[mark] : undefined;
+  const seat = (id: string, raw: string, title: string, elo: number, picture?: string): Seat => ({
+    side: { ...fideSide(id || `name-${raw}`, shownName(raw).name, { image: picture }), short: "" },
     ...(title && { title }),
     ...(elo && { rating: elo }),
   });
@@ -99,11 +119,13 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
   const moves = g.game?.[4] ? g.game[4].split(" ") : [];
   const url = g.round?.url ? `${g.round.url}/${gameId}` : undefined;
   const said =
-    outcome === undefined
-      ? "No result"
-      : outcome === "draw"
-        ? "Draw"
-        : `${shownName(outcome === 0 ? wn : bn).family} won`;
+    mark === "s"
+      ? marked!.tag
+      : outcome === undefined
+        ? "No result"
+        : outcome === "draw"
+          ? "Draw"
+          : `${shownName(outcome === 0 ? wn : bn).family} won`;
   return (
     <>
       <Back parent={wp ? { kind: "player", id: wp } : undefined} />
@@ -117,11 +139,12 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
             </span>
           </p>
           <div className="bx-ag-top">
-            <SeatHead id={wp} raw={wn} title={wt} elo={we} at="w" />
-            <span className="bx-ag-res" aria-label={said}>
+            <SeatHead id={wp} raw={wn} title={wt} elo={we} at="w" picture={white.picture} />
+            <span className="bx-ag-res" aria-label={said} data-marked={mark ? "" : undefined}>
               {score}
+              {marked ? <small>{marked.tag}</small> : null}
             </span>
-            <SeatHead id={bp} raw={bn} title={bt} elo={be} at="b" />
+            <SeatHead id={bp} raw={bn} title={bt} elo={be} at="b" picture={black.picture} />
           </div>
         </div>
       </TopCard>
@@ -135,14 +158,20 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
             clocks={g.game?.[5] ?? undefined}
             live={false}
             result={outcome}
-            white={seat(wp, wn, wt, we)}
-            black={seat(bp, bn, bt, be)}
+            white={seat(wp, wn, wt, we, white.picture)}
+            black={seat(bp, bn, bt, be, black.picture)}
             opening={opening ? `${eco ? `${eco} ` : ""}${opening}` : undefined}
           />
         ) : (
           <i className="bx-hx-wait" style={{ height: 420 }} />
         )}
       </section>
+      {marked ? (
+        <div className="bx-panel bx-hx-none bx-ag-mark">
+          <b>{mark === "s" ? "A set position, not a game" : "An exhibition game"}</b>
+          <span>{marked.says}</span>
+        </div>
+      ) : null}
       <div className="bx-panel bx-ag-facts">
         {[
           ["Opening", opening || eco],

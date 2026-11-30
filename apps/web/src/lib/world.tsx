@@ -447,6 +447,21 @@ function withRead(
 }
 
 /**
+ * Chess players of note as search found them: the other names they go by ("Bobby Fischer",
+ * "Michail Tal") and how well known they are, by player id. Kept for the visit.
+ */
+export interface Notable {
+  aka: string[];
+  fame: number;
+  born?: number;
+  died?: number;
+}
+const notable = new Map<string, Notable>();
+export function notableOf(id: string): Notable | undefined {
+  return notable.get(id);
+}
+
+/**
  * The same world with the teams, players and events whose names match what was typed, from
  * the whole store: the screens have only the last few weeks at hand. Asked once typing has
  * paused.
@@ -462,7 +477,10 @@ export function useFound(atlas: Atlas, typed: string): Atlas {
     ...convexQuery(api.world.search, { text: term.toLowerCase() }),
     enabled: on,
   });
-  return useMemo(() => (on && data ? withRead(atlas, data) : atlas), [atlas, data, on]);
+  return useMemo(() => {
+    for (const { id, ...p } of data?.people ?? []) notable.set(id, p);
+    return on && data ? withRead(atlas, data) : atlas;
+  }, [atlas, data, on]);
 }
 
 /**

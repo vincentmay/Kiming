@@ -276,7 +276,11 @@ export function readNames(answer: unknown): Map<string, Name[]> {
     if (!q || !name) continue;
     let list = out.get(q);
     if (!list) out.set(q, (list = []));
-    list.push({ lang: row.v?.["xml:lang"] ?? "", name, ...(row.k?.value === "alias" && { alias: true }) });
+    list.push({
+      lang: row.v?.["xml:lang"] ?? "",
+      name,
+      ...(row.k?.value === "alias" && { alias: true }),
+    });
   }
   const order = (n: Name) => (n.alias ? 2 : 0) + (n.lang === "en" ? 0 : 1);
   for (const list of out.values()) list.sort((a, b) => order(a) - order(b));
@@ -367,8 +371,7 @@ export function personOf(
   // English's label, else the one for every language, else the Latin label most languages use.
   const counted = new Map<string, number>();
   for (const n of names)
-    if (!n.alias && latin(n.name))
-      counted.set(tidy(n.name), (counted.get(tidy(n.name)) ?? 0) + 1);
+    if (!n.alias && latin(n.name)) counted.set(tidy(n.name), (counted.get(tidy(n.name)) ?? 0) + 1);
   const common = [...counted].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
   const name = tidy(label("en") ?? label("mul") ?? common ?? "");
   if (!name) return undefined;

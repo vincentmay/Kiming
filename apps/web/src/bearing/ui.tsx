@@ -1,7 +1,14 @@
 import "./pages-you.css";
 import "./later.css";
-import type { Champion, Follow, GameEvent } from "@bearing/domain";
+import {
+  type Champion,
+  type Follow,
+  type GameEvent,
+  initialsOf,
+  monogramOf,
+} from "@bearing/domain";
 import { flagCode } from "@bearing/domain/lichess";
+import { commonsThumb } from "@bearing/domain/wikidata";
 import { GAME_MARKS } from "./game-marks";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
@@ -202,7 +209,8 @@ export function Disc({
       key={image}
       side={side}
       size={size}
-      image={image}
+      // A Commons thumbnail kept at a width Wikimedia no longer serves is asked for at one it does.
+      image={image && commonsThumb(image)}
       plain={plain}
       onFailed={image !== side.image ? () => setMissing(true) : undefined}
     />
@@ -248,8 +256,12 @@ function DiscOf({
     if (wanted) arrivedBefore.set(wanted, found);
     setState("shown");
   };
-  // A player's own colour rings their face. Without a face, their crest is drawn instead.
+  // A player's own colour rings their face. Without a face, their monogram is drawn instead:
+  // their initials, in white, on a soft gradient of their colour.
   const ring = side.person && side.own && picture ? side.own : undefined;
+  const mono = side.person && side.mono && !(plain && !picture) ? monogramOf(side.mono) : undefined;
+  const initials = mono && !picture && size >= 18 ? initialsOf(side.full ?? side.name) : "";
+  const letters = size < 24 ? initials.slice(0, 1) : initials;
   return (
     <span
       className={plain && !picture ? "bx-disc bx-disc-plain" : "bx-disc"}
@@ -260,29 +272,37 @@ function DiscOf({
       data-pale={verdict?.pale ? "" : undefined}
       data-flat={verdict?.flat ? "" : undefined}
       data-own={ring ? "" : undefined}
-      data-none={!side.id && !image && !plain ? "" : undefined}
-      data-crest={side.crest && !picture ? (side.ink === "#000" ? "light" : "dark") : undefined}
+      data-none={!side.id && !image && !plain && !mono ? "" : undefined}
+      data-mono={mono && !picture ? "" : undefined}
       style={
         {
           "--s": `${size}px`,
           "--own": ring,
           // The plain plate brings its own ground.
-          background: plain && !picture ? undefined : side.color,
-          color: plain && !picture ? undefined : side.ink,
+          background:
+            plain && !picture
+              ? undefined
+              : mono
+                ? `linear-gradient(180deg, ${mono.top}, ${mono.bottom})`
+                : side.color,
+          color: plain && !picture ? undefined : mono ? "#fff" : side.ink,
         } as CSSProperties
       }
       aria-hidden
     >
-      {side.crest ? (
-        <span className="bx-crest" style={{ backgroundImage: `url("${side.crest}")` }} />
-      ) : null}
       {plain && !picture ? plain : null}
-      {size >= 30 && !picture && side.short ? <span>{side.short}</span> : null}
-      {/* A small disc of a person without a picture is not left blank: their first letter. Of
-          no one yet (a side still to be decided) there is no letter to show: an empty ring. */}
-      {size < 30 && size >= 18 && !picture && side.name && side.id ? (
-        <span data-letter="">{side.name.slice(0, 1)}</span>
-      ) : null}
+      {letters ? (
+        <span data-initials={letters.length}>{letters}</span>
+      ) : mono ? null : (
+        <>
+          {size >= 30 && !picture && side.short ? <span>{side.short}</span> : null}
+          {/* A small disc of a person without a picture is not left blank: their first letter.
+              Of no one yet (a side still to be decided) there is no letter: an empty ring. */}
+          {size < 30 && size >= 18 && !picture && side.name && side.id ? (
+            <span data-letter="">{side.name.slice(0, 1)}</span>
+          ) : null}
+        </>
+      )}
       {picture ? (
         <img
           key={open ? "open" : "read"}

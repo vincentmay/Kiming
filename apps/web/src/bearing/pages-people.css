@@ -564,6 +564,19 @@ a.bx-pp-li + a.bx-pp-li {
   color: var(--ink3);
 }
 
+/* Where a chess person is written about: Wikipedia, Wikidata, and whose picture it is. */
+.bx-pp-links {
+  margin-top: 26px;
+}
+.bx-pp-links > .bx-pp-bm > svg {
+  color: var(--ink3);
+}
+.bx .bx-pp-links > .bx-pp-credit {
+  margin: 0;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--hair);
+}
+
 /* Where a picture or a list comes from. */
 .bx-pp-src {
   margin: 36px 6px 0;
