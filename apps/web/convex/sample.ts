@@ -126,7 +126,7 @@ export const reload = internalAction({
     const { generation } = args;
     const send = async (part: Parameters<typeof ctx.runMutation<typeof internal.sample.fill>>[1]) =>
       ctx.runMutation(internal.sample.fill, part);
-    // The games themselves are not sample data: every source maps into the same five.
+    // The games themselves are not sample data: every source maps into the same list.
     await send({ generation, disciplines: world.disciplines });
     if (args.kind === "sample") {
       await send({ generation, organizations: world.organizations, rankings: world.rankings });

@@ -38,6 +38,14 @@ export const LEAGUE_SD = 1.5;
  * The settings for one game: the study's, with league middles for League alone (RATINGS.md
  * §11.7). CS2's "leagues" are organisers' circuits and Rocket League's regions are lopsided, so
  * both keep the tier middles.
+ *
+ * Valorant and Rainbow Six Siege (2026-11-30) take CS2's settings unchanged: five against five,
+ * a series of maps, a circuit of organisers' events. So does Dota 2: since 2024 it has no
+ * closed regional leagues either, only organisers' events and their qualifiers, so its
+ * "leagues" are no level to measure a team against. Its best-of-two group series end 1–1 often;
+ * those count as a map won by each side, as League's and Rocket League's drawn series do
+ * (`strength.ts`), and a forecast of an even length gives the draw its own share
+ * (`seriesOutcome`). None of the three has been backtested yet (`PREDICTED` in `rating.ts`).
  */
 export function strengthOptionsFor(game: string): Partial<StrengthOptions> {
   return game === "lol" ? { leagueSd: LEAGUE_SD } : {};

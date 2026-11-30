@@ -41,6 +41,30 @@ export const disciplines: Discipline[] = [
     unit: { one: "game", many: "games" },
     palette: { accent: "#3d8bff", glow: "#ff8a2b", deep: "#060c1a" },
   },
+  {
+    id: "valorant",
+    name: "Valorant",
+    short: "VAL",
+    competitor: "team",
+    unit: { one: "map", many: "maps" },
+    palette: { accent: "#ff4655", glow: "#ece8e1", deep: "#0f1923" },
+  },
+  {
+    id: "dota2",
+    name: "Dota 2",
+    short: "Dota",
+    competitor: "team",
+    unit: { one: "game", many: "games" },
+    palette: { accent: "#c8442f", glow: "#e3b04b", deep: "#140a08" },
+  },
+  {
+    id: "r6siege",
+    name: "Rainbow Six Siege",
+    short: "R6",
+    competitor: "team",
+    unit: { one: "map", many: "maps" },
+    palette: { accent: "#b9c3cf", glow: "#f5a524", deep: "#0d0f12" },
+  },
 ];
 
 export const organizations: Organization[] = [

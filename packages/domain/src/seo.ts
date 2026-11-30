@@ -57,7 +57,8 @@ function tidy(head: Head): Head {
 }
 
 /** The games Kiming follows, as a sentence names them. */
-const GAMES = "Counter-Strike 2, League of Legends, Rocket League, Trackmania and chess";
+const GAMES =
+  "Counter-Strike 2, League of Legends, Valorant, Dota 2, Rainbow Six Siege, Rocket League, Trackmania and chess";
 
 /** The pages that are the same whatever the store holds. */
 export const STATIC_HEADS: Record<string, Head> = {

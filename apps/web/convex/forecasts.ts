@@ -17,7 +17,8 @@ import {
   teamChance,
   teamModelOf,
 } from "@bearing/domain/predict";
-import { RATED, type Rated } from "@bearing/domain/rating";
+import { PREDICTED, RATED, type Rated, isPredicted } from "@bearing/domain/rating";
+import type { DisciplineId } from "@bearing/domain";
 import { type Infer, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, query } from "./_generated/server";
@@ -136,7 +137,7 @@ async function keep(ctx: MutationCtx, doc: MatchDoc, wasScheduled: boolean, give
   const chess = event.discipline === "chess";
   // A team match's page shows its chance only while it is scheduled; a game of chess's also
   // while it is played.
-  if (chess ? !isBoard(doc) : !wasScheduled || !RATED.includes(event.discipline)) return;
+  if (chess ? !isBoard(doc) : !wasScheduled || !isPredicted(event.discipline)) return;
   const kept = await ctx.db
     .query("forecasts")
     .withIndex("by_key", (q) => q.eq("key", doc.id))
@@ -349,10 +350,11 @@ const summary = v.object({
   ),
 });
 
-const TOPICS = {
-  teams: ["cs2", "lol", "rocket-league"],
+/** The team games are those whose chances are shown, and so kept (`PREDICTED`). */
+const TOPICS: Record<"teams" | "chess", readonly DisciplineId[]> = {
+  teams: RATED.filter((game) => PREDICTED[game]),
   chess: ["chess"],
-} as const;
+};
 
 /** Ten years of weeks: more than any game will have for a long while. */
 const WEEKS = 520;
@@ -372,7 +374,7 @@ export const scorecard = query({
   }),
   handler: async (ctx, { topic }) => {
     const weeks: Doc<"forecastWeeks">[] = [];
-    const games: { game: (typeof TOPICS)[typeof topic][number]; summary: Summary }[] = [];
+    const games: { game: DisciplineId; summary: Summary }[] = [];
     for (const game of TOPICS[topic]) {
       const rows = await ctx.db
         .query("forecastWeeks")

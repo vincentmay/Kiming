@@ -13,3 +13,5 @@ export * from "./career.ts";
 export * from "./form.ts";
 export * from "./search.ts";
 export * from "./broadcasts.ts";
+// The games themselves are not sample data: every source maps into the same list.
+export { disciplines as GAMES } from "./sample/disciplines.ts";

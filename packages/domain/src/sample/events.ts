@@ -26,6 +26,9 @@ const PALETTE: Record<DisciplineId, string> = {
   trackmania: "#2ef5a8",
   chess: "#e9e1cf",
   "rocket-league": "#3d8bff",
+  valorant: "#ff4655",
+  dota2: "#c8442f",
+  r6siege: "#b9c3cf",
 };
 
 /** Completed and upcoming events with no match data: history for team pages and calendars. */

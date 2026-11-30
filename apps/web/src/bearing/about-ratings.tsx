@@ -60,26 +60,29 @@ function Teams() {
       <h3>Kiming rating</h3>
       <p>
         Every map of every match Kiming knows of in the last two years counts: CS2, League of
-        Legends and Rocket League, every tier. Each team gets a strength that best explains who won
-        those maps; a map from last month counts more than one from last year (half as much after
-        four months). Teams are measured against the level of the events they usually play, so a
-        team that dominates a second division does not outrank the first division's best on that
-        alone. Players carry their part of a strength with them when they change teams.
+        Legends, Valorant, Dota 2, Rainbow Six Siege and Rocket League, every tier. Each team gets a
+        strength that best explains who won those maps; a map from last month counts more than one
+        from last year (half as much after four months). Teams are measured against the level of the
+        events they usually play, so a team that dominates a second division does not outrank the
+        first division's best on that alone. Players carry their part of a strength with them when
+        they change teams.
       </p>
       <h3>Chance to win</h3>
       <p>
         From the two strengths: the chance to win one map, and from it the chance to win a best of
         one, three or five. When Kiming knows a team only from a few matches, the chance is drawn
         towards 50% and marked <em>rough</em>; when it knows too little, it says so instead of
-        guessing.
+        guessing. For Valorant, Dota 2 and Rainbow Six Siege, Kiming shows no chance yet: their
+        teams are rated and ranked, but a chance is shown only once it has been tested on a game's
+        own past matches, as below.
       </p>
       <h3>Leagues and tier levels</h3>
       <p>
         A League of Legends league's figure is where a typical team of it stands, from every map its
         teams played, including against other leagues; its teams are measured against it. A league
         is shown only once enough of those meetings tie it to the others, and the percentage is the
-        chance it stands above the next league down. For CS2 and Rocket League, the figure is the
-        level of each tier's events instead.
+        chance it stands above the next league down. For the other games, the figure is the level of
+        each tier's events instead.
       </p>
       <h3>How good is it?</h3>
       <p>

@@ -47,6 +47,9 @@ const GAMES: Record<string, string> = {
   cs2: "CS2",
   lol: "League",
   "rocket-league": "Rocket League",
+  valorant: "Valorant",
+  dota2: "Dota 2",
+  r6siege: "Siege",
   chess: "Chess",
 };
 

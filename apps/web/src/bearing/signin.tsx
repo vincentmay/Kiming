@@ -80,6 +80,9 @@ export function SignInPage({ back }: { back: string }) {
           [
             ["cs2", "Counter-Strike"],
             ["lol", "League of Legends"],
+            ["valorant", "Valorant"],
+            ["dota2", "Dota 2"],
+            ["r6siege", "Rainbow Six Siege"],
             ["rocket-league", "Rocket League"],
             ["chess", "Chess"],
             ["trackmania", "Trackmania"],

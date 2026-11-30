@@ -20,9 +20,9 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Clock3, Flag, Trophy, TrendingDown, TrendingUp } from "lucide-react";
 import { CONFIRMED_WITHIN } from "@bearing/domain/freshness";
 import { RECENT, chessChance, speedOf, teamChance } from "@bearing/domain/predict";
-import type { Rated } from "@bearing/domain/rating";
+import { type Rated, isPredicted } from "@bearing/domain/rating";
 import { useHistory, useMeetings } from "../lib/meetings";
-import { isRated, useRatingGroups, useRatingsOf } from "../lib/ratings";
+import { useRatingGroups, useRatingsOf } from "../lib/ratings";
 import { AboutRatings } from "./about-ratings";
 import { type Board, useBoard } from "./board";
 import { ChessStage } from "./chess/stage";
@@ -160,6 +160,9 @@ const ALSO: Record<string, string> = {
   // start.gg's terms ask that its data is shown with its name and a link back.
   "start.gg": "https://www.start.gg",
   "ballchasing.com": "https://ballchasing.com",
+  // Dota 2 games (`opendota.ts`): OpenDota publishes no terms beyond its API page; it is named
+  // as the source all the same.
+  OpenDota: "https://www.opendota.com",
 };
 
 /** A block of the page: the small line over it, and its panel. */
@@ -439,7 +442,8 @@ function Lineups({ view, board }: { view: MatchView; board: Board }) {
   const { atlas } = board;
   const { match } = view;
   if (view.discipline.competitor !== "team" || view.sides.length !== 2) return null;
-  const lol = view.discipline.id === "lol";
+  // League and Dota 2 count assists as much as kills: their lines read kills, deaths, assists.
+  const lol = view.discipline.id === "lol" || view.discipline.id === "dota2";
   const rocket = view.discipline.id === "rocket-league";
   const played = match.games.filter((g) => g.lines?.length).length;
   const teams = view.sides.map((side) =>
@@ -824,8 +828,8 @@ function Meetings({ view, board }: { view: MatchView; board: Board }) {
 
 /**
  * Before the start: each side's chance to win, from Kiming's own ratings (RATINGS.md §5), for
- * every match of two rated teams. Where Kiming knows a team only from a few matches the chance
- * is marked rough; where it knows too little, it says so rather than guess. A team Kiming has
+ * every match of two rated teams of a game whose chances have passed their backtest
+ * (`isPredicted`). Where Kiming knows a team only from a few matches the chance is marked rough; where it knows too little, it says so rather than guess. A team Kiming has
  * never rated stands where the teams of the event's tier stand, as unsure as a newcomer is.
  */
 function Chance({ view, board }: { view: MatchView; board: Board }) {
@@ -833,7 +837,7 @@ function Chance({ view, board }: { view: MatchView; board: Board }) {
   const ids = useMemo(() => (a?.id && b?.id ? [a.id, b.id] : []), [a?.id, b?.id]);
   const { ratings, loading } = useRatingsOf(ids);
   const groups = useRatingGroups(view.discipline.id);
-  if (view.sides.length !== 2 || !a?.id || !b?.id || !isRated(view.discipline.id) || loading)
+  if (view.sides.length !== 2 || !a?.id || !b?.id || !isPredicted(view.discipline.id) || loading)
     return null;
   const tier = `tier:${view.tournament.tier.toLowerCase()}`;
   // The same working out as the chance kept for scoring when the match begins (`convex/forecasts.ts`).

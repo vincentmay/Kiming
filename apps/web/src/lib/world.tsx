@@ -654,7 +654,14 @@ function subscribeSlot(listener: () => void) {
 export function estimatedMinutes(match: Match, discipline: string): number {
   if (discipline === "chess") return 300;
   if (discipline === "trackmania") return 30;
-  const perGame = discipline === "lol" ? 40 : discipline === "rocket-league" ? 12 : 55;
+  const perGame =
+    discipline === "lol"
+      ? 40
+      : discipline === "rocket-league"
+        ? 12
+        : discipline === "dota2"
+          ? 45
+          : 55;
   const games = Math.ceil(match.bestOf / 2) + Math.floor(match.bestOf / 4);
   return Math.max(60, perGame * games + 15 * (games - 1));
 }

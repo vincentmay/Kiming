@@ -192,6 +192,20 @@ describe("keeping the chance as a match begins", () => {
     expect(after[0]).toEqual(before);
   });
 
+  test("nothing is kept for a game whose chances have not passed their backtest", async () => {
+    // Valorant's teams are rated, but no chance is shown for it yet (`PREDICTED`).
+    const t = await live();
+    await rate(
+      t,
+      { ...rating("ps-team-1", 1620), game: "valorant" },
+      { ...rating("ps-team-2", 1500, 90), game: "valorant" },
+    );
+    const ev = { ...event("valorant"), id: "ev-cs2" };
+    await t.mutation(internal.ingest.put, { tournament: ev, matches: [series("scheduled")] });
+    await t.mutation(internal.ingest.refreshMatches, { matches: [series("live")] });
+    expect(await kept(t)).toHaveLength(0);
+  });
+
   test("nothing is kept where no chance was shown before the start", async () => {
     const t = await live();
     // First seen already under way: the page never showed a chance.

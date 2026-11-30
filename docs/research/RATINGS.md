@@ -499,6 +499,19 @@ an early cut. `placesOf` places a team only when its deviation is under 75 and i
 >
 > This is Kiming's own estimate, not an official ranking.
 
+### 5.4 A game added later: rated, not predicted (2026-11-30)
+
+Valorant, Dota 2 and Rainbow Six Siege were added on 2026-11-30 with CS2's settings
+(`strengthOptionsFor`; Dota 2's best-of-two draws count a map to each side, as League's do).
+Their teams are rated and ranked from the first daily run, but a match page shows no chance for
+them, nothing is kept for the scorecard, and a season table plays out no chances: one switch per
+game, `PREDICTED` in `packages/domain/src/rating.ts`, off for the three. It is turned on for a
+game once §3's protocol has been run on that game's own results (two years of them, read by the
+backfill within a few hours of the deployment) and the chances it would have shown pass this
+section's gate: on the test window, log-loss of those shown below a coin's 0.693 and below the
+old ratings', and ECE of those shown no worse than the games already shown (at most about 0.10,
+Rocket League's). The table's gate (§5.2) applies to the rankings from the start.
+
 ## 6. Results on the test window
 
 ### 6.1 All models
