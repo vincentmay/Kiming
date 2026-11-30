@@ -16,6 +16,9 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   timeout: 30_000,
+  // A page builds the sample world in the browser first; on a busy machine that has taken
+  // longer than the five seconds an expectation waits by default.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     // CI installs Playwright's own Chromium; this machine has Chrome, and not that.
