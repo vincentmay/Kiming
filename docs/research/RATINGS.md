@@ -53,10 +53,17 @@ Kiming's games gives win, draw and loss chances, with draws more likely between 
 and less likely in faster games. It cuts the 3-way log-loss from 1.083 (FIDE's expected score
 with one draw rate for all) to 0.930 on held-out games (§8).
 
-**Trackmania** has 10 cups in the data, too few to fit or test anything (§11).
+**Trackmania** has 10 cups in the data, too few to fit or test anything (§12).
 
 **Form**, meaning recent results against expectation, predicts nothing once the new strength is
 known (§9.2). It can be shown as a description of a season, never as a reason a team will win.
+
+**Change over time** (§11, added the same day). The model keeps up with roster changes and
+season starts without help: making it react faster, or reset at patches, made forecasts no
+better. What does change and matter is how strong each _league_ is. Giving every League league
+its own middle, moved mainly by internationals, cuts League's log-loss by a further 0.009 on the
+test window, all of it in series between leagues. It also supports a ranking of League's
+leagues, with its uncertainty (§11.6). CS2 and Rocket League stay as they are.
 
 **Naming.** The League and Rocket League tables are called "World ranking" in the app. They are
 Kiming's estimate, not an official ranking. Call them **"Kiming rating"**, with the official
@@ -135,7 +142,7 @@ players' level and the time control.
 Plackett (1975) and Luce (1959): a finishing order is drawn by picking the winner with chance
 proportional to strength, then the next from those left, and so on. Hunter's MM algorithm (2004,
 ["MM algorithms for generalized Bradley–Terry models"](https://doi.org/10.1214/aos/1079120141))
-fits it. This is the model for Trackmania's cups (§11).
+fits it. This is the model for Trackmania's cups (§12).
 
 ### 2.7 Scoring forecasts
 
@@ -583,7 +590,7 @@ record is in the new top ten.
 T1 Academy is now 27th (1751 ± 66). Frites, Partizan Sangal, Cupid and NightBirds are not placed
 (deviation over 75: too little play against the rest). Solary and Galions, the LFL's best, are
 15th and 16th. That is plausible for the strongest of Europe's second-tier leagues, but it rests
-on few LFL-against-LEC meetings. More history would firm it up or bring it down (§13).
+on few LFL-against-LEC meetings. More history would firm it up or bring it down (§14).
 
 **CS2.** The new top ten is Vitality, MOUZ, Spirit, FURIA, FUT, Falcons, Natus Vincere, Aurora,
 TheMongolz and BetBoom.
@@ -868,7 +875,502 @@ The same goes for `apps/web/src/lib/seasons.ts` `chancesOf`:
 - Each team row shows the strength, its ±1 deviation as a bar, and a sparkline of the last 26
   weekly points.
 
-## 11. Trackmania
+## 11. Change over time
+
+Added 2026-11-30. The owner asked: "Does it also keep up with latest changes? Rebalances? It
+takes into account the rating of leagues and events right? But that too changes over time no?"
+Later the same day they asked for Kiming to show a ranking of leagues. This section answers
+both with the protocol of §3: every setting chosen on the tuning window, the test window read
+once for the chosen ones, 95% intervals from the week-block bootstrap, and ablations. The
+reference throughout is the model of §7 ("shipped": half-life 120 days, team 1 / player 2, tier
+middles).
+
+### 11.1 In short
+
+- **It keeps up, and reacting faster does not help.** After a team returns from a break with a
+  new line-up, a quarter of its eventual change shows at its first series back (the new
+  players carry their parts, §4.7). Half shows within two weeks and two thirds within a month
+  (League, §11.3). Six ways to react faster were tested: jumps at breaks, at line-up changes
+  and at season starts, a drifting strength, a fast "form" part and shorter half-lives. None
+  beat the shipped model in League or CS2 on the tuning window by more than noise. On the test
+  window none was better by more than 0.001, and most were slightly worse. Early results after a change
+  are noisy. A model that trusts them more gets worse, not better.
+- **Patches show no effect Kiming's data can see.** A League patch is known for every pro game
+  (Leaguepedia), and CS2's map-pool swaps by date. A small jump in every team's strength at a
+  patch changed nothing (within ±0.0003); a larger one hurt CS2. Counting maps before the last big change for half
+  made forecasts worse: CS2 on both windows, League on the test window (+0.0024 to +0.0031). Without map names, a patch can only show as
+  "everyone moved at once", and it does not. That is not proof that patches do not matter for
+  single teams; the data cannot show it (§11.4).
+- **Leagues: yes, and they matter.** A tier is too coarse. League's tier C holds LCK
+  Challengers (1690) and LPLOL (1093), 600 points apart. Giving each league its own middle,
+  itself pulled to its tier's middle, improves League on the test window by **−0.0088
+  [−0.0184, −0.0012]**, accuracy 69.5% → 70.8%. The whole gain is in series between teams of
+  different leagues (−0.046 [−0.066, −0.016] on 633 series); same-league series are unchanged
+  (+0.0002). In CS2 the gain on test was small and not sure (−0.0013 [−0.0031, 0.0005]). In
+  Rocket League it went the wrong way (+0.0099 [−0.0049, 0.0260]), on 282 series.
+- **League middles move with time.** The daily refit already lets every middle drift. The
+  shift comes almost entirely from internationals, the only maps between leagues: around
+  First Stand, MSI, the EWC and Worlds a league's gap to the others moved by up to 280 points
+  in 2025, when Kiming's data had seen few meetings, and by up to 95 in 2026. In a fortnight
+  without one it moves by 7 (median; 90th percentile 28). Up-weighting
+  those maps made things worse (§11.5).
+- **Adopt:** league middles for League only (§11.7). Keep CS2 and Rocket League as shipped.
+  Show a "Leagues" ranking for League, with the gate and shape of §11.6. Start storing the
+  event, league, stage type and patch with every result now (§11.8).
+
+### 11.2 Data added for this study
+
+- **Events and leagues.** Kiming's `tournaments` table (1,213 PandaScore series, read once
+  from production like `results`, 4 MB) lists each stage's match ids. A result's key leads to
+  its serie, the league's name (`series`), the league's PandaScore id (in its picture's
+  address) and, for LAN events, a country. This covers 90% of CS2 results, 78% of League's
+  and 90% of Rocket League's (26,470 / 6,446 / 1,267). The line-ups' keys (`e|ps-serie-…|team`)
+  give the serie for 85% / 78% / 88% by another route; the study uses the tournaments table.
+- **League patches.** One Cargo query to Leaguepedia (ScoreboardGames grouped by `Patch`, CC
+  BY-SA 3.0) gives every patch's first and last pro game from 14.18 to 26.23. Kiming's own
+  Leaguepedia job already reads `ScoreboardGames` for picks and bans. Adding the `Patch` field
+  there costs no request.
+- **CS2 map-pool swaps** (Valve's notes as reported by the press): 2025-07-16 Overpass for
+  Anubis, 2026-01-21 Anubis for Train, 2026-07-08 Cache for Overpass.
+- **Rocket League:** no gameplay overhaul in Psyonix's notes for the window. v2.53
+  (2025-06-17) fixed physics differences between CPU types only. There was nothing to test.
+- **Off-season dates** (§4.1): League 20 November (free agency), CS2 20 December, Rocket
+  League 20 September (after the world championship).
+
+Research code: `scripts/research/ratings/events.ts` (the above), `dynamic.ts` (the model
+below) and `change.ts` (the runs). `dynamic.ts` with nothing switched on reproduces the
+shipped model exactly: the largest gap in any chance over all 28,358 forecasts is 0
+(`change.ts check`).
+
+### 11.3 Responsiveness
+
+**How the shipped model follows a change.** Among League teams that came back from 30+ days
+without play with 40% or more of a new line-up, 182 moved by 50 points or more between their
+last series before the break and 150–210 days after. The median move was 120 points. In CS2
+there were 123 such returns, with a median move of 118. The median share of the move shown
+before each of their series after the return:
+
+| Days after the return     | 0 (first series back) |  14 |  30 |  60 |  90 | 120 |
+| ------------------------- | --------------------: | --: | --: | --: | --: | --: |
+| Share of the move, League |                   25% | 52% | 67% | 77% | 84% | 81% |
+| Share of the move, CS2    |                   21% | 46% | 70% | 87% | 88% | 93% |
+
+Day 0 is the new line-up's players carrying their parts. The rest comes from results.
+Rocket League has 6 such returns, too few to read.
+
+**Is there lag to fix?** If a model lags, a team's surprise over its last five series (won
+less forecast) predicts its next result (§9.2's test). On the tuning window, cut by where the
+series stands:
+
+| Cut (tuning window)                       | CS2 n | CS2 form weight [95% CI] | League n | League form weight [95% CI] |
+| ----------------------------------------- | ----: | ------------------------ | -------: | --------------------------- |
+| a side's first series back from 30+ days  |   667 | −0.261 [−0.419, −0.130]  |      335 | −0.126 [−0.368, 0.059]      |
+| a side 1–30 days back from a break        | 3,061 | −0.049 [−0.094, 0.001]   |    1,332 | +0.057 [−0.020, 0.124]      |
+| a side's line-up changed ≤ 30 days ago    | 2,858 | −0.044 [−0.093, 0.008]   |      922 | +0.013 [−0.115, 0.135]      |
+| ≤ 30 days after a patch / map-pool change | 2,656 | −0.079 [−0.143, −0.022]  |      506 | +0.030 [−0.036, 0.188]      |
+| no break or change in 90 days             | 2,568 | −0.039 [−0.113, 0.025]   |      317 | +0.190 [−0.018, 0.374]      |
+
+No cut shows lag in League. In CS2 the weights are _negative_. A team that did better than
+forecast before a break does a little worse after it, so the model already over-reacts, if
+anything. Rocket League's cuts hold 65–337 series and are too wide to read
+([−1.10, 0.82] for the first series back).
+
+**Remedies** (`dynamic.ts`). A team's own part may be split in time, each piece a random step
+from the one before: θ(e) ~ N(θ(e − 1), v). This is the dynamic paired-comparison model of
+Glickman (1999), fitted as a smoother like TrueSkill Through Time (§2.3). The step's variance v
+comes from what lies between two pieces:
+
+- `drift`: q² per 30 days;
+- `brk`: q² when the team returns after 30+ days without play, optionally with a pull back
+  towards its middle (FiveThirtyEight's regression to the mean between seasons, §2.1);
+- `ros`: q² when 40%+ of its line-up changed;
+- `dates`: q² at season starts or patches, for every team;
+- `form`: q² at 30 days before the fit, a fast part on top of the slow strength.
+
+Steps are on the logistic scale: q = 0.3 is 52 points. Δ log-loss against the shipped model,
+tuning window (negative is better; n = 10,366 / 2,544 / 380):
+
+| Variant                           | CS2                        | League                     | Rocket League              |
+| --------------------------------- | -------------------------- | -------------------------- | -------------------------- |
+| half-life 60 days                 | +0.0036 [+0.0026, +0.0046] | +0.0030 [−0.0007, +0.0071] | +0.0190 [+0.0022, +0.0323] |
+| half-life 90 days                 | +0.0011 [+0.0007, +0.0015] | +0.0002 [−0.0013, +0.0020] | +0.0062 [−0.0007, +0.0117] |
+| half-life 180 days                | −0.0009 [−0.0013, −0.0004] | +0.0008 [−0.0008, +0.0023] | −0.0065 [−0.0112, −0.0005] |
+| half-life 270 days                | −0.0011 [−0.0018, −0.0003] | +0.0023 [−0.0005, +0.0051] | −0.0089 [−0.0160, +0.0001] |
+| drift q 0.1 / 30 days             | +0.0002 [−0.0001, +0.0005] | −0.0000 [−0.0007, +0.0006] | −0.0004 [−0.0033, +0.0017] |
+| drift q 0.2 / 30 days             | +0.0013 [+0.0004, +0.0021] | +0.0005 [−0.0017, +0.0027] | +0.0002 [−0.0084, +0.0064] |
+| half-life 240 + drift q 0.15      | −0.0007 [−0.0014, +0.0001] | +0.0008 [−0.0007, +0.0024] | −0.0103 [−0.0141, −0.0049] |
+| break jump q 0.3                  | +0.0009 [+0.0004, +0.0013] | −0.0000 [−0.0012, +0.0011] | −0.0033 [−0.0101, +0.0019] |
+| break jump q 0.6                  | +0.0033 [+0.0020, +0.0045] | +0.0019 [−0.0015, +0.0052] | −0.0040 [−0.0173, +0.0061] |
+| break jump q 0.3, pull 0.5        | +0.0017 [+0.0011, +0.0023] | +0.0006 [−0.0010, +0.0024] | −0.0032 [−0.0101, +0.0043] |
+| break: pull 0.5 only              | not run (slow)             | +0.0006 [−0.0011, +0.0022] | −0.0007 [−0.0062, +0.0044] |
+| line-up jump q 0.3                | +0.0002 [−0.0002, +0.0006] | +0.0006 [+0.0002, +0.0011] | −0.0002 [−0.0012, +0.0004] |
+| line-up jump q 0.6                | +0.0013 [+0.0003, +0.0023] | +0.0021 [+0.0008, +0.0037] | −0.0005 [−0.0030, +0.0013] |
+| season-start jump q 0.3           | +0.0002 [−0.0001, +0.0005] | +0.0001 [−0.0003, +0.0005] | +0.0005 [−0.0011, +0.0020] |
+| season-start jump q 0.3, pull 0.5 | +0.0008 [+0.0004, +0.0013] | −0.0003 [−0.0010, +0.0002] | +0.0010 [−0.0010, +0.0029] |
+| form part, 30 days, q 0.15        | +0.0002 [−0.0001, +0.0004] | −0.0003 [−0.0008, +0.0002] | −0.0012 [−0.0031, −0.0000] |
+| form part, 30 days, q 0.3         | +0.0012 [+0.0004, +0.0020] | −0.0005 [−0.0021, +0.0012] | −0.0032 [−0.0088, +0.0005] |
+
+The "pull only" variant ties a team's pieces almost rigidly together. That makes the fit badly
+conditioned: League took an hour, and CS2 was stopped. League's result made it not worth the
+wait.
+
+Nothing helps League or CS2 by more than noise, and most variants hurt. Rocket League prefers
+a longer memory (180–270 days) and a little drift. That fits §4.4: it has the fewest series, so
+each counts for more. On the test window (§11.5) a 270-day half-life gained −0.0073
+[−0.0178, +0.0014] there, still within noise.
+
+### 11.4 Patches and game updates
+
+| Variant (all teams, tuning window)                              | CS2                        | League                     | Rocket League |
+| --------------------------------------------------------------- | -------------------------- | -------------------------- | ------------- |
+| jump q 0.2 at each big change (League's yearly patch, CS2 pool) | +0.0002 [−0.0001, +0.0005] | −0.0000 [−0.0002, +0.0002] | nothing to do |
+| jump q 0.4 at each big change                                   | +0.0013 [+0.0004, +0.0024] | +0.0000 [−0.0006, +0.0008] | nothing to do |
+| jump q 0.1 at every League patch (about every two weeks)        | as above (CS2: the pool)   | +0.0000 [−0.0012, +0.0013] | nothing to do |
+| maps before the last big change count half                      | +0.0031 [+0.0019, +0.0043] | −0.0006 [−0.0020, +0.0009] | nothing to do |
+
+On the test window: jump q 0.2 +0.0003 [+0.0001, +0.0005] (CS2) and +0.0002 [+0.0000,
++0.0004] (League); half weight before the change +0.0026 [+0.0017, +0.0036] and +0.0024
+[+0.0010, +0.0041].
+
+What this can and cannot say:
+
+- A patch that made every team a little stronger or weaker would not show, since only
+  differences are seen in results. A patch helps the data only if it reshuffles teams, and a
+  jump at the patch lets each team move on its own. Kiming's results show no reshuffle beyond
+  what the half-life already absorbs.
+- A CS2 pool swap matters for the teams whose best map left. Kiming has no map names (§13),
+  so the study cannot ask "how did teams that played Anubis most fare after 2025-07-16".
+- League's big patch each January coincides with the new rosters and the first split. The
+  season-start and break tests above cover the same weeks, with the same result.
+- So: no evidence of an effect, with an honest note that map-level data (for CS2) or per-team
+  champion pools (for League, which Leaguepedia has) would be needed to look for one.
+
+### 11.5 Leagues and tiers over time
+
+**The tiers' middles move.** Each daily fit refits them, so they already drift. As known at
+each date (shipped model; every 16 weeks; the full weekly series is the chart's data,
+`change.ts middles "D:" <game>`):
+
+| Week       | CS2 S      | CS2 A     | CS2 B      | CS2 C     | CS2 D     | League A  | League B   | League C  | League D   |
+| ---------- | ---------- | --------- | ---------- | --------- | --------- | --------- | ---------- | --------- | ---------- |
+| 2025-03-03 | 1661 ± 54  | 1596 ± 62 | 1554 ± 88  | 1421 ± 40 | 1267 ± 38 | 1594 ± 93 | 1500 ± 155 | 1556 ± 98 | 1350 ± 125 |
+| 2025-06-23 | 1698 ± 52  | 1611 ± 68 | 1558 ± 86  | 1384 ± 37 | 1250 ± 34 | 1562 ± 81 | 1535 ± 110 | 1539 ± 74 | 1364 ± 75  |
+| 2025-10-13 | 1524 ± 112 | 1688 ± 54 | 1581 ± 100 | 1414 ± 45 | 1293 ± 43 | 1667 ± 59 | 1514 ± 83  | 1446 ± 59 | 1220 ± 58  |
+| 2026-02-02 | 1693 ± 58  | 1618 ± 56 | 1496 ± 109 | 1396 ± 38 | 1298 ± 36 | 1656 ± 55 | 1439 ± 74  | 1485 ± 51 | 1317 ± 52  |
+| 2026-05-25 | 1683 ± 79  | 1642 ± 47 | 1564 ± 78  | 1352 ± 34 | 1260 ± 32 | 1710 ± 60 | 1455 ± 75  | 1444 ± 53 | 1304 ± 53  |
+| 2026-09-14 | 1667 ± 73  | 1648 ± 51 | 1554 ± 73  | 1360 ± 33 | 1270 ± 31 | 1698 ± 57 | 1457 ± 75  | 1470 ± 52 | 1276 ± 53  |
+| 2026-11-30 | 1551 ± 74  | 1698 ± 47 | 1575 ± 67  | 1389 ± 31 | 1287 ± 30 | 1712 ± 54 | 1513 ± 67  | 1423 ± 49 | 1260 ± 49  |
+
+(± is how sure the tier's gap to the five tiers' average is, from the full curvature. The last
+row is 2026-11-16 for League, its last week with results. League's tier S is left out: few teams
+have S as their usual tier, and its ± is 100–155 points.)
+
+Two things stand out:
+
+- **Tier S is unstable in CS2.** It swings between about 1500 and 1700 as teams' usual tier
+  flips between S and A. A tier is a property of an event, not of a team, and a team's usual
+  tier is a proxy. It works for the lower tiers and wobbles at the top.
+- **A tier mixes leagues of very different strength.** In League's tier C sit LCK
+  Challengers, LFL, Prime League, LES and Road of Legends. Their league middles (below) range
+  from 1690 to 1233.
+
+**Per-league middles.** A team's middle becomes the middle of the league it usually plays in.
+Each league's middle is pulled towards its own usual tier's middle with spread `lg`: tier →
+league → team.
+
+- **Open events are nobody's usual league.** Internationals and open events are excluded:
+  any tier-S event, or one where its participants play under a third of their maps. Without
+  this rule, Worlds and the RLCS Majors became the usual league of the teams that reach them.
+  The rule was added before any test-window number was read.
+- **A team with no usual league** (every league it played was open) keeps its tier middle.
+
+Tuning window (Δ against shipped):
+
+| Variant                                                                | CS2                        | League                     | Rocket League              |
+| ---------------------------------------------------------------------- | -------------------------- | -------------------------- | -------------------------- |
+| league middles, `lg` 1                                                 | −0.0051 [−0.0072, −0.0030] | −0.0049 [−0.0090, −0.0013] | −0.0081 [−0.0197, +0.0007] |
+| **league middles, `lg` 1.5 (chosen)**                                  | −0.0050 [−0.0074, −0.0026] | −0.0055 [−0.0106, −0.0012] | −0.0084 [−0.0212, +0.0012] |
+| league middles, `lg` 2                                                 | −0.0048 [−0.0074, −0.0021] | −0.0057 [−0.0114, −0.0009] | −0.0084 [−0.0219, +0.0017] |
+| `lg` 1.5, half-life 180                                                | −0.0054 [−0.0078, −0.0027] | −0.0042 [−0.0095, +0.0002] | −0.0127 [−0.0218, −0.0032] |
+| `lg` 1.5, half-life 270                                                | −0.0054 [−0.0080, −0.0026] | −0.0025 [−0.0081, +0.0023] | −0.0142 [−0.0227, −0.0033] |
+| ablation: internationals may be a usual league, `lg` 1                 | −0.0055 [−0.0078, −0.0033] | −0.0047 [−0.0088, −0.0011] | −0.0073 [−0.0164, −0.0006] |
+| ablation: maps between leagues count twice, `lg` 0.5 (first rule)      | +0.0031 [+0.0001, +0.0061] | +0.0006 [−0.0036, +0.0044] | −0.0084 [−0.0210, +0.0025] |
+| ablation: maps between leagues count four times, `lg` 0.5 (first rule) | +0.0240 [+0.0183, +0.0301] | +0.0111 [+0.0039, +0.0179] | −0.0057 [−0.0270, +0.0151] |
+
+The surface is flat from 1 to 2. `lg` 1.5 was chosen as its middle. Rocket League's
+half-life 270 inside the league model gained a further −0.0058 [−0.0145, +0.0053] over `lg`
+1.5 alone, within noise, so it was taken to the test window as a candidate, not as the choice.
+Up-weighting the maps between leagues, the obvious way to make internationals count for
+more, overfits them.
+
+**Test window**, read once (Δ against shipped and against M0, the site before §7):
+
+| Game          | Model                 |      n | Log-loss [95% CI]       | Δ vs shipped [95% CI]      | Δ vs M0 [95% CI]           | Accuracy | ECE   |
+| ------------- | --------------------- | -----: | ----------------------- | -------------------------- | -------------------------- | -------: | ----- |
+| CS2           | shipped               | 11,703 | 0.6149 [0.6053, 0.6249] | –                          | −0.0261 [−0.0300, −0.0218] |    65.6% | 0.013 |
+| CS2           | league middles        | 11,703 | 0.6136 [0.6026, 0.6248] | −0.0013 [−0.0031, +0.0005] | −0.0274 [−0.0317, −0.0222] |    65.8% | 0.019 |
+| CS2           | league middles, h 270 | 11,703 | 0.6143 [0.6034, 0.6253] | −0.0006 [−0.0024, +0.0014] | −0.0267 [−0.0311, −0.0217] |    65.9% | 0.027 |
+| League        | shipped               |  3,083 | 0.5781 [0.5621, 0.5943] | –                          | −0.0387 [−0.0515, −0.0269] |    69.5% | 0.016 |
+| League        | **league middles**    |  3,083 | 0.5692 [0.5532, 0.5853] | −0.0088 [−0.0184, −0.0012] | −0.0476 [−0.0676, −0.0304] |    70.8% | 0.022 |
+| League        | league middles, h 270 |  3,083 | 0.5675 [0.5514, 0.5836] | −0.0106 [−0.0201, −0.0025] | −0.0493 [−0.0691, −0.0321] |    70.1% | 0.022 |
+| Rocket League | shipped               |    282 | 0.5527 [0.5097, 0.5950] | –                          | −0.0492 [−0.0646, −0.0326] |    73.8% | 0.070 |
+| Rocket League | league middles        |    282 | 0.5626 [0.5083, 0.6169] | +0.0099 [−0.0049, +0.0260] | −0.0393 [−0.0591, −0.0178] |    73.0% | 0.089 |
+| Rocket League | league middles, h 270 |    282 | 0.5563 [0.5003, 0.6096] | +0.0036 [−0.0173, +0.0222] | −0.0456 [−0.0765, −0.0174] |    73.6% | 0.079 |
+| Rocket League | half-life 270 only    |    282 | 0.5454 [0.4991, 0.5879] | −0.0073 [−0.0178, +0.0014] | −0.0565 [−0.0793, −0.0342] |    75.2% | 0.094 |
+
+Where the league middles help (test window, Δ against shipped):
+
+| Game          | Teams of the same usual league    | Teams of different usual leagues  | October–December                  |
+| ------------- | --------------------------------- | --------------------------------- | --------------------------------- |
+| CS2           | −0.0001 [−0.0017, +0.0016], 3,499 | −0.0022 [−0.0039, −0.0004], 7,627 | +0.0008 [−0.0026, +0.0037], 2,687 |
+| League        | +0.0002 [−0.0012, +0.0015], 2,340 | −0.0458 [−0.0664, −0.0164], 633   | −0.0481 [−0.0676, −0.0149], 146   |
+| Rocket League | +0.0178 [+0.0042, +0.0293], 152   | −0.0099 [−0.0197, −0.0025], 97    | –                                 |
+
+This is the mechanism the study expected, and only where it expected it.
+
+- **League:** series inside a league are untouched. Series between leagues, the ones §0's T1
+  Academy case was about, gain 0.046. So does the League off-season, the mixed academy and
+  KeSPA events of §4.1.
+- **CS2:** PandaScore's "leagues" are circuits (CCT Europe with 285 usual teams, ESEA,
+  United21…). They stand in for regions only loosely, and the gain is small.
+- **Rocket League:** league middles help between regions. Inside a region they hurt: a region
+  such as RLCS MENA has one or two strong teams and thirty weak ones, so its middle fits
+  neither. With 282 test series this is a hint, not a finding.
+
+**How internationals move League's middles.** Each league's middle against the shown leagues'
+average, from the week before each tier-S event to the week after (points; chosen model):
+
+| Event                        | Days | LCK |  LPL |  LEC | LCS | LCK CL |  LFL |
+| ---------------------------- | ---: | --: | ---: | ---: | --: | -----: | ---: |
+| First Stand 2025             |   14 | +79 | −276 | +123 |   – |    +39 |  +34 |
+| Mid-Season Invitational 2025 |   21 | −26 |  +86 | −104 |   – |    +50 |   −5 |
+| Esports World Cup 2025       |    7 | +35 |  +18 | +186 |   – |    −86 | −152 |
+| Worlds 2025                  |   28 | +35 |  +16 |  −29 |   – |    −17 |   −4 |
+| First Stand 2026             |   14 | −13 |  +29 |  +45 | −29 |    −52 |  +20 |
+| Mid-Season Invitational 2026 |   21 | +24 |   +9 |  −72 | +95 |    −35 |  −21 |
+| Esports World Cup 2026       |    7 | +19 |   +1 |  −15 | −22 |     +6 |  +10 |
+
+Spans of 14 days with no tier-S event: median move 7 points, 90th percentile 28 (n = 339).
+LCS is "LTA North" in 2025 and an open event under this rule. The 2025 moves are large
+because Kiming's data starts in late 2024: First Stand 2025 was among the first meetings
+between the leagues it had. In 2026 no international moved a league by more than 95 points.
+
+Weekly middles of the six leagues (every eighth week; the full series is
+`.local/ux/ratings/out/middles-lol-D_lg_1_5.json`):
+
+| Week       | LCK        | LPL        | LEC        | LCS        | LCK CL     | LFL        |
+| ---------- | ---------- | ---------- | ---------- | ---------- | ---------- | ---------- |
+| 2025-03-03 | 1642 ± 130 | 1727 ± 162 | 1390 ± 220 | –          | 1559 ± 255 | 1655 ± 224 |
+| 2025-06-23 | 1705 ± 120 | 1508 ± 125 | 1555 ± 144 | –          | 1665 ± 106 | 1798 ± 101 |
+| 2025-10-13 | 1804 ± 99  | 1635 ± 92  | 1655 ± 93  | –          | 1655 ± 91  | 1625 ± 73  |
+| 2026-02-02 | 1784 ± 96  | 1681 ± 90  | 1692 ± 89  | –          | 1674 ± 102 | 1519 ± 72  |
+| 2026-05-25 | 1838 ± 101 | 1781 ± 96  | 1756 ± 89  | 1623 ± 113 | 1613 ± 120 | 1545 ± 71  |
+| 2026-09-14 | 1863 ± 103 | 1797 ± 102 | 1692 ± 95  | 1681 ± 112 | 1741 ± 136 | 1620 ± 77  |
+| 2026-11-16 | 1890 ± 97  | 1852 ± 95  | 1719 ± 94  | 1697 ± 98  | 1691 ± 99  | 1603 ± 76  |
+
+The early points show why a league needs cross-league play before it is shown. In June 2025
+the model had LFL above LCK, on a handful of meetings. By November, after MSI, the EWC and
+Worlds, the order had settled.
+
+### 11.6 A "Leagues" ranking
+
+The data supports one for **League**, not yet for CS2 or Rocket League.
+
+**How a league is identified.**
+
+1. A result's PandaScore match id → its stage → its serie, from Kiming's `tournaments` table.
+2. The serie's league: PandaScore's league id. Today it is in `doc.image`'s address; store it
+   as a field (§11.8). The league's name is `doc.series`.
+3. Each team's usual league: the league with the most of its maps, each weighted by the
+   half-life as in the fit. Open events (tier S, or under a third of their participants' maps)
+   are never a usual league. Neither names nor regions are needed. A league name that changes
+   (LTA North back to LCS) starts a new league. Its teams carry their strengths over, so
+   nothing breaks, but the league's history starts again.
+4. Regions are not needed for League: its leagues are regional already. For CS2 they would be
+   (§11.8).
+
+**When a league is shown** (`change.ts leagues`):
+
+- it is not an open event;
+- at least four of its usual teams played within 180 days;
+- most of its play is inside it: maps inside at least half of its maps against other leagues
+  (this excludes EMEA Masters, an ERL-wide event that is a few teams' usual league);
+- **its deviation is under 120 points**.
+
+The deviation is how sure its gap to the average of the leagues with four or more usual teams is, from the full
+curvature of the fit (one conjugate-gradient solve per league, 3 s for all of League's
+leagues). It therefore grows for a league with few maps against other leagues: Asian Games
+±213 (one cross-league map), LJL ±136 (9), LRS ±130. 120 points is a display choice, not a tested threshold. Today the gate shows 23 of League's
+leagues and hides 8.
+
+**What to show with it.**
+
+- The middle and its ± as a bar, as for teams (§10.4). Gaps are often within the bars: LCK
+  1889 ± 98, LPL 1850 ± 95.
+- The chance a league is above the next one down, from the deviation of the gap between the
+  two: LCK above LPL 65%, LPL above LEC 89%, LEC above LCS 57%, LCS above LCK CL 52%.
+- The league's best teams, and a weekly sparkline of its middle.
+
+**League, as of 2026-11-22** (chosen model; the first ten shown):
+
+| #   | League                    | Middle ± dev | Usual tier | Usual teams (active) | Maps inside / against other leagues | Chance above the next | Best teams                                 |
+| --- | ------------------------- | ------------ | ---------- | -------------------: | ----------------------------------: | --------------------: | ------------------------------------------ |
+| 1   | LCK                       | 1889 ± 98    | A          |              10 (10) |                           271 / 110 |                   65% | Gen.G, Hanwha Life, T1                     |
+| 2   | LPL                       | 1850 ± 95    | A          |              16 (12) |                            327 / 85 |                   89% | Bilibili, NIP, Invictus                    |
+| 3   | LEC                       | 1718 ± 95    | A          |              12 (10) |                            165 / 78 |                   57% | G2, Karmine Corp, Movistar KOI             |
+| 4   | LCS                       | 1696 ± 99    | A          |                8 (8) |                            126 / 77 |                   52% | LYON, Team Liquid, Cloud9                  |
+| 5   | LCK Challengers League    | 1690 ± 99    | C          |              11 (10) |                            225 / 25 |                   76% | T1 Academy, KT, Dplus KIA                  |
+| 6   | LFL                       | 1604 ± 76    | C          |               15 (9) |                            84 / 122 |                   58% | Galions, TLN Pirates, KC Blue              |
+| 7   | CBLOL                     | 1576 ± 105   | A          |                8 (8) |                            126 / 44 |                   55% | LOS, FURIA, LOUD                           |
+| 8   | Prime League 1st Division | 1558 ± 81    | C          |              14 (11) |                            148 / 72 |                   67% | G2 NORD, BIG, Eintracht Spandau            |
+| 9   | LES                       | 1508 ± 89    | C          |                8 (8) |                             89 / 78 |                   55% | Movistar KOI Fénix, Heretics Academy, UCAM |
+| 10  | LCP                       | 1493 ± 84    | B          |              16 (10) |                            127 / 52 |                   79% | Team Secret Whales, MVK, CTBC              |
+
+(Maps are counted at their time weight.) The rest of those shown: NACL, VCS, Arabian League,
+Circuito Desafiante, TCL, Rift Legends, NLC, HLL, EBL, Road of Legends, Hitpoint Masters, LIT
+and LPLOL. Hidden: EMEA Masters (mostly played against other leagues), Asian Games, Equal eSports Cup,
+Nexus League, FLASH, LRN, LRS and LJL.
+
+**Why not CS2 and Rocket League yet.**
+
+- **CS2's leagues are circuits, not leagues.** CCT Europe is the usual league of 285 teams,
+  and most CS2 events are open. A "Leagues" table would rank organisers' circuits, which
+  means little, and the forecast gain was not sure (§11.5). With a region per team (§11.8),
+  the same code would rank regions.
+- **Rocket League's regions are few and lopsided.** RLCS MENA's middle sits at the top because
+  of Falcons and Twisted Minds, over thirty weaker teams. The table would mislead, and the
+  forecasts got worse inside regions.
+- **The honest fallback for both is the tier level:** the tier middles of §4.6 with their ±
+  (table in §11.5), labelled "level of tier-A events", not "a league". Tier S should not be
+  shown for CS2: its middle swings by 200 points as teams' usual tier flips.
+
+**Output shape for the UI** (one row per shown league, rebuilt with the daily recompute; the
+history appended weekly like teams', §10.1.4):
+
+```ts
+interface LeagueRating {
+  game: "lol"; // League only, for now (§11.6)
+  league: string; // "ps-league-<PandaScore league id>"
+  name: string; // PandaScore's league name, e.g. "LCK Challengers League"
+  image?: string; // the league's picture, as the tournaments row has it
+  rating: number; // the league's middle, familiar scale (1500 = the game's middle)
+  deviation: number; // ± of its gap to the average of leagues with 4+ usual teams, points
+  rank: number; // 1 = strongest, among the shown only
+  above?: number; // chance it is above the next one down, 0–1
+  tier: "s" | "a" | "b" | "c" | "d"; // its usual tier
+  teams: string[]; // its usual teams that played within 180 days, strongest first
+  cross: number; // its maps against other leagues, at their time weight (how tied in it is)
+  history: { at: number; rating: number; deviation: number }[]; // weekly, as known then
+}
+```
+
+- A league that fails the gate is not sent.
+- `history` starts at the league's first week under the gate. Earlier points mislead (the
+  June 2025 LFL row above).
+- The page should say what the number is: "where a typical team of this league stands, from
+  every map its teams played, including against other leagues". It is Kiming's estimate, like
+  the Kiming rating (§10.4).
+
+### 11.7 What to adopt
+
+| Change                                               | Expected gain (test window)                                      | Cost                                                                                       | Verdict                           |
+| ---------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------- |
+| League middles, `lg` 1.5, League only                | −0.009 log-loss, +1.3 points of accuracy; −0.046 between leagues | the events table read with results; one league id per result; fit 0.48 s instead of 0.32 s | **adopt**                         |
+| League middles for CS2                               | −0.0013, not sure                                                | as above                                                                                   | not now (circuits)                |
+| League middles for Rocket League                     | +0.0099, not sure, worse inside regions                          | –                                                                                          | no                                |
+| Half-life 270 for Rocket League                      | −0.0073, not sure                                                | none                                                                                       | not now; re-test with more series |
+| Jumps at breaks, line-ups, seasons; drift; form part | 0 to +0.0013 (worse)                                             | epochs per team                                                                            | no                                |
+| Jumps or down-weighting at patches                   | +0.0002 to +0.0026 (worse)                                       | a patch calendar                                                                           | no                                |
+
+**The code change this supports**, in `packages/domain/src/predict/strength.ts` (not edited
+here; the study's version is `scripts/research/ratings/dynamic.ts`, whose `league` option is
+the reference):
+
+1. `SeriesPlayed` gets `league?: string`.
+2. `StrengthOptions` gets `leagueSd?: number`. `STRENGTH_MODEL` stays without it. `rateByStrength` passes
+   `leagueSd: 1.5` for `game === "lol"` only.
+3. In `fit`:
+   - weigh each league's maps by tier to find its usual tier;
+   - mark open leagues (usual tier S, or under a third of participants' maps, the weighted
+     share of `dynamic.ts`);
+   - find each team's usual league among the others;
+   - add one part per league, pulled to its tier's middle with precision 1/leagueSd²;
+   - anchor each team with a usual league to that league's part instead of its tier's.
+     This adds one block to the prior edges and nothing to the likelihood.
+4. A `leagues()` method returning the rows above, with the deviation from a conjugate-gradient
+   solve of the contrast. That solve reuses the fit's curvature-times-vector, so it is a few
+   lines.
+5. Tests:
+   - a made-up two-league world where one league's teams are stronger and the leagues meet
+     only in a few cross matches: the league middles recover the gap;
+   - an international is never a team's usual league;
+   - with no `league` on any result, the fit equals today's exactly (as `change.ts check`).
+6. `apps/web/convex/ratings.ts` passes `league` with each result. Until `results` stores it,
+   it can be joined from `tournaments` by match id, as this study did. That costs one read of
+   `tournaments` (4 MB) a day. Storing it is better (§11.8).
+
+Nothing in the responsiveness or patch tests supports a code change. The shipped half-life,
+team and player spreads stay.
+
+### 11.8 What the pipeline should start storing now
+
+Each item is already in a payload Kiming fetches. None needs a new request.
+
+| Field                    | Where it comes from                                                                                         | Why                                                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `results.league`         | PandaScore match `league_id` (in the `/matches` payload `ratings.ts` reads)                                 | league middles without joining `tournaments`; a league's history                      |
+| `results.event`          | match `serie_id`                                                                                            | event-level study (does a team play better at its home league than at internationals) |
+| `results.stage`          | match `tournament_id`                                                                                       | stage type (groups, playoffs), and the stage's `type` below                           |
+| `results.lan`            | the stage's `type` ("offline", "online", "online/offline"); `pandascore.ts` already reads it for `location` | LAN against online, untested so far (§13)                                             |
+| `results.patch` (League) | Leaguepedia `ScoreboardGames.Patch`, one more field in `GAME_FIELDS` of `leaguepedia.ts`                    | a patch per game; with champion pools, a per-team patch test                          |
+| CS2 and RL change dates  | a small dated list in the domain package (pool swaps, major updates)                                        | the same tests on more years                                                          |
+| team region              | Valve's standings files give each CS2 team a region; PandaScore teams have `location`                       | CS2 "leagues" as regions (§11.6)                                                      |
+| map names (CS2)          | no free source (§13)                                                                                        | the only way to see a map-pool change hit one team                                    |
+
+Two of the gaps in §13's list are partly closed already. `tournaments` holds a country for LAN
+events (359 of 1,213 series, from the stage `type`). The serie is in `lineups`' keys.
+
+### 11.9 Limitations
+
+- **Same windows, same source, two years.** League's leagues meet mainly at four or five
+  internationals a year. The deviations of §11.6 say so, and more history (§14) narrows them.
+  Kiming's data starts in late 2024, so the first internationals in it moved leagues by up to
+  280 points. That is a start-up effect, not a property of the model.
+- **Usual league is a proxy.** It is chosen by maps and so lags a promotion or relegation by
+  the half-life. An academy team that moves between leagues (LCK CL to KeSPA Cup) is handled
+  by the open rule only where that event is open.
+- **The open rule's third is a judgement** set when the first table showed Worlds as a home
+  league, before the test. EMEA Masters (0.33) sits right at it, hence the "mostly inside"
+  display gate. A league id per result would allow a fixed list of internationals instead.
+- **The deviation of a league ignores nothing in the fit but the approximation itself**
+  (Laplace). It is the right order: a gap between two leagues that met in 25 maps is less sure
+  than one between leagues that met in 110. It has not been checked against held-out
+  international results; with two more years it can be.
+- **The lag curve's reference** is the model's own later strength, so its shares are
+  descriptive. A team whose early results were luck shows a share above or below 1 for that
+  reason.
+- **Patches**: no map names and no per-team pools, so only a game-wide reshuffle was testable.
+- **Rocket League**: 282 test series; every Rocket League result here has wide intervals.
+
+Reproduce:
+
+```sh
+node scripts/research/ratings/change.ts check                      # D: with nothing on = shipped
+node scripts/research/ratings/change.ts rows "D:lg=1.5" --game lol # one variant's forecasts
+node scripts/research/ratings/change.ts tune "D:lg=1.5" "D:brk=30/0.3" …
+node scripts/research/ratings/change.ts test "D:lg=1.5" …         # once
+node scripts/research/ratings/change.ts diag "D:brk=30/0.3" …     # §11.3's cuts
+node scripts/research/ratings/change.ts lag "S:h=120,sd=1,tier=1,p=2" lol
+node scripts/research/ratings/change.ts middles "D:lg=1.5" lol    # weekly middles, chart data
+node scripts/research/ratings/change.ts moves "D:lg=1.5" lol      # internationals' moves
+node scripts/research/ratings/change.ts leagues "D:lg=1.5" lol    # the table of §11.6
+```
+
+New data copies in `.local/ux/ratings` (never committed): `tournaments.jsonl` (`npx convex
+data tournaments --prod --limit 8000 --format jsonl`) and `patches/lol-patches.json` (the
+Leaguepedia query in `events.ts`).
+
+## 12. Trackmania
 
 The snapshot holds 10 finished cups (2026-11-21 to 2026-11-29) and no history. A Plackett–Luce
 model (§2.6) is the right one: each cup's finishing order, the winner drawn with chance
@@ -880,7 +1382,7 @@ Testing it needs at least a few hundred cups. Nadeo's cups reach back to July 20
 forecast each cup's order before it is raced, scored by the log-likelihood of the actual top
 eight. Until then, Kiming should show no Trackmania rating.
 
-## 12. Limitations and threats to validity
+## 13. Limitations and threats to validity
 
 - **Two years, one source.** Every result is PandaScore's. Matches it does not list, or lists
   late, are missing (the backfill reads pages of 100 back two years). Tier is PandaScore's label,
@@ -909,7 +1411,7 @@ eight. Until then, Kiming should show no Trackmania rating.
   Home advantage and LAN effects could not be tested. If the backfill brings event ids and
   locations, both can be tested the same way.
 
-## 13. What more history would change
+## 14. What more history would change
 
 - **League** gains most. Two years hold few meetings between pools: League has 28 pools, playing
   5–15% outside themselves. More years add Worlds, MSI and continental events, which firm up how
@@ -920,9 +1422,9 @@ eight. Until then, Kiming should show no Trackmania rating.
   §4.9 suggests matters more than any setting here.
 - **Chess:** the broadcast archive turns §8.1 into a real Kiming rating, testable on hundreds of
   thousands of games.
-- **Trackmania:** the cup archive makes §11 possible at all.
+- **Trackmania:** the cup archive makes §12 possible at all.
 
-## 14. References
+## 15. References
 
 - Agresti, A. (2013). _Categorical Data Analysis_, 3rd ed. Wiley. Ch. 11 (paired comparisons).
 - Bradley, R. A., & Terry, M. E. (1952). Rank analysis of incomplete block designs I. _Biometrika_
