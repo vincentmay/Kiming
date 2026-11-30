@@ -189,6 +189,12 @@
 .bx-rr-who b > svg {
   flex: none;
 }
+/* A long name gives way with an ellipsis, the star beside it kept. */
+.bx-rr-who b > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .bx-rr-who small {
   font-size: 12.5px;
   font-weight: 600;

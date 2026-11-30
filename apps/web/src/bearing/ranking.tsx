@@ -107,14 +107,14 @@ export function PlaceRows({
             <Mark place={p} board={board} size={30} />
             <span className="bx-rr-who">
               <b>
-                {nameOfPlace(board, p)}
+                <span>{nameOfPlace(board, p)}</span>
                 {known && atlas.followsCompetitor(known.id) ? (
                   <Star size={13} className="bx-starred" aria-label="You follow this" />
                 ) : null}
               </b>
               {sub.length || tag ? (
                 <small>
-                  <Meta facts={[fact.tag(tag), ...sub]} />
+                  <Meta wrap facts={[fact.tag(tag), ...sub]} />
                 </small>
               ) : null}
             </span>
