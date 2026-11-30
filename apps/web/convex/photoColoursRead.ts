@@ -4,6 +4,7 @@
 // the same that draws the shared pictures, into 32 by 32 pixels, and the most vivid colour in
 // them is kept. resvg decodes JPEG, PNG and GIF; not WebP.
 import { readablePicture, vividIn } from "@bearing/domain";
+import { commonsThumb } from "@bearing/domain/wikidata";
 import { Resvg } from "@resvg/resvg-wasm";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -64,7 +65,8 @@ export const read = internalAction({
         continue;
       }
       await pause(1000);
-      const response = await fetch(image, { headers: AGENT }).catch(() => null);
+      // A Commons thumbnail of a width Wikimedia no longer serves is asked for at the next one.
+      const response = await fetch(commonsThumb(image), { headers: AGENT }).catch(() => null);
       // Told to slow down, or not answered: stop, and carry on tomorrow.
       if (!response || response.status === 429 || response.status >= 500) break;
       const bytes = response.ok ? Buffer.from(await response.arrayBuffer()) : undefined;

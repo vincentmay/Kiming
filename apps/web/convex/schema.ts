@@ -14,6 +14,7 @@ import {
   mark,
   match,
   organization,
+  personOfNote,
   ranking,
   squadMember,
   squadMove,
@@ -92,6 +93,13 @@ export default defineSchema({
         games: v.number(),
       }),
     ),
+    /**
+     * A chess player who is a person of note on Wikidata (`history:loadPlayers`): the other
+     * names they go by, which are words of `terms` too, how well known they are (Wikipedias
+     * with an article on them), and their picture on Commons with its credit. Absent for
+     * everyone else.
+     */
+    person: v.optional(personOfNote),
   })
     .index("by_key", ["key"])
     .searchIndex("search_terms", { searchField: "terms" }),

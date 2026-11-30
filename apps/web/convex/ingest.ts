@@ -83,14 +83,16 @@ export function keepFound(
 
 /**
  * The words a team or player is found by (`finds`), written where they changed: with every
- * write of a competitor whose handle or name may have changed.
+ * write of a competitor whose handle or name may have changed. Other names a person of note
+ * goes by stay among them.
  */
 export async function putTerms(ctx: MutationCtx, doc: Infer<typeof competitor>) {
-  const terms = searchTerms(doc);
   const row = await ctx.db
     .query("finds")
     .withIndex("by_key", (q) => q.eq("key", doc.id))
     .first();
+  // A person of note keeps the other names they go by (`history:loadPlayers`).
+  const terms = searchTerms(doc, row?.person?.aka);
   if (!row) await ctx.db.insert("finds", { key: doc.id, terms });
   else if (row.terms !== terms) await ctx.db.patch("finds", row._id, { terms });
 }

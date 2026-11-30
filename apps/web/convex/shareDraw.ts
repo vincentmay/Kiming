@@ -11,6 +11,7 @@
 import { Resvg, initWasm } from "@resvg/resvg-wasm";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { commonsThumb } from "@bearing/domain/wikidata";
 import jpeg from "jpeg-js";
 import satori from "satori";
 import type { ShareCard, ShareFace, ShareFact, SharePlace } from "./shareCard";
@@ -491,7 +492,7 @@ function podium(card: ShareCard, pictures: Pics): Node {
 export async function picture(url: string | undefined): Promise<string | undefined> {
   if (!url) return undefined;
   try {
-    const response = await fetch(url, {
+    const response = await fetch(commonsThumb(url), {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",

@@ -90,6 +90,21 @@ const player = v.object({
 
 export const competitor = v.union(team, player);
 
+/**
+ * A chess player who is a person of note on Wikidata, as search keeps them (`finds.person`):
+ * their QID, the other names they go by, how many Wikipedias write about them, their picture
+ * on Commons with its credit, and their years.
+ */
+export const personOfNote = v.object({
+  q: text,
+  aka: v.array(text),
+  fame: v.number(),
+  image: maybeText,
+  credit: maybeText,
+  born: v.optional(v.number()),
+  died: v.optional(v.number()),
+});
+
 export const stint = v.object({
   id: text,
   playerId: text,

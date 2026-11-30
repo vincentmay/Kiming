@@ -401,10 +401,14 @@ export const archive = query({
 /** What one search returns at most, of each kind. */
 const FOUND = 8;
 
-/** A chess player the search knows from the archive alone, as the screens know players. */
+/**
+ * A chess player the search knows from the archive alone, or from Wikidata, as the screens know
+ * players: with the picture of them Commons has, where there is one.
+ */
 export function archivePlayer(
   key: string,
   chess: NonNullable<Row<"finds">["chess"]>,
+  person?: Row<"finds">["person"],
 ): Infer<typeof competitor> {
   return {
     kind: "player",
@@ -414,7 +418,18 @@ export function archivePlayer(
     name: chess.name,
     country: countryOfFederation(chess.country),
     ...(chess.title && { title: chess.title }),
+    ...(person?.image && { image: person.image }),
+    ...(person?.image && person.credit && { imageCredit: person.credit }),
   };
+}
+
+/** A competitor without a picture of their own, given the one Wikidata knows of them. */
+function pictured(
+  doc: Infer<typeof competitor>,
+  person: Row<"finds">["person"],
+): Infer<typeof competitor> {
+  if (doc.kind !== "player" || doc.image || !person?.image) return doc;
+  return { ...doc, image: person.image, ...(person.credit && { imageCredit: person.credit }) };
 }
 
 /**
@@ -428,10 +443,28 @@ export function archivePlayer(
  * middle of a handle is found too ("olive" finds EvenOliveTM, "massa" finds MASSA_). Convex
  * itself has no fuzzy matching: a word typed wrong finds nothing. Rows not yet given their words
  * are still found by name and handle as before.
+ *
+ * A chess player of note is also found by the other names they go by ("bobby fischer",
+ * "michail tal"); `people` hands those names and how well known each is to the screen, which
+ * ranks what it was given by them.
  */
 export const search = query({
   args: { text: v.string() },
-  returns: v.object({ competitors: v.array(competitor), tournaments: v.array(tournament) }),
+  returns: v.object({
+    competitors: v.array(competitor),
+    tournaments: v.array(tournament),
+    people: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          aka: v.array(v.string()),
+          fame: v.number(),
+          born: v.optional(v.number()),
+          died: v.optional(v.number()),
+        }),
+      ),
+    ),
+  }),
   handler: async (ctx, { text }) => {
     const words = text.trim().slice(0, 80);
     if (words.length < 2 || !(await usable(ctx))) return { competitors: [], tournaments: [] };
@@ -458,14 +491,24 @@ export const search = query({
     ]);
     const seen = new Set<string>();
     const terms = [];
+    const people = [];
     for (const find of finds) {
       const row = await ctx.db
         .query("competitors")
         .withIndex("by_key", (q) => q.eq("key", find.key))
         .first();
-      if (row) terms.push(row);
-      // A chess player of the archive alone: their page reads their games from the files.
-      else if (find.chess) terms.push({ key: find.key, doc: archivePlayer(find.key, find.chess) });
+      if (row) terms.push({ key: row.key, doc: pictured(row.doc, find.person) });
+      // A chess player of the archive or of Wikidata alone: their page reads the files.
+      else if (find.chess)
+        terms.push({ key: find.key, doc: archivePlayer(find.key, find.chess, find.person) });
+      if (find.person)
+        people.push({
+          id: find.key,
+          aka: find.person.aka,
+          fame: find.person.fame,
+          ...(find.person.born && { born: find.person.born }),
+          ...(find.person.died && { died: find.person.died }),
+        });
     }
     const competitors = [...terms, ...handles, ...names].flatMap((row) => {
       if (seen.has(row.key)) return [];
@@ -475,6 +518,7 @@ export const search = query({
     return {
       competitors: competitors.slice(0, 2 * FOUND),
       tournaments: events.map((row) => row.doc),
+      ...(people.length && { people }),
     };
   },
 });
@@ -500,11 +544,11 @@ export const fillTerms = internalMutation({
       .paginate({ numItems: FILL, cursor: cursor ?? null });
     let written = 0;
     for (const row of page.page) {
-      const terms = searchTerms(row.doc);
       const find = await ctx.db
         .query("finds")
         .withIndex("by_key", (q) => q.eq("key", row.key))
         .first();
+      const terms = searchTerms(row.doc, find?.person?.aka);
       if (find?.terms === terms) continue;
       if (!find) await ctx.db.insert("finds", { key: row.key, terms });
       else await ctx.db.patch("finds", find._id, { terms });
