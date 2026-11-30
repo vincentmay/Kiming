@@ -137,6 +137,7 @@ export class Strengths {
   private wPlayer = new Float64Array(0);
   private home = new Int8Array(0);
   private middle = new Float64Array(TIERS.length);
+  private hMiddle = new Float64Array(TIERS.length);
   private fittedAt: number | undefined;
 
   constructor(options: Partial<StrengthOptions> = {}) {
@@ -442,6 +443,7 @@ export class Strengths {
     this.gamma = x.slice(0, n);
     this.beta = x.slice(n, n + m);
     this.middle = tiered ? x.slice(n + m) : new Float64Array(K);
+    this.hMiddle = tiered ? dg.slice(n + m) : new Float64Array(K);
     this.hGamma = dg.slice(0, n);
     // A player's sureness is the information of their team's maps shared among its players
     // (each gets h/n of a map of curvature h), not the h/n² of the exact diagonal, which would
@@ -514,6 +516,27 @@ export class Strengths {
       deviation: SCALE * Math.sqrt(1 / (this.hBeta[q] || 1 / this.options.playerSd ** 2)),
       weight: this.wPlayer[q] ?? 0,
     }));
+  }
+
+  /**
+   * Where the teams of each tier stand, as of the last fit, on the familiar scale (§4.6): the
+   * strength a team never seen is taken to have when it plays at that tier, and how sure that
+   * is. 1500 for every tier, as unsure as a team, in a fit without tier middles.
+   */
+  middles(): Record<Tier, { rating: number; deviation: number }> {
+    const o = this.options;
+    return Object.fromEntries(
+      TIERS.map((t, k) => {
+        const h = o.tierPrior ? (this.hMiddle[k] ?? 0) : 0;
+        return [
+          t,
+          {
+            rating: 1500 + SCALE * (o.tierPrior ? (this.middle[k] ?? 0) : 0),
+            deviation: SCALE * (h > 0 ? Math.sqrt(1 / h) : o.teamSd),
+          },
+        ];
+      }),
+    ) as Record<Tier, { rating: number; deviation: number }>;
   }
 
   /** The tier a team mostly plays at, as of the last fit. */

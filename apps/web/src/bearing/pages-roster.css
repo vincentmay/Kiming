@@ -246,23 +246,6 @@
   color: var(--ink3);
 }
 
-/* Who played when: a first or last day played is a smaller dot than a dated join or leave. */
-.bx-pp-td[data-p] {
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-}
-.bx-pp-td[data-p][data-end] {
-  box-shadow: inset 0 0 0 1.5px var(--ink3);
-}
-/* A stretch that began before the team's records: it fades in, with no day to mark. */
-.bx-pp-tl[data-open] {
-  background: linear-gradient(90deg, transparent, var(--ink3) 18px);
-}
-.bx-pp-tl[data-open][data-on] {
-  background: linear-gradient(90deg, transparent, var(--ink) 18px);
-}
-
 /* The latest moves of each game followed, side by side where there is room. */
 .bx-mv-games {
   display: grid;
@@ -464,4 +447,367 @@
 }
 .bx .bx-cr-more:active {
   transform: scale(0.97);
+}
+
+/*
+ * The roster now (League, from Leaguepedia): panels for the line-up, those off it, what was
+ * announced, who left and the staff, each named on top. Lines between rows are straight from
+ * end to end, painted inside the row, never a rounded row's own border.
+ */
+.bx-sq {
+  display: grid;
+  gap: 12px;
+}
+.bx .bx-h2 .bx-sq-src {
+  font-size: 13px;
+  gap: 3px;
+  min-height: 44px;
+  color: var(--ink3);
+}
+.bx-mv-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  padding-top: 8px;
+}
+.bx .bx-mv-h button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: -8px -8px -8px 0;
+  padding: 0 8px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--ink2);
+  transition: background 0.2s;
+}
+@media (hover: hover) {
+  .bx .bx-mv-h button:hover {
+    color: var(--ink);
+    background: var(--hover);
+  }
+}
+.bx .bx-mv-h button:active {
+  background: var(--hover);
+}
+.bx .bx-sq .bx-mv-h + .bx-pp-li {
+  border-top: 0;
+}
+.bx .bx-sq .bx-pp-li + .bx-pp-li,
+.bx .bx-sq-mv + .bx-sq-mv {
+  border-top-color: transparent;
+  background-image: linear-gradient(var(--hair), var(--hair));
+  background-size: calc(100% - 20px) 1px;
+  background-position: 50% 0;
+  background-repeat: no-repeat;
+}
+.bx .bx-sq .bx-pp-li + div.bx-pp-li,
+.bx .bx-sq-mv + .bx-sq-mv {
+  background-size: 100% 1px;
+}
+.bx a.bx-pp-li.bx-sq-p:active,
+.bx a.bx-sq-who:active,
+.bx a.bx-sq-when:active,
+.bx a.bx-wp-read:active {
+  background-color: var(--hover);
+}
+
+/* Small quiet chips under a person: how the contract stands, a standing off the line-up. */
+.bx-pp-li > span:nth-child(2) > .bx-sq-chips,
+.bx-sq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+  overflow: visible;
+}
+.bx-sq-chips > i {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  display: inline-grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink2);
+  background: var(--sunk);
+}
+.bx-sq-chips > i[data-k="expired"] {
+  color: var(--ink);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+/* An announced change: the person on the left, the day on the right, leading to the source. */
+.bx-sq-mv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+.bx-sq-who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 10px 0;
+}
+a.bx-sq-who {
+  margin-left: -10px;
+  padding: 10px;
+  border-radius: 16px;
+  transition: background 0.2s;
+}
+.bx-sq-who > span:nth-child(2) {
+  min-width: 0;
+}
+.bx-sq-who > span:nth-child(2) > b {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-sq-who .bx-pp-meta {
+  min-width: 0;
+}
+.bx-sq-who .bx-pp-meta .bx-mv-t {
+  font-weight: 650;
+}
+.bx-sq-when {
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding-left: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 750;
+}
+a.bx-sq-when {
+  margin-right: -10px;
+  padding: 0 10px;
+  border-radius: 12px;
+  transition: background 0.2s;
+}
+.bx-sq-when small {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-sq-mv[data-k="join"] .bx-sq-when small {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .bx a.bx-sq-who:hover,
+  .bx a.bx-sq-when:hover,
+  .bx a.bx-wp-read:hover {
+    background-color: var(--hover);
+  }
+}
+
+/* The history's moves, under the year they fell in. */
+.bx-sq-hist {
+  margin-top: 12px;
+}
+.bx-sq-year > h4 {
+  margin: 12px 0 2px;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+}
+.bx .bx-sq-year > h4 + .bx-pp-li {
+  border-top: 0;
+  background-image: none;
+}
+
+/*
+ * Who played when: a lane for each position (or each player), the stretches as bars side by
+ * side. A stretch going on is in the team's colour, one that ended is quiet; one that began
+ * before the chart or before the team's records fades in from the left. The line on top tells
+ * the stretch hovered or pressed, and leads to the player.
+ */
+.bx-wp {
+  padding-bottom: 10px;
+}
+.bx-wp-read {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin: 4px -10px 6px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: var(--sunk);
+  transition: background 0.2s;
+}
+.bx-wp-read > span:nth-child(2) {
+  min-width: 0;
+}
+.bx-wp-read b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 750;
+}
+.bx-wp-read small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-wp-read > svg {
+  color: var(--ink3);
+}
+.bx-wp-axis,
+.bx-wp-lane {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 8px;
+}
+.bx-wp-axis {
+  height: 24px;
+}
+.bx-wp-tr {
+  position: relative;
+  min-width: 0;
+}
+.bx-wp-axis .bx-wp-tr > i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+}
+.bx-wp-lab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx-wp-lab > i {
+  font-style: normal;
+}
+.bx-wp-lab > b {
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-wp-lab .bx-role {
+  color: var(--ink);
+}
+.bx-wp-lane + .bx-wp-lane {
+  background-image: linear-gradient(var(--hair), var(--hair));
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+}
+.bx .bx-wp-bar {
+  position: absolute;
+  min-width: 14px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+/* The bar itself, with a gap at each end so that one stretch ends where the next begins. */
+.bx-wp-bar::before {
+  content: "";
+  position: absolute;
+  inset: 9px 1.5px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.bx-wp-bar[data-on]::before {
+  background: var(--tl-c);
+}
+.bx-wp-bar[data-cut]::before {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px);
+  mask-image: linear-gradient(90deg, transparent, #000 22px);
+}
+.bx-wp-bar[aria-pressed="true"]::before {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ink);
+}
+.bx-wp-bar > span {
+  position: relative;
+  display: block;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 750;
+  line-height: 44px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ink2);
+}
+.bx-wp-bar[data-on] > span {
+  color: var(--tl-ink);
+}
+.bx-wp-bar[data-cut] > span {
+  padding-left: 16px;
+}
+@media (hover: hover) {
+  .bx-wp-bar:hover::before {
+    background: color-mix(in srgb, var(--ink) 24%, transparent);
+  }
+  .bx-wp-bar[data-on]:hover::before {
+    background: color-mix(in srgb, var(--tl-c) 85%, var(--ink));
+  }
+}
+.bx-wp-bar:active::before {
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+.bx-wp-bar:focus-visible {
+  outline: none;
+}
+.bx-wp-bar:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--accent);
+}
+/* On a phone a position's lane is named by its sign alone. */
+@media (max-width: 520px) {
+  .bx-wp-axis,
+  .bx-wp-lane {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .bx-wp-axis[data-pos],
+  .bx-wp-lane[data-pos] {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .bx-wp-lane[data-pos] .bx-wp-lab > i {
+    display: none;
+  }
 }

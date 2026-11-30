@@ -22,6 +22,8 @@ import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { useHistory } from "../lib/meetings";
 import { withheldOf } from "../lib/later";
 import { useRatings } from "../lib/ratings";
+import { KimingRating } from "./strength";
+import { rankingLabel } from "./systems";
 import { useTeamHistory } from "../lib/rosters";
 import { achievements, didWin, scoreLine } from "../lib/view";
 import { useAtlas, useFollow } from "../lib/world";
@@ -31,7 +33,16 @@ import { CompareLink } from "./compare";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
 import { type Dot, type SideView, bestOf, fieldPlace, memberOf, sideOf, standIn } from "./model";
-import { More, TeamMoves, WhoPlayedWhen, joinDated, startDay, unknownStarts } from "./roster";
+import {
+  More,
+  SquadSection,
+  TeamMoves,
+  WhoPlayedWhen,
+  joinDated,
+  startDay,
+  toldBySquad,
+  unknownStarts,
+} from "./roster";
 import { orgIdOfTeam, useOrgWorld } from "./orgs";
 import { MatchRow } from "./rows";
 import { SeasonStrip } from "./season";
@@ -923,8 +934,16 @@ export function TeamPage({ teamId }: { teamId: string }) {
     </>
   );
   const figs = [
+    // The ranking somebody else keeps, named by its keeper: Valve's, never "World ranking"
+    // without a name (RATINGS.md §10.4).
     ...(rank
-      ? [{ value: `#${rank}`, label: "World ranking", to: { discipline: team.discipline } }]
+      ? [
+          {
+            value: `#${rank}`,
+            label: rankingLabel(atlas, team.discipline),
+            to: { discipline: team.discipline },
+          },
+        ]
       : []),
     // Kiming's own place and rating, where the rating is sure enough to place the team.
     ...(rating?.rank
@@ -1028,34 +1047,62 @@ export function TeamPage({ teamId }: { teamId: string }) {
           {team.discipline === "cs2" ? <Maps all={all} team={team} side={side} /> : null}
         </div>
         <div>
-          {(
-            [
-              ["Line-up", lineup.playing],
-              ["Substitutes", lineup.bench],
-              ["Staff", lineup.staff],
-            ] as const
-          ).map(([label, list]) =>
-            list.length ? (
-              <div key={label}>
-                <h2 className="bx-h2">{label}</h2>
-                <div className="bx-panel">{list.map(person)}</div>
+          <KimingRating team={team.id} rating={rating} board={board} />
+          {roster.squad ? (
+            // League: the roster as Leaguepedia has it now, contracts and announcements with it.
+            <SquadSection
+              squad={roster.squad}
+              atlas={roster.atlas}
+              team={team.id}
+              now={now}
+              form={(id) =>
+                formFor(all, id, team.discipline) ?? formOf(all, id, d.unit.many.toLowerCase())
+              }
+            />
+          ) : lineup.playing.length || lineup.bench.length || lineup.staff.length ? (
+            // Elsewhere, the roster as the events' source lists it now; no free source says
+            // more (no contracts, no announcements).
+            <>
+              <h2 className="bx-h2">Roster</h2>
+              <div className="bx-sq">
+                {(
+                  [
+                    ["Line-up", lineup.playing],
+                    ["Substitutes", lineup.bench],
+                    ["Staff", lineup.staff],
+                  ] as const
+                ).map(([label, list]) =>
+                  list.length ? (
+                    <div key={label} className="bx-panel">
+                      <h3 className="bx-mv-h">{label}</h3>
+                      {list.map(person)}
+                    </div>
+                  ) : null,
+                )}
               </div>
-            ) : null,
-          )}
-          <TeamMoves
-            moves={roster.moves}
-            atlas={roster.atlas}
-            team={team.id}
-            now={now}
-            unknown={unknownMoves}
-          />
-          <WhoPlayedWhen
-            tenures={tenures}
-            atlas={roster.atlas}
-            color={side.color}
-            now={now}
-            unknown={unknown}
-          />
+            </>
+          ) : null}
+          {history.length || roster.moves.length ? (
+            <>
+              <h2 className="bx-h2">History</h2>
+              <WhoPlayedWhen
+                tenures={tenures}
+                atlas={roster.atlas}
+                color={side.color}
+                ink={side.ink}
+                now={now}
+                unknown={unknown}
+              />
+              <TeamMoves
+                moves={roster.moves}
+                atlas={roster.atlas}
+                team={team.id}
+                now={now}
+                unknown={unknownMoves}
+                told={toldBySquad(roster.squad, roster.moves, now)}
+              />
+            </>
+          ) : null}
         </div>
       </div>
     </>

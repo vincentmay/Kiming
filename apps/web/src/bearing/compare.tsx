@@ -43,6 +43,7 @@ import { More } from "./roster";
 import { CardSky } from "./sky";
 import { type EventLine, EventFace, eventsOf, formFor, lineupOf, rankOf } from "./team";
 import { Champ, Disc, Later, Role, TopCard, Waiting, positionOf } from "./ui";
+import { rankingLabel } from "./systems";
 
 /**
  * Two of a kind beside each other: two teams or two players of one game, or two organisations
@@ -1045,7 +1046,13 @@ function TeamsCompare({
       <div className="bx-cmp-grid">
         <div className="bx-panel bx-cmp-pad">
           <Heads A={A} B={B} />
-          <Duel label="World ranking" a={rank[0]} b={rank[1]} lower show={(n) => `#${n}`} />
+          <Duel
+            label={rankingLabel(atlas, game)}
+            a={rank[0]}
+            b={rank[1]}
+            lower
+            show={(n) => `#${n}`}
+          />
           {hide ? null : (
             <>
               <Duel
@@ -1940,7 +1947,7 @@ function OrgCompare({ a, b }: { a?: string; b?: string }) {
                           <>
                             {atlas.discipline(g).name}
                             <span className="bx-cmp-sys">
-                              {world ? "World ranking" : nx || ny ? "Kiming rating" : ""}
+                              {world ? rankingLabel(atlas, g) : nx || ny ? "Kiming rating" : ""}
                             </span>
                           </>
                         }

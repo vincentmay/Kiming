@@ -47,6 +47,7 @@ import {
 import { alertMoves } from "./alerts";
 import { putLineups, sameShape } from "./ingest";
 import { ask } from "./leaguepedia";
+import { placesOf, squadOf, squadPlace, squadView, squadsFromWiki } from "./squads";
 import { careerEvent, careerSpan, competitor, lineupFields, tenure } from "./validators";
 
 /**
@@ -78,7 +79,8 @@ import { careerEvent, careerSpan, competitor, lineupFields, tenure } from "./val
  *
  *     Leaguepedia   at most 5 requests, 3 s apart: one for the changes since the last run,
  *                   four for the dated stretches of six teams each; then, for the careers of
- *                   ten players, about 7 more (stretches, renames, three of games, two of places)
+ *                   ten players, about 7 more (stretches, renames, three of games, two of places);
+ *                   then the squads of up to eighteen League teams, at most 9 more (`squads.ts`)
  *     Valve         none of its own: the monthly ranking's files are read by `valve.sync`,
  *                   and once each, five older rankings (61 files a day, for five days)
  *     PandaScore    none: the line-ups come with the editions already read
@@ -444,10 +446,16 @@ export const daily = internalAction({
   handler: async (ctx) => {
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     let moved: string[] = [];
+    let touched: Infer<typeof touchedTeam>[] = [];
     try {
-      moved = await fromWiki(ctx);
+      ({ pages: moved, teams: touched } = await fromWiki(ctx));
     } catch (error) {
       console.warn(`rosters: the wiki's part failed (${String(error)}); the rest goes on`);
+    }
+    try {
+      await squadsFromWiki(ctx, touched);
+    } catch (error) {
+      console.warn(`rosters: the squads failed (${String(error)}); the rest goes on`);
     }
     try {
       await careersFromWiki(ctx, moved, CAREERS_PER_RUN);
@@ -459,14 +467,26 @@ export const daily = internalAction({
   },
 });
 
-/** The pages of the players the wiki's changes name (`pageKey`), for their careers to be asked again. */
-async function fromWiki(ctx: ActionCtx): Promise<string[]> {
+const touchedTeam = v.object({
+  id: v.string(),
+  name: v.string(),
+  short: v.string(),
+  wiki: v.string(),
+});
+
+/**
+ * The pages of the players the wiki's changes name (`pageKey`), for their careers to be asked
+ * again, and the teams those changes touched, for their squads (`squads.ts`).
+ */
+async function fromWiki(
+  ctx: ActionCtx,
+): Promise<{ pages: string[]; teams: Infer<typeof touchedTeam>[] }> {
   const today = dayOf(Date.now());
   const state = await ctx.runQuery(internal.rosters.wikiState, {});
   const since = state.since ?? dayOf(Date.now() - 30 * DAY);
   const changes = await ask<LpChange>(changesUrl(since));
   // The wiki did not answer: another day.
-  if (!changes) return [];
+  if (!changes) return { pages: [], teams: [] };
   const roles = new Map<string, string>();
   for (const c of changes)
     if (c.role && !roles.has(nameKey(c.player))) roles.set(nameKey(c.player), c.role);
@@ -497,7 +517,10 @@ async function fromWiki(ctx: ActionCtx): Promise<string[]> {
     }
   }
   await ctx.runMutation(internal.rosters.putDated, { teams: done, since: today });
-  return [...new Set(changes.map((c) => pageKey(c.player)).filter(Boolean))];
+  return {
+    pages: [...new Set(changes.map((c) => pageKey(c.player)).filter(Boolean))],
+    teams: matched,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -656,11 +679,17 @@ export const careers = internalAction({
 // ---------------------------------------------------------------------------------------------
 // What the screens read
 
-/** A team's stretches, the players' others around them, and the teams and players they name. */
+/**
+ * A team's stretches, the players' others around them, and the teams and players they name. A
+ * League team's page also gets its squad as Leaguepedia has it now (`squad`), and a player's
+ * page where the player stands in the squads of their teams (`places`).
+ */
 const bundle = v.object({
   main: v.array(tenure),
   around: v.array(tenure),
   competitors: v.array(competitor),
+  squad: v.optional(squadView),
+  places: v.optional(v.array(squadPlace)),
 });
 type Bundle = Infer<typeof bundle>;
 const EMPTY: Bundle = { main: [], around: [], competitors: [] };
@@ -684,11 +713,15 @@ async function usable(ctx: QueryCtx) {
 /** The latest day a stretch speaks of. */
 const latest = (t: Tenure) => t.to ?? t.from ?? "";
 
-async function withPeople(ctx: QueryCtx, main: Tenure[], around: Tenure[]): Promise<Bundle> {
-  const ids = [...new Set([...main, ...around].flatMap((t) => [t.player, t.team]))].slice(
-    0,
-    PEOPLE,
-  );
+async function withPeople(
+  ctx: QueryCtx,
+  main: Tenure[],
+  around: Tenure[],
+  more: string[] = [],
+): Promise<Bundle> {
+  const ids = [
+    ...new Set([...more, ...[...main, ...around].flatMap((t) => [t.player, t.team])]),
+  ].slice(0, PEOPLE);
   const competitors = [];
   for (const id of ids) {
     const doc = await competitorOf(ctx, id);
@@ -731,7 +764,12 @@ export const team = query({
       new Set(main.map((t) => t.id)),
       30,
     );
-    return withPeople(ctx, main, around);
+    const squad = await squadOf(ctx, team);
+    // The people the squad names that Kiming has, for their faces and links.
+    const named = squad
+      ? [...squad.members, ...squad.moves].flatMap((x) => (x.player ? [x.player] : []))
+      : [];
+    return { ...(await withPeople(ctx, main, around, named)), squad };
   },
 });
 
@@ -747,7 +785,30 @@ export const player = query({
         .withIndex("by_player_and_from", (q) => q.eq("player", player))
         .take(PLAYER_TENURES)
     ).map(bare);
-    return withPeople(ctx, main, []);
+    // The squads of the teams they are in now or left lately, and of the teams they play for.
+    const stints = await ctx.db
+      .query("stints")
+      .withIndex("by_doc_playerId", (q) => q.eq("doc.playerId", player))
+      .take(20);
+    const recent = [...main]
+      .sort((a, b) => latest(b).localeCompare(latest(a)))
+      .filter((t) => t.game === "lol");
+    const teams = [
+      ...new Set([
+        ...stints.filter((s) => !s.doc.to).map((s) => s.doc.teamId),
+        ...recent.map((t) => t.team),
+      ]),
+    ];
+    const places = recent.length || stints.length ? await placesOf(ctx, player, teams) : [];
+    return {
+      ...(await withPeople(
+        ctx,
+        main,
+        [],
+        places.map((p) => p.team),
+      )),
+      places,
+    };
   },
 });
 

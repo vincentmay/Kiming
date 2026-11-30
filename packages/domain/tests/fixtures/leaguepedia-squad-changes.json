@@ -1,0 +1,276 @@
+{
+  "cargoquery": [
+    {
+      "title": {
+        "id": "2026-11-25_Zeus_T1_0",
+        "date": "2026-11-25 00:00:00",
+        "player": "Zeus",
+        "team": "T1",
+        "direction": "Join",
+        "role": "Top",
+        "modifier": "",
+        "status": "",
+        "preload": "join",
+        "news": "News/2026-11-25_3",
+        "source": "https://x.com/T1LoL/status/2125533615476150694;;;T1's X Post;;;x.com;;;;;;News/2026-11-25_ref_3;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-24_Siwoo_Gen.G_0",
+        "date": "2026-11-24 00:00:00",
+        "player": "Siwoo",
+        "team": "Gen.G",
+        "direction": "Join",
+        "role": "Top",
+        "modifier": "",
+        "status": "",
+        "preload": "join",
+        "news": "News/2026-11-24_5",
+        "source": "https://x.com/GenG/status/2125167546345439402;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_3;;;;;;:::https://x.com/GenG/status/2125167793427394789;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_4;;;;;;:::https://x.com/GenG/status/2125168045203333318;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_5;;;;;;:::https://x.com/GenG/status/2125152451577717008;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_6;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-24_Cloud (Moon Hyeon-ho)_Gen.G_0",
+        "date": "2026-11-24 00:00:00",
+        "player": "Cloud (Moon Hyeon-ho)",
+        "team": "Gen.G",
+        "direction": "Join",
+        "role": "Support",
+        "modifier": "",
+        "status": "",
+        "preload": "join",
+        "news": "News/2026-11-24_5",
+        "source": "https://x.com/GenG/status/2125167546345439402;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_3;;;;;;:::https://x.com/GenG/status/2125167793427394789;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_4;;;;;;:::https://x.com/GenG/status/2125168045203333318;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_5;;;;;;:::https://x.com/GenG/status/2125152451577717008;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_6;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-24_Sharvel_Gen.G_0",
+        "date": "2026-11-24 00:00:00",
+        "player": "Sharvel",
+        "team": "Gen.G",
+        "direction": "Join",
+        "role": "Jungle",
+        "modifier": "",
+        "status": "",
+        "preload": "join",
+        "news": "News/2026-11-24_5",
+        "source": "https://x.com/GenG/status/2125167546345439402;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_3;;;;;;:::https://x.com/GenG/status/2125167793427394789;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_4;;;;;;:::https://x.com/GenG/status/2125168045203333318;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_5;;;;;;:::https://x.com/GenG/status/2125152451577717008;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_6;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-24_Duro_Gen.G_0",
+        "date": "2026-11-24 00:00:00",
+        "player": "Duro",
+        "team": "Gen.G",
+        "direction": "Leave",
+        "role": "Support",
+        "modifier": "",
+        "status": "",
+        "preload": "leave",
+        "news": "News/2026-11-24_5",
+        "source": "https://x.com/GenG/status/2125167546345439402;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_3;;;;;;:::https://x.com/GenG/status/2125167793427394789;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_4;;;;;;:::https://x.com/GenG/status/2125168045203333318;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_5;;;;;;:::https://x.com/GenG/status/2125152451577717008;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-24_ref_6;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-23_Easyhoon_T1_0",
+        "date": "2026-11-23 00:00:00",
+        "player": "Easyhoon",
+        "team": "T1",
+        "direction": "Leave",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "preload": "extended",
+        "news": "News/2026-11-23_13",
+        "source": "https://x.com/T1LoL/status/2125124759822233626;;;T1's X Post;;;x.com;;;;;;News/2026-11-23_ref_16;;;;;;:::https://x.com/T1LoL/status/2125122251808977083;;;T1's X Post;;;x.com;;;;;;T1 UmTi;;;;;;:::https://x.com/T1LoL/status/2125123501870944296;;;T1's X Post;;;x.com;;;;;;News/2026-11-23_ref_17;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-23_Easyhoon_T1_1",
+        "date": "2026-11-23 00:00:00",
+        "player": "Easyhoon",
+        "team": "T1",
+        "direction": "Join",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "preload": "extended",
+        "news": "News/2026-11-23_13",
+        "source": "https://x.com/T1LoL/status/2125124759822233626;;;T1's X Post;;;x.com;;;;;;News/2026-11-23_ref_16;;;;;;:::https://x.com/T1LoL/status/2125122251808977083;;;T1's X Post;;;x.com;;;;;;T1 UmTi;;;;;;:::https://x.com/T1LoL/status/2125123501870944296;;;T1's X Post;;;x.com;;;;;;News/2026-11-23_ref_17;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-23_UmTi_T1_0",
+        "date": "2026-11-23 00:00:00",
+        "player": "UmTi",
+        "team": "T1",
+        "direction": "Join",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "preload": "join",
+        "news": "News/2026-11-23_13",
+        "source": "https://x.com/T1LoL/status/2125124759822233626;;;T1's X Post;;;x.com;;;;;;News/2026-11-23_ref_16;;;;;;:::https://x.com/T1LoL/status/2125122251808977083;;;T1's X Post;;;x.com;;;;;;T1 UmTi;;;;;;:::https://x.com/T1LoL/status/2125123501870944296;;;T1's X Post;;;x.com;;;;;;News/2026-11-23_ref_17;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-23_Roach_T1_0",
+        "date": "2026-11-23 00:00:00",
+        "player": "Roach",
+        "team": "T1",
+        "direction": "Join",
+        "role": "Head Coach",
+        "modifier": "",
+        "status": "",
+        "preload": "join",
+        "news": "News/2026-11-23_13",
+        "source": "https://x.com/T1LoL/status/2125124759822233626;;;T1's X Post;;;x.com;;;;;;News/2026-11-23_ref_16;;;;;;:::https://x.com/T1LoL/status/2125122251808977083;;;T1's X Post;;;x.com;;;;;;T1 UmTi;;;;;;:::https://x.com/T1LoL/status/2125123501870944296;;;T1's X Post;;;x.com;;;;;;News/2026-11-23_ref_17;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-21_kkOma_T1_0",
+        "date": "2026-11-21 00:00:00",
+        "player": "kkOma",
+        "team": "T1",
+        "direction": "Leave",
+        "role": "Head Coach",
+        "modifier": "",
+        "status": "inactive",
+        "preload": "leave",
+        "news": "News/2026-11-21_2",
+        "source": "https://x.com/T1LoL/status/2124065294624993727;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_3;;;;;;:::https://x.com/T1LoL/status/2124065460920660060;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_4;;;;;;:::https://x.com/T1LoL/status/2124065597109703020;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_5;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-21_Tom (Im Jae-hyeon)_T1_0",
+        "date": "2026-11-21 00:00:00",
+        "player": "Tom (Im Jae-hyeon)",
+        "team": "T1",
+        "direction": "Leave",
+        "role": "Interim Head Coach",
+        "modifier": "",
+        "status": "",
+        "preload": "leave",
+        "news": "News/2026-11-21_2",
+        "source": "https://x.com/T1LoL/status/2124065294624993727;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_3;;;;;;:::https://x.com/T1LoL/status/2124065460920660060;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_4;;;;;;:::https://x.com/T1LoL/status/2124065597109703020;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_5;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-21_Mata_T1_0",
+        "date": "2026-11-21 00:00:00",
+        "player": "Mata",
+        "team": "T1",
+        "direction": "Leave",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "preload": "leave",
+        "news": "News/2026-11-21_2",
+        "source": "https://x.com/T1LoL/status/2124065294624993727;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_3;;;;;;:::https://x.com/T1LoL/status/2124065460920660060;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_4;;;;;;:::https://x.com/T1LoL/status/2124065597109703020;;;T1's X Post;;;x.com;;;;;;News/2026-11-21_ref_5;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-19_Doran (Choi Hyeon-jun)_T1_0",
+        "date": "2026-11-19 00:00:00",
+        "player": "Doran (Choi Hyeon-jun)",
+        "team": "T1",
+        "direction": "Leave",
+        "role": "Top",
+        "modifier": "",
+        "status": "",
+        "preload": "leave",
+        "news": "News/2026-11-19_1",
+        "source": "https://x.com/t1lol/status/2123340508978454951;;;T1's X Post;;;x.com;;;;;;News/2026-11-19_ref_1;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-16_Kiin_Gen.G_0",
+        "date": "2026-11-16 00:00:00",
+        "player": "Kiin",
+        "team": "Gen.G",
+        "direction": "Leave",
+        "role": "Top",
+        "modifier": "",
+        "status": "",
+        "preload": "leave",
+        "news": "News/2026-11-16_35",
+        "source": "https://x.com/GenG/status/2122479835192918393;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_45;;;;;;:::https://x.com/GenG/status/2122480083319308699;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_46;;;;;;:::https://x.com/GenG/status/2122480334918779130;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_47;;;;;;:::https://x.com/GenG/status/2122480586740654185;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_48;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-16_Canyon_Gen.G_0",
+        "date": "2026-11-16 00:00:00",
+        "player": "Canyon",
+        "team": "Gen.G",
+        "direction": "Leave",
+        "role": "Jungle",
+        "modifier": "",
+        "status": "",
+        "preload": "leave",
+        "news": "News/2026-11-16_35",
+        "source": "https://x.com/GenG/status/2122479835192918393;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_45;;;;;;:::https://x.com/GenG/status/2122480083319308699;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_46;;;;;;:::https://x.com/GenG/status/2122480334918779130;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_47;;;;;;:::https://x.com/GenG/status/2122480586740654185;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_48;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-16_Lyn_Gen.G_0",
+        "date": "2026-11-16 00:00:00",
+        "player": "Lyn",
+        "team": "Gen.G",
+        "direction": "Leave",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "preload": "leave",
+        "news": "News/2026-11-16_35",
+        "source": "https://x.com/GenG/status/2122479835192918393;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_45;;;;;;:::https://x.com/GenG/status/2122480083319308699;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_46;;;;;;:::https://x.com/GenG/status/2122480334918779130;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_47;;;;;;:::https://x.com/GenG/status/2122480586740654185;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_48;;;;;;:::",
+        "date__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "id": "2026-11-16_Nova (Park Chan-ho)_Gen.G_0",
+        "date": "2026-11-16 00:00:00",
+        "player": "Nova (Park Chan-ho)",
+        "team": "Gen.G",
+        "direction": "Leave",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "preload": "leave",
+        "news": "News/2026-11-16_35",
+        "source": "https://x.com/GenG/status/2122479835192918393;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_45;;;;;;:::https://x.com/GenG/status/2122480083319308699;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_46;;;;;;:::https://x.com/GenG/status/2122480334918779130;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_47;;;;;;:::https://x.com/GenG/status/2122480586740654185;;;Gen.G's X Post;;;x.com;;;;;;News/2026-11-16_ref_48;;;;;;:::",
+        "date__precision": "1"
+      }
+    }
+  ]
+}

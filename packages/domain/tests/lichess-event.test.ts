@@ -6,6 +6,7 @@ import {
   clockOf,
   gamesOfPgn,
   mapBroadcast,
+  speedOfClock,
   timeControlOf,
 } from "../src/sources/lichess.ts";
 
@@ -53,8 +54,25 @@ describe("a chess event's picture and time control", () => {
         { id: "b", timeControl: "180+2" },
         { id: "c", timeControl: "180+2" },
       ]),
-    ).toEqual({ clock: "180+2" });
+    ).toEqual({ speed: "blitz", clock: "180+2" });
     expect(timeControlOf({ ...tour, info: { fideTC: "classical?" } }, [])).toBeUndefined();
+  });
+
+  test("a clock gives FIDE's class where the broadcast names none", () => {
+    // Base and sixty increments: 45 min + 30 min, 15 + 10, 3 + 2.
+    expect(speedOfClock("2700+30")).toBe("standard");
+    expect(speedOfClock("900+10")).toBe("rapid");
+    expect(speedOfClock("180+2")).toBe("blitz");
+    expect(speedOfClock("600")).toBe("blitz");
+    expect(speedOfClock("40/5400+30:1800+30")).toBe("standard");
+    expect(speedOfClock("*180")).toBeUndefined();
+    expect(speedOfClock(undefined)).toBeUndefined();
+    // The broadcast's own word wins over the clock.
+    expect(
+      timeControlOf({ ...source.tour, info: { fideTC: "rapid" } }, [
+        { id: "a", timeControl: "180+2" },
+      ])?.speed,
+    ).toBe("rapid");
   });
 
   test("a clock tag says something only when it is a clock", () => {

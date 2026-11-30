@@ -12,13 +12,27 @@
 
 import type { DisciplineId } from "../model.ts";
 import { type Rated as StoredRating, rounded } from "../rating.ts";
-import { type SeriesPlayed, type StrengthOptions, placesOf, strengthsOf } from "./strength.ts";
+import type { Tier } from "./forecast.ts";
+import {
+  type SeriesPlayed,
+  type StrengthOptions,
+  type Strengths,
+  placesOf,
+  strengthsOf,
+} from "./strength.ts";
 
 export * from "./chess.ts";
 export * from "./forecast.ts";
 export * from "./season.ts";
 export * from "./series.ts";
 export * from "./strength.ts";
+
+/**
+ * The key of the group a team's strength is measured against, as the store keeps it: its usual
+ * tier for now (`tier:a`). A study of leagues' own middles may add `league:<id>` keys beside.
+ */
+export const groupOf = (tier: Tier | undefined): string | undefined =>
+  tier ? `tier:${tier}` : undefined;
 
 /**
  * Every team of one game, by strength, as the store keeps ratings (`rating.ts`'s `Rated`):
@@ -44,7 +58,21 @@ export function rateByStrength(
       }
     });
   }
-  const strengths = strengthsOf(list, now, options).strengths();
+  return ratedOf(game, strengthsOf(list, now, options), names, now);
+}
+
+/**
+ * The store's rows from strengths already fitted: for a caller that also wants something else
+ * of the same fit (the tier middles, a forecast), without fitting twice. `names` are the names
+ * the teams last played under.
+ */
+export function ratedOf(
+  game: DisciplineId,
+  model: Strengths,
+  names: ReadonlyMap<string, string>,
+  now: number,
+): StoredRating[] {
+  const strengths = model.strengths();
   const places = placesOf(strengths, now);
   return strengths.map((s) =>
     rounded({
@@ -57,6 +85,7 @@ export function rateByStrength(
       series: s.series,
       lastPlayed: s.lastPlayed,
       rank: places.get(s.team),
+      league: groupOf(model.homeTier(s.team)),
     }),
   );
 }

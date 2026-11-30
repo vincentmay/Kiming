@@ -3,6 +3,9 @@ import {
   type Competitor,
   type DisciplineId,
   type Move,
+  type Squad,
+  type SquadMember,
+  type SquadMove,
   type Tenure,
   type World,
   careerOf,
@@ -25,6 +28,18 @@ interface Bundle {
   main: Tenure[];
   around: Tenure[];
   competitors: Competitor[];
+  /** A League team's roster now, from Leaguepedia; absent where the backend has none yet. */
+  squad?: Squad | null;
+  /** Where a player stands in the squads of their teams. */
+  places?: SquadPlace[];
+}
+
+/** One person's place in a team's squad: in it now, and what was announced of them. */
+export interface SquadPlace {
+  team: string;
+  page: string;
+  member?: SquadMember;
+  moves: SquadMove[];
 }
 
 const NONE: Bundle = { main: [], around: [], competitors: [] };
@@ -68,6 +83,8 @@ export interface TeamHistory {
   moves: Move[];
   /** The world with the history's teams and players in it. */
   atlas: Atlas;
+  /** The team's roster now as Leaguepedia has it (League only), or null. */
+  squad: Squad | null;
   loading: boolean;
 }
 
@@ -86,6 +103,7 @@ export function useTeamHistory(atlas: Atlas, team: string | undefined): TeamHist
       tenures: bundle.main,
       moves: movesOf(bundle.main, bundle.around),
       atlas: withPeople(atlas, bundle.competitors),
+      squad: bundle.squad ?? null,
       loading: reader ? !data : !all,
     };
   }, [data, all, team, atlas]);
@@ -95,7 +113,7 @@ export function useTeamHistory(atlas: Atlas, team: string | undefined): TeamHist
 export function useCareer(
   atlas: Atlas,
   player: string | undefined,
-): { tenures: Tenure[]; atlas: Atlas; loading: boolean } {
+): { tenures: Tenure[]; atlas: Atlas; places: SquadPlace[]; loading: boolean } {
   const stored = useQuery({
     ...convexQuery(api.rosters.player, { player: player ?? "" }),
     enabled: !!reader && !!player,
@@ -108,6 +126,7 @@ export function useCareer(
     return {
       tenures: careerOf(bundle.main),
       atlas: withPeople(atlas, bundle.competitors),
+      places: bundle.places ?? [],
       loading: reader ? !data : !all,
     };
   }, [data, all, player, atlas]);

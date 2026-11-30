@@ -153,7 +153,10 @@ function SeasonTable({ step, board }: { step: StepRead; board: Board }) {
   const { atlas, now } = board;
   const ids = useMemo(() => table.lines.map((l) => l.id), [table]);
   const ratings = useRatings(ids);
-  const chances = useMemo(() => chancesOf(step, ratings, now), [step, ratings, now]);
+  const chances = useMemo(
+    () => chancesOf(step, ratings, now, (id) => atlas.match(id)?.bestOf),
+    [step, ratings, now, atlas],
+  );
   const cut = cutOf(step.rule);
   const rows = [...table.lines].sort(
     (x, y) => (table.ranks.get(x.id) ?? 99) - (table.ranks.get(y.id) ?? 99),

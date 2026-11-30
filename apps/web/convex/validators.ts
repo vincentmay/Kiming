@@ -128,6 +128,65 @@ export const tenure = v.object({
   minor: v.optional(v.boolean()),
 });
 
+/** Someone in a team now, as Leaguepedia has them (`SquadMember` in the domain). */
+export const squadMember = v.object({
+  name: text,
+  page: text,
+  player: maybeText,
+  role: maybeText,
+  staff: v.optional(v.boolean()),
+  standing: maybeText,
+  since: maybeText,
+  contract: maybeText,
+  contractText: maybeText,
+  extended: maybeText,
+  returning: v.optional(v.boolean()),
+});
+
+/** One announced change to a team (`SquadMove` in the domain). */
+export const squadMove = v.object({
+  id: text,
+  date: text,
+  kind: v.union(
+    v.literal("join"),
+    v.literal("leave"),
+    v.literal("retire"),
+    v.literal("extend"),
+    v.literal("role"),
+    v.literal("to_sub"),
+    v.literal("to_starting"),
+    v.literal("inactive"),
+    v.literal("active"),
+    v.literal("loan_out"),
+    v.literal("loan_in"),
+    v.literal("loan_end"),
+    v.literal("set_to_leave"),
+    v.literal("opportunities"),
+  ),
+  name: text,
+  page: text,
+  player: maybeText,
+  role: maybeText,
+  was: maybeText,
+  staff: v.optional(v.boolean()),
+  standing: maybeText,
+  registered: v.optional(v.boolean()),
+  expired: v.optional(v.boolean()),
+  next: maybeText,
+  retired: v.optional(v.boolean()),
+  free: v.optional(v.boolean()),
+  returning: v.optional(v.boolean()),
+  source: v.optional(v.object({ url: text, title: maybeText })),
+});
+
+/** A team's roster now and its latest announced changes (`Squad` in the domain). */
+export const squad = v.object({
+  team: text,
+  page: text,
+  members: v.array(squadMember),
+  moves: v.array(squadMove),
+});
+
 /** One stretch of a player's career as a source dates it (`CareerSpan` in the domain). */
 export const careerSpan = v.object({
   team: maybeText,

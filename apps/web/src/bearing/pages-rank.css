@@ -693,3 +693,279 @@
 .bx .bx-games > .bx-games-rank:active {
   background: var(--hover);
 }
+
+/* ---- Kiming's strengths in a table: the week-by-week line and the stretch each may be off ---- */
+
+/* With a line of the weeks beside every rating, the rows take a column for it. */
+.bx-rr[data-trend] .bx-rr-row {
+  grid-template-columns: 30px 30px minmax(0, 1fr) 52px auto;
+}
+@media (max-width: 520px) {
+  .bx-rr[data-trend] .bx-rr-row {
+    grid-template-columns: 24px 30px minmax(0, 1fr) 40px auto;
+    gap: 10px;
+  }
+  .bx-rr[data-trend] .bx-spark {
+    width: 40px;
+  }
+}
+.bx-spark {
+  display: block;
+  width: 52px;
+  height: 20px;
+  overflow: visible;
+}
+.bx-spark polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.bx-spark circle {
+  fill: var(--accent);
+}
+.bx-range {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: var(--sunk);
+}
+.bx-range i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.bx-range b {
+  position: absolute;
+  top: -2px;
+  width: 3px;
+  height: 10px;
+  margin-left: -1.5px;
+  border-radius: 1.5px;
+  background: var(--accent);
+}
+/* The group a team is measured against: a small tag before the rest of its line. */
+.bx-rr-who small .bx-rr-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--chip, var(--sunk));
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 17px;
+}
+/* A heading with the (i) of how the figures are worked out right after its words. */
+.bx-rr-h {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* What Kiming's table is, in a line under the top card's title. */
+.bx-eh p.bx-rr-about {
+  margin-top: 2px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+/* ---- Leagues: the groups of a game by Kiming's strength (`leagues.tsx`) ---- */
+
+.bx-lg-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 14px;
+  font-weight: 850;
+}
+.bx-rr-who small.bx-lg-best {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bx-lg-best > span {
+  margin-right: 6px;
+}
+/* The best three as a small stack of marks, each a little over the one before. */
+.bx-lg-best > .bx-disc {
+  margin-left: -5px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.bx-lg-best > span + .bx-disc {
+  margin-left: 0;
+}
+/* The groups as smaller picks over the table they narrow. */
+.bx .bx-lg-picks {
+  margin: 4px -6px 2px;
+}
+.bx .bx-lg-picks > a {
+  min-width: 0;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  font-size: 14px;
+}
+@media (hover: hover) {
+  .bx .bx-lg-picks > a:not([aria-current]):hover {
+    background: var(--hover);
+  }
+}
+.bx .bx-lg-picks > a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bx-lg .bx-h2 {
+  margin-top: 26px;
+}
+
+/* ---- A team's Kiming rating on its page (`strength.tsx`) ---- */
+
+.bx-kr-in {
+  padding: 16px 18px 18px;
+}
+.bx-kr-now {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.bx-kr-now b {
+  font-size: 30px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+.bx-kr-now small {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-kr-now span {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink2);
+}
+.bx-kr-weeks {
+  margin: 12px 0 0;
+}
+.bx-kr-weeks svg {
+  display: block;
+  width: 100%;
+  height: 96px;
+}
+.bx-kr-band {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.bx-kr-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.bx-kr-weeks figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+}
+.bx-kr-weeks figcaption b {
+  font-weight: 800;
+  color: var(--ink2);
+}
+.bx-kr-weeks figcaption b[data-up] {
+  color: var(--accent);
+}
+.bx-kr-season {
+  margin-top: 16px;
+  padding-top: 14px;
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.bx-kr-season h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.bx-kr-season h3 small {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+/* Wins on a track as long as the season: luck's stretch around the expected as a band, the
+   expected as a tick, the wins as a dot. */
+.bx-kr-track {
+  position: relative;
+  height: 8px;
+  margin: 4px 0 14px;
+  border-radius: 4px;
+  background: var(--sunk);
+}
+.bx-kr-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.bx-kr-track em {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  background: var(--ink3);
+}
+.bx-kr-track b {
+  position: absolute;
+  top: -3px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.bx-kr-season dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+.bx-kr-season dt {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-kr-season dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bx-kr-season dd small {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-kr-season p {
+  margin: 12px 0 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--accent);
+}

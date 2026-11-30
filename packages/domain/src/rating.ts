@@ -302,6 +302,11 @@ export interface Rated extends TeamRating {
   name: string;
   /** Its place in its game, where its rating is confident. */
   rank?: number;
+  /**
+   * The group of teams its strength is measured against (Kiming's strengths only, RATINGS.md
+   * §4.6): `tier:a` for the teams that mostly play tier-A events. Later, a league's own id.
+   */
+  league?: string;
 }
 
 /**
@@ -319,6 +324,7 @@ export function rounded(r: Rated): Rated {
     series: r.series,
     lastPlayed: r.lastPlayed,
     ...(r.rank !== undefined && { rank: r.rank }),
+    ...(r.league !== undefined && { league: r.league }),
   };
 }
 

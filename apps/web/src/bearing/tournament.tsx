@@ -28,6 +28,7 @@ import {
   Trophy,
   Tv,
   Users,
+  Gauge,
 } from "lucide-react";
 import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import { scoreLine } from "../lib/view";
@@ -50,6 +51,7 @@ import { until } from "./time";
 import { useEventColour } from "./tint";
 import { Disc, EventMark, Flag, Later, Ping, Problem, TopCard, Waiting, revealed } from "./ui";
 import { Way } from "./way";
+import { FieldStrength } from "./strength";
 
 const DAY = 86_400_000;
 /** How many of a large field are shown before the rest is asked for, on a phone and wide. */
@@ -926,6 +928,23 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                     ? `${step.name}: ${step.size}`
                     : "Taking part"
                 }
+              />
+            ) : null}
+            {team ? (
+              <FieldStrength
+                ids={entrants}
+                game={t.discipline}
+                render={(title, sub) => (
+                  <Line
+                    icon={
+                      <span className="bx-e-ico">
+                        <Gauge size={15} aria-hidden />
+                      </span>
+                    }
+                    title={title}
+                    sub={sub}
+                  />
+                )}
               />
             ) : null}
             {t.prize ? (

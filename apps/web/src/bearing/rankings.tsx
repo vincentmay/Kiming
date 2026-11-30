@@ -7,6 +7,7 @@ import { ChevronRight, Trophy } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type Board, useBoard } from "./board";
 import { FormLeaders, Movers, RatingRange, SideBySide } from "./charts";
+import { Leagues } from "./leagues";
 import { Go } from "./links";
 import { orgById, orgIdOfName, orgSide } from "./orgs";
 import { PlaceRows, SystemTabs, dayOf } from "./ranking";
@@ -91,6 +92,7 @@ function GameRankings({ own, game, one }: { own: Board; game: DisciplineId; one:
       {one ? (
         <div className="bx-rx-stats">
           {kiming ? <RatingRange system={kiming} board={board} /> : null}
+          {kiming ? <Leagues game={game} board={board} /> : null}
           {kiming && official && official.unit === "points" ? (
             <SideBySide left={official} right={kiming} board={board} />
           ) : null}

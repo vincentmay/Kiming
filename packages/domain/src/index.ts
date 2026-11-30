@@ -8,6 +8,7 @@ export * from "./signature.ts";
 export { flagColour } from "./sources/flags.ts";
 export * from "./crest.ts";
 export * from "./rosters.ts";
+export * from "./squad.ts";
 export * from "./career.ts";
 export * from "./form.ts";
 export * from "./search.ts";

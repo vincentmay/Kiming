@@ -16,7 +16,7 @@ import {
   signatureOf,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, Trophy } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, Trophy } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import { useFidePlayer } from "../lib/fide";
 import { withheldOf } from "../lib/later";
@@ -29,7 +29,16 @@ import { AddToCalendar, calendarPath } from "./calendar";
 import { CompareLink } from "./compare";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "./model";
-import { More, joinDated, startDay, startUnknown, teamSide as namedSide } from "./roster";
+import {
+  More,
+  SquadMoveRow,
+  contractChip,
+  joinDated,
+  startDay,
+  startUnknown,
+  teamSide as namedSide,
+  wikiPage,
+} from "./roster";
 import { MatchRow } from "./rows";
 import { ClubChip } from "./season";
 import { CardSky, light } from "./sky";
@@ -54,6 +63,7 @@ import {
   withStintDates,
 } from "./team";
 import { Champ, Disc, Later, Ping, Problem, Role, positionOf, TopCard, Waiting } from "./ui";
+import { rankingLabel } from "./systems";
 
 /**
  * For someone who plays alone: their run through the event in progress, round by round, as a
@@ -984,6 +994,16 @@ export function PlayerPage({ playerId }: { playerId: string }) {
             ),
         )
       : undefined;
+  // How their contract with the team stands, and what has been announced of them lately, as
+  // Leaguepedia has it (League only).
+  const place = team ? career.places.find((p) => p.team === team.id) : undefined;
+  const contract = place?.member ? contractChip(place.member, now) : undefined;
+  const lately = new Date(now - 120 * 86_400_000).toISOString().slice(0, 10);
+  const news = career.places
+    .flatMap((p) => p.moves.map((m) => ({ ...m, team: p.team })))
+    .filter((m) => m.date >= lately)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 4);
   // For someone who plays alone: how they stand in what they are playing now. A long match of
   // many games is told by its score; an event of rounds by the points so far.
   const current = team ? undefined : (front ?? own.at(-1));
@@ -1022,7 +1042,13 @@ export function PlayerPage({ playerId }: { playerId: string }) {
       ? [{ value: player.rating.value, label: `${player.rating.system} rating` }]
       : []),
     ...(rank
-      ? [{ value: `#${rank}`, label: "World ranking", to: { discipline: player.discipline } }]
+      ? [
+          {
+            value: `#${rank}`,
+            label: rankingLabel(atlas, player.discipline),
+            to: { discipline: player.discipline },
+          },
+        ]
       : []),
     ...(standing ? [standing] : []),
     // The player's form, with what it rests on: over how many games, measured against whom.
@@ -1193,16 +1219,53 @@ export function PlayerPage({ playerId }: { playerId: string }) {
                     {role ? <Role role={role} /> : <small>{discipline.name}</small>}
                     {since ? <small>{since}</small> : null}
                   </span>
+                  {contract ? (
+                    <span className="bx-sq-chips">
+                      <i data-k={contract.k} title={contract.title}>
+                        {contract.text}
+                      </i>
+                    </span>
+                  ) : null}
                 </span>
                 {teamRank ? (
                   <span className="bx-pp-out">
                     <b>#{teamRank}</b>
-                    <small>World ranking</small>
+                    <small>{rankingLabel(atlas, team.discipline)}</small>
                   </span>
                 ) : (
                   <ChevronRight size={18} aria-hidden />
                 )}
               </Go>
+            </>
+          ) : null}
+          {news.length ? (
+            // What Leaguepedia has announced of the player lately: a move to another team, a
+            // leave, an extension. It may run ahead of the team the events still list them in.
+            <>
+              <h2 className="bx-h2">
+                Announced
+                <a
+                  href={wikiPage(news[0]!.page)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="bx-sq-src"
+                >
+                  Leaguepedia
+                  <ArrowUpRight size={14} aria-hidden />
+                </a>
+              </h2>
+              <div className="bx-panel bx-sq">
+                {news.map((m) => (
+                  <SquadMoveRow
+                    key={m.id}
+                    move={m}
+                    atlas={career.atlas}
+                    team={m.team}
+                    now={now}
+                    showTeam
+                  />
+                ))}
+              </div>
             </>
           ) : null}
           {team && player.discipline === "lol" ? (

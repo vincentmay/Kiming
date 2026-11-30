@@ -10,7 +10,9 @@ import {
   historyOf,
   overStrength,
   placesOf,
+  groupOf,
   rateByStrength,
+  ratedOf,
   seasonOf,
   seriesChance,
   seriesOutcome,
@@ -184,6 +186,15 @@ describe("strengths (§4.5)", () => {
     const newD = s.forecast("new", "t8", { bestOf: 1, now: end, tier: "d" });
     expect(newA.win).toBeGreaterThan(newD.win);
     expect(newA.firm).toBe(false);
+    // The middles the store keeps per game: the stronger pool's tier stands higher, and each
+    // team is tagged with the group it is measured against.
+    const middles = s.middles();
+    expect(middles.a.rating).toBeGreaterThan(middles.d.rating);
+    expect(middles.a.deviation).toBeGreaterThan(0);
+    expect(groupOf(s.homeTier("t3"))).toBe("tier:a");
+    expect(groupOf(s.homeTier("wt3"))).toBe("tier:d");
+    const rows = ratedOf("cs2", s, new Map(), end);
+    expect(rows.find((r) => r.team === "t3")?.league).toBe("tier:a");
   });
 
   test("a line-up carries its players' strength to a team new to Kiming", () => {

@@ -1,5 +1,5 @@
 import type { Atlas } from "@bearing/domain";
-import { confident, type Rated, winChance } from "@bearing/domain/rating";
+import type { Rated } from "@bearing/domain/rating";
 import {
   type KnownPlace,
   SEASONS,
@@ -15,6 +15,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
+import { chanceOf } from "./ratings";
 import { useArchived, pinned } from "./world";
 
 /**
@@ -125,29 +126,36 @@ export function seasonOfTeam(
 }
 
 /**
- * Kiming's chance for each team of a table to finish within its cut: the series left played out
- * many times, each won with the chance the two teams' ratings give. Only where every team still
- * to play has a confident rating, as the ratings' own page shows them; otherwise nothing.
+ * Each team's chance to finish within the cut of a table still being played: the fixtures left
+ * played out many times over with Kiming's chances (RATINGS.md §5). Only where every fixture's
+ * chance can be told: both teams rated and known well enough (`chanceOf`'s `shown`). A series'
+ * length comes from its match where `lengthOf` knows it; a best of three otherwise.
  */
 export function chancesOf(
   step: StepRead,
   ratings: ReadonlyMap<string, Rated>,
   now: number,
+  lengthOf: (match: string) => number | undefined = () => undefined,
 ): Map<string, number> | undefined {
   const table = step.table;
   if (!table || !table.fixtures.length || step.state !== "now") return undefined;
   const cut = cutOf(step.rule);
   if (!cut) return undefined;
-  const sure = (id: string) => {
-    const r = ratings.get(id);
-    return r && confident(r, now) ? r : undefined;
-  };
-  if (!table.fixtures.every(({ a, b }) => sure(a) && sure(b))) return undefined;
+  const odds = new Map<string, number>();
+  for (const { a, b, match } of table.fixtures) {
+    const ra = ratings.get(a);
+    const rb = ratings.get(b);
+    if (!ra || !rb) return undefined;
+    const f = chanceOf(ra, rb, (match && lengthOf(match)) || 3, now);
+    if (!f.shown) return undefined;
+    // A drawn series (a best of two) is shared: half of it to each side.
+    odds.set(`${a}|${b}`, f.win + f.draw / 2);
+  }
   return simulate(
     table.lines,
     table.fixtures,
     cut,
-    (a, b) => winChance(sure(a)!, sure(b)!),
+    (a, b) => odds.get(`${a}|${b}`) ?? 1 - (odds.get(`${b}|${a}`) ?? 0.5),
     4000,
     7,
   );

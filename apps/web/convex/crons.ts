@@ -71,8 +71,8 @@ crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
 // only what is new (`ratings.ts`).
 crons.interval("results", { hours: 1 }, internal.ratings.backfill, {});
 
-// Kiming's ratings, worked out afresh from those results.
-crons.interval("ratings", { hours: 24 }, internal.ratings.recompute, {});
+// Kiming's ratings, worked out afresh from those results, in Node (`ratingsNode.ts`).
+crons.interval("ratings", { hours: 24 }, internal.ratingsNode.recompute, {});
 
 // Which step of which season each event is, and who is listed at the international events
 // and invited to a Major (`seasons.ts`): one Leaguepedia request, and three files once per Major.

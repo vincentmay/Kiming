@@ -19,9 +19,11 @@ import { type KeyboardEvent, type ReactNode, useId, useMemo, useState } from "re
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Clock3, Flag, Trophy, TrendingDown, TrendingUp } from "lucide-react";
 import { CONFIRMED_WITHIN } from "@bearing/domain/freshness";
-import { confident, winChance } from "@bearing/domain/rating";
+import { RECENT, SCALE, STRENGTH_MODEL, chessOutcome, speedOf } from "@bearing/domain/predict";
+import type { Rated } from "@bearing/domain/rating";
 import { useHistory, useMeetings } from "../lib/meetings";
-import { useRatings } from "../lib/ratings";
+import { chanceOf, isRated, useRatingGroups, useRatingsOf } from "../lib/ratings";
+import { AboutRatings } from "./about-ratings";
 import { type Board, useBoard } from "./board";
 import { ChessStage } from "./chess/stage";
 import { Front, useRoom } from "./front";
@@ -777,37 +779,126 @@ function Meetings({ view, board }: { view: MatchView; board: Board }) {
 }
 
 /**
- * Before the start: each side's chance to win, from Kiming's own ratings. Shown only where both
- * ratings are sure enough to go by.
+ * Before the start: each side's chance to win, from Kiming's own ratings (RATINGS.md §5), for
+ * every match of two rated teams. Where Kiming knows a team only from a few matches the chance
+ * is marked rough; where it knows too little, it says so rather than guess. A team Kiming has
+ * never rated stands where the teams of the event's tier stand, as unsure as a newcomer is.
  */
 function Chance({ view, board }: { view: MatchView; board: Board }) {
   const [a, b] = view.sides;
   const ids = useMemo(() => (a?.id && b?.id ? [a.id, b.id] : []), [a?.id, b?.id]);
-  const ratings = useRatings(ids);
-  const ra = a?.id ? ratings.get(a.id) : undefined;
-  const rb = b?.id ? ratings.get(b.id) : undefined;
-  if (view.sides.length !== 2 || !a || !b || !ra || !rb) return null;
-  if (!confident(ra, board.now) || !confident(rb, board.now)) return null;
-  const first = Math.round(winChance(ra, rb) * 100);
+  const { ratings, loading } = useRatingsOf(ids);
+  const groups = useRatingGroups(view.discipline.id);
+  if (view.sides.length !== 2 || !a?.id || !b?.id || !isRated(view.discipline.id) || loading)
+    return null;
+  const tier = `tier:${view.tournament.tier.toLowerCase()}`;
+  const middle = groups?.find((g) => g.key === tier);
+  const newcomer = (team: string): Rated | undefined =>
+    middle
+      ? {
+          team,
+          game: view.discipline.id as Rated["game"],
+          name: "",
+          rating: middle.rating,
+          deviation: Math.round(SCALE * STRENGTH_MODEL.teamSd),
+          volatility: 0,
+          series: 0,
+          lastPlayed: board.now,
+        }
+      : undefined;
+  const ra = ratings.get(a.id) ?? (ratings.size ? newcomer(a.id) : undefined);
+  const rb = ratings.get(b.id) ?? (ratings.size ? newcomer(b.id) : undefined);
+  const f = ra && rb ? chanceOf(ra, rb, view.match.bestOf, board.now) : undefined;
+  if (!f?.shown)
+    return (
+      <Block cap={<ChanceCap />}>
+        <p className="bx-mp-odds-none">Too little known yet</p>
+      </Block>
+    );
+  // Rough: say of which side Kiming has seen little, or which has been away for long.
+  const away = (r: Rated) => board.now - r.lastPlayed > RECENT;
+  const unsure = ra!.deviation >= rb!.deviation ? a : b;
+  const why = !f.firm
+    ? away(ra!) || away(rb!)
+      ? `${(away(ra!) ? a : b).name} has not played for half a year`
+      : `Few matches of ${unsure.name} known`
+    : undefined;
+  return (
+    <Block cap={<ChanceCap rough={!f.firm} />}>
+      <Odds a={a} b={b} win={f.win} draw={f.draw} />
+      {why ? <p className="bx-mp-odds-why">{why}</p> : null}
+    </Block>
+  );
+}
+
+function ChanceCap({ rough, chess }: { rough?: boolean; chess?: boolean }) {
+  return (
+    <>
+      {chess ? "Chances" : "Chance to win"}
+      {rough ? <span className="bx-mp-rough">· rough</span> : null}
+      <AboutRatings topic={chess ? "chess" : "teams"} />
+    </>
+  );
+}
+
+/**
+ * The chances of a game of chess, from the players' FIDE ratings: White's edge, and a draw
+ * that grows with the players' level and shrinks with a faster clock (RATINGS.md §8). Where it
+ * is not yet known who has White, either way round is as likely.
+ */
+function ChessChance({ view, board }: { view: MatchView; board: Board }) {
+  const [a, b] = view.sides;
+  const pa = a?.id ? board.atlas.player(a.id) : undefined;
+  const pb = b?.id ? board.atlas.player(b.id) : undefined;
+  const fa = pa?.rating?.system === "FIDE" ? pa.rating.value : undefined;
+  const fb = pb?.rating?.system === "FIDE" ? pb.rating.value : undefined;
+  if (!a || !b || !fa || !fb) return null;
+  const t = view.tournament;
+  const speed = speedOf(t.name, t.timeControl?.speed);
+  const white = view.match.games[0]?.firstSide;
+  const one = chessOutcome(fa, fb, speed);
+  const other = chessOutcome(fb, fa, speed);
+  const odds =
+    white === 0
+      ? one
+      : white === 1
+        ? { win: other.loss, draw: other.draw }
+        : { win: (one.win + other.loss) / 2, draw: (one.draw + other.draw) / 2 };
+  return (
+    <Block cap={<ChanceCap chess />}>
+      <Odds a={a} b={b} win={odds.win} draw={odds.draw} />
+    </Block>
+  );
+}
+
+/**
+ * Two sides' chances as one bar: each side's share in its colour, a draw between them in grey,
+ * each side's figure at its end and the draw's under the middle.
+ */
+function Odds({ a, b, win, draw }: { a: SideView; b: SideView; win: number; draw: number }) {
+  // Whole percentages that add up to a hundred.
+  const first = Math.round(win * 100);
+  const drawn = Math.round(draw * 100);
+  const last = 100 - first - drawn;
   // Two sides drawn in the same ink are told apart by the second one stepping back.
   const second = b.color === a.color || b.color.includes("--surface") ? "var(--ink3)" : b.color;
   return (
-    <Block cap="Chance to win">
-      <div className="bx-mp-h2h bx-mp-odds">
-        <b aria-label={`${a.name} ${first}%`}>
-          <Disc side={a} size={26} />
-          {first}%
-        </b>
-        <span aria-hidden>
-          <i style={{ flexGrow: first, background: a.color }} />
-          <i style={{ flexGrow: 100 - first, background: second }} />
-        </span>
-        <b aria-label={`${b.name} ${100 - first}%`}>
-          {100 - first}%
-          <Disc side={b} size={26} />
-        </b>
-      </div>
-    </Block>
+    <div className="bx-mp-h2h bx-mp-odds">
+      <b aria-label={`${a.name} ${first}%`}>
+        <Disc side={a} size={26} />
+        {first}%
+      </b>
+      <span aria-hidden>
+        <i style={{ flexGrow: first, background: a.color }} />
+        {drawn ? <i style={{ flexGrow: drawn }} className="bx-mp-odds-drawn" /> : null}
+        <i style={{ flexGrow: last, background: second }} />
+      </span>
+      <b aria-label={`${b.name} ${last}%`}>
+        {last}%
+        <Disc side={b} size={26} />
+      </b>
+      {drawn ? <small className="bx-mp-odds-draw">Draw {drawn}%</small> : null}
+    </div>
   );
 }
 
@@ -1213,7 +1304,14 @@ export function MatchPage({ matchId }: { matchId: string }) {
   const around = [
     // Every broadcast, by language, and the recordings of the games once they exist.
     <Broadcasts key="watch" match={view.match} wrap={(c) => <Block cap="Watch">{c}</Block>} />,
-    scheduled ? <Chance key="chance" view={view} board={board} /> : null,
+    // Before a game of chess and while it is played; a team's match only before it begins.
+    view.discipline.id === "chess" && !view.solo ? (
+      scheduled || match.status === "live" ? (
+        <ChessChance key="chance" view={view} board={board} />
+      ) : null
+    ) : scheduled ? (
+      <Chance key="chance" view={view} board={board} />
+    ) : null,
     <Meetings key="meetings" view={view} board={board} />,
     view.solo ? null : <Form key="form" view={view} board={board} />,
   ];

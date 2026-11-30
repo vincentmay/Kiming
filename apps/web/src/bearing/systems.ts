@@ -1,7 +1,8 @@
 import { type Atlas, type DisciplineId, type Match, winnerOf } from "@bearing/domain";
 import { useMemo } from "react";
 import { withheldOf } from "../lib/later";
-import { isRated, useTopRatings } from "../lib/ratings";
+import { type Rated } from "@bearing/domain/rating";
+import { isRated, useGroupRatings, useStrengthHistories, useTopRatings } from "../lib/ratings";
 import { useArchived } from "../lib/world";
 import type { Board } from "./board";
 
@@ -32,6 +33,10 @@ export interface Place {
   lastPlayed?: number;
   /** A word about who it is: a chess title. */
   note?: string;
+  /** Kiming's: the group its strength is measured against (`tier:a`). */
+  league?: string;
+  /** Kiming's: the rating week by week over the last half year, oldest first. */
+  trend?: number[];
 }
 
 export interface System {
@@ -40,6 +45,8 @@ export interface System {
   tab: string;
   /** In full, for the page's title: "Valve world ranking". */
   title: string;
+  /** What it is, in a line, where its name does not say. */
+  about?: string;
   /** The day the system was last updated, where it says (YYYY-MM-DD). */
   day?: string;
   /** Ratings are figures; points are counted. */
@@ -51,6 +58,8 @@ export interface System {
 
 /** What Kiming's own table is called wherever it is offered. */
 export const KIMING_RATING = "Kiming rating";
+/** And what it is, in a line (RATINGS.md §10.4). */
+export const KIMING_ABOUT = "Kiming's own estimate from every map played, updated daily";
 
 const NONE: string[] = [];
 const DAY_AT_END = /\s*·?\s*(\d{4}-\d{2}-\d{2})$/;
@@ -94,6 +103,16 @@ export function keepersOf(atlas: Atlas, game: string): string {
     .join(" · ");
 }
 
+/**
+ * What a place in the ranking somebody else keeps for a game is called on a top card: by its
+ * keeper ("Valve ranking"), so that it is never taken for Kiming's own.
+ */
+export function rankingLabel(atlas: Atlas, game: string): string {
+  const theirs = atlas.world.rankings.find((r) => r.discipline === game && r.entries.length);
+  const keeper = theirs?.title.replace(DAY_AT_END, "").split(" ")[0];
+  return keeper ? `${keeper} ranking` : "Ranking";
+}
+
 /** The games that have a ranking, in the order the games are listed. */
 export function rankedGames(atlas: Atlas): DisciplineId[] {
   return atlas.world.disciplines.map((d) => d.id).filter((id) => hasRanking(atlas, id));
@@ -102,15 +121,19 @@ export function rankedGames(atlas: Atlas): DisciplineId[] {
 /**
  * A game's systems, Kiming's first, and the board to draw them with: Kiming rates teams the
  * screens have not read, whose marks and pages are looked up here. `waiting` while Kiming's
- * ratings are on their way.
+ * ratings are on their way. With `league`, Kiming's table is that group's teams alone.
  */
 export function useSystems(
   own: Board,
   game: string,
+  league?: string,
 ): { systems: System[]; board: Board; waiting: boolean } {
-  const top = useTopRatings(game);
+  const best = useTopRatings(game);
+  const group = useGroupRatings(game, league);
+  const top: Rated[] | undefined = league ? group : best;
   const ids = useMemo(() => top?.map((r) => r.team) ?? NONE, [top]);
   const archived = useArchived(own.atlas, NONE, ids);
+  const trends = useStrengthHistories(ids, own.now);
   const atlas = archived.atlas;
   const board = useMemo(() => ({ ...own, atlas }), [own, atlas]);
   const systems = useMemo(() => {
@@ -120,6 +143,7 @@ export function useSystems(
         id: "kiming",
         tab: KIMING_RATING,
         title: KIMING_RATING,
+        about: KIMING_ABOUT,
         unit: "rating",
         moves: false,
         places: top.map((r, i) => ({
@@ -130,6 +154,8 @@ export function useSystems(
           deviation: r.deviation,
           series: r.series,
           lastPlayed: r.lastPlayed,
+          league: r.league,
+          trend: trends.get(r.team)?.map((p) => p.rating),
         })),
       });
     const theirs = atlas.world.rankings.find((r) => r.discipline === game && r.entries.length);
@@ -162,7 +188,7 @@ export function useSystems(
         places: fide,
       });
     return out;
-  }, [top, atlas, game]);
+  }, [top, atlas, game, trends]);
   return { systems, board, waiting: isRated(game) && top === undefined };
 }
 

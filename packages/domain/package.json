@@ -22,6 +22,7 @@
     "./lolesports": "./src/sources/lolesports.ts",
     "./leaguepedia": "./src/sources/leaguepedia.ts",
     "./leaguepedia-career": "./src/sources/leaguepedia-career.ts",
+    "./leaguepedia-roster": "./src/sources/leaguepedia-roster.ts",
     "./grid": "./src/sources/grid.ts",
     "./valve": "./src/sources/valve.ts",
     "./wikidata": "./src/sources/wikidata.ts",

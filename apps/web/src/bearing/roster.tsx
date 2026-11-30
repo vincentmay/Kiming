@@ -1,12 +1,33 @@
 import "./pages-people.css";
 import "./pages-roster.css";
-import { type Atlas, type DisciplineId, type Move, type Tenure, isDated } from "@bearing/domain";
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
-import { type CSSProperties, useMemo, useState } from "react";
+import {
+  type Atlas,
+  type DisciplineId,
+  type Move,
+  type Squad,
+  type SquadMember,
+  type SquadMove,
+  type Tenure,
+  contractOf,
+  isDated,
+  positionIndex,
+  squadView,
+} from "@bearing/domain";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useMoves } from "../lib/rosters";
 import type { Board } from "./board";
 import { Go } from "./links";
 import { type SideView, memberOf, plainName, sideOf } from "./model";
+import type { Form } from "./team";
 import { Disc, Role } from "./ui";
 
 /**
@@ -245,8 +266,9 @@ export function More({
 }
 
 /**
- * A team's joins and leaves, the latest first. A first match on the day the team's records
- * begin is no move at all (`unknown`): the player was there before, and it is left out.
+ * A team's joins and leaves, the latest first, under the year they fell in. A first match on the
+ * day the team's records begin is no move at all (`unknown`): the player was there before, and
+ * it is left out; so are those the roster above already tells (`told`).
  */
 export function TeamMoves({
   moves,
@@ -254,6 +276,7 @@ export function TeamMoves({
   team,
   now,
   unknown,
+  told,
 }: {
   moves: Move[];
   atlas: Atlas;
@@ -261,28 +284,42 @@ export function TeamMoves({
   now: number;
   /** The stretches whose start is not known, by id. */
   unknown: Set<string>;
+  /** Moves the announced and departed of the roster already show, by id. */
+  told?: Set<string>;
 }) {
   const [all, setAll] = useState(false);
   const known = moves.filter(
     (m) =>
-      atlas.player(m.player) && !(m.kind === "join" && unknown.has(m.id.replace(/\|join$/, ""))),
+      atlas.player(m.player) &&
+      !told?.has(m.id) &&
+      !(m.kind === "join" && unknown.has(m.id.replace(/\|join$/, ""))),
   );
   if (!known.length) return null;
   const shown = all ? known.slice(0, 40) : known.slice(0, 6);
+  const years: { year: string; list: Move[] }[] = [];
+  for (const m of shown) {
+    const year = m.date.slice(0, 4);
+    const last = years.at(-1);
+    if (last?.year === year) last.list.push(m);
+    else years.push({ year, list: [m] });
+  }
   return (
-    <>
-      <h2 className="bx-h2">
+    <div className="bx-panel bx-sq-hist">
+      <h3 className="bx-mv-h">
         Moves
         {known.length > 6 ? (
           <More open={all} count={Math.min(known.length, 40)} onClick={() => setAll(!all)} />
         ) : null}
-      </h2>
-      <div className="bx-panel">
-        {shown.map((m) => (
-          <MoveRow key={m.id} move={m} atlas={atlas} now={now} subject={team} />
-        ))}
-      </div>
-    </>
+      </h3>
+      {years.map(({ year, list }) => (
+        <div key={year} className="bx-sq-year">
+          <h4>{year}</h4>
+          {list.map((m) => (
+            <MoveRow key={m.id} move={m} atlas={atlas} now={now} subject={team} />
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -297,11 +334,11 @@ function ticksOf(start: number, now: number, at: (day: string) => number) {
     last.getUTCMonth() -
     first.getUTCMonth();
   if (months >= 20) {
-    const step = Math.ceil((last.getUTCFullYear() - first.getUTCFullYear() + 1) / 5);
+    const step = Math.ceil((last.getUTCFullYear() - first.getUTCFullYear() + 1) / 7);
     const out: { key: string; label: string; left: number }[] = [];
     for (let y = first.getUTCFullYear() + 1; y <= last.getUTCFullYear(); y += step)
       out.push({ key: String(y), label: String(y), left: at(`${y}-01-01`) });
-    return out.filter((t) => t.left > 4 && t.left < 94);
+    return out.filter((t) => t.left > 3 && t.left < 97);
   }
   const step = months > 8 ? 3 : months > 3 ? 2 : 1;
   const out: { key: string; label: string; left: number }[] = [];
@@ -315,118 +352,660 @@ function ticksOf(start: number, now: number, at: (day: string) => number) {
       left: at(day),
     });
   }
-  return out.filter((t) => t.left > 4 && t.left < 94);
+  return out.filter((t) => t.left > 3 && t.left < 97);
+}
+
+/** The width of an element, kept up to date as it changes. */
+function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, width];
+}
+
+/** The lanes of League's positions, top to support. */
+const LANES = ["Top", "Jungle", "Mid", "Bot", "Support"];
+/** The span a chart shows unless all years are asked for. */
+const YEARS_SHOWN = 6;
+const YEAR = 365.25 * DAY;
+
+interface Bar {
+  t: Tenure;
+  from: number;
+  to: number;
+  /** It began before the chart's left edge, or before the team's records: it fades in. */
+  cut: boolean;
+}
+
+/** Bars of one lane in rows, so that two at once lie one above the other. */
+function packed(bars: Bar[]): Bar[][] {
+  const rows: Bar[][] = [];
+  for (const bar of [...bars].sort((a, b) => a.from - b.from)) {
+    const row = rows.find((r) => r.at(-1)!.to <= bar.from + DAY);
+    if (row) row.push(bar);
+    else rows.push([bar]);
+  }
+  return rows;
 }
 
 /**
- * Who was in the team and when: a line per player with a stretch for each time they were in
- * it, the latest to be in it first. A dated join or leave is a full dot; a first or last match
- * is a smaller one; a stretch that began before the team's records fades in, with no dot.
+ * Who was in the team and when, as lanes: in League a lane for each position, from top to
+ * support, each with the players who held it one after another; elsewhere a lane for each
+ * player. A stretch going on is drawn in the team's colour; one that began before the team's
+ * records, or before the chart's edge, fades in. Hovering or pressing a stretch tells it in the
+ * line above, with the way to the player.
  */
 export function WhoPlayedWhen({
   tenures,
   atlas,
   color,
+  ink,
   now,
   unknown,
 }: {
   tenures: Tenure[];
   atlas: Atlas;
   color: string;
+  ink?: string;
   now: number;
   /** The stretches whose start is not known, by id. */
   unknown: Set<string>;
 }) {
   const [all, setAll] = useState(false);
-  const rows = useMemo(() => {
-    const by = new Map<string, Tenure[]>();
-    for (const t of tenures) {
-      if (!startDay(t) || /coach|manager|analyst/i.test(t.role ?? "")) continue;
-      by.set(t.player, [...(by.get(t.player) ?? []), t]);
-    }
-    const end = (list: Tenure[]) =>
-      list.some((t) => !t.to) ? "9999" : list.reduce((x, t) => (t.to! > x ? t.to! : x), "");
-    return [...by.entries()]
-      .map(([player, list]) => ({ player, list, end: end(list) }))
-      .sort((a, b) => b.end.localeCompare(a.end) || a.player.localeCompare(b.player));
-  }, [tenures]);
-  if (!rows.length) return null;
-  const shown = all ? rows : rows.slice(0, 12);
-  const first = Math.min(
-    ...shown.flatMap((r) => r.list.map((t) => Date.parse(`${startDay(t)}T00:00:00Z`))),
+  const [picked, setPicked] = useState<string | undefined>();
+  const [track, width] = useWidth<HTMLSpanElement>();
+  const players = useMemo(
+    () => tenures.filter((t) => startDay(t) && !/coach|manager|analyst/i.test(t.role ?? "")),
+    [tenures],
   );
-  // Room on the left for a stretch that fades in from before the records.
-  const start = first - (now - first) * 0.08;
+  const byPosition =
+    new Set(players.filter((t) => positionIndex(t.role) >= 0).map((t) => t.player)).size >= 3;
+  const earliest = Math.min(...players.map((t) => Date.parse(`${startDay(t)}T00:00:00Z`)));
+  const long = now - earliest > YEARS_SHOWN * YEAR;
+  const start = all || !long ? earliest - (now - earliest) * 0.04 : now - YEARS_SHOWN * YEAR;
   const span = Math.max(1, now - start);
-  const at = (day: string) =>
-    Math.min(100, Math.max(0, ((Date.parse(`${day}T00:00:00Z`) - start) / span) * 100));
-  const ticks = ticksOf(first, now, at);
+  const at = (ms: number) => Math.min(100, Math.max(0, ((ms - start) / span) * 100));
+  const ms = (day: string) => Date.parse(`${day}T00:00:00Z`);
+  const bars: Bar[] = players
+    .map((t) => {
+      const from = ms(startDay(t)!);
+      const to = t.to ? ms(t.to) : now;
+      return { t, from: Math.max(from, start), to, cut: from < start || unknown.has(t.id) };
+    })
+    .filter((b) => b.to > start);
+  const lanes: { key: string; label: ReactNode; title: string; rows: Bar[][] }[] = byPosition
+    ? [
+        ...LANES.map((lane, i) => ({
+          key: lane,
+          label: (
+            <>
+              <Role role={lane} bare />
+              <i>{lane}</i>
+            </>
+          ),
+          title: lane,
+          rows: packed(bars.filter((b) => positionIndex(b.t.role) === i)),
+        })),
+        {
+          key: "other",
+          label: <i>Other</i>,
+          title: "Other",
+          rows: packed(bars.filter((b) => positionIndex(b.t.role) < 0)),
+        },
+      ].filter((l) => l.rows.length)
+    : [...new Set(bars.map((b) => b.t.player))]
+        .map((player) => {
+          const mine = bars.filter((b) => b.t.player === player);
+          return {
+            key: player,
+            label: <b>{atlas.player(player)?.handle ?? plainName(atlas, player)}</b>,
+            title: atlas.player(player)?.handle ?? plainName(atlas, player),
+            rows: [mine],
+            end: Math.max(...mine.map((b) => b.to)),
+          };
+        })
+        .sort((a, b) => b.end - a.end || a.title.localeCompare(b.title))
+        .slice(0, all ? 40 : 10);
+  if (!bars.length) return null;
+  // Unless one is picked, the latest to arrive is told.
+  const shown =
+    bars.find((b) => b.t.id === picked) ?? [...bars].sort((a, b) => b.from - a.from)[0]!;
+  const who = atlas.player(shown.t.player);
+  const name = who?.handle ?? plainName(atlas, shown.t.player);
+  const ticks = ticksOf(start, now, (day) => at(ms(day)));
+  const many = byPosition ? long : bars.length > 10 || long;
+  const readout = (
+    <>
+      <Disc side={memberOf(atlas, shown.t.player, shown.t.team)} size={32} />
+      <span>
+        <b>{name}</b>
+        <small>{spanWords(shown.t, unknown.has(shown.t.id))}</small>
+      </span>
+      {who ? <ChevronRight size={17} aria-hidden /> : <span />}
+    </>
+  );
+  return (
+    <div
+      className="bx-panel bx-wp"
+      style={{ "--tl-c": color, "--tl-ink": ink ?? "#fff" } as CSSProperties}
+    >
+      <h3 className="bx-mv-h">
+        Who played when
+        {many ? (
+          <button type="button" onClick={() => setAll(!all)} aria-expanded={all}>
+            {all ? `Last ${YEARS_SHOWN} years` : "All years"}
+          </button>
+        ) : null}
+      </h3>
+      {who ? (
+        <Go to={{ kind: "player", id: who.id }} className="bx-wp-read" aria-live="polite">
+          {readout}
+        </Go>
+      ) : (
+        <div className="bx-wp-read" aria-live="polite">
+          {readout}
+        </div>
+      )}
+      <div className="bx-wp-axis" aria-hidden data-pos={byPosition ? "" : undefined}>
+        <span />
+        <span className="bx-wp-tr" ref={track}>
+          {ticks.map((y) => (
+            <i key={y.key} style={{ left: `${y.left}%` }}>
+              {y.label}
+            </i>
+          ))}
+        </span>
+      </div>
+      {lanes.map((lane) => (
+        <div key={lane.key} className="bx-wp-lane" data-pos={byPosition ? "" : undefined}>
+          <span className="bx-wp-lab" title={lane.title}>
+            {lane.label}
+          </span>
+          <span className="bx-wp-tr" style={{ height: `${lane.rows.length * 44}px` }}>
+            {lane.rows.map((row, r) =>
+              row.map((bar) => {
+                const left = at(bar.from);
+                const size = Math.max(0.8, at(bar.to) - left);
+                const handle = atlas.player(bar.t.player)?.handle ?? plainName(atlas, bar.t.player);
+                const words = `${handle}: ${spanWords(bar.t, unknown.has(bar.t.id))}`;
+                // The name goes in the bar where it fits.
+                const fits = (size / 100) * width >= handle.length * 7 + 14;
+                return (
+                  <button
+                    key={bar.t.id}
+                    type="button"
+                    className="bx-wp-bar"
+                    style={{ left: `${left}%`, width: `${size}%`, top: `${r * 44}px` }}
+                    data-on={bar.t.to ? undefined : ""}
+                    data-cut={bar.cut ? "" : undefined}
+                    aria-pressed={shown.t.id === bar.t.id}
+                    aria-label={words}
+                    title={words}
+                    onClick={() => setPicked(bar.t.id)}
+                    onFocus={() => setPicked(bar.t.id)}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === "mouse") setPicked(bar.t.id);
+                    }}
+                  >
+                    <span>{byPosition && fits ? handle : null}</span>
+                  </button>
+                );
+              }),
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The roster now, as Leaguepedia has it
+
+const LONG = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const isoDay = (now: number) => new Date(now).toISOString().slice(0, 10);
+
+/** A join, in words: "since 2019", "since Mar 2026". */
+function sinceText(day: string, now: number): string {
+  return `since ${day.startsWith(String(new Date(now).getUTCFullYear())) ? MONTH.format(noon(day)) : day.slice(0, 4)}`;
+}
+
+/** The address of the wiki's page. */
+export const wikiPage = (page: string) =>
+  `https://lol.fandom.com/wiki/${encodeURIComponent(page.replace(/ /g, "_"))}`;
+
+/** How someone's contract stands, as a short chip and its longer title. */
+export function contractChip(
+  m: Pick<SquadMember, "contract" | "contractText" | "extended">,
+  now: number,
+): { k: string; text: string; title: string } | undefined {
+  const c = contractOf(m, isoDay(now));
+  if (!c) return undefined;
+  if (c.kind === "until")
+    return {
+      k: c.kind,
+      text: `Until ${MONTH.format(noon(c.day))}`,
+      title: `Contract until ${LONG.format(noon(c.day))}`,
+    };
+  if (c.kind === "expired")
+    return {
+      k: c.kind,
+      text: "Contract expired",
+      title: `Contract ran until ${LONG.format(noon(c.day))}; no extension announced since`,
+    };
+  if (c.kind === "extended")
+    return {
+      k: c.kind,
+      text: "Extended",
+      title: `Contract extended on ${LONG.format(noon(c.day))}; no new end announced`,
+    };
+  return { k: c.kind, text: c.text, title: `Contract: ${c.text}` };
+}
+
+/** A standing that is not a plain place in the team, in a word or two. */
+const STANDING: Record<string, string> = {
+  sub: "Substitute",
+  official_sub: "Substitute",
+  temp_sub: "Stand-in",
+  inactive: "Inactive",
+  loaned_out: "Loaned out",
+  on_loan: "On loan",
+  trial: "On trial",
+  set_to_leave: "To leave",
+};
+
+const initials = (name: string) =>
+  name
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .slice(0, 2)
+    .toUpperCase() || "?";
+
+/** A face: the player's own where Kiming has them, else their initials, quietly. */
+function Face({
+  atlas,
+  id,
+  name,
+  team,
+  size,
+}: {
+  atlas: Atlas;
+  id?: string;
+  name: string;
+  team: string;
+  size: number;
+}) {
+  if (id && atlas.player(id)) return <Disc side={memberOf(atlas, id, team)} size={size} />;
+  return (
+    <Disc
+      side={{
+        id: null,
+        name,
+        label: name,
+        short: initials(name),
+        color: "var(--sunk)",
+        ink: "var(--ink2)",
+        plural: false,
+      }}
+      size={size}
+    />
+  );
+}
+
+/** A row that leads to the player where Kiming has them, and is plain otherwise. */
+function Person({
+  atlas,
+  id,
+  className,
+  children,
+}: {
+  atlas: Atlas;
+  id?: string;
+  className: string;
+  children: ReactNode;
+}) {
+  return id && atlas.player(id) ? (
+    <Go to={{ kind: "player", id }} className={className}>
+      {children}
+    </Go>
+  ) : (
+    <div className={className}>{children}</div>
+  );
+}
+
+/**
+ * Someone in the team now: face, name and real name, role and since when, a chip for how their
+ * contract stands (and their standing, off the line-up), and their form where Kiming has it.
+ */
+export function SquadRow({
+  atlas,
+  team,
+  member,
+  now,
+  form,
+}: {
+  atlas: Atlas;
+  team: string;
+  member: SquadMember;
+  now: number;
+  form?: Form;
+}) {
+  const p = member.player ? atlas.player(member.player) : undefined;
+  const contract = contractChip(member, now);
+  const standing = member.standing ? (STANDING[member.standing] ?? undefined) : undefined;
+  return (
+    <Person atlas={atlas} id={member.player} className="bx-pp-li bx-pp-person bx-sq-p">
+      <Face atlas={atlas} id={member.player} name={member.name} team={team} size={40} />
+      <span>
+        <b>
+          {p?.handle ?? member.name}
+          {p?.name ? <em>{p.name}</em> : null}
+        </b>
+        <span className="bx-pp-meta">
+          {member.role ? <Role role={member.role} /> : null}
+          {member.since ? <small>{sinceText(member.since, now)}</small> : null}
+        </span>
+        {contract || standing ? (
+          <span className="bx-sq-chips">
+            {standing ? <i data-k="standing">{standing}</i> : null}
+            {contract ? (
+              <i data-k={contract.k} title={contract.title}>
+                {contract.text}
+              </i>
+            ) : null}
+          </span>
+        ) : null}
+      </span>
+      {form ? (
+        <span
+          className="bx-pp-out bx-pp-form"
+          title={form.title}
+          data-p={form.provisional ? "" : undefined}
+        >
+          <b>{form.value}</b>
+          <small>{form.label}</small>
+        </span>
+      ) : (
+        <span />
+      )}
+    </Person>
+  );
+}
+
+/** What an announced change does, in a word or two. */
+function moveWords(m: SquadMove): string {
+  switch (m.kind) {
+    case "join":
+      return m.standing === "temp_sub"
+        ? "Stand-in"
+        : m.standing === "trial"
+          ? "On trial"
+          : m.returning
+            ? "Returning"
+            : "Joins";
+    case "extend":
+      return "Contract extended";
+    case "role":
+      return m.was ? `Was ${m.was}` : "New role";
+    case "to_sub":
+      return "To the bench";
+    case "to_starting":
+      return "Into the line-up";
+    case "inactive":
+      return "Inactive";
+    case "active":
+      return "Active again";
+    case "loan_out":
+      return "Loaned out";
+    case "loan_in":
+      return "On loan";
+    case "loan_end":
+      return "Back from loan";
+    case "set_to_leave":
+      return "To leave";
+    case "opportunities":
+      return "Open to offers";
+    case "retire":
+      return "Retired";
+    default:
+      return "Left";
+  }
+}
+
+const plainKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * An announced change as a row: the person with an in or out mark, their role and what changed
+ * (where a player who left went, or that they are a free agent), and on the right the day, which
+ * leads to the announcement where the wiki cites one. On a player's own page (`showTeam`) the
+ * row is the team's instead: its mark and name, leading to it.
+ */
+export function SquadMoveRow({
+  move,
+  atlas,
+  team,
+  now,
+  showTeam,
+}: {
+  move: SquadMove;
+  atlas: Atlas;
+  team: string;
+  now: number;
+  showTeam?: boolean;
+}) {
+  const leaving = move.kind === "leave" || move.kind === "retire";
+  const next = move.next
+    ? atlas.world.competitors.find(
+        (c) =>
+          c.kind === "team" && c.discipline === "lol" && plainKey(c.name) === plainKey(move.next!),
+      )
+    : undefined;
+  const nextSide = move.next ? teamSide(atlas, next?.id, move.next) : undefined;
+  const words = moveWords(move);
+  const chips = [
+    ...(move.free ? ["Free agent"] : []),
+    ...(move.expired ? ["Contract expired"] : []),
+  ];
+  const day = (
+    <>
+      <b>{dayOf(move.date, now)}</b>
+      <small>{move.registered ? "Registered" : leaving ? "Left" : "Announced"}</small>
+    </>
+  );
+  let host = "";
+  try {
+    host = move.source ? new URL(move.source.url).hostname.replace(/^www\./, "") : "";
+  } catch {
+    host = "";
+  }
+  const mark = move.kind === "join" || leaving ? <Mark kind={leaving ? "leave" : "join"} /> : null;
+  const own = showTeam ? teamSide(atlas, team) : undefined;
+  const body = (
+    <>
+      <span className="bx-mv-face">
+        {own ? (
+          <Disc side={own} size={40} />
+        ) : (
+          <Face atlas={atlas} id={move.player} name={move.name} team={team} size={40} />
+        )}
+        {mark}
+      </span>
+      <span>
+        <b>{own ? own.name : (atlas.player(move.player ?? "")?.handle ?? move.name)}</b>
+        <span className="bx-pp-meta">
+          {move.role ? <Role role={move.role} /> : null}
+          {nextSide ? (
+            <span className="bx-mv-t">
+              <span className="bx-mv-w">to</span>
+              <Disc side={nextSide} size={18} />
+              <b>{nextSide.name}</b>
+            </span>
+          ) : leaving && move.kind === "leave" ? null : (
+            <small>{words}</small>
+          )}
+        </span>
+        {chips.length ? (
+          <span className="bx-sq-chips">
+            {chips.map((c) => (
+              <i key={c}>{c}</i>
+            ))}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  return (
+    <div className="bx-sq-mv" data-k={leaving ? "leave" : "join"}>
+      {own?.id ? (
+        <Go to={{ kind: "team", id: own.id }} className="bx-sq-who">
+          {body}
+        </Go>
+      ) : (
+        <Person atlas={atlas} id={showTeam ? undefined : move.player} className="bx-sq-who">
+          {body}
+        </Person>
+      )}
+      {move.source ? (
+        <a
+          className="bx-sq-when"
+          href={move.source.url}
+          target="_blank"
+          rel="noreferrer"
+          title={`${move.source.title ?? host}, as Leaguepedia cites it`}
+        >
+          {day}
+        </a>
+      ) : (
+        <span className="bx-sq-when">{day}</span>
+      )}
+    </div>
+  );
+}
+
+/** A group of the roster: a panel with its name on top, a few shown and the rest on asking. */
+function Group({
+  label,
+  count,
+  children,
+}: {
+  label: string;
+  count: number;
+  children: ReactNode[];
+}) {
+  const [all, setAll] = useState(false);
+  const cap = 5;
+  return (
+    <div className="bx-panel">
+      <h3 className="bx-mv-h">
+        {label}
+        {count > cap + 1 ? <More open={all} count={count} onClick={() => setAll(!all)} /> : null}
+      </h3>
+      {count > cap + 1 && !all ? children.slice(0, cap) : children}
+    </div>
+  );
+}
+
+/**
+ * A League team's roster as Leaguepedia has it now: the line-up by position, those waiting
+ * behind it, what has been announced lately, who has left lately, and the staff. The wiki is
+ * named as the source, with a link to its page of the team.
+ */
+export function SquadSection({
+  squad,
+  atlas,
+  team,
+  now,
+  form,
+}: {
+  squad: Squad;
+  atlas: Atlas;
+  team: string;
+  now: number;
+  form: (player: string) => Form | undefined;
+}) {
+  const view = squadView(squad, isoDay(now));
+  const person = (m: SquadMember) => (
+    <SquadRow
+      key={m.page}
+      atlas={atlas}
+      team={team}
+      member={m}
+      now={now}
+      form={m.player ? form(m.player) : undefined}
+    />
+  );
+  const move = (m: SquadMove) => (
+    <SquadMoveRow key={m.id} move={m} atlas={atlas} team={team} now={now} />
+  );
   return (
     <>
       <h2 className="bx-h2">
-        Who played when
-        {rows.length > 12 ? (
-          <More open={all} count={rows.length} onClick={() => setAll(!all)} />
-        ) : null}
+        Roster
+        <a href={wikiPage(squad.page)} target="_blank" rel="noreferrer" className="bx-sq-src">
+          Leaguepedia
+          <ArrowUpRight size={14} aria-hidden />
+        </a>
       </h2>
-      <div className="bx-panel bx-pp-hist" style={{ "--pp-c": color } as CSSProperties}>
-        <div className="bx-pp-st" aria-hidden>
-          <span />
-          <span className="bx-pp-tr">
-            {ticks.map((y) => (
-              <i key={y.key} className="bx-pp-yl" style={{ left: `${y.left}%` }}>
-                {y.label}
-              </i>
-            ))}
-          </span>
-        </div>
-        {shown.map(({ player, list }) => (
-          <Go key={player} to={{ kind: "player", id: player }} className="bx-pp-st">
-            <b>{atlas.player(player)?.handle ?? plainName(atlas, player)}</b>
-            <span className="bx-pp-tr">
-              {list.map((t) => {
-                const open = unknown.has(t.id);
-                const from = at(startDay(t)!);
-                const to = t.to ? at(t.to) : 100;
-                return (
-                  <span key={t.id} title={spanWords(t, open)}>
-                    <i
-                      className="bx-pp-tl"
-                      data-on={t.to ? undefined : ""}
-                      data-open={open ? "" : undefined}
-                      style={
-                        open
-                          ? {
-                              left: `calc(${from}% - 18px)`,
-                              width: `calc(${Math.max(0.6, to - from)}% + 18px)`,
-                            }
-                          : { left: `${from}%`, width: `${Math.max(0.6, to - from)}%` }
-                      }
-                    />
-                    {open ? null : (
-                      <i
-                        className="bx-pp-td"
-                        data-p={joinDated(t) ? undefined : ""}
-                        style={{ left: `${from}%` }}
-                      />
-                    )}
-                    {t.to ? (
-                      <i
-                        className="bx-pp-td"
-                        data-end=""
-                        data-p={isDated(t.toBy) ? undefined : ""}
-                        style={{ left: `${to}%` }}
-                      />
-                    ) : null}
-                  </span>
-                );
-              })}
-            </span>
-          </Go>
-        ))}
+      <div className="bx-sq">
+        {view.lineup.length ? (
+          <Group label="Line-up" count={view.lineup.length}>
+            {view.lineup.map(person)}
+          </Group>
+        ) : null}
+        {view.bench.length ? (
+          <Group label="Not in the line-up" count={view.bench.length}>
+            {view.bench.map(person)}
+          </Group>
+        ) : null}
+        {view.announced.length ? (
+          <Group label="Announced" count={view.announced.length}>
+            {view.announced.map(move)}
+          </Group>
+        ) : null}
+        {view.left.length ? (
+          <Group label="Left" count={view.left.length}>
+            {view.left.map(move)}
+          </Group>
+        ) : null}
+        {view.staff.length ? (
+          <Group label="Staff" count={view.staff.length}>
+            {view.staff.map(person)}
+          </Group>
+        ) : null}
       </div>
     </>
   );
+}
+
+/**
+ * The moves of the roster history that the squad's announced and departed already tell: the
+ * same player, the same way, within a fortnight of the wiki's day.
+ */
+export function toldBySquad(squad: Squad | null, moves: Move[], now: number): Set<string> {
+  if (!squad) return new Set();
+  const view = squadView(squad, isoDay(now));
+  const near = (a: string, b: string) => Math.abs(days(a, b)) <= 14;
+  const told = new Set<string>();
+  for (const m of moves) {
+    const said = [...view.announced, ...view.left].some(
+      (s) =>
+        s.player === m.player &&
+        near(s.date, m.date) &&
+        (m.kind === "join") === (s.kind === "join"),
+    );
+    if (said) told.add(m.id);
+  }
+  return told;
 }
 
 /** The games whose moves the viewer would want: those of the teams and players they follow. */

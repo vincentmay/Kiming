@@ -20,6 +20,7 @@ import { MatchRow } from "./rows";
 import { CardSky, light } from "./sky";
 import { Figures, NowStrip, lineupOf, rankOf } from "./team";
 import { Disc, Ping, Problem, TopCard, Waiting } from "./ui";
+import { rankingLabel } from "./systems";
 
 const MONEY = new Intl.NumberFormat("en", {
   style: "currency",
@@ -30,7 +31,7 @@ const MONEY = new Intl.NumberFormat("en", {
 /** Where a team stands in its game: Valve's world ranking where it has one, else Kiming's rating. */
 function standingOf(board: Board, team: Team, rating: Rated | undefined) {
   const rank = rankOf(board.atlas, team.discipline, team.id);
-  if (rank) return { n: rank, label: "World ranking", kiming: false };
+  if (rank) return { n: rank, label: rankingLabel(board.atlas, team.discipline), kiming: false };
   if (rating?.rank) return { n: rating.rank, label: "Kiming rating", kiming: true };
   return undefined;
 }
@@ -315,7 +316,7 @@ export function OrgPage({ orgId }: { orgId: string }) {
       ? [
           {
             value: `#${best.n}`,
-            label: `${atlas.discipline(best.team.discipline).short} ${best.kiming ? "Kiming rating" : "world ranking"}`,
+            label: `${atlas.discipline(best.team.discipline).short} ${best.kiming ? "Kiming rating" : rankingLabel(atlas, best.team.discipline)}`,
             to: { discipline: best.team.discipline, kiming: best.kiming },
           },
         ]

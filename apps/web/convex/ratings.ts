@@ -1,10 +1,10 @@
 import { type PandaPast, PANDA_GAMES, mapResult } from "@bearing/domain/pandascore";
-import { Ladder, type Rated, finish } from "@bearing/domain/rating";
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
 import { disciplineId } from "./validators";
+import { HISTORY_WEEKS } from "./ratingsWalk";
 
 /**
  * Kiming's own team ratings, from every finished series PandaScore lists for the rated games.
@@ -12,7 +12,10 @@ import { disciplineId } from "./validators";
  * Two jobs. Once an hour `backfill` reads finished matches, the newest first, a hundred to a
  * page: at first back through two years, a little each hour; once that is done, only the pages
  * that are new since the last look, which is one request per game on most hours. Once a day
- * `recompute` works every game's ratings out afresh from the results it has (`rating.ts`).
+ * `recompute` works every game's strengths out afresh from the results it has and the line-ups
+ * of who played them (`@bearing/domain/predict`, studied in docs/research/RATINGS.md), and once a
+ * week adds a point to every team's history and the week's series to its season. That job runs
+ * in Node (`ratingsNode.ts`), for the memory the fit needs; its reads and writes are here.
  *
  * The free plan allows 1,000 requests an hour and the hourly sync already uses about 300, so a
  * run of the backfill spends at most `BUDGET` of them, a second apart: PandaScore refuses bursts.
@@ -32,10 +35,6 @@ const REACH = 730 * DAY;
  * that ended in the meantime but were listed late.
  */
 const OVERLAP = DAY;
-/** Results read at once by the recompute, and ratings written at once. */
-const READ = 2000;
-const WRITE = 200;
-
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** A result as it is kept. */
@@ -61,6 +60,7 @@ export const rated = v.object({
   series: v.number(),
   lastPlayed: v.number(),
   rank: v.optional(v.number()),
+  league: v.optional(v.string()),
 });
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -210,6 +210,8 @@ export const page = internalQuery({
         teams: v.array(v.string()),
         names: v.array(v.string()),
         winner: v.optional(v.number()),
+        score: v.array(v.number()),
+        tier: v.optional(v.string()),
       }),
     ),
     isDone: v.boolean(),
@@ -226,6 +228,8 @@ export const page = internalQuery({
         teams: r.teams,
         names: r.names,
         winner: r.winner,
+        score: r.score,
+        tier: r.tier,
       })),
       isDone: found.isDone,
       continueCursor: found.continueCursor,
@@ -271,46 +275,202 @@ function fields(r: Infer<typeof rated>) {
     r.series,
     r.lastPlayed,
     r.rank ?? null,
+    r.league ?? null,
   ];
 }
 
-/**
- * Once a day: every rated game's ratings, worked out afresh from all its results. The results
- * are read a page at a time; the ratings are worked out here, in the action, and written in
- * batches.
- */
-export const recompute = internalAction({
+// ---------------------------------------------------------------------------------------------
+// Line-ups, groups, history and seasons (worked out in `ratingsNode.ts`)
+
+const metaRow = v.object({
+  key: v.string(),
+  at: v.number(),
+  week: v.optional(v.number()),
+  file: v.optional(v.id("_storage")),
+  mark: v.optional(v.number()),
+});
+
+/** Where the ratings' jobs stand: a few rows. */
+export const meta = internalQuery({
   args: {},
-  returns: v.null(),
+  returns: v.array(metaRow),
   handler: async (ctx) => {
-    if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
-    const now = Date.now();
-    for (const { discipline: game } of PANDA_GAMES) {
-      const ladder = new Ladder();
-      const names = new Map<string, string>();
-      let cursor: string | null = null;
-      do {
-        const found: {
-          results: Pick<Infer<typeof result>, "at" | "teams" | "names" | "winner">[];
-          isDone: boolean;
-          continueCursor: string;
-        } = await ctx.runQuery(internal.ratings.page, {
-          game,
-          paginationOpts: { numItems: READ, cursor },
-        });
-        for (const r of found.results) {
-          const [a, b] = r.teams;
-          if (!a || !b) continue;
-          ladder.add({ at: r.at, teams: [a, b], winner: r.winner });
-          // The name a team played under last is the one it goes by.
-          if (r.names[0]) names.set(a, r.names[0]);
-          if (r.names[1]) names.set(b, r.names[1]);
-        }
-        cursor = found.isDone ? null : found.continueCursor;
-      } while (cursor);
-      const all: Rated[] = finish(game, ladder, names, now);
-      for (let i = 0; i < all.length; i += WRITE)
-        await ctx.runMutation(internal.ratings.putRatings, { ratings: all.slice(i, i + WRITE) });
+    const rows = await ctx.db.query("ratingMeta").take(20);
+    return rows.map(({ _id, _creationTime, ...row }) => row);
+  },
+});
+
+/** One row of where the jobs stand; a line-ups file it replaces is deleted with it. */
+export const putMeta = internalMutation({
+  args: metaRow.fields,
+  returns: v.null(),
+  handler: async (ctx, doc) => {
+    const row = await ctx.db
+      .query("ratingMeta")
+      .withIndex("by_key", (q) => q.eq("key", doc.key))
+      .first();
+    if (!row) {
+      await ctx.db.insert("ratingMeta", doc);
+      return null;
+    }
+    if (row.file && doc.file !== undefined && row.file !== doc.file)
+      await ctx.storage.delete(row.file);
+    await ctx.db.patch("ratingMeta", row._id, doc);
+    return null;
+  },
+});
+
+const span = v.object({ from: v.string(), to: v.string(), who: v.array(v.string()) });
+
+/**
+ * PandaScore's event line-ups of the rated games changed since `since`, a page at a time: the
+ * recompute keeps its own copy of them (`Spans`) and reads only what changed.
+ */
+export const changedLineups = internalQuery({
+  args: { since: v.number(), paginationOpts: paginationOptsValidator },
+  returns: v.object({
+    rows: v.array(
+      v.object({
+        key: v.string(),
+        team: v.string(),
+        game: disciplineId,
+        at: v.number(),
+        played: v.array(span),
+      }),
+    ),
+    isDone: v.boolean(),
+    continueCursor: v.string(),
+  }),
+  handler: async (ctx, { since, paginationOpts }) => {
+    const found = await ctx.db
+      .query("lineups")
+      .withIndex("by_at", (q) => q.gt("at", since))
+      .paginate(paginationOpts);
+    const rated = new Set<string>(PANDA_GAMES.map((g) => g.discipline));
+    return {
+      // Valve's files name players by handle, not by id, and Leaguepedia's by page: only the
+      // events' line-ups are of the ids the results use (RATINGS.md §3.1).
+      rows: found.page.flatMap((r) =>
+        r.src === "events" && rated.has(r.game)
+          ? [
+              {
+                key: r.key,
+                team: r.team,
+                game: r.game,
+                at: r.at,
+                played: (r.played ?? []).map(({ from, to, who }) => ({ from, to, who })),
+              },
+            ]
+          : [],
+      ),
+      isDone: found.isDone,
+      continueCursor: found.continueCursor,
+    };
+  },
+});
+
+const groupRow = v.object({
+  key: v.string(),
+  kind: v.union(v.literal("tier"), v.literal("league")),
+  rating: v.number(),
+  deviation: v.number(),
+  teams: v.number(),
+  best: v.array(v.string()),
+});
+
+/** A game's groups as worked out, each written only where it changed. */
+export const putGroups = internalMutation({
+  args: { game: disciplineId, groups: v.array(groupRow) },
+  returns: v.null(),
+  handler: async (ctx, { game, groups }) => {
+    for (const g of groups) {
+      const doc = { game, ...g };
+      const row = await ctx.db
+        .query("ratingGroups")
+        .withIndex("by_game_and_key", (q) => q.eq("game", game).eq("key", g.key))
+        .first();
+      if (!row) await ctx.db.insert("ratingGroups", doc);
+      else {
+        const { _id, _creationTime, ...was } = row;
+        if (!same(was, doc)) await ctx.db.replace("ratingGroups", _id, doc);
+      }
+    }
+    return null;
+  },
+});
+
+const point = v.object({
+  key: v.string(),
+  at: v.number(),
+  rating: v.number(),
+  deviation: v.number(),
+});
+
+/**
+ * Weekly points, oldest first. A point is written only after the key's last one, and only where
+ * it would not say the same: a gap in the history means the figure did not move.
+ */
+export const putHistory = internalMutation({
+  args: { game: disciplineId, points: v.array(point) },
+  returns: v.number(),
+  handler: async (ctx, { game, points }) => {
+    let written = 0;
+    for (const p of points) {
+      const last = await ctx.db
+        .query("ratingHistory")
+        .withIndex("by_key_and_at", (q) => q.eq("key", p.key))
+        .order("desc")
+        .first();
+      if (last && (last.at >= p.at || (last.rating === p.rating && last.deviation === p.deviation)))
+        continue;
+      await ctx.db.insert("ratingHistory", { game, ...p });
+      written++;
+    }
+    return written;
+  },
+});
+
+const seasonDelta = v.object({
+  team: v.string(),
+  season: v.string(),
+  through: v.number(),
+  played: v.number(),
+  won: v.number(),
+  expected: v.number(),
+  variance: v.number(),
+  schedule: v.number(),
+  peak: v.optional(v.object({ at: v.number(), rating: v.number() })),
+  start: v.optional(v.object({ at: v.number(), rating: v.number() })),
+});
+
+/**
+ * Weeks of a team's season added to what is kept. A run that has already been counted (one cut
+ * short and run again) is not counted twice: what is kept says up to which Monday it counts.
+ */
+export const putSeasons = internalMutation({
+  args: { game: disciplineId, seasons: v.array(seasonDelta) },
+  returns: v.null(),
+  handler: async (ctx, { game, seasons }) => {
+    for (const d of seasons) {
+      const row = await ctx.db
+        .query("ratingSeasons")
+        .withIndex("by_team_and_season", (q) => q.eq("team", d.team).eq("season", d.season))
+        .first();
+      if (!row) {
+        await ctx.db.insert("ratingSeasons", { game, ...d });
+        continue;
+      }
+      if (row.through >= d.through) continue;
+      await ctx.db.patch("ratingSeasons", row._id, {
+        through: d.through,
+        played: row.played + d.played,
+        won: row.won + d.won,
+        expected: row.expected + d.expected,
+        variance: row.variance + d.variance,
+        schedule: row.schedule + d.schedule,
+        peak: !row.peak || (d.peak && d.peak.rating > row.peak.rating) ? d.peak : row.peak,
+        start: row.start ?? d.start,
+      });
     }
     return null;
   },
@@ -348,5 +508,100 @@ export const top = query({
       .withIndex("by_game_and_rank", (q) => q.eq("game", game).gte("rank", 1))
       .take(50);
     return rows.map(({ _id, _creationTime, ...doc }) => doc);
+  },
+});
+
+/** The placed teams of one group of a game (`tier:a`), best first, a hundred at most. */
+export const group = query({
+  args: { game: disciplineId, league: v.string() },
+  returns: v.array(rated),
+  handler: async (ctx, { game, league }) => {
+    const rows = await ctx.db
+      .query("ratings")
+      .withIndex("by_game_and_league_and_rank", (q) =>
+        q.eq("game", game).eq("league", league).gte("rank", 1),
+      )
+      .take(100);
+    return rows.map(({ _id, _creationTime, ...doc }) => doc);
+  },
+});
+
+/** Where each group of a game stands: its tiers (and, later, its leagues). */
+export const groups = query({
+  args: { game: disciplineId },
+  returns: v.array(groupRow),
+  handler: async (ctx, { game }) => {
+    const rows = await ctx.db
+      .query("ratingGroups")
+      .withIndex("by_game_and_key", (q) => q.eq("game", game))
+      .take(100);
+    return rows.map(({ _id, _creationTime, game: _game, ...doc }) => doc);
+  },
+});
+
+/**
+ * The latest weekly points of each key named (a team's id, or a group's history key), oldest
+ * first: the last `HISTORY_WEEKS` written, which reach further back where some weeks did not
+ * change. Sixty keys at most.
+ */
+export const history = query({
+  args: { keys: v.array(v.string()) },
+  returns: v.array(
+    v.object({
+      key: v.string(),
+      points: v.array(v.object({ at: v.number(), rating: v.number(), deviation: v.number() })),
+    }),
+  ),
+  handler: async (ctx, { keys }) => {
+    const out = [];
+    for (const key of [...new Set(keys)].slice(0, NAMED)) {
+      const rows = await ctx.db
+        .query("ratingHistory")
+        .withIndex("by_key_and_at", (q) => q.eq("key", key))
+        .order("desc")
+        .take(HISTORY_WEEKS);
+      if (!rows.length) continue;
+      out.push({
+        key,
+        points: rows.reverse().map(({ at, rating, deviation }) => ({ at, rating, deviation })),
+      });
+    }
+    return out;
+  },
+});
+
+/** A team's latest season measured against its strength, or null where none is kept. */
+export const season = query({
+  args: { team: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      season: v.string(),
+      through: v.number(),
+      played: v.number(),
+      won: v.number(),
+      expected: v.number(),
+      noise: v.number(),
+      schedule: v.number(),
+      peak: v.optional(v.object({ at: v.number(), rating: v.number() })),
+    }),
+  ),
+  handler: async (ctx, { team }) => {
+    const row = await ctx.db
+      .query("ratingSeasons")
+      .withIndex("by_team_and_season", (q) => q.eq("team", team))
+      .order("desc")
+      .first();
+    if (!row || !row.played) return null;
+    return {
+      season: row.season,
+      through: row.through,
+      played: row.played,
+      won: row.won,
+      expected: row.expected,
+      noise: Math.sqrt(row.variance),
+      schedule: row.schedule / row.played,
+      peak: row.peak,
+    };
   },
 });

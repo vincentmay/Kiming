@@ -316,10 +316,25 @@ Liquipedia and has nothing to do with it. Found on 2026-11-16, after Liquipedia'
   `Tournaments`), and the events they were entered for with the team's final place
   (`TournamentPlayers` with `TournamentResults`). A career is asked again after a month, or
   as soon as the wiki records a move of the player.
+- A League team's roster as it stands now (`squads.ts`, since 2026-11-30): who is in it with
+  the role and standing of their latest change (`TenuresUnbroken` with `Tenures` and
+  `RosterChanges`), the end of each contract (`Contracts`, with the news it came from, so that a
+  contract of an earlier stretch is not taken for the one now; an extension announced later with
+  no new end is said as "extended"), and the changes of the last six months with their kind (the
+  wiki's `Preload`: join, extension, contract run out, role swap, loan…) and the announcement the
+  wiki cites. The wiki gives one day per change, the day it was announced or became known; it
+  gives no separate day a move takes effect, and Kiming makes none up. Three questions for six
+  teams, at most three batches a day (9 requests): the teams the day's changes touched first,
+  then those never asked, then those asked more than a week ago. A row is written only when the
+  answer changed. `NewsItems` holds the same changes as sentences and is not needed.
 - `TournamentResults` gives every final place of an event and what it paid; Kiming reads it
   once per League event that is over.
 - Not used yet, and there: player pictures (whose licences differ file by file), and games
   going back years one by one (the careers carry their sums, not the games).
+- Nothing like the roster now exists for Counter-Strike or Rocket League on a free source:
+  PandaScore lists each team's players now, with no contracts and no announcements; Valve's
+  files list the five a team played each counted match with. Their pages show those, and no
+  contract.
 - Nothing like this exists for Counter-Strike or Rocket League on a free source Kiming may use:
   no join dates (only the first match of a run in Valve's files, which is a day played, not a
   join), no careers before Kiming's own matches, and no roles. Checked on 2026-11-29: PandaScore's

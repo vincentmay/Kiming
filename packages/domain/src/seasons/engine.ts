@@ -23,6 +23,8 @@ export interface TableLine {
 export interface Fixture {
   a: string;
   b: string;
+  /** The match it is, where known: for how long a series it is. */
+  match?: string;
 }
 
 /** Where a team stands against the cut of a table still being played. */

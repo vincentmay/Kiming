@@ -1,0 +1,582 @@
+{
+  "cargoquery": [
+    {
+      "title": {
+        "player": "Canyon",
+        "team": "Gen.G",
+        "joined": "2025-11-19",
+        "left": "2026-11-16",
+        "contract": "",
+        "current": "0",
+        "next": "Hanwha Life Esports",
+        "retired": "0",
+        "role": "Jungle",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Chovy",
+        "team": "Gen.G",
+        "joined": "2024-11-20",
+        "left": "",
+        "contract": "2027-11-15",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Mid",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Cloud (Moon Hyeon-ho)",
+        "team": "Gen.G",
+        "joined": "2026-11-24",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Support",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Duro",
+        "team": "Gen.G",
+        "joined": "2024-11-20",
+        "left": "2026-11-24",
+        "contract": "",
+        "current": "0",
+        "next": "",
+        "retired": "0",
+        "role": "Support",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Halpern",
+        "team": "Gen.G",
+        "joined": "2022-01-25",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Kiin",
+        "team": "Gen.G",
+        "joined": "2024-11-20",
+        "left": "2026-11-16",
+        "contract": "",
+        "current": "0",
+        "next": "Hanwha Life Esports",
+        "retired": "0",
+        "role": "Top",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Lyn",
+        "team": "Gen.G",
+        "joined": "2025-11-28",
+        "left": "2026-11-16",
+        "contract": "",
+        "current": "0",
+        "next": "Nongshim RedForce",
+        "retired": "0",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Nova (Park Chan-ho)",
+        "team": "Gen.G",
+        "joined": "2025-12-23",
+        "left": "2026-11-16",
+        "contract": "",
+        "current": "0",
+        "next": "",
+        "retired": "1",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Ruler",
+        "team": "Gen.G",
+        "joined": "2024-11-20",
+        "left": "",
+        "contract": "2027-11-15",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Bot",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Ryu",
+        "team": "Gen.G",
+        "joined": "2025-11-17",
+        "left": "",
+        "contract": "2028-11-20",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Head Coach",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Sharvel",
+        "team": "Gen.G",
+        "joined": "2026-11-24",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Jungle",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Siwoo",
+        "team": "Gen.G",
+        "joined": "2026-11-24",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Top",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Yeji",
+        "team": "Gen.G",
+        "joined": "2022-01-27",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Bang",
+        "team": "T1",
+        "joined": "2025-02-25",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Boxer (Lim Yo-hwan)",
+        "team": "T1",
+        "joined": "2019-12-08",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer & Content Creator",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Doran (Choi Hyeon-jun)",
+        "team": "T1",
+        "joined": "2024-11-19",
+        "left": "2026-11-19",
+        "contract": "",
+        "current": "0",
+        "next": "Dplus Kia",
+        "retired": "0",
+        "role": "Top",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Easyhoon",
+        "team": "T1",
+        "joined": "2026-04-22",
+        "left": "",
+        "contract": "2026-11-16",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Faker",
+        "team": "T1",
+        "joined": "2019-12-08",
+        "left": "",
+        "contract": "2029-11-19",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Mid/Part-Owner",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Flame",
+        "team": "T1",
+        "joined": "2022-05-15",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "GBM",
+        "team": "T1",
+        "joined": "2025-01-15",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Joe Marsh",
+        "team": "T1",
+        "joined": "2019-12-08",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Chief Executive Officer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Keria",
+        "team": "T1",
+        "joined": "2020-11-17",
+        "left": "",
+        "contract": "2029-11-19",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Support",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "kkOma",
+        "team": "T1",
+        "joined": "2023-11-20",
+        "left": "2026-11-21",
+        "contract": "",
+        "current": "0",
+        "next": "",
+        "retired": "1",
+        "role": "Head Coach",
+        "modifier": "",
+        "status": "inactive",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "MaRin",
+        "team": "T1",
+        "joined": "2026-03-31",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Mata",
+        "team": "T1",
+        "joined": "2024-11-21",
+        "left": "2026-11-21",
+        "contract": "",
+        "current": "0",
+        "next": "",
+        "retired": "1",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Oner",
+        "team": "T1",
+        "joined": "2020-12-01",
+        "left": "",
+        "contract": "2028-11-20",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Jungle",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Peyz",
+        "team": "T1",
+        "joined": "2025-11-19",
+        "left": "",
+        "contract": "2028-11-20",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Bot",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Roach",
+        "team": "T1",
+        "joined": "2026-11-23",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Head Coach",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Sangho",
+        "team": "T1",
+        "joined": "2025-09-12",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Tom (Im Jae-hyeon)",
+        "team": "T1",
+        "joined": "2022-11-28",
+        "left": "2026-11-21",
+        "contract": "",
+        "current": "0",
+        "next": "",
+        "retired": "1",
+        "role": "Interim Head Coach",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "UmTi",
+        "team": "T1",
+        "joined": "2026-11-23",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Coach",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Untara",
+        "team": "T1",
+        "joined": "2023-12-22",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Wolf (Lee Jae-wan)",
+        "team": "T1",
+        "joined": "2020-04-12",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Streamer",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    },
+    {
+      "title": {
+        "player": "Zeus",
+        "team": "T1",
+        "joined": "2026-11-25",
+        "left": "",
+        "contract": "",
+        "current": "1",
+        "next": "",
+        "retired": "",
+        "role": "Top",
+        "modifier": "",
+        "status": "",
+        "joined__precision": "1",
+        "left__precision": ""
+      }
+    }
+  ]
+}

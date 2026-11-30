@@ -6,7 +6,19 @@ import { ChevronDown, Star } from "lucide-react";
 import { useState } from "react";
 import type { Board } from "./board";
 import { useBoard } from "./board";
-import { Mark, Movers, RatingRange, SideBySide, nameOfPlace } from "./charts";
+import { groupName } from "../lib/ratings";
+import {
+  Mark,
+  Movers,
+  RangeBar,
+  RatingRange,
+  SideBySide,
+  Spark,
+  nameOfPlace,
+  rangeOf,
+} from "./charts";
+import { AboutRatings } from "./about-ratings";
+import { LeaguePicks, Leagues } from "./leagues";
 import { Back, Go } from "./links";
 import { CardSky } from "./sky";
 import {
@@ -68,9 +80,18 @@ export function PlaceRows({
   full?: boolean;
 }) {
   const { atlas, times } = board;
+  const shown = system.places.slice(0, limit);
+  // Kiming's strengths: each with the stretch it may be off on the table's own scale, and its
+  // weeks as a line, where the store keeps them.
+  const scale = rangeOf(shown);
+  const trend = shown.some((p) => (p.trend?.length ?? 0) > 1);
   return (
-    <div className="bx-panel bx-rr" data-moves={system.moves ? "" : undefined}>
-      {system.places.slice(0, limit).map((p) => {
+    <div
+      className="bx-panel bx-rr"
+      data-moves={system.moves ? "" : undefined}
+      data-trend={trend ? "" : undefined}
+    >
+      {shown.map((p) => {
         const known = p.id ? atlas.competitor(p.id) : undefined;
         const sub = full
           ? [
@@ -79,6 +100,7 @@ export function PlaceRows({
               p.lastPlayed ? `last ${times.date(p.lastPlayed)}` : undefined,
             ].filter(Boolean)
           : [];
+        const tag = full && p.league ? groupName(p.league) : undefined;
         const body = (
           <>
             <span className="bx-rr-n">{p.rank}</span>
@@ -90,13 +112,24 @@ export function PlaceRows({
                   <Star size={13} className="bx-starred" aria-label="You follow this" />
                 ) : null}
               </b>
-              {sub.length ? <small>{sub.join(" · ")}</small> : null}
+              {sub.length || tag ? (
+                <small>
+                  {tag ? <span className="bx-rr-tag">{tag}</span> : null}
+                  {sub.join(" · ")}
+                </small>
+              ) : null}
             </span>
             {system.moves ? <Move change={p.change} /> : null}
+            {trend ? <Spark values={p.trend} /> : null}
             <span className="bx-rr-v">
-              {amount(p, system)}
-              {full && p.deviation ? (
-                <small aria-label={`give or take ${p.deviation}`}>± {p.deviation}</small>
+              <span>
+                {amount(p, system)}
+                {full && p.deviation ? (
+                  <small aria-label={`give or take ${p.deviation}`}> ±{p.deviation}</small>
+                ) : null}
+              </span>
+              {scale && p.deviation ? (
+                <RangeBar value={p.value} deviation={p.deviation} {...scale} />
               ) : null}
             </span>
           </>
@@ -145,11 +178,20 @@ const FIRST = 20;
 /**
  * A game's whole table in one of its systems, as far down as the system is kept, with what can
  * be drawn from it beside. Without a choice it opens on the table somebody else keeps, where
- * there is one: a team's "World ranking" figure leads here.
+ * there is one: a team's figure of that ranking leads here.
  */
-export function RankingPage({ discipline, by }: { discipline: string; by?: SystemId }) {
+export function RankingPage({
+  discipline,
+  by,
+  league,
+}: {
+  discipline: string;
+  by?: SystemId;
+  /** Kiming's table of one group of teams alone (`tier:a`). */
+  league?: string;
+}) {
   const own = useBoard();
-  const { systems, board, waiting } = useSystems(own, discipline);
+  const { systems, board, waiting } = useSystems(own, discipline, league);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const { atlas } = board;
@@ -166,7 +208,10 @@ export function RankingPage({ discipline, by }: { discipline: string; by?: Syste
     );
   }
   const system =
-    systems.find((s) => s.id === by) ?? systems.find((s) => s.id === "official") ?? systems[0]!;
+    systems.find((s) => s.id === (league ? "kiming" : by)) ??
+    systems.find((s) => s.id === "official") ??
+    systems[0]!;
+  const kimingShown = system.id === "kiming";
   const kiming = systems.find((s) => s.id === "kiming");
   const official = systems.find((s) => s.id === "official");
   const d = atlas.discipline(discipline as Ranking["discipline"]);
@@ -178,7 +223,7 @@ export function RankingPage({ discipline, by }: { discipline: string; by?: Syste
     void navigate({
       to: "/ranking/$discipline",
       params: { discipline },
-      search: { by: id },
+      search: { by: id, ...(id === "kiming" && league ? { league } : {}) },
       replace: true,
       resetScroll: false,
     });
@@ -191,11 +236,15 @@ export function RankingPage({ discipline, by }: { discipline: string; by?: Syste
         <div className="bx-ent-in">
           <div className="bx-eh">
             <div>
-              <h1>{system.title}</h1>
+              <h1>
+                {kimingShown && league ? `${groupName(league)} · ` : ""}
+                {system.title}
+              </h1>
               <p>
                 {d.name} · {count} {who}
                 {system.day ? ` · ${dayOf(system.day, board)}` : ""}
               </p>
+              {system.about ? <p className="bx-rr-about">{system.about}</p> : null}
             </div>
           </div>
           {games.length > 1 ? (
@@ -217,10 +266,14 @@ export function RankingPage({ discipline, by }: { discipline: string; by?: Syste
         </div>
       </TopCard>
       <SystemTabs systems={systems} value={system.id} onChange={choose} />
+      {kimingShown ? <LeaguePicks game={discipline} league={league} /> : null}
       <div className="bx-e-cols bx-rr-cols">
         <div>
           <h2 className="bx-h2">
-            {system.unit === "rating" ? "By rating" : "By points"}
+            <span className="bx-rr-h">
+              {system.unit === "rating" ? "By rating" : "By points"}
+              {kimingShown ? <AboutRatings /> : null}
+            </span>
             <small>
               {count} {who}
             </small>
@@ -249,9 +302,10 @@ export function RankingPage({ discipline, by }: { discipline: string; by?: Syste
             <RatingRange system={system} board={board} />
           ) : null}
           {system.moves ? <Movers system={system} board={board} /> : null}
-          {kiming && official && official.unit === "points" ? (
+          {kiming && official && official.unit === "points" && !league ? (
             <SideBySide left={official} right={kiming} board={board} />
           ) : null}
+          {kimingShown && !league ? <Leagues game={discipline} board={board} /> : null}
         </div>
       </div>
     </>

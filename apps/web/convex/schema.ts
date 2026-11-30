@@ -14,6 +14,8 @@ import {
   match,
   organization,
   ranking,
+  squadMember,
+  squadMove,
   stint,
   tenure,
   tournament,
@@ -228,6 +230,21 @@ export default defineSchema({
     checked: v.string(),
   }).index("by_player", ["player"]),
   /**
+   * A League team's roster as it stands now, from Leaguepedia (`squads.ts`): who is in it with
+   * their role, standing and contract, and the changes announced in the last six months. One row
+   * per team, written when the wiki's answer changes; the day it was asked is kept in `digests`.
+   * Read by the team's page and its players' pages, never by the world's frame.
+   */
+  squads: defineTable({
+    team: v.string(),
+    game: disciplineId,
+    src: v.literal("leaguepedia"),
+    /** The wiki's name for the team: its page. */
+    page: v.string(),
+    members: v.array(squadMember),
+    moves: v.array(squadMove),
+  }).index("by_team", ["team"]),
+  /**
    * Every series two teams have played against each other, as far back as a source has them.
    * Kept apart from the matches: it is asked for by pair, and reaches back years.
    */
@@ -327,9 +344,77 @@ export default defineSchema({
     series: v.number(),
     lastPlayed: v.number(),
     rank: v.optional(v.number()),
+    /** The group its strength is measured against: `tier:a`, later a league's id. */
+    league: v.optional(v.string()),
   })
     .index("by_team", ["team"])
-    .index("by_game_and_rank", ["game", "rank"]),
+    .index("by_game_and_rank", ["game", "rank"])
+    // A group's placed teams, best first (`ratings.group`).
+    .index("by_game_and_league_and_rank", ["game", "league", "rank"]),
+  /**
+   * Where each group of teams stands in Kiming's strengths, per game (RATINGS.md §4.6): for now
+   * the tiers, whose middles the fit works out with the teams; a league's own row can join them
+   * under its own key. Written by the daily recompute where a figure changed.
+   */
+  ratingGroups: defineTable({
+    game: disciplineId,
+    /** `tier:s` … `tier:d`; later `league:<id>`. */
+    key: v.string(),
+    kind: v.union(v.literal("tier"), v.literal("league")),
+    rating: v.number(),
+    deviation: v.number(),
+    /** Teams of the group with a strength, seen within half a year. */
+    teams: v.number(),
+    /** Its best placed teams, best first, three at most. */
+    best: v.array(v.string()),
+  }).index("by_game_and_key", ["game", "key"]),
+  /**
+   * Kiming's strengths over time, one point a week (the Monday's fit) per team and per group,
+   * as they were known then: a point is never rewritten. A point that would say the same as the
+   * one before is not written, so a gap means "unchanged". `key` is the team's id, or
+   * `group:<game>:<group key>` for a group.
+   */
+  ratingHistory: defineTable({
+    key: v.string(),
+    game: disciplineId,
+    at: v.number(),
+    rating: v.number(),
+    deviation: v.number(),
+  }).index("by_key_and_at", ["key", "at"]),
+  /**
+   * A team's season measured against its strength (RATINGS.md §9.3): its series counted week by
+   * week, each with the chance it was given before it was played (`season.ts` in the domain).
+   */
+  ratingSeasons: defineTable({
+    team: v.string(),
+    game: disciplineId,
+    /** The calendar year. */
+    season: v.string(),
+    /** The Monday up to which series are counted. */
+    through: v.number(),
+    played: v.number(),
+    /** A draw counts half. */
+    won: v.number(),
+    expected: v.number(),
+    /** Σ p(1 − p): how far `won − expected` may stray by luck alone, squared. */
+    variance: v.number(),
+    /** The opponents' strengths, added up. */
+    schedule: v.number(),
+    peak: v.optional(v.object({ at: v.number(), rating: v.number() })),
+    start: v.optional(v.object({ at: v.number(), rating: v.number() })),
+  }).index("by_team_and_season", ["team", "season"]),
+  /**
+   * Where the ratings' jobs stand: per game the last Monday whose strengths were written to
+   * the history (`week`), and the copy of the event line-ups the recompute keeps in file
+   * storage (`file`), with the time of the last change to `lineups` it holds (`mark`).
+   */
+  ratingMeta: defineTable({
+    key: v.string(),
+    at: v.number(),
+    week: v.optional(v.number()),
+    file: v.optional(v.id("_storage")),
+    mark: v.optional(v.number()),
+  }).index("by_key", ["key"]),
   /**
    * What a signed-in viewer follows. With the account's calendar address and its alerts (the
    * tables below) this is all an account holds.

@@ -1,0 +1,1357 @@
+{
+  "cargoquery": [
+    {
+      "title": {
+        "player": "CuVee",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Roach",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Peanut",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Fly (Song Yong-jun)",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Ruler",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Life",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Edgar",
+        "team": "Gen.G",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "TrAce",
+        "team": "Gen.G",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "oDin (Ju Yeong-dal)",
+        "team": "Gen.G",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-01-10_46",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "SeongHwan",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-07-07_94",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Kuzan",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-07-07_94",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Rich (Lee Jae-won)",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-07-07_94",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Asper",
+        "team": "Gen.G",
+        "end": "2019-11-18",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-07-07_94",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Ruler",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-10-07_21",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Life",
+        "team": "Gen.G",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-11-03_127",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Rascal",
+        "team": "Gen.G",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-11-20_54",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Clid",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-11-20_55",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bdd",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-11-20_55",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Kellin",
+        "team": "Gen.G",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-17_84",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Tom (Im Jae-hyeon)",
+        "team": "Gen.G",
+        "end": "2022-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2020-03-08_153",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Life",
+        "team": "Gen.G",
+        "end": "2022-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-16_200",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "oDin (Ju Yeong-dal)",
+        "team": "Gen.G",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-17_83",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Lyn",
+        "team": "Gen.G",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-17_83",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Flawless",
+        "team": "Gen.G",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-30_71",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Ggoong",
+        "team": "Gen.G",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-30_71",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Karis",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-30_72",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Burdol",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-03-07_16",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Life",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-04-11_156",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Doran (Choi Hyeon-jun)",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-11-24_37",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Peanut",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-11-24_37",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Chovy",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-11-24_37",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Lehends",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-11-24_37",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Score",
+        "team": "Gen.G",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-11-30_52",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Mafa",
+        "team": "Gen.G",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-11-30_52",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Museong",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-11-30_52",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "YoungJae",
+        "team": "Gen.G",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-12-27_34",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Chovy",
+        "team": "Gen.G",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-06-15_84",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Peanut",
+        "team": "Gen.G",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-21_87",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Doran (Choi Hyeon-jun)",
+        "team": "Gen.G",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-22_89",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Peyz",
+        "team": "Gen.G",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-22_89",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Delight",
+        "team": "Gen.G",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-22_89",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Museong",
+        "team": "Gen.G",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-29_30",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Kiin",
+        "team": "Gen.G",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-30_39",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Canyon",
+        "team": "Gen.G",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-30_39",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Chovy",
+        "team": "Gen.G",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-30_39",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Lehends",
+        "team": "Gen.G",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-30_39",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "KIM (Kim Jeong-soo)",
+        "team": "Gen.G",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-30_39",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Helper (Kwon Yeong-jae)",
+        "team": "Gen.G",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-30_39",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Mata",
+        "team": "Gen.G",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-30_39",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Kiin",
+        "team": "Gen.G",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_45",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Canyon",
+        "team": "Gen.G",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_45",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Chovy",
+        "team": "Gen.G",
+        "end": "2027-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_45",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Ruler",
+        "team": "Gen.G",
+        "end": "2027-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_45",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Duro",
+        "team": "Gen.G",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_45",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "KIM (Kim Jeong-soo)",
+        "team": "Gen.G",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_45",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Helper (Kwon Yeong-jae)",
+        "team": "Gen.G",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_45",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Lyn",
+        "team": "Gen.G",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_45",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Duro",
+        "team": "Gen.G",
+        "end": "2027-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-11-12_12",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Canyon",
+        "team": "Gen.G",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-01-11_51",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Ryu",
+        "team": "Gen.G",
+        "end": "2028-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-01-11_51",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Lyn",
+        "team": "Gen.G",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-01-11_51",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Nova (Park Chan-ho)",
+        "team": "Gen.G",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-01-11_51",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Moment",
+        "team": "T1",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_119",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Canna",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Cuzz",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Ellim",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Faker",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Effort",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Kuri",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Roach",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Gumayusi",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Gori",
+        "team": "T1",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_30",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Teddy",
+        "team": "T1",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_30",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Comet",
+        "team": "T1",
+        "end": "2020-11-16",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_30",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Kim  (Kim Jeong-soo)",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "",
+        "news": "News/2019-12-08_31",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Closer (Lee Ju-hyeon)",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "",
+        "news": "News/2020-05-31_52",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Teddy",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "",
+        "news": "News/2020-06-19_24",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Daeny",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-08_170",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Zefa",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-08_170",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Polt",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-08_170",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Keria",
+        "team": "T1",
+        "end": "2022-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-17_82",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Gumayusi",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-25_39",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Zeus",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-26_37",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Canna",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-11-29_37",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Ellim",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-12-02_44",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Oner",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2020-12-02_44",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Moment",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-01-14_60",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Stardust (Son Seok-hee)",
+        "team": "T1",
+        "end": "2021-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-03-07_15",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Oner",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-12-02_35",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Faker",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-12-02_35",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Gumayusi",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-12-02_35",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Asper",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-12-02_35",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bengi",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-12-05_20",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Moment",
+        "team": "T1",
+        "end": "2022-11-21",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-12-05_20",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Polt",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2021-12-05_20",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Keria",
+        "team": "T1",
+        "end": "2023-11-15",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-05-10_12",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Keria",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-06-09_29",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Zeus",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-06-15_83",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Bengi",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-20_28",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Faker",
+        "team": "T1",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-29_28",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Roach",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-29_28",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Sky (Kim Ha-neul)",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-11-29_28",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Tom (Im Jae-hyeon)",
+        "team": "T1",
+        "end": "2023-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2022-12-08_37",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Oner",
+        "team": "T1",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-02-07_11",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Zeus",
+        "team": "T1",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-26_18",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Gumayusi",
+        "team": "T1",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-26_18",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Keria",
+        "team": "T1",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-26_18",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "kkOma",
+        "team": "T1",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-26_18",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Roach",
+        "team": "T1",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-26_18",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Tom (Im Jae-hyeon)",
+        "team": "T1",
+        "end": "2024-11-18",
+        "text": "",
+        "removal": "0",
+        "news": "News/2023-11-26_18",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Doran (Choi Hyeon-jun)",
+        "team": "T1",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_43",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Oner",
+        "team": "T1",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_43",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Gumayusi",
+        "team": "T1",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_43",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Keria",
+        "team": "T1",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_43",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Mata",
+        "team": "T1",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_43",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Tom (Im Jae-hyeon)",
+        "team": "T1",
+        "end": "2025-11-17",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-01-17_43",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Faker",
+        "team": "T1",
+        "end": "2029-11-19",
+        "text": "",
+        "removal": "0",
+        "news": "News/2025-11-04_15",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Doran (Choi Hyeon-jun)",
+        "team": "T1",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-01-11_49",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Peyz",
+        "team": "T1",
+        "end": "2028-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-01-11_49",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Tom (Im Jae-hyeon)",
+        "team": "T1",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-01-11_49",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Oner",
+        "team": "T1",
+        "end": "2028-11-20",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-04-29_38",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Easyhoon",
+        "team": "T1",
+        "end": "2026-11-16",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-04-29_38",
+        "end__precision": "1"
+      }
+    },
+    {
+      "title": {
+        "player": "Keria",
+        "team": "T1",
+        "end": "2029-11-19",
+        "text": "",
+        "removal": "0",
+        "news": "News/2026-07-07_10",
+        "end__precision": "1"
+      }
+    }
+  ]
+}

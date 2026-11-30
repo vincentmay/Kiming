@@ -238,7 +238,7 @@ function readStep(
         if (result.result !== "next" && result.result !== "live") continue;
         if (seen.has(result.matchId) || !result.opponent) continue;
         seen.add(result.matchId);
-        fixtures.push({ a: row.competitorId, b: result.opponent });
+        fixtures.push({ a: row.competitorId, b: result.opponent, match: result.matchId });
       }
     table = {
       lines,

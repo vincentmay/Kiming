@@ -357,8 +357,27 @@ function speedOf(text: string | undefined): NonNullable<Tournament["timeControl"
 }
 
 /**
+ * FIDE's class of a clock as the written games give it ("2700+30", "40/5400+30:1800+30"): the
+ * time each player has for sixty moves, its first period's base and sixty increments, is sixty
+ * minutes or more for a standard game, more than ten for a rapid one, and ten or less for blitz
+ * (FIDE Laws of Chess, appendices A and B). Nothing for a clock it cannot read.
+ */
+export function speedOfClock(
+  clock: string | undefined,
+): NonNullable<Tournament["timeControl"]>["speed"] {
+  const first = clock?.split(":")[0]?.replace(/^\d+\//, "");
+  const match = first ? /^(\d+)(?:\+(\d+))?$/.exec(first) : null;
+  if (!match) return undefined;
+  const minutes = (Number(match[1]) + 60 * Number(match[2] ?? 0)) / 60;
+  if (minutes <= 0) return undefined;
+  return minutes >= 60 ? "standard" : minutes > 10 ? "rapid" : "blitz";
+}
+
+/**
  * The time control of an event: the organiser's words and FIDE's class from the broadcast,
- * and the clock the most games read were played with. Nothing where none of it is known.
+ * and the clock the most games read were played with. Where the broadcast names no class, the
+ * clock gives it (`speedOfClock`), so that a game's chances know how fast it is played
+ * (RATINGS.md §8). Nothing where none of it is known.
  */
 export function timeControlOf(
   tour: LichessTour,
@@ -369,7 +388,7 @@ export function timeControlOf(
     if (g.timeControl) counts.set(g.timeControl, (counts.get(g.timeControl) ?? 0) + 1);
   const clock = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
   const text = tour.info?.tc?.trim() || undefined;
-  const speed = speedOf(tour.info?.fideTC);
+  const speed = speedOf(tour.info?.fideTC) ?? speedOfClock(clock);
   if (!text && !speed && !clock) return undefined;
   return { ...(text && { text }), ...(speed && { speed }), ...(clock && { clock }) };
 }
