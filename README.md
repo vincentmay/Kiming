@@ -1,11 +1,25 @@
-# Bearing
+# Kiming
 
 Everything you follow, in one clear view: what is on, what is next, where it stands. A web app for
-following esports schedules and tournaments in Counter-Strike 2, League of Legends, Rocket League,
-chess and Trackmania.
+following esports and chess: Counter-Strike 2, League of Legends, Rocket League, chess and
+Trackmania. It runs at [kiming.vincentmay.com](https://kiming.vincentmay.com). Its code name, used
+for the packages and the Pages project, is Bearing.
 
-What is to be built, and what has been decided, is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
-The identity is in [docs/BRAND.md](docs/BRAND.md) and is binding.
+Four tabs: **Live** (one match in front on the sky of the hour, then what else is on), **Schedule**
+(any day, event by event), **Rankings** (Kiming's own rating beside Valve's and FIDE's) and
+**Following**. Search opens over any page with Ctrl K. Scores can be hidden ("Hide scores"), two
+teams, players or organisations compared, and alerts and calendar feeds taken for anything
+followed.
+
+| Document                                                                 | What is in it                                                     |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)                             | What the app must do, what is decided, known gaps, open questions |
+| [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md)                             | Every source: what it gives, its terms, its cost; broadcasts      |
+| [docs/FORMATS.md](docs/FORMATS.md)                                       | How an event's format is read from its matches and drawn          |
+| [docs/research/RATINGS.md](docs/research/RATINGS.md)                     | The study behind Kiming's ratings and chances                     |
+| [docs/research/HISTORY-PLAN.md](docs/research/HISTORY-PLAN.md)           | How Kiming gets every game's history back to its start            |
+| [docs/BRAND-CORE.md](docs/BRAND-CORE.md), [docs/BRAND.md](docs/BRAND.md) | Who it is for and why; the earlier Bearing identity               |
+| [docs/LIQUIPEDIA-APPLICATION.md](docs/LIQUIPEDIA-APPLICATION.md)         | The application Liquipedia refused, for the record                |
 
 ## Run it
 
@@ -20,23 +34,29 @@ so there is always something to follow.
 
 ## Layout
 
-| Path                   | What it is                                                              |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `packages/domain`      | The canonical model, what is derived from it, the sample world, and the |
-|                        | mapping of each real source into the model. One dependency: chessops,   |
-|                        | for the rules of chess.                                                 |
-| `apps/web/src/bearing` | Every screen, the shared pieces and `bearing.css`.                      |
-| `apps/web/src/lib`     | Where the world comes from, follows, accounts, settings on the device.  |
-| `apps/web/convex`      | The backend: Bearing's own store, the sources that fill it, follows.    |
-| `scripts`              | Browser checks that run against the dev server.                         |
-| `docs`                 | Requirements, identity, data sources, and the design rounds.            |
+| Path                   | What it is                                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/domain`      | The canonical model, what is derived from it (formats, ratings and chances, seasons), the sample world, and one mapper per source. One dependency: chessops |
+| `apps/web/src/bearing` | Every screen and its CSS: `bearing.css` (tokens), `kiming.css` (the design), `pages-*.css`                                                                  |
+| `apps/web/src/lib`     | Where the world comes from, follows, accounts, ratings, hidden scores, the sky, settings on the device                                                      |
+| `apps/web/convex`      | The backend: Kiming's own store, one job per source, health, ratings, alerts, calendars, shared pictures, the edge snapshot                                 |
+| `apps/web/functions`   | The Pages Function that serves the shared snapshot (`/data/`) and link previews                                                                             |
+| `scripts`              | Browser checks against the dev server or the public site; icon, picture and key makers; `research/` for the studies                                         |
+| `docs`                 | The documents above                                                                                                                                         |
 
 ## Checks
 
 ```sh
-vp check                     # format, lint, types
-vp run -r test               # domain tests
+vp check                     # format, lint, types (from the repo root, as CI does)
+vp run -r test               # the domain's tests and the backend's (apps/web/convex/*.test.ts)
 vp run -r build              # production build
+pnpm ready                   # all three
+```
+
+Against the dev server (the first three keep the app on the browser's own sample, so they give
+the same result whether or not a backend is configured):
+
+```sh
 node scripts/app-shots.mjs   # every screen, light and dark, phone and wide
 node scripts/app-motion.mjs  # plays the sample forward and checks the live behaviour
 node scripts/app-states.mjs  # waiting, could not load, nothing followed, nothing found
@@ -47,17 +67,25 @@ node scripts/app-account.mjs # signing in and follows in the account; needs a Cl
 Against the public site (or any address given as the first argument):
 
 ```sh
-node scripts/site-sweep.mjs     # every kind of page, both themes, both sizes; follows every link
-node scripts/site-features.mjs  # every feature used as a person would, each with a check
-node scripts/site-load.mjs      # what a first and a second visit cost, and when things appear
-node scripts/site-tabs.mjs      # what moving between tabs shows and transfers
-node scripts/site-parts.mjs     # moving between the parts of one event keeps the page
+node scripts/site-sweep.mjs       # every kind of page, both themes, both sizes; follows every link
+node scripts/site-features.mjs    # every feature used as a person would, each with a check
+node scripts/site-load.mjs        # what a first and a second visit cost, and when things appear
+node scripts/site-tabs.mjs        # what moving between tabs shows and transfers
+node scripts/site-parts.mjs       # moving between the parts of one event keeps the page
 node scripts/site-chess-live.mjs  # a game being played, move for move against Lichess
-vp run -r test               # also runs the backend's own tests (apps/web/convex/*.test.ts)
 ```
 
-The four scripts need the dev server. The first three keep the app on the browser's own sample,
-so they give the same result whether or not a backend is configured.
+Makers, run by hand when what they draw from changes:
+
+```sh
+node scripts/icons.mjs         # every app icon, from the mark in logo.tsx
+node scripts/share-assets.mjs  # the fonts and lockup the backend draws link pictures with
+pnpm alert-keys                # a key pair for push alerts, with the commands that set it
+```
+
+`scripts/research/` holds the read-only checks of the store against its sources
+(`snapshot.mjs`, `audit-store.mjs`, `chess-check.mjs`, `wiki-major.mjs`) and the ratings study
+(`ratings/run.ts`, see [docs/research/RATINGS.md](docs/research/RATINGS.md)).
 
 In development, `window.bearing.pause()` and `window.bearing.step(n)` drive the browser's sample
 by hand, and `?world=slow` or `?world=fail` on any address shows the waiting and the failed state.
@@ -73,7 +101,8 @@ device. The variables are described in [apps/web/.env.example](apps/web/.env.exa
 2. **Clerk.** Create an application, and in it a JWT template named `convex`. Then:
    - `npx convex env set CLERK_JWT_ISSUER_DOMAIN <the template's issuer>`
    - put the publishable key into `apps/web/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY`
-3. Restart the dev server. The app now reads Bearing's store, and Settings offers an account.
+3. Restart the dev server. The app now reads Kiming's store, and Settings offers an account.
+   The shared data (`/data/`) is then passed on to the live site, as for every visitor.
 
 A new deployment holds the sample world, played forward on the server while anyone is looking, so
 every open screen sees the same moment. To switch a deployment to real data and back:
@@ -84,8 +113,13 @@ npx convex run sample:reset     # back to the sample
 ```
 
 Real data comes from Lichess broadcasts (chess, no key) and PandaScore (Counter-Strike 2, League
-of Legends, Rocket League), which needs a free token on the deployment. What happens inside a
-League game comes from the feed behind lolesports.com, which is optional and unofficial:
+of Legends, Rocket League), which needs a free token on the deployment. The other sources are
+optional, each switched on by its variable on the deployment: the feed behind lolesports.com
+(`LOLESPORTS_KEY`, unofficial), Riot's official League data through GRID (`GRID_API_KEY`),
+start.gg (`STARTGG_TOKEN`) and ballchasing.com (`BALLCHASING_KEY`) for Rocket League, and Nadeo's
+services for Trackmania (`NADEO_LOGIN`, `NADEO_PASSWORD`). Leaguepedia is asked with a bot
+account where one is set (`LEAGUEPEDIA_BOT_USER`, `LEAGUEPEDIA_BOT_PASSWORD`); Valve's ranking
+files, Wikipedia and Wikidata need no key.
 
 ```sh
 npx convex env set PANDASCORE_TOKEN <token>
@@ -103,19 +137,21 @@ production deployment, accounts on a Clerk production instance, the web app on C
 ```sh
 cd apps/web && npx convex deploy    # the backend
 vp run -r build                     # the app, with apps/web/.env.production.local
-pnpm dlx wrangler pages deploy apps/web/dist --project-name bearing --branch master
+cd apps/web && pnpm dlx wrangler pages deploy dist --project-name bearing --branch master
 ```
 
 `apps/web/.env.production.local` (not in the repository) holds the production values of the
 `VITE_` variables: the address of the production deployment and the publishable key of Clerk's
-production instance. Wrangler asks for a sign-in to Cloudflare the first time.
+production instance. The Pages upload runs from `apps/web` so that its `functions/` (the shared
+snapshot and link previews) go with it. Wrangler asks for a sign-in to Cloudflare the first time.
 
 ## Licence
 
 The code is under the [GNU Affero General Public License, version 3](LICENSE): use it, change it,
 run it; if you run a changed version as a service, publish your changes under the same licence.
 
-The licence covers the code, not the data. What the app shows comes from Lichess, PandaScore and
-the feed behind lolesports.com, each under its own terms, which are free for non-commercial use
-only; see [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md). The name "Bearing" and its mark are not
+The licence covers the code, not the data. What the app shows comes from Lichess, PandaScore,
+Leaguepedia, GRID, the feed behind lolesports.com and the other sources in
+[docs/DATA-SOURCES.md](docs/DATA-SOURCES.md), each under its own terms, several of them free for
+non-commercial use only. The names "Kiming" and "Bearing" and their marks are not
 licensed for other products.

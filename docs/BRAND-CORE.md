@@ -73,9 +73,11 @@ Plain, exact, calm, honest. "T1 are out. Nothing else is scheduled for them this
 
 ## Open
 
-- Name: **Bearing**, chosen on 2026-11-16 ("get your bearings"; the steel part; a compass direction).
-- Identity: version 1 is written down in `BRAND.md` and shown in `docs/identity/bearing-identity.html`.
-  The rounds that led to it are `docs/identity/round-1.html` to `round-5.html`.
+- Name: **Kiming** since 2026-11-28; "Bearing", chosen on 2026-11-16, stays the code name (the
+  packages, the Pages project, `bearing.css`).
+- Identity: the Bearing identity is written down in `BRAND.md`; the Kiming design that replaced
+  it is described in sections 3 and 4 of `REQUIREMENTS.md`. The design rounds behind both were
+  removed from the repository on 2026-11-30 and are in git history.
 - Logo: no search for similar existing marks has been done. That check is owed before any public launch.
-- Domain: nothing bought yet. Within budget the clean options are bearinglive.com or watchbearing.com.
-- EU trade mark check for "Bearing" is still owed; a lawyer clears the name before any public launch.
+- Domain: the app runs at kiming.vincentmay.com; no domain of its own is bought.
+- EU trade mark check for "Kiming" is still owed; a lawyer clears the name before any public launch.

@@ -1,5 +1,7 @@
 // Screenshots of an identity board: one PNG per section, plus a phone-width pass.
-// Usage: node scripts/identity-shots.mjs docs/identity/round-4.html .local/identity4
+// Usage: node scripts/identity-shots.mjs <board.html> [out dir, default .local/identity]
+// (The design rounds it was written for, docs/identity/, were removed on 2026-11-30; they are
+// in git history.)
 // Sections are elements with class "route" or "sec". If the page has a typeface
 // switch ([data-face] buttons), the last one is clicked once to prove it works.
 import { chromium } from "@playwright/test";
@@ -7,7 +9,11 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [file = "docs/identity/round-1.html", out = ".local/identity"] = process.argv.slice(2);
+const [file, out = ".local/identity"] = process.argv.slice(2);
+if (!file) {
+  console.error("Usage: node scripts/identity-shots.mjs <board.html> [out dir]");
+  process.exit(1);
+}
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
 for (const [label, width] of [

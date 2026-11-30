@@ -1,8 +1,9 @@
 # Data sources
 
-State on 2026-11-16. Six sources are integrated and running; the rest are assessed below with what
-each would add and what it costs. Prices and terms were read on that day from the pages named;
-where a page could not be read, that is said.
+Written on 2026-11-16 and kept current since (last on 2026-11-30). Each source in use has its own
+section; the rest are assessed below with what each would add and what it costs. Prices and terms
+were read on the day a section names, from the pages named; where a page could not be read, that
+is said.
 
 Every adapter maps into the canonical model and records where a fact came from (`Provenance`), so
 a source can be swapped for another without touching a screen. The screens only ever read
@@ -10,13 +11,13 @@ Bearing's own store.
 
 ## What runs today
 
-| Game              | Source                                                 | What Bearing gets                                                                                                                                                                                                                          | What it does not get                                                                                                       |
-| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Chess             | Lichess broadcasts                                     | Events, rounds, pairings, results, the position and clocks of games in progress, players with title, rating, federation                                                                                                                    | Organiser, prize money, a format Bearing can draw (only "round robin" when named)                                          |
-| Counter-Strike 2  | PandaScore, free, and Valve's standings                | Events with stages, every match with its series score and the winner of each map, bracket links, teams, players, prize; the world ranking with points and places gained                                                                    | Map names, round scores, rounds, player statistics, when a player joined                                                   |
-| League of Legends | PandaScore, free, the lolesports feed, and Leaguepedia | The same, the length of each game, from the feed what happened inside it (kills, towers, dragons and barons by the minute, during the game and afterwards), and from Leaguepedia every game's picks, bans and player lines once it is over | Gold over time as a drawing; player lines while a game is still being played                                               |
-| Rocket League     | PandaScore, free                                       | The same as Counter-Strike                                                                                                                                                                                                                 | Goals, game scores                                                                                                         |
-| Trackmania        | Nadeo's own services (Meet API)                        | Cup of the Day and Cup of the Week (the Elite Cup's qualifiers): the qualifier's 64 fastest with their times, Division 1's finishing order, the track, drivers' countries                                                                  | Display names (only through Trackmania's OAuth API), the lower divisions, the round-by-round of a knockout, the LAN events |
+| Game              | Source                                                       | What Bearing gets                                                                                                                                                                                                                                                                                                                                                              | What it does not get                                                                                                       |
+| ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Chess             | Lichess broadcasts                                           | Events, rounds, pairings, results, the position and clocks of games in progress, players with title, rating, federation                                                                                                                                                                                                                                                        | Organiser, prize money, a format Bearing can draw (only "round robin" when named)                                          |
+| Counter-Strike 2  | PandaScore, free, Valve's standings, and Wikipedia           | Events with stages, every match with its series score and the winner of each map, bracket links, teams, players, prize; the world ranking with points and places gained; lineups dated to their first counted match; for Majors, every map's name and score                                                                                                                    | Map names and scores outside the Majors, rounds, player statistics, when a player joined                                   |
+| League of Legends | PandaScore, free, the lolesports feed, Leaguepedia, and GRID | The same, the length of each game, from the feed what happened inside it (kills, towers, dragons and barons by the minute, during the game and afterwards, the gold lead, players' lines while it is played), from Leaguepedia every game's picks, bans and player lines once it is over, rosters with contracts and careers, and from GRID Riot's official record of a series | Little: games before the recent years one by one                                                                           |
+| Rocket League     | PandaScore, free, start.gg, and ballchasing.com              | The same as Counter-Strike; from start.gg the open qualifiers and each game's goals; from ballchasing every player's line where fans uploaded the replays                                                                                                                                                                                                                      | Goals and lines for events start.gg does not run and replays nobody uploaded; when a player joined                         |
+| Trackmania        | Nadeo's own services (Meet API)                              | Cup of the Day and Cup of the Week (the Elite Cup's qualifiers): the qualifier's 64 fastest with their times, Division 1's finishing order, the track, drivers' countries                                                                                                                                                                                                      | Display names (only through Trackmania's OAuth API), the lower divisions, the round-by-round of a knockout, the LAN events |
 
 Team colours come from no source. The well-known ones are kept by hand in
 `packages/domain/src/sources/colors.ts`; a team that is not listed is drawn in ink.
@@ -28,10 +29,10 @@ tiers S, A and B (up to ten editions per game). Nothing is removed once it is ov
 2026-11-28, the owner's decision): screens read the events of the last sixty days at once, and an
 older event, team or player when a page asks for it.
 
-Because of the gaps in the right-hand column, a Counter-Strike map on real data shows who won it
-and nothing more, where the sample shows every round. League is the one team game whose full form
-of section 5 of the requirements is drawn from real data. For the others the data is in paid plans
-the owner has ruled out, or in Liquipedia (both below).
+Because of the gaps in the right-hand column, a Counter-Strike map outside the Majors shows who
+won it and nothing more, where the sample shows every round. League is the one team game whose
+full form of section 5 of the requirements is drawn from real data. For the others the data is in
+paid plans the owner has ruled out, or in Liquipedia (both below).
 
 ## Lichess
 
@@ -99,8 +100,11 @@ team's for a pair of teams about to meet, keeps the series between the two as th
 head-to-head, and asks again after three days. The first hundred of each team are also kept
 as that team's own history, which its page shows below the matches the store still has.
 
-Terms that matter: the stats plans are for uses that have nothing to do with betting, which fits.
-The token lives on the Convex deployment as `PANDASCORE_TOKEN`.
+Terms that matter ([terms](https://pandascore.co/terms), read 2026-11-28): the stats plans are for
+uses that have nothing to do with betting, which fits; its data is shown only on Kiming's own site
+(6.3); every page that shows it should say "Source: PandaScore" (6.4); data from a paid plan must
+be deleted when the plan ends (6.5). The token lives on the Convex deployment as
+`PANDASCORE_TOKEN`.
 
 ## The lolesports feed
 
@@ -218,7 +222,96 @@ tables: place, points, team, roster.
   for everyone to see; no terms forbid showing it. Not checked beyond that.
 - How it is used: once a day. The top sixty are kept; a team Bearing has is linked, the others
   are shown by name. Places gained are against the ranking before.
-- Not used yet, and there: each team's list of counted matches and winnings.
+- Since 2026-11-28 the lineup files of the ranked teams are read when a new ranking is out:
+  they list every counted match with its day and the five who played it, which dates when each
+  player began playing in a lineup (a day played, not a signing).
+- Not used yet, and there: the regional rankings, and each team's winnings.
+
+## Wikipedia, for the Counter-Strike Majors
+
+Since 2026-11-28 (`convex/wikipedia.ts`): the article of each Major that has begun is found once
+by its name and read every three hours while the event goes on, and once a day after it ends.
+Each `{{Esports match}}` template gives a map's name and its score in rounds; they are written
+into the matches the store has where the two agree on who won (34 of 34 did when first checked).
+An article that has not changed causes no write. No key. Licence CC BY-SA 4.0, credited.
+Outside the Majors Wikipedia rarely has maps.
+
+## start.gg (Rocket League)
+
+Since 2026-11-29 (`convex/startgg.ts`), when the deployment has `STARTGG_TOKEN`. Once a day the
+Rocket League tournaments around now are listed and the ones worth following read whole: an
+event PandaScore already has gets each game's goals added; one it lacks (the RLCS open
+qualifiers, big community events) is made from start.gg as tier C or D. While such an event is
+on, its changed sets are asked for every five to fifteen minutes. At most eighty requests a
+minute are allowed; Kiming asks one at a time, 0.8 s apart, and hands on only what changed. The
+licence, as quoted in a search result (the full text could not be read by program), allows using
+the data to run a website and forbids using it for advertising.
+
+## ballchasing.com (Rocket League)
+
+Since 2026-11-29 (`convex/ballchasing.ts`), when the deployment has `BALLCHASING_KEY`. Fans upload
+replays; for each finished series of tiers S to B that lacks its lines, Kiming looks for a group
+that names both teams around its day and reads each game's replay, only where the replays tell
+the same story as Kiming (as many games, each won by the same team). It keeps goals, assists,
+saves, shots, score, boost and demolitions per player. API use is allowed since 2026-11-18; the
+terms ask that the archive is read through the API and not copied, so only the series Kiming
+shows are looked for and only the lines a page shows are kept. Allowance: two requests a second,
+500 lists and 1,000 replays an hour; Kiming asks one at a time.
+
+## Wikidata and Wikimedia Commons
+
+Pictures of players no other source has (`convex/wikidata.ts`): chess players by their FIDE
+number, others by their Liquipedia page. Once a day, each player asked about once; each picture is
+shown with who took it and its licence. Wikidata is CC0; Commons pictures are freely licensed,
+file by file.
+
+## Broadcasts and recordings
+
+Researched on 2026-11-29. The rule: **a "watch again" link is a recording or a page that keeps
+showing the match, never a channel**, because a channel shows something else by the time anyone
+looks. Where there is no recording, nothing is offered.
+
+| Source                                                    | Live broadcasts                                                                                            | Recordings                                                                                                                                           | What Kiming uses                                                                                        |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| PandaScore (free)                                         | `streams_list[]`: `raw_url`, `embed_url`, `language`, `main`, `official` (the main one is always official) | None as a field. A YouTube `raw_url` is one video, which YouTube keeps after the broadcast, so it stands as the recording                            | Every entry, as `Match.streams`                                                                         |
+| lolesports feed                                           | `getEventDetails` → `streams[]` while live                                                                 | **Yes**: `match.games[].vods[]` with provider (YouTube, Twitch, AfreecaTV/SOOP), video id, language, and where the game starts and ends in the video | Each game's recordings in every language, from where the game begins. Live streams come from PandaScore |
+| start.gg                                                  | `Set.stream` (name and platform); `Tournament.streams`                                                     | `Set.vodUrl`: free text the organiser enters, for the whole set                                                                                      | Twitch set streams; `vodUrl` on game 1 when it is a video, not a channel                                |
+| Lichess broadcasts                                        | No stream field in the public API                                                                          | Each game's own page is its permanent replay                                                                                                         | The game's page as its stream and its recording                                                         |
+| Nadeo, trackmania.io, GRID, Valve, Wikipedia, ballchasing | Nothing Kiming reads                                                                                       | Nothing (ballchasing has replay files, not video)                                                                                                    | Nothing                                                                                                 |
+
+Checked on real answers: the Worlds 2026 final had 16 recordings a game on lolesports (YouTube
+for most languages, Twitch for Hungarian, SOOP for Korean); some have no start offset (the video
+starts at its beginning), a game that was not needed has none, and they appear some hours after
+the match.
+
+Not added, because each needs a new credential the owner would have to make: Twitch Helix
+(`/helix/videos?type=archive`, a channel's past broadcasts, from which a recording and its offset
+could be worked out) and the YouTube Data API (to confirm a video still exists; 10,000 units a
+day free). Nothing built needs either.
+
+**Watching inside the app.** A player is put in the page only when the viewer taps; until then
+nothing of another site loads and no third-party cookie is set. One player keeps going while the
+viewer browses (`WatchDock` in `apps/web/src/bearing/streams.tsx`): inline on the match's page, in
+a dock above the tab bar elsewhere. Moving between the two reloads the player.
+
+| Platform                    | Embed                                                                              | Rules that matter                                                                                                              | In Kiming                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| YouTube                     | `youtube-nocookie.com/embed/<id>?playsinline=1&start=<s>`                          | At least 200 × 200 px; nothing over the player or its controls; one autoplaying player at most; the Referer must reach YouTube | Live videos and recordings, from the game's start, inline on iPhone  |
+| Twitch                      | `player.twitch.tv/?channel=<name>` or `?video=v<id>&time=…`, with `&parent=<host>` | **At least 400 × 300 px**; `parent` must name the host (Kiming passes `location.hostname`); mobile browsers never autoplay     | Only where the player can be 400 px wide; otherwise opened on Twitch |
+| Kick                        | `player.kick.com/<channel>`                                                        | None published beyond the help article                                                                                         | Live channels                                                        |
+| SOOP, Huya, Douyu, Bilibili | No documented embed                                                                | —                                                                                                                              | Opened on their own sites                                            |
+| Lichess                     | `lichess.org/embed/broadcast/...`                                                  | —                                                                                                                              | Not used: Kiming draws the board itself                              |
+
+- On an iPhone home-screen app, inline playback needs `playsinline=1` and the iframe's
+  `allow="autoplay; fullscreen; picture-in-picture; encrypted-media"`; video never starts without
+  a tap. Checked in Chrome at iPhone size, not yet on a real iPhone.
+- Spoilers: Kiming never fetches or shows a recording's title or picture. The player itself shows
+  the title before it starts; lolesports' titles name who played, not who won. With scores hidden,
+  only game 1's recordings are offered, so the number of games played stays unsaid.
+- Headers: `apps/web/public/_headers` needs no change. If a `Content-Security-Policy` with
+  `frame-src` is ever added, it must allow `https://www.youtube-nocookie.com`,
+  `https://player.twitch.tv` and `https://player.kick.com`; a `Referrer-Policy: no-referrer` would
+  break YouTube's embeds.
 
 ## What Lichess's written games carry
 
@@ -377,20 +470,24 @@ the paid "Enterprise" plan, whose price is not published, and doing without:
 
 - Trackmania: since 2026-11-29 from Nadeo's own services (above).
 - Counter-Strike map names and scores: no free source is known.
-- Rocket League game scores: start.gg, with a token.
-- Prize money by place and transfers: from no source for now.
+- Rocket League game scores: start.gg (above).
+- Prize money by place and transfers: Leaguepedia for League; for the other games no source.
 
 ## Considered and not used
 
-| Source                       | Why not, for now                                                                                                                                                                                                                                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| start.gg                     | Free with a token the owner makes in their start.gg account. It carries Rocket League's official brackets and would add game scores. The next source to add                                                                                                                                                  |
-| Octane (octane.gg)           | Was the open source of Rocket League statistics, goals included. Its API no longer answers                                                                                                                                                                                                                   |
-| GRID                         | Had a free "Open Access" programme for Counter-Strike and Dota 2, and since 2025 holds ESL's data exclusively. On 2026-11-16 the programme's address shows commercial plans only, "custom-priced". Asking costs one message through the contact form; a free answer is unlikely                              |
-| BALLDONTLIE (Counter-Strike) | Not free: 39.99 US dollars a month. Has what nothing free has: map names and scores, every round with how it ended, economy, player lines per map. Its terms allow any use, paid products included, without naming it. Where it gets its data is not said. A week's trial needs a card. The owner's decision |
-| ballchasing.com              | Rocket League replays with full statistics, free with a token. Whether the professional matches are there complete was not confirmed                                                                                                                                                                         |
-| HLTV                         | No API, and reading its pages by program is against its terms                                                                                                                                                                                                                                                |
-| FIDE rating lists            | Lichess broadcasts already carry title and rating for every player in an event                                                                                                                                                                                                                               |
+| Source                       | Why not, for now                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Octane (octane.gg)           | Was the open source of Rocket League statistics, goals included. Its API no longer answers, and its domain is for sale                                                                                                                                                                                                                       |
+| GRID, for Counter-Strike     | Had a free "Open Access" programme for Counter-Strike and Dota 2, and since 2025 holds ESL's data exclusively. On 2026-11-16 the programme's address shows commercial plans only, "custom-priced". (Riot's League data on GRID is free and in use, above)                                                                                    |
+| BALLDONTLIE (Counter-Strike) | Not free: 39.99 US dollars a month. Has what nothing free has: map names and scores, every round with how it ended, economy, player lines per map. Its terms allow any use, paid products included, without naming it, but give no clearance from third parties; where it gets its data is not said. **Declined by the owner on 2026-11-16** |
+| PandaScore Historical        | From 400 € a game a month: map names, scores and player lines after each map. Clean terms, data deleted when the plan ends. Declined (no paid plans)                                                                                                                                                                                         |
+| FACEIT Data API              | Free key. Map scores and player statistics for FACEIT-run Counter-Strike (ESL Challenger League, ESEA), tier 2 and 3. Its terms pages refuse automated readers and must be read in a browser before building on it                                                                                                                           |
+| CS2 demos                    | Would give everything (rounds, economy, player lines), parsed with free tools. No legal supply: Valve and organisers do not publish them; HLTV hosts them and licenses them privately                                                                                                                                                        |
+| HLTV                         | No API, and reading its pages by program is against its terms                                                                                                                                                                                                                                                                                |
+| chess-results.com            | The organiser's own standings with tie-break values for nearly every event. No terms found; ask before reading it by program. Kiming links to it where Lichess names it as the official standings                                                                                                                                            |
+| Chess.com PubAPI             | Players, clubs and Chess.com's own online events, not over-the-board events. Its terms forbid copying its features                                                                                                                                                                                                                           |
+| FIDE rating lists            | Monthly lists of every rated player. "No reproduction or storage without FIDE's written permission". Lichess's list of FIDE players already gives each player's three ratings                                                                                                                                                                |
+| gol.gg, Oracle's Elixir      | League statistics. No API and no terms found; Kiming can compute the same from Leaguepedia                                                                                                                                                                                                                                                   |
 
 ## What the store costs to keep fresh
 
@@ -404,11 +501,19 @@ the largest reader of all; it now reads only what is being played, a third as of
 hourly run still compares what it fetches. Database I/O stood at 2.09 GB of the plan's 1 GB
 for November when this was written.
 
+Since 2026-11-28 the shared data (the last sixty days and what is settled) is one snapshot,
+`/data/world.json`, built from cached Convex queries and kept at Cloudflare's edge in five-minute
+buckets, so that visitors do not each read the store; only the live overlay and account data are
+Convex subscriptions. Reads fell from 7.6 GB on 2026-11-28 to about 1.3 GB a day after it. The
+account is on Convex's pay-as-you-go plan.
+
 ## Before going public
 
-Licensing decides what can be shown publicly, and every source Bearing has is free only while
-Bearing earns nothing: PandaScore's free plan, Liquipedia's free plan, and the lolesports feed,
-which has no terms at all. A Bearing behind `bearing.vincentmay.com`, free and open source, is
-inside all of them. A Bearing that earns money is not, and would need a paid agreement with
-PandaScore and Liquipedia and Riot's word on the feed; that is a cost to weigh against whatever it
-would earn, when the time comes. Team logos are licensed by nobody, which is why teams are discs.
+Licensing decides what can be shown publicly, and most sources Kiming has are free only while
+Kiming earns nothing: PandaScore's free plan, GRID's Open Access, the lolesports feed (which has
+no terms at all) and Nadeo's services. A Kiming at `kiming.vincentmay.com`, free and open source,
+is inside all of them. A Kiming that earns money is not, and would need a paid agreement with
+PandaScore and GRID and Riot's word on the feed; that is a cost to weigh against whatever it
+would earn, when the time comes. Lichess, Leaguepedia and Wikipedia (CC BY-SA, with credit) would
+still hold. Team marks and player pictures are shown from the addresses the sources give;
+nobody has licensed them to Kiming.

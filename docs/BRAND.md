@@ -1,15 +1,15 @@
 # Bearing identity, version 2
 
 > **Replaced (2026-11-28).** This is the black-and-white Bearing identity of 2026-11-16. The app
-> now wears the Kiming identity (indigo, Sunrise amber, Zalando Sans, the sky of the hour) in a
-> new design; see the note at the top of `REQUIREMENTS.md` and `apps/web/src/bearing/kiming.css`.
-> Kept here for the reasoning behind dots, discs and motion, parts of which live on.
+> now wears the Kiming identity (indigo, Zalando Sans, the sky of the hour) in a new design; see
+> sections 3 and 4 of `REQUIREMENTS.md` and `apps/web/src/bearing/kiming.css`. Kiming's amber
+> accent ("Sunrise") was removed on 2026-11-28: the mark is three indigo discs, and Soon,
+> Following and the first light take the indigo accent. Kept here for the reasoning behind dots,
+> discs and motion, parts of which live on.
 
-Agreed step by step on 2026-11-16. The working version is the live prototype
-`docs/identity/round-10.html`; the reasoning behind the product is in `BRAND-CORE.md`. The app
-uses this identity under `apps/web/src/bearing/`; the six earlier directions and the retired
-"Slate" mark are still in the repository and are to be removed. The older guide `docs/identity/bearing-identity.html` is out of date (it still shows colour
-fades and soft neutrals).
+Agreed step by step on 2026-11-16. The prototype it was worked out in (`docs/identity/`, ten
+design rounds) and the earlier directions were removed from the repository and are in git
+history; the reasoning behind the product is in `BRAND-CORE.md`.
 
 ## In one sentence
 
@@ -21,16 +21,11 @@ colour fades of any kind, paper or serif styling, rounds shown in a circle, boxe
 
 ## Logo
 
-A ball seated in its ring, always in one colour. Files are in `docs/brand/`:
+A ball seated in its ring, always in one colour. This mark is retired: its files
+(`docs/brand/bearing-*.svg`) were removed on 2026-11-30 and are in git history. Kiming's mark is
+drawn in `apps/web/src/bearing/logo.tsx`, and `scripts/icons.mjs` makes every app icon from it.
 
-| File                       | Use                                    |
-| -------------------------- | -------------------------------------- |
-| `bearing-mark.svg`         | Black mark on light                    |
-| `bearing-mark-white.svg`   | White mark on dark                     |
-| `bearing-mark-current.svg` | Takes the text colour, for use in code |
-| `bearing-icon.svg`         | App icon: white mark on a black square |
-
-Construction, on a 64 grid:
+Construction of the retired mark, on a 64 grid:
 
 1. A ring: centre 32,32; 10 thick; centre line radius 21.
 2. A ball one and a half times as wide as the ring is thick (radius 7.5), centred on the ring's
@@ -41,8 +36,6 @@ Construction, on a 64 grid:
 Clear space: one ball-width on every side. Smallest size: 16 pixels. Wordmark: "bearing", Gabarito
 ExtraBold, lowercase, letter-spacing −0.03em, two-thirds as tall as the mark, a quarter of the
 mark's width away.
-
-The logo files use `#0a0b0e` for black; change them to `#000` when the app adopts pure neutrals.
 
 Owed: nobody has checked this mark against existing logos. An open ring with a dot is a common
 shape, so that check is needed before any public launch.
