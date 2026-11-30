@@ -2,7 +2,7 @@ import { type Match, formatPoints, seriesScore, winnerOf } from "@bearing/domain
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import type { Board } from "../board";
-import { Disc, Flag, Later, Meta, Ping, fact } from "../ui";
+import { Disc, Flag, Later, Meta, Ping, fact, factsOf } from "../ui";
 import { gameName } from "./series";
 
 /**
@@ -163,10 +163,12 @@ export function Duel({ match, board }: { match: Match; board: Board }) {
                     {game.status === "live" ? <Ping /> : null}
                     {result}
                   </b>
+                  {/* Who had White and how long it was are short and stay whole; the opening's
+                      long name is what gives way. */}
                   <Meta
                     facts={[
                       game.winner === "draw" && white ? `${white.name} had White` : "",
-                      game.detail,
+                      ...factsOf(game.detail).map((said, at) => (at ? said : fact.lead(said))),
                     ]}
                   />
                 </Link>

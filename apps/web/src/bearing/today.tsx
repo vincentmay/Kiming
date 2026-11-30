@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Star, Trophy } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
-  type Upcoming,
   boardOf,
   byInterest,
   elsewhere,
@@ -16,29 +15,20 @@ import {
 } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { Front, useRoom } from "./front";
+import { conditionOf } from "./rows";
+import { GamePicks, onlyGame, useGame } from "./games";
 import { plainName } from "./model";
 import "./pages-live.css";
 import "./pages-rank.css";
 import { Moment } from "./sky";
 import { hasRanking } from "./systems";
 import { until } from "./time";
-import { Disc, EventFace, GameIcon, Later, Ping, Tick, factsOf, revealed } from "./ui";
+import { Disc, EventFace, Later, Ping, Tick, factsOf, revealed } from "./ui";
 import { Welcome, welcomed } from "./welcome";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 const TIER = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
-
-/** "If Vitality beat Aurora": a match that only happens for the viewer if something else goes their way. */
-function condition(atlas: Atlas, item: Upcoming): string | undefined {
-  const c = item.conditional;
-  if (!c) return undefined;
-  const who = plainName(atlas, c.competitorId);
-  const team = atlas.competitor(c.competitorId)?.kind === "team";
-  if (c.via.sides.length > 2) return `If ${who} ${team ? "go" : "goes"} through`;
-  const other = c.via.sides.find((s) => s.competitorId !== c.competitorId);
-  return `If ${who} ${team ? "beat" : "beats"} ${plainName(atlas, other?.competitorId)}`;
-}
 
 /**
  * The match that leads the page. When it ends it stays a moment, saying so, before the next one
@@ -69,39 +59,6 @@ function reason(atlas: Atlas, match: Match): { why?: string; mine: boolean } {
   }
   if (mine) return { why: "Your next match", mine: true };
   return { why: "Next big match", mine: false };
-}
-
-/** The game the viewer narrowed Live to, kept on this device. */
-const GAME = "kiming.live.game";
-
-function useGame(): [string | undefined, (game: string | undefined) => void] {
-  const [game, setGame] = useState<string | undefined>(() => {
-    try {
-      return localStorage.getItem(GAME) ?? undefined;
-    } catch {
-      return undefined;
-    }
-  });
-  const pick = (next: string | undefined) => {
-    setGame(next);
-    try {
-      if (next) localStorage.setItem(GAME, next);
-      else localStorage.removeItem(GAME);
-    } catch {
-      // Not remembered: it still holds while the page is open.
-    }
-  };
-  return [game, pick];
-}
-
-/** The same world with only one game's matches in it. */
-function only(atlas: Atlas, game: string): Atlas {
-  return new Atlas({
-    ...atlas.world,
-    matches: atlas.world.matches.filter(
-      (m) => atlas.tournament(m.tournamentId)?.discipline === game,
-    ),
-  });
 }
 
 /** A game of one against one (chess): its rounds are many boards, and only the top few are shown. */
@@ -561,7 +518,10 @@ export function Today() {
     return whole.atlas.world.disciplines.filter((d) => on.has(d.id));
   }, [whole.atlas]);
   const game = games.some((d) => d.id === wanted) ? wanted : undefined;
-  const narrowed = useMemo(() => (game ? only(whole.atlas, game) : undefined), [whole.atlas, game]);
+  const narrowed = useMemo(
+    () => (game ? onlyGame(whole.atlas, game) : undefined),
+    [whole.atlas, game],
+  );
   const board = narrowed ? { ...whole, atlas: narrowed } : whole;
   const { atlas, now, times } = board;
   const wide = useWide();
@@ -596,7 +556,7 @@ export function Today() {
   const ownNext = mine.filter((u) => u.match.id !== lead?.id).slice(0, 8);
   const notes = new Map<string, string>();
   for (const u of ownNext) {
-    const note = condition(atlas, u);
+    const note = conditionOf(atlas, u);
     if (note) notes.set(u.match.id, note);
     skip.add(u.match.id);
   }
@@ -691,21 +651,7 @@ export function Today() {
     <>
       <h1 className="bx-only">Live</h1>
       {games.length > 1 ? (
-        <div className="bx-picks bx-games" role="group" aria-label="Game">
-          <button type="button" aria-pressed={!game} onClick={() => choose(undefined)}>
-            All games
-          </button>
-          {games.map((d) => (
-            <button
-              type="button"
-              key={d.id}
-              aria-pressed={game === d.id}
-              onClick={() => choose(game === d.id ? undefined : d.id)}
-            >
-              <GameIcon game={d.id} size={16} />
-              {d.short}
-            </button>
-          ))}
+        <GamePicks games={games} game={game} onPick={choose}>
           {/* One game picked: the way to its rankings, quietly at the end of the row. */}
           {game && hasRanking(whole.atlas, game) ? (
             <Link to="/ranking/$discipline" params={{ discipline: game }} className="bx-games-rank">
@@ -714,7 +660,7 @@ export function Today() {
               <ChevronRight size={15} aria-hidden />
             </Link>
           ) : null}
-        </div>
+        </GamePicks>
       ) : null}
       {lead ? (
         <Front

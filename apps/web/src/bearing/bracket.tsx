@@ -1,6 +1,6 @@
 import { type Match, type Pool, type Round, type TreeRead, treeWinner } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownRight, ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowDownRight, ArrowRight } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "./board";
 import { useWidth } from "./swiss";
@@ -266,8 +266,8 @@ function feedsOf(all: Placed[], tree: TreeRead, thirdId: string | undefined) {
  * is not the end, and the match for third place under the final. The parts share their columns
  * and move sideways together. A line is a winner's way into the next round; whoever arrives any
  * other way (from a defeat, from the other bracket) carries a mark naming the match they came
- * from. Point at a team and its way through is drawn out; press it to follow it through the
- * whole event.
+ * from. A plate opens its match, whole; point at a team and its way through is drawn out, as it
+ * is for the one picked on the page to be followed through the whole event.
  */
 export function TreeDrawing({
   pool,
@@ -275,7 +275,6 @@ export function TreeDrawing({
   board,
   wide,
   focus,
-  onFocus,
 }: {
   pool: Pool;
   tree: TreeRead;
@@ -283,17 +282,12 @@ export function TreeDrawing({
   wide: boolean;
   /** The competitor being followed through the event, traced while nothing is pointed at. */
   focus?: string;
-  /** Picks a competitor to follow through the event; without it, a press marks it here. */
-  onFocus?: (id: string | undefined) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const width = useWidth(box);
   const [hovered, setHovered] = useState<string>();
-  const [pinned, setPinned] = useState<string>();
-  const chosen = onFocus ? focus : (pinned ?? focus);
-  const pointed = hovered ?? chosen;
-  const pick = (id: string) => (onFocus ?? setPinned)(chosen === id ? undefined : id);
+  const pointed = hovered ?? focus;
 
   const gutter = wide ? 32 : 16;
   // How many columns: a first laying out, at no width, counts the rounds as they are drawn.
@@ -454,13 +448,20 @@ export function TreeDrawing({
     const order = (m: Match) => (flipped.has(m.id) ? [1, 0] : [0, 1]).filter((i) => view.sides[i]);
     const marks = (feeds.get(match.id) ?? []).filter((f) => !f.drawn && f.row >= 0);
     const markAt = (i: number) => marks.find((f) => f.row === i);
+    // A side still to be filled by a line says whose winner it waits for in the line's own
+    // short name ("Winner SF1"): the line shows the rest, and the words always fit.
+    const lineAt = (i: number) =>
+      (feeds.get(match.id) ?? []).find((f) => f.drawn && f.row === i)?.from.code;
     return (
-      <div
+      <Link
         key={match.id}
+        to="/match/$matchId"
+        params={{ matchId: match.id }}
         className="bx-br-tie"
         style={{ left: x, top: y, width: tileW }}
         data-on={pointed && has(match, pointed) ? "" : undefined}
         data-live={view.live ? "" : undefined}
+        aria-label={`${view.sides.map((s) => s.name).join(" v ")}, ${view.status}`}
       >
         {order(match).map((i) => {
           const side = view.sides[i]!;
@@ -484,36 +485,37 @@ export function TreeDrawing({
             return (
               <span key={i} className="bx-br-side" data-open="">
                 <span className="bx-br-hole" aria-hidden />
-                {from ?? <b>{roomy ? side.name : "TBD"}</b>}
+                {from ?? (
+                  <b>
+                    {lineAt(i)
+                      ? roomy
+                        ? `Winner ${lineAt(i)}`
+                        : lineAt(i)
+                      : roomy
+                        ? side.name
+                        : "TBD"}
+                  </b>
+                )}
               </span>
             );
           const id = side.id;
           return (
-            <button
+            <span
               key={i}
-              type="button"
               className="bx-br-side"
               data-lost={typeof w === "number" && w !== i ? "" : undefined}
               data-me={id === pointed ? "" : undefined}
-              aria-pressed={chosen === id}
               onPointerEnter={(e) => {
                 if (e.pointerType === "mouse") setHovered(id);
               }}
-              onClick={() => pick(id)}
             >
               <Disc side={side} size={20} />
               <b>{roomy ? side.name : side.short || side.name}</b>
               {from}
-            </button>
+            </span>
           );
         })}
-        <Link
-          to="/match/$matchId"
-          params={{ matchId: match.id }}
-          className="bx-br-open"
-          data-k={match.status === "scheduled" ? "when" : view.veiled ? "veiled" : undefined}
-          aria-label={`${view.sides.map((s) => s.name).join(" v ")}: open the match`}
-        >
+        <span className="bx-br-open">
           {match.status === "scheduled" ? (
             <span className="bx-br-when">
               <b>{board.times.weekday(match.scheduledAt)}</b>
@@ -533,13 +535,9 @@ export function TreeDrawing({
               </span>
             ))
           )}
-          {view.live ? (
-            <Ping />
-          ) : (
-            <ChevronRight className="bx-br-chev" size={14} strokeWidth={2.6} aria-hidden />
-          )}
-        </Link>
-      </div>
+          {view.live ? <Ping /> : null}
+        </span>
+      </Link>
     );
   };
 

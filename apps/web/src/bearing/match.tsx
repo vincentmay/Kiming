@@ -796,9 +796,11 @@ function Meetings({ view, board }: { view: MatchView; board: Board }) {
               <b>
                 {first.name} {m.score[w]}–{m.score[1 - w]} {other.name}
               </b>
-              <small>{m.event || "Meeting"}</small>
+              {/* When, then where: the day stays whole and the event's long name gives way. */}
+              <small>
+                <Meta facts={[when(m.at), m.event || "Meeting"]} />
+              </small>
             </span>
-            <em>{when(m.at)}</em>
           </>
         );
         return m.matchId ? (

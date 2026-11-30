@@ -183,7 +183,8 @@ function under(view: MatchView, board: Board, page = false): FactIn[] {
     const where = view.status.replace(/^Live( · )?/, "");
     // A single game of chess leads with its move count: the line under it says the round instead.
     if (view.headline.length === 1 && view.headline[0]?.toLowerCase() === where.toLowerCase())
-      return [view.subs[1] || view.where];
+      // (Not where the line over the names already says it.)
+      return [view.subs[1] && view.subs[1] !== view.where ? view.subs[1] : ""];
     const label = view.discipline.id === "cs2" ? view.game?.label : undefined;
     // Where nothing more is known of a map than which it is, it is said once.
     return [fact.lead(label), label?.toLowerCase() === where.toLowerCase() ? undefined : where];

@@ -92,9 +92,11 @@
 /* A player's career, season by season: the year, the numbers, each team with its events. */
 .bx-ss-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .bx-ss {
+  min-width: 0;
   padding: 14px 18px 16px;
   border-radius: var(--r-card);
   background: var(--surface);
@@ -102,9 +104,10 @@
 }
 .bx-ss > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
   margin-bottom: 6px;
 }
 .bx-ss > header > b {

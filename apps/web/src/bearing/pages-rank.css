@@ -333,12 +333,12 @@
 .bx-span {
   position: relative;
   display: grid;
-  grid-template-columns: 22px minmax(0, 104px) minmax(0, 1fr);
+  grid-template-columns: 22px minmax(0, 132px) minmax(0, 1fr);
   padding-top: 22px;
 }
 .bx-span-grid {
   position: absolute;
-  inset: 0 6px 0 calc(22px + 104px + 6px);
+  inset: 0 6px 0 calc(22px + 132px + 6px);
   pointer-events: none;
 }
 @media (max-width: 899.98px) {

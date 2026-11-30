@@ -231,14 +231,15 @@ html:has(.bx[data-theme="dark"]) {
 .bx .bx-meta > span {
   display: block;
   min-width: 0;
-  flex: 0 1 auto;
+  /* What is long gives way long before what is a few words. */
+  flex: 0 30 auto;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .bx .bx-meta > [data-k="lead"] {
   /* The naming fact is usually the long one (an event's full name): it gives way first, so
      that a short "Round 3" beside it is still read whole. */
-  flex-shrink: 4;
+  flex-shrink: 120;
   min-width: 4em;
   font-weight: 700;
   color: var(--ink);
@@ -252,6 +253,9 @@ html:has(.bx[data-theme="dark"]) {
 }
 .bx .bx-stage .bx-meta > [data-k="live"] {
   color: #fff;
+}
+.bx .bx-meta > [data-short] {
+  flex-shrink: 1;
 }
 /* Figures only: in this face tabular figures space letters as well. */
 .bx .bx-meta > [data-k="num"] {
@@ -1024,6 +1028,9 @@ html:has(.bx[data-theme="dark"]) {
 /* Where room runs out, the long name gives way; a short one is never cut. */
 .bx-rw-vs > span[data-short] {
   flex: none;
+}
+.bx-rw-vs[data-open] > span {
+  color: var(--ink2);
 }
 .bx-rw-vs small {
   font-size: 13px;
@@ -2227,16 +2234,23 @@ html {
   overflow-wrap: break-word;
 }
 
-/* A card that is a way in as a whole answers the pointer as the other cards do. */
+/* A card that is a way in as a whole answers the pointer where it stands: its edge lights up,
+   the sky a shade brighter, and the arrow of its way in steps forward. It does not move. */
+.bx-stretch {
+  transition:
+    box-shadow 0.25s var(--out),
+    background-color 0.25s var(--out);
+}
+.bx-stage:has(> .bx-stretch) .bx-btn svg:last-child {
+  transition: transform 0.25s var(--out);
+}
 @media (hover: hover) {
-  .bx-stage:has(> .bx-stretch) {
-    transition:
-      transform 0.25s var(--out),
-      box-shadow 0.25s var(--out);
+  .bx-stretch:hover {
+    background: rgb(255 255 255 / 0.05);
+    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.3);
   }
-  .bx-stage:has(> .bx-stretch:hover) {
-    transform: translateY(-2px);
-    box-shadow: 0 30px 60px -28px rgb(5 15 47 / 0.85);
+  .bx-stage:has(> .bx-stretch:hover) .bx-btn[data-k="quiet"] svg:last-child {
+    transform: translateX(3px);
   }
   .bx-stage:has(> .bx-stretch:hover) .bx-fig b,
   .bx-stage:has(> .bx-stretch:hover) .bx-cduel > b {

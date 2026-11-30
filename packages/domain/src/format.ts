@@ -1580,7 +1580,12 @@ export function routeOf(event: EventRead, competitorId: string): Leg[] {
         const round = pool.trees
           .flatMap((t) => [...t.upper, ...t.lower])
           .find((r) => lastOne && r.matchIds.includes(lastOne.id));
-        said = fate.place ?? round?.name ?? "";
+        // A lower bracket's round is often only called "Round": said with which bracket it is of.
+        const lower =
+          !!round &&
+          pool.trees.some((t) => t.lower.includes(round)) &&
+          !/lower|loser/i.test(round.name);
+        said = fate.place ?? (lower ? `Lower ${round.name.toLowerCase()}` : (round?.name ?? ""));
       }
       legs.push({ step, pool, fate, said });
     }

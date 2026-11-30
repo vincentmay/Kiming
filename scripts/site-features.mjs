@@ -118,7 +118,7 @@ await step("schedule: choose another day, and what I follow", async () => {
   await busy.last().click();
   await page.waitForTimeout(200);
   const heading = await page.locator("main h1").innerText();
-  await page.locator(".bx-scope button", { hasText: "What I follow" }).click();
+  await page.locator(".bx-scope button", { hasText: "Following" }).click();
   await page.waitForTimeout(200);
   expect(
     /Nothing you follow is on this day|of yours/.test(await text()),

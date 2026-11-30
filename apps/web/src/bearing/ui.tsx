@@ -2,15 +2,13 @@ import "./pages-you.css";
 import "./later.css";
 import type { Champion, Follow, GameEvent } from "@bearing/domain";
 import { flagCode } from "@bearing/domain/lichess";
+import { GAME_MARKS } from "./game-marks";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  CarFront,
-  ChessKnight,
   ClipboardList,
   Contrast,
   Crosshair,
   Eye,
-  Flag as FlagIcon,
   Gamepad2,
   LogIn,
   LogOut,
@@ -18,7 +16,6 @@ import {
   RotateCw,
   Settings,
   Star,
-  Swords,
   Target,
   Trophy,
   UserRound,
@@ -245,6 +242,7 @@ function DiscOf({
       data-dim={verdict?.dim ? "" : undefined}
       data-pale={verdict?.pale ? "" : undefined}
       data-own={ring ? "" : undefined}
+      data-none={!side.id && !image && !plain ? "" : undefined}
       data-crest={side.crest && !picture ? (side.ink === "#000" ? "light" : "dark") : undefined}
       style={
         {
@@ -262,8 +260,9 @@ function DiscOf({
       ) : null}
       {plain && !picture ? plain : null}
       {size >= 30 && !picture && side.short ? <span>{side.short}</span> : null}
-      {/* A small disc of a person without a picture is not left blank: their first letter. */}
-      {size < 30 && size >= 18 && !picture && side.name ? (
+      {/* A small disc of a person without a picture is not left blank: their first letter. Of
+          no one yet (a side still to be decided) there is no letter to show: an empty ring. */}
+      {size < 30 && size >= 18 && !picture && side.name && side.id ? (
         <span data-letter="">{side.name.slice(0, 1)}</span>
       ) : null}
       {picture ? (
@@ -418,21 +417,32 @@ export function EventMark({
 }
 
 /**
- * A game's sign: what is played in it, drawn in the app's own line (sights for Counter-Strike,
- * crossed swords for League of Legends, a knight for chess, a car for Rocket League, a flag for
- * Trackmania). Never a publisher's logo. A game not known here has a controller.
+ * A game's mark (`game-marks.ts`), in the ink of where it stands. A mark much wider than it is
+ * tall (Trackmania's) takes more width than the others and less height, as a wide team mark
+ * does. A game with no mark here has a controller.
  */
-const GAME_ICONS: Record<string, typeof Crosshair> = {
-  cs2: Crosshair,
-  lol: Swords,
-  chess: ChessKnight,
-  "rocket-league": CarFront,
-  trackmania: FlagIcon,
-};
-
 export function GameIcon({ game, size = 16 }: { game: string; size?: number }) {
-  const Icon = GAME_ICONS[game] ?? Gamepad2;
-  return <Icon className="bx-game" size={size} strokeWidth={size < 15 ? 2.4 : 2.2} aria-hidden />;
+  const mark = GAME_MARKS[game];
+  if (!mark) return <Gamepad2 className="bx-game" size={size} strokeWidth={2.2} aria-hidden />;
+  const [, , w = 1, h = 1] = mark.box.split(" ").map(Number);
+  const wide = w / h > 2;
+  const width = wide ? Math.round(size * 1.7) : size;
+  return (
+    <svg
+      className="bx-game"
+      viewBox={mark.box}
+      width={width}
+      height={wide ? Math.round((width * h) / w) : size}
+      fill="currentColor"
+      fillRule={mark.evenodd ? "evenodd" : undefined}
+      aria-hidden
+    >
+      {mark.paths.map((d, i) => (
+        <path key={i} d={d} />
+      ))}
+      {mark.dot ? <circle cx={mark.dot[0]} cy={mark.dot[1]} r={mark.dot[2]} /> : null}
+    </svg>
+  );
 }
 
 /**
@@ -456,7 +466,7 @@ export function EventFace({
       style={{ "--s": `${size}px` } as CSSProperties}
       aria-hidden
     >
-      <GameIcon game={game} size={Math.round(size * 0.5)} />
+      <GameIcon game={game} size={Math.round(size * 0.52)} />
     </span>
   );
 }
@@ -764,7 +774,13 @@ export function Meta({
       data-wrap={wrap ? "" : undefined}
     >
       {shown.map((f, i) => (
-        <span key={i} data-k={f.k} title={f.title}>
+        <span
+          key={i}
+          data-k={f.k}
+          // A few words ("Tue 24 Nov", "Stage 2") stay whole; a long name beside them gives way.
+          data-short={typeof f.v === "string" && f.v.length <= 18 ? "" : undefined}
+          title={f.title}
+        >
           {f.v}
         </span>
       ))}

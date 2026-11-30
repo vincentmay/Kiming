@@ -61,7 +61,7 @@ const tier = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
 interface Standing {
   /** Lower is better; only compared within one game. */
   order: number;
-  /** What it rests on, in a few words: "No. 3 in the world", "GM 2839", an event's name. */
+  /** What it rests on, in a few words: "World No. 3", "GM 2839", an event's name. */
   says: string;
 }
 
@@ -74,11 +74,11 @@ function standings(atlas: Atlas): Map<string, { id: string; standing: Standing }
   const out = new Map<string, { id: string; standing: Standing }[]>();
   for (const d of atlas.world.disciplines) {
     const ranking = atlas.world.rankings.find((r) => r.discipline === d.id);
-    const world = ranking && /world/i.test(ranking.title) ? " in the world" : "";
+    const world = ranking && /world/i.test(ranking.title) ? "World " : "";
     const ranked = (ranking?.entries ?? [])
       .map((e, i) => ({
         id: e.competitorId,
-        standing: { order: i, says: `No. ${e.rank ?? i + 1}${world}` },
+        standing: { order: i, says: `${world}No. ${e.rank ?? i + 1}` },
       }))
       .filter((e) => atlas.competitor(e.id)?.kind === d.competitor);
     if (ranked.length) {

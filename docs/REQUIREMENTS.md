@@ -192,6 +192,14 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   folds the rest behind one button, so that a day of three hundred chess games stays a page.
 - **S3.** The events running that day, and those about to begin, stand beside the matches on a wide
   screen and over them, as a row to swipe, on a phone.
+- **S4 (Proposed, built 2026-11-30).** A row of games narrows the schedule to one game, the marks
+  under the days with it; the choice is the same one as on Live and is kept on the device.
+- **S5 (Proposed, built 2026-11-30).** "Following" is not one day but everything of the viewer's
+  from the chosen day on, day by day: what one person follows is a few matches a week, and a day
+  picked at random has none.
+- **S6 (Proposed, built 2026-11-30).** A calendar button goes straight to a date (the device's own
+  date picker). The day and "Following" are in the address, so that coming back from a match is
+  coming back to the same day.
 
 ### 4.4 Rankings
 
@@ -253,6 +261,11 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   and double, groups, round robin tables, a cup's heats, a chess open as pairings. It is always
   clear who goes through, who is out, and how the stage progressed; one team can be followed
   through every stage. How each format is found and drawn is in `docs/FORMATS.md`.
+  A match's plate in a bracket opens the match, whole; pointing at a team draws its way out
+  within that stage. Who is followed through the whole event is picked from a row of the field's
+  marks under the event's card (press again to let go): a card then shows every stage that one
+  played side by side, each with its matches there, whom they were against and how they went,
+  and what became of it in the stage (Proposed, built 2026-11-30).
 - **E2 (Agreed on 2026-11-17).** An event played as matches (the same two players meeting game
   after game) is shown as its matches. What a game counts for is the organiser's.
 - **E3.** Chess events show the organiser's own standings with its tie-breaks, and team
