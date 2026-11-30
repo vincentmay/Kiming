@@ -42,6 +42,43 @@
       crossorigin
       href="/node_modules/@fontsource-variable/zalando-sans/files/zalando-sans-latin-wdth-normal.woff2"
     />
+    <script>
+      // What a first visit waits for, asked for here while the code is still on its way: the
+      // snapshot of the world every screen starts from (src/lib/world.tsx), most of what the
+      // visit downloads, and the connection to the store, which takes several round trips to
+      // open. Asked by the code, both began only once all of it had arrived and run, more than
+      // a second in on a phone. The code takes each if it is what it would have asked for
+      // (src/lib/early.ts), and asks itself otherwise. This stands before the stylesheets,
+      // which a script waits for. Only a build with a backend asks. The five minutes are BUCKET
+      // in the domain's freshness.ts, and the address is the one the store's client opens
+      // (convex/browser); a test keeps both the same.
+      (function () {
+        var store = "%VITE_CONVEX_URL%";
+        if (!/^https:\/\//.test(store)) return;
+        var early = (window.bearingEarly = {});
+        try {
+          early.path = "/data/world.json?b=" + Math.floor(Date.now() / 300000);
+          early.answer = fetch(early.path, { headers: { Accept: "application/json" } });
+          // Not left unhandled if nobody takes it: the code then asks again.
+          early.answer.catch(function () {});
+        } catch (error) {
+          // Asked for by the code instead.
+        }
+        try {
+          var socket = new WebSocket("wss://" + store.slice(8) + "/api/%CONVEX_VERSION%/sync");
+          early.socket = socket;
+          // A connection nobody took (a copy of the app kept off the store) is not kept open.
+          setTimeout(function () {
+            if (early.socket === socket) {
+              early.socket = undefined;
+              socket.close();
+            }
+          }, 20000);
+        } catch (error) {
+          // Opened by the code instead.
+        }
+      })();
+    </script>
     <style>
       /* Before anything has loaded: the ground in the right colour and the mark in its place,
          so that the page does not begin as a white or an empty one. */

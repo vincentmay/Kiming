@@ -1,5 +1,6 @@
 import { ConvexQueryClient } from "@convex-dev/react-query";
 import { ConvexReactClient } from "convex/react";
+import { EarlySocket } from "./early";
 
 /**
  * Where the app gets its data. With a Convex address configured it reads Bearing's own store,
@@ -28,9 +29,10 @@ export const convex = on ? new ConvexReactClient(on) : null;
 /**
  * The connection the world is read on. The world is the same for everyone, so it has no need
  * to know who is asking, and a connection that does not wait for sign-in starts reading the
- * moment the page does, about half a second sooner.
+ * moment the page does, about half a second sooner. It takes the connection the page opened
+ * before the code arrived (see early.ts), which is open by the time it is wanted.
  */
-export const reader = on ? new ConvexReactClient(on) : null;
+export const reader = on ? new ConvexReactClient(on, { webSocketConstructor: EarlySocket }) : null;
 export const convexQueryClient = reader ? new ConvexQueryClient(reader) : null;
 
 /** Which store this copy of the app reads; what is kept in the browser is kept per store. */

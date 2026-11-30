@@ -70,6 +70,8 @@ interface WorldSnapshot {
   frame: Frame;
   settled: Match[];
   asOf: number;
+  /** Which five minutes it was asked for (`bucketOf`); absent on what older builds kept. */
+  bucket?: number;
 }
 
 /** Which five minutes the snapshot on screen is for; -1 until there is one. */
@@ -85,12 +87,16 @@ const snapshotQuery = queryOptions({
     // While the store is being reloaded it reads as empty; a world on screen stays there.
     if (!snapshot.frame.ready) return lastReady ?? snapshot;
     shownBucket = bucket;
-    lastReady = snapshot;
-    return snapshot;
+    lastReady = { ...snapshot, bucket };
+    return lastReady;
   },
   staleTime: Infinity,
   gcTime: Infinity,
   retry: false,
+  // Comparing a new snapshot with the one before, part by part, to keep the parts that did not
+  // change took a noticeable moment on a phone (it is some megabytes), and kept nothing that
+  // mattered: the screens read the world through one index, which is built anew either way.
+  structuralSharing: false,
 });
 
 /** The snapshot kept at the edge, or null when the edge cannot give it. */
@@ -146,20 +152,29 @@ interface Kept {
  * Draw from the last visit, if there was one lately. The parts of the world are put where the
  * screens look for them; the edge and the store then replace each as they answer.
  */
-async function restore(client: QueryClient): Promise<boolean> {
+async function restore(client: QueryClient): Promise<WorldSnapshot | null> {
   // Never worth waiting long for: a slow disk is no better than the network.
   const kept = await Promise.race([
     readSnapshot<Kept>(storeName),
     new Promise<null>((done) => setTimeout(() => done(null), 250)),
   ]);
-  if (!kept?.snapshot?.frame.ready) return false;
+  if (!kept?.snapshot?.frame.ready) return null;
   setClock(kept.snapshot.frame.clock);
   lastReady = kept.snapshot;
   client.setQueryData(snapshotQuery.queryKey, kept.snapshot, { updatedAt: kept.snapshot.asOf });
-  client.setQueryData(liveQuery.queryKey, kept.live, { updatedAt: kept.liveAsOf });
-  client.setQueryData(recentQuery(nowMs()).queryKey, kept.recent, { updatedAt: kept.recentAsOf });
-  return true;
+  // The store is asked before this is read (see `load`), and may have answered already: what it
+  // said is newer than anything kept.
+  const live = liveQuery.queryKey;
+  if (client.getQueryData(live) === undefined)
+    client.setQueryData(live, kept.live, { updatedAt: kept.liveAsOf });
+  const recent = recentQuery(nowMs()).queryKey;
+  if (client.getQueryData(recent) === undefined)
+    client.setQueryData(recent, kept.recent, { updatedAt: kept.recentAsOf });
+  return kept.snapshot;
 }
+
+/** How long after a visit drawn from what was kept the snapshot of now is read in. */
+const SETTLE = 1000;
 
 let saving: ReturnType<typeof setTimeout> | undefined;
 
@@ -197,17 +212,31 @@ async function load(client: QueryClient): Promise<void> {
   // the answer: on real data it does nothing.
   void backend.mutation(api.sample.wake, {}).catch(() => undefined);
   followBuckets(client);
-  if (await restore(client)) {
-    // What was kept is drawn at once; the snapshot of now follows it.
-    void client.fetchQuery({ ...snapshotQuery, staleTime: 0 }).catch(() => undefined);
+  // What is being played, and the matches around now, are asked for first, before anything is
+  // waited for: every visit needs them, and the connection is open by now (see early.ts). The
+  // matches around now are asked for now as this device tells it, which is the world's time on
+  // real data; waiting for the snapshot to say so cost a round trip to the store. A store
+  // holding the sample has its own time, and is asked again below for that.
+  const live = client.prefetchQuery(liveQuery);
+  const recent = client.prefetchQuery(recentQuery(Date.now()));
+  const kept = await restore(client);
+  if (kept) {
+    // What was kept is drawn at once. If it is the snapshot of these five minutes, it is the
+    // one the edge would give again: it is not read twice. Otherwise the snapshot of now
+    // follows, a moment after the page stands: reading it in (some megabytes) and drawing every
+    // screen again with it took as long as drawing the first page did, and made it wait.
+    const now = bucketOf(Date.now());
+    if (kept.bucket === now) shownBucket = now;
+    else
+      setTimeout(
+        () => void client.fetchQuery({ ...snapshotQuery, staleTime: 0 }).catch(() => undefined),
+        SETTLE,
+      );
     return;
   }
 
   const ready = (async () => {
-    let [snapshot] = await Promise.all([
-      client.fetchQuery(snapshotQuery),
-      client.prefetchQuery(liveQuery),
-    ]);
+    let [snapshot] = await Promise.all([client.fetchQuery(snapshotQuery), live, recent]);
     // A store that is being loaded for the first time, or afresh, takes a few seconds.
     while (!snapshot.frame.ready) {
       await new Promise((done) => setTimeout(done, 400));

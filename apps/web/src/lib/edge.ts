@@ -7,6 +7,8 @@
  * itself, as the app did before, and the edge is left alone for a while.
  */
 
+import { earlyAnswer } from "./early";
+
 /** Said on every answer of the edge's own (`functions/_edge.ts`). */
 const EDGE = "X-Kiming-Edge";
 /** How long the edge is left alone once it was not there. */
@@ -22,10 +24,11 @@ export async function askEdge(path: string): Promise<Response | null> {
   if (Date.now() < restUntil) return null;
   let response: Response;
   try {
-    response = await fetch(path, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(15_000),
-    });
+    response = await (early(path) ??
+      fetch(path, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(15_000),
+      }));
   } catch {
     restUntil = Date.now() + REST;
     return null;
@@ -36,6 +39,18 @@ export async function askEdge(path: string): Promise<Response | null> {
     return null;
   }
   return response.ok || response.status === 404 ? response : null;
+}
+
+/** The answer the page asked for before the code arrived, with the same time limit. */
+function early(path: string): Promise<Response> | null {
+  const answer = earlyAnswer(path);
+  if (!answer) return null;
+  return Promise.race([
+    answer,
+    new Promise<never>((_, fail) =>
+      setTimeout(() => fail(new Error("The edge did not answer in time.")), 15_000),
+    ),
+  ]);
 }
 
 /** The body of an answer, read as JSON, or null when it is not. */
