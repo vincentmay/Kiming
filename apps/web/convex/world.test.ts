@@ -6,8 +6,6 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
 const DAY = 24 * 60 * 60 * 1000;
-/** The moment the sample is played forward from where the time of day matters. */
-const MOMENT = Date.UTC(2026, 10, 30, 12);
 
 describe("the world in the store", () => {
   test("an empty store is not ready and reads as an empty world", async () => {
@@ -36,8 +34,13 @@ describe("the world in the store", () => {
 
   test("it is played forward only while someone is looking, then rests", async () => {
     vi.useFakeTimers();
-    // A fixed moment: how many of the sample's matches are live depends on the time of day.
-    vi.setSystemTime(MOMENT);
+    // The sample plays each beat from a new random seed: the same seeds every run, so that how
+    // many matches are still live at the end is the same every run too.
+    let seed = 1;
+    const random = vi.spyOn(Math, "random").mockImplementation(() => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    });
     const t = convexTest(schema, modules);
     await t.mutation(api.sample.wake, {});
     // Nobody asks again: after a minute and a half the loop stops by itself, which is why
@@ -50,6 +53,7 @@ describe("the world in the store", () => {
     const live = await t.query(api.world.live, {});
     expect(settled.length + live.length).toBeGreaterThan(80);
     expect(live.length).toBeLessThan(7);
+    random.mockRestore();
     vi.useRealTimers();
   });
 
