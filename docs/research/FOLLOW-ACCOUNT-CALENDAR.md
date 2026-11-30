@@ -4,16 +4,16 @@
 
 ## What exists
 
-| Feature | Where | Account | Signed-out sees |
-| --- | --- | --- | --- |
-| Follow team or player | Top-card button, match-page star, search, welcome, Following | No | Works (`team-*`) |
-| Follow event or organisation | Its top card, search, welcome | No | Works |
-| **Follow a game** | **Only in search**, last group. Game chips on Live, Schedule and the welcome only filter | No | Hidden (`home-game-*`, `search-game-*`) |
-| Welcome step | Replaces Live on a first visit; also fills an empty Following and `/following/add` | No | `welcome-*`, `following-empty-*` |
-| Feed per team, player or event | Calendar button: webcal link, copy link | No | `team-cal-*` |
-| One feed of everything followed | Following's Calendar button, Settings | Yes | Button opens full sign-in page (`following-cal-*`); Settings section hidden |
-| Alerts (web push) | Bell per follow on Following, Settings | Yes, plus device | **Nothing at all** |
-| Account | Account menu, Settings, `/sign-in`; device follows merged on first sign-in | — | Sign-in copy only says "same on every device" |
+| Feature                         | Where                                                                                    | Account          | Signed-out sees                                                             |
+| ------------------------------- | ---------------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| Follow team or player           | Top-card button, match-page star, search, welcome, Following                             | No               | Works (`team-*`)                                                            |
+| Follow event or organisation    | Its top card, search, welcome                                                            | No               | Works                                                                       |
+| **Follow a game**               | **Only in search**, last group. Game chips on Live, Schedule and the welcome only filter | No               | Hidden (`home-game-*`, `search-game-*`)                                     |
+| Welcome step                    | Replaces Live on a first visit; also fills an empty Following and `/following/add`       | No               | `welcome-*`, `following-empty-*`                                            |
+| Feed per team, player or event  | Calendar button: webcal link, copy link                                                  | No               | `team-cal-*`                                                                |
+| One feed of everything followed | Following's Calendar button, Settings                                                    | Yes              | Button opens full sign-in page (`following-cal-*`); Settings section hidden |
+| Alerts (web push)               | Bell per follow on Following, Settings                                                   | Yes, plus device | **Nothing at all**                                                          |
+| Account                         | Account menu, Settings, `/sign-in`; device follows merged on first sign-in               | —                | Sign-in copy only says "same on every device"                               |
 
 Feeds (`convex/http.ts`) send a one-hour refresh hint and are cached 15 minutes. There is no feed for a game or a single match.
 
@@ -27,6 +27,7 @@ Feeds (`convex/http.ts`) send a one-hour refresh hint and are cached 15 minutes.
    - Calendar: the non-minor events among the game's latest 300.
 
    This must be settled before following a game is promoted.
+
 4. **Account value is invisible.** Signed out, alerts are never mentioned. Following's Calendar button jumps to a full-screen sign-in that talks about devices, not the calendar just asked for.
 5. **Calendar rules look arbitrary:** a team's feed needs no account, "What you follow" does, and nothing says why.
 6. **`webcal:` only.** It does nothing on Android or Windows without a calendar app; Google users need another link, and nobody warns that Google refreshes slowly.
@@ -59,16 +60,17 @@ Native apps that ask on first start (Apple Sports, FotMob) were installed on pur
 
 ## Proposals, ranked by value against effort
 
-1. **Define following a game once (prerequisite).** One rule, say the game's S and A-tier events, shared by Live, alerts and calendar. A game follow alerts only "Starts soon", top tier. *S–M.*
-2. **Replace the welcome step** with the card above, reusing `Picks`. *S–M.*
+1. **Define following a game once (prerequisite).** One rule, say the game's S and A-tier events, shared by Live, alerts and calendar. A game follow alerts only "Starts soon", top tier. _S–M._
+2. **Replace the welcome step** with the card above, reusing `Picks`. _S–M._
 3. **Following a game, first-class:**
    - "Follow <game>" on the chip row and the game's ranking page;
    - "The whole game" as the first pick card;
    - followed games as chips at the top of Following;
    - a search that names a game shows that game first.
 
-   *M.*
-4. **A feed per game,** `/ics/game/<id>.ics`, offered beside following a game. Its scope is already handled; only the path changes. *S.*
+   _M._
+
+4. **A feed per game,** `/ics/game/<id>.ics`, offered beside following a game. Its scope is already handled; only the path changes. _S._
 5. **A calendar menu for every platform:**
    - Apple (`webcal:`);
    - Google (`render?cid=`);
@@ -76,8 +78,9 @@ Native apps that ask on first start (Apple Sports, FotMob) were installed on pur
    - Copy link;
    - the line "Google updates subscribed calendars a few times a day."
 
-   *S.*
-6. **"Add to calendar" on a match:** a single-event `.ics` file and a Google event link, times only so no results leak, plus a quiet "All of <team>'s matches" link to the team feed. *S–M.*
+   _S._
+
+6. **"Add to calendar" on a match:** a single-event `.ics` file and a Google event link, times only so no results leak, plus a quiet "All of <team>'s matches" link to the team feed. _S–M._
 7. **Invite sign-up at moments of value, never as a wall.** Use a small sheet that names the reason, not a page.
    - **Calendar on Following:** "One calendar with everything you follow, keeping itself up to date. Needs a free account: just an email." The same sheet offers the feeds that need no account.
    - **Alerts:** show the bell on cards when signed out too; a tap explains why alerts need an account.
@@ -85,9 +88,10 @@ Native apps that ask on first start (Apple Sports, FotMob) were installed on pur
    - **`/sign-in?why=calendar|alerts|sync`** shows the matching line.
    - **Never** at launch, on the follow tap, or twice for the same reason. Never "free forever".
 
-   *M.*
-8. **Signed-out Settings** shows Alerts and Calendar dimmed, each with one line and a sign-in button. *S.*
-9. **Alerts:** offer to switch on this device once, after the first follow while signed in. Turn the iPhone Home Screen step into an illustrated sheet. Roster moves stay opt-in. *M.*
+   _M._
+
+8. **Signed-out Settings** shows Alerts and Calendar dimmed, each with one line and a sign-in button. _S._
+9. **Alerts:** offer to switch on this device once, after the first follow while signed in. Turn the iPhone Home Screen step into an illustrated sheet. Roster moves stay opt-in. _M._
 
 ## Privacy
 
