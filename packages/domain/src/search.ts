@@ -58,15 +58,18 @@ function endings(word: string): string[] {
   return out.length ? out : [word];
 }
 
-/** Words of other names a competitor is known by, at most this many. */
-const AKA_WORDS = 48;
+/**
+ * Words of other names a competitor is known by, at most this many. Few on purpose: the index
+ * ranks a long row lower, and Tal's two dozen spellings pushed him below every "Taleb".
+ */
+const AKA_WORDS = 16;
 
 /**
  * The words a competitor is found by, one string for the search index: its handle and name,
  * folded and split, the handle also as one word without its punctuation ("Zy.__." is "zy",
  * "MASSA_" is "massa"), and the endings of the handle's words. `aka` are other names they go by
  * (a chess player's names in other languages, "Michail Tal", and nicknames, "Bobby Fischer"):
- * their words are added whole, without endings.
+ * their first and last words are added whole, without endings.
  */
 export function searchTerms(c: Competitor, aka: string[] = []): string {
   // A team is found by its name as a player by their handle; its short tag is a word of it.
@@ -84,8 +87,12 @@ export function searchTerms(c: Competitor, aka: string[] = []): string {
   add(joined);
   for (const w of new Set([joined, ...searchWords(handle)])) for (const e of endings(w)) add(e);
   const before = out.size;
-  for (const name of aka)
-    for (const w of searchWords(name)) if (out.size - before < AKA_WORDS) add(w);
+  // The first and last word of each: the given and family names, not the patronymics between.
+  for (const name of aka) {
+    const words = searchWords(name);
+    for (const w of new Set([words[0], words.at(-1)]))
+      if (w && out.size - before < AKA_WORDS) add(w);
+  }
   return [...out].join(" ");
 }
 

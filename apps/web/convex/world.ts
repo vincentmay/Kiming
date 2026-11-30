@@ -474,7 +474,8 @@ export const search = query({
         ? ctx.db
             .query("finds")
             .withSearchIndex("search_terms", (q) => q.search("terms", folded))
-            .take(FOUND)
+            // More than are shown: the screen ranks them again by every name a person goes by.
+            .take(2 * FOUND)
         : [],
       ctx.db
         .query("competitors")
