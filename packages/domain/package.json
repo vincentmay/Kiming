@@ -12,6 +12,7 @@
     "./predict": "./src/predict/index.ts",
     "./seasons": "./src/seasons/index.ts",
     "./veil": "./src/veil.ts",
+    "./seo": "./src/seo.ts",
     "./freshness": "./src/freshness.ts",
     "./sample": "./src/sample/index.ts",
     "./sample/follows": "./src/sample/follows.ts",

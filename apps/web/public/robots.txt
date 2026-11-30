@@ -1,0 +1,8 @@
+# Kiming: esports and chess schedules, scores and rankings.
+# Every page may be read. What is left out is not a page: the app's own data.
+
+User-agent: *
+Allow: /
+Disallow: /data/
+
+Sitemap: https://kiming.vincentmay.com/sitemap.xml

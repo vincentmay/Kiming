@@ -15,13 +15,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
-    <title>Kiming</title>
+    <!-- What the page says of itself. The site rewrites these for each address before it
+         answers (functions/_middleware.ts); what stands here is the first page's. -->
+    <title>Kiming · Esports and chess: schedule, live scores and rankings</title>
     <meta
       name="description"
-      content="Esports schedule and scores, in your time. Everything you follow, coming into view: Counter-Strike, League of Legends, Rocket League, chess and Trackmania."
+      content="Live scores, schedules, brackets, results and rankings for Counter-Strike 2, League of Legends, Rocket League, Trackmania and chess. Every match in your own time, in one place."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Kiming" />
+    <meta property="og:locale" content="en" />
     <meta property="og:title" content="Kiming" />
     <meta property="og:description" content="Esports and chess, in your time." />
     <meta property="og:image" content="https://kiming.vincentmay.com/og.png" />
@@ -55,6 +58,17 @@
       }
       .boot {
         display: none;
+      }
+      /* The page written out for a reader that runs no script (functions/_middleware.ts):
+         there for a search engine and a screen reader, out of sight until the app draws the
+         same in its own way, which takes its place. */
+      .pre {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       .boot .m1 {
         fill: #c3d1fe;
@@ -96,6 +110,28 @@
     </style>
   </head>
   <body>
+    <!-- Without scripts the app never comes: the page written out is then the page. -->
+    <noscript>
+      <style>
+        .pre {
+          position: static;
+          width: auto;
+          height: auto;
+          overflow: visible;
+          clip-path: none;
+          white-space: normal;
+          max-width: 720px;
+          margin: 0 auto;
+          padding: 24px 16px;
+          font:
+            16px/1.5 system-ui,
+            sans-serif;
+        }
+        .pre a {
+          color: inherit;
+        }
+      </style>
+    </noscript>
     <div id="app">
       <div class="boot" aria-hidden="true">
         <svg height="19" viewBox="-1904.8 -769.47 5883 973.47">

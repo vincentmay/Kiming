@@ -5,6 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
 import { worldSnapshot } from "./edge";
+import { page as seoPage, sitemap } from "./seoHttp";
 import type { ShareCard, ShareKind } from "./shareCard";
 
 /**
@@ -172,5 +173,12 @@ http.route({
     });
   }),
 });
+
+// ---- Pages written out, and the sitemaps ----
+
+// What a page says of itself to a reader that runs no script, and the lists of every address
+// (`seoHttp.ts`). Asked for by the app's own server at Cloudflare, which keeps the answers.
+http.route({ path: "/seo", method: "GET", handler: seoPage });
+http.route({ pathPrefix: "/sitemap/", method: "GET", handler: sitemap });
 
 export default http;

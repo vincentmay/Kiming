@@ -19,7 +19,8 @@ import { usePrefs } from "../lib/prefs";
 import { useSamplePlayer } from "./live";
 import { useAtlas } from "../lib/world";
 import { PLACES, homeOf, moveOf, placeOf } from "./moves";
-import { nameOf, useTrail } from "./trail";
+import { sayHead } from "../lib/head";
+import { useTrail } from "./trail";
 import { FinderOver } from "./find";
 import { WatchDock } from "./streams";
 import { ScoresPill } from "./later";
@@ -307,10 +308,8 @@ export function Shell() {
   }
   // The page says what it is in the browser's own title: in the tab, the history, a bookmark.
   const atlas = useAtlas();
-  useEffect(() => {
-    const name = nameOf(atlas, shown);
-    document.title = name === "Back" ? "Kiming" : `${name} · Kiming`;
-  }, [atlas, shown]);
+  // So do the page's description and its one address, for whatever reads the page as drawn.
+  useEffect(() => sayHead(atlas, shown), [atlas, shown]);
   return (
     <Chrome active={active} inner={inner} live={atlas.live().length}>
       <Origin value={TABS[active] ?? TABS[0]}>
