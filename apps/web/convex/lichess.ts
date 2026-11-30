@@ -22,6 +22,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { noteMatch } from "./forecasts";
 import { CHECKED_EVERY, fingerprint, keepPicture, putTerms, unread, withPicture } from "./ingest";
 import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
@@ -770,6 +771,7 @@ export const store = internalMutation({
       }
     }
 
+    const event = doc;
     for (const m of args.matches) {
       const row = await ctx.db
         .query("matches")
@@ -779,6 +781,8 @@ export const store = internalMutation({
       const at = Date.parse(m.scheduledAt);
       if (!row) {
         await ctx.db.insert("matches", { key: m.id, live, at, minor, doc: m });
+        // A game first seen being played has its chance kept (`forecasts.ts`).
+        await noteMatch(ctx, undefined, m, event);
         continue;
       }
       if (row.minor !== minor) await ctx.db.patch("matches", row._id, { minor });
@@ -830,7 +834,10 @@ export const store = internalMutation({
           };
         }),
       };
-      if (!same(row.doc, doc)) await ctx.db.patch("matches", row._id, { live, at, doc });
+      if (same(row.doc, doc)) continue;
+      await ctx.db.patch("matches", row._id, { live, at, doc });
+      // The chance shown before the game is kept as it begins, and scored once it is over.
+      await noteMatch(ctx, row.doc, doc, event);
     }
 
     // Organisers now and then set a round's games up anew, under new names, or a round anew

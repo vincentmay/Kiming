@@ -5,6 +5,7 @@ import { type MutationCtx, internalMutation, internalQuery } from "./_generated/
 import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
 import { readWatch } from "@bearing/domain/startgg";
 import { check } from "./alerts";
+import { noteMatch } from "./forecasts";
 import { seasonPart } from "./seasons";
 import { competitor, lineup, match, stint, tournament } from "./validators";
 
@@ -258,6 +259,8 @@ export const put = internalMutation({
       if (!row) await ctx.db.insert("matches", { key: doc.id, live, at, minor, doc });
       else if (!same(row.doc, doc) || row.minor !== minor)
         await ctx.db.patch("matches", row._id, { live, at, minor, doc });
+      // The chance shown before it is kept as it begins, and scored once it is over.
+      if (!row || !same(row.doc, doc)) await noteMatch(ctx, row?.doc, doc, args.tournament);
     }
     await putLineups(ctx, args.lineups ?? []);
     const doc = args.tournament;
@@ -346,6 +349,7 @@ export const refreshMatches = internalMutation({
         at: Date.parse(doc.scheduledAt),
         doc,
       });
+      await noteMatch(ctx, row.doc, doc);
     }
   },
 });

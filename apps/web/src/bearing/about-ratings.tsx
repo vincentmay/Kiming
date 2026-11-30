@@ -1,17 +1,20 @@
 import "./about-ratings.css";
 import { Info, X } from "lucide-react";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
+import { Scorecard } from "./scorecard";
 
 /**
  * "How this is worked out": the plain account of Kiming's ratings and chances
  * (docs/research/RATINGS.md §5.3 and §8), behind a small (i) beside what it explains, never as a
  * paragraph on the page. It opens as a sheet from the bottom on a phone and as a card in the
  * middle where there is room; the browser's own modal dialog keeps the focus inside it and
- * closes it on Escape.
+ * closes it on Escape. Under the backtest, how the chances have done since they began to be kept
+ * (`scorecard.tsx`), read only while the sheet is open.
  */
 export function AboutRatings({ topic = "teams" }: { topic?: "teams" | "chess" }) {
   const sheet = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  const [open, setOpen] = useState(false);
   const close = () => sheet.current?.close();
   return (
     <>
@@ -20,7 +23,10 @@ export function AboutRatings({ topic = "teams" }: { topic?: "teams" | "chess" })
         className="bx-about-i"
         aria-label="How this is worked out"
         title="How this is worked out"
-        onClick={() => sheet.current?.showModal()}
+        onClick={() => {
+          setOpen(true);
+          sheet.current?.showModal();
+        }}
       >
         <Info size={15} aria-hidden />
       </button>
@@ -28,6 +34,7 @@ export function AboutRatings({ topic = "teams" }: { topic?: "teams" | "chess" })
         ref={sheet}
         className="bx-about"
         aria-labelledby={heading}
+        onClose={() => setOpen(false)}
         // A tap on the shade around the sheet closes it, as anywhere else in iOS.
         onClick={(event) => event.target === event.currentTarget && close()}
       >
@@ -39,6 +46,7 @@ export function AboutRatings({ topic = "teams" }: { topic?: "teams" | "chess" })
             </button>
           </header>
           {topic === "chess" ? <Chess /> : <Teams />}
+          {open ? <Scorecard topic={topic} /> : null}
           <p className="bx-about-own">Kiming's own estimate, not an official ranking.</p>
         </div>
       </dialog>

@@ -1,5 +1,5 @@
-import { type Forecast, type StrengthPoint, forecastOf } from "@bearing/domain/predict";
-import { RATED, type Rated, confident } from "@bearing/domain/rating";
+import type { StrengthPoint } from "@bearing/domain/predict";
+import { RATED, type Rated } from "@bearing/domain/rating";
 import { convexQuery } from "@convex-dev/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -96,28 +96,9 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 /** Weeks a strength's history reaches back on a chart. */
 export const HISTORY_WEEKS = 26;
 
-/**
- * Whether a row is one of Kiming's strengths (of maps, with a group) rather than a Glicko-2
- * rating of whole series: the strengths keep no volatility.
- */
-export function isStrength(r: Pick<Rated, "volatility">): boolean {
-  return r.volatility === 0;
-}
-
-/**
- * The chance before a series of `bestOf` maps between two rated sides (RATINGS.md §5): from
- * strengths, per map and carried through the length; from old ratings, of the series whole.
- * `firm` false marks it rough; `shown` false means too little is known to say.
- */
-export function chanceOf(a: Rated, b: Rated, bestOf: number, now: number): Forecast {
-  if (isStrength(a) && isStrength(b))
-    return forecastOf(a, b, bestOf, {}, { a: now - a.lastPlayed, b: now - b.lastPlayed });
-  // The old ratings were never tested for chances beyond their own gate: shown only where both
-  // are confident, as they always were, and then plainly.
-  const f = forecastOf(a, b, bestOf, { unit: "series" });
-  const sure = confident(a, now) && confident(b, now);
-  return { ...f, shown: sure, firm: sure };
-}
+// The chance a match's page shows is worked out in the domain package, where the backend works
+// out the same one to keep for scoring (`convex/forecasts.ts`).
+export { chanceOf, isStrength } from "@bearing/domain/predict";
 
 /** Monday 00:00 UTC of the week `t` falls in, as the history's points are dated. */
 export function mondayOf(t: number): number {

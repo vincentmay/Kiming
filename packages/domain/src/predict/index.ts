@@ -5,6 +5,8 @@
  * - `forecast.ts` and `series.ts`: the chance before a series, from two strengths (§4.2, §5).
  * - `chess.ts`: a game of chess from FIDE ratings, draws included (§8).
  * - `season.ts`: strength of schedule and results against expectation (§9).
+ * - `shown.ts`: the chance a match's page shows, as it is also kept for scoring (§5, §8).
+ * - `score.ts`: those kept chances scored once the results are in (§2.7, §3.3).
  *
  * `rateByStrength` gives the same rows as `rating.ts`'s `rateGame`, so the store and the pages
  * can switch from the one to the other without changing shape (§10).
@@ -23,8 +25,10 @@ import {
 
 export * from "./chess.ts";
 export * from "./forecast.ts";
+export * from "./score.ts";
 export * from "./season.ts";
 export * from "./series.ts";
+export * from "./shown.ts";
 export * from "./strength.ts";
 
 /** §11.7: the spread of a league's middle around its tier's, for the one game it helps. */
