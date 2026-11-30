@@ -12,9 +12,12 @@ export default defineConfig({
       "**/CLAUDE.md",
       "**/skills-lock.json",
       ".local/**",
+      // Throwaway measurement code with its own dependencies (see its lab-package.json).
+      "scripts/spike/**",
     ],
   },
   lint: {
+    ignorePatterns: ["scripts/spike/**"],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: { "vite-plus/prefer-vite-plus-imports": "error" },
     options: { typeAware: true, typeCheck: true },
