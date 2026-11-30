@@ -41,8 +41,8 @@ import { type SideView, memberOf, sideOf, summarize } from "./model";
 import { type Org, answersTo, orgById, orgIdOfTeam, orgSide, teamsOf, useOrgWorld } from "./orgs";
 import { More } from "./roster";
 import { CardSky } from "./sky";
-import { type EventLine, EventFace, eventsOf, formFor, lineupOf, rankOf } from "./team";
-import { Champ, Disc, Later, Role, TopCard, Waiting, positionOf } from "./ui";
+import { type EventLine, eventsOf, formFor, lineupOf, rankOf } from "./team";
+import { Champ, Disc, EventFace, Later, Role, TopCard, Waiting, positionOf } from "./ui";
 import { rankingLabel } from "./systems";
 
 /**
@@ -1302,7 +1302,7 @@ function BothEvents({ board, A, B }: { board: Board; A: Subject; B: Subject }) {
           <Go key={x.t.id} to={{ kind: "tournament", id: x.t.id }} className="bx-cmp-ev">
             {out(x)}
             <span className="bx-cmp-en">
-              <EventFace image={x.t.image} size={26} />
+              <EventFace image={x.t.image} game={x.t.discipline} size={26} />
               <b>{x.t.name}</b>
             </span>
             {out(y, true)}

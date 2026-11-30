@@ -400,6 +400,9 @@ html:has(.bx[data-theme="dark"]) {
   fill: var(--amber, var(--sunrise));
   color: var(--amber, var(--sunrise));
 }
+.bx-contents {
+  display: contents;
+}
 .bx-h2 {
   margin: 32px 4px 14px;
   display: flex;
@@ -2251,6 +2254,15 @@ html {
   border-radius: 18px;
   font-size: 14px;
   font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.bx .bx-games > button:has(> .bx-game) {
+  padding-left: 13px;
+}
+.bx .bx-games > button:not([aria-pressed="true"]) > .bx-game {
+  color: var(--ink2);
 }
 @media (hover: hover) {
   .bx .bx-games > button:not([aria-pressed="true"]):hover {

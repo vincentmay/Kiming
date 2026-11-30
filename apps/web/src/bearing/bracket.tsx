@@ -4,24 +4,23 @@ import { ArrowDownRight, ArrowRight, ChevronRight } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "./board";
 import { useWidth } from "./swiss";
-import { Disc, Dots, Later, Ping, Tick, revealed } from "./ui";
+import { Disc, Later, Ping, Tick, revealed } from "./ui";
 import "./pages-bracket.css";
 
 /**
- * A plate: a little room above, a row for each side, and a foot for how the series went. A row
- * is tall enough to be pressed: with the room above it, and the foot below the second, each
+ * A plate: a row for each side, with the same little room above the first as below the second.
+ * A row is tall enough to be pressed: with that room and half the gap to the next plate, each
  * side's press reaches 44 points.
  */
-const PAD = 8;
-const ROW = 36;
-const FOOT = 20;
-const TILE = PAD + 2 * ROW + FOOT;
+const PAD = 6;
+const ROW = 34;
+const TILE = 2 * PAD + 2 * ROW;
 const TILE_MIN = 132;
 /** Nor wider than a full name and a score sit well in. */
 const TILE_MAX = 264;
 /** How wide a plate wants to be when the rounds are moved sideways and two are shown at once. */
 const TILE_WANT = 176;
-const GAP = 12;
+const GAP = 10;
 const HEAD = 30;
 /** How much of the next round shows at the edge, so that it is plain there is more that way. */
 const PEEK = 36;
@@ -76,13 +75,14 @@ function layOut(
   gutter: number,
   third?: string,
 ): Part {
+  const next = (m: Match) => tree.links[m.id]?.winner;
   const rounds = listed
     .map((round) => ({
       round,
       matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
     }))
-    .filter((r) => r.matches.length);
-  const next = (m: Match) => tree.links[m.id]?.winner;
+    .filter((r) => r.matches.length)
+    .flatMap(apart(next));
   const placed = new Map<string, Placed>();
   rounds.forEach((round, column) => {
     const before = rounds[column - 1]?.matches ?? [];
@@ -135,6 +135,35 @@ function layOut(
     height = Math.max(height, y + TILE);
   }
   return { rounds, placed: all, height, third: thirdAt };
+}
+
+/**
+ * A source may file two rounds as one (a lower bracket's first two under "Round"), though the
+ * winner of one match of it plays in another. Such a round comes apart into the rounds it is:
+ * each match one column after the last match of the same round that leads into it.
+ */
+function apart(next: (m: Match) => string | undefined) {
+  return (r: { round: Round; matches: Match[] }): { round: Round; matches: Match[] }[] => {
+    const ids = new Set(r.matches.map((m) => m.id));
+    const depth = new Map<string, number>();
+    const depthOf = (m: Match, seen = new Set<string>()): number => {
+      const known = depth.get(m.id);
+      if (known !== undefined) return known;
+      if (seen.has(m.id)) return 0;
+      seen.add(m.id);
+      const before = r.matches.filter((b) => b.id !== m.id && next(b) === m.id);
+      const d = before.length ? Math.max(...before.map((b) => depthOf(b, seen))) + 1 : 0;
+      depth.set(m.id, d);
+      return d;
+    };
+    const deepest = Math.max(...r.matches.map((m) => depthOf(m)));
+    if (!ids.size || deepest < 1) return [r];
+    const bare = r.round.name.replace(/\s*\d+\s*$/, "");
+    return Array.from({ length: deepest + 1 }, (_, d) => ({
+      round: { ...r.round, id: `${r.round.id}:${d}`, name: `${bare} ${d + 1}` },
+      matches: r.matches.filter((m) => depth.get(m.id) === d),
+    }));
+  };
 }
 
 /**
@@ -267,9 +296,10 @@ export function TreeDrawing({
   const pick = (id: string) => (onFocus ?? setPinned)(chosen === id ? undefined : id);
 
   const gutter = wide ? 32 : 16;
+  // How many columns: a first laying out, at no width, counts the rounds as they are drawn.
   const count = Math.max(
-    tree.upper.filter((r) => r.matchIds.length).length,
-    tree.lower.filter((r) => r.matchIds.length).length,
+    layOut(tree.upper, 0, tree, board, 0, 0).rounds.length,
+    layOut(tree.lower, 1, tree, board, 0, 0).rounds.length,
     1,
   );
   // Every round side by side where they fit at a plate's least width. Where they do not, the
@@ -288,9 +318,7 @@ export function TreeDrawing({
   // A full name needs room; a narrow column takes the short one. A side that came from another
   // match names that match beside its own name only where both fit; else the arrow says it.
   const roomy = tileW >= 160;
-  const named = tileW >= 236;
-  // A dot and its gap are ten points; the foot starts under the names and stops at the scores.
-  const dotsFit = Math.min(9, Math.floor((tileW - 38 - 44 - 4) / 10));
+  const named = tileW >= 232;
 
   const double = tree.lower.length > 0;
   const parts = [layOut(tree.upper, 0, tree, board, tileW, gutter, tree.third)];
@@ -426,7 +454,6 @@ export function TreeDrawing({
     const order = (m: Match) => (flipped.has(m.id) ? [1, 0] : [0, 1]).filter((i) => view.sides[i]);
     const marks = (feeds.get(match.id) ?? []).filter((f) => !f.drawn && f.row >= 0);
     const markAt = (i: number) => marks.find((f) => f.row === i);
-    const shows = match.status !== "scheduled" && !view.veiled;
     return (
       <div
         key={match.id}
@@ -450,14 +477,14 @@ export function TreeDrawing({
               ) : (
                 <ArrowRight size={13} strokeWidth={2.6} aria-hidden />
               )}
-              {side.id && !named ? null : <span>{mark.from.code}</span>}
+              {side.id && (!named || side.name.length > 14) ? null : <span>{mark.from.code}</span>}
             </i>
           ) : null;
           if (!side.id)
             return (
               <span key={i} className="bx-br-side" data-open="">
                 <span className="bx-br-hole" aria-hidden />
-                {from ?? <b>{roomy ? side.name : "To come"}</b>}
+                {from ?? <b>{roomy ? side.name : "TBD"}</b>}
               </span>
             );
           const id = side.id;
@@ -480,43 +507,37 @@ export function TreeDrawing({
             </button>
           );
         })}
-        <span className="bx-br-foot">
-          {match.status === "scheduled" ? (
-            `${board.times.weekday(match.scheduledAt)} ${board.times.clock(match.scheduledAt)}`
-          ) : view.veiled ? (
-            <>
-              {view.live ? <Ping /> : null}
-              <Later size="s" />
-            </>
-          ) : (
-            <>
-              {view.live ? <Ping /> : null}
-              {/* A match of more games than the foot has dots for says how many. */}
-              {view.series.length > dotsFit ? (
-                `${match.games.length} games`
-              ) : (
-                <Dots dots={view.series} sides={view.sides} size={7} gap={3} fix />
-              )}
-            </>
-          )}
-        </span>
         <Link
           to="/match/$matchId"
           params={{ matchId: match.id }}
           className="bx-br-open"
+          data-k={match.status === "scheduled" ? "when" : view.veiled ? "veiled" : undefined}
           aria-label={`${view.sides.map((s) => s.name).join(" v ")}: open the match`}
         >
-          {order(match).map((i) => (
-            <span
-              key={i}
-              className="bx-num bx-br-num"
-              data-lost={typeof w === "number" && w !== i ? "" : undefined}
-              {...(shows ? revealed(match.id) : {})}
-            >
-              {shows ? <Tick>{score[i] ?? ""}</Tick> : null}
+          {match.status === "scheduled" ? (
+            <span className="bx-br-when">
+              <b>{board.times.weekday(match.scheduledAt)}</b>
+              {board.times.clock(match.scheduledAt)}
             </span>
-          ))}
-          <ChevronRight className="bx-br-chev" size={15} strokeWidth={2.6} aria-hidden />
+          ) : view.veiled ? (
+            <Later size="s" />
+          ) : (
+            order(match).map((i) => (
+              <span
+                key={i}
+                className="bx-num bx-br-num"
+                data-lost={typeof w === "number" && w !== i ? "" : undefined}
+                {...revealed(match.id)}
+              >
+                <Tick>{score[i] ?? ""}</Tick>
+              </span>
+            ))
+          )}
+          {view.live ? (
+            <Ping />
+          ) : (
+            <ChevronRight className="bx-br-chev" size={14} strokeWidth={2.6} aria-hidden />
+          )}
         </Link>
       </div>
     );

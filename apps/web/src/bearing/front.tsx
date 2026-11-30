@@ -185,7 +185,8 @@ function under(view: MatchView, board: Board, page = false): FactIn[] {
     if (view.headline.length === 1 && view.headline[0]?.toLowerCase() === where.toLowerCase())
       return [view.subs[1] || view.where];
     const label = view.discipline.id === "cs2" ? view.game?.label : undefined;
-    return [fact.lead(label), where];
+    // Where nothing more is known of a map than which it is, it is said once.
+    return [fact.lead(label), label?.toLowerCase() === where.toLowerCase() ? undefined : where];
   }
   if (match.status === "finished")
     return [
@@ -301,7 +302,9 @@ export function Front({
   const named = page ? (
     toEvent(
       <>
-        {view.tournament.image ? <EventMark image={view.tournament.image} size={20} /> : null}
+        {view.tournament.image ? (
+          <EventMark image={view.tournament.image} size={20} game={view.tournament.discipline} />
+        ) : null}
         <b>{view.tournament.name}</b>
       </>,
     )
@@ -398,14 +401,15 @@ export function Front({
                 <b>{view.tournament.name}</b>
                 <small>
                   <Meta
+                    // The part first: it is short, and what gives way is the reason after it.
                     facts={[
+                      view.where,
                       why ? (
                         <>
                           {mine ? <Star size={12} aria-hidden /> : <Zap size={12} aria-hidden />}
                           {why}
                         </>
                       ) : null,
-                      view.where,
                     ]}
                   />
                 </small>

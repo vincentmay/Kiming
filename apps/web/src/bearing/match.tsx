@@ -47,6 +47,7 @@ import {
   Disc,
   Dots,
   EventMark,
+  GameIcon,
   type FactIn,
   FollowStar,
   Meta,
@@ -1216,10 +1217,10 @@ function Road({ view, board }: { view: MatchView; board: Board }) {
         className="bx-mp-li bx-mp-ev"
       >
         {tournament.image ? (
-          <EventMark image={tournament.image} size={36} />
+          <EventMark image={tournament.image} size={36} game={tournament.discipline} />
         ) : (
           <span className="bx-mp-ic">
-            <Trophy size={16} aria-hidden />
+            <GameIcon game={tournament.discipline} size={16} />
           </span>
         )}
         <span className="bx-mp-t">

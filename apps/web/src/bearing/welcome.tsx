@@ -1,13 +1,13 @@
 import { type Atlas, type DisciplineId, type Follow, tournamentStatus } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { Check, Plus, Search, Star, Trophy } from "lucide-react";
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import { Check, Plus, Search, Star } from "lucide-react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useFollow } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { plainName, sideOf } from "./model";
 import { useFind } from "./shell";
 import { CardSky } from "./sky";
-import { Disc, type FactIn, Meta, TopCard, fact } from "./ui";
+import { Disc, EventFace, type FactIn, Meta, TopCard, fact } from "./ui";
 
 const KEY = "bearing.welcome.v1";
 const DAY = 24 * 60 * 60 * 1000;
@@ -225,15 +225,7 @@ function Picks({
           follow: { kind: "tournament", id: t.id },
           name: t.name,
           line: [fact.tag(atlas.discipline(t.discipline).short), `Day ${day} of ${all}`],
-          mark: (
-            <span
-              className="bx-disc bx-disc-plain"
-              style={{ "--s": "44px" } as CSSProperties}
-              aria-hidden
-            >
-              <Trophy size={20} />
-            </span>
-          ),
+          mark: <EventFace image={t.image} game={t.discipline} size={44} />,
           game: t.discipline,
         };
       })

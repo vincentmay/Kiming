@@ -18,7 +18,7 @@ import {
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Play, Rows3, Star, Trophy } from "lucide-react";
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useHistory } from "../lib/meetings";
 import { withheldOf } from "../lib/later";
 import { useRatings } from "../lib/ratings";
@@ -50,7 +50,7 @@ import { CardSky, light } from "./sky";
 import {
   Disc,
   Dots,
-  EventMark,
+  EventFace,
   Flag,
   Later,
   Meta,
@@ -358,21 +358,6 @@ function daysOf(t: Tournament, now: number): string {
   return `${SHORT_DAY.format(a)} – ${SHORT_DAY.format(b)}${tail}`;
 }
 
-/** An event's mark, or where it has none a plain disc with a cup, so that rows still line up. */
-export function EventFace({ image, size }: { image: string | undefined; size: number }) {
-  return image ? (
-    <EventMark image={image} size={size} />
-  ) : (
-    <span
-      className="bx-disc bx-disc-plain"
-      style={{ "--s": `${size}px` } as CSSProperties}
-      aria-hidden
-    >
-      <Trophy size={Math.round(size * 0.45)} />
-    </span>
-  );
-}
-
 /** The events as a list: mark, name, days and tier, and on the right how it went. */
 export function Events({ lines, now, label }: { lines: EventLine[]; now: number; label?: string }) {
   const [all, setAll] = useState(false);
@@ -392,7 +377,7 @@ export function Events({ lines, now, label }: { lines: EventLine[]; now: number;
       <div className="bx-panel bx-pp-evs" data-two={lines.length > 1 ? "" : undefined}>
         {shown.map((c) => (
           <Go key={c.t.id} to={{ kind: "tournament", id: c.t.id }} className="bx-pp-li bx-pp-ev">
-            <EventFace image={c.t.image} size={34} />
+            <EventFace image={c.t.image} game={c.t.discipline} size={34} />
             <span>
               <b>{c.t.name}</b>
               <span className="bx-pp-evd">

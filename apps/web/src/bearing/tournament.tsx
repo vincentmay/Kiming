@@ -813,7 +813,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
               <h1 className="bx-e-name" {...light(colour, 560, 0.9)}>
                 {t.image ? (
                   <span className="bx-e-mark">
-                    <EventMark image={t.image} size={52} />
+                    <EventMark image={t.image} size={52} game={t.discipline} />
                   </span>
                 ) : null}
                 {/* A day in a name ("Cup of the Week 2026-11-28") is never broken at its dashes. */}

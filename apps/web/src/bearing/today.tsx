@@ -1,7 +1,7 @@
 import { Atlas, type Match, type Tournament, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Star, Trophy } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   type Upcoming,
   boardOf,
@@ -22,7 +22,7 @@ import "./pages-rank.css";
 import { Moment } from "./sky";
 import { hasRanking } from "./systems";
 import { until } from "./time";
-import { Disc, EventMark, Later, Ping, Tick, factsOf, revealed } from "./ui";
+import { Disc, EventFace, GameIcon, Later, Ping, Tick, factsOf, revealed } from "./ui";
 import { Welcome, welcomed } from "./welcome";
 
 const HOUR = 60 * 60_000;
@@ -65,7 +65,7 @@ function reason(atlas: Atlas, match: Match): { why?: string; mine: boolean } {
   if (match.status === "live") {
     if (followed) return { why: `You follow ${plainName(atlas, followed)}`, mine: true };
     if (mine) return { why: "From what you follow", mine: true };
-    return { why: "Biggest match live right now", mine: false };
+    return { why: "Biggest match live", mine: false };
   }
   if (mine) return { why: "Your next match", mine: true };
   return { why: "Next big match", mine: false };
@@ -206,19 +206,9 @@ function roundShort(atlas: Atlas, match: Match): string | undefined {
   return round.short || round.name;
 }
 
-/** An event's mark, or a plain disc with a cup where it has none. */
-function Face({ t, size = 30 }: { t: Tournament; size?: number }) {
-  return t.image ? (
-    <EventMark image={t.image} size={size} />
-  ) : (
-    <span
-      className="bx-disc bx-disc-plain"
-      style={{ "--s": `${size}px` } as CSSProperties}
-      aria-hidden
-    >
-      <Trophy size={Math.round(size * 0.45)} strokeWidth={2.2} />
-    </span>
-  );
+/** An event's mark, or its game's sign where it has none. */
+function Face({ t, size = 32 }: { t: Tournament; size?: number }) {
+  return <EventFace image={t.image} game={t.discipline} size={size} />;
 }
 
 /**
@@ -267,8 +257,11 @@ function When({ board, match, part }: { board: Board; match: Match; part?: strin
     const what =
       view.discipline.id === "cs2" && view.game?.label
         ? view.game.label
-        : // The narrow column holds one fact: the latest ("12:34", "move 23").
-          factsOf(view.status.replace(/^Live(?: · )?/, "")).at(-1);
+        : view.game || view.solo
+          ? // The narrow column holds one fact: the latest ("12:34", "move 23").
+            factsOf(view.status.replace(/^Live(?: · )?/, "")).at(-1)
+          : // Between two games there is no room for who took the last one: the row's score says.
+            "Break";
     return (
       <span className="lv-when" data-s="live">
         <b>
@@ -424,6 +417,28 @@ function FieldRow({ board, match, part }: { board: Board; match: Match; part?: s
 
 function Row(props: { board: Board; match: Match; note?: string; part?: string }) {
   return props.match.sides.length > 2 ? <FieldRow {...props} /> : <PairRow {...props} />;
+}
+
+/**
+ * Groups of unequal height in columns of about the same height, so that no hole is left beside
+ * a tall group: the tallest are placed first, each in the shorter column, and every column then
+ * reads in the order the groups came, the first of all top left.
+ */
+function inColumns<T>(items: T[], weigh: (item: T) => number, n: number): T[][] {
+  const cols = Array.from({ length: Math.max(1, Math.min(n, items.length)) }, () => ({
+    weight: 0,
+    at: [] as number[],
+  }));
+  const byWeight = items.map((item, i) => ({ i, w: weigh(item) })).sort((x, y) => y.w - x.w);
+  for (const { i, w } of byWeight) {
+    const to = cols.reduce((least, c) => (c.weight < least.weight ? c : least));
+    to.at.push(i);
+    to.weight += w;
+  }
+  return cols
+    .map((c) => c.at.sort((x, y) => x - y))
+    .sort((x, y) => (x[0] ?? 0) - (y[0] ?? 0))
+    .map((at) => at.map((i) => items[i]!));
 }
 
 /** One event's matches as a group: the few to show, and how many there are in all. */
@@ -647,6 +662,7 @@ export function Today() {
     return { all: all.length, few: fewPerFamily(all, (r) => r.t) };
   }, [atlas, now, game, theirs]);
 
+  const liveRows = (m: Match) => (single(atlas, m) ? 3 : wide ? 4 : 3);
   const { why, mine: own } = lead ? reason(atlas, lead) : { why: undefined, mine: false };
   const day = (m: Match) => times.day(m.scheduledAt, now);
 
@@ -686,6 +702,7 @@ export function Today() {
               aria-pressed={game === d.id}
               onClick={() => choose(game === d.id ? undefined : d.id)}
             >
+              <GameIcon game={d.id} size={16} />
               {d.short}
             </button>
           ))}
@@ -735,23 +752,35 @@ export function Today() {
                 ) : null}
               </h2>
               <div className="lv-grid">
-                {liveShown.map((g) => (
-                  <EventGroup
-                    key={g.key}
-                    board={board}
-                    matches={g.matches}
-                    rows={single(atlas, g.matches[0]!) ? 3 : wide ? 4 : 3}
-                    aside={(shown) =>
-                      // A league keeps its season in one round: what it has live is the count.
-                      plain(atlas.roundOf(g.matches[0]!)?.name, atlas.tournamentOf(g.matches[0]!))
-                        ? `${g.matches.length + (lead?.tournamentId === g.key ? 1 : 0)} live`
-                        : single(atlas, g.matches[0]!) && g.matches[0]!.sides.length <= 2
-                          ? `${boardsIn(board, shown)} games`
-                          : g.matches.length > shown.length
-                            ? `${g.matches.length} live`
-                            : null
-                    }
-                  />
+                {inColumns(
+                  liveShown,
+                  // A group's head and its rows, in rows.
+                  (g) => 1 + Math.min(g.matches.length, liveRows(g.matches[0]!)),
+                  wide ? 2 : 1,
+                ).map((col, i) => (
+                  <div className="lv-stack" key={i}>
+                    {col.map((g) => (
+                      <EventGroup
+                        key={g.key}
+                        board={board}
+                        matches={g.matches}
+                        rows={liveRows(g.matches[0]!)}
+                        aside={(shown) =>
+                          // A league keeps its season in one round: what it has live is the count.
+                          plain(
+                            atlas.roundOf(g.matches[0]!)?.name,
+                            atlas.tournamentOf(g.matches[0]!),
+                          )
+                            ? `${g.matches.length + (lead?.tournamentId === g.key ? 1 : 0)} live`
+                            : single(atlas, g.matches[0]!) && g.matches[0]!.sides.length <= 2
+                              ? `${boardsIn(board, shown)} games`
+                              : g.matches.length > shown.length
+                                ? `${g.matches.length} live`
+                                : null
+                        }
+                      />
+                    ))}
+                  </div>
                 ))}
               </div>
             </section>

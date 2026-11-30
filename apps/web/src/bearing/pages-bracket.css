@@ -131,15 +131,19 @@
 /* A plate: the two sides on the left, each pressed to follow that side; the scores on the
    right, pressed to open the match. */
 .bx-br-tie {
+  --open: 50px;
   position: absolute;
   display: grid;
-  grid-template-rows: 36px 36px 20px;
-  padding: 8px 44px 0 0;
+  grid-template-rows: 34px 34px;
+  padding: 6px var(--open) 6px 0;
   border-radius: 16px;
   background: var(--sunk);
   transition:
     opacity 0.2s var(--out),
     box-shadow 0.2s var(--out);
+}
+.bx-br-tie:has(> .bx-br-open[data-k="veiled"]) {
+  --open: 64px;
 }
 .bx-br-canvas[data-tracing] .bx-br-tie:not([data-on]) {
   opacity: 0.38;
@@ -148,45 +152,46 @@
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-.bx-br-side {
+/* `.bx button` takes a button's padding away with more weight than one class has. */
+.bx .bx-br-side {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   min-width: 0;
-  padding: 0 4px 0 10px;
-  margin: 0;
+  padding: 0 6px 0 8px;
+  margin: 0 0 0 4px;
   border: 0;
+  border-radius: 10px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   -webkit-tap-highlight-color: transparent;
 }
-button.bx-br-side {
+.bx button.bx-br-side {
   cursor: pointer;
-  border-radius: 10px;
   transition: background-color 0.15s var(--out);
 }
 /* Each side's press reaches into the room around it: the upper one into the room above the
-   plate, the lower one into the foot, so that both are a finger's size. */
+   plate, the lower one into the room below, so that both are a finger's size. */
 button.bx-br-side::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 -4px;
 }
 button.bx-br-side:first-child::before {
-  top: -8px;
+  top: -10px;
 }
 button.bx-br-side:nth-child(2)::before {
-  bottom: -20px;
+  bottom: -10px;
 }
 @media (hover: hover) {
-  button.bx-br-side:hover {
+  .bx button.bx-br-side:hover {
     background: var(--hair);
   }
 }
-button.bx-br-side:active {
+.bx button.bx-br-side:active {
   background: var(--edge);
 }
 button.bx-br-side:focus-visible {
@@ -198,6 +203,7 @@ button.bx-br-side:focus-visible {
   min-width: 0;
   font-size: 14px;
   font-weight: 750;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -205,6 +211,9 @@ button.bx-br-side:focus-visible {
 .bx-br-side[data-lost] b {
   font-weight: 600;
   color: var(--ink2);
+}
+.bx-br-side[data-lost] .bx-disc {
+  opacity: 0.72;
 }
 .bx-br-side[data-open] b {
   font-weight: 600;
@@ -251,50 +260,75 @@ button.bx-br-side:focus-visible {
   color: var(--accent);
 }
 
-.bx-br-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding-left: 38px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink2);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
+/* The right of a plate opens the match: each side's score level with its name, or the day and
+   hour of a match to come, and at the edge the sign that it leads somewhere. */
 .bx-br-open {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 44px;
+  width: var(--open);
   display: grid;
-  grid-template-rows: 8px 36px 36px 1fr;
-  justify-items: center;
+  grid-template: 34px 34px / minmax(0, 1fr) 14px;
+  align-content: center;
+  align-items: center;
+  justify-items: end;
+  padding-right: 8px;
   border-radius: 0 16px 16px 0;
   color: inherit;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.15s var(--out);
 }
 .bx-br-num {
-  grid-row: 2;
-  display: flex;
-  align-items: center;
+  grid-area: 1 / 1;
+  padding-right: 5px;
   font-size: 15px;
   font-weight: 800;
 }
 .bx-br-num + .bx-br-num {
-  grid-row: 3;
+  grid-area: 2 / 1;
 }
 .bx-br-num[data-lost] {
   font-weight: 600;
   color: var(--ink2);
 }
+.bx-br-tie[data-live] .bx-br-num {
+  color: var(--accent);
+}
+.bx-br-when,
+.bx-br-open > .bx-later {
+  grid-area: 1 / 1 / 3 / 2;
+}
+/* A day and an hour fill the place by themselves: the sign gives way to the names. */
+.bx-br-open[data-k="when"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bx-br-open[data-k="when"] > .bx-br-chev {
+  display: none;
+}
+.bx-br-when {
+  display: grid;
+  gap: 1px;
+  justify-items: end;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx-br-when b {
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-br-chev,
+.bx-br-open > .bx-ping {
+  grid-area: 1 / 2 / 3 / 3;
+  justify-self: center;
+}
+.bx-br-open > .bx-ping {
+  color: var(--accent);
+}
 .bx-br-chev {
-  grid-row: 4;
-  align-self: center;
   color: var(--ink3);
   transition:
     transform 0.15s var(--out),
@@ -305,7 +339,7 @@ button.bx-br-side:focus-visible {
     background: var(--hair);
   }
   .bx-br-open:hover .bx-br-chev {
-    color: var(--ink2);
+    color: var(--ink);
     transform: translateX(2px);
   }
 }

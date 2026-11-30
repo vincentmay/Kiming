@@ -19,13 +19,12 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Gamepad2,
   Plus,
   Star,
-  Trophy,
   Users,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Welcome } from "./welcome";
 import { usePrefs } from "../lib/prefs";
 import { FollowAlerts } from "./alerts";
 import {
@@ -51,7 +50,8 @@ import { type Times, until } from "./time";
 import {
   Disc,
   Dots,
-  EventMark,
+  EventFace,
+  GameIcon,
   Flag,
   FollowStar,
   Later,
@@ -275,7 +275,7 @@ export function Schedule() {
     const { head, part } = nameParts(t);
     return (
       <Go key={t.id} to={{ kind: "tournament", id: t.id }} className="bx-evl">
-        <EventFace image={t.image} size={30} />
+        <EventFace image={t.image} game={t.discipline} size={30} />
         <span>
           <b>{head}</b>
           <EventLine game={atlas.discipline(t.discipline).short} part={part} rest={note} />
@@ -331,7 +331,7 @@ export function Schedule() {
     return (
       <section key={t.id} className="bx-sev" data-quiet={rows.length ? undefined : ""}>
         <Go to={{ kind: "tournament", id: t.id }} className="bx-sev-h">
-          <EventFace image={t.image} size={30} />
+          <EventFace image={t.image} game={t.discipline} size={30} />
           <span>
             <b>{head}</b>
             <EventLine
@@ -389,7 +389,7 @@ export function Schedule() {
       <section key={t.id} className="bx-sevl" data-open={open ? "" : undefined}>
         <div className="bx-sevl-h">
           <Go to={{ kind: "tournament", id: t.id }} className="bx-sevl-go">
-            <EventFace image={t.image} size={30} />
+            <EventFace image={t.image} game={t.discipline} size={30} />
             <span>
               <b>{head}</b>
               <EventLine
@@ -650,14 +650,19 @@ export function target(atlas: Atlas, follow: Follow): Target | undefined {
         name: t.name,
         kind: [fact.tag(atlas.discipline(t.discipline).short), "Event"],
         game: atlas.discipline(t.discipline).short,
-        // The event's own mark where it has one, as on its page; a cup where it has none.
-        disc: t.image ? <EventMark image={t.image} size={26} /> : plain(<Trophy size={13} />),
+        // The event's own mark where it has one, as on its page; its game's sign where not.
+        disc: <EventFace image={t.image} game={t.discipline} size={26} />,
       };
     }
     case "discipline": {
       const d = atlas.world.disciplines.find((x) => x.id === follow.id);
       if (!d) return undefined;
-      return { follow, name: d.name, kind: ["Game"], disc: plain(<Gamepad2 size={14} />) };
+      return {
+        follow,
+        name: d.name,
+        kind: ["Game"],
+        disc: plain(<GameIcon game={d.id} size={14} />),
+      };
     }
   }
 }
@@ -871,17 +876,6 @@ function Sign({ children, size = 24 }: { children: ReactNode; size?: number }) {
   );
 }
 
-/** An event's mark, or where it has none a plain disc with a cup, so that rows still line up. */
-function EventFace({ image, size }: { image: string | undefined; size: number }) {
-  return image ? (
-    <EventMark image={image} size={size} />
-  ) : (
-    <Sign size={size}>
-      <Trophy size={Math.round(size * 0.45)} />
-    </Sign>
-  );
-}
-
 /** A team's or player's disc with its short name in it, for discs large enough to hold one. */
 function face(atlas: Atlas, side: SideView): SideView {
   return side.id ? sideOf(atlas, side.id) : side;
@@ -1061,7 +1055,7 @@ function FollowCard({ board, w }: { board: Board; w: Watch }) {
       </Go>
       <div className="bx-fc-who">
         {t ? (
-          <EventFace image={t.image} size={44} />
+          <EventFace image={t.image} game={t.discipline} size={44} />
         ) : side ? (
           <Disc side={face(atlas, side)} size={44} />
         ) : (
@@ -1285,6 +1279,8 @@ export function Following() {
     (f) => f.kind === "player" && f.id.startsWith("fide-") && !atlas.player(f.id),
   );
   const nothing = !competitors.length && !events.length && !wider.length && !listed.length;
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState(false);
 
   const people = competitors.map((item) => watch(board, item)).sort(byState);
   const happenings = events.map((item) => watch(board, item)).sort(byState);
@@ -1311,6 +1307,19 @@ export function Following() {
     .filter(Boolean)
     .join(", ");
 
+  // With nothing followed, the page is the way to follow: the names most people come for, a
+  // tap each. It stays so while the viewer picks, and gives way to their list when they are done.
+  // (Follows that only arrive with the account end it, unless the viewer has begun to pick.)
+  if (!picked && (nothing || picking))
+    return (
+      <div
+        className="bx-contents"
+        onPointerDownCapture={() => setPicking(true)}
+        onKeyDownCapture={() => setPicking(true)}
+      >
+        <Welcome board={board} onDone={() => setPicked(true)} />
+      </div>
+    );
   if (nothing)
     return (
       <>

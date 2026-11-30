@@ -4,16 +4,21 @@ import type { Champion, Follow, GameEvent } from "@bearing/domain";
 import { flagCode } from "@bearing/domain/lichess";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
+  CarFront,
+  ChessKnight,
   ClipboardList,
   Contrast,
   Crosshair,
   Eye,
+  Flag as FlagIcon,
+  Gamepad2,
   LogIn,
   LogOut,
   Megaphone,
   RotateCw,
   Settings,
   Star,
+  Swords,
   Target,
   Trophy,
   UserRound,
@@ -376,12 +381,27 @@ export function Flag({ country, keep }: { country: string | undefined; keep?: bo
  * An event's own mark, where there is one. It is drawn the way a team's is: whole, on nothing,
  * and on a plain plate only where it would be lost on the ground.
  */
-export function EventMark({ image, size = 22 }: { image: string | undefined; size?: number }) {
+export function EventMark({
+  image,
+  size = 22,
+  game,
+}: {
+  image: string | undefined;
+  size?: number;
+  /** The event's game: its sign stands in where the picture turns out to be no mark. */
+  game?: string;
+}) {
   if (!image) return null;
   return (
     <Disc
       size={size}
-      plain={<Trophy size={Math.round(size * 0.45)} strokeWidth={2.2} />}
+      plain={
+        game ? (
+          <GameIcon game={game} size={Math.round(size * 0.5)} />
+        ) : (
+          <Trophy size={Math.round(size * 0.45)} strokeWidth={2.2} />
+        )
+      }
       side={{
         id: null,
         name: "",
@@ -394,6 +414,50 @@ export function EventMark({ image, size = 22 }: { image: string | undefined; siz
         person: false,
       }}
     />
+  );
+}
+
+/**
+ * A game's sign: what is played in it, drawn in the app's own line (sights for Counter-Strike,
+ * crossed swords for League of Legends, a knight for chess, a car for Rocket League, a flag for
+ * Trackmania). Never a publisher's logo. A game not known here has a controller.
+ */
+const GAME_ICONS: Record<string, typeof Crosshair> = {
+  cs2: Crosshair,
+  lol: Swords,
+  chess: ChessKnight,
+  "rocket-league": CarFront,
+  trackmania: FlagIcon,
+};
+
+export function GameIcon({ game, size = 16 }: { game: string; size?: number }) {
+  const Icon = GAME_ICONS[game] ?? Gamepad2;
+  return <Icon className="bx-game" size={size} strokeWidth={size < 15 ? 2.4 : 2.2} aria-hidden />;
+}
+
+/**
+ * An event's face in a list: its own mark where it has one, else its game's sign on a plain
+ * disc, so that rows line up and a list of events tells its games apart at a glance.
+ */
+export function EventFace({
+  image,
+  game,
+  size = 30,
+}: {
+  image: string | undefined;
+  game: string;
+  size?: number;
+}) {
+  return image ? (
+    <EventMark image={image} size={size} game={game} />
+  ) : (
+    <span
+      className="bx-disc bx-disc-plain"
+      style={{ "--s": `${size}px` } as CSSProperties}
+      aria-hidden
+    >
+      <GameIcon game={game} size={Math.round(size * 0.5)} />
+    </span>
   );
 }
 
