@@ -95,6 +95,11 @@ export const STATIC_HEADS: Record<string, Head> = {
   },
   "/settings": { title: branded("Settings"), description: "Your settings.", noindex: true },
   "/sign-in": { title: branded("Sign in"), description: "Sign in to Kiming.", noindex: true },
+  "/privacy": {
+    title: branded("Privacy policy"),
+    description: "What Kiming keeps about you, where, why and for how long, and your rights.",
+  },
+  "/imprint": { title: branded("Imprint"), description: "Who runs Kiming, and how to reach them." },
 };
 
 /** What `headOf` asks about the things a page names. The app's atlas answers; so does the store. */

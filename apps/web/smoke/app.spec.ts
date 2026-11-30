@@ -25,6 +25,8 @@ const PAGES = [
   ["a game's ranking", "/ranking/cs2"],
   ["a comparison", "/compare?a=cs2-vitality&b=cs2-mouz"],
   ["the settings", "/settings"],
+  ["the privacy policy", "/privacy"],
+  ["the imprint", "/imprint"],
 ] as const;
 
 /** A transparent pixel: what every picture from elsewhere is answered with. */
@@ -108,5 +110,22 @@ test("a page further in leads back to its tab", async ({ page }) => {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Live/ }).click();
   await expect(page).toHaveURL("/");
   await standing(page);
+  expect(problems).toEqual([]);
+});
+
+test("the settings lead to the privacy policy and the imprint, and back", async ({ page }) => {
+  const problems = await open(page);
+  await page.goto("/settings");
+  await standing(page);
+  const legal = page.getByRole("navigation", { name: "Legal" });
+  await legal.getByRole("link", { name: "Privacy policy" }).click();
+  await expect(page).toHaveURL("/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+  await page.getByRole("link", { name: "imprint" }).first().click();
+  await expect(page).toHaveURL("/imprint");
+  await expect(page.getByRole("heading", { level: 1, name: "Imprint" })).toBeVisible();
+  // The way back: at the top of the page, or in the top bar on a phone.
+  await page.locator(".bx-back:visible").first().click();
+  await expect(page).toHaveURL("/privacy");
   expect(problems).toEqual([]);
 });

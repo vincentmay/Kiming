@@ -26,6 +26,7 @@ import { pinned, useMinute } from "../lib/world";
 import { KINDS, Switch } from "./alerts";
 import { AddToCalendar } from "./calendar";
 import { SCORES } from "./later";
+import { LegalLinks } from "./legal";
 import { Back } from "./links";
 import { CardSky } from "./sky";
 import { useTimes } from "./time";
@@ -377,6 +378,9 @@ export function Settings() {
           </p>
         )}
       </div>
+
+      <h2 className="bx-h2">Privacy</h2>
+      <LegalLinks />
     </div>
   );
 }

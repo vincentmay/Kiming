@@ -14,6 +14,8 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
 import { Route as AppFollowingRouteImport } from './routes/_app.following'
+import { Route as AppImprintRouteImport } from './routes/_app.imprint'
+import { Route as AppPrivacyRouteImport } from './routes/_app.privacy'
 import { Route as AppRankingsRouteImport } from './routes/_app.rankings'
 import { Route as AppScheduleRouteImport } from './routes/_app.schedule'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
@@ -49,6 +51,16 @@ const AppCompareRoute = AppCompareRouteImport.update({
 const AppFollowingRoute = AppFollowingRouteImport.update({
   id: '/following',
   path: '/following',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppImprintRoute = AppImprintRouteImport.update({
+  id: '/imprint',
+  path: '/imprint',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPrivacyRoute = AppPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRankingsRoute = AppRankingsRouteImport.update({
@@ -118,6 +130,8 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/compare': typeof AppCompareRoute
   '/following': typeof AppFollowingRoute
+  '/imprint': typeof AppImprintRoute
+  '/privacy': typeof AppPrivacyRoute
   '/rankings': typeof AppRankingsRoute
   '/schedule': typeof AppScheduleRoute
   '/search': typeof AppSearchRoute
@@ -135,6 +149,8 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/compare': typeof AppCompareRoute
   '/following': typeof AppFollowingRoute
+  '/imprint': typeof AppImprintRoute
+  '/privacy': typeof AppPrivacyRoute
   '/rankings': typeof AppRankingsRoute
   '/schedule': typeof AppScheduleRoute
   '/search': typeof AppSearchRoute
@@ -155,6 +171,8 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_app/compare': typeof AppCompareRoute
   '/_app/following': typeof AppFollowingRoute
+  '/_app/imprint': typeof AppImprintRoute
+  '/_app/privacy': typeof AppPrivacyRoute
   '/_app/rankings': typeof AppRankingsRoute
   '/_app/schedule': typeof AppScheduleRoute
   '/_app/search': typeof AppSearchRoute
@@ -176,6 +194,8 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/compare'
     | '/following'
+    | '/imprint'
+    | '/privacy'
     | '/rankings'
     | '/schedule'
     | '/search'
@@ -193,6 +213,8 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/compare'
     | '/following'
+    | '/imprint'
+    | '/privacy'
     | '/rankings'
     | '/schedule'
     | '/search'
@@ -212,6 +234,8 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_app/compare'
     | '/_app/following'
+    | '/_app/imprint'
+    | '/_app/privacy'
     | '/_app/rankings'
     | '/_app/schedule'
     | '/_app/search'
@@ -267,6 +291,20 @@ declare module '@tanstack/react-router' {
       path: '/following'
       fullPath: '/following'
       preLoaderRoute: typeof AppFollowingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/imprint': {
+      id: '/_app/imprint'
+      path: '/imprint'
+      fullPath: '/imprint'
+      preLoaderRoute: typeof AppImprintRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/privacy': {
+      id: '/_app/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof AppPrivacyRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/rankings': {
@@ -359,6 +397,8 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppCompareRoute: typeof AppCompareRoute
   AppFollowingRoute: typeof AppFollowingRoute
+  AppImprintRoute: typeof AppImprintRoute
+  AppPrivacyRoute: typeof AppPrivacyRoute
   AppRankingsRoute: typeof AppRankingsRoute
   AppScheduleRoute: typeof AppScheduleRoute
   AppSearchRoute: typeof AppSearchRoute
@@ -377,6 +417,8 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppCompareRoute: AppCompareRoute,
   AppFollowingRoute: AppFollowingRoute,
+  AppImprintRoute: AppImprintRoute,
+  AppPrivacyRoute: AppPrivacyRoute,
   AppRankingsRoute: AppRankingsRoute,
   AppScheduleRoute: AppScheduleRoute,
   AppSearchRoute: AppSearchRoute,

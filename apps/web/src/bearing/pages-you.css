@@ -531,6 +531,12 @@
   line-height: 1.45;
   opacity: 0.82;
 }
+.bx .bx-sin-form small a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .bx .bx-sin-go {
   height: 52px;
   border-radius: 26px;

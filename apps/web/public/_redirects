@@ -11,6 +11,8 @@
 /search / 200
 /settings / 200
 /sign-in / 200
+/privacy / 200
+/imprint / 200
 /match/* / 200
 /team/* / 200
 /player/* / 200
