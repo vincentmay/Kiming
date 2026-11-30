@@ -1,0 +1,112 @@
+import { type Page, expect, test } from "@playwright/test";
+
+/**
+ * Every kind of page opens, stands, says nothing wrong in the console and fits the screen
+ * sideways; the tab bar goes where it says. Run on the sample world, which the browser builds
+ * itself, so nothing here needs a backend.
+ *
+ * The sample is fixed: built from its own instant, and played forward with draws seeded by the
+ * time. The browser's clock is held still, so that every run sees the same world at the same
+ * moment, and nothing depends on when or how fast the checks run.
+ */
+
+/** The instant the sample world is drawn at (`SAMPLE_NOW` in the domain's sample/kit.ts). */
+const AT = new Date("2026-11-15T18:40:00Z");
+
+const PAGES = [
+  ["Live", "/"],
+  ["Schedule", "/schedule"],
+  ["Rankings", "/rankings"],
+  ["Following", "/following"],
+  ["a team", "/team/cs2-vitality"],
+  ["a player", "/player/cs2-zywoo"],
+  ["a match", "/match/cs2-copenhagen-masters-2026-swiss-r1-m1"],
+  ["an event", "/tournament/cs2-copenhagen-masters-2026"],
+  ["a game's ranking", "/ranking/cs2"],
+  ["a comparison", "/compare?a=cs2-vitality&b=cs2-mouz"],
+  ["the settings", "/settings"],
+] as const;
+
+/** A transparent pixel: what every picture from elsewhere is answered with. */
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
+/** What went wrong while the page was open: errors thrown, and errors said in the console. */
+async function open(page: Page): Promise<string[]> {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`thrown: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+  });
+  await page.clock.setFixedTime(AT);
+  // Pictures and streams come from other sites; the checks do not depend on those being there.
+  await page.route(
+    (url) => url.hostname !== "localhost",
+    (route) =>
+      route.request().resourceType() === "image"
+        ? route.fulfill({
+            contentType: "image/png",
+            body: PIXEL,
+            headers: { "Access-Control-Allow-Origin": "*" },
+          })
+        : route.fulfill({ status: 204 }),
+  );
+  return problems;
+}
+
+/** The page has stood up: its frame, its own content, and no loading shape or failure left. */
+async function standing(page: Page) {
+  // Only the page that stands is `#main`; the frame around the loading shape has none.
+  await expect(page.locator("#main")).toBeVisible();
+  await expect(page.locator("#main")).not.toBeEmpty();
+  await expect(page.locator(".bx-wt")).toHaveCount(0);
+  await expect(page.locator(".bx-problem")).toHaveCount(0);
+}
+
+async function sideways(page: Page): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+}
+
+for (const [name, path] of PAGES) {
+  test(`${name} opens and fits`, async ({ page }) => {
+    const problems = await open(page);
+    await page.goto(path);
+    await standing(page);
+    // A moment for what is drawn after the page stands (pictures, the sky in the cards).
+    await page.waitForLoadState("networkidle");
+    expect(await sideways(page), "the page scrolls sideways").toBeLessThanOrEqual(1);
+    expect(problems).toEqual([]);
+  });
+}
+
+test("the tab bar goes to each tab", async ({ page }) => {
+  const problems = await open(page);
+  await page.goto("/");
+  await standing(page);
+  const tabs = page.getByRole("navigation", { name: "Main" });
+  for (const [label, path] of [
+    ["Schedule", "/schedule"],
+    ["Rankings", "/rankings"],
+    ["Following", "/following"],
+    ["Live", "/"],
+  ] as const) {
+    const tab = tabs.getByRole("link", { name: new RegExp(`^${label}`) });
+    await tab.click();
+    await expect(page).toHaveURL(path);
+    await expect(tab).toHaveAttribute("aria-current", "page");
+    await standing(page);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("a page further in leads back to its tab", async ({ page }) => {
+  const problems = await open(page);
+  await page.goto("/team/cs2-vitality");
+  await standing(page);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Live/ }).click();
+  await expect(page).toHaveURL("/");
+  await standing(page);
+  expect(problems).toEqual([]);
+});

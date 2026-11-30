@@ -28,3 +28,29 @@ jobs:
       - run: pnpm exec vp check
       - run: pnpm exec vp run -r test
       - run: pnpm exec vp run -r build
+
+  # The built app on the sample world, opened at a phone's size and a desktop's: every kind of
+  # page stands without an error and fits the screen, and the tab bar works (apps/web/smoke).
+  # A job of its own, so that it runs beside the checks above and not after them.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Headless Chromium only, the smallest of Playwright's browsers.
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm --filter @bearing/web run smoke
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-traces
+          path: apps/web/test-results/
+          retention-days: 7

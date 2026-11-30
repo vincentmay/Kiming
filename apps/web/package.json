@@ -8,7 +8,8 @@
     "dev": "vp dev",
     "build": "tsc && vp build",
     "preview": "vp preview",
-    "test": "vp test"
+    "test": "vp test",
+    "smoke": "playwright test"
   },
   "dependencies": {
     "@bearing/domain": "workspace:*",

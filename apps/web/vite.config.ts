@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite-plus";
@@ -63,11 +63,15 @@ function convexVersion(): Plugin {
  * were well; the addresses that are something are listed in `public/_redirects`.
  */
 function notFound(): Plugin {
+  // Wherever this build goes: the smoke checks build into a folder of their own.
+  let out = join(import.meta.dirname, "dist");
   return {
     name: "bearing-not-found",
     apply: "build",
+    configResolved(config) {
+      out = resolve(config.root, config.build.outDir);
+    },
     closeBundle() {
-      const out = join(import.meta.dirname, "dist");
       if (existsSync(join(out, "index.html")))
         copyFileSync(join(out, "index.html"), join(out, "404.html"));
     },
