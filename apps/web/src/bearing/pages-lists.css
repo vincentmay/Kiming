@@ -54,9 +54,8 @@
   color: var(--k-indigo-900);
 }
 
-/* Straight to a date: the device's own calendar behind a round button. */
-.bx-jump {
-  position: relative;
+/* The week of days, or the whole month: a round button turns the one into the other. */
+.bx .bx-jump {
   flex: none;
   width: 44px;
   height: 44px;
@@ -67,34 +66,151 @@
   color: #fff;
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-jump[aria-pressed="true"] {
+  background: #fff;
+  color: var(--k-indigo-900);
+}
+.bx .bx-jump:active {
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  .bx .bx-jump:not([aria-pressed="true"]):hover {
+    background: rgb(255 255 255 / 0.22);
+  }
+}
+
+/* A month on the sky: a day to a cell, and in the cell what the day holds. */
+.bx-mon {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  animation: bx-arrive 0.24s var(--out) backwards;
+}
+.bx-mon-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bx-mon-h b {
+  min-width: 172px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.bx .bx-mon-h button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--chip);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   transition:
     background 0.2s,
     transform 0.16s var(--out);
 }
-.bx-jump input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  cursor: pointer;
-  color-scheme: dark;
-}
-.bx-jump:has(input:focus-visible) {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-.bx-jump:active {
+.bx .bx-mon-h button:active {
   transform: scale(0.92);
 }
+.bx-mon-g {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.bx-mon-w {
+  padding: 0 10px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.bx .bx-mon-d {
+  min-width: 0;
+  min-height: 76px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  text-align: left;
+  background: var(--chip);
+  color: #fff;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-mon-d[data-none] {
+  background: rgb(255 255 255 / 0.05);
+}
+.bx .bx-mon-d[data-out] {
+  opacity: 0.45;
+}
+.bx .bx-mon-d[data-today] {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.7);
+}
+.bx .bx-mon-d[aria-pressed="true"] {
+  background: #fff;
+  color: var(--k-indigo-900);
+  opacity: 1;
+}
+.bx .bx-mon-d:active {
+  transform: scale(0.97);
+}
 @media (hover: hover) {
-  .bx-jump:hover {
+  .bx .bx-mon-d:not([aria-pressed="true"]):hover,
+  .bx .bx-mon-h button:hover {
     background: rgb(255 255 255 / 0.22);
   }
+}
+.bx-mon-top {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 20px;
+}
+.bx-mon-top b {
+  margin-right: auto;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.bx-mon-top small {
+  margin-left: 3px;
+  font-size: 11.5px;
+  font-weight: 750;
+  opacity: 0.7;
+}
+.bx-mon-ev {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  opacity: 0.86;
+}
+.bx-mon-ev > svg {
+  flex: none;
+}
+.bx-mon-ev > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-mon-ev[data-own] {
+  font-weight: 800;
+  opacity: 1;
 }
 
 /* The games under the day's card, as over Live. */
@@ -840,6 +956,30 @@
   }
   .bx-strip .bx-picks small {
     font-size: 10.5px;
+  }
+  /* A month on a phone: the day's number over its dots. */
+  .bx-mon-g {
+    gap: 4px;
+  }
+  .bx-mon-w {
+    padding: 0;
+    text-align: center;
+    font-size: 11px;
+  }
+  .bx .bx-mon-d {
+    min-height: 48px;
+    padding: 8px 0 6px;
+    border-radius: 14px;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+  }
+  .bx-mon-top b {
+    margin: 0;
+  }
+  .bx-mon-h b {
+    flex: 1;
+    min-width: 0;
   }
 
   .bx-sev-h {

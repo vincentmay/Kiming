@@ -2234,20 +2234,61 @@ html {
   overflow-wrap: break-word;
 }
 
-/* A card that is a way in as a whole answers the pointer where it stands: its edge lights up,
-   the sky a shade brighter, and the arrow of its way in steps forward. It does not move. */
-.bx-stretch {
+/* The match in front answers the pointer with its own sky: the two sides' colours in it swell,
+   and a soft light follows the pointer, brightest on the card's edge beside it. The card does
+   not move, and nothing is drawn while the pointer is elsewhere. */
+.bx-stretch::before,
+.bx-stretch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s var(--out);
+}
+.bx-stretch::before {
+  background: radial-gradient(
+    440px circle at var(--px, 50%) var(--py, 50%),
+    rgb(255 255 255 / 0.14),
+    transparent 62%
+  );
+}
+/* Only the card's edge: the inside of this one is masked away. */
+.bx-stretch::after {
+  padding: 1.5px;
+  background: radial-gradient(
+    380px circle at var(--px, 50%) var(--py, 50%),
+    rgb(255 255 255 / 0.85),
+    rgb(255 255 255 / 0.14) 55%,
+    transparent 78%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.bx-cardsky > .bx-neb[data-on] {
   transition:
-    box-shadow 0.25s var(--out),
-    background-color 0.25s var(--out);
+    opacity 0.7s var(--out),
+    filter 0.7s var(--out),
+    transform 1.1s var(--out);
 }
 .bx-stage:has(> .bx-stretch) .bx-btn svg:last-child {
   transition: transform 0.25s var(--out);
 }
 @media (hover: hover) {
-  .bx-stretch:hover {
-    background: rgb(255 255 255 / 0.05);
-    box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.3);
+  /* Anywhere on the card, its own buttons included: the light is the card's, not the link's. */
+  .bx-stage:hover > .bx-stretch::before,
+  .bx-stage:hover > .bx-stretch::after {
+    opacity: 1;
+  }
+  .bx-stage:has(> .bx-stretch):hover .bx-neb {
+    filter: saturate(1.6) brightness(1.35);
+    transform: scale(1.06);
   }
   .bx-stage:has(> .bx-stretch:hover) .bx-btn[data-k="quiet"] svg:last-child {
     transform: translateX(3px);

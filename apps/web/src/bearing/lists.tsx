@@ -46,6 +46,7 @@ import { Go } from "./links";
 import { type Dot, type SideView, heat, fieldPlace, plainName, sideOf } from "./model";
 import { orgById, orgSide, teamsOf } from "./orgs";
 import { GamePicks, onlyGame, useGame } from "./games";
+import { type DayFacts, Month } from "./month";
 import { MatchRow, RoundLine, conditionOf } from "./rows";
 import { CardSky } from "./sky";
 import { type Times, until } from "./time";
@@ -137,7 +138,7 @@ const AHEAD = 40;
 
 /**
  * The chosen day on the sky, large, with a strip of days under it that can be moved a week at a
- * time, as far as anyone likes, and a calendar to go straight to a date. Under the card each
+ * time, as far as anyone likes, or as a whole month with what each day holds. Under the card each
  * event that plays that day, what the viewer follows first, then what is live, then what is
  * still to come, then what is over. An event shows what is live and next and folds the rest
  * behind one button, so that a day of three hundred chess games stays a page. The events
@@ -152,7 +153,15 @@ const AHEAD = 40;
  * The day and the choice of what to show are in the address: coming back from a match is
  * coming back to the same day, and a day can be sent to someone.
  */
-export function Schedule({ day: asked, show: showing }: { day?: string; show?: "mine" }) {
+export function Schedule({
+  day: asked,
+  show: showing,
+  view: looking,
+}: {
+  day?: string;
+  show?: "mine";
+  view?: "month";
+}) {
   const board = useBoard();
   const { now, times } = board;
   const { zone } = usePrefs();
@@ -181,20 +190,19 @@ export function Schedule({ day: asked, show: showing }: { day?: string; show?: "
   const offset = asked ? dayNumber(asked) - dayNumber(todayKey) : 0;
   // A change of day or of what is shown replaces the address: back leaves the schedule, and
   // does not step through every day that was looked at.
-  const setOffset = (to: number) =>
+  const go = (to: { day?: string; show?: "mine"; view?: "month" }) =>
     void navigate({
       to: "/schedule",
-      search: (prev) => ({ ...prev, day: to === 0 ? undefined : keyAt(to) }),
+      search: (prev) => ({ ...prev, ...to }),
       replace: true,
       resetScroll: false,
     });
+  const setOffset = (to: number) => go({ day: to === 0 ? undefined : keyAt(to) });
   const setScope = (to: (typeof SCOPES)[number]["value"]) =>
-    void navigate({
-      to: "/schedule",
-      search: (prev) => ({ ...prev, show: to === "mine" ? ("mine" as const) : undefined }),
-      replace: true,
-      resetScroll: false,
-    });
+    go({ show: to === "mine" ? "mine" : undefined });
+  // The month shown is the chosen day's, moved by as many months as the viewer leafed.
+  const monthly = looking === "month";
+  const [shift, setShift] = useState(0);
   // The events opened with "Show all", by day, so that another day starts folded again.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const span = wide ? 10 : 7;
@@ -253,6 +261,41 @@ export function Schedule({ day: asked, show: showing }: { day?: string; show?: "
     const k = times.dayKey(m.scheduledAt);
     perDay.set(k, (perDay.get(k) ?? 0) + 1);
     if (mine(m)) ownPerDay.set(k, (ownPerDay.get(k) ?? 0) + 1);
+  }
+  // The month: each of its days with what it holds. Only worked out while the month is open.
+  const at = new Date(Date.parse(`${key.slice(0, 7)}-15T12:00:00Z`));
+  at.setUTCMonth(at.getUTCMonth() + shift);
+  const month = at.toISOString().slice(0, 7);
+  const facts = new Map<string, DayFacts>();
+  if (monthly) {
+    const following = new Set(
+      atlas.world.follows.filter((f) => f.kind === "tournament").map((f) => f.id),
+    );
+    const byDay = new Map<string, { n: number; own: Set<string>; events: Map<string, number> }>();
+    for (const m of wanted) {
+      const k = times.dayKey(m.scheduledAt);
+      // A week either side of the month: the grid shows the ends of its neighbours.
+      if (Math.abs(dayNumber(k) - dayNumber(`${month}-15`)) > 24) continue;
+      const d = byDay.get(k) ?? { n: 0, own: new Set<string>(), events: new Map() };
+      d.n += 1;
+      d.events.set(m.tournamentId, (d.events.get(m.tournamentId) ?? 0) + 1);
+      for (const side of m.sides)
+        if (side.competitorId && atlas.followsCompetitor(side.competitorId))
+          d.own.add(side.competitorId);
+      byDay.set(k, d);
+    }
+    const rank = (t: Tournament) => "SABCD".indexOf(t.tier);
+    for (const [k, d] of byDay) {
+      const events = [...d.events]
+        .flatMap(([id, n]) => {
+          const t = atlas.tournament(id);
+          return t ? [{ t, n, own: following.has(id), name: t.short || nameParts(t).head }] : [];
+        })
+        .sort((x, y) => Number(y.own) - Number(x.own) || rank(x.t) - rank(y.t) || y.n - x.n)
+        // A festival's sections are one name in a cell, not the same words twice.
+        .filter((e, i, all) => all.findIndex((o) => o.name === e.name) === i);
+      facts.set(k, { n: d.n, own: [...d.own], events });
+    }
   }
   const matches = wanted
     .filter((m) => times.dayKey(m.scheduledAt) === key)
@@ -523,24 +566,19 @@ export function Schedule({ day: asked, show: showing }: { day?: string; show?: "
                   Today
                 </button>
               ) : null}
-              <label className="bx-jump" title="Go to a date">
+              <button
+                type="button"
+                className="bx-jump"
+                aria-pressed={monthly}
+                aria-label={monthly ? "Show the week" : "Show the month"}
+                title={monthly ? "Week" : "Month"}
+                onClick={() => {
+                  setShift(0);
+                  go({ view: monthly ? undefined : "month" });
+                }}
+              >
                 <CalendarDays size={18} strokeWidth={2.2} aria-hidden />
-                <span className="bx-only">Go to a date</span>
-                <input
-                  type="date"
-                  value={key}
-                  onClick={(e) => {
-                    try {
-                      e.currentTarget.showPicker();
-                    } catch {
-                      // A browser without it opens its own picker on the field.
-                    }
-                  }}
-                  onChange={(e) => {
-                    if (e.target.value) show(dayNumber(e.target.value) - dayNumber(todayKey));
-                  }}
-                />
-              </label>
+              </button>
               <div className="bx-scope" role="group" aria-label="Which matches">
                 {SCOPES.map((o) => (
                   <button
@@ -555,52 +593,68 @@ export function Schedule({ day: asked, show: showing }: { day?: string; show?: "
               </div>
             </div>
           </div>
-          <div className="bx-strip">
-            <button
-              type="button"
-              className="bx-wk"
-              data-to="back"
-              aria-label="A week earlier"
-              onClick={() => move(-7)}
-            >
-              <ChevronLeft size={18} strokeWidth={2.4} aria-hidden />
-            </button>
-            <div className="bx-picks" role="group" aria-label="Day" ref={strip}>
-              {offsets.map((i) => {
-                const d = now + i * DAY;
-                const k = keyAt(i);
-                const n = perDay.get(k) ?? 0;
-                const dots = busy(n);
-                const amber = ownPerDay.get(k) ? 1 : 0;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-pressed={i === offset}
-                    aria-label={`${times.date(d)}, ${n} ${n === 1 ? "match" : "matches"}`}
-                    onClick={() => setOffset(i)}
-                  >
-                    <small>{i === 0 ? "Today" : times.weekday(d)}</small>
-                    {times.dayOfMonth(d)}
-                    <span className="bx-pdots" aria-hidden>
-                      {Array.from({ length: dots }, (_, j) => (
-                        <i key={j} data-k={j >= dots - amber ? "mine" : undefined} />
-                      ))}
-                    </span>
-                  </button>
-                );
-              })}
+          {monthly ? (
+            <Month
+              board={board}
+              month={month}
+              chosen={key}
+              today={todayKey}
+              facts={facts}
+              wide={wide}
+              onPick={(k) => {
+                setShift(0);
+                show(dayNumber(k) - dayNumber(todayKey));
+              }}
+              onMonth={(by) => setShift(shift + by)}
+            />
+          ) : (
+            <div className="bx-strip">
+              <button
+                type="button"
+                className="bx-wk"
+                data-to="back"
+                aria-label="A week earlier"
+                onClick={() => move(-7)}
+              >
+                <ChevronLeft size={18} strokeWidth={2.4} aria-hidden />
+              </button>
+              <div className="bx-picks" role="group" aria-label="Day" ref={strip}>
+                {offsets.map((i) => {
+                  const d = now + i * DAY;
+                  const k = keyAt(i);
+                  const n = perDay.get(k) ?? 0;
+                  const dots = busy(n);
+                  const amber = ownPerDay.get(k) ? 1 : 0;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      aria-pressed={i === offset}
+                      aria-label={`${times.date(d)}, ${n} ${n === 1 ? "match" : "matches"}`}
+                      onClick={() => setOffset(i)}
+                    >
+                      <small>{i === 0 ? "Today" : times.weekday(d)}</small>
+                      {times.dayOfMonth(d)}
+                      <span className="bx-pdots" aria-hidden>
+                        {Array.from({ length: dots }, (_, j) => (
+                          <i key={j} data-k={j >= dots - amber ? "mine" : undefined} />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className="bx-wk"
+                data-to="on"
+                aria-label="A week later"
+                onClick={() => move(7)}
+              >
+                <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
+              </button>
             </div>
-            <button
-              type="button"
-              className="bx-wk"
-              data-to="on"
-              aria-label="A week later"
-              onClick={() => move(7)}
-            >
-              <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
-            </button>
-          </div>
+          )}
         </div>
       </TopCard>
       {offered.length > 1 ? <GamePicks games={offered} game={game} onPick={chooseGame} /> : null}
