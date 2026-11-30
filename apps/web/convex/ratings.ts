@@ -15,6 +15,7 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
+import { settleResult } from "./forecasts";
 import { disciplineId } from "./validators";
 import { HISTORY_WEEKS } from "./ratingsWalk";
 
@@ -164,8 +165,11 @@ export const putResults = internalMutation({
         .query("results")
         .withIndex("by_key", (q) => q.eq("key", fresh.key))
         .first();
-      if (!row) await ctx.db.insert("results", fresh);
-      else {
+      if (!row) {
+        await ctx.db.insert("results", fresh);
+        // The chance kept for the match as it began is scored now (`forecasts.ts`).
+        await settleResult(ctx, fresh);
+      } else {
         const { _id, _creationTime, ...was } = row;
         // What the events filled in (`fillLeagues`) stays where the payload says nothing.
         const doc = {

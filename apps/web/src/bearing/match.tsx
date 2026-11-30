@@ -19,10 +19,10 @@ import { type KeyboardEvent, type ReactNode, useId, useMemo, useState } from "re
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Clock3, Flag, Trophy, TrendingDown, TrendingUp } from "lucide-react";
 import { CONFIRMED_WITHIN } from "@bearing/domain/freshness";
-import { RECENT, SCALE, STRENGTH_MODEL, chessOutcome, speedOf } from "@bearing/domain/predict";
+import { RECENT, chessChance, speedOf, teamChance } from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { useHistory, useMeetings } from "../lib/meetings";
-import { chanceOf, isRated, useRatingGroups, useRatingsOf } from "../lib/ratings";
+import { isRated, useRatingGroups, useRatingsOf } from "../lib/ratings";
 import { AboutRatings } from "./about-ratings";
 import { type Board, useBoard } from "./board";
 import { ChessStage } from "./chess/stage";
@@ -833,23 +833,18 @@ function Chance({ view, board }: { view: MatchView; board: Board }) {
   if (view.sides.length !== 2 || !a?.id || !b?.id || !isRated(view.discipline.id) || loading)
     return null;
   const tier = `tier:${view.tournament.tier.toLowerCase()}`;
-  const middle = groups?.find((g) => g.key === tier);
-  const newcomer = (team: string): Rated | undefined =>
-    middle
-      ? {
-          team,
-          game: view.discipline.id as Rated["game"],
-          name: "",
-          rating: middle.rating,
-          deviation: Math.round(SCALE * STRENGTH_MODEL.teamSd),
-          volatility: 0,
-          series: 0,
-          lastPlayed: board.now,
-        }
-      : undefined;
-  const ra = ratings.get(a.id) ?? (ratings.size ? newcomer(a.id) : undefined);
-  const rb = ratings.get(b.id) ?? (ratings.size ? newcomer(b.id) : undefined);
-  const f = ra && rb ? chanceOf(ra, rb, view.match.bestOf, board.now) : undefined;
+  // The same working out as the chance kept for scoring when the match begins (`convex/forecasts.ts`).
+  const chance = teamChance(
+    ratings.get(a.id),
+    ratings.get(b.id),
+    [a.id, b.id],
+    view.discipline.id as Rated["game"],
+    groups?.find((g) => g.key === tier)?.rating,
+    view.match.bestOf,
+    board.now,
+  );
+  const f = chance?.forecast;
+  const [ra, rb] = chance?.sides ?? [];
   if (!f?.shown)
     return (
       <Block cap={<ChanceCap />}>
@@ -896,15 +891,7 @@ function ChessChance({ view, board }: { view: MatchView; board: Board }) {
   if (!a || !b || !fa || !fb) return null;
   const t = view.tournament;
   const speed = speedOf(t.name, t.timeControl?.speed);
-  const white = view.match.games[0]?.firstSide;
-  const one = chessOutcome(fa, fb, speed);
-  const other = chessOutcome(fb, fa, speed);
-  const odds =
-    white === 0
-      ? one
-      : white === 1
-        ? { win: other.loss, draw: other.draw }
-        : { win: (one.win + other.loss) / 2, draw: (one.draw + other.draw) / 2 };
+  const odds = chessChance(fa, fb, speed, view.match.games[0]?.firstSide);
   return (
     <Block cap={<ChanceCap chess />}>
       <Odds a={a} b={b} win={odds.win} draw={odds.draw} />

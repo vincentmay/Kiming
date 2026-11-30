@@ -1,0 +1,226 @@
+/*
+ * The scorecard of Kiming's chances (`scorecard.tsx`), in the "How this is worked out" sheet:
+ * set like the sheet's other parts, figures on the sunk ground the calibration chart uses.
+ */
+
+.bx-sc h3 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.bx-sc .bx-sc-since {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+
+.bx-sc-box {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-row);
+  background: var(--sunk);
+}
+.bx-sc-loading {
+  height: 76px;
+}
+
+/* Too few so far: the count, and when figures come. */
+.bx-sc-wait {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bx-sc-wait > b {
+  flex: none;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.bx-sc-wait > b small {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--ink3);
+}
+.bx-sc-wait > span {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.bx-sc-wait em {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ink3);
+}
+
+/* The three figures, each with its interval and what the baseline scored. */
+.bx-sc-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.bx-sc-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 12px 11px;
+  border-radius: 18px;
+  background: var(--sunk);
+}
+.bx-sc-tile small {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-sc-tile b {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.bx-sc-tile span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx-sc-tile em {
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-about .bx-sc-verdict {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+/* Each team game on a line. */
+.bx-sc-games {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.bx-sc-games th,
+.bx-sc-games td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hair);
+  text-align: right;
+  white-space: nowrap;
+}
+.bx-sc-games tr > :first-child {
+  text-align: left;
+}
+.bx-sc-games thead th {
+  padding-top: 0;
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx-sc-games tbody th {
+  font-weight: 750;
+  color: var(--ink);
+}
+.bx-sc-games td {
+  padding-left: 10px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.bx-sc-games td small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-sc-games .bx-sc-few {
+  font-weight: 650;
+  color: var(--ink3);
+}
+
+/* Said against seen. */
+.bx-sc-cal {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--r-row);
+  background: var(--sunk);
+}
+.bx-about .bx-sc-read {
+  min-height: 1.4em;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink2);
+  text-align: center;
+}
+.bx-sc-cal svg {
+  display: block;
+  width: min(100%, 260px);
+  margin: 0 auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+.bx-sc-cal text {
+  font-size: 6.5px;
+  font-weight: 650;
+  fill: var(--ink3);
+}
+.bx-sc-cal .bx-sc-grid {
+  stroke: var(--hair);
+  stroke-width: 0.6;
+}
+.bx-sc-cal .bx-sc-line {
+  stroke: var(--ink3);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 2;
+}
+.bx-sc-bin line {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+.bx-sc-bin circle {
+  fill: var(--accent);
+  stroke: var(--sunk);
+  stroke-width: 1;
+  transition: r 0.16s var(--out);
+}
+.bx-sc-bin[data-on] circle {
+  r: 3.6;
+}
+.bx-sc-bin[data-on] line {
+  opacity: 0.9;
+}
+.bx-sc-bin rect {
+  fill: transparent;
+}
+.bx-sc-cal figcaption {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink3);
+  text-align: center;
+}
+
+.bx-about .bx-sc-note {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink3);
+}

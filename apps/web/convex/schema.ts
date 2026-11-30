@@ -446,6 +446,79 @@ export default defineSchema({
     start: v.optional(v.object({ at: v.number(), rating: v.number() })),
   }).index("by_team_and_season", ["team", "season"]),
   /**
+   * Every chance Kiming showed before a match, kept as it stood when the match began and never
+   * changed after (`forecasts.ts`), then scored once the result is in. Written twice: when the
+   * match begins, and when it is settled. Read by nothing the screens read at once.
+   */
+  forecasts: defineTable({
+    /** The match's id. */
+    key: v.string(),
+    game: disciplineId,
+    /** The event's tier, "S" to "D". */
+    tier: v.string(),
+    /** The model and a fingerprint of its settings (`teamModelOf`, `CHESS_MODEL_NAME`). */
+    model: v.string(),
+    /** When the chance was kept, and when the match was scheduled, in milliseconds. */
+    keptAt: v.number(),
+    at: v.number(),
+    bestOf: v.number(),
+    /** The two sides, in the match's order: every chance is the first side's. */
+    sides: v.array(v.string()),
+    win: v.number(),
+    draw: v.number(),
+    loss: v.number(),
+    /** False where the page called the chance rough. */
+    firm: v.boolean(),
+    /**
+     * What it was worked out from, side by side: a team's strength and deviation (a team
+     * stood in for by its tier's middle is marked `newcomer`), or a player's FIDE rating.
+     */
+    inputs: v.array(
+      v.object({
+        rating: v.number(),
+        deviation: v.optional(v.number()),
+        newcomer: v.optional(v.boolean()),
+      }),
+    ),
+    /** Chess: how fast it was played, and which side had White where that was known. */
+    speed: v.optional(v.string()),
+    white: v.optional(v.number()),
+    /** The baseline's chance for the same match: a coin per map, or FIDE's table (`score.ts`). */
+    base: v.object({ win: v.number(), draw: v.number(), loss: v.number() }),
+    /** Once settled: what happened to the first side, and when it was known. */
+    end: v.optional(v.union(v.literal("win"), v.literal("draw"), v.literal("loss"))),
+    settledAt: v.optional(v.number()),
+    /** Its scores and the baseline's; absent for a drawn series, which is not scored. */
+    score: v.optional(v.object({ logLoss: v.number(), brier: v.number(), hit: v.number() })),
+    baseScore: v.optional(v.object({ logLoss: v.number(), brier: v.number(), hit: v.number() })),
+  })
+    .index("by_key", ["key"])
+    .index("by_keptAt", ["keptAt"]),
+  /**
+   * The scores of the settled chances, added up per game and week (`Sums` in the domain's
+   * `score.ts`): the scorecard reads these few rows, never the chances themselves. A week is
+   * the Monday (UTC) of when its chances were kept.
+   */
+  forecastWeeks: defineTable({
+    game: disciplineId,
+    week: v.number(),
+    n: v.number(),
+    logLoss: v.number(),
+    logLoss2: v.number(),
+    brier: v.number(),
+    brier2: v.number(),
+    hits: v.number(),
+    hits2: v.number(),
+    baseLogLoss: v.number(),
+    baseBrier: v.number(),
+    baseHits: v.number(),
+    gainLogLoss2: v.number(),
+    gainBrier2: v.number(),
+    unscored: v.number(),
+    first: v.number(),
+    bins: v.array(v.object({ n: v.number(), said: v.number(), seen: v.number() })),
+  }).index("by_game_and_week", ["game", "week"]),
+  /**
    * Where the ratings' jobs stand: per game the last Monday whose strengths were written to
    * the history (`week`), and the copy of the event line-ups the recompute keeps in file
    * storage (`file`), with the time of the last change to `lineups` it holds (`mark`).
