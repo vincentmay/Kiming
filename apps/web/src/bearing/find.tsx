@@ -186,6 +186,13 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
     if (recent.length) out.push({ label: "Recently looked at", entries: recent });
     const followed = of(atlas.world.follows).slice(0, 6);
     if (followed.length) out.push({ label: "Following", entries: followed });
+    // Every game not followed yet, its star right there: following a whole game is one tap.
+    const games = of(
+      atlas.world.disciplines
+        .map((d) => ({ kind: "discipline", id: d.id }) satisfies Follow)
+        .filter((f) => !atlas.world.follows.some((x) => x.kind === f.kind && x.id === f.id)),
+    );
+    if (games.length) out.push({ label: "Games to follow", entries: games });
     const tier = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
     const events = of(
       atlas.world.tournaments
@@ -285,7 +292,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
           <span className="bx-only">Search for a team, player or event</span>
           <input
             type="search"
-            placeholder="Team, player or event"
+            placeholder="Game, team, player or event"
             value={query}
             autoFocus={!page}
             autoComplete="off"

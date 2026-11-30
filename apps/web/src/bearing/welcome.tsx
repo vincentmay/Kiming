@@ -6,13 +6,14 @@ import { useFollow } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { plainName, sideOf } from "./model";
 import { useFind } from "./shell";
+import { GameFollows } from "./games";
 import { CardSky } from "./sky";
 import { Disc, EventFace, type FactIn, Meta, TopCard, fact } from "./ui";
 
 const KEY = "bearing.welcome.v1";
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Whether the first visit's question has been answered or put aside on this device. */
+/** Whether Live's offer to follow something has been closed on this device. */
 export function welcomed(): boolean {
   try {
     return localStorage.getItem(KEY) !== null;
@@ -21,7 +22,7 @@ export function welcomed(): boolean {
   }
 }
 
-function remember() {
+export function putWelcomeAside() {
   try {
     localStorage.setItem(KEY, "1");
   } catch {
@@ -162,17 +163,9 @@ function inTurn<T>(lists: T[][], most: number): T[] {
 const PEOPLE = 12;
 const EVENTS = 4;
 
-/**
- * The first visit: who do you follow? A few taps here and every page puts the viewer's own
- * matches first. It asks once per device, can be put aside, and needs no account.
- */
-export function Welcome({ board, onDone }: { board: Board; onDone: () => void }) {
-  return <Picks board={board} onDone={onDone} />;
-}
-
-/** More to follow, from the Following page: the same picks, without what is followed already. */
+/** More to follow (`/following/add`): games, the top of each game and the events on now. */
 export function FollowMore() {
-  return <Picks board={useBoard()} more />;
+  return <Picks board={useBoard()} />;
 }
 
 /**
@@ -180,26 +173,17 @@ export function FollowMore() {
  * game, every game in turn), not whoever happens to play at this hour; anyone else is a search
  * away.
  */
-function Picks({
-  board,
-  more = false,
-  onDone,
-}: {
-  board: Board;
-  /** Opened from Following, not on a first visit: what is followed already is left out. */
-  more?: boolean;
-  onDone?: () => void;
-}) {
+function Picks({ board }: { board: Board }) {
   const { atlas, now } = board;
   const [game, setGame] = useState<string>();
   const find = useFind();
   // What was followed when the page opened. A card tapped here stays where it is, lit.
   const [before] = useState(atlas);
+  // What is followed already is left out.
   const had = (follow: Follow) =>
-    more &&
-    (follow.kind === "tournament"
+    follow.kind === "tournament"
       ? before.world.follows.some((f) => f.kind === "tournament" && f.id === follow.id)
-      : before.followsCompetitor(follow.id));
+      : before.followsCompetitor(follow.id);
 
   const best = useMemo(() => standings(atlas), [atlas]);
   const events = useMemo(() => {
@@ -230,7 +214,7 @@ function Picks({
         };
       })
       .filter((pick) => !had(pick.follow));
-    // `had` follows from `before` and `more`, which do not change.
+    // `had` follows from `before`, which does not change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atlas, now]);
 
@@ -273,12 +257,6 @@ function Picks({
         EVENTS,
       );
 
-  const picked = atlas.world.follows.length;
-  const done = () => {
-    remember();
-    onDone?.();
-  };
-
   return (
     <>
       <TopCard className="bx-stage">
@@ -286,39 +264,18 @@ function Picks({
         <div className="bx-ent-in">
           <div className="bx-eh">
             <div>
-              <h1>{more ? "Follow more" : "What do you follow?"}</h1>
+              <h1>Follow more</h1>
               <p>
-                {more
-                  ? "Tap a team, a player or an event. Their matches come first everywhere in Kiming."
-                  : "Pick a few teams and players. Their matches come first everywhere in Kiming, and you need no account."}
+                Tap a game, a team, a player or an event. Their matches come first everywhere in
+                Kiming, and you need no account.
               </p>
             </div>
-            {more ? (
-              <div className="bx-eh-acts">
-                <Link to="/following" className="bx-btn" data-k="main">
-                  <Check size={16} aria-hidden />
-                  Done
-                </Link>
-              </div>
-            ) : (
-              <div className="bx-eh-acts">
-                {picked ? null : (
-                  <button type="button" className="bx-btn" data-k="quiet" onClick={done}>
-                    Skip for now
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="bx-btn"
-                  data-k="main"
-                  disabled={!picked}
-                  onClick={done}
-                >
-                  <Check size={16} aria-hidden />
-                  {picked ? `Done, ${picked} picked` : "Done"}
-                </button>
-              </div>
-            )}
+            <div className="bx-eh-acts">
+              <Link to="/following" className="bx-btn" data-k="main">
+                <Check size={16} aria-hidden />
+                Done
+              </Link>
+            </div>
           </div>
           {games.length > 1 ? (
             <div className="bx-picks" data-k="words" role="group" aria-label="Game">
@@ -339,6 +296,8 @@ function Picks({
           ) : null}
         </div>
       </TopCard>
+      <h2 className="bx-h2">Games</h2>
+      <GameFollows games={atlas.world.disciplines} />
       {picks.length ? (
         <>
           <h2 className="bx-h2">

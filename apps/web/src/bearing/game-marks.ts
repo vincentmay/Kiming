@@ -6,7 +6,8 @@
  * Rocket League (Psyonix) from "Rocket League logo.svg" on Wikimedia Commons (CC BY-SA 4.0), its
  * emblem without the lettering and in one colour; Trackmania (Ubisoft Nadeo) from "Trackmania
  * logo 2020.svg" on Wikimedia Commons (public domain), its sign without the lettering. Chess has
- * no mark of its own: a knight, from Tabler Icons (MIT).
+ * no mark of its own: the black knight of the Modern pieces the boards use (`public/chessmen/
+ * mpchess`, Maxime Chupin, GPLv3 or later), its transform baked into the path.
  */
 export interface GameMark {
   /** The part of the drawing that is shown: "x y width height". */
@@ -32,9 +33,10 @@ export const GAME_MARKS: Record<string, GameMark> = {
     ],
   },
   chess: {
-    box: "3 1 18 21",
+    box: "1.7 1.3 6.6 8.2",
     paths: [
-      "m8.959 1.99l-.147.028l-.115.029a1 1 0 0 0-.646 1.27L8.8 5.562L5.985 7.297a2 2 0 0 0-.655 2.751l.089.133A2 2 0 0 0 7.033 11l1.563-.001l-1.614 4.674A1 1 0 0 0 7.927 17h7.961a1 1 0 0 0 1-.978l.112-5c0-3.827-1.555-6.878-4.67-7.966l-2.399-.83l-.375-.121l-.258-.074L9.163 2l-.101-.013l-.055-.001zM18 18H6a1 1 0 0 0-1 1a2 2 0 0 0 2 2h10a2 2 0 0 0 1.987-1.768l.011-.174A1 1 0 0 0 18 18",
+      "M6.791 7.208c1.157 0 1.207 0.857 1.207 1.495H1.988c0 -0.649 0.05 -1.495 1.207 -1.495z",
+      "M6.664 6.791H3.32c0.046 -1.224 1.457 -1.874 1.521 -2.464 0.064 -0.59 -0.223 -0.742 -0.223 -0.742s-0.197 0.71 -0.448 0.855c-0.251 0.145 -0.836 0.281 -0.836 0.281s-0.41 0.357 -0.652 0.332c-0.242 -0.025 -0.449 -0.582 -0.449 -0.582l0.821 -1.261 0.416 -0.894 0.393 -0.413 0.168 -0.607 0.472 0.533c2.601 0 3.166 3.235 2.161 4.962",
     ],
   },
   "rocket-league": {

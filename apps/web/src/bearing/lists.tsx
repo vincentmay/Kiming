@@ -25,7 +25,6 @@ import {
   Users,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Welcome } from "./welcome";
 import { usePrefs } from "../lib/prefs";
 import { FollowAlerts } from "./alerts";
 import {
@@ -45,7 +44,7 @@ import { type Board, useBoard, useWide } from "./board";
 import { Go } from "./links";
 import { type Dot, type SideView, heat, fieldPlace, plainName, sideOf } from "./model";
 import { orgById, orgSide, teamsOf } from "./orgs";
-import { GamePicks, onlyGame, useGame } from "./games";
+import { GameFollows, GamePicks, onlyGame, useGame } from "./games";
 import { type DayFacts, type EventSpan, Month } from "./month";
 import { MatchRow, RoundLine, conditionOf } from "./rows";
 import { CardSky } from "./sky";
@@ -1509,8 +1508,10 @@ export function Following() {
     (f) => f.kind === "player" && f.id.startsWith("fide-") && !atlas.player(f.id),
   );
   const nothing = !competitors.length && !events.length && !wider.length && !listed.length;
-  const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState(false);
+  // Games not followed yet, a tap each: a whole game is the broadest thing to follow.
+  const unfollowedGames = atlas.world.disciplines.filter(
+    (d) => !follows.some((f) => f.kind === "discipline" && f.id === d.id),
+  );
 
   const people = competitors.map((item) => watch(board, item)).sort(byState);
   const happenings = events.map((item) => watch(board, item)).sort(byState);
@@ -1537,19 +1538,6 @@ export function Following() {
     .filter(Boolean)
     .join(", ");
 
-  // With nothing followed, the page is the way to follow: the names most people come for, a
-  // tap each. It stays so while the viewer picks, and gives way to their list when they are done.
-  // (Follows that only arrive with the account end it, unless the viewer has begun to pick.)
-  if (!picked && (nothing || picking))
-    return (
-      <div
-        className="bx-contents"
-        onPointerDownCapture={() => setPicking(true)}
-        onKeyDownCapture={() => setPicking(true)}
-      >
-        <Welcome board={board} onDone={() => setPicked(true)} />
-      </div>
-    );
   if (nothing)
     return (
       <>
@@ -1560,7 +1548,8 @@ export function Following() {
               <div>
                 <h1>Following</h1>
                 <p>
-                  Tap the star on a team, a player or an event. It shows up here and on Live, first.
+                  Follow a game, or tap the star on a team, a player or an event. It shows up here
+                  and on Live, first.
                 </p>
               </div>
               <div className="bx-eh-acts">
@@ -1572,10 +1561,44 @@ export function Following() {
             </div>
           </div>
         </TopCard>
+        <h2 className="bx-h2">Games</h2>
+        <GameFollows games={atlas.world.disciplines} />
       </>
     );
 
-  const side = wider.length > 0 || listed.length > 0;
+  // With only games or organisations followed there are no cards: their rows take the page.
+  const cards = people.length > 0 || happenings.length > 0;
+  const aside = (
+    <>
+      {wider.length ? (
+        <>
+          <h2 className="bx-h2">Organisations and games</h2>
+          <div className="bx-panel">
+            {wider.map((item) => (
+              <WiderRow key={item.follow.id} item={item} board={board} />
+            ))}
+          </div>
+        </>
+      ) : null}
+      {unfollowedGames.length ? (
+        <>
+          <h2 className="bx-h2">More games</h2>
+          <GameFollows games={unfollowedGames} />
+        </>
+      ) : null}
+      {listed.length ? (
+        <>
+          <h2 className="bx-h2">Not playing at the moment</h2>
+          <div className="bx-panel">
+            {listed.map((f) => (
+              <ListedRow key={f.id} id={f.id} />
+            ))}
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+  const side = cards && (wider.length > 0 || listed.length > 0 || unfollowedGames.length > 0);
   return (
     <>
       <TopCard className="bx-stage bx-fhead">
@@ -1620,32 +1643,10 @@ export function Following() {
               </div>
             </>
           ) : null}
+          {cards ? null : aside}
           <FollowingMoves board={board} />
         </div>
-        {side ? (
-          <div>
-            {wider.length ? (
-              <>
-                <h2 className="bx-h2">Organisations and games</h2>
-                <div className="bx-panel">
-                  {wider.map((item) => (
-                    <WiderRow key={item.follow.id} item={item} board={board} />
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {listed.length ? (
-              <>
-                <h2 className="bx-h2">Not playing at the moment</h2>
-                <div className="bx-panel">
-                  {listed.map((f) => (
-                    <ListedRow key={f.id} id={f.id} />
-                  ))}
-                </div>
-              </>
-            ) : null}
-          </div>
-        ) : null}
+        {side ? <div>{aside}</div> : null}
       </div>
     </>
   );
@@ -1674,14 +1675,15 @@ export function everything(atlas: Atlas): { follow: Follow; words: string; group
     ...world.organizations.map((o) => ({
       follow: { kind: "organization", id: o.id } satisfies Follow,
       words: o.name,
-      group: "Organisations and games",
+      group: "Organisations",
     })),
     ...world.disciplines.map((d) => ({
       follow: { kind: "discipline", id: d.id } satisfies Follow,
-      words: `${d.name} ${d.short}`,
-      group: "Organisations and games",
+      words: `${d.name} ${d.short} ${d.id}`,
+      group: "Games",
     })),
   ];
 }
 
-export const GROUPS = ["Teams", "Players", "Events", "Organisations and games"];
+/** A game typed is what was meant before any team named after it, so games come first. */
+export const GROUPS = ["Games", "Teams", "Players", "Events", "Organisations"];

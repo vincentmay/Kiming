@@ -1,6 +1,6 @@
 import { Atlas, type Match, type Tournament, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Star, Trophy } from "lucide-react";
+import { ChevronRight, Star, Trophy, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   boardOf,
@@ -16,7 +16,7 @@ import {
 import { type Board, useBoard, useWide } from "./board";
 import { Front, useRoom } from "./front";
 import { conditionOf } from "./rows";
-import { GamePicks, onlyGame, useGame } from "./games";
+import { GameFollows, GamePicks, onlyGame, useGame } from "./games";
 import { plainName } from "./model";
 import "./pages-live.css";
 import "./pages-rank.css";
@@ -24,7 +24,7 @@ import { Moment } from "./sky";
 import { hasRanking } from "./systems";
 import { until } from "./time";
 import { Disc, EventFace, Later, Ping, Tick, factsOf, revealed } from "./ui";
-import { Welcome, welcomed } from "./welcome";
+import { putWelcomeAside, welcomed } from "./welcome";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -527,8 +527,9 @@ export function Today() {
   const wide = useWide();
   const room = useRoom();
   const following = atlas.world.follows.length > 0;
-  // The first visit asks who the viewer follows, once, and stays until they are done picking.
-  const [asking, setAsking] = useState(() => !following && !welcomed());
+  // While nothing is followed, a card under the hero offers to make Live the viewer's own. It
+  // stays put while they follow from it (so a tap does not pull it away) and goes once closed.
+  const [offering, setOffering] = useState(() => !following && !welcomed());
 
   const mine = upcomingForYou(atlas);
   const lead = useLead(atlas, leadMatch(atlas, mine));
@@ -626,8 +627,6 @@ export function Today() {
   const { why, mine: own } = lead ? reason(atlas, lead) : { why: undefined, mine: false };
   const day = (m: Match) => times.day(m.scheduledAt, now);
 
-  if (asking) return <Welcome board={whole} onDone={() => setAsking(false)} />;
-
   const events = running.few.length ? (
     <section className="lv-rail" aria-labelledby="lv-events">
       <h2 className="bx-h2" id="lv-events">
@@ -683,6 +682,28 @@ export function Today() {
           Nothing is live and nothing is scheduled.
         </Moment>
       )}
+      {offering ? (
+        <section className="lv-yours" aria-labelledby="lv-yours">
+          <h2 id="lv-yours">Make Live yours</h2>
+          <p>Follow a game, a team or a player, and their matches come first here.</p>
+          <GameFollows games={whole.atlas.world.disciplines} />
+          <Link to="/following/add" className="lv-yours-more">
+            Pick teams and players
+            <ChevronRight size={15} aria-hidden />
+          </Link>
+          <button
+            type="button"
+            className="lv-yours-x"
+            aria-label="Close"
+            onClick={() => {
+              putWelcomeAside();
+              setOffering(false);
+            }}
+          >
+            <X size={18} aria-hidden />
+          </button>
+        </section>
+      ) : null}
 
       <div className="lv-cols">
         <div className="lv-main">
