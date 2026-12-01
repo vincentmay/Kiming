@@ -94,6 +94,9 @@ export function PlaceRows({
     >
       {shown.map((p) => {
         const known = p.id ? atlas.competitor(p.id) : undefined;
+        // One Kiming does not hold here, whose page opens all the same (a chess player in no
+        // event at hand).
+        const to = known ?? (p.id && p.kind ? { kind: p.kind, id: p.id } : undefined);
         const sub = full
           ? [
               p.note,
@@ -109,7 +112,7 @@ export function PlaceRows({
             <span className="bx-rr-who">
               <b>
                 <span>{nameOfPlace(board, p)}</span>
-                {known && atlas.followsCompetitor(known.id) ? (
+                {to && atlas.followsCompetitor(to.id) ? (
                   <Star size={13} className="bx-starred" aria-label="You follow this" />
                 ) : null}
               </b>
@@ -135,8 +138,8 @@ export function PlaceRows({
           </>
         );
         const key = p.id || p.name;
-        return known ? (
-          <Go key={key} to={{ kind: known.kind, id: known.id }} className="bx-rr-row">
+        return to ? (
+          <Go key={key} to={{ kind: to.kind, id: to.id }} className="bx-rr-row">
             {body}
           </Go>
         ) : (

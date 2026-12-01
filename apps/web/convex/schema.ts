@@ -8,6 +8,9 @@ import {
   competitor,
   discipline,
   disciplineId,
+  fideFound,
+  fidePlace,
+  fidePlayer,
   follow,
   game,
   lineupFields,
@@ -607,6 +610,42 @@ export default defineSchema({
     file: v.optional(v.id("_storage")),
     mark: v.optional(v.number()),
   }).index("by_key", ["key"]),
+  /**
+   * FIDE's top chess players by standard, rapid and blitz rating, as Lichess's list of FIDE
+   * players gives each one (`fide.ts`), asked once a month: three rows at most. `top` is the
+   * lists the Rankings show, `watch` everyone worth asking again next month, `run` a refresh
+   * under way.
+   */
+  fide: defineTable(
+    v.union(
+      v.object({
+        kind: v.literal("top"),
+        /** The day the lists were put together (YYYY-MM-DD). */
+        day: v.string(),
+        /** How many players were asked for them. */
+        asked: v.number(),
+        /** Everyone on any of the lists, once. */
+        players: v.array(fidePlayer),
+        standard: v.array(fidePlace),
+        rapid: v.array(fidePlace),
+        blitz: v.array(fidePlace),
+      }),
+      v.object({
+        kind: v.literal("watch"),
+        /** FIDE number and the best of their last known ratings. */
+        players: v.array(v.object({ id: v.number(), rating: v.number() })),
+      }),
+      v.object({
+        kind: v.literal("run"),
+        started: v.number(),
+        /** FIDE numbers still to ask, the likeliest first. */
+        queue: v.array(v.number()),
+        /** Who answered with a rating worth keeping in any of the three. */
+        found: v.array(fideFound),
+        asked: v.number(),
+      }),
+    ),
+  ).index("by_kind", ["kind"]),
   /**
    * What a signed-in viewer follows. With the account's calendar address and its alerts (the
    * tables below) this is all an account holds.

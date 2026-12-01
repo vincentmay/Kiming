@@ -1,5 +1,6 @@
 import { type Atlas, type DisciplineId, type Match, winnerOf } from "@bearing/domain";
 import { useMemo } from "react";
+import { type FideTop, useFideTop } from "../lib/fide";
 import { withheldOf } from "../lib/later";
 import { type Rated } from "@bearing/domain/rating";
 import {
@@ -20,8 +21,18 @@ import type { Board } from "./board";
  * all alike and need to know nothing about how any of them is worked out.
  */
 
-/** Kiming's own, or the one the game's makers or governing body keep. */
-export type SystemId = "kiming" | "official";
+/**
+ * Kiming's own, or the one the game's makers or governing body keep. Chess has three that FIDE
+ * keeps: standard (as `official`), rapid and blitz.
+ */
+export type SystemId = "kiming" | "official" | "rapid" | "blitz";
+
+const SYSTEM_IDS: readonly SystemId[] = ["kiming", "official", "rapid", "blitz"];
+
+/** Whether a value from an address names a system. */
+export function isSystemId(value: unknown): value is SystemId {
+  return SYSTEM_IDS.includes(value as SystemId);
+}
 
 export interface Place {
   /** The team or player, or "" for one Kiming does not know (`name` then says who). */
@@ -40,6 +51,11 @@ export interface Place {
   lastPlayed?: number;
   /** A word about who it is: a chess title. */
   note?: string;
+  /** For one Kiming may not hold (a chess player in no event it has): what it is, so that its
+   * page opens all the same, its picture, and its country, which a player's colour comes from. */
+  kind?: "team" | "player";
+  image?: string;
+  country?: string;
   /** Kiming's: the group its strength is measured against (`tier:a`, `ps-league-293`), and its
    * name for a tag ("Tier A", "LCK"). */
   league?: string;
@@ -54,6 +70,8 @@ export interface System {
   tab: string;
   /** In full, for the page's title: "Valve world ranking". */
   title: string;
+  /** Who keeps it, where the tab does not say: "FIDE" for its lists, whose tabs are the speeds. */
+  keeper?: string;
   /** What it is, in a line, where its name does not say. */
   about?: string;
   /** The day the system was last updated, where it says (YYYY-MM-DD). */
@@ -73,8 +91,67 @@ export const KIMING_ABOUT = "Kiming's own estimate from every map played, update
 const NONE: string[] = [];
 const DAY_AT_END = /\s*·?\s*(\d{4}-\d{2}-\d{2})$/;
 
-/** Chess players Kiming knows with a FIDE rating, the strongest first. */
-function fidePlaces(atlas: Atlas, game: string): Place[] {
+/**
+ * What one of FIDE's top lists is, in a line: by whom, and who is in it that FIDE's own list
+ * leaves out. Lichess says who is inactive in every time control (they are left out), not who is
+ * inactive in one alone (`convex/fide.ts`): on the lists of December 2026 that was 6 players of
+ * the standard top 100, and about 40 of rapid's and of blitz's.
+ */
+export function fideAbout(speed: string, few: boolean): string {
+  return `FIDE ratings via Lichess, with ${few ? "a few players" : "players"} inactive in ${speed} alone, whom FIDE's own top 100 leaves out`;
+}
+/** And what stands in for them, before the first lists or without a backend. */
+export const FIDE_EVENTS_ABOUT = "Players in Kiming's recent events, by their FIDE rating";
+
+/** FIDE's three lists, as the tabs show them: standard first, and the one a page opens on. */
+const FIDE_LISTS = [
+  { list: "standard", id: "official", tab: "Standard", speed: "classical", few: true },
+  { list: "rapid", id: "rapid", tab: "Rapid", speed: "rapid", few: false },
+  { list: "blitz", id: "blitz", tab: "Blitz", speed: "blitz", few: false },
+] as const;
+
+/** FIDE's top lists, as Kiming last put them together, a system each. */
+export function fideSystems(top: FideTop): System[] {
+  const players = new Map(top.players.map((p) => [p.id, p]));
+  return FIDE_LISTS.flatMap(({ list, id, tab, speed, few }) => {
+    const places = top[list].flatMap((p): Place[] => {
+      const who = players.get(p.id);
+      if (!who) return [];
+      return [
+        {
+          id: p.id,
+          name: who.name,
+          rank: p.rank,
+          value: p.rating,
+          note: who.title,
+          kind: "player",
+          image: who.image,
+          country: who.country,
+        },
+      ];
+    });
+    if (!places.length) return [];
+    return [
+      {
+        id,
+        tab,
+        title: `FIDE ${tab} rating`,
+        keeper: "FIDE",
+        about: fideAbout(speed, few),
+        day: top.day,
+        unit: "rating" as const,
+        moves: false,
+        places,
+      },
+    ];
+  });
+}
+
+/**
+ * Chess players in the events at hand with a FIDE rating, the strongest first: what stands in
+ * for FIDE's top list where Kiming has none yet. It leaves out everyone not playing now.
+ */
+export function fidePlaces(atlas: Atlas, game: string): Place[] {
   if (game !== "chess") return [];
   const rated = atlas.world.competitors.flatMap((c) =>
     c.kind === "player" && c.discipline === "chess" && c.rating?.system === "FIDE"
@@ -95,8 +172,8 @@ export function hasRanking(atlas: Atlas, game: string): boolean {
   return (
     isRated(game) ||
     atlas.world.rankings.some((r) => r.discipline === game && r.entries.length > 0) ||
-    (game === "chess" &&
-      atlas.world.competitors.some((c) => c.kind === "player" && c.rating?.system === "FIDE"))
+    // FIDE's top list, read apart from the world (`useSystems`).
+    game === "chess"
   );
 }
 
@@ -106,7 +183,7 @@ export function keepersOf(atlas: Atlas, game: string): string {
   return [
     isRated(game) ? "Kiming" : undefined,
     theirs ? theirs.title.replace(DAY_AT_END, "").split(" ")[0] : undefined,
-    game === "chess" && fidePlaces(atlas, game).length ? "FIDE" : undefined,
+    game === "chess" ? "FIDE" : undefined,
   ]
     .filter(Boolean)
     .join(", ");
@@ -144,6 +221,7 @@ export function useSystems(
   const archived = useArchived(own.atlas, NONE, ids);
   const trends = useStrengthHistories(ids, own.now);
   const names = useLeagueNames(game);
+  const fideTop = useFideTop(game === "chess");
   const atlas = archived.atlas;
   const board = useMemo(() => ({ ...own, atlas }), [own, atlas]);
   const systems = useMemo(() => {
@@ -169,8 +247,9 @@ export function useSystems(
           trend: trends.get(r.team)?.map((p) => p.rating),
         })),
       });
+    // For chess FIDE's list is the one somebody else keeps; the sample world has a list of its own.
     const theirs = atlas.world.rankings.find((r) => r.discipline === game && r.entries.length);
-    if (theirs) {
+    if (theirs && !(game === "chess" && fideTop)) {
       const title = theirs.title.replace(DAY_AT_END, "");
       out.push({
         id: "official",
@@ -188,19 +267,28 @@ export function useSystems(
         })),
       });
     }
-    const fide = fidePlaces(atlas, game);
-    if (fide.length)
-      out.push({
-        id: "official",
-        tab: "FIDE rating",
-        title: "FIDE rating",
-        unit: "rating",
-        moves: false,
-        places: fide,
-      });
+    if (game === "chess" && fideTop) {
+      out.push(...fideSystems(fideTop));
+    } else if (fideTop === null && !theirs) {
+      const fide = fidePlaces(atlas, game);
+      if (fide.length)
+        out.push({
+          id: "official",
+          tab: "FIDE rating",
+          title: "FIDE rating",
+          about: FIDE_EVENTS_ABOUT,
+          unit: "rating",
+          moves: false,
+          places: fide,
+        });
+    }
     return out;
-  }, [top, atlas, game, trends, names]);
-  return { systems, board, waiting: isRated(game) && top === undefined };
+  }, [top, atlas, game, trends, names, fideTop]);
+  return {
+    systems,
+    board,
+    waiting: (isRated(game) && top === undefined) || fideTop === undefined,
+  };
 }
 
 /** One team's or player's results over a stretch: wins, draws, losses, the latest first. */

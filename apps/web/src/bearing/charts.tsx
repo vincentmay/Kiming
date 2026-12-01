@@ -1,3 +1,4 @@
+import { inkFor, signatureOf } from "@bearing/domain";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import type { Board } from "./board";
 import { Go } from "./links";
@@ -32,11 +33,29 @@ export function nameOfPlace(board: Board, place: Place): string {
 /** A team's or player's mark, or a plain disc for someone Kiming does not know. */
 export function Mark({ place, board, size }: { place: Place; board: Board; size: number }) {
   const known = place.id ? board.atlas.competitor(place.id) : undefined;
+  if (known) return <Disc side={sideOf(board.atlas, known.id)} size={size} />;
+  if (place.id && place.kind === "player") {
+    // A player in no event at hand: their picture, else their monogram, in the colour they
+    // have everywhere else, which comes from their id and country.
+    const pair = signatureOf({ id: place.id, country: place.country ?? "" });
+    return (
+      <Disc
+        side={{
+          ...standIn({ name: place.name, image: place.image, person: true }),
+          id: place.id,
+          short: initials(place.name),
+          color: pair.primary,
+          ink: inkFor(pair.primary),
+          own: pair.primary,
+          mono: pair.primary,
+        }}
+        size={size}
+      />
+    );
+  }
   // One Kiming does not know by its name in this list: its first letters on a quiet disc, not
   // an empty circle that reads as a picture that failed to load.
-  return known ? (
-    <Disc side={sideOf(board.atlas, known.id)} size={size} />
-  ) : (
+  return (
     <Disc
       side={{
         ...standIn({

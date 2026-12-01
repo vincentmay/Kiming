@@ -501,8 +501,8 @@ export function playerId(p: LichessPlayer): string | null {
   return p.name ? `lichess-${slug(p.name)}` : null;
 }
 
-/** "Bai, Jinshi" is "Jinshi Bai", known as "Bai". */
-function names(raw: string): { handle: string; name: string } {
+/** "Bai, Jinshi" is "Jinshi Bai", known as "Bai": a name as FIDE and Lichess write it. */
+export function fideNames(raw: string): { handle: string; name: string } {
   const [family, given] = raw.split(",").map((s) => s.trim());
   if (!family || !given) return { handle: raw.trim(), name: raw.trim() };
   return { handle: family, name: `${given} ${family}` };
@@ -537,7 +537,7 @@ export function flagCode(country: string | undefined): string | undefined {
 }
 
 function toPlayer(p: LichessPlayer, id: string): Player {
-  const { handle, name } = names(p.name ?? id);
+  const { handle, name } = fideNames(p.name ?? id);
   return {
     kind: "player",
     id,

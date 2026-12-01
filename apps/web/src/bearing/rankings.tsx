@@ -42,11 +42,16 @@ function GameRankings({ own, game, one }: { own: Board; game: DisciplineId; one:
   const head = (
     <h2 className="bx-h2">
       {one ? "Top 10" : d.name}
-      {/* Which system it is, where no tabs say so; else the day of the one chosen. */}
+      {/* Which system it is, where no tabs say so, and its day; else the day of the one chosen. */}
       {systems.length === 1 && system ? (
-        <small>{system.tab}</small>
+        <small>
+          {system.day && one ? `${system.tab} · ${dayOf(system.day, board)}` : system.tab}
+        </small>
       ) : system?.day ? (
-        <small>{dayOf(system.day, board)}</small>
+        <small>
+          {system.keeper ? `${system.keeper} · ` : null}
+          {dayOf(system.day, board)}
+        </small>
       ) : null}
       {system && !one ? (
         <Link to="/ranking/$discipline" params={{ discipline: game }} search={{ by: system.id }}>

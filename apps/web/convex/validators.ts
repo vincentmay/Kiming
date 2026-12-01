@@ -581,6 +581,34 @@ export const ranking = v.object({
   ),
 });
 
+/** A player of FIDE's top lists (`fide.ts`), by Kiming's id (`fide-<number>`). */
+export const fidePlayer = v.object({
+  id: text,
+  name: text,
+  title: maybeText,
+  /** The country of their federation, as players' countries are kept ("NO", "US"). */
+  country: maybeText,
+  /** Their picture: Kiming's own where it has one, else Lichess's or Commons's. */
+  image: maybeText,
+});
+
+/** A place in one of FIDE's top lists: the player (`fidePlayer`), the place and the rating. */
+export const fidePlace = v.object({ id: text, rank: v.number(), rating: v.number() });
+
+/** A player found strong enough during a refresh of FIDE's top lists, before it is done. */
+export const fideFound = v.object({
+  id: v.number(),
+  name: text,
+  title: maybeText,
+  country: maybeText,
+  /** FIDE counts them inactive in every time control they are rated in. */
+  inactive: v.optional(v.boolean()),
+  image: maybeText,
+  standard: v.optional(v.number()),
+  rapid: v.optional(v.number()),
+  blitz: v.optional(v.number()),
+});
+
 export const follow = v.object({
   kind: v.union(
     v.literal("team"),

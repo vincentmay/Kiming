@@ -446,6 +446,50 @@ Stockfish 19 as stockfish.js builds it for the browser (GPLv3), and the rules ar
   free picture exists anywhere Kiming may read (Lichess, Wikidata, Commons); FIDE's own
   profile photos are only on its rating pages, which have no API.
 
+### FIDE's top lists (since 2026-12-01)
+
+The Rankings show for chess FIDE's top 100 by standard, rapid and blitz rating, a tab each,
+standard first (`convex/fide.ts`). Until then the chess table ranked only the players of the events
+at hand, so anyone not playing one (Hikaru Nakamura, on 2026-12-01) was missing from a table
+called "FIDE rating". FIDE's own rating files are not read or stored (see the permission request
+below): each candidate is asked of `lichess.org/api/fide/player/<id>`, which answers with all
+three ratings at once, one request a second, in the turns the chess jobs share.
+
+- **Who is asked.** Everyone with 2550 or more in any of the three last month, every chess player
+  in the store with a FIDE rating of 2550 or more from an event (of any speed), and, on the first
+  run or with `discover`, every grandmaster among the archive's search rows (`finds`). A
+  candidate is kept by their best list, so a blitz specialist with a lower classical rating is
+  not lost. Measured on 2026-12-01 with December's lists: 1,965 grandmasters asked, 1,936
+  answered, 560 with 2550 or more somewhere (113 of them inactive), 271 with 2600 or more. The
+  hundredth place came out at 2630 (standard) and 2613 (rapid, blitz). Every player of FIDE's own
+  standard top 100 was among those asked.
+- **Requests.** The first run about 2,000; each month after about 600 (last month's 560 and the
+  store's newcomers). Forty a turn, fifteen seconds apart: about a quarter of an hour, longer
+  while rounds are played (eight a turn then).
+- **Inactive players.** Lichess says `inactive` only when FIDE counts a player inactive in every
+  time control they are rated in. Those are left out of all three lists, as FIDE leaves the
+  inactive out of its own. Inactivity in one list alone is not in the answer, so such players
+  stay in, and each list says so in its line under the title. Against FIDE's own top 100 of
+  December 2026 (read on ratings.fide.com to check, not stored): 6 of the standard list differ
+  (Karjakin, Svidler, Tomashevsky, Ipatov, Vallejo Pons, Guseinov are inactive in classical
+  alone; Grischuk, Kollars, Korobov, Dardha, Vokhidov and Xu Xiangyu are in FIDE's instead), and
+  about 40 of the rapid and of the blitz list, where many strong players have not played for a
+  year and FIDE's hundredth place is below 2500. Lichess knows the inactivity of each list
+  (`FidePlayer.inactive` in lila) but does not give it in the API: a field there would make all
+  three lists exact.
+- **Kept.** One row of `fide` (`top`: the day, the 166 players once, three lists of id, place and
+  rating, about 46 KB), one of who to watch next month (`watch`, about 560 numbers), and one for
+  a refresh under way (`run`). The Rankings read `top` with one query (`fide:top`); the search
+  engines' chess ranking page shows all three.
+- **When.** Monthly, on the third at 06:00 UTC (cron "fide top"): FIDE publishes on the first,
+  Lichess reads it every night at four (the lists of 2026-12-01 were there by 06:40 UTC that
+  day). By hand: `npx convex run fide:refresh` (with `'{"discover": true}'` to go through the
+  archive's grandmasters again, `'{"also": [<id>, ...]}'` to add players). The day shown is the
+  day the lists were put together.
+- **Database.** One write of the `run` row a turn and three rows at the end; once a month the
+  store's chess players read by the discipline index, a page of 1,000 at a time; on the first
+  run only, the whole of `finds` (about 42,600 rows), a page of 1,000 at a time.
+
 ## Lichess's broadcast archive: chess history (since 2026-11-30)
 
 [database.lichess.org/#broadcasts](https://database.lichess.org/#broadcasts): every broadcast
