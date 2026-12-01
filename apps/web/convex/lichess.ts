@@ -49,7 +49,7 @@ const BASE = "https://lichess.org/api/broadcast";
 const TOURS = 5;
 
 /** Lichess has said: not now. */
-class Refused extends Error {
+export class Refused extends Error {
   constructor() {
     super("Lichess asked for a pause (429).");
   }
@@ -64,7 +64,7 @@ let turnedAway = false;
  * them for a few minutes, where before each simply tried again half a minute later and was
  * turned away again.
  */
-async function politely(
+export async function politely(
   ctx: ActionCtx,
   job: () => Promise<unknown>,
   /** The longest the job may take; its turn lapses then even if it never says it is done. */
@@ -140,7 +140,7 @@ async function get<T>(path: string): Promise<T | null> {
   return (await response.json()) as T;
 }
 
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+export const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
  * The written games of a round. They are an extra: a board to replay is good to have, but a

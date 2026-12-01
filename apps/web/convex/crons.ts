@@ -68,6 +68,11 @@ crons.interval("league tenures", { hours: 24 }, internal.leaguepedia.tenures, {}
 // Chess players new to the store are looked up for a picture, once each.
 crons.interval("chess faces", { hours: 6 }, internal.lichess.faces, {});
 
+// FIDE's top chess players by standard, rapid and blitz rating, each asked of Lichess's list of
+// FIDE players: about 600 requests, one a second, in turns between the other chess jobs
+// (`fide.ts`). On the third, once Lichess has read the lists FIDE publishes on the first.
+crons.cron("fide top", "0 6 3 * *", internal.fide.refresh, {});
+
 // Rounds of chess events that the hourly look missed, or that the store has lost, are read again.
 crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
 

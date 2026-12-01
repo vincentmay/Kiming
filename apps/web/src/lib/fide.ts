@@ -1,6 +1,10 @@
 import { countryOfFederation } from "@bearing/domain/lichess";
+import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
+import type { FunctionReturnType } from "convex/server";
 import { useEffect, useState } from "react";
+import { api } from "../../convex/_generated/api";
+import { reader } from "./backend";
 import { askEdge, json } from "./edge";
 
 /**
@@ -103,4 +107,25 @@ export function useFidePlayer(id: string): { player: FidePlayer | null; waiting:
     staleTime: 60 * 60_000,
   });
   return { player: data ? read(data) : null, waiting: /^\d+$/.test(number) && isPending };
+}
+
+/**
+ * FIDE's top players by standard, rapid and blitz rating, as Kiming last put the lists together
+ * (`convex/fide.ts`).
+ */
+export type FideTop = NonNullable<FunctionReturnType<typeof api.fide.top>>;
+
+/**
+ * The lists, read only by the screens that show them: undefined while they are on their way,
+ * null where there are none (before the first refresh, or with no backend, on the sample world).
+ */
+export function useFideTop(wanted: boolean): FideTop | null | undefined {
+  const { data, isError } = useQuery({
+    ...convexQuery(api.fide.top, {}),
+    enabled: !!reader && wanted,
+    retry: false,
+  });
+  // A backend without the lists yet (an older deployment) is the same as none.
+  if (!reader || !wanted || isError) return null;
+  return data;
 }

@@ -342,6 +342,35 @@ async function tablesOf(ctx: QueryCtx, rankings: Doc<"rankings">[], d: Disciplin
     }
     if (rows.length) tables.push({ title: doc.title, unit: "points", rows });
   }
+  // Chess: FIDE's top players by standard, rapid and blitz rating, as Kiming last put the lists
+  // together (`fide.ts`).
+  const fide =
+    d.id === "chess"
+      ? await ctx.db
+          .query("fide")
+          .withIndex("by_kind", (q) => q.eq("kind", "top"))
+          .first()
+      : null;
+  if (fide?.kind === "top") {
+    const names = new Map(fide.players.map((p) => [p.id, p.name]));
+    for (const [title, places] of [
+      ["FIDE rating", fide.standard],
+      ["FIDE rapid rating", fide.rapid],
+      ["FIDE blitz rating", fide.blitz],
+    ] as const)
+      if (places.length)
+        tables.push({
+          title,
+          unit: "",
+          rows: places.slice(0, most).map((p) => ({
+            rank: p.rank,
+            name: names.get(p.id) ?? p.id,
+            id: p.id,
+            kind: "player" as const,
+            points: p.rating,
+          })),
+        });
+  }
   const rated = await ctx.db
     .query("ratings")
     .withIndex("by_game_and_rank", (q) => q.eq("game", d.id).gte("rank", 1))
