@@ -142,6 +142,9 @@ const family = (name: string) =>
     .split(" ")
     .at(-1) ?? "";
 const short = (text: string) => createHash("sha1").update(text).digest("base64url").slice(0, 12);
+/** A name Lumbra gives, or nothing where it says it does not know. */
+const known = (text: string | null) =>
+  text && !/^(unknown|\?+|-+)$/i.test(text.trim()) ? text : undefined;
 
 async function* lines<T>(file: string): AsyncGenerator<T> {
   const rl = readline.createInterface({
@@ -478,7 +481,7 @@ export async function buildLumbra(opts: {
   for (const file of parts) {
     const kept: Kept[] = [];
     const seen = new Set<string>();
-    const alike = new Map<string, number[]>();
+    const alike = new Map<string, [number, string][]>();
     for await (const g of lines<LumbraGame>(file)) {
       if (correspondence(g)) continue;
       const year = yearOf(g.date);
@@ -508,19 +511,26 @@ export async function buildLumbra(opts: {
       // Or written down twice, a move apart somewhere: the same pairing, year and result, the
       // same first thirty plies, and as long within two plies (two sources of one game of Tal's
       // at Barcelona 1992, 123 plies each, one move transcribed otherwise).
-      const like =
-        g.plies >= 40
-          ? `${year}|${family(g.white.name)}|${family(g.black.name)}|${g.result}|${short(g.moves.split(" ").slice(0, 30).join(" "))}`
-          : undefined;
-      const lengths = like ? alike.get(like) : undefined;
-      if (keys.some((k) => seen.has(k)) || lengths?.some((p) => Math.abs(p - g.plies) <= 2)) {
+      // A shorter game (twenty plies or more) only where it is as long, its first twenty plies
+      // the same, and one record's day is the other's made more precise ("1988", "1988-10-01").
+      const head = g.plies >= 40 ? 30 : g.plies >= 20 ? 20 : 0;
+      const like = head
+        ? `${head}|${year}|${family(g.white.name)}|${family(g.black.name)}|${g.result}|${short(g.moves.split(" ").slice(0, head).join(" "))}`
+        : undefined;
+      const others = like ? alike.get(like) : undefined;
+      const day = g.date ?? "";
+      const same = (p: number, d: string) =>
+        head === 30
+          ? Math.abs(p - g.plies) <= 2
+          : p === g.plies && (d.startsWith(day) || day.startsWith(d));
+      if (keys.some((k) => seen.has(k)) || others?.some(([p, d]) => same(p, d))) {
         twice++;
         continue;
       }
       for (const k of keys) seen.add(k);
       if (like) {
-        if (lengths) lengths.push(g.plies);
-        else alike.set(like, [g.plies]);
+        if (others) others.push([g.plies, day]);
+        else alike.set(like, [[g.plies, day]]);
       }
       if (fromBroadcast) inBroadcasts.broadcastSourceKept++;
       seats[w.how]++;
@@ -529,7 +539,8 @@ export async function buildLumbra(opts: {
         g: slim(g),
         wp: w.pid ? pids.id(w.pid) : 0,
         bp: b.pid ? pids.id(b.pid) : 0,
-        event: g.event ?? g.site ?? "",
+        // An event Lumbra does not know ("Unknown") is named by its place, where there is one.
+        event: known(g.event) ?? known(g.site) ?? "",
       });
     }
     // The moves, an event's games together, a few hundred to a file.

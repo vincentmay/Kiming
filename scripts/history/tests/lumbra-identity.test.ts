@@ -132,7 +132,11 @@ describe("LumbraIdentity", () => {
   const seats: Seat[] = [
     // Fischer: his whole name; an id Wikidata does not know (2000016), under his name.
     ["Fischer, Robert James", undefined, 1962, "Stockholm Interzonal|1962", 20],
-    ["Fischer, Robert James", undefined, 1970, "Siegen Olympiad|1970", 10],
+    ["Fischer, Robert James", undefined, 1970, "Siegen Olympiad|1970", 10, 2740],
+    ["Fischer, Robert James", undefined, 1971, "Candidates|1971", 10, 2760],
+    ["Fischer, Robert James", undefined, 1972, "Reykjavik|1972", 10, 2785],
+    // Another Robert Fischer, rated 1850, after three years of Bobby's at 2700: not Bobby.
+    ["Fischer, Robert", undefined, 1973, "Open|1973", 3, 1850],
     // The same id on another Robert Fischer's club games, years after: not Bobby's.
     ["Fischer, Robert J", 2000016, 1986, "Club|1986", 4],
     ["Fischer, Robert J", 2000016, 1970, "Palma de Mallorca Interzonal|1970", 20],
@@ -170,8 +174,8 @@ describe("LumbraIdentity", () => {
   for (const [name, fide, year, event, times = 1, elo = 0] of seats)
     for (let i = 0; i < times; i++) ids.see(name, fide, year, event, elo);
   ids.close();
-  const pid = (name: string, fide: number | undefined, year: number, event?: string) =>
-    ids.resolve(name, fide, year, event);
+  const pid = (name: string, fide: number | undefined, year: number, event?: string, elo = 0) =>
+    ids.resolve(name, fide, year, event, elo);
 
   test("an id Wikidata does not know, taken by the person whose name its games give", () => {
     expect(ids.adoptions()).toContainEqual({ fide: 2000016, id: "wd-Q41314" });
@@ -195,6 +199,11 @@ describe("LumbraIdentity", () => {
       pid: "name-fischer-robert",
       how: "name",
     });
+    // Near his firm years, but at a club player's rating.
+    expect(pid("Fischer, Robert", undefined, 1973, "Open|1973", 1850).pid).toBe(
+      "name-fischer-robert",
+    );
+    expect(pid("Fischer, Robert", undefined, 1973, "Open|1973", 2700).pid).toBe("wd-Q41314");
     expect(pid("Tal, Mikhail N", undefined, 1960, "World Championship|1960").pid).toBe(
       "wd-Q102664",
     );

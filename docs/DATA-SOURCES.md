@@ -13,7 +13,7 @@ Bearing's own store.
 
 | Game              | Source                                                       | What Bearing gets                                                                                                                                                                                                                                                                                                                                                              | What it does not get                                                                                                       |
 | ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Chess             | Lichess broadcasts                                           | Events, rounds, pairings, results, the position and clocks of games in progress, players with title, rating, federation; every broadcast game since 2020 from the monthly archive                                                                                                                                                                                              | Organiser, prize money, a format Bearing can draw (only "round robin" when named)                                          |
+| Chess             | Lichess broadcasts, Lumbra's Gigabase                        | Events, rounds, pairings, results, the position and clocks of games in progress, players with title, rating, federation; every broadcast game since 2020 from the monthly archive; from Lumbra's Gigabase the over-the-board games before and beside them (CC BY-NC)                                                                                                           | Organiser, prize money, a format Bearing can draw (only "round robin" when named)                                          |
 | Counter-Strike 2  | PandaScore, free, Valve's standings, and Wikipedia           | Events with stages, every match with its series score and the winner of each map, bracket links, teams, players, prize; the world ranking with points and places gained; lineups dated to their first counted match; for Majors, every map's name and score                                                                                                                    | Map names and scores outside the Majors, rounds, player statistics, when a player joined                                   |
 | League of Legends | PandaScore, free, the lolesports feed, Leaguepedia, and GRID | The same, the length of each game, from the feed what happened inside it (kills, towers, dragons and barons by the minute, during the game and afterwards, the gold lead, players' lines while it is played), from Leaguepedia every game's picks, bans and player lines once it is over, rosters with contracts and careers, and from GRID Riot's official record of a series | Little: games before the recent years one by one                                                                           |
 | Rocket League     | PandaScore, free, start.gg, and ballchasing.com              | The same as Counter-Strike; from start.gg the open qualifiers and each game's goals; from ballchasing every player's line where fans uploaded the replays                                                                                                                                                                                                                      | Goals and lines for events start.gg does not run and replays nobody uploaded; when a player joined                         |
@@ -596,6 +596,68 @@ games of their lifetime: Jan Przewoźnik (1957–2023) in the Polish league of 2
 The rebuild of 2026-12-01 (people, pictures in lists, marks) was **22,141 writes**: 16,581 lists,
 2,686 numbers, 2,048 directory shards, 561 header blocks, 256 people shards, 6 rounds, 3
 manifests.
+
+## Lumbra's Gigabase: the older games (since 2026-12-01)
+
+[Lumbra's Gigabase](https://lumbrasgigabase.com/en/) by Michael Jansen, "OTB Complete": every
+over-the-board game Lumbra has, from the fifteenth century to October 2026, cleaned and
+deduplicated by Lumbra, one PGN. **CC BY-NC 4.0**: free for non-commercial use with credit;
+**Lumbra sells a commercial licence** (`business@lumbrasgigabase.com`), which Kiming needs the
+day it earns money (HISTORY-PLAN §8). Kiming is non-commercial today. The download is by hand
+(the site asks for it); the owner unpacks the 7z with 7-Zip into
+`~/kiming-history-data/raw/lumbra/`. Edition read: **2026-11-11** (12.3 GB PGN, 2.57 GB 7z).
+
+- **A source of its own, so it can be licensed or taken out cleanly.** Canonical archive
+  `canonical/lumbra/<edition>/<year>.ndjson.gz` (a decade a part before 1900, `undated` apart,
+  with `MANIFEST.json`), served files under `chess/lumbra/v1/` in the broadcasts' layout, never a
+  file shared with the broadcasts (CC BY-SA 4.0). Every served file carries Lumbra's
+  `attribution`, and every page that shows its games says "Games from Lumbra's Gigabase by
+  Michael Jansen · CC BY-NC 4.0" with the changes made (comments, side lines and move marks
+  removed, moves checked, correspondence games and the games the broadcasts already have left
+  out, players matched to FIDE ids and Wikidata). Taking it out: delete `chess/lumbra/v1/` and
+  `canonical/lumbra/`; the app shows the broadcasts alone (a root without a manifest is empty).
+- **What it holds** (LUMBRA_NUMBERS)
+- **Which source shows a game.** The broadcasts' copy, where both have it: it has clocks and the
+  engine's judgements. A Lumbra game is the broadcasts' when the same moves were played within two
+  days by the same pairing (each side the same FIDE id or family name), or the same pairing played
+  within a day and one record is the other cut short (twenty plies or more). Lumbra's own copies
+  of one game under two spellings of a name ("Tal, Mikhail N", "Tal, Mihail") or two
+  transcriptions (one move written otherwise) are kept once: the same player, year and moves; or
+  the same pairing, year and result, the same first thirty plies and as long within two plies; or,
+  for games of twenty to forty plies, the same first twenty plies, as long, and one day the other
+  made more precise.
+- **Who played** (`scripts/history/src/lumbra-identity.ts`; a wrong merge is worse than a split).
+  A FIDE id Wikidata gives a person is theirs. An id Wikidata does not know is a person's
+  ("adopted") where four fifths of its games give their whole name in their life (and, for a
+  person with an id of their own, their second given name too, or a grandmaster's rating):
+  Fischer's games of 1970–72 and 1992 carry 2000016, Tal's 59021; such an id counts as theirs only
+  within three years of their firm games and at a rating that can be theirs, elsewhere it is its
+  own player. Without an id, a whole name (family name and first given name among the names
+  Wikidata has, a second given name agreeing where Wikidata says one, so "Petrosian, Tigran L" is
+  not Tigran V. Petrosian) is a person's where exactly one person of note fits, the game is in
+  their life from eight years old on, no FIDE player of that exact name who is someone else was
+  playing within five years (unless the seat is rated a master and the namesake never was), the
+  rating is not 400 points under their best, and either the name is theirs (nine tenths of its
+  games in their life and the main way their games are written, or nine tenths within three years
+  of their firm games) or the game is within three years of their firm games. Firm games: their
+  own FIDE ids, distinctive names ("Fischer, Robert James"), whole names at a master's rating
+  from 1970. An initial or a family name alone ("Fischer, R.", "Capablanca") is a person's only
+  where the same event has them firmly, or where nineteen of twenty whole-name games of that name
+  within ten years are theirs. Everyone else is their name alone (`name-<slug>`), and a name that
+  is thin ("Kumar, A"), carried by two FIDE players, or no one ("NN") has no page.
+- **Pages and search.** A player known by name alone has a page from **20 games** and is found by
+  search from **100**; a FIDE player who is no person of note is found from 10 games, as in the
+  broadcasts; every person of note is found. Opponents without a page are shown by name, with no
+  link, and are not counted as opponents.
+- **Numbers.** The peak is classical: games from 1970 on only (an Elo written on an older game is
+  someone's estimate), at least two games at that rating, dated by the year most of them were
+  played in. A Lumbra game is classical where Lumbra's control says so, rapid or blitz where it
+  or the event's name says so ("World Blitz", "Rapidplay", "Schnellschach", tie-breaks), and
+  otherwise taken as classical, as chess databases do. An exhibition (a simul, an exhibition, a
+  show match) is marked and not counted, as for the broadcasts.
+- **Files and writes.** LUMBRA_FILES
+- **Run it**: `scripts/history/README.md`. `history continue` is the monthly run: the broadcasts'
+  new month, then as much of Lumbra as the month's 900,000 writes allow.
 
 ## Organisations' marks and their teams (since 2026-11-29)
 

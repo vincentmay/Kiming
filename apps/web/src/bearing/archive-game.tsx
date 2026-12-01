@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { shownName, useArchivedGame, usePerson } from "../lib/history";
 import { ChessGame, type Seat } from "./chess/game";
-import { HistoryCredit, MARKED, longDay } from "./history";
+import { HistoryCredit, MARKED, eventName, longDay } from "./history";
 import { fideSide } from "./lists";
 import { Back } from "./links";
 import { CardSky } from "./sky";
@@ -126,7 +126,7 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
         <CardSky />
         <div className="bx-ent-in">
           <p className="bx-ag-line">
-            <b>{g.event}</b>
+            <b>{eventName(g.event ?? "") || "A game of the archive"}</b>
             <span>{[round, longDay(day)].filter(Boolean).join(" · ")}</span>
           </p>
           <div className="bx-ag-top">

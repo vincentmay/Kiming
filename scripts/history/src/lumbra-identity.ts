@@ -203,6 +203,9 @@ interface SeatStats {
   years: Map<number, number>;
   /** Games by year at which the seat had a master's rating (2200 or more). */
   masters: Map<number, number>;
+  /** The best rating any of its games gives. */
+  /** By year from 1970, the best rating its games give. */
+  tops: Map<number, number>;
   total: number;
 }
 
@@ -221,13 +224,13 @@ export class LumbraIdentity {
   private seats = new Map<string, SeatStats>();
   /** By event key, the seats of that event. */
   private events = new Map<string, Set<string>>();
-  /** By name slug, the FIDE ids that carry it, with the years they played. */
   /** By name slug, the FIDE ids that carry it: first and last year, and best rating. */
   private fideBySlug = new Map<string, Map<number, [number, number, number]>>();
   /** By FIDE id, the best rating any of its games gives. */
   private fideBest = new Map<number, number>();
-  /** By person, the first year they played at a master's rating. */
-  private masterSince = new Map<string, number>();
+  /** By person, the best rating of their firm games in each year. */
+  private tops = new Map<string, Map<number, number>>();
+  private floors = new Map<string, [number, number] | null>();
   private closed = false;
 
   // After close:
@@ -286,11 +289,13 @@ export class LumbraIdentity {
           parsed: seatName(name),
           years: new Map(),
           masters: new Map(),
+          tops: new Map(),
           total: 0,
         }),
       );
     s.total++;
     if (elo >= MASTER && year >= RATED) s.masters.set(year, (s.masters.get(year) ?? 0) + 1);
+    if (year >= RATED && elo > (s.tops.get(year) ?? 0)) s.tops.set(year, elo);
     s.years.set(year, (s.years.get(year) ?? 0) + 1);
     if (event) {
       let set = this.events.get(event);
@@ -377,6 +382,7 @@ export class LumbraIdentity {
       const own = s.fide ? this.byFide.get(s.fide) : undefined;
       if (own) {
         for (const [year, n] of s.years) if (year && inLife(own, year)) count(own, year, n);
+        for (const year of s.masters.keys()) this.rated(own, s, year);
         continue;
       }
       if (s.fide) continue;
@@ -409,16 +415,9 @@ export class LumbraIdentity {
           this.noNamesake(s, year, person, true)
         ) {
           count(person, year, n);
-          const first = this.masterSince.get(person.id);
-          if (!first || year < first) this.masterSince.set(person.id, year);
+          this.rated(person, s, year);
         }
     }
-    for (const [fide, p] of this.adopted)
-      for (const s of byId.get(fide) ?? [])
-        for (const [year, n] of s.masters) {
-          const first = this.masterSince.get(p.id);
-          if (n && (!first || year < first)) this.masterSince.set(p.id, year);
-        }
     settle();
     // Then a whole name is the person's own where nine tenths of its games fall in their life
     // and it is the main way their games are written (two fifths of their whole-name games or
@@ -503,13 +502,37 @@ export class LumbraIdentity {
     return true;
   }
 
+  /** A person's firm games at a master's rating: from when, and the best of them. */
+  private rated(p: Known, s: SeatStats, year: number): void {
+    const top = s.tops.get(year) ?? 0;
+    let m = this.tops.get(p.id);
+    if (!m) this.tops.set(p.id, (m = new Map()));
+    if (top > (m.get(year) ?? 0)) m.set(year, top);
+  }
+
   /**
-   * A rating too low to be the person's: once a person of note has played at a master's rating,
-   * a game of theirs at under 2000 is someone else's.
+   * Under what rating, and from which year, a game cannot be the person's: under 2000, once they
+   * have played at 2300 or more three years running. Three, because old sources write a later
+   * rating on a misdated game (Carlsen at 2400 in "2000"), and a junior's rise is theirs.
    */
+  private floorOf(p: Known): [number, number] | undefined {
+    const known = this.floors.get(p.id);
+    if (known !== undefined) return known ?? undefined;
+    const m = this.tops.get(p.id);
+    let floor: [number, number] | null = null;
+    if (m?.size) {
+      const at = (y: number) => (m.get(y) ?? 0) >= 2300;
+      const since = Math.min(...[...m.keys()].filter((y) => at(y) && at(y + 1) && at(y + 2)));
+      if (Number.isFinite(since)) floor = [2000, since];
+    }
+    this.floors.set(p.id, floor);
+    return floor ?? undefined;
+  }
+
+  /** A rating too low to be the person's (`floorOf`): a club player's namesake game. */
   private implausible(p: Known, year: number, elo: number): boolean {
-    const since = this.masterSince.get(p.id);
-    return elo > 0 && elo < 2000 && !!since && year > since;
+    const floor = elo > 0 ? this.floorOf(p) : undefined;
+    return !!floor && year > floor[1] && elo < floor[0];
   }
 
   /** Step 2's checks for a whole name in a year. */

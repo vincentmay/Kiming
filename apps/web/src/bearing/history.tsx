@@ -93,6 +93,11 @@ export function longDay(day: string): string {
   return p === "day" ? LONG.format(at(day)) : LONG_MONTH.format(at(day));
 }
 
+/** An event's name, or nothing where the record says it does not know ("Unknown", "?"). */
+export function eventName(event: string): string {
+  return /^(unknown|\?+|-+)$/i.test(event.trim()) ? "" : event;
+}
+
 /** A month and year, or the year alone where the record has no month. */
 const monthOf = (day: string) =>
   dayPrecision(day) === "year" ? day.slice(0, 4) : MONTH.format(at(day));
@@ -324,7 +329,7 @@ function GameRow({ g }: { g: HistoryGame }) {
         </b>
         <span>
           {marked ? <i className="bx-hx-tag">{marked.tag}</i> : null}
-          {[g.event, g.round.name && `Round ${g.round.name.replace(/^0+(?=\d)/, "")}`]
+          {[eventName(g.event), g.round.name && `Round ${g.round.name.replace(/^0+(?=\d)/, "")}`]
             .filter(Boolean)
             .join(" · ")}
         </span>
