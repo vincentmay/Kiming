@@ -79,7 +79,11 @@ const people = [FISCHER, TAL, PETROSIAN, PETROSIAN_L, ANAND, KARPOV, CAPABLANCA]
 
 describe("names", () => {
   test("a seat's name, family first", () => {
-    expect(seatName("Tal, Mikhail N")).toEqual({ family: ["tal"], given: ["mikhail", "n"], numbered: false });
+    expect(seatName("Tal, Mikhail N")).toEqual({
+      family: ["tal"],
+      given: ["mikhail", "n"],
+      numbered: false,
+    });
     expect(seatName("Fischer, R.")).toMatchObject({ family: ["fischer"], given: ["r"] });
     expect(seatName("Capablanca")).toMatchObject({ family: ["capablanca"], given: [] });
     expect(seatName("Mikhail Tal")).toMatchObject({ family: ["tal"], given: ["mikhail"] });
@@ -117,7 +121,9 @@ describe("names", () => {
   test("generic events tell nothing of who was there", () => {
     expect(eventKey("Unknown", 1970)).toBeUndefined();
     expect(eventKey("Casual game", 1858)).toBeUndefined();
-    expect(eventKey("Palma de Mallorca Interzonal", 1970)).toBe("Palma de Mallorca Interzonal|1970");
+    expect(eventKey("Palma de Mallorca Interzonal", 1970)).toBe(
+      "Palma de Mallorca Interzonal|1970",
+    );
   });
 });
 
@@ -126,6 +132,9 @@ describe("LumbraIdentity", () => {
   const seats: Seat[] = [
     // Fischer: his whole name; an id Wikidata does not know (2000016), under his name.
     ["Fischer, Robert James", undefined, 1962, "Stockholm Interzonal|1962", 20],
+    ["Fischer, Robert James", undefined, 1970, "Siegen Olympiad|1970", 10],
+    // The same id on another Robert Fischer's club games, years after: not Bobby's.
+    ["Fischer, Robert J", 2000016, 1986, "Club|1986", 4],
     ["Fischer, Robert J", 2000016, 1970, "Palma de Mallorca Interzonal|1970", 20],
     ["Fischer, Robert J", 2000016, 1972, "World Championship|1972", 20],
     ["Fischer, R.", undefined, 1970, "Palma de Mallorca Interzonal|1970", 3],
@@ -170,23 +179,34 @@ describe("LumbraIdentity", () => {
       pid: "wd-Q41314",
       how: "adopted",
     });
+    // Far from his firm years, the id is its own player's.
+    expect(pid("Fischer, Robert J", 2000016, 1986, "Club|1986").pid).toBe("fide-2000016");
   });
 
   test("a whole name, in the person's life and near their firm games", () => {
-    expect(pid("Fischer, Robert James", undefined, 1962, "Stockholm Interzonal|1962").pid).toBe("wd-Q41314");
-    expect(pid("Fischer, Robert", undefined, 1959, "Zurich|1959")).toEqual({ pid: "wd-Q41314", how: "full" });
+    expect(pid("Fischer, Robert James", undefined, 1962, "Stockholm Interzonal|1962").pid).toBe(
+      "wd-Q41314",
+    );
+    expect(pid("Fischer, Robert", undefined, 1959, "Zurich|1959")).toEqual({
+      pid: "wd-Q41314",
+      how: "full",
+    });
     expect(pid("Fischer, Robert", undefined, 1985, "Club|1985")).toEqual({
       pid: "name-fischer-robert",
       how: "name",
     });
-    expect(pid("Tal, Mikhail N", undefined, 1960, "World Championship|1960").pid).toBe("wd-Q102664");
+    expect(pid("Tal, Mikhail N", undefined, 1960, "World Championship|1960").pid).toBe(
+      "wd-Q102664",
+    );
     expect(pid("Karpov, Anatoly", undefined, 1974, "Candidates|1974").pid).toBe("fide-4100026");
     // Before ratings, near the rated games: his too.
     expect(pid("Karpov, Anatoly", undefined, 1972, "Junior|1972").pid).toBe("fide-4100026");
   });
 
   test("namesakes stay apart: another Tigran Petrosian, another Anatoly Karpov", () => {
-    expect(pid("Petrosian, Tigran", undefined, 1966, "World Championship|1966").pid).toBe("wd-Q180636");
+    expect(pid("Petrosian, Tigran", undefined, 1966, "World Championship|1966").pid).toBe(
+      "wd-Q180636",
+    );
     expect(pid("Petrosian, Tigran", undefined, 2010, "Open|2010").pid).not.toBe("wd-Q180636");
     expect(pid("Petrosian, Tigran L", 13301616, 2010, "Open|2010").pid).toBe("fide-13301616");
     expect(pid("Karpov, Anatoly", 99999, 2015, "Open|2015").pid).toBe("fide-99999");

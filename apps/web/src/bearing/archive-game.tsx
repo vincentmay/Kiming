@@ -127,9 +127,7 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
         <div className="bx-ent-in">
           <p className="bx-ag-line">
             <b>{g.event}</b>
-            <span>
-              {[round, longDay(day)].filter(Boolean).join(" · ")}
-            </span>
+            <span>{[round, longDay(day)].filter(Boolean).join(" · ")}</span>
           </p>
           <div className="bx-ag-top">
             <SeatHead id={wp} raw={wn} title={wt} elo={we} at="w" picture={white.picture} />

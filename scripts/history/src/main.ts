@@ -18,7 +18,7 @@
  *     pnpm --filter @bearing/history history lumbra-canonical  # the PGN to canonical parts
  *     pnpm --filter @bearing/history history lumbra-build      # the served files, under chess/lumbra/v1
  *     pnpm --filter @bearing/history history lumbra-upload     # as many as the month allows, best known first
- *     pnpm --filter @bearing/history history lumbra-archive    # canonical parts and the 7z to kiming-archive
+ *     pnpm --filter @bearing/history history lumbra-archive    # the 7z to kiming-archive; --canonical adds the parts
  *     pnpm --filter @bearing/history history continue          # the monthly run: Lichess's new month, then Lumbra's next share
  *
  * Options: --data <dir> (default ~/kiming-history-data, or KIMING_HISTORY_DATA), --from and
@@ -73,6 +73,7 @@ const { values: opt, positionals } = parseArgs({
     edition: { type: "string" },
     "lumbra-served": { type: "string" },
     source: { type: "string" },
+    canonical: { type: "boolean", default: false },
   },
 });
 const command = positionals[0] ?? "run";
@@ -321,7 +322,8 @@ function lumbraManifest(): LumbraManifest {
           .sort()
           .at(-1)
       : undefined);
-  if (!edition) throw new Error("No Lumbra edition in the archive: run `history lumbra-canonical`.");
+  if (!edition)
+    throw new Error("No Lumbra edition in the archive: run `history lumbra-canonical`.");
   return JSON.parse(
     fs.readFileSync(path.join(dirs.archive, lumbraDir(edition), "MANIFEST.json"), "utf8"),
   ) as LumbraManifest;
@@ -431,7 +433,9 @@ function lumbraArchive(): void {
         type: "application/x-7z-compressed",
       })),
     ),
-    ...manifest.parts.map((p) => ({
+    // The canonical parts (2.4 GB) can be made again from the 7z in a quarter of an hour; with
+    // them the buckets pass R2's free 10 GB, so they go up only when asked (--canonical).
+    ...(opt.canonical ? manifest.parts : []).map((p) => ({
       key: p.path,
       file: path.join(dirs.archive, p.path),
       type: "application/x-ndjson",
@@ -512,22 +516,28 @@ function loadSearch(): void {
  */
 async function serve(): Promise<void> {
   const http = await import("node:http");
-  const pack = openPack(latestBuild());
-  const byKey = new Map(pack.objects.map((o) => [o.key, o]));
+  // The broadcasts' latest build, and Lumbra's where there is one: each under its own root.
+  const packs = [openPack(latestBuild())];
+  if (lumbraState().build) packs.push(openPack(lumbraBuildDir()));
+  const byKey = new Map(packs.flatMap((pack) => pack.objects.map((o) => [o.key, { o, pack }])));
   http
     .createServer((req, res) => {
       const key = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname.slice(1));
-      const o = byKey.get(key);
+      const found = byKey.get(key);
       res.setHeader("Access-Control-Allow-Origin", "*");
-      if (!o) return void res.writeHead(404).end();
+      if (!found) return void res.writeHead(404).end();
       res.writeHead(200, {
         "Content-Type": "application/json",
         "Content-Encoding": "gzip",
-        "Cache-Control": o.cache,
+        "Cache-Control": found.o.cache,
       });
-      res.end(pack.read(o));
+      res.end(found.pack.read(found.o));
     })
-    .listen(5830, () => log(`Serving ${path.basename(pack.dir)} at http://localhost:5830`));
+    .listen(5830, () =>
+      log(
+        `Serving ${packs.map((p) => path.basename(p.dir)).join(" and ")} at http://localhost:5830`,
+      ),
+    );
 }
 
 switch (command) {

@@ -380,7 +380,9 @@ export async function writeLumbra(
           const w = new Worker(worker, { workerData: job });
           w.once("message", (r: RangeResult) => {
             done++;
-            log(`  range ${done} of ${jobs.length}: ${r.games} games (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+            log(
+              `  range ${done} of ${jobs.length}: ${r.games} games (${((Date.now() - t0) / 1000).toFixed(0)} s)`,
+            );
             resolve(r);
           });
           w.once("error", reject);

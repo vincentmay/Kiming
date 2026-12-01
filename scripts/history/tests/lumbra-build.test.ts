@@ -122,23 +122,67 @@ beforeAll(async () => {
   for (let i = 0; i < 21; i++)
     old.push(
       game({
-        white: i % 2 ? { name: "Spassky, Boris V", elo: 2660 } : { name: "Fischer, Robert James", elo: 2785 },
-        black: i % 2 ? { name: "Fischer, Robert James", elo: 2785 } : { name: "Spassky, Boris V", elo: 2660 },
+        white:
+          i % 2
+            ? { name: "Spassky, Boris V", elo: 2660 }
+            : { name: "Fischer, Robert James", elo: 2785 },
+        black:
+          i % 2
+            ? { name: "Fischer, Robert James", elo: 2785 }
+            : { name: "Spassky, Boris V", elo: 2660 },
         result: i % 3 ? "1/2-1/2" : "1-0",
       }),
     );
   // One of them again, the given name spelt otherwise: one game.
-  old.push({ ...old[0]!, white: { name: "Fischer, Robert J" }, game: "Lcopy0000001", id: "lumbra:Lcopy0000001" });
+  old.push({
+    ...old[0]!,
+    white: { name: "Fischer, Robert J" },
+    game: "Lcopy0000001",
+    id: "lumbra:Lcopy0000001",
+  });
+  // And one from another source, its last move written otherwise: one game too.
+  const long = old.find((g) => g.plies > 60)!;
+  old.push({
+    ...long,
+    moves: `${long.moves.split(" ").slice(0, -1).join(" ")} a4`,
+    date: "1972-07",
+    game: "Lnear0000001",
+    id: "lumbra:Lnear0000001",
+  });
   // A game in 1957, with an Elo someone guessed afterwards, a year without month or day.
-  old.push(game({ date: "1957", white: { name: "Fischer, Robert James", elo: 2500 }, black: { name: "Rare, Opponent" } }));
+  old.push(
+    game({
+      date: "1957",
+      white: { name: "Fischer, Robert James", elo: 2500 },
+      black: { name: "Rare, Opponent" },
+    }),
+  );
   // Correspondence: left out.
-  old.push(game({ white: { name: "Fischer, Robert James" }, black: { name: "Doe, John" }, mode: "Correspondence" }));
+  old.push(
+    game({
+      white: { name: "Fischer, Robert James" },
+      black: { name: "Doe, John" },
+      mode: "Correspondence",
+    }),
+  );
   // An exhibition.
-  old.push(game({ event: "Simul Exhibition", white: { name: "Fischer, Robert James" }, black: { name: "Rare, Opponent" } }));
+  old.push(
+    game({
+      event: "Simul Exhibition",
+      white: { name: "Fischer, Robert James" },
+      black: { name: "Rare, Opponent" },
+    }),
+  );
   const y1972 = path.join(dir, "1972.ndjson.gz");
   const y1957 = path.join(dir, "1957.ndjson.gz");
-  gz(y1972, old.filter((g) => g.date?.startsWith("1972")));
-  gz(y1957, old.filter((g) => g.date?.startsWith("1957")));
+  gz(
+    y1972,
+    old.filter((g) => g.date?.startsWith("1972")),
+  );
+  gz(
+    y1957,
+    old.filter((g) => g.date?.startsWith("1957")),
+  );
   // 2024: a game the broadcasts have, one they do not, and many games of a club player.
   const recent: LumbraGame[] = [];
   const shared = game({
@@ -148,7 +192,13 @@ beforeAll(async () => {
     origin: "LichessBroadcastAPI",
   });
   recent.push(shared);
-  recent.push(game({ date: "2024-05-02", white: { name: "Carlsen, Magnus", fide: 1503014 }, black: { name: "Caruana, Fabiano", fide: 2020009 } }));
+  recent.push(
+    game({
+      date: "2024-05-02",
+      white: { name: "Carlsen, Magnus", fide: 1503014 },
+      black: { name: "Caruana, Fabiano", fide: 2020009 },
+    }),
+  );
   for (let i = 0; i < PACK_GAMES + 5; i++)
     recent.push(
       game({
@@ -156,7 +206,8 @@ beforeAll(async () => {
         event: `Club ${i % 3}`,
         white: { name: "Club, Player Longname" },
         black: { name: "Other, Person Longname" },
-        moves: `d4 d5 ${"Nf3 Nf6 Ng1 Ng8 ".repeat(1 + (i % 9))}c4 e6 ${i % 2 ? "Nc3" : "Nd2"} Be7 ${["a3", "b3", "h3", "g3", "e3"][i % 5]}`,
+        // Each a different length: no two alike.
+        moves: `d4 d5 ${"Nf3 Nf6 Ng1 Ng8 ".repeat(1 + i)}c4 e6`,
       }),
     );
   const y2024 = path.join(dir, "2024.ndjson.gz");
@@ -183,7 +234,13 @@ beforeAll(async () => {
   gz(broadcast, a);
   const searchA: SearchRow[] = [
     { key: "fide-1503014", name: "Magnus Carlsen", handle: "Carlsen", games: 800 },
-    { key: "wd-Q41314", name: "Bobby Fischer", handle: "Fischer", games: 0, person: { q: "Q41314", aka: [], fame: 96 } },
+    {
+      key: "wd-Q41314",
+      name: "Bobby Fischer",
+      handle: "Fischer",
+      games: 0,
+      person: { q: "Q41314", aka: [], fame: 96 },
+    },
   ];
   const out = await buildLumbra({
     parts: [y1957, y1972, y2024],
@@ -217,9 +274,23 @@ describe("pieces", () => {
   test("the openings Lichess names a code, where it is one family", () => {
     const b = new Broadcasts();
     for (let i = 0; i < 10; i++)
-      b.add({ date: null, white: { name: "a" }, black: { name: "b" }, moves: "e4", eco: "B90", opening: "Sicilian Defense: Najdorf" });
+      b.add({
+        date: null,
+        white: { name: "a" },
+        black: { name: "b" },
+        moves: "e4",
+        eco: "B90",
+        opening: "Sicilian Defense: Najdorf",
+      });
     for (let i = 0; i < 5; i++)
-      b.add({ date: null, white: { name: "a" }, black: { name: "b" }, moves: "e4", eco: "A00", opening: i % 2 ? "Polish Opening" : "Grob Opening" });
+      b.add({
+        date: null,
+        white: { name: "a" },
+        black: { name: "b" },
+        moves: "e4",
+        eco: "A00",
+        opening: i % 2 ? "Polish Opening" : "Grob Opening",
+      });
     expect(b.openingOf("B90")).toBe("Sicilian Defense");
     expect(b.openingOf("A00")).toBe("");
     expect(b.openingOf(null)).toBe("");
@@ -227,17 +298,21 @@ describe("pieces", () => {
 });
 
 describe("buildLumbra", () => {
-  test("left out: the broadcasts' game, a copy under another spelling, correspondence", () => {
+  test("left out: the broadcasts' game, copies under another spelling or transcription, correspondence", () => {
     expect(summary.correspondence).toBe(1);
     expect(summary.inBroadcasts.moves).toBe(1);
     expect(summary.inBroadcasts.broadcastSource).toBe(1);
-    expect(summary.twice).toBe(1);
+    expect(summary.twice).toBe(2);
     expect(summary.kept).toBe(21 + 1 + 1 + 1 + PACK_GAMES + 5);
   });
 
   test("Fischer's games are on his Wikidata id, Spassky's on his FIDE id", () => {
     const fischer = list("wd-Q41314")!;
-    expect(fischer.player).toMatchObject({ id: "wd-Q41314", name: "Fischer, Bobby", qid: "Q41314" });
+    expect(fischer.player).toMatchObject({
+      id: "wd-Q41314",
+      name: "Fischer, Bobby",
+      qid: "Q41314",
+    });
     expect(fischer.attribution.license).toBe("CC BY-NC 4.0");
     expect(fischer.g).toHaveLength(23);
     const spassky = list("fide-600024")!;
@@ -281,7 +356,9 @@ describe("buildLumbra", () => {
   test("a name alone has a page from twenty games, and is no one to search below a hundred", () => {
     expect(list("name-club-player-longname")?.g.length).toBe(PACK_GAMES + 5);
     expect(list("name-rare-opponent")).toBeUndefined();
-    expect(search.find((r) => r.key === "name-club-player-longname")).toMatchObject({ games: PACK_GAMES + 5 });
+    expect(search.find((r) => r.key === "name-club-player-longname")).toMatchObject({
+      games: PACK_GAMES + 5,
+    });
   });
 
   test("search: the broadcasts' rows with Lumbra's games added", () => {

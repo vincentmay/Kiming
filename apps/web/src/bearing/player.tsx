@@ -491,8 +491,8 @@ function ArchiveOnly({ id }: { id: string }) {
             <b>No games on record</b>
             <span>
               Kiming's archive holds the over-the-board games of Lumbra's Gigabase, from the
-              nineteenth century on, and the Lichess broadcasts since 2020. Neither has a game
-              that is surely {family}'s.
+              nineteenth century on, and the Lichess broadcasts since 2020. Neither has a game that
+              is surely {family}'s.
             </span>
           </div>
         </section>

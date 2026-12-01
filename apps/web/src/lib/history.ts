@@ -156,12 +156,14 @@ export function usePlayerHistory(pid: string): PlayerHistory {
   if (roots.some((r) => r.state === "waiting" && !r.count) && !roots.some((r) => r.count))
     return { state: "waiting", sources };
   const count = roots.reduce((n, r) => n + (r.count ?? 0), 0);
-  const player = mergePlayer(broadcasts.body?.player, lumbra.body?.player ?? lumbra.stats?.player) ??
+  const player =
+    mergePlayer(broadcasts.body?.player, lumbra.body?.player ?? lumbra.stats?.player) ??
     broadcasts.stats?.player;
   if (player) known.set(pid, shownName(player.name).name);
   for (const body of [broadcasts.body, lumbra.body])
     if (body?.o)
-      for (const [id, name] of body.o) if (id && !known.has(id)) known.set(id, shownName(name).name);
+      for (const [id, name] of body.o)
+        if (id && !known.has(id)) known.set(id, shownName(name).name);
   const ready = roots.every((r) => r.state !== "waiting");
   return {
     state: ready && games ? "ready" : "waiting",

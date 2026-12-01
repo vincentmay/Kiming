@@ -202,4 +202,14 @@ describe("the older games (Lumbra's Gigabase)", () => {
     expect(s.last).toBe("1972-07-23");
     expect(s.years.map((y) => y[0])).toEqual([1972, 1957, 0]);
   });
+
+  test("a peak is dated by the year most of its games were played in", () => {
+    const at = (day: string) => ({ ...games[0]!, day, year: Number(day.slice(0, 4)), own: 2780 });
+    const s = statsOf(old.player, [
+      at("1971-03-31"),
+      at("1971-04-01"),
+      ...["1989-05-01", "1989-06-01", "1989-07-01"].map(at),
+    ]);
+    expect(s.peak).toEqual([2780, "1989-05-01"]);
+  });
 });

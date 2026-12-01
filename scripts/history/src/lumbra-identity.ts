@@ -174,7 +174,11 @@ export function fitOf(seat: SeatName, p: Pick<Known, "variants">): Fit | undefin
 export function eventKey(event: string | null, year: number): string | undefined {
   if (!event || !year) return undefined;
   const e = event.trim();
-  if (/^(\?+|-+|unknown|casual( games?)?|offhand( games?)?|friendly( games?)?|training|corr\.?|correspondence|match|game|blitz|simul)$/i.test(e))
+  if (
+    /^(\?+|-+|unknown|casual( games?)?|offhand( games?)?|friendly( games?)?|training|corr\.?|correspondence|match|game|blitz|simul)$/i.test(
+      e,
+    )
+  )
     return undefined;
   return `${e}|${year}`;
 }
@@ -218,7 +222,12 @@ export class LumbraIdentity {
   /** By event key, the seats of that event. */
   private events = new Map<string, Set<string>>();
   /** By name slug, the FIDE ids that carry it, with the years they played. */
-  private fideBySlug = new Map<string, Map<number, [number, number]>>();
+  /** By name slug, the FIDE ids that carry it: first and last year, and best rating. */
+  private fideBySlug = new Map<string, Map<number, [number, number, number]>>();
+  /** By FIDE id, the best rating any of its games gives. */
+  private fideBest = new Map<number, number>();
+  /** By person, the first year they played at a master's rating. */
+  private masterSince = new Map<string, number>();
   private closed = false;
 
   // After close:
@@ -230,7 +239,6 @@ export class LumbraIdentity {
   private present = new Map<string, Set<string>>();
   /** Family (and initial), year: whole-name seats in all, and by person. */
   private context = new Map<string, Map<number, Map<string, number>>>();
-  private memo = new Map<string, { pid: string | null; how: How }>();
 
   constructor(people: Known[]) {
     this.people = people;
@@ -289,15 +297,17 @@ export class LumbraIdentity {
       if (!set) this.events.set(event, (set = new Set()));
       set.add(key);
     }
+    if (fide && elo > (this.fideBest.get(fide) ?? 0)) this.fideBest.set(fide, elo);
     if (fide && year && !nobody(name)) {
       const slug = nameSlug(name);
       let ids = this.fideBySlug.get(slug);
       if (!ids) this.fideBySlug.set(slug, (ids = new Map()));
       const span = ids.get(fide);
-      if (!span) ids.set(fide, [year, year]);
+      if (!span) ids.set(fide, [year, year, elo]);
       else {
         if (year < span[0]) span[0] = year;
         if (year > span[1]) span[1] = year;
+        if (elo > span[2]) span[2] = elo;
       }
     }
   }
@@ -321,8 +331,9 @@ export class LumbraIdentity {
       list.push(s);
     }
     // A person who has a FIDE id of their own takes another only where the games give their
-    // second given name too ("Spassky, Boris V"): "Karpov, Anatoly" with an id of its own is a
-    // namesake.
+    // second given name too ("Spassky, Boris V"), or the id was rated a grandmaster's 2500
+    // (Karpov's games carry an old id of his twice): an amateur "Karpov, Anatoly" with an id of
+    // its own is a namesake.
     const second = (s: SeatStats, p: Known) => {
       const [g0, g1] = s.parsed.given;
       if (!g1) return false;
@@ -331,28 +342,41 @@ export class LumbraIdentity {
     for (const [fide, list] of byId) {
       const votes = new Map<Known, number>();
       let total = 0;
+      const strong = (this.fideBest.get(fide) ?? 0) >= 2500;
       for (const s of list)
         for (const [year, n] of s.years) {
           total += n;
           const p = year ? this.whole(s, year) : undefined;
-          if (p && (!p.fides.length || second(s, p))) votes.set(p, (votes.get(p) ?? 0) + n);
+          if (p && (!p.fides.length || strong || second(s, p)))
+            votes.set(p, (votes.get(p) ?? 0) + n);
         }
       for (const [p, n] of votes) if (n >= 0.8 * total) this.adopted.set(fide, p);
     }
-    // 2. Whole names that are a person's own, and each person's firm years.
-    const firm = (p: Known, year: number) => {
-      if (!year) return;
-      let set = this.anchors.get(p.id);
-      if (!set) this.anchors.set(p.id, (set = new Set()));
-      set.add(year);
+    // 2. Each person's firm years: a year with three games or more of the firmest evidence.
+    // Their own FIDE ids (Wikidata's); distinctive whole names (two given names written out,
+    // "Fischer, Robert James") nearly all of whose games fall in their life; and games of their
+    // whole name at a master's rating. An id taken by adoption is not firm: Lumbra gives
+    // Fischer's id to another Robert Fischer's games of the 1980s.
+    const counted = new Map<string, Map<number, number>>();
+    const count = (p: Known, year: number, n: number) => {
+      if (!year || !n) return;
+      let m = counted.get(p.id);
+      if (!m) counted.set(p.id, (m = new Map()));
+      m.set(year, (m.get(year) ?? 0) + n);
     };
-    // First the firmest: FIDE ids, and distinctive whole names (two given names written out,
-    // "Fischer, Robert James") nearly all of whose games fall in the person's life.
+    const settle = () => {
+      for (const [id, m] of counted) {
+        let set = this.anchors.get(id);
+        if (!set) this.anchors.set(id, (set = new Set()));
+        for (const [year, n] of m) if (n >= 3) set.add(year);
+      }
+    };
     const whole: { s: SeatStats; p: Known; life: number; dated: number }[] = [];
+    const wholeGames = new Map<Known, number>();
     for (const s of this.seats.values()) {
-      const p = s.fide ? (this.byFide.get(s.fide) ?? this.adopted.get(s.fide)) : undefined;
-      if (p) {
-        for (const year of s.years.keys()) if (year && inLife(p, year)) firm(p, year);
+      const own = s.fide ? this.byFide.get(s.fide) : undefined;
+      if (own) {
+        for (const [year, n] of s.years) if (year && inLife(own, year)) count(own, year, n);
         continue;
       }
       if (s.fide) continue;
@@ -367,37 +391,56 @@ export class LumbraIdentity {
         if (inLife(person, year) && this.whole(s, year) === person) life += n;
       }
       whole.push({ s, p: person, life, dated });
+      wholeGames.set(person, (wholeGames.get(person) ?? 0) + dated);
       const [, g1] = s.parsed.given;
       if (dated && life >= 0.9 * dated && g1 && g1.length > 1)
-        for (const year of s.years.keys())
-          if (year && inLife(person, year) && this.noNamesake(s, year, person)) firm(person, year);
+        for (const [year, n] of s.years)
+          if (
+            year &&
+            inLife(person, year) &&
+            this.noNamesake(s, year, person, this.master(s, year))
+          )
+            count(person, year, n);
       // A rated master of the person's whole name, in their life, with no FIDE namesake: them.
-      for (const year of s.masters.keys())
-        if (inLife(person, year) && this.whole(s, year) === person && this.noNamesake(s, year, person))
-          firm(person, year);
+      for (const [year, n] of s.masters)
+        if (
+          inLife(person, year) &&
+          this.whole(s, year) === person &&
+          this.noNamesake(s, year, person, true)
+        ) {
+          count(person, year, n);
+          const first = this.masterSince.get(person.id);
+          if (!first || year < first) this.masterSince.set(person.id, year);
+        }
     }
+    for (const [fide, p] of this.adopted)
+      for (const s of byId.get(fide) ?? [])
+        for (const [year, n] of s.masters) {
+          const first = this.masterSince.get(p.id);
+          if (n && (!first || year < first)) this.masterSince.set(p.id, year);
+        }
+    settle();
     // Then a whole name is the person's own where nine tenths of its games fall in their life
-    // and, where they have firm games, within three years of one: "Fischer, Robert" in club
-    // games of the 1980s is someone else's name too.
-    const near = (p: Known, year: number) => {
-      const set = this.anchors.get(p.id);
-      if (!set) return false;
-      for (let y = year - 3; y <= year + 3; y++) if (set.has(y)) return true;
-      return false;
-    };
+    // and it is the main way their games are written (two fifths of their whole-name games or
+    // more), or nine tenths of its games are within three years of their firm ones: "Fischer,
+    // Robert" in club games of the 1980s is someone else's name too.
     const owned: { s: SeatStats; p: Known }[] = [];
     for (const { s, p, life, dated } of whole) {
       let close = 0;
-      if (this.anchors.has(p.id))
-        for (const [year, n] of s.years) if (year && near(p, year)) close += n;
+      for (const [year, n] of s.years) if (year && this.near(p, year)) close += n;
+      const main = dated >= 0.4 * (wholeGames.get(p) ?? 0);
       const own =
-        dated > 0 && life >= 0.9 * dated && (!this.anchors.has(p.id) || close >= 0.9 * dated);
+        dated > 0 &&
+        life >= 0.9 * dated &&
+        (main || !this.anchors.get(p.id)?.size || close >= 0.9 * dated);
       this.owned.set(s.name, own ? p : null);
       if (own) owned.push({ s, p });
     }
     for (const { s, p } of owned)
-      for (const year of s.years.keys())
-        if (year && inLife(p, year) && this.noNamesake(s, year, p)) firm(p, year);
+      for (const [year, n] of s.years)
+        if (year && inLife(p, year) && this.noNamesake(s, year, p, this.master(s, year)))
+          count(p, year, n);
+    settle();
     // 3. Who was firmly at each event, and the whole-name seats by family and year.
     for (const [event, keys] of this.events) {
       for (const key of keys) {
@@ -431,42 +474,79 @@ export class LumbraIdentity {
     }
   }
 
-  /** No FIDE player of exactly this name but the person was playing within five years. */
-  private noNamesake(s: SeatStats, year: number, p: Known): boolean {
+  /** Whether the seat's name had a master's rating in the year, in any of its games. */
+  private master(s: SeatStats, year: number): boolean {
+    return (s.masters.get(year) ?? 0) > 0;
+  }
+
+  /** Whether the year is within three of the person's firm years. */
+  private near(p: Known, year: number): boolean {
+    const set = this.anchors.get(p.id);
+    if (!set) return false;
+    for (let y = year - 3; y <= year + 3; y++) if (set.has(y)) return true;
+    return false;
+  }
+
+  /**
+   * No FIDE player of exactly this name but the person was playing within five years; a
+   * namesake never rated a master does not count against a seat at a master's rating (Karpov's
+   * games at 2700 are not a club player's).
+   */
+  private noNamesake(s: SeatStats, year: number, p: Known, master: boolean): boolean {
     const ids = this.fideBySlug.get(nameSlug(s.name));
     if (!ids) return true;
-    for (const [fide, [from, to]] of ids) {
+    for (const [fide, [from, to, best]] of ids) {
       if (p.fides.includes(fide) || this.adopted.get(fide) === p) continue;
+      if (master && best < MASTER) continue;
       if (!year || (year >= from - 5 && year <= to + 5)) return false;
     }
     return true;
   }
 
+  /**
+   * A rating too low to be the person's: once a person of note has played at a master's rating,
+   * a game of theirs at under 2000 is someone else's.
+   */
+  private implausible(p: Known, year: number, elo: number): boolean {
+    const since = this.masterSince.get(p.id);
+    return elo > 0 && elo < 2000 && !!since && year > since;
+  }
+
   /** Step 2's checks for a whole name in a year. */
-  private fullOk(s: SeatStats, year: number, p: Known): boolean {
-    if (!this.noNamesake(s, year, p)) return false;
+  private fullOk(s: SeatStats, year: number, p: Known, elo: number): boolean {
+    const master = elo ? elo >= MASTER + 100 : this.master(s, year);
+    if (!this.noNamesake(s, year, p, master)) return false;
+    if (this.implausible(p, year, elo)) return false;
     if (this.owned.get(s.name) === p) return true;
-    const firm = this.anchors.get(p.id);
-    if (!firm) return false;
-    for (let y = year - 3; y <= year + 3; y++) if (firm.has(y)) return true;
-    return false;
+    return this.near(p, year);
   }
 
   /** Steps 1 and 2: a FIDE id, or a whole name. */
-  private strong(s: SeatStats, year: number): { pid: string | null; how: How } {
+  private strong(s: SeatStats, year: number, elo = 0): { pid: string | null; how: How } {
     if (s.fide) {
       const own = this.byFide.get(s.fide);
       if (own) return year && !inLife(own, year) ? this.byName(s) : { pid: own.id, how: "fide" };
+      // An adopted id is the person's only near their firm years and at a rating that can be
+      // theirs; elsewhere it is the id's own player.
       const adopted = this.adopted.get(s.fide);
-      if (adopted && year && inLife(adopted, year)) return { pid: adopted.id, how: "adopted" };
+      if (
+        adopted &&
+        year &&
+        inLife(adopted, year) &&
+        this.near(adopted, year) &&
+        !this.implausible(adopted, year, elo)
+      )
+        return { pid: adopted.id, how: "adopted" };
       return { pid: `fide-${s.fide}`, how: "fide-other" };
     }
     if (!year) {
       const p = this.owned.get(s.name);
-      return p && this.noNamesake(s, 0, p) ? { pid: p.id, how: "undated" } : { pid: null, how: "none" };
+      return p && this.noNamesake(s, 0, p, false)
+        ? { pid: p.id, how: "undated" }
+        : { pid: null, how: "none" };
     }
     const p = this.whole(s, year);
-    if (p && this.fullOk(s, year, p)) return { pid: p.id, how: "full" };
+    if (p && this.fullOk(s, year, p, elo)) return { pid: p.id, how: "full" };
     return { pid: null, how: "none" };
   }
 
@@ -485,18 +565,15 @@ export class LumbraIdentity {
     fide: number | undefined,
     year: number,
     event: string | undefined,
+    elo = 0,
   ): { pid: string | null; how: How } {
     if (!this.closed) throw new Error("LumbraIdentity: resolve() before close()");
     const key = `${name}#${fide ?? 0}`;
     const s = this.seats.get(key);
     if (!s) throw new Error(`LumbraIdentity: ${key} was never seen`);
-    const memoKey = `${key}|${year}|${event ?? ""}`;
-    const memo = this.memo.get(memoKey);
-    if (memo) return memo;
-    let r = this.strong(s, year);
+    // Worked out each time: cheap, and a cache of eleven million seats would not fit in memory.
+    let r = this.strong(s, year, year >= RATED ? elo : 0);
     if (!r.pid && !s.fide) r = this.weak(s, year, event) ?? this.byName(s);
-    // Seats of one event share the answer; a name's answer in a year without an event too.
-    if (this.memo.size < 4_000_000) this.memo.set(memoKey, r);
     return r;
   }
 
@@ -531,6 +608,13 @@ export class LumbraIdentity {
       theirs += t.get(p.id) ?? 0;
     }
     return theirs >= 20 && theirs >= 0.95 * all ? { pid: p.id, how: "context" } : undefined;
+  }
+
+  /** Let go of what the seats were decided by: the build needs the memory for the lists. */
+  release(): void {
+    for (const m of [this.seats, this.events, this.context, this.present, this.owned]) m.clear();
+    this.fideBySlug.clear();
+    this.anchors.clear();
   }
 
   /** Every FIDE id adopted by a person, for the report. */

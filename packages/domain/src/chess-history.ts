@@ -427,7 +427,7 @@ export function statsOf(
   const openings = new Map<string, Tally>();
   const opponents = new Map<string, Tally>();
   const names = new Map<string, string>();
-  const elos = new Map<number, { n: number; day: string }>();
+  const elos = new Map<number, { n: number; years: Map<number, { n: number; day: string }> }>();
   let first = "";
   let last = "";
   let marked = 0;
@@ -455,17 +455,25 @@ export function statsOf(
       add(opponents, g.opponent.id, g.result);
       names.set(g.opponent.id, g.opponent.name);
     }
-    if (g.own && g.speed === "s") {
-      const seen = elos.get(g.own);
-      elos.set(g.own, { n: (seen?.n ?? 0) + 1, day: seen && seen.day < g.day ? seen.day : g.day });
+    if (g.own && g.speed === "s" && g.day) {
+      let seen = elos.get(g.own);
+      if (!seen) elos.set(g.own, (seen = { n: 0, years: new Map() }));
+      seen.n++;
+      const y = seen.years.get(g.year);
+      seen.years.set(g.year, { n: (y?.n ?? 0) + 1, day: y && y.day < g.day ? y.day : g.day });
     }
   }
   // The peak is classical: an online event writes the site's own rating ("3358" for a blitz
   // player on Chess.com), which is not FIDE's. And a board operator's slip writes a rating once;
-  // a rating the player really had is written at every game of an event, so it takes two.
+  // a rating the player really had is written at every game of an event, so it takes two. Its
+  // day is the first of the year most of those games were played in: an old source that wrote a
+  // later rating on a game or two of 1971 does not make it Karpov's peak of 1971.
   let peak: [number, string] | undefined;
-  for (const [elo, { n, day }] of elos)
-    if ((n >= 2 || elos.size === 1) && (!peak || elo > peak[0])) peak = [elo, day];
+  for (const [elo, { n, years }] of elos) {
+    if (!(n >= 2 || elos.size === 1) || (peak && elo <= peak[0])) continue;
+    const most = [...years].sort((a, b) => b[1].n - a[1].n || a[0] - b[0])[0]![1];
+    peak = [elo, most.day];
+  }
   return {
     v: 1,
     player,

@@ -9,13 +9,13 @@ built from (`kiming-archive`, private). The layout of the served files is the co
 Everything runs on the owner's machine. Data lives outside the repository, in
 `~/kiming-history-data` (or `--data <dir>`, or `KIMING_HISTORY_DATA`):
 
-| Folder           | What                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| `raw/`           | Downloads as they came: Lichess's monthly broadcast files, Lumbra's 7z and its PGN  |
-| `archive/`       | The canonical archive: one game a line, gzipped NDJSON, a source a root             |
-| `served/`        | Builds of the broadcasts' served files (two kept)                                   |
-| `served-lumbra/` | Builds of Lumbra's served files (or wherever `--lumbra-served` says; remembered)    |
-| `people/`        | Wikidata's chess people and Commons's pictures, every answer kept                   |
+| Folder           | What                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `raw/`           | Downloads as they came: Lichess's monthly broadcast files, Lumbra's 7z and its PGN   |
+| `archive/`       | The canonical archive: one game a line, gzipped NDJSON, a source a root              |
+| `served/`        | Builds of the broadcasts' served files (two kept)                                    |
+| `served-lumbra/` | Builds of Lumbra's served files (or wherever `--lumbra-served` says; remembered)     |
+| `people/`        | Wikidata's chess people and Commons's pictures, every answer kept                    |
 | `state/`         | What is up (`uploaded-*.txt`), the writer's secret, R2 writes by month, Lumbra state |
 
 ## Sources
@@ -53,7 +53,7 @@ The download is by hand (the site asks for it): "OTB Complete" from
     pnpm --filter @bearing/history history lumbra-canonical   # the PGN to canonical parts (15 min, 14 threads)
     pnpm --filter @bearing/history history lumbra-build --lumbra-served D:/kiming-history-data/served-lumbra
     pnpm --filter @bearing/history history lumbra-upload      # as much as the month allows
-    pnpm --filter @bearing/history history lumbra-archive     # canonical parts and the 7z to kiming-archive
+    pnpm --filter @bearing/history history lumbra-archive     # the 7z to kiming-archive (--canonical: the parts too)
     pnpm --filter @bearing/history history convex --prod --source lumbra   # search rows (the owner runs it)
 
 - `lumbra-canonical` reads the 12 GB PGN in as many byte ranges as there are threads, replays
