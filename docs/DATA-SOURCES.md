@@ -616,7 +616,7 @@ day it earns money (HISTORY-PLAN §8). Kiming is non-commercial today. The downl
   removed, moves checked, correspondence games and the games the broadcasts already have left
   out, players matched to FIDE ids and Wikidata). Taking it out: delete `chess/lumbra/v1/` and
   `canonical/lumbra/`; the app shows the broadcasts alone (a root without a manifest is empty).
-- **What it holds** (LUMBRA_NUMBERS)
+- **What it holds** (edition 2026-11-11): 13,450,696 games read, all readable; 1,611,822 correspondence games left out; 771,469 the broadcasts already have (750,614 same moves, 20,855 cut short); 387,000 copies of one game; about 10.67 M served (49,966 undated, 3,944 exhibitions). About 359,000 players with a page: 8,458 people of note, 267,000 FIDE players, 83,000 known by name alone (20 games or more; 335,000 names below that have none).
 - **Which source shows a game.** The broadcasts' copy, where both have it: it has clocks and the
   engine's judgements. A Lumbra game is the broadcasts' when the same moves were played within two
   days by the same pairing (each side the same FIDE id or family name), or the same pairing played
@@ -655,7 +655,7 @@ day it earns money (HISTORY-PLAN §8). Kiming is non-commercial today. The downl
   or the event's name says so ("World Blitz", "Rapidplay", "Schnellschach", tie-breaks), and
   otherwise taken as classical, as chess databases do. An exhibition (a simul, an exhibition, a
   show match) is marked and not counted, as for the broadcasts.
-- **Files and writes.** LUMBRA_FILES
+- **Files and writes.** About 294,000 files, 3.6 GB: 42,800 moves files (1.5 GB), 231,000 lists (1.1 GB), 4,096 directory shards, 16,384 header blocks (0.95 GB), 2 manifests. December 2026: 382,994 writes (a first build of 294,000 up whole, then part of a corrected one); the corrected build goes up with January's `history continue`. The 7z is in `kiming-archive` in ten 250 MiB pieces (`raw/lumbra/2026-11-11/`); the canonical parts (2.4 GB) stay local unless `lumbra-archive --canonical` (they would take the buckets past the free 10 GB).
 - **Run it**: `scripts/history/README.md`. `history continue` is the monthly run: the broadcasts'
   new month, then as much of Lumbra as the month's 900,000 writes allow.
 
