@@ -476,7 +476,10 @@ export const search = query({
         ? ctx.db
             .query("finds")
             .withSearchIndex("search_named", (q) => q.search("named", folded))
-            .take(FOUND)
+            // Deeper than the rest: the index ranks a long row lower, and the best known have
+            // the most names (Fischer's two dozen put him below lesser Robert Jameses). The
+            // screen ranks them again by every name and by how well known each is.
+            .take(3 * FOUND)
         : [],
       folded
         ? ctx.db
@@ -500,8 +503,22 @@ export const search = query({
     const seen = new Set<string>();
     const terms = [];
     const people = [];
+    // The people found, those with more of the typed words among their names first, then the
+    // better known; only the first few are read further.
+    const typed = folded.split(" ");
+    const hits = (f: (typeof named)[number]) => {
+      const own = new Set((f.named ?? "").split(" "));
+      return typed.filter((w, i) =>
+        i === typed.length - 1 ? [...own].some((o) => o.startsWith(w)) : own.has(w),
+      ).length;
+    };
+    const people0 = named
+      .map((f) => ({ f, hits: hits(f), fame: f.person?.fame ?? 0 }))
+      .sort((a, b) => b.hits - a.hits || b.fame - a.fame)
+      .slice(0, FOUND)
+      .map((x) => x.f);
     const keys = new Set<string>();
-    const finds = [...named, ...terms0].filter((f) => !keys.has(f.key) && keys.add(f.key));
+    const finds = [...people0, ...terms0].filter((f) => !keys.has(f.key) && keys.add(f.key));
     for (const find of finds) {
       const row = await ctx.db
         .query("competitors")
