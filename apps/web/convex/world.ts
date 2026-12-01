@@ -469,18 +469,22 @@ export const search = query({
     const words = text.trim().slice(0, 80);
     if (words.length < 2 || !(await usable(ctx))) return { competitors: [], tournaments: [] };
     const folded = searchText(words);
-    const [named, terms0, names, handles, events] = await Promise.all([
-      // People of note first, in their own index: a famous name is not crowded out by every
-      // namesake in the store.
-      folded
-        ? ctx.db
+    // People of note first, in their own index, asked by all the typed words and by each word
+    // of three letters or more alone: the index ranks a short row with one of the words above a
+    // long one with all of them, and the best known have the most names ("robert james
+    // fischer" found every Robert before Fischer, and Fischer by "fischer" alone).
+    const asks = folded
+      ? [folded, ...new Set(folded.split(" ").filter((w) => w.length >= 3))].slice(0, 5)
+      : [];
+    const [namedLists, terms0, names, handles, events] = await Promise.all([
+      Promise.all(
+        [...new Set(asks)].map((ask) =>
+          ctx.db
             .query("finds")
-            .withSearchIndex("search_named", (q) => q.search("named", folded))
-            // Deeper than the rest: the index ranks a long row lower, and the best known have
-            // the most names (Fischer's two dozen put him below lesser Robert Jameses). The
-            // screen ranks them again by every name and by how well known each is.
-            .take(3 * FOUND)
-        : [],
+            .withSearchIndex("search_named", (q) => q.search("named", ask))
+            .take(FOUND),
+        ),
+      ),
       folded
         ? ctx.db
             .query("finds")
@@ -506,6 +510,8 @@ export const search = query({
     // The people found, those with more of the typed words among their names first, then the
     // better known; only the first few are read further.
     const typed = folded.split(" ");
+    const once = new Set<string>();
+    const named = namedLists.flat().filter((f) => !once.has(f.key) && once.add(f.key));
     const hits = (f: (typeof named)[number]) => {
       const own = new Set((f.named ?? "").split(" "));
       return typed.filter((w, i) =>
