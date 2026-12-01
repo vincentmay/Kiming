@@ -1,4 +1,4 @@
-import { searchTerms } from "@bearing/domain";
+import { namedTerms, searchTerms } from "@bearing/domain";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
@@ -91,6 +91,7 @@ export const loadPlayers = internalMutation({
         .withIndex("by_key", (q) => q.eq("key", r.key))
         .first();
       const person = tidyPerson(r.person);
+      const named = person ? namedTerms([r.name, ...person.aka]) : undefined;
       if (competitor) {
         // Their own record stays theirs; only the names they go by are added, and a picture
         // where they have none.
@@ -101,12 +102,18 @@ export const loadPlayers = internalMutation({
           if (unread(doc)) pictured.push(r.key);
         }
         const terms = searchTerms(competitor.doc, person?.aka);
-        if (find?.terms === terms && same(find.person, person)) {
+        if (find?.terms === terms && same(find.person, person) && find.named === named) {
           unchanged++;
           continue;
         }
-        if (find) await ctx.db.patch("finds", find._id, { terms, person });
-        else await ctx.db.insert("finds", { key: r.key, terms, ...(person && { person }) });
+        if (find) await ctx.db.patch("finds", find._id, { terms, person, named });
+        else
+          await ctx.db.insert("finds", {
+            key: r.key,
+            terms,
+            ...(person && { person }),
+            ...(named && { named }),
+          });
         written++;
         continue;
       }
@@ -118,12 +125,24 @@ export const loadPlayers = internalMutation({
         games: r.games,
       };
       const terms = searchTerms(archivePlayer(r.key, chess), person?.aka);
-      if (find?.terms === terms && same(find.chess, chess) && same(find.person, person)) {
+      if (
+        find?.terms === terms &&
+        same(find.chess, chess) &&
+        same(find.person, person) &&
+        find.named === named
+      ) {
         unchanged++;
         continue;
       }
-      if (find) await ctx.db.patch("finds", find._id, { terms, chess, person });
-      else await ctx.db.insert("finds", { key: r.key, terms, chess, ...(person && { person }) });
+      if (find) await ctx.db.patch("finds", find._id, { terms, chess, person, named });
+      else
+        await ctx.db.insert("finds", {
+          key: r.key,
+          terms,
+          chess,
+          ...(person && { person }),
+          ...(named && { named }),
+        });
       written++;
     }
     // The new pictures have their colour read straight away, as `wikidata.setPictures` does.

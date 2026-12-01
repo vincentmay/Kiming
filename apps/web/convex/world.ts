@@ -469,13 +469,20 @@ export const search = query({
     const words = text.trim().slice(0, 80);
     if (words.length < 2 || !(await usable(ctx))) return { competitors: [], tournaments: [] };
     const folded = searchText(words);
-    const [finds, names, handles, events] = await Promise.all([
+    const [named, terms0, names, handles, events] = await Promise.all([
+      // People of note first, in their own index: a famous name is not crowded out by every
+      // namesake in the store.
+      folded
+        ? ctx.db
+            .query("finds")
+            .withSearchIndex("search_named", (q) => q.search("named", folded))
+            .take(FOUND)
+        : [],
       folded
         ? ctx.db
             .query("finds")
             .withSearchIndex("search_terms", (q) => q.search("terms", folded))
-            // More than are shown: the screen ranks them again by every name a person goes by.
-            .take(2 * FOUND)
+            .take(FOUND)
         : [],
       ctx.db
         .query("competitors")
@@ -493,6 +500,8 @@ export const search = query({
     const seen = new Set<string>();
     const terms = [];
     const people = [];
+    const keys = new Set<string>();
+    const finds = [...named, ...terms0].filter((f) => !keys.has(f.key) && keys.add(f.key));
     for (const find of finds) {
       const row = await ctx.db
         .query("competitors")

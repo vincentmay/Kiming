@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Player, Team } from "../src/model.ts";
-import { foldText, searchHolds, searchTerms, searchText } from "../src/search.ts";
+import { foldText, namedTerms, searchHolds, searchTerms, searchText } from "../src/search.ts";
 
 const player = (handle: string, name?: string): Player => ({
   kind: "player",
@@ -94,5 +94,32 @@ describe("other names", () => {
     const many = Array.from({ length: 100 }, (_, i) => `Name${i} Other${i}`);
     const terms = searchTerms(player("X"), many).split(" ");
     expect(terms.length).toBeLessThanOrEqual(16 + 4);
+  });
+});
+
+describe("a person of note's own index", () => {
+  test("every word of every name, middle names and patronymics too, folded", () => {
+    const named = namedTerms([
+      "Bobby Fischer",
+      "Robert James Fischer",
+      "Michaił Nechemjewitsch Tal",
+    ]);
+    expect(named.split(" ")).toEqual(
+      expect.arrayContaining([
+        "bobby",
+        "fischer",
+        "robert",
+        "james",
+        "michail",
+        "nechemjewitsch",
+        "tal",
+      ]),
+    );
+    expect(named.split(" ").filter((w) => w === "fischer")).toHaveLength(1);
+  });
+
+  test("no more than sixty-four words", () => {
+    const many = Array.from({ length: 100 }, (_, i) => `Name${i} Other${i}`);
+    expect(namedTerms(many).split(" ").length).toBe(64);
   });
 });
