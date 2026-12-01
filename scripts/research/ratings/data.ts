@@ -1,8 +1,9 @@
 /**
  * The data the ratings study runs on, read from local copies (docs/research/RATINGS.md, §3).
  *
- * - `results.jsonl`: Kiming's `results` table, every finished series of CS2, League and Rocket
- *   League that PandaScore lists, two years back (one JSON document per line).
+ * - `results.jsonl`: Kiming's `results` table, every finished series of the six team games that
+ *   PandaScore lists (two years back until 2026-12-01; every year since `backfill.ts`), one JSON
+ *   document per line (`pull.mjs` makes it).
  * - `lineups.jsonl`: Kiming's `lineups` table, who played for which team at which event.
  * - `world.json`: the shared snapshot the site serves at /data/world.json (chess games).
  *
@@ -17,8 +18,14 @@ import { bestOfScore } from "../../../packages/domain/src/predict/series.ts";
 export const DATA = resolve(process.env.RATINGS_DATA ?? ".local/ux/ratings");
 export const DAY = 24 * 60 * 60 * 1000;
 
-export type Game = "cs2" | "lol" | "rocket-league";
-export const GAMES: Game[] = ["cs2", "lol", "rocket-league"];
+export type Game = "cs2" | "lol" | "rocket-league" | "valorant" | "dota2" | "r6siege";
+/**
+ * The games a run reads: the study's three, or those `RATINGS_GAMES` names
+ * ("valorant,dota2,r6siege" for the backtest of the games added later, `gate.ts`).
+ */
+export const GAMES: Game[] = process.env.RATINGS_GAMES
+  ? (process.env.RATINGS_GAMES.split(",") as Game[])
+  : ["cs2", "lol", "rocket-league"];
 
 export interface Res {
   key: string;

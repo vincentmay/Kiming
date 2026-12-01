@@ -348,6 +348,73 @@ Notes per phase:
 - **7.** `nadeo.backfill` with the offset already exists; it needs a budget and a cron instead of
   being run by hand twenty cups at a time.
 
+### 4.2a Phase 1 measured (2026-12-01)
+
+Esports history lives in Convex (the owner's decision of 2026-11-30; chess stays on R2), so phase
+1 was built as rows, not shards. Counted on the free token with `backfill:census` (one request a
+game and year, `X-Total` of `/{game}/matches/past?filter[status]=finished&range[begin_at]=<year>`,
+70 requests) [ran]:
+
+| Game          | 2014 |  2015 |  2016 |  2017 |  2018 |  2019 |  2020 |   2021 |   2022 |   2023 |   2024 |   2025 | 2026 (to 12-01) |    All |
+| ------------- | ---: | ----: | ----: | ----: | ----: | ----: | ----: | -----: | -----: | -----: | -----: | -----: | --------------: | -----: |
+| CS2 (CS:GO)   |    – |     – |   441 |   489 | 1,167 | 2,834 | 8,748 | 12,047 | 13,114 | 11,968 | 15,784 | 14,290 |          14,371 | 95,253 |
+| League        |  112 | 1,265 | 1,849 | 2,239 | 2,820 | 3,661 | 4,426 |  5,511 |  6,619 |  5,746 |  5,229 |  4,207 |           3,915 | 47,599 |
+| Rocket League |    – |     – |     – |     – |     – |    89 | 1,853 |  1,429 |    966 |    638 |  1,005 |    885 |             382 |  7,247 |
+| Valorant      |    – |     – |     – |     – |     – |     – |     – |  1,678 |  2,953 |  3,775 |  3,600 |  3,376 |           3,159 | 18,541 |
+| Dota 2        |    – |   287 | 2,601 | 2,340 | 2,103 | 2,750 | 4,443 |  3,891 |  4,910 |  4,045 |  4,212 |  4,130 |           3,588 | 39,300 |
+| Siege         |    – |     – |     – |     – |     – |     – |   948 |  1,642 |  1,618 |    870 |  1,167 |    906 |           1,337 |  8,488 |
+
+- **216,428 finished series** in all, 57 game-years, **2,194 pages** of a hundred (CS2 957,
+  League 485, Dota 2 400, Valorant 187, Siege 89, Rocket League 76), plus two empty years a game
+  to find the start: **about 2,210 requests**. The store already had about 56,000 (two years);
+  about 160,000 are new. PandaScore's records begin in 2014 (League), 2015 (Dota 2), 2016 (CS),
+  2019 (Rocket League), 2020 (Siege) and 2021 (Valorant). Before 2019 CS is thin (441 series in
+  2016): HLTV-era history outside PandaScore stays out of reach (§8.5).
+- A page weighs about 300 KB from PandaScore (2.9 KB a series) and keeps 230–300 bytes a series
+  [ran: LoL 2018 page 1, CS 2024 page 150]. Deep pages answer (page 150 of CS 2024).
+- **What was built.** `backfill.run` reads year by year, the newest first, every game together,
+  in the hourly slot of `pandascore.history` (minute 35) with its share, 210 requests an hour
+  (`KIMING_BACKFILL_BUDGET`, at most 400), 1.2 s apart, and stops while PandaScore says 300 or
+  fewer are left in the hour; the editions history waits until phase 1 is done. A cursor per game
+  (`backfill:<game>` in `digests`) is written in the same transaction as its page. Every result
+  goes through `results.writeResult`, which also writes one slim row per side (`teamResults`,
+  for a team's page) and keeps each team's count per year (`teamYears`). Newest first was chosen
+  so that what Kiming has is always one unbroken stretch back from today, the same for every game
+  ("since 2019" is true at every moment), and so that the years that matter most to the ratings
+  and to teams playing now come first.
+- **How long.** About 2,210 requests at 210 an hour: **about 11 hours** (11 hourly slots); at 400
+  an hour about 6.
+- **Storage** [assume, from the measured row sizes]: `results` 216,000 rows × ~300 B ≈ 65 MB,
+  `teamResults` 433,000 × ~170 B ≈ 74 MB, `teamYears` ≈ 6 MB: **about 145 MB of documents**,
+  about 220 MB with index keys, at worst about 0.5 GB if every index were billed as a copy of its
+  table (HISTORY-ARCHITECTURE §2). At $0.22 per GB-month: **$0.03–0.11 a month**.
+- **Database I/O, once** [assume]: about 1.5 KB of writes and reads per new series (the row, two
+  side rows, two year counts, the key lookups): **about 0.3–0.4 GB** for the backfill and the
+  one-off pass that gives the 56,000 older rows their side rows (`results:sideAll`); the first
+  daily ratings run after it reads the backfilled rows once more as "changed" (≈ 65 MB). In all
+  **about $0.10**.
+- **Database I/O, every day.** Ratings are now incremental (phase 0's part that phase 1 needs):
+  each game's run keeps the last two years of its results as a gzipped copy in file storage and
+  reads only the results written since its last run (`results.seen`, index `by_game_and_seen`);
+  once a month, or when a result was removed, the copy is rebuilt from the table's last two years
+  (`ratings.window`). The fit still reads two years (`REACH`; a map two years old weighs 1.5 %),
+  so today's ratings do not change. Before: two years of `results` read every day, about 17 MB a
+  day, and with all history about 65 MB a day (≈ 2 GB a month). After: a few hundred rows a day
+  and one two-year read a month, **about 20 MB a month**, plus about 1.5 MB of file reads a day.
+- **What the pages read.** A team's page reads its record per year from `teamYears` (a dozen
+  rows), a year's series only when that year is opened (≤ 400 slim rows), and its latest 100
+  from `teamResults` (`meetings.history`, also the form on match and compare pages). The
+  head-to-head reads `results` by the pair (`by_teams_and_at`, at most 200 each way). Nothing
+  reads a range with `.collect()`.
+- **Coverage.** A team's page says "Kiming has Vitality's series since November 2018, from
+  PandaScore." and, while the backfill reads, "It is still filling in 2019 and earlier."; the
+  head-to-head says how far back the game's series are complete (`backfill.coverage`).
+- **Not done here.** Rating history and seasons over past years (the weekly walk still writes 26
+  weeks; a walk over ten years would write millions of `ratingHistory` rows: a decision of its
+  own). Editions whole (phase 2) resume in the same slot when phase 1 is done. The backtest of
+  Valorant, Dota 2 and Siege on the longer history (`scripts/research/ratings/gate.ts`,
+  RATINGS.md §5.4) waits for the backfill.
+
 ### 4.3 What it costs: during the backfill and afterwards [assume, from 3.1 and 3.2]
 
 Per day, added to today's use.

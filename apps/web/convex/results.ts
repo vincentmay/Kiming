@@ -1,7 +1,8 @@
+import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { type MutationCtx, internalMutation, query } from "./_generated/server";
+import { type MutationCtx, internalMutation, internalQuery, query } from "./_generated/server";
 import { disciplineId } from "./validators";
 
 /**
@@ -143,7 +144,7 @@ async function removeSides(ctx: MutationCtx, r: Fresh) {
 
 /** A stored result without the fields the database adds, and without when it changed. */
 function freshOf(row: Stored): Fresh {
-  const { _id, _creationTime, seen, ...doc } = row;
+  const { _id, _creationTime, seen: _seen, ...doc } = row;
   return doc;
 }
 
@@ -362,5 +363,27 @@ export const year = query({
       .order("desc")
       .take(YEAR_MOST);
     return rows.map(seriesOfSide);
+  },
+});
+
+/**
+ * Every result, a page at a time, for a copy outside the store (the ratings' backtests,
+ * `scripts/research/ratings/pull.mjs`): about 300 bytes a row, so all of them once is about
+ * 65 MB of database reads.
+ */
+export const exportPage = internalQuery({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: v.object({
+    rows: v.array(result),
+    isDone: v.boolean(),
+    continueCursor: v.string(),
+  }),
+  handler: async (ctx, { paginationOpts }) => {
+    const found = await ctx.db.query("results").paginate(paginationOpts);
+    return {
+      rows: found.page.map(freshOf),
+      isDone: found.isDone,
+      continueCursor: found.continueCursor,
+    };
   },
 });

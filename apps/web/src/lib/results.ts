@@ -43,10 +43,15 @@ export function reachWords(
   whose: string,
 ): string {
   const month = first
-    ? new Date(first).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })
+    ? new Date(first).toLocaleDateString("en-GB", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      })
     : undefined;
   const has = month ? `Kiming has ${whose} series since ${month}, from PandaScore.` : "";
-  const filling = reach && !reach.done ? ` It is still filling in ${reach.from - 1} and earlier.` : "";
+  const filling =
+    reach && !reach.done ? ` It is still filling in ${reach.from - 1} and earlier.` : "";
   return `${has}${filling}`.trim();
 }
 
@@ -58,6 +63,7 @@ export function gameReachWords(
 ): string {
   if (!reach) return "";
   if (reach.done) return `Kiming has every ${game} series PandaScore lists, since ${reach.from}.`;
-  if (reach.from > thisYear) return `Kiming is still filling in ${game} series of ${thisYear} and earlier.`;
+  if (reach.from > thisYear)
+    return `Kiming is still filling in ${game} series of ${thisYear} and earlier.`;
   return `Kiming has every ${game} series since ${reach.from}, and is still filling in ${reach.from - 1} and earlier.`;
 }

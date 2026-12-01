@@ -93,7 +93,9 @@ async function readCopy(ctx: ActionCtx, file: Id<"_storage">): Promise<Copied[] 
   const blob = await ctx.storage.get(file);
   if (!blob) return null;
   try {
-    return JSON.parse(gunzipSync(Buffer.from(await blob.arrayBuffer())).toString("utf8")) as Copied[];
+    return JSON.parse(
+      gunzipSync(Buffer.from(await blob.arrayBuffer())).toString("utf8"),
+    ) as Copied[];
   } catch {
     return null;
   }
@@ -101,7 +103,9 @@ async function readCopy(ctx: ActionCtx, file: Id<"_storage">): Promise<Copied[] 
 
 /** Every page of one of the ratings' reads of `results` (`ratings.window`, `ratings.changed`). */
 async function readAll(
-  read: (cursor: string | null) => Promise<{ results: Copied[]; isDone: boolean; continueCursor: string }>,
+  read: (
+    cursor: string | null,
+  ) => Promise<{ results: Copied[]; isDone: boolean; continueCursor: string }>,
 ): Promise<Copied[]> {
   const out: Copied[] = [];
   let cursor: string | null = null;

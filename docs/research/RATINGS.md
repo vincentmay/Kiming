@@ -512,6 +512,34 @@ section's gate: on the test window, log-loss of those shown below a coin's 0.693
 old ratings', and ECE of those shown no worse than the games already shown (at most about 0.10,
 Rocket League's). The table's gate (§5.2) applies to the rankings from the start.
 
+**Prepared on 2026-12-01, not yet run.** Every year of the three games is being read
+(`backfill.ts`, HISTORY-PLAN.md §4.2a): Valorant from 2021 (18,541 series), Dota 2 from 2015
+(39,300), Siege from 2020 (8,488). Once `npx convex run backfill:state` shows them done:
+
+```sh
+node scripts/research/ratings/pull.mjs --prod        # results.jsonl, every year (~65 MB of reads, once)
+npx convex data lineups --format jsonl --prod …      # lineups.jsonl, as in §3.5
+RATINGS_GAMES=valorant,dota2,r6siege node scripts/research/ratings/gate.ts
+```
+
+`gate.ts` walks the shipped model (`STRENGTH_MODEL` with `strengthOptionsFor`, CS2's settings
+for all three) forward day by day and scores the chances it would show on a test window (by
+default the last 21 months, the length of §3.2's tuning and test windows together; a model
+fixed in advance needs no tuning window), against a coin and against M0 on the same series,
+with §3.3's block-bootstrap intervals. It reads the gate strictly: the whole interval of the
+shown chances' log-loss under 0.693, the whole interval of the difference to M0 under 0, and
+ECE at most 0.10. What it still needs, and what is open:
+
+- The line-ups of the three games' events (`lineups`, from `pandascore.history`, phase 2): only
+  two years and the editions read so far have them, so older years are fitted without players'
+  parts. That makes the backtest conservative, not wrong; run it again once phase 2 is in.
+- A face-validity check per game (§3.4): Valorant against VCT Champions, Dota 2 against The
+  International, Siege against the Six Invitational, from tier-S series of the last 120 days.
+- Dota 2's best-of-two draws are fed but not scored (as League's are), and Dota 2's settings
+  were never tuned: if it fails only on calibration, §4.8's stretch is the first thing to try,
+  chosen on a window before the test window.
+- `PREDICTED` stays off until the owner has the table. Nothing in the app changes with the run.
+
 ## 6. Results on the test window
 
 ### 6.1 All models

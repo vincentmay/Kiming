@@ -150,6 +150,12 @@ An edition read whole costs about eight requests. What each job plans to spend i
   (about 65, 77 and 23 pages) are in: two or three hours.
 - Raise the new games to ten editions, or add their tiers C and D, only by taking as much from
   the history again.
+- Since 2026-12-01 the history's slot (minute 35, 210 an hour) goes first to every finished
+  series of every year (`backfill.ts`, HISTORY-PLAN.md §4.2a: about 2,210 requests, eleven
+  hours), and only then back to the editions read whole. It stops while PandaScore says 300 or
+  fewer are left. `KIMING_BACKFILL=off` hands the slot back at once; `KIMING_BACKFILL_BUDGET`
+  sets its share (at most 400, which would put the hour's plan above 1,000: only with the live
+  jobs quiet).
 
 ## The lolesports feed
 

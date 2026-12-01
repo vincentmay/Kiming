@@ -162,7 +162,9 @@ export function YearByYear({
                 )}
                 <ChevronDown size={16} aria-hidden className="bx-yr-chev" />
               </button>
-              {isOpen ? <YearSeries team={team.id} year={y.year} board={board} hide={hide} /> : null}
+              {isOpen ? (
+                <YearSeries team={team.id} year={y.year} board={board} hide={hide} />
+              ) : null}
             </section>
           );
         })}

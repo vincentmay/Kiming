@@ -761,7 +761,10 @@ function HeadToHead({
                           {half(m.score[i] ?? 0)}–{half(m.score[1 - i] ?? 0)}
                         </b>
                         <em>
-                          {m.event || "–"} {m.at.slice(0, 4)}
+                          {/* The year once, where the event's name does not say it already. */}
+                          {m.event && m.event.includes(m.at.slice(0, 4))
+                            ? m.event
+                            : `${m.event || "–"} ${m.at.slice(0, 4)}`}
                         </em>
                       </>
                     ) : (

@@ -91,9 +91,12 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
         winner: won === undefined ? undefined : won ? 0 : 1,
       });
     }
-  return [...own, ...older]
-    .filter((m) => m.matchId !== not)
-    .sort((x, y) => y.at.localeCompare(x.at));
+  return (
+    [...own, ...older]
+      // Only the match on the page is left out: a meeting with no match to open is kept.
+      .filter((m) => !not || m.matchId !== not)
+      .sort((x, y) => y.at.localeCompare(x.at))
+  );
 }
 
 /** One earlier series of a team, as far back as was looked up. */

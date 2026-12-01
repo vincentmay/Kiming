@@ -287,6 +287,12 @@ describe("results for the ratings", () => {
       lan: true,
       tier: "c",
     });
+    // What a page calls the event: the league's name and the edition's, from the same payload.
+    expect(mapResult(full, "lol")?.label).toBe("LCK Challengers League");
+    expect(mapResult({ ...full, serie: { full_name: "Spring 2019" } }, "lol")?.label).toBe(
+      "LCK Challengers League Spring 2019",
+    );
+    expect(mapResult(base, "cs2")?.label).toBeUndefined();
     expect(mapResult({ ...full, tournament: { type: "online" } }, "lol")?.lan).toBe(false);
     expect(
       mapResult({ ...full, tournament: { type: "online/offline" } }, "lol")?.lan,

@@ -759,6 +759,10 @@ a.bx-pp-li + a.bx-pp-li {
   background-position: 50% 0;
   background-repeat: no-repeat;
 }
+/* The day of a past series is read whole; the event's name gives way. */
+.bx .bx-past .bx-meta > span:first-child {
+  flex-shrink: 0;
+}
 .bx .bx-past > a.bx-pp-li {
   background-size: calc(100% - 20px) 1px;
 }

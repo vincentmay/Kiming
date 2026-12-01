@@ -3,7 +3,7 @@ import { type TestConvex, convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import { nextProgress, progressOf } from "./ratings";
-import { HISTORY_WEEKS, mondayOf, walkWeeks } from "./ratingsWalk";
+import { HISTORY_WEEKS, mergeCopy, mondayOf, walkWeeks } from "./ratingsWalk";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -296,6 +296,76 @@ describe("the ratings", () => {
     expect(await t.query(api.ratings.top, { game: "lol" })).toEqual([]);
   });
 
+  test("a day reads only what changed; the copy is built afresh once a month or when stale", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const t = await season();
+    await recompute(t);
+    const copy = await t.run((ctx) =>
+      ctx.db
+        .query("ratingMeta")
+        .withIndex("by_key", (q) => q.eq("key", "results:lol"))
+        .first(),
+    );
+    // Built by the game's own run, which the daily job schedules a little later.
+    expect(copy!.at).toBeGreaterThanOrEqual(NOW);
+    expect(copy!.mark).toBe(copy!.at);
+    expect(copy!.file).toBeDefined();
+    const series = async () => (await t.query(api.ratings.of, { ids: ["ps-team-4"] }))[0]!.series;
+    const was = await series();
+    // A row that no write stamped is not read by a daily run: the table is not read again.
+    const row = {
+      game: "lol" as const,
+      at: NOW - DAY,
+      teams: ["ps-team-4", "ps-team-3"],
+      names: ["Team 4", "Team 3"],
+      winner: 0,
+      score: [2, 0],
+    };
+    await t.run((ctx) => ctx.db.insert("results", { ...row, key: "ps-match-quiet" }));
+    // One written as every writer writes is.
+    await t.mutation(internal.ratings.putResults, {
+      results: [{ ...row, key: "ps-match-new" }],
+      digest: { key: "results:x", hash: "x" },
+    });
+    vi.setSystemTime(NOW + DAY);
+    await recompute(t);
+    expect(await series()).toBe(was + 1);
+    // Marked stale (a result removed), the copy is read afresh from the table's two years.
+    await t.run(async (ctx) => {
+      const meta = await ctx.db
+        .query("ratingMeta")
+        .withIndex("by_key", (q) => q.eq("key", "results:lol"))
+        .first();
+      await ctx.db.patch("ratingMeta", meta!._id, { at: 0 });
+    });
+    vi.setSystemTime(NOW + 2 * DAY);
+    await recompute(t);
+    expect(await series()).toBe(was + 2);
+  });
+
+  test("the copy: what changed laid over it by key, without what grew too old", () => {
+    const copy = [
+      { key: "a", at: 5 },
+      { key: "b", at: 10 },
+    ];
+    expect(
+      mergeCopy(
+        copy,
+        [
+          { key: "b", at: 11 },
+          { key: "c", at: 7 },
+          { key: "old", at: 1 },
+        ],
+        3,
+      ),
+    ).toEqual([
+      { key: "a", at: 5 },
+      { key: "c", at: 7 },
+      { key: "b", at: 11 },
+    ]);
+  });
+
   describe("start.gg's sets (RATINGS.md §15)", () => {
     /** The season, and a side known only from start.gg that beat team 4 every week. */
     async function withStartgg() {
@@ -432,6 +502,8 @@ describe("the ratings", () => {
         names: ["Team 1", "Team 4"],
         winner: 0,
         score: [2, 0],
+        // Stamped as `results.writeResult` stamps every write: the daily run reads only these.
+        seen: NOW + DAY,
       }),
     );
     vi.setSystemTime(NOW + 7 * DAY);
