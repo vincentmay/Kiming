@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Player, Team } from "../src/model.ts";
-import { foldText, searchHolds, searchTerms, searchText } from "../src/search.ts";
+import { foldText, namedTerms, searchHolds, searchTerms, searchText } from "../src/search.ts";
 
 const player = (handle: string, name?: string): Player => ({
   kind: "player",
@@ -77,20 +77,49 @@ describe("search words", () => {
 });
 
 describe("other names", () => {
-  test("a person of note is found by every name they go by, words whole", () => {
+  test("a person of note is found by the given and family name of every name they go by", () => {
     const terms = searchTerms(player("Fischer", "Bobby Fischer"), [
       "Robert James Fischer",
       "Michaił Tal",
     ]);
-    for (const word of ["robert", "james", "fischer", "bobby", "michail"])
+    for (const word of ["robert", "fischer", "bobby", "michail"])
       expect(finds(terms, word)).toBe(true);
+    // Not the words between, which only make the row longer and rank it lower.
+    expect(terms.split(" ")).not.toContain("james");
     // Their words are not cut into endings, as a handle's are.
     expect(terms.split(" ")).not.toContain("ames");
   });
 
-  test("no more than forty-eight words of them", () => {
+  test("no more than sixteen words of them", () => {
     const many = Array.from({ length: 100 }, (_, i) => `Name${i} Other${i}`);
     const terms = searchTerms(player("X"), many).split(" ");
-    expect(terms.length).toBeLessThanOrEqual(48 + 4);
+    expect(terms.length).toBeLessThanOrEqual(16 + 4);
+  });
+});
+
+describe("a person of note's own index", () => {
+  test("every word of every name, middle names and patronymics too, folded", () => {
+    const named = namedTerms([
+      "Bobby Fischer",
+      "Robert James Fischer",
+      "Michaił Nechemjewitsch Tal",
+    ]);
+    expect(named.split(" ")).toEqual(
+      expect.arrayContaining([
+        "bobby",
+        "fischer",
+        "robert",
+        "james",
+        "michail",
+        "nechemjewitsch",
+        "tal",
+      ]),
+    );
+    expect(named.split(" ").filter((w) => w === "fischer")).toHaveLength(1);
+  });
+
+  test("no more than sixty-four words", () => {
+    const many = Array.from({ length: 100 }, (_, i) => `Name${i} Other${i}`);
+    expect(namedTerms(many).split(" ").length).toBe(64);
   });
 });

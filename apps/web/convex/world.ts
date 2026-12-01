@@ -469,7 +469,22 @@ export const search = query({
     const words = text.trim().slice(0, 80);
     if (words.length < 2 || !(await usable(ctx))) return { competitors: [], tournaments: [] };
     const folded = searchText(words);
-    const [finds, names, handles, events] = await Promise.all([
+    // People of note first, in their own index, asked by all the typed words and by each word
+    // of three letters or more alone: the index ranks a short row with one of the words above a
+    // long one with all of them, and the best known have the most names ("robert james
+    // fischer" found every Robert before Fischer, and Fischer by "fischer" alone).
+    const asks = folded
+      ? [folded, ...new Set(folded.split(" ").filter((w) => w.length >= 3))].slice(0, 5)
+      : [];
+    const [namedLists, terms0, names, handles, events] = await Promise.all([
+      Promise.all(
+        [...new Set(asks)].map((ask) =>
+          ctx.db
+            .query("finds")
+            .withSearchIndex("search_named", (q) => q.search("named", ask))
+            .take(FOUND),
+        ),
+      ),
       folded
         ? ctx.db
             .query("finds")
@@ -492,6 +507,24 @@ export const search = query({
     const seen = new Set<string>();
     const terms = [];
     const people = [];
+    // The people found, those with more of the typed words among their names first, then the
+    // better known; only the first few are read further.
+    const typed = folded.split(" ");
+    const once = new Set<string>();
+    const named = namedLists.flat().filter((f) => !once.has(f.key) && once.add(f.key));
+    const hits = (f: (typeof named)[number]) => {
+      const own = new Set((f.named ?? "").split(" "));
+      return typed.filter((w, i) =>
+        i === typed.length - 1 ? [...own].some((o) => o.startsWith(w)) : own.has(w),
+      ).length;
+    };
+    const people0 = named
+      .map((f) => ({ f, hits: hits(f), fame: f.person?.fame ?? 0 }))
+      .sort((a, b) => b.hits - a.hits || b.fame - a.fame)
+      .slice(0, FOUND)
+      .map((x) => x.f);
+    const keys = new Set<string>();
+    const finds = [...people0, ...terms0].filter((f) => !keys.has(f.key) && keys.add(f.key));
     for (const find of finds) {
       const row = await ctx.db
         .query("competitors")

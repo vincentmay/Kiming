@@ -100,9 +100,12 @@ export default defineSchema({
      * everyone else.
      */
     person: v.optional(personOfNote),
+    /** A person of note's every name, word by word, for their own index (`namedTerms`). */
+    named: v.optional(v.string()),
   })
     .index("by_key", ["key"])
-    .searchIndex("search_terms", { searchField: "terms" }),
+    .searchIndex("search_terms", { searchField: "terms" })
+    .searchIndex("search_named", { searchField: "named" }),
   tournaments: defineTable({
     key: v.string(),
     /**
