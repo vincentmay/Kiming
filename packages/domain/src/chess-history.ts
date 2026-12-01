@@ -17,14 +17,23 @@
  *     <root>/h/<block>.<hash>.json     headers of the games whose id falls in the block
  *
  * A source keeps to its own root, so that games under different licences never share a file
- * (Lichess's broadcasts are CC BY-SA 4.0; Lumbra's Gigabase, later, is CC BY-NC 4.0).
+ * (Lichess's broadcasts are CC BY-SA 4.0, `chess/lichess-broadcast/v1`; Lumbra's Gigabase is
+ * CC BY-NC 4.0, `chess/lumbra/v1`). A player's page reads both roots and shows one career; the
+ * Lumbra build leaves out the games the broadcasts have. Lumbra's moves files hold a few hundred
+ * games each (an event's, or several small events' of a year), not a round's; its days may be a
+ * month or a year alone ("1858"), or "" where the game is undated; an opponent without a page of
+ * their own has the id "".
  */
 
 /** Where the files are served: a public R2 bucket behind Kiming's own host, cached. */
 export const HISTORY_HOST = "https://history.kiming.vincentmay.com";
 
-/** The sources of chess history Kiming has files for. */
-export type HistorySource = "lichess-broadcast";
+/**
+ * The sources of chess history Kiming has files for: the Lichess broadcasts (2020 on, with
+ * clocks and the engine's judgements) and Lumbra's Gigabase (over-the-board games from the
+ * nineteenth century on, the ones the broadcasts have left out).
+ */
+export type HistorySource = "lichess-broadcast" | "lumbra";
 
 /** The folder a source's files live under. A change that old readers cannot read bumps `v1`. */
 export function historyRoot(source: HistorySource): string {
@@ -34,6 +43,8 @@ export function historyRoot(source: HistorySource): string {
 /** Who made the games, under which licence, and what Kiming changed. Carried by every file. */
 export interface Attribution {
   by: string;
+  /** Who made the collection, where its licence asks for them to be named. */
+  creator?: string;
   url: string;
   license: string;
   licenseUrl: string;
@@ -48,6 +59,47 @@ export const LICHESS_BROADCASTS: Attribution = {
   changes:
     "Games normalised: comments and side lines removed, players matched by FIDE id, moves checked.",
 };
+
+/**
+ * Lumbra's Gigabase, CC BY-NC 4.0: free for non-commercial use with credit; Lumbra sells a
+ * commercial licence. Its files live under their own root, apart from the broadcasts'.
+ */
+export const LUMBRA_GIGABASE: Attribution = {
+  by: "Lumbra's Gigabase",
+  creator: "Michael Jansen",
+  url: "https://lumbrasgigabase.com/en/",
+  license: "CC BY-NC 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-nc/4.0/",
+  changes:
+    "Games normalised: comments, side lines and move marks removed, moves checked, correspondence games and games the Lichess broadcasts already have left out, players matched to FIDE ids and Wikidata.",
+};
+
+/** The attribution of a source's files. */
+export const ATTRIBUTIONS: Record<HistorySource, Attribution> = {
+  "lichess-broadcast": LICHESS_BROADCASTS,
+  lumbra: LUMBRA_GIGABASE,
+};
+
+/** A game id of Lumbra's Gigabase: "L" and eleven characters (a broadcast game's has eight). */
+export function lumbraGame(id: string): boolean {
+  return /^L[A-Za-z0-9_-]{11}$/.test(id);
+}
+
+/** The source a game id belongs to. */
+export function sourceOfGame(id: string): HistorySource {
+  return lumbraGame(id) ? "lumbra" : "lichess-broadcast";
+}
+
+/**
+ * A day as precise as the record is: "1972-07-11", "1972-07" or "1972" (old games often give
+ * only the year), or "" where the game is undated.
+ */
+export type HistoryDay = string;
+
+/** How precise a day is: day, month, year, or none. */
+export function dayPrecision(day: HistoryDay): "day" | "month" | "year" | "none" {
+  return day.length >= 10 ? "day" : day.length >= 7 ? "month" : day.length >= 4 ? "year" : "none";
+}
 
 /** Directory shards a source's players are spread over, and header blocks its games are. */
 export const PLAYER_SHARDS = 2048;
@@ -375,7 +427,7 @@ export function statsOf(
   const openings = new Map<string, Tally>();
   const opponents = new Map<string, Tally>();
   const names = new Map<string, string>();
-  const elos = new Map<number, { n: number; day: string }>();
+  const elos = new Map<number, { n: number; years: Map<number, { n: number; day: string }> }>();
   let first = "";
   let last = "";
   let marked = 0;
@@ -385,7 +437,8 @@ export function statsOf(
     tally(t, result);
   };
   for (const g of games) {
-    if (!first || g.day < first) first = g.day;
+    // An undated game (an old one, day "") counts, but says nothing of when.
+    if (g.day && (!first || g.day < first)) first = g.day;
     if (g.day > last) last = g.day;
     if (g.mark) {
       marked++;
@@ -396,21 +449,31 @@ export function statsOf(
     tally(colours[g.colour], g.result);
     add(speeds, g.speed, g.result);
     if (g.family) add(openings, g.family, g.result);
-    if (g.opponent) {
+    // An opponent without a page of their own (a name too rare in the record, or too thin to
+    // tell people apart) has no id, and is no one to count games against.
+    if (g.opponent?.id) {
       add(opponents, g.opponent.id, g.result);
       names.set(g.opponent.id, g.opponent.name);
     }
-    if (g.own && g.speed === "s") {
-      const seen = elos.get(g.own);
-      elos.set(g.own, { n: (seen?.n ?? 0) + 1, day: seen && seen.day < g.day ? seen.day : g.day });
+    if (g.own && g.speed === "s" && g.day) {
+      let seen = elos.get(g.own);
+      if (!seen) elos.set(g.own, (seen = { n: 0, years: new Map() }));
+      seen.n++;
+      const y = seen.years.get(g.year);
+      seen.years.set(g.year, { n: (y?.n ?? 0) + 1, day: y && y.day < g.day ? y.day : g.day });
     }
   }
   // The peak is classical: an online event writes the site's own rating ("3358" for a blitz
   // player on Chess.com), which is not FIDE's. And a board operator's slip writes a rating once;
-  // a rating the player really had is written at every game of an event, so it takes two.
+  // a rating the player really had is written at every game of an event, so it takes two. Its
+  // day is the first of the year most of those games were played in: an old source that wrote a
+  // later rating on a game or two of 1971 does not make it Karpov's peak of 1971.
   let peak: [number, string] | undefined;
-  for (const [elo, { n, day }] of elos)
-    if ((n >= 2 || elos.size === 1) && (!peak || elo > peak[0])) peak = [elo, day];
+  for (const [elo, { n, years }] of elos) {
+    if (!(n >= 2 || elos.size === 1) || (peak && elo <= peak[0])) continue;
+    const most = [...years].sort((a, b) => b[1].n - a[1].n || a[0] - b[0])[0]![1];
+    peak = [elo, most.day];
+  }
   return {
     v: 1,
     player,

@@ -6,6 +6,7 @@ import {
   type HistoryGame,
   type HistoryManifest,
   type HistoryPlayer,
+  type HistorySource,
   PEOPLE_ROOT,
   type PeopleManifest,
   type PeopleShard,
@@ -21,6 +22,7 @@ import {
   historyRoot,
   peopleKeys,
   shardOf,
+  sourceOfGame,
 } from "@bearing/domain/chess-history";
 import { useQuery } from "@tanstack/react-query";
 
@@ -28,28 +30,37 @@ import { useQuery } from "@tanstack/react-query";
  * Chess history from its files on R2 (the layout is in `@bearing/domain/chess-history`): a
  * player's games, a game's moves. Every file but a manifest is named by its content and never
  * changes, so each is asked for once and kept for the visit; the manifests live five minutes.
+ *
+ * Two sources, each under its own root and licence: the Lichess broadcasts (2020 on) and Lumbra's
+ * Gigabase (the older games, and the newer ones the broadcasts do not have). A player's page reads
+ * both and shows one career; a game's id says which root it is in. A root whose manifest is not
+ * up yet (404) simply has nothing.
  */
 
 const HOST: string = import.meta.env.VITE_HISTORY_URL || HISTORY_HOST;
-const ROOT = historyRoot("lichess-broadcast");
+const SOURCES: HistorySource[] = ["lichess-broadcast", "lumbra"];
+
+class Missing extends Error {}
 
 async function file<T>(key: string): Promise<T> {
   const response = await fetch(`${HOST}/${key}`, { signal: AbortSignal.timeout(20_000) });
+  if (response.status === 404) throw new Missing(key);
   if (!response.ok) throw new Error(`${key}: ${response.status}`);
   return (await response.json()) as T;
 }
 
 const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000, retry: 2 } as const;
 
-function useManifest(kind: "players" | "games") {
+function useManifest(root: string, kind: "players" | "games") {
   return useQuery({
-    queryKey: ["history", ROOT, kind],
+    queryKey: ["history", root, kind],
     queryFn: () =>
       file<HistoryManifest>(
-        kind === "players" ? historyKeys.players(ROOT) : historyKeys.games(ROOT),
+        kind === "players" ? historyKeys.players(root) : historyKeys.games(root),
       ),
     staleTime: 5 * 60_000,
-    retry: 2,
+    // A source not up yet answers 404: nothing to retry.
+    retry: (count, error) => !(error instanceof Missing) && count < 2,
   });
 }
 
@@ -69,65 +80,130 @@ export function shownName(raw: string): { name: string; family: string } {
   return given ? { name: `${given} ${family}`, family } : { name: raw, family: raw };
 }
 
-export interface PlayerHistory {
-  /** Loading, nothing on record, or the games. */
+type Body = Omit<PlayerList, "v" | "attribution">;
+
+interface RootHistory {
   state: "waiting" | "none" | "failed" | "ready";
-  player?: HistoryPlayer;
-  /** The numbers, known before the games themselves where the player has a file of their own. */
+  body?: Body;
   stats?: PlayerStats;
-  games?: HistoryGame[];
-  /** How many games, known from the directory before anything else. */
   count?: number;
 }
 
-/** A player's games on record: the directory says where they are, then one or two files. */
-export function usePlayerHistory(pid: string): PlayerHistory {
-  const manifest = useManifest("players");
+/** One source's files of a player: the directory says where they are, then one or two files. */
+function useRootHistory(source: HistorySource, pid: string): RootHistory {
+  const root = historyRoot(source);
+  const manifest = useManifest(root, "players");
   const shard = manifest.data ? shardOf(pid, manifest.data.hashes.length) : -1;
   const directory = useQuery({
-    queryKey: ["history", ROOT, "d", shard, manifest.data?.hashes[shard]],
+    queryKey: ["history", root, "d", shard, manifest.data?.hashes[shard]],
     queryFn: () =>
-      file<DirectoryShard>(historyKeys.shard(ROOT, shard, manifest.data!.hashes[shard]!)),
+      file<DirectoryShard>(historyKeys.shard(root, shard, manifest.data!.hashes[shard]!)),
     enabled: shard >= 0,
     ...FOREVER,
   });
   const entry = directory.data?.players[pid];
   const list = useQuery({
-    queryKey: ["history", ROOT, "p", pid, entry?.list],
-    queryFn: () => file<PlayerList>(historyKeys.list(ROOT, pid, entry!.list!)),
+    queryKey: ["history", root, "p", pid, entry?.list],
+    queryFn: () => file<PlayerList>(historyKeys.list(root, pid, entry!.list!)),
     enabled: !!entry?.list,
     ...FOREVER,
   });
   const stats = useQuery({
-    queryKey: ["history", ROOT, "s", pid, entry?.stats],
-    queryFn: () => file<PlayerStats>(historyKeys.stats(ROOT, pid, entry!.stats!)),
+    queryKey: ["history", root, "s", pid, entry?.stats],
+    queryFn: () => file<PlayerStats>(historyKeys.stats(root, pid, entry!.stats!)),
     enabled: !!entry?.stats,
     ...FOREVER,
   });
-  const body = entry?.games ?? list.data;
-  const games = useMemoGames(body);
+  if (manifest.error instanceof Missing) return { state: "none" };
   if (manifest.isError || directory.isError || list.isError) return { state: "failed" };
   if (directory.data && !entry) return { state: "none" };
   if (!entry) return { state: "waiting" };
-  const player = body?.player ?? stats.data?.player;
-  if (player) known.set(pid, shownName(player.name).name);
-  if (body?.o)
-    for (const [id, name] of body.o) if (!known.has(id)) known.set(id, shownName(name).name);
+  const body = entry.games ?? list.data;
   return {
-    state: games ? "ready" : "waiting",
-    player,
-    stats: stats.data,
-    games,
+    state: body ? "ready" : "waiting",
+    ...(body && { body }),
+    ...(stats.data && { stats: stats.data }),
     count: entry.n,
   };
 }
 
-/** The games of a list read out once per list. */
-const read = new WeakMap<object, HistoryGame[]>();
-function useMemoGames(body: Omit<PlayerList, "v" | "attribution"> | undefined) {
-  if (!body) return undefined;
-  let games = read.get(body);
-  if (!games) read.set(body, (games = gamesOf(body)));
+export interface PlayerHistory {
+  /** Loading, nothing on record, or the games. */
+  state: "waiting" | "none" | "failed" | "ready";
+  player?: HistoryPlayer;
+  /**
+   * The numbers, known before the games themselves where the player has a file of their own and
+   * one source alone has them; with both, the page works them out from the games.
+   */
+  stats?: PlayerStats;
+  games?: HistoryGame[];
+  /** How many games, known from the directories before anything else. */
+  count?: number;
+  /** The sources the games come from, for their credits. */
+  sources: HistorySource[];
+}
+
+/** A player's games on record, from both sources, as one career newest first. */
+export function usePlayerHistory(pid: string): PlayerHistory {
+  const broadcasts = useRootHistory("lichess-broadcast", pid);
+  const lumbra = useRootHistory("lumbra", pid);
+  const roots = [broadcasts, lumbra];
+  const games = useMemoGames(broadcasts.body, lumbra.body);
+  const sources = SOURCES.filter((_, i) => roots[i]!.count);
+  if (roots.every((r) => r.state === "none")) return { state: "none", sources };
+  // A source that fails is said; one that has nothing is no matter.
+  if (roots.some((r) => r.state === "failed")) return { state: "failed", sources };
+  if (roots.some((r) => r.state === "waiting" && !r.count) && !roots.some((r) => r.count))
+    return { state: "waiting", sources };
+  const count = roots.reduce((n, r) => n + (r.count ?? 0), 0);
+  const player =
+    mergePlayer(broadcasts.body?.player, lumbra.body?.player ?? lumbra.stats?.player) ??
+    broadcasts.stats?.player;
+  if (player) known.set(pid, shownName(player.name).name);
+  for (const body of [broadcasts.body, lumbra.body])
+    if (body?.o)
+      for (const [id, name] of body.o)
+        if (id && !known.has(id)) known.set(id, shownName(name).name);
+  const ready = roots.every((r) => r.state !== "waiting");
+  return {
+    state: ready && games ? "ready" : "waiting",
+    player,
+    // One source's numbers are the numbers only where it is the only source.
+    ...(!lumbra.count && broadcasts.stats && { stats: broadcasts.stats }),
+    ...(ready && games && { games }),
+    count,
+    sources,
+  };
+}
+
+/** Who the player is, from the broadcasts where they have them (FIDE's federation, the newest title). */
+function mergePlayer(a?: HistoryPlayer, b?: HistoryPlayer): HistoryPlayer | undefined {
+  if (!a || !b) return a ?? b;
+  return {
+    ...b,
+    ...a,
+    ...(b.qid && !a.qid && { qid: b.qid }),
+    // Resolved in one source is resolved.
+    ...(a.unresolved && !b.unresolved ? { unresolved: undefined } : {}),
+  };
+}
+
+/** The games of the lists read out once per pair of lists, newest first. */
+const read = new WeakMap<object, WeakMap<object, HistoryGame[]>>();
+const NONE = {};
+function useMemoGames(a: Body | undefined, b: Body | undefined): HistoryGame[] | undefined {
+  if (!a && !b) return undefined;
+  const first = a ?? NONE;
+  const second = b ?? NONE;
+  let inner = read.get(first);
+  if (!inner) read.set(first, (inner = new WeakMap()));
+  let games = inner.get(second);
+  if (!games) {
+    games = [...(a ? gamesOf(a) : []), ...(b ? gamesOf(b) : [])];
+    // A stable sort: each list is newest first already, a day with only a year after the days.
+    if (a && b) games.sort((x, y) => (x.day === y.day ? 0 : x.day < y.day ? 1 : -1));
+    inner.set(second, games);
+  }
   return games;
 }
 
@@ -139,6 +215,7 @@ export function hintGame(game: HistoryGame): void {
 
 export interface ArchivedGame {
   id: string;
+  source: HistorySource;
   header?: BlockHeader;
   event?: string;
   round?: RoundFile;
@@ -148,14 +225,17 @@ export interface ArchivedGame {
 
 /**
  * One game of the archive: its header from its block (found by the id alone), its moves from
- * its round's file. Opened from a player's list, the round is known and asked for at once.
+ * its round's file (for Lumbra's games, a file of a few hundred games of an event or a year).
+ * Opened from a player's list, the round is known and asked for at once.
  */
 export function useArchivedGame(gid: string): ArchivedGame {
-  const manifest = useManifest("games");
+  const source = sourceOfGame(gid);
+  const root = historyRoot(source);
+  const manifest = useManifest(root, "games");
   const block = manifest.data ? blockOf(gid, manifest.data.hashes.length) : -1;
   const headers = useQuery({
-    queryKey: ["history", ROOT, "h", block, manifest.data?.hashes[block]],
-    queryFn: () => file<HeaderBlock>(historyKeys.block(ROOT, block, manifest.data!.hashes[block]!)),
+    queryKey: ["history", root, "h", block, manifest.data?.hashes[block]],
+    queryFn: () => file<HeaderBlock>(historyKeys.block(root, block, manifest.data!.hashes[block]!)),
     enabled: block >= 0,
     ...FOREVER,
   });
@@ -163,14 +243,16 @@ export function useArchivedGame(gid: string): ArchivedGame {
   const hint = hints.get(gid);
   const where = header ? { round: header[14], hash: header[15] } : hint;
   const round = useQuery({
-    queryKey: ["history", ROOT, "r", where?.round, where?.hash],
-    queryFn: () => file<RoundFile>(historyKeys.round(ROOT, where!.round, where!.hash)),
+    queryKey: ["history", root, "r", where?.round, where?.hash],
+    queryFn: () => file<RoundFile>(historyKeys.round(root, where!.round, where!.hash)),
     enabled: !!where,
     ...FOREVER,
   });
   const game = round.data?.g.find((g) => g[0] === gid);
-  if (manifest.isError || headers.isError || round.isError) return { id: gid, state: "failed" };
-  if (headers.data && !header) return { id: gid, state: "none" };
+  if (manifest.error instanceof Missing) return { id: gid, source, state: "none" };
+  if (manifest.isError || headers.isError || round.isError)
+    return { id: gid, source, state: "failed" };
+  if (headers.data && !header) return { id: gid, source, state: "none" };
   if (header) {
     const white = shownName(header[2]).name;
     const black = shownName(header[6]).name;
@@ -180,6 +262,7 @@ export function useArchivedGame(gid: string): ArchivedGame {
   }
   return {
     id: gid,
+    source,
     header,
     event: header && headers.data ? headers.data.e[header[12]] : undefined,
     round: round.data,

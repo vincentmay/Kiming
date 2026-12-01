@@ -369,7 +369,7 @@ function Listed({ id }: { id: string }) {
       {history.state === "none" ? (
         <p className="bx-quiet">
           {card?.died
-            ? `No games of ${player.family} are on record. Kiming's archive of games begins in 2020.`
+            ? `No games of ${player.family} are on record, in Lumbra's Gigabase of over-the-board games or in the Lichess broadcasts.`
             : `${player.family} is not playing in an event Kiming has at the moment. Their games appear here as soon as they are.`}
         </p>
       ) : (
@@ -387,7 +387,8 @@ function Listed({ id }: { id: string }) {
 }
 
 /**
- * A chess player Kiming knows only from the archive of broadcast games, or from Wikidata: who
+ * A chess player Kiming knows only from the archive of games (Lumbra's Gigabase and the
+ * broadcasts), or from Wikidata: who
  * they are, their picture and years where Wikidata has them, their numbers, and the games. A
  * player without a FIDE id is known by name alone, and says so. A great player of the past whose
  * games are not in the archive yet has a page of their own all the same, and it says that.
@@ -487,10 +488,11 @@ function ArchiveOnly({ id }: { id: string }) {
         <section className="bx-hx" aria-label="Games on record">
           <h2 className="bx-h2">Games on record</h2>
           <div className="bx-panel bx-hx-none">
-            <b>No games on record yet</b>
+            <b>No games on record</b>
             <span>
-              Kiming's archive of games begins in 2020, with the broadcasts on Lichess.
-              {card?.died && card.died < 2020 ? ` ${family} died in ${card.died}.` : ""}
+              Kiming's archive holds the over-the-board games of Lumbra's Gigabase, from the
+              nineteenth century on, and the Lichess broadcasts since 2020. Neither has a game that
+              is surely {family}'s.
             </span>
           </div>
         </section>

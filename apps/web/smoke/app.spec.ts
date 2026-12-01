@@ -240,6 +240,40 @@ function archive(path: string): unknown {
       },
       attribution,
     };
+  // Lumbra's Gigabase, under its own root: one older game of Doe's, known by the year alone.
+  if (path.includes("/lumbra/v1/")) {
+    const lumbra = {
+      by: "Lumbra's Gigabase",
+      creator: "Michael Jansen",
+      url: "https://lumbrasgigabase.com/en/",
+      license: "CC BY-NC 4.0",
+      licenseUrl: "https://creativecommons.org/licenses/by-nc/4.0/",
+      changes: "",
+    };
+    if (path.endsWith("/players.json"))
+      return { ...manifest("players", 4096), source: "lumbra", attribution: lumbra };
+    if (path.includes("/d/"))
+      return {
+        v: 1,
+        shard: 0,
+        players: {
+          [player.id]: {
+            n: 1,
+            name: player.name,
+            unresolved: true,
+            games: {
+              player,
+              o: [["", "Roe, Richard", ""]],
+              e: ["Hastings"],
+              r: [["1985-0", "3", "dddddddddddd", 0]],
+              op: [],
+              g: [["L00000000001", "1985", 0, 0, "w", "C00", 40, 0, 0, 0, -1, "s"]],
+            },
+          },
+        },
+      };
+    return undefined;
+  }
   if (path.endsWith("/players.json")) return manifest("players", 2048);
   if (path.endsWith("/games.json")) return manifest("games", 4096);
   if (path.includes("/d/"))
@@ -296,7 +330,11 @@ test("a chess player's games on record: filters, and a game on the board", async
   await standing(page);
   await expect(page.getByRole("heading", { level: 1, name: "Doe" })).toBeVisible();
   const history = page.getByRole("region", { name: "Games on record" });
-  await expect(history.locator("a.bx-hx-row")).toHaveCount(2);
+  // The broadcasts' two games and Lumbra's older one, one career, each source credited.
+  await expect(history.locator("a.bx-hx-row")).toHaveCount(3);
+  await expect(history.locator("a.bx-hx-row").last()).toContainText("1985");
+  await expect(history.getByRole("link", { name: "Lumbra's Gigabase" })).toBeVisible();
+  await expect(history.getByRole("link", { name: "CC BY-NC 4.0" })).toBeVisible();
   await history.getByRole("button", { name: /^Lost/ }).click();
   await expect(history.locator("a.bx-hx-row")).toHaveCount(1);
   await history.locator("a.bx-hx-row").click();

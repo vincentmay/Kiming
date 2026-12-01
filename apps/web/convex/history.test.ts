@@ -80,11 +80,20 @@ describe("chess players of the archive", () => {
     expect(await t.run((ctx) => ctx.db.query("finds").collect())).toEqual(before);
   });
 
-  test("only FIDE players and people of Wikidata, and a batch at a time", async () => {
+  test("only chess players' ids, and a batch at a time", async () => {
     const t = await live();
     await expect(
-      t.mutation(internal.history.loadPlayers, { rows: [{ ...PRAGG, key: "name-doe" }] }),
+      t.mutation(internal.history.loadPlayers, { rows: [{ ...PRAGG, key: "team-doe" }] }),
     ).rejects.toThrow(/chess player/);
+    await expect(
+      t.mutation(internal.history.loadPlayers, { rows: [{ ...PRAGG, key: "name-Doe John" }] }),
+    ).rejects.toThrow(/chess player/);
+    // A player of the old games known by name alone is found like any other.
+    expect(
+      await t.mutation(internal.history.loadPlayers, {
+        rows: [{ ...PRAGG, key: "name-hofer-rudolf", name: "Rudolf Hofer", handle: "Hofer" }],
+      }),
+    ).toMatchObject({ written: 1 });
     await expect(
       t.mutation(internal.history.loadPlayers, {
         rows: Array.from({ length: 301 }, (_, i) => ({ ...PRAGG, key: `fide-${i + 1}` })),

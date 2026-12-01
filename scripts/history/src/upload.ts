@@ -112,10 +112,14 @@ export function signBatch(secret: string, ts: string, body: Buffer): string {
   return createHmac("sha256", secret).update(`${ts}.${digest}`).digest("hex");
 }
 
-/** The files of a pack still to send: everything not yet up, manifests apart. */
+/**
+ * The files of a pack still to send: everything not yet up, manifests apart; in the order
+ * given (the keys named there first, as named), else the pack's own.
+ */
 export function plan(
   pack: Pack,
   uploaded: Uploaded,
+  order?: string[],
 ): { files: StoredObject[]; manifests: StoredObject[] } {
   const files: StoredObject[] = [];
   const manifests: StoredObject[] = [];
@@ -123,6 +127,11 @@ export function plan(
     if (o.cache === SHORT) {
       if (!uploaded.has(o.key, o.sha256)) manifests.push(o);
     } else if (!uploaded.hasName(o.key)) files.push(o);
+  }
+  if (order) {
+    const rank = new Map(order.map((key, i) => [key, i]));
+    const at = (o: StoredObject) => rank.get(o.key) ?? order.length;
+    files.sort((a, b) => at(a) - at(b));
   }
   return { files, manifests };
 }
@@ -179,9 +188,12 @@ export async function uploadPack(
   uploaded: Uploaded,
   maxWrites: number,
   log: (line: string) => void,
-): Promise<{ writes: number; complete: boolean; seconds: number }> {
+  order?: string[],
+  /** Told of each batch's writes as it goes up: a run that is stopped has still counted them. */
+  wrote?: (n: number) => void,
+): Promise<{ writes: number; complete: boolean; seconds: number; left: number }> {
   const t0 = Date.now();
-  const { files, manifests } = plan(pack, uploaded);
+  const { files, manifests } = plan(pack, uploaded, order);
   const budget = Math.max(0, maxWrites);
   const now = files.slice(0, budget);
   const batches: StoredObject[][] = [];
@@ -205,6 +217,7 @@ export async function uploadPack(
       const b = batches[next++]!;
       await sendSplitting(writer, pack, b);
       uploaded.add(b);
+      wrote?.(b.length);
       writes += b.length;
       if (writes - shown >= 2_000 || next === batches.length) {
         shown = writes;
@@ -217,9 +230,15 @@ export async function uploadPack(
   if (complete && manifests.length && writes + manifests.length <= budget) {
     await sendSplitting(writer, pack, manifests);
     uploaded.add(manifests);
+    wrote?.(manifests.length);
     writes += manifests.length;
   } else if (manifests.length) complete = false;
-  return { writes, complete, seconds: (Date.now() - t0) / 1000 };
+  return {
+    writes,
+    complete,
+    seconds: (Date.now() - t0) / 1000,
+    left: files.length - now.length + (complete ? 0 : manifests.length),
+  };
 }
 
 /** Wrangler, as the owner has it logged in, run from the app's folder. */
