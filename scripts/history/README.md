@@ -54,6 +54,7 @@ The download is by hand (the site asks for it): "OTB Complete" from
     pnpm --filter @bearing/history history lumbra-build --lumbra-served D:/kiming-history-data/served-lumbra
     pnpm --filter @bearing/history history lumbra-upload      # as much as the month allows
     pnpm --filter @bearing/history history lumbra-archive     # the 7z to kiming-archive (--canonical: the parts too)
+    pnpm --filter @bearing/history history lumbra-prune       # once a build is wholly up: the files it replaced
     pnpm --filter @bearing/history history convex --prod --source lumbra   # search rows (the owner runs it)
 
 - `lumbra-canonical` reads the 12 GB PGN in as many byte ranges as there are threads, replays

@@ -19,6 +19,7 @@
  *     pnpm --filter @bearing/history history lumbra-build      # the served files, under chess/lumbra/v1
  *     pnpm --filter @bearing/history history lumbra-upload     # as many as the month allows, best known first
  *     pnpm --filter @bearing/history history lumbra-archive    # the 7z to kiming-archive; --canonical adds the parts
+ *     pnpm --filter @bearing/history history lumbra-prune      # files no Lumbra build names any more, taken away
  *     pnpm --filter @bearing/history history continue          # the monthly run: Lichess's new month, then Lumbra's next share
  *
  * Options: --data <dir> (default ~/kiming-history-data, or KIMING_HISTORY_DATA), --from and
@@ -422,6 +423,27 @@ function pieces(file: string, dir: string, size = 250 * 2 ** 20): string[] {
  * (`canonical/lumbra/<edition>/`), and the download as it came (`raw/lumbra/`, the 7z in pieces
  * of 250 MiB, joined again by `cat`). One write a file.
  */
+/**
+ * Once the latest Lumbra build is wholly up: take away the Lumbra files it no longer names (an
+ * earlier build's), and the local copies of earlier builds. Deletes are free on R2.
+ */
+async function lumbraPrune(): Promise<void> {
+  const dir = lumbraBuildDir();
+  const pack = openPack(dir);
+  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-lumbra.txt`));
+  const up = pack.objects.every((o) => uploaded.has(o.key, o.sha256));
+  const keep = new Set(pack.objects.map((o) => o.key));
+  pack.close();
+  if (!up)
+    throw new Error("The latest Lumbra build is not wholly up yet: run `history lumbra-upload`.");
+  const gone = await prune(writerOf(), uploaded, keep, log);
+  const served = lumbraState().served;
+  for (const id of fs.readdirSync(served))
+    if (id !== path.basename(dir) && fs.existsSync(path.join(served, id, "index.ndjson")))
+      fs.rmSync(path.join(served, id), { recursive: true, force: true });
+  log(`Lumbra: pruned ${gone} files; build kept: ${path.basename(dir)}.`);
+}
+
 function lumbraArchive(): void {
   const manifest = lumbraManifest();
   const raw = path.join(data, "raw", "lumbra");
@@ -602,6 +624,9 @@ switch (command) {
   case "lumbra-archive":
     lumbraArchive();
     break;
+  case "lumbra-prune":
+    await lumbraPrune();
+    break;
   case "continue": {
     // The monthly run, unattended: the broadcasts' new month first (a few tens of thousands of
     // writes), then as much of Lumbra as the month has left. Safe to run again: what is up is
@@ -615,7 +640,7 @@ switch (command) {
     if (!latest || fs.statSync(manifestFile).mtimeMs > before) await buildAll(manifest);
     if (await uploadServed()) await pruneOld();
     uploadPrivate(manifest);
-    if (lumbraState().build) await lumbraUpload();
+    if (lumbraState().build && (await lumbraUpload())) await lumbraPrune();
     log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);
     break;
   }

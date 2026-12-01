@@ -111,6 +111,8 @@ export function variantsOf(p: Pick<WikiPerson, "name" | "aka" | "family">): Vari
     if (n && n < w.length && w.slice(-n).join(" ") === fam.join(" ")) add(fam, w.slice(0, -n));
     if (n && n < w.length && w.slice(0, n).join(" ") === fam.join(" ")) add(fam, w.slice(n));
     add(w.slice(-1), w.slice(0, -1));
+    // A family name of two words, as games write it: "Van Wely, Loek", "Vallejo Pons, Francisco".
+    if (w.length >= 3) add(w.slice(-2), w.slice(0, -2));
   }
   return [...out.values()];
 }

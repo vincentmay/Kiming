@@ -95,6 +95,9 @@ describe("names", () => {
     expect(v).toContain("viswanathan: anand");
     expect(v).toContain("anand: viswanathan");
     expect(variantsOf(FISCHER).map((x) => x.given.join(" "))).toContain("robert james");
+    // A family name of two words, though Wikidata names only its last ("Wely").
+    const vanWely = { name: "Loek van Wely", family: "Wely", aka: ["Loek van Wely"] };
+    expect(fitOf(seatName("Van Wely, Loek"), { variants: variantsOf(vanWely) })).toBe("full");
   });
 
   test("how a name fits a person", () => {
