@@ -4,11 +4,13 @@ import {
   type HistoryFilter,
   type HistoryGame,
   type HistoryResult,
+  type HistorySource,
   type HistorySpeed,
-  LICHESS_BROADCASTS,
+  ATTRIBUTIONS,
   type PlayerStats,
   type Tally,
   commonsPicture,
+  dayPrecision,
   filterGames,
   scoreOf,
   statsOf,
@@ -49,12 +51,51 @@ export const MARKED: Record<GameMark, { tag: string; says: string }> = {
 };
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const MON = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
 const MONTH = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
   timeZone: "UTC",
 });
-const at = (day: string) => new Date(`${day}T12:00:00Z`);
+const LONG = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const LONG_MONTH = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+/** Noon of a day, of the first of a month where only the month is known, for formatting. */
+const at = (day: string) =>
+  new Date(`${day.length >= 10 ? day.slice(0, 10) : `${day.slice(0, 7)}-01`}T12:00:00Z`);
+
+/**
+ * A game's day as precise as the record is, never more: "11 Jul" (and the year beside it),
+ * "Jul", or nothing but the year. Old games often have only a year.
+ */
+export function dayLabel(day: string): { day: string; year: string } {
+  const p = dayPrecision(day);
+  if (p === "none") return { day: "–", year: "Undated" };
+  const year = day.slice(0, 4);
+  if (p === "year") return { day: year, year: "" };
+  return { day: p === "day" ? DAY.format(at(day)) : MON.format(at(day)), year };
+}
+
+/** A day in full, as precise as the record is: "Tue, 11 July 1972", "July 1972", "1858". */
+export function longDay(day: string): string {
+  const p = dayPrecision(day);
+  if (p === "none") return "Undated";
+  if (p === "year") return day.slice(0, 4);
+  return p === "day" ? LONG.format(at(day)) : LONG_MONTH.format(at(day));
+}
+
+/** A month and year, or the year alone where the record has no month. */
+const monthOf = (day: string) =>
+  dayPrecision(day) === "year" ? day.slice(0, 4) : MONTH.format(at(day));
 
 /** The share of points: wins and half the draws, of the games with a result. */
 function percent(t: Tally): string {
@@ -171,7 +212,7 @@ function Summary({ stats, games }: { stats: PlayerStats; games: number }) {
         {stats.peak ? (
           <span>
             <b>{stats.peak[0]}</b>
-            <small>Peak classical, {MONTH.format(at(stats.peak[1]))}</small>
+            <small>Peak classical, {monthOf(stats.peak[1])}</small>
           </span>
         ) : null}
         <span>
@@ -250,6 +291,7 @@ function HeadToHead({
 function GameRow({ g }: { g: HistoryGame }) {
   const opp = g.opponent ? shownName(g.opponent.name) : undefined;
   const marked = g.mark ? MARKED[g.mark] : undefined;
+  const when = dayLabel(g.day);
   return (
     <Link
       to="/game/$gameId"
@@ -258,16 +300,16 @@ function GameRow({ g }: { g: HistoryGame }) {
       onClick={() => hintGame(g)}
       aria-label={`${opp?.name ?? "Unknown"}, ${g.colour ? "Black" : "White"}, ${
         RESULTS.find((r) => r.k === g.result)?.label ?? "no result"
-      }${marked ? `, ${marked.tag.toLowerCase()}` : ""}, ${g.day}`}
+      }${marked ? `, ${marked.tag.toLowerCase()}` : ""}, ${longDay(g.day)}`}
     >
       <span className="bx-hx-day">
-        <b>{DAY.format(at(g.day))}</b>
-        <small>{g.year}</small>
+        <b>{when.day}</b>
+        {when.year ? <small>{when.year}</small> : null}
       </span>
       {/* Who they played, and with which pieces: a small white or black stone on the face. */}
       <span className="bx-hx-face" aria-hidden>
         <Disc
-          side={fideSide(g.opponent?.id ?? `name-${g.id}`, opp?.name ?? "?", {
+          side={fideSide(g.opponent?.id || `name-${opp?.name ?? g.id}`, opp?.name ?? "?", {
             image: g.opponent?.picture && commonsPicture(g.opponent.picture),
           })}
           size={34}
@@ -323,23 +365,50 @@ function Skeleton() {
 }
 
 /** Where the games come from and under which licence: said wherever they are shown. */
-export function HistoryCredit({ game }: { game?: string }) {
-  const a = LICHESS_BROADCASTS;
+export function HistoryCredit({
+  game,
+  sources = ["lichess-broadcast"],
+}: {
+  game?: string;
+  sources?: HistorySource[];
+}) {
+  // Each source under its own licence, the broadcasts' first (they are the newer games).
   return (
-    <p className="bx-pp-src bx-hx-src">
-      <span>
-        Games from{" "}
-        <a href={game ?? a.url} target="_blank" rel="noreferrer">
-          {a.by}
-        </a>
-      </span>
-      <a href={a.licenseUrl} target="_blank" rel="noreferrer license">
-        {a.license}
-      </a>
-      <span>{a.changes}</span>
-    </p>
+    <>
+      {sources.map((source) => {
+        const a = ATTRIBUTIONS[source];
+        return (
+          <p key={source} className="bx-pp-src bx-hx-src">
+            <span>
+              {sources.length > 1 && source === "lumbra" ? "Older games from " : "Games from "}
+              <a
+                href={(source === "lichess-broadcast" && game) || a.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {a.by}
+              </a>
+              {a.creator ? ` by ${a.creator}` : null}
+            </span>
+            <a href={a.licenseUrl} target="_blank" rel="noreferrer license">
+              {a.license}
+            </a>
+            <span>{a.changes}</span>
+          </p>
+        );
+      })}
+    </>
   );
 }
+
+/** Where the games on a page come from, in a few words. */
+function fromWhere(sources: HistorySource[]): string {
+  if (sources.length > 1) return "from Lumbra's Gigabase and broadcasts";
+  return sources[0] === "lumbra" ? "from Lumbra's Gigabase" : "from broadcasts";
+}
+
+/** A year of the list, or the games no year is known of. */
+const yearName = (y: number) => (y ? String(y) : "Undated");
 
 /**
  * A chess player's games on record, from the archive's files: what they add up to, filters that
@@ -398,7 +467,11 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
     <section className="bx-hx" aria-label="Games on record">
       <h2 className="bx-h2">
         Games on record
-        <small>{history.count ? `${history.count} from broadcasts` : "from broadcasts"}</small>
+        <small>
+          {history.count
+            ? `${history.count.toLocaleString("en-GB")} ${fromWhere(history.sources)}`
+            : fromWhere(history.sources)}
+        </small>
       </h2>
       {stats ? <Summary stats={stats} games={stats.all[0]} /> : <i className="bx-hx-wait" />}
 
@@ -415,7 +488,7 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
               <Pick
                 key={y}
                 on={filter.year === y}
-                label={String(y)}
+                label={yearName(y)}
                 count={count(facets?.year, y)}
                 onPress={() => set("year", y)}
               />
@@ -583,7 +656,7 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
       ) : (
         <Skeleton />
       )}
-      <HistoryCredit />
+      <HistoryCredit sources={history.sources} />
     </section>
   );
 }

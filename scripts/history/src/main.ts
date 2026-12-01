@@ -13,11 +13,23 @@
  *     pnpm --filter @bearing/history history writer     # deploy the writer Worker, set its secret
  *     pnpm --filter @bearing/history history convex --prod   # players and people to the search (finds)
  *
+ * Lumbra's Gigabase (phase C; `lumbra.ts`, `lumbra-build.ts`, README.md):
+ *
+ *     pnpm --filter @bearing/history history lumbra-canonical  # the PGN to canonical parts
+ *     pnpm --filter @bearing/history history lumbra-build      # the served files, under chess/lumbra/v1
+ *     pnpm --filter @bearing/history history lumbra-upload     # as many as the month allows, best known first
+ *     pnpm --filter @bearing/history history lumbra-archive    # canonical parts and the 7z to kiming-archive
+ *     pnpm --filter @bearing/history history continue          # the monthly run: Lichess's new month, then Lumbra's next share
+ *
  * Options: --data <dir> (default ~/kiming-history-data, or KIMING_HISTORY_DATA), --from and
  * --to <yyyy-mm>, --seed <dir> (earlier downloads to copy instead of fetching), --threads <n>,
- * --max-writes <n> (writes to R2 this run, default 900000), --build <id>. `convex` needs --prod or
- * --deployment <name>: it never picks a deployment by itself; --people-only loads the people of
- * note alone (to try search on a development deployment without the whole list).
+ * --max-writes <n> (writes to R2 this run, default 900000; never more than is left of the month's
+ * 900,000, by `state/r2-writes.json`), --build <id>. `convex` needs --prod or --deployment <name>:
+ * it never picks a deployment by itself; --people-only loads the people of note alone (to try
+ * search on a development deployment without the whole list); --source lumbra loads the rows of
+ * the Lumbra build (the broadcasts' rows with Lumbra's games added, and the players Lumbra adds).
+ * Lumbra: --lumbra <pgn>, --edition <yyyy-mm-dd>, --lumbra-served <dir> (where its builds go, for
+ * a roomier disk; remembered in `state/lumbra.json`).
  *
  * Downloads are untrusted data: they stay in the data folder, apart from these scripts.
  */
@@ -27,9 +39,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { build } from "./build.ts";
+import { type SearchRow, build } from "./build.ts";
 import { type Manifest, type MonthEntry, SCHEMA, canonicalPath } from "./canonical.ts";
 import { ensureRaw, fetchChecksums, fileOfMonth, monthOfFile } from "./fetch.ts";
+import { MONTHLY, addWrites, monthNow, usedThisMonth } from "./ledger.ts";
+import { buildLumbra } from "./lumbra-build.ts";
+import { type LumbraManifest, lumbraDir, writeLumbra } from "./lumbra.ts";
 import { writeMonths } from "./month.ts";
 import { openPack } from "./store.ts";
 import { Uploaded, type Writer, prune, uploadArchive, uploadPack, wrangler } from "./upload.ts";
@@ -54,6 +69,10 @@ const { values: opt, positionals } = parseArgs({
     prod: { type: "boolean", default: false },
     deployment: { type: "string" },
     "people-only": { type: "boolean", default: false },
+    lumbra: { type: "string" },
+    edition: { type: "string" },
+    "lumbra-served": { type: "string" },
+    source: { type: "string" },
   },
 });
 const command = positionals[0] ?? "run";
@@ -68,9 +87,25 @@ const dirs = {
 };
 const manifestFile = path.join(dirs.archive, "canonical", "MANIFEST.json");
 const log = (line: string) => console.log(line);
-let writesLeft = Number(opt["max-writes"]);
+// Never more than the month has left: R2's free plan is a million writes a month.
+let writesLeft = Math.max(
+  0,
+  Math.min(Number(opt["max-writes"]), MONTHLY - usedThisMonth(dirs.state)),
+);
 
 const inRange = (month: string) => month >= opt.from && (!opt.to || month <= opt.to);
+
+/** Lumbra's "OTB Complete" PGN, unpacked from its 7z by hand (7-Zip), in `raw/lumbra/`. */
+function lumbraFile(): string {
+  const file = opt.lumbra ?? path.join(data, "raw", "lumbra", "LumbrasGigabase_OTB_Complete.pgn");
+  if (!fs.existsSync(file)) throw new Error(`No Lumbra file at ${file}: unpack the 7z there.`);
+  return file;
+}
+
+/** The edition: --edition, else the day the PGN inside the 7z was written ("2026-11-11"). */
+function lumbraEdition(file = lumbraFile()): string {
+  return opt.edition ?? fs.statSync(file).mtime.toISOString().slice(0, 10);
+}
 
 function readManifest(): Manifest {
   return fs.existsSync(manifestFile)
@@ -186,6 +221,7 @@ async function uploadServed(): Promise<boolean> {
   const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log);
   pack.close();
   writesLeft -= r.writes;
+  addWrites(dirs.state, "lichess", r.writes);
   log(
     `${r.writes} writes in ${r.seconds.toFixed(0)} s; ${r.complete ? "the build is wholly up" : "more to send: run again"}.`,
   );
@@ -243,7 +279,174 @@ function uploadPrivate(manifest: Manifest): void {
   ].filter((f) => fs.existsSync(f.file));
   const writes = uploadArchive(files, PRIVATE, APP, uploaded, writesLeft, log);
   writesLeft -= writes;
+  addWrites(dirs.state, "archive", writes);
   log(`Archive: ${writes} writes.`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lumbra's Gigabase
+
+interface LumbraState {
+  /** Where its builds go, and the latest. */
+  served: string;
+  build?: string;
+  edition?: string;
+}
+
+function lumbraState(): LumbraState {
+  const file = path.join(dirs.state, "lumbra.json");
+  const saved = fs.existsSync(file)
+    ? (JSON.parse(fs.readFileSync(file, "utf8")) as LumbraState)
+    : undefined;
+  return {
+    ...saved,
+    served: opt["lumbra-served"] ?? saved?.served ?? path.join(data, "served-lumbra"),
+  };
+}
+
+function saveLumbraState(state: LumbraState): void {
+  fs.mkdirSync(dirs.state, { recursive: true });
+  fs.writeFileSync(path.join(dirs.state, "lumbra.json"), JSON.stringify(state, null, 1) + "\n");
+}
+
+/** The edition the canonical archive has: --edition, else the newest written. */
+function lumbraManifest(): LumbraManifest {
+  const root = path.join(dirs.archive, "canonical", "lumbra");
+  const edition =
+    opt.edition ??
+    (fs.existsSync(root)
+      ? fs
+          .readdirSync(root)
+          .filter((d) => fs.existsSync(path.join(root, d, "MANIFEST.json")))
+          .sort()
+          .at(-1)
+      : undefined);
+  if (!edition) throw new Error("No Lumbra edition in the archive: run `history lumbra-canonical`.");
+  return JSON.parse(
+    fs.readFileSync(path.join(dirs.archive, lumbraDir(edition), "MANIFEST.json"), "utf8"),
+  ) as LumbraManifest;
+}
+
+async function lumbraBuildAll(): Promise<void> {
+  const manifest = lumbraManifest();
+  const people = readPeople(data);
+  if (!people) throw new Error("No people from Wikidata yet: run `history people` first.");
+  const broadcast = readManifest().months.filter((m) => m.source === SOURCE);
+  const searchA = fs
+    .readFileSync(path.join(latestBuild(), "search.jsonl"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as SearchRow);
+  const state = lumbraState();
+  const id = new Date().toISOString().replace(/[:.]/g, "-");
+  const out = path.join(state.served, id);
+  log(`Building Lumbra ${manifest.edition} (${manifest.games} games) into ${out}`);
+  const { summary, search, order, adoptions } = await buildLumbra({
+    parts: manifest.parts.map((p) => path.join(dirs.archive, p.path)),
+    broadcasts: broadcast.map((m) => path.join(dirs.archive, m.path)),
+    people,
+    searchA,
+    edition: manifest.edition,
+    out,
+    log,
+  });
+  fs.writeFileSync(path.join(out, "summary.json"), JSON.stringify(summary, null, 1) + "\n");
+  fs.writeFileSync(
+    path.join(out, "search.jsonl"),
+    search.map((r) => JSON.stringify(r)).join("\n") + "\n",
+  );
+  fs.writeFileSync(path.join(out, "order.txt"), order.join("\n") + "\n");
+  // FIDE ids Wikidata does not know that the build gave a person of note, for checking.
+  fs.writeFileSync(path.join(out, "adoptions.json"), JSON.stringify(adoptions) + "\n");
+  saveLumbraState({ ...state, build: id, edition: manifest.edition });
+  const { careers, ...rest } = summary;
+  log(JSON.stringify(rest, null, 1));
+  for (const c of careers) log(`  ${c.name}: ${c.games} games, ${c.from} to ${c.to}`);
+}
+
+function lumbraBuildDir(): string {
+  const state = lumbraState();
+  if (!state.build) throw new Error("No Lumbra build yet: run `history lumbra-build`.");
+  return path.join(state.served, state.build);
+}
+
+/**
+ * The Lumbra build's files not up yet, best-known players first, as many as the month allows.
+ * Its own list of what is up: `prune` of the broadcasts' builds must never see these names.
+ */
+async function lumbraUpload(): Promise<boolean> {
+  const dir = lumbraBuildDir();
+  const pack = openPack(dir);
+  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-lumbra.txt`));
+  const order = fs.readFileSync(path.join(dir, "order.txt"), "utf8").split("\n").filter(Boolean);
+  log(
+    `Uploading Lumbra ${path.basename(dir)}: ${pack.objects.length} files, ${uploaded.size} up before; ${writesLeft} writes allowed.`,
+  );
+  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, order);
+  pack.close();
+  writesLeft -= r.writes;
+  addWrites(dirs.state, "lumbra", r.writes);
+  log(
+    `Lumbra: ${r.writes} writes in ${r.seconds.toFixed(0)} s; ${
+      r.complete ? "the build is wholly up" : `${r.left} files left for next month`
+    }. This month (${monthNow()}): ${usedThisMonth(dirs.state)} writes in all.`,
+  );
+  return r.complete;
+}
+
+/** A file in pieces Wrangler can send (it takes 300 MiB at most): `<name>.part-000`, ... */
+function pieces(file: string, dir: string, size = 250 * 2 ** 20): string[] {
+  fs.mkdirSync(dir, { recursive: true });
+  const total = fs.statSync(file).size;
+  if (total <= size) return [file];
+  const out: string[] = [];
+  const fd = fs.openSync(file, "r");
+  const buf = Buffer.alloc(size);
+  for (let at = 0, i = 0; at < total; at += size, i++) {
+    const piece = path.join(dir, `${path.basename(file)}.part-${String(i).padStart(3, "0")}`);
+    out.push(piece);
+    if (fs.existsSync(piece) && fs.statSync(piece).size === Math.min(size, total - at)) continue;
+    const n = fs.readSync(fd, buf, 0, size, at);
+    fs.writeFileSync(piece, buf.subarray(0, n));
+  }
+  fs.closeSync(fd);
+  return out;
+}
+
+/**
+ * Lumbra to the private bucket, a source root of its own: the canonical parts and their manifest
+ * (`canonical/lumbra/<edition>/`), and the download as it came (`raw/lumbra/`, the 7z in pieces
+ * of 250 MiB, joined again by `cat`). One write a file.
+ */
+function lumbraArchive(): void {
+  const manifest = lumbraManifest();
+  const raw = path.join(data, "raw", "lumbra");
+  const seven = fs.readdirSync(raw).filter((f) => f.endsWith(".7z"));
+  const tmp = path.join(lumbraState().served, "pieces");
+  const files = [
+    ...seven.flatMap((name) =>
+      pieces(path.join(raw, name), tmp).map((file) => ({
+        key: `raw/lumbra/${manifest.edition}/${path.basename(file)}`,
+        file,
+        type: "application/x-7z-compressed",
+      })),
+    ),
+    ...manifest.parts.map((p) => ({
+      key: p.path,
+      file: path.join(dirs.archive, p.path),
+      type: "application/x-ndjson",
+    })),
+    {
+      key: `${lumbraDir(manifest.edition)}/MANIFEST.json`,
+      file: path.join(dirs.archive, lumbraDir(manifest.edition), "MANIFEST.json"),
+      type: "application/json",
+    },
+  ];
+  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PRIVATE}.txt`));
+  const writes = uploadArchive(files, PRIVATE, APP, uploaded, writesLeft, log);
+  writesLeft -= writes;
+  addWrites(dirs.state, "archive", writes);
+  log(`Lumbra archive: ${writes} writes.`);
 }
 
 /** Deploy the writer and give it a new secret, kept in the data folder's state. */
@@ -266,12 +469,16 @@ function setUpWriter(): void {
 function loadSearch(): void {
   const target = opt.prod ? ["--prod"] : opt.deployment ? ["--deployment", opt.deployment] : null;
   if (!target) throw new Error("Say where: --prod, or --deployment <name>.");
+  // The Lumbra build's rows are the broadcasts' with Lumbra's games added, and the players only
+  // Lumbra has: once it is built, they are the rows to load.
+  const from = opt.source === "lumbra" ? lumbraBuildDir() : latestBuild();
   const rows = fs
-    .readFileSync(path.join(latestBuild(), "search.jsonl"), "utf8")
+    .readFileSync(path.join(from, "search.jsonl"), "utf8")
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line) as { person?: unknown })
     .filter((row) => !opt["people-only"] || row.person);
+  log(`Search rows from ${from}: ${rows.length}`);
   const cli = path.join(APP, "node_modules", "convex", "bin", "main.js");
   // A batch is one command line, and Windows allows a line of 32,767 characters: rows with
   // a person's names are long, so a batch is cut by length, at 150 rows at most.
@@ -333,6 +540,11 @@ switch (command) {
   case "canonical":
     await canonicalAll(await fetchChecksums());
     break;
+  case "lumbra-canonical": {
+    const file = lumbraFile();
+    await writeLumbra(file, dirs.archive, lumbraEdition(file), Number(opt.threads), log);
+    break;
+  }
   case "people": {
     const { summary } = await fetchPeople(data, log);
     log(JSON.stringify(summary, null, 1));
@@ -366,6 +578,32 @@ switch (command) {
     if (!latest || fs.statSync(manifestFile).mtimeMs > before) await buildAll(manifest);
     if (await uploadServed()) await pruneOld();
     uploadPrivate(manifest);
+    log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);
+    break;
+  }
+  case "lumbra-build":
+    await lumbraBuildAll();
+    break;
+  case "lumbra-upload":
+    await lumbraUpload();
+    break;
+  case "lumbra-archive":
+    lumbraArchive();
+    break;
+  case "continue": {
+    // The monthly run, unattended: the broadcasts' new month first (a few tens of thousands of
+    // writes), then as much of Lumbra as the month has left. Safe to run again: what is up is
+    // never sent twice, and the month's writes are counted in `state/r2-writes.json`.
+    const t0 = Date.now();
+    log(`${monthNow()}: ${usedThisMonth(dirs.state)} writes made, ${writesLeft} allowed this run.`);
+    const sums = await fetchAll();
+    const manifest = await canonicalAll(sums);
+    const latest = fs.existsSync(path.join(dirs.served, "latest.txt"));
+    const before = latest ? fs.statSync(path.join(dirs.served, "latest.txt")).mtimeMs : 0;
+    if (!latest || fs.statSync(manifestFile).mtimeMs > before) await buildAll(manifest);
+    if (await uploadServed()) await pruneOld();
+    uploadPrivate(manifest);
+    if (lumbraState().build) await lumbraUpload();
     log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);
     break;
   }

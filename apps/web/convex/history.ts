@@ -78,7 +78,10 @@ export const loadPlayers = internalMutation({
     let unchanged = 0;
     const pictured: string[] = [];
     for (const r of rows) {
-      if (!/^(fide-\d+|wd-Q\d+)$/.test(r.key)) throw new Error(`Not a chess player: ${r.key}`);
+      // A FIDE player, a person of Wikidata, or a player of Lumbra's Gigabase known by name
+      // alone with a hundred games or more (`name-<slug>`, as their page is addressed).
+      if (!/^(fide-\d+|wd-Q\d+|name-[a-z0-9-]{3,90})$/.test(r.key))
+        throw new Error(`Not a chess player: ${r.key}`);
       const competitor = await ctx.db
         .query("competitors")
         .withIndex("by_key", (q) => q.eq("key", r.key))

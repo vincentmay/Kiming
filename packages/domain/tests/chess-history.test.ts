@@ -3,15 +3,18 @@ import {
   type PlayerList,
   blockOf,
   commonsPicture,
+  dayPrecision,
   filterGames,
   fnv1a,
   gamesOf,
   historyKeys,
   historyRoot,
+  lumbraGame,
   openingFamily,
   scoreOf,
   shardOf,
   shortPicture,
+  sourceOfGame,
   statsOf,
 } from "../src/chess-history.ts";
 
@@ -158,5 +161,45 @@ describe("the layout", () => {
     expect(scoreOf([1, 0, 1, 0])).toBe("½");
     expect(scoreOf([2, 1, 0, 1])).toBe("1");
     expect(openingFamily("Sicilian Defense: Najdorf Variation")).toBe("Sicilian Defense");
+  });
+});
+
+describe("the older games (Lumbra's Gigabase)", () => {
+  const old: Omit<PlayerList, "v" | "attribution"> = {
+    player: { id: "wd-Q41314", name: "Fischer, Bobby", qid: "Q41314" },
+    o: [
+      ["fide-600024", "Spassky, Boris", "GM"],
+      ["", "Rare, Opponent", ""],
+    ],
+    e: ["Reykjavik"],
+    r: [["1972-0", "6", "cccccccccccc", 0]],
+    op: [],
+    g: [
+      ["L00000000001", "1972-07-23", 0, 0, "w", "D59", 81, 0, 2785, 2660, -1, "s"],
+      ["L00000000002", "1957", 0, 1, "w", "B20", 40, 0, 0, 0, -1, "s"],
+      ["L00000000003", "", 1, 1, "l", "C00", 40, 0, 0, 0, -1, "s"],
+    ],
+  };
+  const games = gamesOf(old);
+
+  test("ids say the source; days are as precise as the record", () => {
+    expect(lumbraGame("L00000000001")).toBe(true);
+    expect(lumbraGame("gET308sb")).toBe(false);
+    expect(sourceOfGame("x0123456789a")).toBe("lichess-broadcast");
+    expect(historyRoot("lumbra")).toBe("chess/lumbra/v1");
+    expect(dayPrecision("1972-07-23")).toBe("day");
+    expect(dayPrecision("1972-07")).toBe("month");
+    expect(dayPrecision("1957")).toBe("year");
+    expect(dayPrecision("")).toBe("none");
+    expect(games[2]!.year).toBe(0);
+  });
+
+  test("an opponent without a page is shown, not counted; an undated game says nothing of when", () => {
+    const s = statsOf(old.player, games);
+    expect(s.all[0]).toBe(3);
+    expect(s.opponents.map((o) => o[0])).toEqual(["fide-600024"]);
+    expect(s.first).toBe("1957");
+    expect(s.last).toBe("1972-07-23");
+    expect(s.years.map((y) => y[0])).toEqual([1972, 1957, 0]);
   });
 });

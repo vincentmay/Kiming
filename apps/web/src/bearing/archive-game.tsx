@@ -4,19 +4,12 @@ import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { shownName, useArchivedGame, usePerson } from "../lib/history";
 import { ChessGame, type Seat } from "./chess/game";
-import { HistoryCredit, MARKED } from "./history";
+import { HistoryCredit, MARKED, longDay } from "./history";
 import { fideSide } from "./lists";
 import { Back } from "./links";
 import { CardSky } from "./sky";
 import { Disc, Problem, TopCard, Waiting } from "./ui";
 
-const DAY = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 const SPEEDS: Record<string, string> = { s: "Classical", r: "Rapid", b: "Blitz" };
 
 /** A player at the top of the page: their face and name, and the way to their page. */
@@ -135,7 +128,7 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
           <p className="bx-ag-line">
             <b>{g.event}</b>
             <span>
-              {[round, DAY.format(new Date(`${day}T12:00:00Z`))].filter(Boolean).join(" · ")}
+              {[round, longDay(day)].filter(Boolean).join(" · ")}
             </span>
           </p>
           <div className="bx-ag-top">
@@ -195,7 +188,7 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
           </a>
         ) : null}
       </div>
-      <HistoryCredit game={url} />
+      <HistoryCredit game={url} sources={[g.source]} />
     </>
   );
 }
