@@ -189,6 +189,8 @@ export async function uploadPack(
   maxWrites: number,
   log: (line: string) => void,
   order?: string[],
+  /** Told of each batch's writes as it goes up: a run that is stopped has still counted them. */
+  wrote?: (n: number) => void,
 ): Promise<{ writes: number; complete: boolean; seconds: number; left: number }> {
   const t0 = Date.now();
   const { files, manifests } = plan(pack, uploaded, order);
@@ -215,6 +217,7 @@ export async function uploadPack(
       const b = batches[next++]!;
       await sendSplitting(writer, pack, b);
       uploaded.add(b);
+      wrote?.(b.length);
       writes += b.length;
       if (writes - shown >= 2_000 || next === batches.length) {
         shown = writes;
@@ -227,6 +230,7 @@ export async function uploadPack(
   if (complete && manifests.length && writes + manifests.length <= budget) {
     await sendSplitting(writer, pack, manifests);
     uploaded.add(manifests);
+    wrote?.(manifests.length);
     writes += manifests.length;
   } else if (manifests.length) complete = false;
   return {

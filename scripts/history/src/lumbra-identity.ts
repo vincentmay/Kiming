@@ -440,6 +440,29 @@ export class LumbraIdentity {
         if (year && inLife(p, year) && this.noNamesake(s, year, p, this.master(s, year)))
           count(p, year, n);
     settle();
+    // An adopted id carries a career on from the firm years, year by year (Smyslov's games of
+    // 1976 to 2001 carry 4100310), but never starts one: Lumbra gave Fischer's id, and his
+    // rating, to another Robert Fischer at the Chicago Open of 1997.
+    const carried = new Map<Known, Map<number, number>>();
+    for (const [fide, p] of this.adopted) {
+      let m = carried.get(p);
+      if (!m) carried.set(p, (m = new Map()));
+      for (const s of byId.get(fide) ?? [])
+        for (const [year, n] of s.years)
+          if (year && inLife(p, year)) m.set(year, (m.get(year) ?? 0) + n);
+    }
+    for (const [p, m] of carried) {
+      const set = this.anchors.get(p.id);
+      if (!set) continue;
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const [year, n] of m)
+          if (n >= 3 && !set.has(year) && this.near(p, year)) {
+            set.add(year);
+            grew = true;
+          }
+      }
+    }
     // 3. Who was firmly at each event, and the whole-name seats by family and year.
     for (const [event, keys] of this.events) {
       for (const key of keys) {
@@ -482,7 +505,14 @@ export class LumbraIdentity {
   private near(p: Known, year: number): boolean {
     const set = this.anchors.get(p.id);
     if (!set) return false;
-    for (let y = year - 3; y <= year + 3; y++) if (set.has(y)) return true;
+    if (set.has(year)) return true;
+    // A firm year alone, with no other within three years, stands for itself only: Fischer's
+    // 1992 match does not make another Robert Fischer's New York Open of 1995 his.
+    const among = (y: number) => {
+      for (let x = y - 3; x <= y + 3; x++) if (x !== y && set.has(x)) return true;
+      return false;
+    };
+    for (let y = year - 3; y <= year + 3; y++) if (set.has(y) && among(y)) return true;
     return false;
   }
 

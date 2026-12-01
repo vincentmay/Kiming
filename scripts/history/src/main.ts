@@ -219,10 +219,11 @@ async function uploadServed(): Promise<boolean> {
   log(
     `Uploading ${path.basename(pack.dir)}: ${pack.objects.length} files, ${uploaded.size} up before.`,
   );
-  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log);
+  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, undefined, (n) =>
+    addWrites(dirs.state, "lichess", n),
+  );
   pack.close();
   writesLeft -= r.writes;
-  addWrites(dirs.state, "lichess", r.writes);
   log(
     `${r.writes} writes in ${r.seconds.toFixed(0)} s; ${r.complete ? "the build is wholly up" : "more to send: run again"}.`,
   );
@@ -384,10 +385,11 @@ async function lumbraUpload(): Promise<boolean> {
   log(
     `Uploading Lumbra ${path.basename(dir)}: ${pack.objects.length} files, ${uploaded.size} up before; ${writesLeft} writes allowed.`,
   );
-  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, order);
+  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, order, (n) =>
+    addWrites(dirs.state, "lumbra", n),
+  );
   pack.close();
   writesLeft -= r.writes;
-  addWrites(dirs.state, "lumbra", r.writes);
   log(
     `Lumbra: ${r.writes} writes in ${r.seconds.toFixed(0)} s; ${
       r.complete ? "the build is wholly up" : `${r.left} files left for next month`

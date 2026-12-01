@@ -139,6 +139,9 @@ describe("LumbraIdentity", () => {
     ["Fischer, Robert", undefined, 1973, "Open|1973", 3, 1850],
     // The same id on another Robert Fischer's club games, years after: not Bobby's.
     ["Fischer, Robert J", 2000016, 1986, "Club|1986", 4],
+    // The 1992 match, a firm year alone: it does not reach 1995.
+    ["Robert James Fischer", undefined, 1992, "Sveti Stefan|1992", 10],
+    ["Fischer, Robert J", 2000016, 1995, "New York Open|1995", 2],
     ["Fischer, Robert J", 2000016, 1970, "Palma de Mallorca Interzonal|1970", 20],
     ["Fischer, Robert J", 2000016, 1972, "World Championship|1972", 20],
     ["Fischer, R.", undefined, 1970, "Palma de Mallorca Interzonal|1970", 3],
@@ -152,6 +155,7 @@ describe("LumbraIdentity", () => {
     ["Tal, Mikhail N", undefined, 1960, "World Championship|1960", 30],
     ["Tal, M", undefined, 1960, "World Championship|1960", 2],
     // Petrosian: two of them.
+    ["Petrosian, Tigran Vartanovich", undefined, 1964, "Moscow|1964", 3],
     ["Petrosian, Tigran Vartanovich", undefined, 1965, "Moscow|1965", 3],
     ["Petrosian, Tigran", undefined, 1966, "World Championship|1966", 20],
     ["Petrosian, Tigran", undefined, 2010, "Open|2010", 10],
@@ -185,6 +189,9 @@ describe("LumbraIdentity", () => {
     });
     // Far from his firm years, the id is its own player's.
     expect(pid("Fischer, Robert J", 2000016, 1986, "Club|1986").pid).toBe("fide-2000016");
+    // A firm year alone (the 1992 match) stands for itself, not the years around it.
+    expect(pid("Robert James Fischer", undefined, 1992, "Sveti Stefan|1992").pid).toBe("wd-Q41314");
+    expect(pid("Fischer, Robert J", 2000016, 1995, "New York Open|1995").pid).toBe("fide-2000016");
   });
 
   test("a whole name, in the person's life and near their firm games", () => {

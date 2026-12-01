@@ -599,7 +599,8 @@ export async function buildLumbra(opts: {
         col.we.set(n, rated ? (g.white.elo ?? 0) : 0);
         col.be.set(n, rated ? (g.black.elo ?? 0) : 0);
         col.res.set(n, RESULTS.indexOf(g.result));
-        col.eco.set(n, ecos.id(g.eco ?? ""));
+        // The code itself ("B17"): some sources add a letter of their own ("B17e").
+        col.eco.set(n, ecos.id(/^[A-E]\d\d/.exec(g.eco ?? "")?.[0] ?? ""));
         col.day.set(n, days.id(g.date ?? ""));
         col.event.set(n, events.id(c.event));
         col.round.set(n, roundNames.id(g.round ?? ""));
