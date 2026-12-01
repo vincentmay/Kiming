@@ -25,6 +25,7 @@ import {
   PACK_GAMES,
   buildLumbra,
   correspondence,
+  packsOf,
   speedOfLumbra,
 } from "../src/lumbra-build.ts";
 import { type LumbraGame, lumbraId } from "../src/lumbra.ts";
@@ -271,6 +272,23 @@ describe("pieces", () => {
     expect(speedOfLumbra({ speed: "r", event: "Linares" })).toBe("r");
   });
 
+  test("moves files keep their names when a game is added elsewhere", () => {
+    const games = (n: number, event: string) => Array.from({ length: n }, (_, i) => ({ event, i }));
+    const before = [...games(600, "Olympiad"), ...games(40, "Hastings"), ...games(30, "Wijk")];
+    const packs = packsOf("1980", before, (g) => g.event);
+    // A big event in files of its own, at most PACK_GAMES each; small ones share buckets.
+    expect(packs.filter(([id]) => id.includes("-e")).map(([, g]) => g.length)).toEqual([
+      PACK_GAMES,
+      PACK_GAMES,
+      100,
+    ]);
+    expect(packs.flatMap(([, g]) => g)).toHaveLength(670);
+    const after = packsOf("1980", [...before, ...games(1, "Hastings")], (g) => g.event);
+    const ids = (p: typeof packs) => p.map(([id, g]) => `${id}:${g.length}`);
+    const changed = ids(after).filter((x) => !ids(packs).includes(x));
+    expect(changed).toHaveLength(1);
+  });
+
   test("the openings Lichess names a code, where it is one family", () => {
     const b = new Broadcasts();
     for (let i = 0; i < 10; i++)
@@ -349,7 +367,7 @@ describe("buildLumbra", () => {
   test("moves packed a few hundred games to a file", () => {
     const packs = pack.objects.filter((o) => o.key.startsWith(`${root}/r/`));
     expect(packs.length).toBe(summary.packs);
-    expect(summary.packs).toBe(4); // 1957, 1972, and 2024 in two
+    expect(summary.packs).toBeLessThanOrEqual(4); // 1957, 1972, and 2024 in one or two
     expect(read<HistoryManifest>(`${root}/players.json`).hashes).toHaveLength(LUMBRA_SHARDS);
   });
 

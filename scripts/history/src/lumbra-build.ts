@@ -38,6 +38,7 @@ import {
   type RoundFile,
   type RoundGame,
   blockOf,
+  fnv1a,
   commonsPicture,
   historyKeys,
   historyRoot,
@@ -253,6 +254,42 @@ export async function readBroadcasts(files: string[]): Promise<Broadcasts> {
   const b = new Broadcasts();
   for (const file of files) for await (const g of lines<CanonicalGame>(file)) b.add(g);
   return b;
+}
+
+/**
+ * A part's games (sorted by event, day and round) in moves files whose names do not move when a
+ * game is added or taken away elsewhere: an event of more than `PACK_GAMES` games has files of
+ * its own (`<part>-e<event hash>-<n>`); smaller events share one of a fixed number of buckets
+ * by their name's hash (`<part>-<bucket>`, about 75 to 150 games each). So a correction touches
+ * the files of its own event, and not every file of its year after it.
+ */
+export function packsOf<T>(part: string, sorted: T[], eventOf: (t: T) => string): [string, T[]][] {
+  const byEvent = new Map<string, T[]>();
+  for (const t of sorted) {
+    const e = eventOf(t);
+    let list = byEvent.get(e);
+    if (!list) byEvent.set(e, (list = []));
+    list.push(t);
+  }
+  const small = [...byEvent].filter(([, list]) => list.length <= PACK_GAMES);
+  const smallGames = small.reduce((n, [, list]) => n + list.length, 0);
+  const buckets = 2 ** Math.ceil(Math.log2(Math.max(1, smallGames / 150)));
+  const out: [string, T[]][] = [];
+  const shared = new Map<number, T[]>();
+  for (const [event, list] of byEvent) {
+    if (list.length > PACK_GAMES) {
+      const tag = fnv1a(event).toString(36);
+      for (let at = 0, k = 0; at < list.length; at += PACK_GAMES, k++)
+        out.push([`${part}-e${tag}-${k}`, list.slice(at, at + PACK_GAMES)]);
+      continue;
+    }
+    const b = fnv1a(event) % buckets;
+    let bucket = shared.get(b);
+    if (!bucket) shared.set(b, (bucket = []));
+    bucket.push(...list);
+  }
+  for (const [b, list] of [...shared].sort((x, y) => x[0] - y[0])) out.push([`${part}-${b}`, list]);
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -552,9 +589,7 @@ export async function buildLumbra(opts: {
         a.g.game.localeCompare(b.g.game),
     );
     const part = path.basename(file).replace(/\.ndjson\.gz$/, "");
-    for (let at = 0, k = 0; at < kept.length; at += PACK_GAMES, k++) {
-      const chunk = kept.slice(at, at + PACK_GAMES);
-      const id = `${part}-${k}`;
+    for (const [id, chunk] of packsOf(part, kept, (c) => c.event)) {
       const body: RoundFile = {
         v: 1,
         round: id,

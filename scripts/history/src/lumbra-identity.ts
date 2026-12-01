@@ -113,6 +113,9 @@ export function variantsOf(p: Pick<WikiPerson, "name" | "aka" | "family">): Vari
     add(w.slice(-1), w.slice(0, -1));
     // A family name of two words, as games write it: "Van Wely, Loek", "Vallejo Pons, Francisco".
     if (w.length >= 3) add(w.slice(-2), w.slice(0, -2));
+    // And the family name first, as Hungarian, Vietnamese and Chinese write it ("Szabó László",
+    // "Lê Quang Liêm", whose family name Wikidata gives as "Liêm").
+    if (w.length <= 3) add(w.slice(0, 1), w.slice(1));
   }
   return [...out.values()];
 }
@@ -163,13 +166,39 @@ export function fitOf(seat: SeatName, p: Pick<Known, "variants">): Fit | undefin
   const same = mine.filter((v) => v.given[0] === g0);
   if (!same.length) return undefined;
   if (g1) {
-    // A second given name or initial must agree with the person's, where any name of theirs
-    // has one: "Tigran L" is not Tigran Vartanovich.
-    const seconds = new Set(same.flatMap((v) => (v.given[1] ? [v.given[1][0]!] : [])));
+    // Further given names or initials must agree with one of the person's names, word by word:
+    // "Tigran L" is not Tigran Vartanovich, "Le, Quang Long" is not Lê Quang Liêm. A word of
+    // theirs written otherwise keeps its first four letters ("Boris Vasily", Vasilievich); one
+    // where their name has none must be an initial or a word of another of their names.
     const all = new Set(p.variants.flatMap((v) => v.given));
-    if (seconds.size && !seconds.has(g1[0]!) && !all.has(g1)) return undefined;
+    const fits = (v: Variant) =>
+      seat.given.slice(1).every((w, i) => {
+        const theirs = v.given[i + 1];
+        return theirs ? agrees(w, theirs) : w.length === 1 || all.has(w);
+      });
+    // Where any of their names is as long as the seat's, one of those must agree.
+    const long = same.filter((v) => v.given.length >= seat.given.length);
+    if (!(long.length ? long : same).some(fits)) return undefined;
   }
   return "full";
+}
+
+/** Two given names agree: the same, one the other's initial, or the same first four letters. */
+export function agrees(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length === 1 || b.length === 1) return a[0] === b[0];
+  return a.length >= 4 && b.length >= 4 && a.slice(0, 4) === b.slice(0, 4);
+}
+
+/** A seat's given names are one of the person's names, word for word (initials agreeing). */
+export function wholly(seat: SeatName, p: Pick<Known, "variants">): boolean {
+  const family = seat.family.join("-");
+  return p.variants.some(
+    (v) =>
+      v.family === family &&
+      v.given.length === seat.given.length &&
+      v.given.every((w, i) => agrees(seat.given[i]!, w)),
+  );
 }
 
 /** The event a game is of, for telling who else was there; generic names are no event. */
@@ -337,15 +366,12 @@ export class LumbraIdentity {
       if (!list) byId.set(s.fide, (list = []));
       list.push(s);
     }
-    // A person who has a FIDE id of their own takes another only where the games give their
-    // second given name too ("Spassky, Boris V"), or the id was rated a grandmaster's 2500
-    // (Karpov's games carry an old id of his twice): an amateur "Karpov, Anatoly" with an id of
-    // its own is a namesake.
-    const second = (s: SeatStats, p: Known) => {
-      const [g0, g1] = s.parsed.given;
-      if (!g1) return false;
-      return p.variants.some((v) => v.given[0] === g0 && v.given[1]?.[0] === g1[0]);
-    };
+    // A person who has a FIDE id of their own takes another only where the games give one of
+    // their names word for word, and with a second given name ("Spassky, Boris V") or at a
+    // grandmaster's 2500 (Karpov's games carry an old id of his twice): an amateur "Karpov,
+    // Anatoly" with an id of its own is a namesake, and so is "Nguyen, Thi Thuy" beside Nguyen
+    // Thi Thuy Trien.
+    const second = (s: SeatStats, p: Known) => s.parsed.given.length > 1 && wholly(s.parsed, p);
     for (const [fide, list] of byId) {
       const votes = new Map<Known, number>();
       let total = 0;
@@ -354,7 +380,7 @@ export class LumbraIdentity {
         for (const [year, n] of s.years) {
           total += n;
           const p = year ? this.whole(s, year) : undefined;
-          if (p && (!p.fides.length || strong || second(s, p)))
+          if (p && (!p.fides.length || (strong && wholly(s.parsed, p)) || second(s, p)))
             votes.set(p, (votes.get(p) ?? 0) + n);
         }
       for (const [p, n] of votes) if (n >= 0.8 * total) this.adopted.set(fide, p);

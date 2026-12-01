@@ -98,6 +98,19 @@ describe("names", () => {
     // A family name of two words, though Wikidata names only its last ("Wely").
     const vanWely = { name: "Loek van Wely", family: "Wely", aka: ["Loek van Wely"] };
     expect(fitOf(seatName("Van Wely, Loek"), { variants: variantsOf(vanWely) })).toBe("full");
+    // The family name first, though Wikidata names the last word ("Liêm").
+    const liem = { name: "Lê Quang Liêm", family: "Liêm", aka: ["Lê Quang Liêm"] };
+    expect(fitOf(seatName("Le, Quang Liem"), { variants: variantsOf(liem) })).toBe("full");
+    // Given names agree word by word: another Le Quang is someone else.
+    expect(fitOf(seatName("Le, Quang Long"), { variants: variantsOf(liem) })).toBeUndefined();
+    const spassky = {
+      name: "Boris Spassky",
+      family: "Spassky",
+      aka: ["Boris Vasilievich Spassky"],
+    };
+    expect(fitOf(seatName("Spassky, Boris Vasily"), { variants: variantsOf(spassky) })).toBe(
+      "full",
+    );
   });
 
   test("how a name fits a person", () => {
