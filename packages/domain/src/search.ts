@@ -96,6 +96,22 @@ export function searchTerms(c: Competitor, aka: string[] = []): string {
   return [...out].join(" ");
 }
 
+/** Words of a person of note's names, at most this many. */
+const NAMED_WORDS = 64;
+
+/**
+ * The words a person of note is found by in their own index (`finds.named`): every word of every
+ * name they go by, middle names and patronymics too. Only notable people are in that index, so
+ * "robert james fischer" and "michail tal" meet a few thousand rows there instead of every
+ * Robert and every Taleb.
+ */
+export function namedTerms(names: string[]): string {
+  const out = new Set<string>();
+  for (const name of names)
+    for (const w of searchWords(name)) if (out.size < NAMED_WORDS) out.add(w.slice(0, LONGEST));
+  return [...out].join(" ");
+}
+
 /** What was typed, as the search index is asked it: folded words, at most sixteen. */
 export function searchText(typed: string): string {
   return searchWords(typed).slice(0, 16).join(" ");
