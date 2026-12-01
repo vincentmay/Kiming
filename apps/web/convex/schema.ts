@@ -313,10 +313,11 @@ export default defineSchema({
     ),
   }).index("by_key", ["key"]),
   /**
-   * Every finished series of the rated games, as far back as two years, of every tier: what
-   * Kiming's own ratings are worked out from (`ratings.ts`). Low tiers are kept too, since they
-   * tie the teams of different regions and levels together. Written once and hardly read: by
-   * the daily recompute, a page at a time.
+   * Every finished series of the rated games, of every tier, as far back as PandaScore has them
+   * (`backfill.ts`; written only through `results.writeResult`): what Kiming's own ratings are
+   * worked out from (`ratings.ts`), and the head-to-head of two teams. Low tiers are kept too,
+   * since they tie the teams of different regions and levels together. Written once and hardly
+   * read: the daily ratings read only what changed (`seen`), a team's page reads `teamResults`.
    */
   results: defineTable({
     /** The match's id as the store names it: `ps-match-<id>`, or `sgg-set-<id>` from start.gg. */
@@ -347,13 +348,52 @@ export default defineSchema({
      * ratings only once that is switched on (RATINGS.md §15). Absent for PandaScore's.
      */
     source: v.optional(v.literal("start.gg")),
+    /** What a page calls the event: "ESL Pro League Season 9 2019". */
+    label: v.optional(v.string()),
+    /**
+     * When the row was last written or changed. Absent on rows kept before 2026-12-01, which
+     * have no `teamResults` yet (`results.sideAll`).
+     */
+    seen: v.optional(v.number()),
   })
     .index("by_key", ["key"])
     .index("by_game_and_at", ["game", "at"])
+    // What changed since the ratings' last run (`ratings.changed`).
+    .index("by_game_and_seen", ["game", "seen"])
     // PandaScore's alone, for the daily fit while start.gg's are not counted: not read at all.
     .index("by_game_and_source_and_at", ["game", "source", "at"])
     // Two teams' series against each other, by the pair in either order (`meetings.between`).
     .index("by_teams_and_at", ["teams", "at"]),
+  /**
+   * Each series of `results` once per side, slim, for a team's page: its series by time, as far
+   * back as Kiming has them, without reading the pair index or the series' own rows. Written
+   * only by `results.ts`, in the same transaction as the result.
+   */
+  teamResults: defineTable({
+    team: v.string(),
+    game: disciplineId,
+    at: v.number(),
+    /** The result's key (`ps-match-<id>`). */
+    key: v.string(),
+    opponent: v.string(),
+    opponentName: v.string(),
+    /** Series score from the team's side: its own, then the other's. */
+    score: v.array(v.number()),
+    /** Absent for a draw. */
+    won: v.optional(v.boolean()),
+    tier: v.optional(v.string()),
+    label: v.optional(v.string()),
+  }).index("by_team_and_at", ["team", "at"]),
+  /** A team's series counted per calendar year, kept with `teamResults`: a record in a few rows. */
+  teamYears: defineTable({
+    team: v.string(),
+    game: disciplineId,
+    year: v.number(),
+    played: v.number(),
+    won: v.number(),
+    lost: v.number(),
+    drawn: v.number(),
+  }).index("by_team_and_year", ["team", "year"]),
   /**
    * One row per season Kiming describes (`seasons.ts`): its events by step, so that a season's
    * page can ask for steps older than the weeks the screens read at once, and what sources

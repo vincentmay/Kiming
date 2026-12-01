@@ -654,6 +654,8 @@ export interface PandaPast {
   serie_id?: number | null;
   tournament_id?: number | null;
   league?: { id?: number; name?: string | null; image_url?: string | null } | null;
+  /** The edition: "Season 9 2019" in full. */
+  serie?: { full_name?: string | null; name?: string | null } | null;
 }
 
 /** One finished series between two teams, as Kiming keeps it for its ratings. */
@@ -678,6 +680,16 @@ export interface PandaResult {
   stage?: string;
   /** True for a stage played on a LAN, false for one played online; absent for both or unknown. */
   lan?: boolean;
+  /** What a page calls the event: the league's name and the edition's ("ESL Pro League Season 9 2019"). */
+  label?: string;
+}
+
+/** What a page calls the event of a past match, from its own payload; undefined where it names none. */
+export function labelOf(m: PandaPast): string | undefined {
+  const league = m.league?.name?.trim();
+  const serie = (m.serie?.full_name ?? m.serie?.name)?.trim();
+  const label = [league, serie].filter(Boolean).join(" ");
+  return label || undefined;
 }
 
 /** A league as Kiming keeps it beside the results: its name and picture, by its id. */
@@ -750,5 +762,6 @@ export function mapResult(m: PandaPast, discipline: DisciplineId): PandaResult |
       : m.tournament?.type === "online"
         ? { lan: false }
         : {}),
+    ...(labelOf(m) && { label: labelOf(m) }),
   };
 }

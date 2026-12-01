@@ -63,6 +63,8 @@ const TABLES = [
   "meetings",
   "histories",
   "results",
+  "teamResults",
+  "teamYears",
   "ratings",
   "lineups",
   "tenures",

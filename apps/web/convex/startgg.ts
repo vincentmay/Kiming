@@ -38,7 +38,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { fingerprint } from "./ingest";
-import { result } from "./ratings";
+import { dropResult, result, writeResult } from "./results";
 import { recording } from "./validators";
 
 /**
@@ -441,16 +441,7 @@ export const putResults = internalMutation({
         }
         if (twin) continue;
       }
-      const row = await ctx.db
-        .query("results")
-        .withIndex("by_key", (q) => q.eq("key", fresh.key))
-        .first();
-      if (!row) await ctx.db.insert("results", fresh);
-      else {
-        const { _id, _creationTime, ...was } = row;
-        if (JSON.stringify(was) === JSON.stringify(fresh)) continue;
-        await ctx.db.replace("results", _id, fresh);
-      }
+      if ((await writeResult(ctx, fresh, Date.now())) === "same") continue;
       written++;
     }
     if (digest) await upsert(ctx, digest.key, digest.hash);
@@ -489,7 +480,7 @@ export const retire = internalMutation({
         .withIndex("by_key", (q) => q.eq("key", id))
         .first();
       if (counted?.source === SOURCE) {
-        await ctx.db.delete("results", counted._id);
+        await dropResult(ctx, counted);
         gone++;
       }
     }

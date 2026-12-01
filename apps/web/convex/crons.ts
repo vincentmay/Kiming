@@ -9,10 +9,12 @@ const crons = cronJobs();
 crons.interval("lichess broadcasts", { hours: 1 }, internal.lichess.sync, {});
 crons.interval("pandascore", { hours: 1 }, internal.pandascore.syncAll, {});
 
-// Every edition PandaScore has that is over, this year first and the top tier first, a few
-// hundred requests an hour until all of it is in (`pandascore.history`).
+// PandaScore's history, a few hundred requests an hour until all of it is in. First every
+// finished series of every year (`backfill.run`, HISTORY-PLAN.md phase 1, about eleven hours);
+// once that is done, or switched off (`KIMING_BACKFILL=off`), the same slot reads every edition
+// that is over, whole, this year first and the top tier first (`pandascore.history`, phase 2).
 // At a set minute, so that it does not begin together with the jobs above.
-crons.cron("pandascore history", "35 * * * *", internal.pandascore.history, {});
+crons.cron("pandascore history", "35 * * * *", internal.backfill.run, {});
 
 // Trackmania's official cups (Cup of the Day, Cup of the Week, the Elite Cup) from Nadeo's own
 // services, at twenty past, when the evening cup's knockout has just begun (`nadeo.ts`).
@@ -72,10 +74,11 @@ crons.interval("chess faces", { hours: 6 }, internal.lichess.faces, {});
 crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
 
 // Finished series for Kiming's own ratings: two years back at first, a little each hour, then
-// only what is new (`ratings.ts`).
+// only what is new (`ratings.ts`). The years before come from `backfill.run`.
 crons.interval("results", { hours: 1 }, internal.ratings.backfill, {});
 
-// Kiming's ratings, worked out afresh from those results, in Node (`ratingsNode.ts`).
+// Kiming's ratings, worked out afresh from the last two years of results, in Node
+// (`ratingsNode.ts`): it reads only the results that changed since the day before.
 crons.interval("ratings", { hours: 24 }, internal.ratingsNode.recompute, {});
 
 // Which step of which season each event is, and who is listed at the international events

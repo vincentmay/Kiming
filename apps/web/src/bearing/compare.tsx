@@ -29,6 +29,7 @@ import { type FidePlayer, useFidePlayer, useFideSearch } from "../lib/fide";
 import { withheldOf } from "../lib/later";
 import { type Meeting, useHistory, useMeetings } from "../lib/meetings";
 import { usePrefs } from "../lib/prefs";
+import { gameReachWords, useCoverage } from "../lib/results";
 import { useRatings } from "../lib/ratings";
 import { useSeasonBook, useSeasons } from "../lib/seasons";
 import { achievements } from "../lib/view";
@@ -689,8 +690,17 @@ function HeadToHead({
   unit?: string;
 }) {
   const [all, setAll] = useState(false);
+  const coverage = useCoverage(A.kind === "team" ? A.game : undefined);
   if (!met.length) return null;
   const since = met.at(-1)!.at.slice(0, 4);
+  const reach =
+    A.kind === "team" && A.game
+      ? gameReachWords(
+          board.atlas.discipline(A.game).name,
+          coverage,
+          new Date(board.now).getUTCFullYear(),
+        )
+      : "";
   const shown = all ? met : met.slice(0, 6);
   const years = [...new Set(met.map((m) => m.at.slice(0, 4)))].sort().reverse();
   const tiers = (["S", "A", "B", "C", "D"] as const).filter((t) => met.some((m) => m.tier === t));
@@ -782,6 +792,7 @@ function HeadToHead({
           />
         ))}
       </div>
+      {reach ? <p className="bx-yr-note">{reach}</p> : null}
     </>
   );
 }

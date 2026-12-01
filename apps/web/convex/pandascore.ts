@@ -119,7 +119,7 @@ class Refused extends Error {
 }
 
 /** The run has spent what it may. */
-class Spent extends Error {
+export class Spent extends Error {
   constructor() {
     super("This run's share of PandaScore's hourly allowance is spent.");
   }

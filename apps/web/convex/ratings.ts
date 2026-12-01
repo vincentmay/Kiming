@@ -8,6 +8,7 @@ import {
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import {
   type MutationCtx,
   internalAction,
@@ -16,8 +17,9 @@ import {
   query,
 } from "./_generated/server";
 import { settleResult } from "./forecasts";
+import { patchResult, result, writeResult } from "./results";
 import { disciplineId } from "./validators";
-import { HISTORY_WEEKS } from "./ratingsWalk";
+import { HISTORY_WEEKS, REACH } from "./ratingsWalk";
 
 /**
  * Kiming's own team ratings, from every finished series PandaScore lists for the rated games
@@ -26,11 +28,14 @@ import { HISTORY_WEEKS } from "./ratingsWalk";
  *
  * Two jobs. Once an hour `backfill` reads finished matches, the newest first, a hundred to a
  * page: at first back through two years, a little each hour; once that is done, only the pages
- * that are new since the last look, which is one request per game on most hours. Once a day
- * `recompute` works every game's strengths out afresh from the results it has and the line-ups
- * of who played them (`@bearing/domain/predict`, studied in docs/research/RATINGS.md), and once a
- * week adds a point to every team's history and the week's series to its season. That job runs
- * in Node (`ratingsNode.ts`), for the memory the fit needs; its reads and writes are here.
+ * that are new since the last look, which is one request per game on most hours. The years
+ * before those two come from `backfill.ts`. Once a day `recompute` works every game's strengths
+ * out afresh from the last two years of results and the line-ups of who played them
+ * (`@bearing/domain/predict`, studied in docs/research/RATINGS.md), and once a week adds a point
+ * to every team's history and the week's series to its season. That job runs in Node
+ * (`ratingsNode.ts`), for the memory the fit needs, and keeps its own copy of the two years in
+ * file storage, so that a day reads only the results that changed (`changed`); its reads and
+ * writes are here.
  *
  * The free plan allows 1,000 requests an hour and the hourly sync already uses about 300, so a
  * run of the backfill spends at most `BUDGET` of them, a second apart: PandaScore refuses bursts.
@@ -43,8 +48,6 @@ const BUDGET = 120;
 /** Between two requests. */
 const SPACING = 1000;
 const PER_PAGE = 100;
-/** How far back results are read. */
-const REACH = 730 * DAY;
 /**
  * Each look at what is new reads back a little past where the last one began, for the matches
  * that ended in the meantime but were listed late.
@@ -52,25 +55,8 @@ const REACH = 730 * DAY;
 const OVERLAP = DAY;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** A result as it is kept. */
-export const result = v.object({
-  key: v.string(),
-  game: disciplineId,
-  at: v.number(),
-  teams: v.array(v.string()),
-  names: v.array(v.string()),
-  winner: v.optional(v.number()),
-  score: v.array(v.number()),
-  tier: v.optional(v.string()),
-  league: v.optional(v.string()),
-  event: v.optional(v.string()),
-  stage: v.optional(v.string()),
-  lan: v.optional(v.boolean()),
-  source: v.optional(v.literal("start.gg")),
-});
-
 /** A league as kept beside the results (`leagues`). */
-const leagueRow = v.object({
+export const leagueRow = v.object({
   key: v.string(),
   game: disciplineId,
   name: v.string(),
@@ -78,7 +64,7 @@ const leagueRow = v.object({
 });
 
 /** Leagues as the results name them, each written only where it is new or changed. */
-async function putLeagueRows(ctx: MutationCtx, leagues: Infer<typeof leagueRow>[]) {
+export async function putLeagueRows(ctx: MutationCtx, leagues: Infer<typeof leagueRow>[]) {
   for (const doc of leagues) {
     const row = await ctx.db
       .query("leagues")
@@ -163,28 +149,11 @@ export const putResults = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { results, digest, leagues }) => {
-    for (const fresh of results) {
-      const row = await ctx.db
-        .query("results")
-        .withIndex("by_key", (q) => q.eq("key", fresh.key))
-        .first();
-      if (!row) {
-        await ctx.db.insert("results", fresh);
-        // The chance kept for the match as it began is scored now (`forecasts.ts`).
-        await settleResult(ctx, fresh);
-      } else {
-        const { _id, _creationTime, ...was } = row;
-        // What the events filled in (`fillLeagues`) stays where the payload says nothing.
-        const doc = {
-          ...fresh,
-          ...(fresh.league === undefined && was.league !== undefined && { league: was.league }),
-          ...(fresh.event === undefined && was.event !== undefined && { event: was.event }),
-          ...(fresh.stage === undefined && was.stage !== undefined && { stage: was.stage }),
-        };
-        // A result read again, as the overlap between looks does, is written only if it changed.
-        if (!same(was, doc)) await ctx.db.replace("results", _id, doc);
-      }
-    }
+    const now = Date.now();
+    for (const fresh of results)
+      // The chance kept for the match as it began is scored now (`forecasts.ts`). A result read
+      // again, as the overlap between looks does, is written only if it changed.
+      if ((await writeResult(ctx, fresh, now)) === "new") await settleResult(ctx, fresh);
     if (leagues?.length) await putLeagueRows(ctx, leagues);
     const row = await ctx.db
       .query("digests")
@@ -268,53 +237,73 @@ export const backfill = internalAction({
   },
 });
 
+/** A result as the ratings' copy keeps it (`ratingsNode.rate`): only what the fit needs. */
+const kept = v.object({
+  key: v.string(),
+  at: v.number(),
+  teams: v.array(v.string()),
+  names: v.array(v.string()),
+  winner: v.optional(v.number()),
+  score: v.array(v.number()),
+  tier: v.optional(v.string()),
+  league: v.optional(v.string()),
+  source: v.optional(v.literal("start.gg")),
+});
+const keptPage = v.object({
+  results: v.array(kept),
+  isDone: v.boolean(),
+  continueCursor: v.string(),
+});
+
+function keptOf(r: Doc<"results">): Infer<typeof kept> {
+  return {
+    key: r.key,
+    at: r.at,
+    teams: r.teams,
+    names: r.names,
+    winner: r.winner,
+    score: r.score,
+    tier: r.tier,
+    league: r.league,
+    source: r.source,
+  };
+}
+
 /**
- * One page of a game's results, the oldest first, with only what the ratings need: PandaScore's,
- * and start.gg's too where `startgg` is set (RATINGS.md §15).
+ * One page of a game's results from `from` on, the oldest first, PandaScore's and start.gg's:
+ * what the ratings' copy is built from afresh (`ratingsNode.rate`, once a month or when it is
+ * missing). The window, not the whole table: older results weigh nothing in the fit.
  */
-export const page = internalQuery({
-  args: {
-    game: disciplineId,
-    paginationOpts: paginationOptsValidator,
-    startgg: v.optional(v.boolean()),
-  },
-  returns: v.object({
-    results: v.array(
-      v.object({
-        at: v.number(),
-        teams: v.array(v.string()),
-        names: v.array(v.string()),
-        winner: v.optional(v.number()),
-        score: v.array(v.number()),
-        tier: v.optional(v.string()),
-        league: v.optional(v.string()),
-        source: v.optional(v.literal("start.gg")),
-      }),
-    ),
-    isDone: v.boolean(),
-    continueCursor: v.string(),
-  }),
-  handler: async (ctx, { game, paginationOpts, startgg }) => {
-    const found = await (
-      startgg
-        ? ctx.db.query("results").withIndex("by_game_and_at", (q) => q.eq("game", game))
-        : ctx.db
-            .query("results")
-            .withIndex("by_game_and_source_and_at", (q) =>
-              q.eq("game", game).eq("source", undefined),
-            )
-    ).paginate(paginationOpts);
+export const window = internalQuery({
+  args: { game: disciplineId, from: v.number(), paginationOpts: paginationOptsValidator },
+  returns: keptPage,
+  handler: async (ctx, { game, from, paginationOpts }) => {
+    const found = await ctx.db
+      .query("results")
+      .withIndex("by_game_and_at", (q) => q.eq("game", game).gte("at", from))
+      .paginate(paginationOpts);
     return {
-      results: found.page.map((r) => ({
-        at: r.at,
-        teams: r.teams,
-        names: r.names,
-        winner: r.winner,
-        score: r.score,
-        tier: r.tier,
-        league: r.league,
-        source: r.source,
-      })),
+      results: found.page.map(keptOf),
+      isDone: found.isDone,
+      continueCursor: found.continueCursor,
+    };
+  },
+});
+
+/**
+ * One page of a game's results written or changed after `since` (`results.seen`): all the
+ * daily ratings read of the table once their copy exists, whatever the table's size.
+ */
+export const changed = internalQuery({
+  args: { game: disciplineId, since: v.number(), paginationOpts: paginationOptsValidator },
+  returns: keptPage,
+  handler: async (ctx, { game, since, paginationOpts }) => {
+    const found = await ctx.db
+      .query("results")
+      .withIndex("by_game_and_seen", (q) => q.eq("game", game).gt("seen", since))
+      .paginate(paginationOpts);
+    return {
+      results: found.page.map(keptOf),
       isDone: found.isDone,
       continueCursor: found.continueCursor,
     };
@@ -379,7 +368,7 @@ export const meta = internalQuery({
   args: {},
   returns: v.array(metaRow),
   handler: async (ctx) => {
-    const rows = await ctx.db.query("ratingMeta").take(20);
+    const rows = await ctx.db.query("ratingMeta").take(50);
     return rows.map(({ _id, _creationTime, ...row }) => row);
   },
 });
@@ -652,7 +641,7 @@ export const fillResults = internalMutation({
         ...(row.stage === undefined && { stage: item.stage }),
       };
       if (!Object.keys(patch).length) continue;
-      await ctx.db.patch("results", row._id, patch);
+      await patchResult(ctx, row, patch, Date.now());
       written++;
     }
     await putLeagueRows(ctx, leagues);

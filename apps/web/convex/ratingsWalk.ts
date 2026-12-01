@@ -16,6 +16,13 @@ const DAY = 24 * 60 * 60 * 1000;
 export const WEEK = 7 * DAY;
 /** Weeks of history a chart shows, and the first run writes. */
 export const HISTORY_WEEKS = 26;
+/**
+ * How far back the daily fit reads: two years, the window the study tuned the model on
+ * (RATINGS.md §3.1). With a half-life of 120 days a map two years old counts 1.5% of one played
+ * today, so the many years `backfill.ts` adds before it change today's strengths by nothing
+ * worth a read; they are for the head-to-head, a team's record and the backtests.
+ */
+export const REACH = 730 * DAY;
 
 /** Monday 00:00 UTC of the week `t` falls in: the moment each week's point is fitted as of. */
 export function mondayOf(t: number): number {
@@ -66,7 +73,21 @@ export function lineupsBy(spans: Spans): (team: string, at: number) => string[] 
  */
 export const startggOnly = (team: string) => team.startsWith("sgg-");
 
-/** A result as `ratings.page` gives it. */
+/**
+ * The ratings' copy of a game's results with what changed laid over it (by key), without what
+ * has grown older than `from`; the oldest first.
+ */
+export function mergeCopy<T extends { key: string; at: number }>(
+  copy: readonly T[],
+  delta: readonly T[],
+  from: number,
+): T[] {
+  const byKey = new Map(copy.map((r) => [r.key, r]));
+  for (const r of delta) byKey.set(r.key, r);
+  return [...byKey.values()].filter((r) => r.at >= from).sort((x, y) => x.at - y.at);
+}
+
+/** A result as `ratings.window` and `ratings.changed` give it. */
 export interface KeptResult {
   at: number;
   teams: string[];

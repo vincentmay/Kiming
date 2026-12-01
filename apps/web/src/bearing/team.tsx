@@ -31,7 +31,7 @@ import { type Board, useBoard } from "./board";
 import { CompareLink } from "./compare";
 import { StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
-import { type Dot, type SideView, fieldPlace, memberOf, sideOf, standIn } from "./model";
+import { type Dot, type SideView, fieldPlace, memberOf, sideOf } from "./model";
 import {
   More,
   SquadSection,
@@ -45,6 +45,7 @@ import {
 import { orgIdOfTeam, useOrgWorld } from "./orgs";
 import { MatchRow } from "./rows";
 import { SeasonStrip } from "./season";
+import { PastRow, YearByYear } from "./team-years";
 import { CardSky, light } from "./sky";
 import {
   Disc,
@@ -610,64 +611,17 @@ function Earlier({
   /** The team's scores are hidden: who and when are said, how it ended is not. */
   hide: boolean;
 }) {
-  const { atlas, now, times } = board;
   if (!older.length) return null;
-  const year = String(new Date(now).getFullYear());
-  const when = (at: string) =>
-    at.startsWith(year) ? times.date(at) : `${times.date(at)} ${at.slice(0, 4)}`;
   return (
     <>
       <h2 className="bx-h2">
         Earlier
         {record && !hide ? <small>{record}</small> : null}
       </h2>
-      <div className="bx-panel">
-        {older.slice(0, 12).map((p) => {
-          const known = atlas.team(p.opponentId);
-          const body = (
-            <>
-              <Disc
-                size={30}
-                side={
-                  known
-                    ? sideOf(atlas, known.id)
-                    : standIn({
-                        name: p.opponent,
-                        short: p.opponent.slice(0, 2).toUpperCase(),
-                        image: p.image,
-                        person: false,
-                      })
-                }
-              />
-              <span>
-                <b>{p.opponent}</b>
-                <Meta facts={[when(p.at), p.event]} />
-              </span>
-              {hide ? (
-                <Later size="s" />
-              ) : (
-                <span
-                  className="bx-pp-out"
-                  data-w={p.won === true ? "1" : p.won === false ? "0" : ""}
-                >
-                  <b>
-                    {p.score[0]}–{p.score[1]}
-                  </b>
-                  <small>{p.won === true ? "Won" : p.won === false ? "Lost" : ""}</small>
-                </span>
-              )}
-            </>
-          );
-          return known ? (
-            <Go key={p.id} to={{ kind: "team", id: known.id }} className="bx-pp-li">
-              {body}
-            </Go>
-          ) : (
-            <div key={p.id} className="bx-pp-li">
-              {body}
-            </div>
-          );
-        })}
+      <div className="bx-panel bx-past">
+        {older.slice(0, 12).map((p) => (
+          <PastRow key={p.id} p={p} board={board} hide={hide} />
+        ))}
       </div>
     </>
   );
@@ -1030,6 +984,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
             </>
           ) : null}
           <Earlier older={older} board={board} record={record} hide={hiding} />
+          <YearByYear team={team} side={side} board={board} hide={hiding} />
           {team.discipline === "cs2" ? <Maps all={all} team={team} side={side} /> : null}
         </div>
         <div>

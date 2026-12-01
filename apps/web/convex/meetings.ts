@@ -10,6 +10,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import { type TeamSeries, seriesOfSide } from "./results";
 
 /**
  * How two sides have done against each other before, for any two the screens ask about: two
@@ -20,10 +21,8 @@ import {
  *   above all, whose players no source is asked about;
  * - what was looked up for the pair before (`meetings`), which reaches back years;
  * - each team's latest hundred series (`histories`);
- * - every series of the rated games of the last two years (`results`, by the pair).
- * The cold history of earlier years will be kept outside Convex (docs/research/HISTORY-PLAN.md:
- * `team/<id>/<year>` shards on R2, read through the cache without a Convex call). A screen
- * adds what those shards hold to what this gives, as one more layer of `mergeMeetings`.
+ * - every series of the six team games PandaScore has, back to the start of its records
+ *   (`results`, by the pair; filled in by `backfill.ts`, HISTORY-PLAN.md phase 1).
  *
  * For two teams the store has not looked up within a week, a screen asks for them (`want`):
  * one request to PandaScore for the pair, a breath apart from any other, within a budget a
@@ -176,7 +175,7 @@ export async function stored(
       results.push({
         id: r.key,
         at: new Date(r.at).toISOString(),
-        event: "",
+        event: r.label ?? "",
         score: flip ? [...r.score].reverse() : r.score,
         winner: r.winner === undefined ? undefined : flip ? 1 - r.winner : r.winner,
       });
@@ -439,8 +438,16 @@ const past = v.object({
   score: v.array(v.number()),
   won: v.optional(v.boolean()),
 });
+type Past = typeof past.type;
 
-/** A team's latest finished series, the newest first, or null where none were looked up. */
+/** Series a team's latest history holds at most. */
+const LATEST = 100;
+
+/**
+ * A team's latest finished series, the newest first, or null where the store has none: those
+ * looked up for it (`histories`, with the opponents' marks) and its series in `results`
+ * (`teamResults`), which every team of the six games has, as far back as Kiming has them.
+ */
 export const history = query({
   args: { team: v.string() },
   returns: v.union(v.null(), v.array(past)),
@@ -449,9 +456,37 @@ export const history = query({
       .query("histories")
       .withIndex("by_key", (q) => q.eq("key", team))
       .first();
-    return row ? row.games : null;
+    const sides = await ctx.db
+      .query("teamResults")
+      .withIndex("by_team_and_at", (q) => q.eq("team", team))
+      .order("desc")
+      .take(LATEST);
+    if (!row && !sides.length) return null;
+    return mergeHistory(row?.games ?? [], sides.map(seriesOfSide)).slice(0, LATEST);
   },
 });
+
+/**
+ * A team's looked-up history and its series from `results` as one list, the newest first: one
+ * entry per match, the looked-up one where both have it (it carries the opponent's mark).
+ */
+export function mergeHistory(looked: Past[], kept: TeamSeries[]): Past[] {
+  const out = new Map<string, Past>();
+  for (const g of looked) out.set(g.id, g);
+  for (const s of kept) {
+    if (out.has(s.id)) continue;
+    out.set(s.id, {
+      id: s.id,
+      at: s.at,
+      event: s.event,
+      opponentId: s.opponentId,
+      opponent: s.opponent,
+      score: s.score,
+      won: s.won,
+    });
+  }
+  return [...out.values()].sort((x, y) => y.at.localeCompare(x.at));
+}
 
 /** Whether a team's history is there and recent enough to leave alone. */
 export const historyFresh = internalQuery({

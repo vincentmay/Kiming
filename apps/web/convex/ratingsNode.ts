@@ -1,19 +1,23 @@
 "use node";
 
+import { gunzipSync, gzipSync } from "node:zlib";
+import type { DisciplineId as Game } from "@bearing/domain";
 import { PANDA_GAMES } from "@bearing/domain/pandascore";
 import { TIERS, RECENT, ratedOf, strengthOptionsFor, strengthsOf } from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalAction } from "./_generated/server";
+import { type ActionCtx, internalAction } from "./_generated/server";
 import { disciplineId } from "./validators";
 import {
   HISTORY_WEEKS,
   type KeptResult,
+  REACH,
   type Spans,
   WEEK,
   lineupsBy,
+  mergeCopy,
   mondayOf,
   seriesOf,
   shownLeagues,
@@ -37,6 +41,10 @@ const LINEUPS_READ = 1000;
 const POINTS = 400;
 /** Each look for changed line-ups reaches back a little, for a write that was still under way. */
 const LINEUPS_OVERLAP = 60 * 60 * 1000;
+/** The same for changed results. */
+const RESULTS_OVERLAP = 60 * 60 * 1000;
+/** The ratings' copy of a game's results is built afresh from the table this often. */
+const REBUILD = 30 * 24 * 60 * 60 * 1000;
 /** The games are rated half a minute apart (`rate`). */
 const GAP = 30_000;
 /**
@@ -77,6 +85,87 @@ interface Group {
   above?: number;
 }
 
+/** A result as the ratings' copy keeps it. */
+type Copied = KeptResult & { key: string };
+
+/** The ratings' copy of a game's results, gzipped JSON in file storage. */
+async function readCopy(ctx: ActionCtx, file: Id<"_storage">): Promise<Copied[] | null> {
+  const blob = await ctx.storage.get(file);
+  if (!blob) return null;
+  try {
+    return JSON.parse(gunzipSync(Buffer.from(await blob.arrayBuffer())).toString("utf8")) as Copied[];
+  } catch {
+    return null;
+  }
+}
+
+/** Every page of one of the ratings' reads of `results` (`ratings.window`, `ratings.changed`). */
+async function readAll(
+  read: (cursor: string | null) => Promise<{ results: Copied[]; isDone: boolean; continueCursor: string }>,
+): Promise<Copied[]> {
+  const out: Copied[] = [];
+  let cursor: string | null = null;
+  do {
+    const found = await read(cursor);
+    out.push(...found.results);
+    cursor = found.isDone ? null : found.continueCursor;
+  } while (cursor);
+  return out;
+}
+
+/**
+ * A game's results of the last two years (`REACH`), as the fit reads them. Kept as a copy in
+ * file storage between runs (`results:<game>` in `ratingMeta`): a run reads only the results
+ * written or changed since the last (`ratings.changed`), lays them over the copy and writes it
+ * back. Once a month, or where the copy is missing or was marked stale (a result removed), it is
+ * built afresh from the table's last two years (`ratings.window`). So a day costs a few hundred
+ * rows of database reads however many years `results` holds, and a month one read of two years.
+ * A run that only goes on with the walk takes the copy as it is.
+ */
+async function resultsOf(
+  ctx: ActionCtx,
+  game: string,
+  metas: Meta[],
+  now: number,
+  walking: boolean,
+): Promise<Copied[]> {
+  const key = `results:${game}`;
+  const kept = metas.find((m) => m.key === key);
+  const from = now - REACH;
+  let copy = kept?.file ? await readCopy(ctx, kept.file) : null;
+  if (walking && copy) return copy.filter((r) => r.at >= from);
+  const fresh = !copy || !kept || now - kept.at > REBUILD;
+  let rows: Copied[];
+  let built = kept?.at ?? now;
+  if (fresh) {
+    rows = await readAll((cursor) =>
+      ctx.runQuery(internal.ratings.window, {
+        game: game as Game,
+        from,
+        paginationOpts: { numItems: READ, cursor },
+      }),
+    );
+    built = now;
+  } else {
+    const delta = await readAll((cursor) =>
+      ctx.runQuery(internal.ratings.changed, {
+        game: game as Game,
+        since: (kept.mark ?? 0) - RESULTS_OVERLAP,
+        paginationOpts: { numItems: READ, cursor },
+      }),
+    );
+    rows = mergeCopy(copy!, delta, from);
+    // Nothing new, and nothing grown too old: the copy stands as it is.
+    if (!delta.length && rows.length === copy!.length) return rows;
+  }
+  copy = null;
+  const file = await ctx.storage.store(
+    new Blob([gzipSync(JSON.stringify(rows))], { type: "application/gzip" }),
+  );
+  await ctx.runMutation(internal.ratings.putMeta, { key, at: built, file, mark: now });
+  return rows;
+}
+
 /** Write a list in batches through a mutation. */
 async function inBatches<T>(list: T[], size: number, write: (part: T[]) => Promise<unknown>) {
   for (let i = 0; i < list.length; i += size) await write(list.slice(i, i + size));
@@ -88,10 +177,10 @@ async function inBatches<T>(list: T[], size: number, write: (part: T[]) => Promi
  * the Monday's point of every team's and group's history and the week's series counted into
  * each team's season.
  *
- * What it reads: the game's results, whole, a page at a time (as the ratings always have), and
- * of `lineups` only the rows changed since its last run. The line-ups it has read are kept in
- * file storage, one file a game, rewritten only when one of them changed. The first run reads
- * every line-up once and writes half a year of history.
+ * What it reads: of `results` and of `lineups` only the rows changed since its last run (each
+ * game's `rate` reads its own results, `resultsOf`). What it has read of both is kept in file
+ * storage, a file a game for each, rewritten only when something in it changed. The first run
+ * reads two years of results and every line-up once, and writes half a year of history.
  */
 export const recompute = internalAction({
   args: {},
@@ -197,26 +286,10 @@ export const rate = internalAction({
     spans = {};
 
     {
-      // start.gg's sets count only once switched on, after the backtest of RATINGS.md §15; until
-      // then they are not even read.
+      // start.gg's sets count only once switched on, after the backtest of RATINGS.md §15.
       const startgg = process.env.STARTGG_RATINGS === "on";
-      const stored: KeptResult[] = [];
-      let page: string | null = null;
-      do {
-        const found: {
-          results: KeptResult[];
-          isDone: boolean;
-          continueCursor: string;
-        } = await ctx.runQuery(internal.ratings.page, {
-          game,
-          paginationOpts: { numItems: READ, cursor: page },
-          startgg,
-        });
-        stored.push(...found.results);
-        page = found.isDone ? null : found.continueCursor;
-      } while (page);
+      const stored = await resultsOf(ctx, game, metas, started, !!walking);
       const { list, names } = seriesOf(stored, lineupAt, { startgg });
-      stored.length = 0;
 
       // A run that goes on with the walk leaves the strengths as the run before it wrote them.
       if (!walking) {

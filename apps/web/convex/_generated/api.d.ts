@@ -10,6 +10,7 @@
 
 import type * as account from "../account.js";
 import type * as alerts from "../alerts.js";
+import type * as backfill from "../backfill.js";
 import type * as ballchasing from "../ballchasing.js";
 import type * as calendars from "../calendars.js";
 import type * as clerk from "../clerk.js";
@@ -36,6 +37,7 @@ import type * as ratings from "../ratings.js";
 import type * as ratingsNode from "../ratingsNode.js";
 import type * as ratingsWalk from "../ratingsWalk.js";
 import type * as repair from "../repair.js";
+import type * as results from "../results.js";
 import type * as rocket from "../rocket.js";
 import type * as rosters from "../rosters.js";
 import type * as sample from "../sample.js";
@@ -68,6 +70,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   account: typeof account;
   alerts: typeof alerts;
+  backfill: typeof backfill;
   ballchasing: typeof ballchasing;
   calendars: typeof calendars;
   clerk: typeof clerk;
@@ -94,6 +97,7 @@ declare const fullApi: ApiFromModules<{
   ratingsNode: typeof ratingsNode;
   ratingsWalk: typeof ratingsWalk;
   repair: typeof repair;
+  results: typeof results;
   rocket: typeof rocket;
   rosters: typeof rosters;
   sample: typeof sample;
