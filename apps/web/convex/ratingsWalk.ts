@@ -1,40 +1,24 @@
 import {
-  PlayerElo,
+  REACH,
   RECENT,
   type SeriesPlayed,
-  Strengths,
-  bestOfScore,
-  blendOutcome,
-  blendedRating,
-  eloMap,
-  seriesOutcome,
+  type Strengths,
+  WEEK,
+  mondayOf,
   strengthOptionsFor,
+  walkDays,
 } from "@bearing/domain/predict";
 
 /**
  * The pure part of Kiming's ratings jobs (`ratingsNode.ts`, `ratings.ts`): weeks, line-ups in
- * days, and the walk week by week that gives the history and the seasons. No Convex functions
+ * days, and the walk day by day that gives the history and the seasons. No Convex functions
  * here, so that both the Node actions and the queries may import it.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
-export const WEEK = 7 * DAY;
-/** Weeks of history a chart shows, and the first run writes. */
+export { REACH, WEEK, mondayOf };
+/** Weeks of history the store keeps and a chart reads from it; the years before are on R2. */
 export const HISTORY_WEEKS = 26;
-/**
- * How far back the strengths' fit reads: two years, the window the study tuned the model on
- * (RATINGS.md §3.1). With a half-life of 180 days a map two years old counts 6% of one played
- * today. The player Elo that the forecast blends in (RATINGS-V2.md §11.1) reads every year: run
- * over the last two alone, it forecast worse (Siege +0.003 log-loss, `build-check.ts`).
- */
-export const REACH = 730 * DAY;
-
-/** Monday 00:00 UTC of the week `t` falls in: the moment each week's point is fitted as of. */
-export function mondayOf(t: number): number {
-  const day = Math.floor(t / DAY);
-  // Day 0 (1970-01-01) was a Thursday, three days after a Monday.
-  return (day - ((day + 3) % 7)) * DAY;
-}
 
 /** A game's event line-ups as the recompute keeps them: by line-up row, each team's spans in days. */
 export type Spans = Record<string, { team: string; spans: [number, number, string[]][] }>;
@@ -69,6 +53,26 @@ export function lineupsBy(spans: Spans): (team: string, at: number) => string[] 
     for (const s of byTeam.get(team) ?? [])
       if (s[0] <= day && day <= s[1] && (!best || s[1] - s[0] < best[1] - best[0])) best = s;
     return best?.[2];
+  };
+}
+
+/**
+ * RATINGS-V2.md §9.4: the line-up a team fielded last on or before a moment (its latest event
+ * span that began by then), or null where none is known: for reading a fit of the past "as
+ * known now" with the players of that time, never the latest (the study's `lineupAsOf`).
+ */
+export function lineupsAsOf(spans: Spans): (team: string, at: number) => string[] | null {
+  const byTeam = new Map<string, [number, number, string[]][]>();
+  for (const row of Object.values(spans)) {
+    const list = byTeam.get(row.team) ?? [];
+    list.push(...row.spans);
+    byTeam.set(row.team, list);
+  }
+  return (team, at) => {
+    const day = Math.floor(at / DAY);
+    let best: [number, number, string[]] | undefined;
+    for (const s of byTeam.get(team) ?? []) if (s[0] <= day && (!best || s[0] > best[0])) best = s;
+    return best?.[2] ?? null;
   };
 }
 
@@ -138,12 +142,34 @@ export function seriesOf(
   return { list, names };
 }
 
-/** One weekly point of a team's or a group's history. */
+/**
+ * One point of a team's or a group's history (RATINGS-V2.md §9.3–9.4): a team's at the end of
+ * each day it played and each Monday while idle, with the strengths' own rating and the player
+ * Elo's beside the blended one; a group's each Monday.
+ */
 export interface Point {
   key: string;
   at: number;
   rating: number;
   deviation: number;
+  smoother?: number;
+  elo?: number;
+}
+
+/** One series of a team, as its last ten are kept (`ratings.putRecent`). */
+export interface RecentSeries {
+  at: number;
+  opponent: string;
+  /** 1 won, 0 lost, 0.5 drawn. */
+  won: number;
+  /** The chance it was given before the series (a draw counting half). */
+  p: number;
+}
+
+/** The series a team played in the weeks walked, oldest first. */
+export interface RecentDelta {
+  team: string;
+  series: RecentSeries[];
 }
 
 /** Weeks of a team's season, to be added to what is kept (`ratings.putSeasons`). */
@@ -164,14 +190,15 @@ export interface SeasonDelta {
 export const groupKey = (game: string, group: string) => `group:${game}:${group}`;
 
 /**
- * Week by week from `from` to `to` (both Mondays): each team's and each tier's strength as
- * fitted that Monday from the results before it, and each series of those weeks with the chance
- * the fit of the Monday before gave it (RATINGS.md §9.1, §9.3). Points before `keep` are
- * worked out (a season's peak needs them) but not handed back. A season is counted only where
- * it began at `seasons` or later: the first walk counts only from a season's first day, so that
- * none is counted from its middle; a walk that carries on from the last counts every week.
- * With `until` (a time on the clock) the walk stops at the first Monday past it, which it
- * hands back as `through`, so that another run can go on from there; else `through` is `to`.
+ * Day by day from `from` to `to` (both Mondays, `walkDays`): each team's point at the end of
+ * every day it played and each Monday while idle, each tier's and league's each Monday, and each
+ * series of those weeks with the chance the fit before its day gave it (RATINGS.md §9.1, §9.3;
+ * RATINGS-V2.md §9.4). Points before `keep` are worked out (a season's peak needs them) but not
+ * handed back; a walk that carries on from the last keeps those after its first Monday. A season is counted only where it began at `seasons` or later: the first walk
+ * counts only from a season's first day, so that none is counted from its middle; a walk that
+ * carries on from the last counts every week. With `until` (a time on the clock) the walk stops
+ * at the first Monday past it, which it hands back as `through`, so that another run can go on
+ * from there; else `through` is `to`.
  */
 export function walkWeeks(
   game: string,
@@ -183,22 +210,11 @@ export function walkWeeks(
     seasons: firstSeason = from,
     until,
   }: { from: number; to: number; keep?: number; seasons?: number; until?: number },
-): { points: Point[]; seasons: SeasonDelta[]; through: number } {
+): { points: Point[]; seasons: SeasonDelta[]; recent: RecentDelta[]; through: number } {
   const sorted = [...results].sort((x, y) => x.at - y.at);
-  const model = new Strengths(strengthOptionsFor(game));
-  // RATINGS-V2.md §11.1: the player Elo runs beside the strengths over every result, in order.
-  const elo = new PlayerElo();
-  const add = (r: SeriesPlayed) => {
-    model.add(r);
-    elo.add(r);
-  };
-  /** A team's shown rating as it stands, the strengths' blended with its Elo; 1500 if unseen. */
-  const shown = (team: string) => {
-    const s = model.strength(team);
-    return s ? blendedRating(s.rating, elo.teamRating(team)) : 1500;
-  };
   const points: Point[] = [];
   const seasons = new Map<string, SeasonDelta>();
+  const recent = new Map<string, RecentSeries[]>();
   const yearOf = (t: number) => String(new Date(t).getUTCFullYear());
   const counted = (t: number) => Date.UTC(new Date(t).getUTCFullYear(), 0, 1) >= firstSeason;
   const seasonOf = (team: string, t: number) => {
@@ -211,86 +227,94 @@ export function walkWeeks(
     }
     return s;
   };
-  let i = 0;
-  while (i < sorted.length && sorted[i]!.at < from) add(sorted[i++]!);
-  let through = from;
-  for (let at = from; at <= to; at += WEEK) {
-    // At least one week on, so that a walk carried on in runs always gets further.
-    if (at > from + WEEK && until !== undefined && Date.now() > until) break;
-    through = at;
-    if (at > from) {
-      // The week's series, each with the chance the fit of its Monday gave it.
-      while (i < sorted.length && sorted[i]!.at < at) {
-        const r = sorted[i++]!;
-        // The chance it was given: the Monday's fit, blended with the player Elo as it stood
-        // just before the series (RATINGS-V2.md §11.1), both with the line-ups that played it.
-        const eloChance = eloMap(
-          elo.seriesSide(r.teams[0], r.lineups?.[0]) - elo.seriesSide(r.teams[1], r.lineups?.[1]),
-        );
-        const ra = shown(r.teams[0]);
-        const rb = shown(r.teams[1]);
-        add(r);
-        if (!counted(r.at)) continue;
-        const bestOf = bestOfScore(r.score ?? []);
-        const f = blendOutcome(
-          model.forecast(r.teams[0], r.teams[1], {
-            bestOf,
-            now: r.at,
-            tier: r.tier,
-            lineups: r.lineups,
-          }),
-          seriesOutcome(eloChance, bestOf),
-        );
+  const groups = (at: number, model: Strengths) => {
+    for (const [tier, m] of Object.entries(model.middles()))
+      points.push({
+        key: groupKey(game, `tier:${tier}`),
+        at,
+        rating: Math.round(m.rating),
+        deviation: Math.round(m.deviation),
+      });
+    // A league's history starts at its first week under the gate (RATINGS.md §11.6).
+    for (const l of shownLeagues(model, at))
+      points.push({
+        key: groupKey(game, l.key),
+        at,
+        rating: Math.round(l.rating),
+        deviation: Math.round(l.deviation),
+      });
+  };
+  const through = walkDays(
+    sorted,
+    strengthOptionsFor(game),
+    { from, to, until },
+    {
+      series(r, f, [ra, rb]) {
+        const won = (side: number) => (r.winner === undefined ? 0.5 : r.winner === side ? 1 : 0);
         const sides = [
-          { team: r.teams[0], p: f.win + f.draw / 2, opponent: rb, won: r.winner === 0 },
-          { team: r.teams[1], p: f.loss + f.draw / 2, opponent: ra, won: r.winner === 1 },
+          {
+            team: r.teams[0],
+            p: f.win + f.draw / 2,
+            opponent: r.teams[1],
+            rating: rb,
+            won: won(0),
+          },
+          {
+            team: r.teams[1],
+            p: f.loss + f.draw / 2,
+            opponent: r.teams[0],
+            rating: ra,
+            won: won(1),
+          },
         ];
         for (const side of sides) {
+          const list = recent.get(side.team) ?? [];
+          list.push({
+            at: r.at,
+            opponent: side.opponent,
+            won: side.won,
+            p: Math.round(side.p * 1000) / 1000,
+          });
+          recent.set(side.team, list);
+          if (!counted(r.at)) continue;
           const s = seasonOf(side.team, r.at);
           s.played++;
-          s.won += r.winner === undefined ? 0.5 : side.won ? 1 : 0;
+          s.won += side.won;
           s.expected += side.p;
           s.variance += side.p * (1 - side.p);
-          s.schedule += side.opponent;
+          s.schedule += side.rating;
         }
-      }
-    }
-    model.forget(at - REACH);
-    model.fit(at);
-    for (const s of model.strengths()) {
-      if (at - s.lastPlayed > RECENT) continue;
-      const p = {
-        key: s.team,
-        at,
-        rating: Math.round(blendedRating(s.rating, elo.teamRating(s.team))),
-        deviation: Math.round(s.deviation),
-      };
-      if (at >= keep) points.push(p);
-      if (!counted(at) || s.lastPlayed < Date.UTC(new Date(at).getUTCFullYear(), 0, 1)) continue;
-      const season = seasonOf(s.team, at);
-      if (!season.peak || p.rating > season.peak.rating) season.peak = { at, rating: p.rating };
-      season.start ??= { at, rating: p.rating };
-    }
-    if (at >= keep) {
-      for (const [tier, m] of Object.entries(model.middles()))
-        points.push({
-          key: groupKey(game, `tier:${tier}`),
-          at,
-          rating: Math.round(m.rating),
-          deviation: Math.round(m.deviation),
-        });
-      // A league's history starts at its first week under the gate (RATINGS.md §11.6).
-      for (const l of shownLeagues(model, at))
-        points.push({
-          key: groupKey(game, l.key),
-          at,
-          rating: Math.round(l.rating),
-          deviation: Math.round(l.deviation),
-        });
-    }
-  }
+      },
+      point(p) {
+        const point: Point = {
+          key: p.team,
+          at: p.at,
+          rating: p.rating,
+          deviation: p.deviation,
+          smoother: p.smoother,
+          ...(p.elo !== undefined && { elo: p.elo }),
+        };
+        if (p.at >= keep) points.push(point);
+        // A season's peak and start: from the points of a team that has played in its year.
+        const year = Date.UTC(new Date(p.at).getUTCFullYear(), 0, 1);
+        if (!counted(p.at) || p.lastPlayed < year) return;
+        const season = seasonOf(p.team, p.at);
+        if (!season.peak || p.rating > season.peak.rating)
+          season.peak = { at: p.at, rating: p.rating };
+        season.start ??= { at: p.at, rating: p.rating };
+      },
+      fitted(at, model, monday) {
+        if (monday && at >= keep) groups(at, model);
+      },
+    },
+  );
   for (const s of seasons.values()) s.through = through;
-  return { points, seasons: [...seasons.values()], through };
+  return {
+    points,
+    seasons: [...seasons.values()],
+    recent: [...recent].map(([team, series]) => ({ team, series })),
+    through,
+  };
 }
 
 /** §11.6: a league is shown only while its gap to the others is surer than this, in points. */

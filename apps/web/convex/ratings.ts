@@ -370,6 +370,7 @@ const metaRow = v.object({
   week: v.optional(v.number()),
   file: v.optional(v.id("_storage")),
   mark: v.optional(v.number()),
+  model: v.optional(v.string()),
 });
 
 /** Where the ratings' jobs stand: a few rows. */
@@ -521,16 +522,23 @@ const point = v.object({
   at: v.number(),
   rating: v.number(),
   deviation: v.number(),
+  smoother: v.optional(v.number()),
+  elo: v.optional(v.number()),
 });
 
+/** How long a point is kept: the store's half year, and a week to spare. */
+const KEPT = (HISTORY_WEEKS + 1) * 7 * DAY;
+
 /**
- * Weekly points, oldest first. A point is written only after the key's last one, and only where
- * it would not say the same: a gap in the history means the figure did not move.
+ * Points, oldest first, of one model (`teamModelOf`). A point is written only after the key's
+ * last one, and only where it would not say the same: a gap in the history means the figure did
+ * not move. Points of the key older than the half year kept go as a new one comes (the years
+ * before are files on R2). Reads per point: the key's last row and the few that age out.
  */
 export const putHistory = internalMutation({
-  args: { game: disciplineId, points: v.array(point) },
+  args: { game: disciplineId, points: v.array(point), model: v.optional(v.string()) },
   returns: v.number(),
-  handler: async (ctx, { game, points }) => {
+  handler: async (ctx, { game, points, model }) => {
     let written = 0;
     for (const p of points) {
       const last = await ctx.db
@@ -540,10 +548,95 @@ export const putHistory = internalMutation({
         .first();
       if (last && (last.at >= p.at || (last.rating === p.rating && last.deviation === p.deviation)))
         continue;
-      await ctx.db.insert("ratingHistory", { game, ...p });
+      await ctx.db.insert("ratingHistory", { game, ...p, ...(model && { model }) });
       written++;
+      const old = await ctx.db
+        .query("ratingHistory")
+        .withIndex("by_key_and_at", (q) => q.eq("key", p.key).lt("at", p.at - KEPT))
+        .take(20);
+      for (const row of old) await ctx.db.delete("ratingHistory", row._id);
     }
     return written;
+  },
+});
+
+/**
+ * A model's change (RATINGS-V2.md §9.3): the kept history of the teams and groups named goes,
+ * so that the walk of the new model writes it afresh. A page of keys at a time; returns whether
+ * a key had more rows than one call takes.
+ */
+export const dropHistory = internalMutation({
+  args: { keys: v.array(v.string()) },
+  returns: v.boolean(),
+  handler: async (ctx, { keys }) => {
+    let more = false;
+    for (const key of keys) {
+      const rows = await ctx.db
+        .query("ratingHistory")
+        .withIndex("by_key_and_at", (q) => q.eq("key", key))
+        .take(400);
+      for (const row of rows) await ctx.db.delete("ratingHistory", row._id);
+      if (rows.length === 400) more = true;
+    }
+    return more;
+  },
+});
+
+/** One page of a game's rated teams' ids: the keys of its kept history. */
+export const teamsPage = internalQuery({
+  args: { game: disciplineId, paginationOpts: paginationOptsValidator },
+  returns: v.object({
+    teams: v.array(v.string()),
+    isDone: v.boolean(),
+    continueCursor: v.string(),
+  }),
+  handler: async (ctx, { game, paginationOpts }) => {
+    const found = await ctx.db
+      .query("ratings")
+      .withIndex("by_game_and_rank", (q) => q.eq("game", game))
+      .paginate(paginationOpts);
+    return {
+      teams: found.page.map((r) => r.team),
+      isDone: found.isDone,
+      continueCursor: found.continueCursor,
+    };
+  },
+});
+
+const recentSeries = v.object({
+  at: v.number(),
+  opponent: v.string(),
+  won: v.number(),
+  p: v.number(),
+});
+
+/** How many of a team's series are kept against what its rating said (§7.2). */
+export const RECENT_SERIES = 10;
+
+/**
+ * The series of the weeks walked laid over each team's last ten, by time and opponent (a week
+ * walked twice adds nothing twice). Written only where the list changed.
+ */
+export const putRecent = internalMutation({
+  args: {
+    game: disciplineId,
+    recent: v.array(v.object({ team: v.string(), series: v.array(recentSeries) })),
+  },
+  returns: v.null(),
+  handler: async (ctx, { game, recent }) => {
+    for (const { team, series } of recent) {
+      const row = await ctx.db
+        .query("ratingRecent")
+        .withIndex("by_team", (q) => q.eq("team", team))
+        .first();
+      const byKey = new Map((row?.series ?? []).map((x) => [`${x.at}|${x.opponent}`, x]));
+      for (const x of series) byKey.set(`${x.at}|${x.opponent}`, x);
+      const next = [...byKey.values()].sort((a, b) => a.at - b.at).slice(-RECENT_SERIES);
+      if (!row) await ctx.db.insert("ratingRecent", { team, game, series: next });
+      else if (!same(row.series, next))
+        await ctx.db.patch("ratingRecent", row._id, { series: next });
+    }
+    return null;
   },
 });
 
@@ -800,17 +893,29 @@ export const groups = query({
   },
 });
 
+/** Points a key's read takes at most: a half year of match days and idle Mondays. */
+const HISTORY_POINTS = 200;
+
 /**
- * The latest weekly points of each key named (a team's id, or a group's history key), oldest
- * first: the last `HISTORY_WEEKS` written, which reach further back where some weeks did not
- * change. Sixty keys at most.
+ * The kept points of each key named (a team's id, or a group's history key), oldest first: the
+ * half year up to the key's latest point (RATINGS-V2.md §9.3; the years before are on R2). Sixty
+ * keys at most, 200 points a key.
  */
 export const history = query({
   args: { keys: v.array(v.string()) },
   returns: v.array(
     v.object({
       key: v.string(),
-      points: v.array(v.object({ at: v.number(), rating: v.number(), deviation: v.number() })),
+      points: v.array(
+        v.object({
+          at: v.number(),
+          rating: v.number(),
+          deviation: v.number(),
+          smoother: v.optional(v.number()),
+          elo: v.optional(v.number()),
+        }),
+      ),
+      model: v.optional(v.string()),
     }),
   ),
   handler: async (ctx, { keys }) => {
@@ -820,14 +925,36 @@ export const history = query({
         .query("ratingHistory")
         .withIndex("by_key_and_at", (q) => q.eq("key", key))
         .order("desc")
-        .take(HISTORY_WEEKS);
+        .take(HISTORY_POINTS);
       if (!rows.length) continue;
+      const newest = rows[0]!;
+      const kept = rows.filter((r) => r.at > newest.at - HISTORY_WEEKS * 7 * DAY).reverse();
       out.push({
         key,
-        points: rows.reverse().map(({ at, rating, deviation }) => ({ at, rating, deviation })),
+        points: kept.map(({ at, rating, deviation, smoother, elo }) => ({
+          at,
+          rating,
+          deviation,
+          ...(smoother !== undefined && { smoother }),
+          ...(elo !== undefined && { elo }),
+        })),
+        ...(newest.model && { model: newest.model }),
       });
     }
     return out;
+  },
+});
+
+/** A team's last ten series against what its rating said before each; null where none is kept. */
+export const recent = query({
+  args: { team: v.string() },
+  returns: v.union(v.null(), v.array(recentSeries)),
+  handler: async (ctx, { team }) => {
+    const row = await ctx.db
+      .query("ratingRecent")
+      .withIndex("by_team", (q) => q.eq("team", team))
+      .first();
+    return row?.series ?? null;
   },
 });
 
