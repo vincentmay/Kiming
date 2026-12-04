@@ -10,7 +10,6 @@ import {
   type Team,
   type Tournament,
   ordinal,
-  playerForm,
 } from "@bearing/domain";
 import type { Rated } from "@bearing/domain/rating";
 import { CLUB_ORGS, type ClubLine, clubTable } from "@bearing/domain/seasons";
@@ -42,7 +41,7 @@ import { type SideView, memberOf, sideOf, summarize } from "./model";
 import { type Org, answersTo, orgById, orgIdOfTeam, orgSide, teamsOf, useOrgWorld } from "./orgs";
 import { More } from "./roster";
 import { CardSky } from "./sky";
-import { type EventLine, eventsOf, formFor, lineupOf, rankOf } from "./team";
+import { type EventLine, eventsOf, lineupOf, rankOf } from "./team";
 import { Champ, Disc, EventFace, Later, Role, TopCard, Waiting, positionOf } from "./ui";
 import { rankingLabel } from "./systems";
 
@@ -1119,7 +1118,7 @@ function TeamsCompare({
       </div>
       <div className="bx-cmp-grid">
         <div>
-          <Lineups board={board} A={A} B={B} hide={hide} />
+          <Lineups board={board} A={A} B={B} />
         </div>
         {hide ? null : (
           <div>
@@ -1226,7 +1225,7 @@ function Run({
 const POSITIONS = ["top", "jungle", "mid", "bot", "support"];
 
 /** The two line-ups, position against position where the game has positions (League). */
-function Lineups({ board, A, B, hide }: { board: Board; A: Subject; B: Subject; hide: boolean }) {
+function Lineups({ board, A, B }: { board: Board; A: Subject; B: Subject }) {
   const { atlas } = board;
   const game = A.game!;
   const sides = [A.id, B.id].map((id) => {
@@ -1236,7 +1235,6 @@ function Lineups({ board, A, B, hide }: { board: Board; A: Subject; B: Subject; 
   if (!sides.some((s) => s.playing.length)) return null;
   const person = (i: number, p: (typeof sides)[number]["playing"][number] | undefined) => {
     if (!p) return <span className="bx-cmp-lp" data-end={i ? "" : undefined} />;
-    const form = hide ? undefined : formFor(sides[i]!.matches, p.player.id, game);
     return (
       <Go
         to={{ kind: "player", id: p.player.id }}
@@ -1246,7 +1244,6 @@ function Lineups({ board, A, B, hide }: { board: Board; A: Subject; B: Subject; 
         <Disc side={memberOf(atlas, p.player.id, sides[i]!.id)} size={34} />
         <span>
           <b>{p.player.handle}</b>
-          {form ? <small data-p={form.provisional ? "" : undefined}>{form.value}</small> : null}
         </span>
       </Go>
     );
@@ -1476,8 +1473,6 @@ function PlayersCompare({
   const game = A.game!;
   const sa = statsOf(matches[0], A.id);
   const sb = statsOf(matches[1], B.id);
-  const fa = playerForm(matches[0], A.id, game);
-  const fb = playerForm(matches[1], B.id, game);
   const [all, setAll] = useState(false);
   const lol = game === "lol";
   if (hide)
@@ -1521,7 +1516,6 @@ function PlayersCompare({
       <div className="bx-cmp-grid">
         <div className="bx-panel bx-cmp-pad">
           <Heads A={A} B={B} />
-          <Duel label="Form" a={fa?.rating} b={fb?.rating} show={(n) => n.toFixed(2)} />
           <Duel
             label="Games won"
             {...pair((s) => s.won / s.games)}
@@ -1571,15 +1565,6 @@ function PlayersCompare({
           )}
         </div>
         <div>
-          {fa?.recent.length || fb?.recent.length ? (
-            <div className="bx-panel bx-cmp-pad">
-              <h3 className="bx-cmp-h3">Form, game by game</h3>
-              <FormLines
-                a={[...(fa?.recent ?? [])].reverse()}
-                b={[...(fb?.recent ?? [])].reverse()}
-              />
-            </div>
-          ) : null}
           {lol && (sa?.pool.length || sb?.pool.length) ? (
             <div className="bx-panel bx-cmp-pad bx-cmp-pools">
               <h3 className="bx-cmp-h3">Champions</h3>
@@ -1631,73 +1616,6 @@ function LaneRow({ g, board }: { g: LaneGame; board: Board }) {
       </span>
       {side(g.b, "b")}
     </Link>
-  );
-}
-
-/** The scores of each one's latest games as two lines, 1.00 (level) drawn across. */
-function FormLines({ a, b }: { a: number[]; b: number[] }) {
-  const [ref, width] = useWidth();
-  const H = 150;
-  const pad = 14;
-  const right = 40;
-  const all = [...a, ...b, 1];
-  const hi = Math.max(...all) + 0.1;
-  const lo = Math.min(...all) - 0.1;
-  const n = Math.max(a.length, b.length, 2);
-  const X = (i: number, len: number) => pad + ((i + (n - len)) / (n - 1)) * (width - pad - right);
-  const Y = (v: number) => pad + ((hi - v) / (hi - lo)) * (H - pad * 2);
-  return (
-    <div ref={ref} className="bx-cmp-run">
-      {width ? (
-        <svg
-          width={width}
-          height={H}
-          viewBox={`0 0 ${width} ${H}`}
-          role="img"
-          aria-label="Form over the latest games"
-        >
-          <line
-            x1={pad}
-            x2={width - right}
-            y1={Y(1)}
-            y2={Y(1)}
-            className="bx-cmp-axis"
-            data-dash=""
-          />
-          <text x={width - right + 6} y={Y(1) + 4} className="bx-cmp-tick">
-            1.00
-          </text>
-          {(
-            [
-              ["a", a],
-              ["b", b],
-            ] as const
-          ).map(([s, list]) =>
-            list.length ? (
-              <g key={s}>
-                <polyline
-                  points={list
-                    .map((v, i) => `${X(i, list.length).toFixed(1)},${Y(v).toFixed(1)}`)
-                    .join(" ")}
-                  className="bx-cmp-walk"
-                  data-s={s}
-                />
-                {list.map((v, i) => (
-                  <circle
-                    key={i}
-                    cx={X(i, list.length)}
-                    cy={Y(v)}
-                    r={3}
-                    className="bx-cmp-dot"
-                    data-s={s}
-                  />
-                ))}
-              </g>
-            ) : null,
-          )}
-        </svg>
-      ) : null}
-    </div>
   );
 }
 

@@ -60,7 +60,6 @@ import {
   PersonRow,
   countryFact,
   eventsOf,
-  formFor,
   formOf,
   points,
   rankOf,
@@ -1134,12 +1133,6 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   const subject = team?.id ?? player.id;
   const totals = playerTotals(matches, player.id);
   const form = formOf(matches, player.id, unit);
-  // Kiming's own form of the player, from every game with a line of theirs the page has whole.
-  const rated = formFor(
-    team ? [...new Map([...own, ...matches].map((m) => [m.id, m])).values()] : own,
-    player.id,
-    player.discipline,
-  );
   // While the viewer keeps results of the player's teams back, a career event that reaches into
   // the time of the first match kept back tells nothing of how it went. Where no such match is
   // at hand, this year's events are kept back.
@@ -1264,22 +1257,8 @@ export function PlayerPage({ playerId }: { playerId: string }) {
         ]
       : []),
     ...(standing ? [standing] : []),
-    // The player's form, with what it rests on: over how many games, measured against whom.
-    // Under ten games it is provisional, and quieter.
-    ...(rated
-      ? [
-          {
-            value: rated.provisional ? (
-              <span className="bx-fig-p">{rated.value}</span>
-            ) : (
-              rated.value
-            ),
-            label: `${rated.provisional ? "Provisional form" : "Form"} over ${rated.games} ${rated.games === 1 ? "game" : "games"}, ${rated.basis}`,
-          },
-        ]
-      : form
-        ? [{ value: form.value, label: `${form.label.replace(/,/, " over")}` }]
-        : []),
+    // What the source's lines add up to: its own rating of the player, or kills and assists a death.
+    ...(form ? [{ value: form.value, label: `${form.label.replace(/,/, " over")}` }] : []),
     ...(totals && rocket
       ? [
           { value: totals.goals!, label: "Goals" },
@@ -1493,9 +1472,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
                     atlas={atlas}
                     player={mate}
                     stint={theirs}
-                    form={
-                      formFor(matches, mate.id, player.discipline) ?? formOf(matches, mate.id, unit)
-                    }
+                    form={formOf(matches, mate.id, unit)}
                   />
                 ))}
               </div>

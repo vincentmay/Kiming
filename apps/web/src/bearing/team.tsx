@@ -2,7 +2,6 @@ import "./pages-people.css";
 import "./pages-rank.css";
 import {
   type Atlas,
-  type DisciplineId,
   type Follow,
   type Match,
   type Player,
@@ -12,7 +11,6 @@ import {
   type Tournament,
   countryName,
   ordinal,
-  playerForm,
   playerTotals,
   tournamentStatus,
 } from "@bearing/domain";
@@ -463,39 +461,6 @@ export interface Form {
   provisional?: boolean;
 }
 
-/** Whom a player's form is measured against, by game (`gameScore` in the domain). */
-const FORM_BASIS: Partial<Record<DisciplineId, string>> = {
-  lol: "vs lane opponents",
-  "rocket-league": "vs the other five",
-};
-
-/**
- * A player's form as Kiming rates it (`playerForm` in the domain): 1.00 is level with whom they
- * played against, over their latest games with lines, the latest weighing most. Under ten games
- * it is provisional. League and Rocket League only: Counter-Strike's games have no lines of
- * players, and chess and Trackmania are rated otherwise. For a page's hero and its line-ups,
- * the match page's among them.
- */
-export function formFor(
-  matches: Match[],
-  playerId: string,
-  game: DisciplineId,
-): (Form & { games: number; basis: string }) | undefined {
-  const basis = FORM_BASIS[game];
-  if (!basis) return undefined;
-  const form = playerForm(matches, playerId, game);
-  if (!form) return undefined;
-  const over = `${form.games} ${form.games === 1 ? "game" : "games"}`;
-  return {
-    value: form.rating.toFixed(2),
-    label: form.sure ? `Form, ${over}` : `Provisional, ${over}`,
-    title: `Form ${form.rating.toFixed(2)} over the latest ${over}, ${basis}: 1.00 is level, the latest games weigh most${form.sure ? "" : ". Fewer than ten games, so provisional"}`,
-    games: form.games,
-    basis,
-    ...(!form.sure && { provisional: true }),
-  };
-}
-
 export function formOf(matches: Match[], playerId: string, unit: string): Form | undefined {
   const totals = playerTotals(matches, playerId);
   if (!totals) return undefined;
@@ -829,10 +794,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
         player={player}
         stint={stint}
         since={sinceOf(stint, team.discipline, t, !!t && unknown.has(t.id))}
-        form={
-          formFor(all, player.id, team.discipline) ??
-          formOf(all, player.id, d.unit.many.toLowerCase())
-        }
+        form={formOf(all, player.id, d.unit.many.toLowerCase())}
       />
     );
   };
@@ -1022,9 +984,7 @@ export function TeamPage({ teamId }: { teamId: string }) {
               atlas={roster.atlas}
               team={team.id}
               now={now}
-              form={(id) =>
-                formFor(all, id, team.discipline) ?? formOf(all, id, d.unit.many.toLowerCase())
-              }
+              form={(id) => formOf(all, id, d.unit.many.toLowerCase())}
             />
           ) : lineup.playing.length || lineup.bench.length || lineup.staff.length ? (
             // Elsewhere, the roster as the events' source lists it now; no free source says

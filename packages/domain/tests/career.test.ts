@@ -224,7 +224,6 @@ describe("Kiming's own record of a player", () => {
       kills: 10,
       deaths: 4,
       sourceRating: 1.2,
-      rating: 1.2,
       place: "1st",
       src: "kiming",
     });

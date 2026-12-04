@@ -1,5 +1,4 @@
-import type { DisciplineId, Match, Tournament } from "./model.ts";
-import { gameScore } from "./form.ts";
+import type { Match, Tournament } from "./model.ts";
 
 /**
  * A player's whole career, as far as a source has it: every team with its dated days and the
@@ -79,8 +78,6 @@ export interface CareerEvent {
   damageGames?: number;
   /** Counter-Strike: the source's own rating of the player, averaged over the games that have one. */
   sourceRating?: number;
-  /** Kiming's rating of the player's games at the event (`form.ts`), where it has their lines. */
-  rating?: number;
   /** The team's final place: "1st", "3rd–4th"; and the number to sort by. */
   place?: string;
   rank?: number;
@@ -109,8 +106,6 @@ export interface SeasonLine {
   csPerGame?: number;
   goldPerGame?: number;
   damagePerGame?: number;
-  /** Kiming's rating over the year's games, weighted by games, where it has the lines. */
-  rating?: number;
   /**
    * The best final place of the year: a title in a top league or above first, then the most
    * important events ("Primary", and of those the events between regions), then the better
@@ -249,8 +244,6 @@ export function seasonsOf(events: CareerEvent[]): SeasonLine[] {
       const count = withIt.reduce((s, e) => s + n(e), 0);
       return count ? round(withIt.reduce((s, e) => s + f(e)!, 0) / count, 1) : undefined;
     };
-    const rated = played.filter((e) => e.rating !== undefined);
-    const ratedGames = rated.reduce((s, e) => s + (e.games ?? 0), 0);
     const placed = sorted
       .filter((e) => e.rank !== undefined && e.place)
       .sort(
@@ -297,9 +290,6 @@ export function seasonsOf(events: CareerEvent[]): SeasonLine[] {
           (e) => e.damageGames ?? 0,
         ),
       ),
-      ...(ratedGames > 0 && {
-        rating: round(rated.reduce((s, e) => s + e.rating! * (e.games ?? 0), 0) / ratedGames),
-      }),
       ...(best && {
         best: {
           place: best.place!,
@@ -319,8 +309,8 @@ function optional<K extends string>(key: K, value: number | undefined): { [P in 
 
 /**
  * The events a player played in the matches Kiming keeps, from their lines: one per event and
- * team, with games, wins, kills, deaths and assists, Kiming's rating of their games, and the
- * team's final place where the event has it. For games with no source of careers this is all
+ * team, with games, wins, kills, deaths and assists, the source's own rating where it gives
+ * one, and the team's final place where the event has it. For games with no source of careers this is all
  * that is known, and only as far back as Kiming's matches go.
  */
 export function ownEvents(
@@ -329,7 +319,7 @@ export function ownEvents(
   playerId: string,
 ): CareerEvent[] {
   const byId = new Map(tournaments.map((t) => [t.id, t]));
-  const out = new Map<string, CareerEvent & { scores: number[]; given: number[] }>();
+  const out = new Map<string, CareerEvent & { given: number[] }>();
   for (const m of matches) {
     if (m.status !== "finished" && m.status !== "live") continue;
     const t = byId.get(m.tournamentId);
@@ -356,7 +346,6 @@ export function ownEvents(
         deaths: 0,
         assists: 0,
         src: "kiming" as const,
-        scores: [],
         given: [],
       };
       if (line.role && !e.role) e.role = line.role;
@@ -368,31 +357,20 @@ export function ownEvents(
       e.deaths! += line.deaths;
       e.assists! += line.assists;
       if (line.rating !== undefined) e.given.push(line.rating);
-      const score = gameScore(g, line, t?.discipline ?? disciplineOf(m));
-      if (score !== undefined) e.scores.push(score);
       out.set(key, e);
     }
   }
   const mean = (xs: number[]) => round(xs.reduce((s, x) => s + x, 0) / xs.length);
-  return [...out.values()].map(({ scores, given, ...e }) => {
+  return [...out.values()].map(({ given, ...e }) => {
     const place = e.team
       ? byId.get(e.page)?.placements?.find((p) => p.competitorIds.includes(e.team!))
       : undefined;
     return {
       ...e,
       ...(given.length && { sourceRating: mean(given) }),
-      ...(scores.length && { rating: mean(scores) }),
       ...(place && { place: place.place, rank: place.rank }),
     };
   });
-}
-
-/** The game of a match where its event is not at hand, from the shape of its lines. */
-function disciplineOf(m: Match): DisciplineId {
-  const lines = m.games.flatMap((g) => g.lines ?? []);
-  if (lines.some((l) => l.champion || l.cs !== undefined)) return "lol";
-  if (lines.some((l) => l.goals !== undefined)) return "rocket-league";
-  return "cs2";
 }
 
 /** One player of a team at one event, as the event's own games show them. */

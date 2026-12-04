@@ -10,7 +10,6 @@ export * from "./monogram.ts";
 export * from "./rosters.ts";
 export * from "./squad.ts";
 export * from "./career.ts";
-export * from "./form.ts";
 export * from "./search.ts";
 export * from "./broadcasts.ts";
 // The games themselves are not sample data: every source maps into the same list.
