@@ -1806,6 +1806,35 @@ Hikaru Nakamura (FIDE 2016192), broadcast game days per year (classical / rapid 
   until 2027-03 and in rapid and blitz as long as he plays them. The overall view (§8.6) uses a
   player's active lists only.
 
+### 8.8 Build (phase 5)
+
+**[Build]** The live rating is in `packages/domain/src/predict/chess-live.ts` (model, update,
+activity, overall view), stored per player in Convex (`chessLive`, `chessLiveTop`), and shown
+on the chess Rankings tab and the player page. Rules as studied: K = 45 (halved at a list rating
+of 2400 or more), the delta resets when a new list base arrives, rapid and blitz =
+½ own list + ½ classical + own delta, the Davidson model with White's edge 33, scale 314, draw
+by level and speed. Fed only by FIDE-rated events (§8.6): board games between two FIDE ids, and
+not online by the event's name (`online`, `chess.com`, `Titled Tuesday`, `Lichess Titled`).
+Active: a game in the control within 365 days, or on FIDE's current top list (via Lichess) in
+the last 45 days. Overall: 1 / ½ / ¼ over the active lists only.
+
+The gate `scripts/research/ratings/v2/chess-build-check.ts` reproduces §8.2 from the domain
+code (log `logs/chess-build-check-2026-12-04.txt`):
+
+| Walk                                 | θ (tuned on 2024)                   | Log-loss | Δ vs header [95% CI]       | Classical Δ | Rapid Δ | Blitz Δ |
+| ------------------------------------ | ----------------------------------- | -------: | -------------------------- | ----------: | ------: | ------: |
+| studied (all games, research rule)   | 32.61/313.74/-0.04/0.13/-0.50/-1.05 |   0.9233 | −0.0065 [−0.0071, −0.0059] |     −0.0043 | −0.0125 | −0.0108 |
+| built (domain code, online left out) | 32.61/314.04/-0.04/0.13/-0.50/-1.05 |   0.9232 | −0.0066 [−0.0073, −0.0059] |     −0.0043 | −0.0130 | −0.0113 |
+
+- Same 430,713 test games, header 0.9298. The app's rounded constants score 0.9232 too.
+- 2026-06 to 2026-11 alone (138,535 games): −0.0070; classical −0.0047, rapid −0.0120, blitz
+  −0.0133. The gain holds on the latest months.
+- The domain walk differs from the study's on 5,527 of 609,496 games (largest 69 points): a
+  game with one rating only sets that player's base in the build. No change to 4 decimals.
+- K stays 45 in every control; §8.6's "tune K per time control" is left for a later round.
+- FIDE's monthly archive is not read: its terms forbid storing the lists without written
+  permission, which is asked for and pending (DATA-SOURCES.md).
+
 ## 9. Rating history: how to keep it and show it
 
 ### 9.1 What the literature and the systems do

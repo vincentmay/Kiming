@@ -218,6 +218,13 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   and a line of recent weeks. For League, its leagues are ranked against each other and each
   league has its own table; for Counter-Strike and Rocket League, the level of each tier.
 - **R4.** The championship of clubs across games (Esports World Cup) in its official order.
+- **R5 (Built on 2026-12-04, from the owner's decisions on ratings v2).** Chess: per time control
+  (standard, rapid, blitz) FIDE's list and Kiming's live rating, which is FIDE's made live by
+  every FIDE-rated round since; and "Kiming overall" (classical 4/7, rapid 2/7, blitz 1/7, of
+  the controls a player is active in). Online events do not count. A player inactive in a
+  control for a year leaves its table, and their page says since when, the rating kept. A
+  chess player's page shows FIDE's and Kiming's ratings side by side; chess chances come from
+  the live ratings (`docs/research/RATINGS-V2.md` §8.8).
 
 ### 4.5 Following
 
