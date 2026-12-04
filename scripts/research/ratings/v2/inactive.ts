@@ -177,7 +177,10 @@ function audit() {
     let never = 0;
     let moved = 0;
     let topIdle = 0;
-    for (const m of months.filter((x) => x.game === g && x.day >= Date.parse("2020-01-01") / 864e5)) {
+    const lastDay = rs[rs.length - 1]!.day;
+    const examples: string[] = [];
+    // Only month-ends with 180 days of results after them, so "never again" can be told.
+    for (const m of months.filter((x) => x.game === g && x.day >= Date.parse("2020-01-01") / 864e5 && x.day <= lastDay - 180)) {
       const placed = m.rows.filter((r) => r.deviation < 75 && m.day - r.lastPlayed <= 180).slice(0, 10);
       if (placed.length < 10) continue;
       monthsN++;
@@ -188,7 +191,10 @@ function audit() {
           idle++;
           if (i === 0) topIdle++;
         }
-        if (!(nextPlay.get(r.team) ?? []).some((d) => d >= m.day)) never++;
+        if (!(nextPlay.get(r.team) ?? []).some((d) => d >= m.day)) {
+          never++;
+          if (i < 3) examples.push(`${m.iso} #${i + 1} ${r.name} (last played ${new Date(r.lastPlayed * 864e5).toISOString().slice(0, 10)})`);
+        }
         const who = lineupAt(r.team, r.lastPlayed) ?? [];
         const gone = who.filter((p) => (playerAt.get(p) ?? []).some((x) => x.team !== r.team && x.day > r.lastPlayed && x.day < m.day));
         if (who.length && gone.length >= Math.ceil(who.length / 2)) moved++;
@@ -196,6 +202,7 @@ function audit() {
     }
     const pc = (x: number) => `${x} (${((100 * x) / Math.max(1, places)).toFixed(1)}%)`;
     console.log(`| ${GAME_NAME[g]} | ${monthsN} | ${places} | ${pc(idle)} | ${pc(never)} | ${pc(moved)} | ${topIdle} |`);
+    if (examples.length) console.error(`${GAME_NAME[g]}: ${examples.slice(0, 6).join("; ")}`);
   }
 }
 
