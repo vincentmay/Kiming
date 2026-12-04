@@ -5,7 +5,77 @@ Status: research only; nothing in the product is changed. Written 2026-12-04 on 
 "v1" below) and does not repeat it. Every number about Kiming's data comes from a script in
 `scripts/research/ratings/v2/` (§2.4 says how to run them); none was typed in by hand.
 
-«SUMMARY»
+## Summary
+
+### Recommendations
+
+1. **One rating system for every game, not one per game.** Keep the shipped Bradley–Terry
+   smoother of maps with players' parts (`strength.ts`) as the base. Use one shared setting:
+   half-life **180 days** (now 120), players on, plus League's league part (as now). Tuning
+   settings or calibration per game bought nothing out of sample (§4.4, §4.5).
+2. **Blend it 70/30 with a Kalman filter with players.** The smoother is the best single model,
+   but the filter knows something it doesn't: their blend beats the shipped model in **all six
+   games** on the 2025–2026 test window, by 0.0045 to 0.0135 log-loss, with one weight for
+   every game (§4.6). It is the largest gain this study found.
+3. **Compare games only as chances, never as points.** The scale is nearly calibrated in every
+   game (slopes 0.87–1.05; §3.2), so "#1 leads #2 by 28 points" means a 54% chance per map in
+   any game. Absolute levels, whole-table spreads and percentiles are not comparable. No #1 has
+   been 300 points ahead of #2 since 2020: the largest leads were 63–136 points, a 59–69%
+   chance per map (§3).
+4. **Fix the table, not the forecast, for inactivity and rosters.** No decay: in most games
+   teams back from a break do *better* than forecast. Place a team only if it played in the
+   last 90 days (greyed to 180), still has 3 of its last 5 players (Valve's rule), and join
+   renamed ids (SKT → T1). Most stale top-10 places were identity breaks, not inactivity (§5).
+5. **No player ranking from team results.** Win-impact parts are too unsure (median deviation
+   ~300 points) and correlate only ~0.3 from year to year. Keep them inside the team model.
+   Build a performance rating from free per-map lines for League (Leaguepedia) and Dota 2
+   (OpenDota). Show it as a rating only if it improves forecasts. CS2 has no free source (§6).
+6. **Treat form as description.** Form, momentum and streaks add nothing to the shipped
+   strength's forecasts (they did to the old Glicko-2). Show "results against expectation"
+   and a peak (best one-year average), labelled as what happened (§7).
+7. **Chess: FIDE's lists plus a Kiming live rating per time control.** Mix a player's rapid or
+   blitz rating with their classical one, then update after every round (K = 45). That
+   forecasts better than FIDE's own list in every time control (3-way log-loss −0.0065; rapid
+   −0.0125, blitz −0.0108). A rating from Kiming's games alone is worse in classical. All-time:
+   an Edo/TTT-style smoother over Lumbra, shown as dominance over one's era (§8).
+8. **Keep history as derived, versioned data.** Store a point per team per match day ("as known
+   then") for charts and a monthly smoothed path ("as known now") for peaks. Keep all years on
+   R2 and rebuild when the model changes (§9).
+
+Build order (§12): settings, blend and calibration check → table rules → history → views →
+chess live rating → player performance (League, Dota 2) → Trackmania → all-time chess. The
+owner's decisions are in §13.
+
+### Ten findings
+
+1. **A smoother and a filter together beat either alone, in every game.** The 70/30 blend
+   gained −0.0070 (CS2), −0.0045 (League), −0.0104 (Dota 2), −0.0061 (Valorant), −0.0062
+   (Siege) and −0.0135 (Rocket League) on the test window against the shipped model, all with
+   intervals below 0 (§4.6).
+2. **Smoothing and players matter; the model family barely does.** Without players,
+   TrueSkill, Weng–Lin and the Kalman filter are within ~0.004 of each other and 0.008–0.035
+   worse than the smoother. Elo and Glicko-2 on maps are no clear improvement on the old site
+   (§4.3).
+3. **The shipped model is 0.018–0.055 log-loss better than the site before 2026-12** in every
+   game on the test window (§4.3).
+4. **Per-game tuning buys almost nothing.** A 180-day half-life beats 120 in all six games on
+   test (−0.0015 to −0.0064). The league part helps only League. Players' parts help clearly
+   in CS2, League, Dota 2 and Rocket League and are neutral in Valorant and Siege (§4.4).
+5. **Calibration holds without correction.** A stretch per game gains at most 0.0008.
+   LAN/online stretches make forecasts worse; tier and best-of stretches change nothing
+   (§4.5).
+6. **Leads at the top are modest and comparable as chances.** The median #1–#2 lead is 19–40
+   points (53–56% per map). Today's leaders are 14–28 points clear, and only 57–63% likely to
+   be truly ahead (§3.2).
+7. **Inactivity is already priced in.** Back after 30–89 days, teams win 1.6–3.6 points more
+   often than forecast in League, Dota 2 and Valorant. Only CS2's returners after 90+ days do
+   worse (−3 points), and a tuned decay helps there by a negligible amount (§5.3).
+8. **Stale top-10 places are rare (under 5% of places; Rocket League 9%).** The worst cases are
+   identity breaks: PandaScore files a renamed team under a new id (§5.4).
+9. **"Hot hands" are in the old model, not the teams.** Form predicts beyond M0 in five games,
+   and beyond the shipped strength in none (β ≤ 0) (§7.1).
+10. **Chess: the three FIDE lists together, made live, beat each list alone.** FIDE's blitz list
+    is stale enough that a rating from Kiming's own games beats it in blitz (§8.2).
 
 ## 1. What was asked, and what is new here
 
@@ -93,9 +163,12 @@ CONVEX_DEPLOYMENT=dev:fortunate-cassowary-371 node scripts/research/ratings/pull
 node scripts/research/ratings/v2/inventory.ts                       # §2.1
 node scripts/research/ratings/v2/core.ts run <game|all> <spec…>      # §4, rows cached per model
 node scripts/research/ratings/v2/select.ts <spec…>                   # §4.2, choice on tuning
-node scripts/research/ratings/v2/core.ts report test <game|all> M0 <spec…>   # §4.3
-node scripts/research/ratings/v2/scale.ts slope ship | top 2026-12-01        # §3
-node scripts/research/ratings/v2/stretch.ts ship                    # §4.4
+node scripts/research/ratings/v2/core.ts report test <game|all> M0 <spec…>   # one game in full
+node scripts/research/ratings/v2/select.ts compact|test $(cat scripts/research/ratings/v2/specs.txt)   # §4.2–4.3
+node scripts/research/ratings/v2/select.ts vars bt:h=90 bt:h=180 bt:h=270 bt:h=180,lg=1.5 bt:p=0 bt:lg=1.5   # §4.4
+BLEND_W=0.7 node scripts/research/ratings/v2/select.ts blend bt:h=180 kf:e=0.001,s0=1.2,p=1             # §4.6
+node scripts/research/ratings/v2/scale.ts slope ship | top 2026-12-01 | leads   # §3
+node scripts/research/ratings/v2/stretch.ts ship                    # §4.5
 node scripts/research/ratings/v2/monthly.ts                         # tables at every month's end
 node scripts/research/ratings/v2/inactive.ts cuts|remedy|audit      # §5
 node scripts/research/ratings/v2/players.ts                         # §6
@@ -110,6 +183,1135 @@ Specs name models by their settings (`core.ts`'s header): `M0` is the site befor
 (Glicko-2 on series, weekly), `ship` the shipped strengths with production's per-game options,
 `bt:h=180,p=0,lg=1.5` a strengths variant, `ts:` TrueSkill, `wl:` Weng–Lin, `kf:` the Kalman
 filter, `elo:` and `elomov:` Elo, `g2:` Glicko-2 on maps. Run times on this machine: the filters
-take seconds; the shipped model 15 s (Rocket League) to «CS2TIME» (CS2) per walk.
+take seconds; the shipped model 15 s (Rocket League) to 38 minutes (CS2) per walk.
 
-«SECTIONS»
+## 3. One system for every game, or one per game?
+
+### 3.1 What the literature says
+
+- **A common probability scale is the standard way to compare sports.** Lopez, Matthews &
+  Baumer (2018) fit one state-space model to the NFL, NBA, MLB and NHL, each league with its own
+  parameters (spread of team strength, week-to-week change, home advantage), and compare the
+  leagues on one scale: the chance that the better team wins. Aoki, Assunção & Vaz de Melo
+  (2017) measure "skill against luck" the same way across sports, and Ben-Naim, Vazquez &
+  Redner (2006) by the frequency of upsets. None of them compares *ratings* across sports; all
+  compare *chances*.
+- **Tailored and shared at once is partial pooling.** One model form for every game, each game
+  with its own settings, settings that are poorly determined pulled towards the others'
+  (hierarchical models, Gelman et al. 2013 ch. 5). That is what v1 already does inside a game
+  (tier → league → team).
+- **Calibration makes a scale mean the same thing.** A logistic scale means "a gap of 173.7
+  points is a factor e in the odds of winning a map" only if the model is calibrated. A
+  model that is over-confident in one game stretches that game's gaps. The standard fix is a
+  stretch of the log-odds fitted on past forecasts (Platt 1999; Niculescu-Mizil & Caruana 2005).
+
+### 3.2 On Kiming's data
+
+**Calibration slopes** of the shipped model (`scale.ts slope ship`; 1 = calibrated, below 1 =
+over-confident, i.e. gaps too big):
+
+| Game | Window | n | Calibration slope b [95% CI] (1 = calibrated; < 1 over-confident) |
+|---|---|--:|---|
+| CS2 | tuning | 40685 | 0.928 [0.900, 0.958] |
+| CS2 | test | 28708 | 0.905 [0.869, 0.939] |
+| League | tuning | 17347 | 1.017 [0.971, 1.054] |
+| League | test | 8103 | 1.019 [0.962, 1.066] |
+| Dota 2 | tuning | 11822 | 0.871 [0.818, 0.929] |
+| Dota 2 | test | 7602 | 0.928 [0.866, 0.983] |
+| Valorant | tuning | 10238 | 0.942 [0.881, 0.999] |
+| Valorant | test | 6502 | 0.886 [0.810, 0.958] |
+| Siege | tuning | 3656 | 0.993 [0.885, 1.102] |
+| Siege | test | 2245 | 0.993 [0.863, 1.126] |
+| Rocket League | tuning | 2576 | 0.754 [0.669, 0.854] |
+| Rocket League | test | 1236 | 1.045 [0.868, 1.270] |
+
+**Leads at the top**, at every month's end since 2020 (`scale.ts leads`, placed teams only):
+
+| Game | Month-ends | Median lead #1–#2 | Largest lead (month, #1 over #2) | …as map / Bo3 chance | Median gap #1–#10 |
+|---|--:|--:|---|---|--:|
+| CS2 | 91 | 35 | 136 (2026-04-01, Vitality over Spirit) | 69% / 77% | 154 |
+| League | 76 | 40 | 121 (2024-09-01, Gen.G over Hanwha Life Esports) | 67% / 74% | 184 |
+| Dota 2 | 91 | 27 | 128 (2020-10-01, Team Secret over Quincy Crew) | 68% / 75% | 133 |
+| Valorant | 35 | 26 | 106 (2021-06-01, Sentinels over Fnatic) | 65% / 72% | 150 |
+| Siege | 19 | 19 | 63 (2020-12-01, Giants Gaming over TSM) | 59% / 63% | 125 |
+| Rocket League | 90 | 30 | 124 (2025-05-01, Karmine Corp over Team Falcons) | 67% / 75% | 134 |
+
+**Today** (`scale.ts top 2026-12-01`):
+
+| Game | Placed | #1 | #2 | Gap #1–#2 | #1 wins a map / Bo3 vs #2 | P(#1 really ahead of #2) | Gap #1–#10 | #1 wins a map vs #10 | SD of placed | SD of top 20 |
+|---|--:|---|---|--:|---|--:|--:|--:|--:|--:|
+| CS2 | 250 | Vitality 1937 ± 55 | MOUZ 1923 ± 50 | 14 | 52% / 53% | 57% | 149 | 70% | 150 | 62 |
+| League | 40 | Gen.G 2132 ± 63 | Bilibili Gaming 2103 ± 54 | 28 | 54% / 56% | 63% | 197 | 76% | 119 | 77 |
+| Dota 2 | 55 | Team Yandex 1960 ± 46 | PARIVISION 1940 ± 46 | 19 | 53% / 54% | 62% | 166 | 72% | 191 | 84 |
+| Valorant | 16 | 100 Thieves 1810 ± 71 | NRG 1782 ± 67 | 28 | 54% / 56% | 61% | 232 | 79% | 121 | 121 |
+| Siege | 7 | – |
+| Rocket League | 9 | – |
+
+What this shows:
+
+- **The owner's example does not happen on this scale**: no game has had a #1 300 points
+  ahead of #2 since 2020. The largest leads were 63–136 points (a 59–69% chance per map), the
+  median 19–40 points. A gap of 300 would be an 85% chance per map, which no top two teams in
+  any game have been apart. The shipped model's shrinkage (each team pulled towards its tier's
+  middle) and the half-life keep leads modest; that is what made its chances calibrated.
+- **Gaps are comparable across games, as chances.** On the shared logistic scale "#1 is 28
+  points ahead of #2" means the same in every game: a 54% chance per map. That needs each
+  game's slope to be 1, and it nearly is: 0.87–1.05, except Rocket League's 0.75 on
+  2022–2024, which was 1.05 on the next window. CS2 (0.93, 0.91) and Dota 2 (0.87, 0.93) are a
+  little over-confident in both windows, so their gaps are 7–10% too wide. A stretch fitted per
+  game on 2022–2024 gains at most 0.0008 on 2025–2026 (CS2, Valorant) and costs in Rocket
+  League (§4.5). No correction is needed today; a monthly check keeps it so.
+- **What is not comparable**:
+  - **absolute levels**: no team plays two games, so "2100 in CS2" and "2100 in League" share no
+    reference. Each game's 1500 is the middle of its own tiers.
+  - **spreads and percentiles of whole tables**: they depend on which teams a source lists.
+    CS2 has 5,087 teams, most tier D; Siege 635. Being in the top 1% of CS2 and of Siege are
+    different things.
+  - **a "map"**: a League game (≈ 30 min, one result) and a Rocket League game (5 min) are both
+    one "map". A 60% chance per map is a 65% chance per best of three in both, but a Rocket
+    League series is usually a best of five or seven. Compare chances per map, or per the format
+    a game's finals are played in, and say which.
+  - **certainty**: placed teams differ by game (250 in CS2, 7 in Siege today), and a lead's
+    chance to be real (57–63% today for #1 over #2) depends on how much each game's teams play.
+
+### 3.3 Recommendation
+
+**One model, tailored per game only where the data says so, on one calibrated scale:**
+
+1. One code path (`strength.ts`) for every head-to-head team game, with one shared setting and
+   per-game settings only where a game's structure differs and the test says so (§4.4: today
+   only League's league part).
+2. A per-game calibration check, monthly over the last year's forecasts (the slope of §2.3).
+   It is a monitor, not a correction: a stretch only if a game's slope stays outside
+   [0.85, 1.15] for two years running, which none does today (§4.5). Then 100 points means the
+   same chance in every game.
+3. Show cross-game comparisons only as chances and gaps ("Vitality's lead over #2: 52% per map,
+   57% sure it is real"; "League's top two are closer than CS2's"), never as one table of all
+   games' teams by points, and never percentiles of whole tables.
+4. If a common anchor is wanted for display, anchor each game at its own elite (e.g. 2000 = the
+   mean of its top 10 today), so that "2100" reads "100 points above this game's top-10
+   average" in every game. It is an owner decision (§13).
+
+## 4. The best core model per game
+
+### 4.1 The candidates, and what the literature says about them
+
+Two kinds of model rate players from paired results:
+
+- **Filters** update after every result and never look back: Elo (Elo 1978), Glicko and
+  Glicko-2 (Glickman 1999, 2001), TrueSkill (Herbrich, Minka & Graepel 2006), the Weng–Lin
+  Bayesian approximation behind OpenSkill (Weng & Lin 2011), and the simplified Kalman filter
+  (Szczecinski & Tihon 2023). They are cheap and need no history, which is why games' ladders
+  use them.
+- **Smoothers** fit the whole history at once, each result informing the ratings both before
+  and after it: dynamic Bradley–Terry (Glickman 1999's state-space view; Knorr-Held 2000;
+  Cattelan, Varin & Firth 2013, who weight past results by an exponential decay as Kiming
+  does), Whole-History Rating (Coulom 2008), TrueSkill Through Time (Dangauthier et al. 2007;
+  Landfried & Mocskos 2025). The literature's consistent result: where pools meet rarely and
+  newcomers are many, a smoother forecasts better than a filter, because a filter cannot
+  revise what it believed about an opponent when that opponent turns out to be strong
+  (Dangauthier et al. 2007; Coulom 2008; Landfried & Mocskos 2025, who find TTT's estimates
+  far more stable than TrueSkill's on the same data). Kaggle's chess contest (Sonas 2010) was
+  won by a regularised, time-weighted Bradley–Terry fit (Sismanis 2010), and v1 reached the
+  same answer for esports.
+- **Teams of players**: TrueSkill and Weng–Lin model a side as the sum of its players' skills;
+  TrueSkill 2 (Minka, Cleven & Zaykov 2018) adds per-player statistics and squad effects;
+  Elo-MMR (Ebtekar & Liu 2021) is built for large fields, not pairs. Kiming's smoother has the
+  same idea in regularised form (team part + mean of players' parts, v1 §4.7).
+- **Margin of victory**: a margin term must not reward running up the score against weak
+  sides; FiveThirtyEight's multiplier (used here as `elomov`) and Kovalchik (2020) handle it.
+  Kiming's models count maps, which is a margin in itself (a 2–0 is two results, a 2–1 is
+  three); v1 §4.2 showed maps beat series. Rounds would be finer, but PandaScore's free plan
+  has no round scores.
+
+### 4.2 How each model was set
+
+Each family's settings were chosen on the tuning window (2022–2024, `select.ts`) from a grid
+(`scripts/research/ratings/v2/specs.txt`): Elo K ∈ {8, 16, 24, 32}, margin-Elo K ∈ {32, 48}; Glicko-2 periods of 1, 3, 7
+days; TrueSkill and Weng–Lin β ∈ {2, 4.17, 8, 12, 16, 24} with τ² per day ∈ {0.01 … 0.2}, with
+and without players (players: σ0 ∈ {8.33, 18}); Kalman ε ∈ {0.0005 … 0.008} per day, σ0 ∈ {0.7,
+1.2} logits, with players σ0 ∈ {1.2, 2.5}; the smoother's half-life ∈ {90, 120, 180, 270} days,
+with and without players, with and without a league part (`lg=1.5`). The players' versions of
+the filters treat a side as the weighted mean of its line-up (each player counts 1/n), the same
+form as the smoother's; a sum (TrueSkill's form) made ten-player event line-ups (main roster
+plus substitutes) twice as strong and forecast far worse (log-loss 0.7–1.4).
+
+Chosen on tuning:
+
+| Family | CS2 | League | Dota 2 | Valorant | Siege | Rocket League |
+|---|---|---|---|---|---|---|
+| M0 | M0 (0.6400) | M0 (0.6187) | M0 (0.6323) | M0 (0.6421) | M0 (0.6409) | M0 (0.6099) |
+| elo | elo:k=24 (0.6370) | elo:k=32 (0.6212) | elo:k=16 (0.6307) | elo:k=32 (0.6280) | elo:k=32 (0.6449) | elo:k=8 (0.6066) |
+| elomov | elomov:k=48 (0.6347) | elomov:k=48 (0.6165) | elomov:k=48 (0.6277) | elomov:k=48 (0.6306) | elomov:k=48 (0.6407) | elomov:k=48 (0.6050) |
+| g2 | g2:d=3 (0.6354) | g2:d=3 (0.6157) | g2:d=7 (0.6331) | g2:d=3 (0.6500) | g2:d=3 (0.6449) | g2:d=7 (0.6250) |
+| ts | ts:b=12,t=0.1 (0.6284) | ts:b=12,t=0.1 (0.6128) | ts:b=12,t=0.1 (0.6232) | ts:b=16,t=0.1 (0.6232) | ts:b=12,t=0.1 (0.6353) | ts:b=24,t=0.1 (0.5971) |
+| wl | wl:b=8,t=0.05 (0.6298) | wl:b=8,t=0.05 (0.6160) | wl:b=8,t=0.05 (0.6243) | wl:b=8,t=0.05 (0.6248) | wl:b=8,t=0.05 (0.6386) | wl:b=16,t=0.02 (0.6012) |
+| ts+players | ts:b=8,t=0.02,s0=8.33,p=1 (0.6289) | ts:b=12,t=0.1,s0=18,p=1 (0.6126) | ts:b=8,t=0.02,s0=8.33,p=1 (0.6226) | ts:b=8,t=0.1,s0=8.33,p=1 (0.6319) | ts:b=8,t=0.1,s0=8.33,p=1 (0.6486) | ts:b=12,t=0.02,s0=8.33,p=1 (0.5888) |
+| wl+players | wl:b=8,t=0.02,s0=18,p=1 (0.6307) | wl:b=8,t=0.1,s0=18,p=1 (0.6130) | wl:b=12,t=0.02,s0=18,p=1 (0.6224) | wl:b=12,t=0.1,s0=18,p=1 (0.6314) | wl:b=8,t=0.1,s0=18,p=1 (0.6493) | wl:b=24,t=0.02,s0=18,p=1 (0.5881) |
+| kf | kf:e=0.001,s0=0.7 (0.6276) | kf:e=0.002,s0=1.2 (0.6094) | kf:e=0.001,s0=0.7 (0.6215) | kf:e=0.001,s0=0.7 (0.6212) | kf:e=0.002,s0=1.2 (0.6339) | kf:e=0.0005,s0=0.7 (0.6013) |
+| kf+players | kf:e=0.001,s0=1.2,p=1 (0.6285) | kf:e=0.001,s0=1.2,p=1 (0.6128) | kf:e=0.001,s0=1.2,p=1 (0.6216) | kf:e=0.001,s0=1.2,p=1 (0.6296) | kf:e=0.001,s0=1.2,p=1 (0.6473) | kf:e=0.001,s0=1.2,p=1 (0.6005) |
+| bt | bt:h=270 (0.6191) | bt:h=180,lg=1.5 (0.5950) | bt:h=180 (0.6125) | bt:h=180 (0.6145) | bt:p=0 (0.6245) | bt:p=0 (0.6062) |
+
+### 4.3 Results on the test window
+
+Test log-loss of each family's chosen setting (2025-01 to 2026-11), with the paired difference
+to the shipped model in brackets (below 0 = better than shipped). Full table with intervals,
+accuracy and ECE: `select.ts test`.
+
+| Game | shipped | M0 (Glicko-2, series) | Elo (maps) | Elo + margin | Glicko-2 (maps) | TrueSkill | Weng–Lin | Kalman | best filter + players | BT smoother (chosen) |
+|---|--:|---|---|---|---|---|---|---|---|---|
+| CS2 | 0.6168 | 0.6374 (+0.0206)<br><sub>M0</sub> | 0.6370 (+0.0202)<br><sub>elo:k=24</sub> | 0.6337 (+0.0170)<br><sub>elomov:k=48</sub> | 0.6327 (+0.0160)<br><sub>g2:d=3</sub> | 0.6259 (+0.0092)<br><sub>ts:b=12,t=0.1</sub> | 0.6275 (+0.0107)<br><sub>wl:b=8,t=0.05</sub> | 0.6250 (+0.0082)<br><sub>kf:e=0.001,s0=0.7</sub> | 0.6121 (−0.0047)<br><sub>kf:e=0.001,s0=1.2,p=1</sub> | 0.6142 (−0.0026)<br><sub>bt:h=270</sub> |
+| League | 0.5800 | 0.6184 (+0.0383)<br><sub>M0</sub> | 0.6216 (+0.0416)<br><sub>elo:k=32</sub> | 0.6192 (+0.0392)<br><sub>elomov:k=48</sub> | 0.6135 (+0.0335)<br><sub>g2:d=3</sub> | 0.6110 (+0.0309)<br><sub>ts:b=12,t=0.1</sub> | 0.6148 (+0.0348)<br><sub>wl:b=8,t=0.05</sub> | 0.6060 (+0.0260)<br><sub>kf:e=0.002,s0=1.2</sub> | 0.5969 (+0.0169)<br><sub>ts:b=12,t=0.1,s0=18,p=1</sub> | 0.5778 (−0.0022)<br><sub>bt:h=180,lg=1.5</sub> |
+| Dota 2 | 0.5951 | 0.6261 (+0.0309)<br><sub>M0</sub> | 0.6226 (+0.0275)<br><sub>elo:k=16</sub> | 0.6224 (+0.0272)<br><sub>elomov:k=48</sub> | 0.6273 (+0.0322)<br><sub>g2:d=7</sub> | 0.6139 (+0.0188)<br><sub>ts:b=12,t=0.1</sub> | 0.6153 (+0.0202)<br><sub>wl:b=8,t=0.05</sub> | 0.6122 (+0.0171)<br><sub>kf:e=0.001,s0=0.7</sub> | 0.5863 (−0.0088)<br><sub>kf:e=0.001,s0=1.2,p=1</sub> | 0.5936 (−0.0015)<br><sub>bt:h=180</sub> |
+| Valorant | 0.6250 | 0.6507 (+0.0257)<br><sub>M0</sub> | 0.6461 (+0.0212)<br><sub>elo:k=32</sub> | 0.6413 (+0.0163)<br><sub>elomov:k=48</sub> | 0.6679 (+0.0429)<br><sub>g2:d=3</sub> | 0.6366 (+0.0116)<br><sub>ts:b=16,t=0.1</sub> | 0.6394 (+0.0145)<br><sub>wl:b=8,t=0.05</sub> | 0.6353 (+0.0104)<br><sub>kf:e=0.001,s0=0.7</sub> | 0.6278 (+0.0028)<br><sub>kf:e=0.001,s0=1.2,p=1</sub> | 0.6230 (−0.0019)<br><sub>bt:h=180</sub> |
+| Siege | 0.6150 | 0.6327 (+0.0176)<br><sub>M0</sub> | 0.6390 (+0.0239)<br><sub>elo:k=32</sub> | 0.6357 (+0.0206)<br><sub>elomov:k=48</sub> | 0.6382 (+0.0231)<br><sub>g2:d=3</sub> | 0.6315 (+0.0165)<br><sub>ts:b=12,t=0.1</sub> | 0.6330 (+0.0180)<br><sub>wl:b=8,t=0.05</sub> | 0.6311 (+0.0161)<br><sub>kf:e=0.002,s0=1.2</sub> | 0.6121 (−0.0029)<br><sub>kf:e=0.001,s0=1.2,p=1</sub> | 0.6175 (+0.0025)<br><sub>bt:p=0</sub> |
+| Rocket League | 0.5353 | 0.5904 (+0.0551)<br><sub>M0</sub> | 0.5738 (+0.0385)<br><sub>elo:k=8</sub> | 0.5677 (+0.0324)<br><sub>elomov:k=48</sub> | 0.6013 (+0.0660)<br><sub>g2:d=7</sub> | 0.5610 (+0.0257)<br><sub>ts:b=24,t=0.1</sub> | 0.5632 (+0.0279)<br><sub>wl:b=16,t=0.02</sub> | 0.5563 (+0.0210)<br><sub>kf:e=0.0005,s0=0.7</sub> | 0.5381 (+0.0028)<br><sub>wl:b=24,t=0.02,s0=18,p=1</sub> | 0.5596 (+0.0243)<br><sub>bt:p=0</sub> |
+
+What it shows:
+
+- **The smoother (shipped or its chosen variant) is the best model on the tuning window in
+  five games**, by 0.007 to 0.014 over the best filter (§4.2). The exception is Rocket League,
+  the smallest game, where the filters with players were best on tuning (0.588 against the
+  smoother's 0.606) and tie the shipped model on test (+0.003, interval ±0.018).
+- **On the test window the order is the same except for one family**: the filters *with
+  players* catch up. The Kalman filter with players beats the shipped model in CS2 (−0.005)
+  and Dota 2 (−0.009), ties it in Valorant, Siege and Rocket League, and loses clearly only in
+  League (+0.017). §4.6 uses that.
+- **Without players, every filter is clearly worse** than the smoother (+0.008 to +0.035), and
+  TrueSkill, Weng–Lin and the Kalman filter are within about 0.004 of each other: the family
+  matters far less than smoothing and players.
+- **Elo and Glicko-2 are the weakest**: Elo on maps is not clearly better than the old site
+  (M0) in any game, Glicko-2 on maps is worse than M0 in four. FiveThirtyEight's margin
+  multiplier on series is a little better than Elo on maps (by 0.000–0.006); both are far
+  behind.
+- **The shipped model beats the site before 2026-12 (M0) by 0.018 to 0.055** in every game.
+
+### 4.4 The smoother's settings per game
+
+The shipped model's own settings, each changed alone (`core.ts report`, Δ against shipped, 95%
+interval):
+
+| Game | bt:h=90: tuning Δ · test Δ | bt:h=180: tuning Δ · test Δ | bt:h=270: tuning Δ · test Δ | bt:h=180,lg=1.5: tuning Δ · test Δ | bt:p=0: tuning Δ · test Δ | bt:lg=1.5: tuning Δ · test Δ |
+|---|---|---|---|---|---|---|
+| CS2 | +0.0013 [+0.0011, +0.0016]<br>+0.0019 [+0.0015, +0.0023] | −0.0011 [−0.0014, −0.0007]<br>−0.0017 [−0.0022, −0.0013] | −0.0013 [−0.0019, −0.0007]<br>−0.0026 [−0.0034, −0.0017] | – | +0.0041 [+0.0026, +0.0057]<br>+0.0065 [+0.0044, +0.0086] | – |
+| League | +0.0050 [+0.0031, +0.0073]<br>+0.0094 [+0.0047, +0.0151] | +0.0024 [+0.0010, +0.0041]<br>+0.0042 [−0.0001, +0.0090] | +0.0022 [+0.0006, +0.0037]<br>+0.0031 [−0.0011, +0.0079] | −0.0003 [−0.0009, +0.0003]<br>−0.0022 [−0.0035, −0.0009] | +0.0105 [+0.0075, +0.0136]<br>+0.0194 [+0.0139, +0.0255] | – |
+| Dota 2 | +0.0012 [+0.0005, +0.0019]<br>+0.0021 [+0.0012, +0.0029] | −0.0006 [−0.0015, +0.0003]<br>−0.0015 [−0.0024, −0.0005] | −0.0003 [−0.0018, +0.0013]<br>−0.0021 [−0.0037, −0.0002] | – | +0.0055 [+0.0015, +0.0098]<br>+0.0159 [+0.0106, +0.0210] | +0.0025 [+0.0009, +0.0041]<br>+0.0020 [−0.0006, +0.0047] |
+| Valorant | +0.0010 [+0.0003, +0.0017]<br>+0.0019 [+0.0010, +0.0028] | −0.0008 [−0.0016, +0.0002]<br>−0.0019 [−0.0030, −0.0009] | −0.0007 [−0.0022, +0.0009]<br>−0.0028 [−0.0045, −0.0009] | – | +0.0005 [−0.0017, +0.0030]<br>+0.0022 [−0.0013, +0.0056] | +0.0011 [−0.0010, +0.0032]<br>+0.0030 [+0.0007, +0.0050] |
+| Siege | +0.0022 [+0.0010, +0.0033]<br>+0.0018 [+0.0005, +0.0033] | −0.0010 [−0.0026, +0.0004]<br>−0.0024 [−0.0037, −0.0009] | −0.0004 [−0.0031, +0.0022]<br>−0.0023 [−0.0048, +0.0004] | – | −0.0022 [−0.0056, +0.0012]<br>+0.0025 [−0.0022, +0.0078] | +0.0019 [−0.0010, +0.0050]<br>+0.0043 [+0.0008, +0.0076] |
+| Rocket League | +0.0004 [−0.0010, +0.0020]<br>+0.0064 [+0.0035, +0.0092] | +0.0007 [−0.0007, +0.0022]<br>−0.0064 [−0.0096, −0.0033] | +0.0021 [−0.0003, +0.0046]<br>−0.0100 [−0.0152, −0.0043] | – | −0.0020 [−0.0140, +0.0093]<br>+0.0243 [+0.0108, +0.0374] | +0.0002 [−0.0027, +0.0029]<br>−0.0016 [−0.0073, +0.0042] |
+
+Each cell: Δ on 2022–2024, then Δ on 2025–2026 (League's half-life variants lack the league
+part; its fair comparison is `bt:h=180,lg=1.5`).
+
+- **Half-life 180 days is better than 120 in every game on the test window** (−0.0015 to
+  −0.0064; League with its league part −0.0022), and better or level on tuning (CS2 −0.0011;
+  the others within noise). 270 days is about the same as 180 on tuning and a little better
+  on test; 90 days is worse everywhere. Results lose half their weight in half a year: about
+  how long a roster's level lasts.
+- **Players' parts help clearly** in CS2 (without them +0.0065), League (+0.019), Dota 2
+  (+0.016) and Rocket League (+0.024), and are neutral in Valorant and Siege.
+- **The league part helps only League** (it is what the shipped model already uses there); in
+  Dota 2, Valorant and Siege it makes the test worse (+0.002 to +0.004).
+- So per-game tuning of the smoother buys nothing beyond what is already shipped: **one shared
+  setting (half-life 180, players on) with League's league part**.
+
+### 4.5 LAN, tiers, best-of and calibration per group
+
+Esports has no home side; the plausible venue effect is that LAN results are less noisy (no
+network, no home setups) or that some teams are better offline. Both would show as a different
+**spread** of the log-odds at LAN, so the test is a stretch per group: a Platt fit of the
+shipped forecasts per group (LAN or online, tier S–A or B–D, Bo1 or longer) on 2022–2024,
+scored on 2025–2026 against one stretch for all (`stretch.ts ship`):
+
+Stretch of ship's log-odds by group, fitted on 2022–2024, Δ log-loss on 2025-01 to 2026-11 against one stretch for all (negative: the groups differ usefully).
+
+| Game | Grouping | Stretch per group (tuning) | Test n | Δ vs one stretch [95% CI] |
+|---|---|---|--:|---|
+| CS2 | LAN / online | online 0.99, LAN 1.00 (all 0.99) | 28378 | −0.0001 [−0.0003, +0.0001] |
+| CS2 | tier S–A / B–D | B–D 0.93, S–A 0.85 (all 0.93) | 28708 | +0.0001 [−0.0000, +0.0002] |
+| CS2 | best of 1 / 3+ | Bo3+ 0.89, Bo1 1.00 (all 0.93) | 28708 | −0.0001 [−0.0004, +0.0001] |
+| League | LAN / online | online 0.84, LAN 1.09 (all 0.83) | 7526 | +0.0202 [+0.0159, +0.0247] |
+| League | tier S–A / B–D | B–D 1.03, S–A 0.96 (all 1.02) | 8103 | −0.0000 [−0.0003, +0.0002] |
+| League | best of 1 / 3+ | Bo3+ 0.98, Bo1 1.04 (all 1.02) | 8103 | +0.0002 [−0.0001, +0.0005] |
+| Dota 2 | LAN / online | online 0.98, LAN 1.44 (all 1.02) | 7489 | +0.0033 [+0.0006, +0.0062] |
+| Dota 2 | tier S–A / B–D | B–D 0.81, S–A 1.11 (all 0.87) | 7602 | +0.0005 [−0.0006, +0.0017] |
+| Dota 2 | best of 1 / 3+ | Bo3+ 0.87, Bo1 0.99 (all 0.87) | 7602 | −0.0001 [−0.0003, +0.0002] |
+| Valorant | LAN / online | online 0.77, LAN 0.41 (all 0.68) | 5927 | +0.0037 [+0.0012, +0.0063] |
+| Valorant | tier S–A / B–D | B–D 0.96, S–A 0.73 (all 0.94) | 6502 | +0.0001 [−0.0006, +0.0008] |
+| Valorant | best of 1 / 3+ | Bo3+ 0.92, Bo1 1.03 (all 0.94) | 6502 | −0.0002 [−0.0005, +0.0002] |
+| Siege | LAN / online | online 1.60, LAN 2.77 (all 1.69) | 2199 | +0.0134 [−0.0005, +0.0345] |
+| Siege | tier S–A / B–D | B–D 1.18, S–A 0.74 (all 0.99) | 2245 | +0.0009 [−0.0030, +0.0048] |
+| Siege | best of 1 / 3+ | Bo1 1.04, Bo3+ 0.88 (all 0.99) | 2245 | +0.0003 [−0.0015, +0.0021] |
+| Rocket League | LAN / online | LAN 1.25, online 0.48 (all 1.04) | 1218 | +0.0250 [+0.0056, +0.0443] |
+| Rocket League | tier S–A / B–D | B–D 0.78, S–A 0.74 (all 0.75) | 1236 | +0.0013 [+0.0002, +0.0024] |
+| Rocket League | best of 1 / 3+ | Bo3+ 0.75 (all 0.75) | 1236 | +0.0000 [+0.0000, +0.0000] |
+
+One stretch per game (fitted on 2022–2024) against none, on 2025-01 to 2026-11 (negative: the stretch helps).
+
+| Game | Stretch a, b (tuning) | Test n | Log-loss without → with | Δ [95% CI] |
+|---|---|--:|---|---|
+| CS2 | 0.062, 0.928 | 28708 | 0.6168 → 0.6161 | −0.0007 [−0.0012, −0.0003] |
+| League | 0.046, 1.017 | 8103 | 0.5800 → 0.5799 | −0.0002 [−0.0006, +0.0004] |
+| Dota 2 | 0.076, 0.871 | 7602 | 0.5951 → 0.5947 | −0.0004 [−0.0018, +0.0009] |
+| Valorant | 0.019, 0.942 | 6502 | 0.6250 → 0.6242 | −0.0008 [−0.0013, −0.0002] |
+| Siege | -0.017, 0.993 | 2245 | 0.6150 → 0.6152 | +0.0001 [−0.0003, +0.0005] |
+| Rocket League | 0.155, 0.754 | 1236 | 0.5353 → 0.5395 | +0.0042 [−0.0031, +0.0116] |
+
+- **No grouping helps.** LAN stretches fitted on 2022–2024 make 2025–2026 worse in four
+  games (+0.003 to +0.025; the LAN flag is known for a fifth to a third of series, and the
+  stretches swing wildly between groups). Tier and best-of groups change nothing (±0.001).
+- **One stretch per game helps at most 0.0008** (CS2, Valorant) and costs in Rocket League,
+  whose tuning slope (0.75) did not hold. The shipped model needs no calibration correction;
+  its slope is a number to watch (§3.2).
+- So there is no evidence for a LAN effect on the spread of results, in either direction, in
+  Kiming's data. A team-specific LAN skill (some teams better offline) would need many LAN
+  series per team; untested.
+
+Tier weights (v1 §4.3: a tier-S map counting more) were not better in v1 and are not re-run
+here; the tier middles (each team starts at its tier's typical strength) stay.
+
+### 4.6 Smoother and filter together
+
+§4.3 has a puzzle: chosen on tuning, the smoother wins in five games, yet on the test window the
+Kalman filter with players beats the shipped model in CS2 (−0.005) and Dota 2 (−0.009) and ties
+it in Valorant, Siege and Rocket League. Two models that err differently are worth combining
+(forecast combination: averages of forecasts from different models beat their parts more often
+than not, Clemen 1989; a weighted mean of log-odds is one standard pool). The test (`select.ts blend`): the forecast's
+log-odds = w · smoother + (1 − w) · Kalman-with-players (`kf:e=0.001,s0=1.2,p=1`), w chosen on
+2022–2024.
+
+Chosen per game, w ranged 0.4 (Rocket League) to 0.9 (Siege), median 0.7. **One shared w = 0.7**
+on the 180-day smoother (League with its league part), scored on 2025–2026:
+
+| Game | w on bt:h=180 (tuning) | Tuning Δ vs bt:h=180 [95% CI] | Test Δ vs bt:h=180 [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE |
+|---|--:|---|---|--:|---|--:|
+| CS2 | 0.7 | −0.0017 [−0.0024, −0.0010] | −0.0052 [−0.0060, −0.0044] | 0.6098 | −0.0070 [−0.0079, −0.0061] | 0.008 |
+| Dota 2 | 0.7 | −0.0044 [−0.0059, −0.0027] | −0.0088 [−0.0108, −0.0071] | 0.5848 | −0.0104 [−0.0124, −0.0084] | 0.014 |
+| Valorant | 0.7 | −0.0010 [−0.0026, +0.0006] | −0.0042 [−0.0061, −0.0024] | 0.6189 | −0.0061 [−0.0084, −0.0039] | 0.021 |
+| Siege | 0.7 | +0.0013 [−0.0010, +0.0036] | −0.0039 [−0.0061, −0.0016] | 0.6088 | −0.0062 [−0.0086, −0.0038] | 0.025 |
+| Rocket League | 0.7 | −0.0100 [−0.0144, −0.0062] | −0.0071 [−0.0121, −0.0027] | 0.5218 | −0.0135 [−0.0200, −0.0077] | 0.029 |
+| League | 0.7 | −0.0001 [−0.0012, +0.0010] | −0.0023 [−0.0045, −0.0003] | 0.5756 | −0.0045 [−0.0069, −0.0022] | 0.017 |
+
+- **Better in all six games** on the test window: −0.002 to −0.009 against the 180-day
+  smoother alone, **−0.0045 to −0.0135 against the shipped model**. On tuning it is better or
+  level in five games (Siege +0.0013, inside noise). ECE stays at 0.008–0.029.
+- The gain is as large as the gap between the shipped model and the best single alternative,
+  and it holds with one weight for every game, so it is not a per-game fit.
+- Why: the filter moves players' strengths after every map and so follows roster form and role
+  changes faster than the smoother's players' parts, which share the team's 180-day memory;
+  the smoother is better at sorting out who is strong in a sparse, rarely-meeting pool. Each
+  covers the other's blind spot. A single model with a faster players' memory might capture
+  the same gain; that is worth testing in the build (§12, phase 1) but was not tested here.
+- **It can keep one number per team.** Both models rate on the logistic scale of a map, so
+  blended points, 0.7 × smoother + 0.3 × filter (each side's line-up as now), give a blended
+  map chance as their difference. The test above blended the *series* chances; blending the
+  points and then turning the map chance into a series chance is nearly, not exactly, the
+  same, and phase 1 (§12) should confirm it. The ± would stay the smoother's.
+- Cost: the Kalman filter over all six games' history runs in seconds and keeps one μ and σ per
+  player and team; production would run it in the same daily job.
+
+### 4.7 Conclusion on the core
+
+- **Keep the smoother as the base**; change the half-life to 180 days in every game; keep
+  players' parts everywhere and League's league part.
+- **Add the Kalman filter with players and blend 70/30** (§4.6): the single largest
+  improvement found in this study, in every game.
+- **Drop nothing else in**: LAN, tier, best-of stretches, per-game calibration, margin
+  multipliers and inactivity terms do not improve the next two years (§4.5, §5).
+- Re-run this protocol once a year (the harness is `scripts/research/ratings/v2`); per-game
+  settings change only when a test window agrees with its tuning window.
+
+## 5. Inactivity and roster changes
+
+### 5.1 How official rankings handle it
+
+- **FIDE**: a player with no rated game for 12 months is inactive and leaves the published top
+  lists; the rating itself is kept unchanged and comes back with the next game (FIDE Rating
+  Regulations; the 2020 pandemic rule lengthened this to 24 months for a while). No decay.
+- **Valve's Regional Standings** (ValveSoftware/counter-strike_regional_standings, `model/`):
+  results of the last 180 days only, each weighted linearly from 1 (the last 30 days) down to 0
+  at 180 days; a team is the same team when **3 of its 5 players** are the same, and its current
+  roster is the players with 5+ of its last 10 matches. Prize money stays with the organisation's
+  event results, not the roster. No separate inactivity rule: age alone fades a team out.
+- **HLTV**: points for achievement over the past year (decaying monthly), form over the last two
+  months and the last 10 LAN events. The formula is not published.
+- **Riot's Global Power Rankings** (2024): Elo per team blended 80/20 with its league's Elo,
+  updated per game.
+- **Glicko** grows a rating's deviation with time away (Glickman 1999); TrueSkill adds τ² per
+  period. The rating's best guess does not move; only its certainty falls.
+
+### 5.2 What Kiming's model already does
+
+With time weights, a team that stops playing loses evidence day by day: after one half-life
+(120 days) its maps count half, and its strength slides towards its tier's (or league's) middle
+while its deviation grows. The table places a team only with deviation under 75 and a series
+in the last 180 days (v1 §5.2). Players' parts carry a roster's strength to its new team.
+
+### 5.3 Do returning or rebuilt teams get the wrong chances? (`inactive.ts cuts`)
+
+Bias = the side's mean (won − chance), percentage points; below 0, the model rated it too high.
+Tuning and test windows together:
+
+| Game | Cut | n | M0 bias [CI] · log-loss | kf:e=0.001,s0=1.2,p=1 bias [CI] · log-loss | bt:p=0 bias [CI] · log-loss | ship bias [CI] · log-loss |
+|---|---|--:|---|---|---|---|
+| CS2 | back after 30–89 days | 3221 | +0.4 [−1.1, +1.9] · 0.620 | −0.2 [−1.5, +1.3] · 0.603 | −0.4 [−1.8, +1.1] · 0.602 | +0.2 [−1.2, +1.6] · 0.594 |
+| CS2 | back after 90–179 days | 718 | −1.7 [−4.9, +1.4] · 0.661 | −4.3 [−7.4, −1.3] · 0.620 | −3.0 [−6.2, −0.1] · 0.619 | −2.8 [−5.6, −0.0] · 0.596 |
+| CS2 | back after 180+ days | 860 | −0.7 [−3.6, +2.1] · 0.654 | −3.7 [−6.4, −0.8] · 0.605 | −4.5 [−7.2, −1.8] · 0.624 | −3.5 [−6.0, −0.7] · 0.604 |
+| CS2 | 3+ new players | 2160 | −0.6 [−2.5, +1.2] · 0.658 | −1.9 [−3.7, −0.2] · 0.608 | −2.4 [−4.2, −0.6] · 0.630 | −1.4 [−3.2, +0.4] · 0.610 |
+| CS2 | no break, ≤1 new player | 128009 | +0.4 [+0.3, +0.5] · 0.638 | +0.3 [+0.2, +0.3] · 0.623 | +0.3 [+0.2, +0.4] · 0.624 | +0.2 [+0.2, +0.3] · 0.620 |
+| League | back after 30–89 days | 1869 | +1.2 [−0.1, +2.6] · 0.643 | +2.7 [+1.4, +4.4] · 0.616 | +1.0 [−0.1, +2.3] · 0.627 | +1.6 [+0.6, +3.0] · 0.608 |
+| League | back after 90–179 days | 837 | −0.1 [−2.5, +2.3] · 0.652 | −0.7 [−3.1, +1.7] · 0.645 | −0.5 [−3.0, +1.9] · 0.637 | −0.2 [−2.6, +2.3] · 0.636 |
+| League | back after 180+ days | 341 | +3.0 [−1.8, +7.7] · 0.678 | −1.2 [−5.7, +3.1] · 0.646 | +1.2 [−3.0, +5.6] · 0.669 | +2.6 [−2.0, +7.3] · 0.666 |
+| League | 3+ new players | 1497 | −2.4 [−4.2, −0.6] · 0.662 | −2.2 [−3.9, −0.5] · 0.623 | −2.9 [−4.6, −1.1] · 0.650 | −1.9 [−3.6, −0.1] · 0.635 |
+| League | no break, ≤1 new player | 46847 | +0.0 [−0.0, +0.1] · 0.615 | −0.0 [−0.1, +0.0] · 0.606 | +0.0 [−0.0, +0.1] · 0.601 | +0.0 [−0.0, +0.1] · 0.587 |
+| Dota 2 | back after 30–89 days | 1071 | +3.9 [+1.5, +6.3] · 0.613 | +4.7 [+2.5, +7.2] · 0.590 | +3.1 [+0.8, +5.3] · 0.594 | +3.6 [+1.4, +6.0] · 0.585 |
+| Dota 2 | back after 90–179 days | 209 | −3.1 [−8.1, +1.7] · 0.611 | −2.7 [−7.7, +1.7] · 0.595 | −4.2 [−9.3, +0.6] · 0.616 | −2.7 [−7.6, +2.3] · 0.595 |
+| Dota 2 | back after 180+ days | 258 | +1.0 [−5.5, +6.6] · 0.603 | −3.7 [−10.2, +1.6] · 0.587 | −2.7 [−9.5, +3.1] · 0.636 | −3.0 [−9.9, +2.7] · 0.607 |
+| Dota 2 | 3+ new players | 1099 | −0.1 [−2.8, +2.7] · 0.627 | +0.2 [−2.2, +2.8] · 0.581 | −1.3 [−3.8, +1.4] · 0.611 | −0.3 [−2.7, +2.3] · 0.591 |
+| Dota 2 | no break, ≤1 new player | 34857 | +0.1 [−0.0, +0.3] · 0.629 | +0.2 [+0.0, +0.3] · 0.608 | +0.1 [+0.0, +0.3] · 0.614 | +0.1 [−0.1, +0.2] · 0.606 |
+| Valorant | back after 30–89 days | 1905 | +3.1 [+1.5, +4.9] · 0.655 | +3.1 [+1.5, +4.9] · 0.626 | +3.1 [+1.6, +4.9] · 0.630 | +3.2 [+1.7, +5.0] · 0.628 |
+| Valorant | back after 90–179 days | 643 | +4.6 [+1.5, +7.9] · 0.673 | +4.8 [+1.7, +8.2] · 0.637 | +4.9 [+2.1, +8.1] · 0.629 | +4.8 [+2.1, +7.9] · 0.625 |
+| Valorant | back after 180+ days | 446 | +3.8 [+0.2, +7.9] · 0.725 | +0.6 [−3.4, +4.7] · 0.699 | +1.7 [−2.3, +5.8] · 0.676 | +1.7 [−2.1, +5.9] · 0.677 |
+| Valorant | 3+ new players | 922 | −1.6 [−4.3, +1.0] · 0.670 | −1.8 [−4.5, +0.7] · 0.631 | −1.8 [−4.6, +0.9] · 0.648 | −1.6 [−4.3, +0.9] · 0.635 |
+| Valorant | no break, ≤1 new player | 28730 | +0.1 [−0.1, +0.2] · 0.642 | +0.1 [−0.1, +0.2] · 0.627 | +0.1 [−0.1, +0.2] · 0.617 | +0.0 [−0.1, +0.1] · 0.616 |
+| Siege | back after 30–89 days | 676 | +0.8 [−1.9, +3.8] · 0.636 | +0.8 [−1.8, +3.7] · 0.627 | −0.2 [−2.9, +2.7] · 0.628 | +0.1 [−2.6, +3.0] · 0.623 |
+| Siege | back after 90–179 days | 246 | +1.6 [−3.5, +8.0] · 0.700 | +0.3 [−4.4, +5.5] · 0.639 | +1.5 [−3.3, +6.9] · 0.647 | +1.5 [−3.2, +6.9] · 0.646 |
+| Siege | back after 180+ days | 106 | +8.2 [−0.3, +15.7] · 0.662 | +3.2 [−4.8, +11.1] · 0.645 | +7.1 [−1.3, +15.6] · 0.670 | +6.2 [−1.9, +14.2] · 0.655 |
+| Siege | 3+ new players | 163 | −3.5 [−10.7, +4.3] · 0.648 | −5.0 [−11.7, +2.1] · 0.603 | −3.6 [−10.4, +3.8] · 0.622 | −3.8 [−10.7, +3.7] · 0.620 |
+| Siege | no break, ≤1 new player | 10344 | +0.3 [+0.1, +0.5] · 0.634 | +0.3 [+0.1, +0.5] · 0.633 | +0.3 [+0.1, +0.5] · 0.619 | +0.2 [+0.1, +0.5] · 0.620 |
+| Rocket League | back after 30–89 days | 386 | +2.4 [−0.6, +5.7] · 0.552 | +1.5 [−1.4, +4.7] · 0.527 | +1.8 [−1.0, +5.0] · 0.530 | +1.6 [−1.1, +4.5] · 0.520 |
+| Rocket League | back after 90–179 days | 113 | −0.9 [−8.0, +6.4] · 0.556 | +0.6 [−6.6, +8.3] · 0.554 | −0.4 [−7.5, +7.1] · 0.524 | +1.1 [−5.7, +8.4] · 0.488 |
+| Rocket League | back after 180+ days | 117 | +1.5 [−6.7, +7.5] · 0.569 | +0.8 [−7.3, +7.5] · 0.523 | +1.9 [−6.1, +7.8] · 0.588 | +1.1 [−6.7, +7.2] · 0.536 |
+| Rocket League | 3+ new players | 50 | +11.0 [−6.0, +28.2] · 0.687 | +6.7 [−8.2, +21.6] · 0.522 | +8.4 [−6.9, +24.3] · 0.595 | +8.7 [−4.8, +22.7] · 0.471 |
+| Rocket League | no break, ≤1 new player | 6645 | +0.4 [+0.3, +0.6] · 0.610 | +0.2 [+0.0, +0.4] · 0.589 | +0.4 [+0.3, +0.6] · 0.598 | +0.4 [+0.2, +0.5] · 0.594 |
+
+- **Breaks do not hurt the way a decay assumes, and the sign differs by game.** Teams back
+  after one to three months do *better* than the shipped forecast in Dota 2 (+3.6 points),
+  Valorant (+3.2) and League (+1.6), and as forecast in CS2, Siege and Rocket League.
+  Valorant's teams back after 90–179 days do better still (+4.8). Only CS2's teams back after
+  90 days or more do worse than forecast (−2.8 and −3.5 points). The model already lets an
+  absent team's strength slide towards its tier's middle; in most games that is enough or too
+  much.
+- **Rebuilt line-ups (3+ new players)** are forecast a little too high in League (−1.9 points,
+  interval just below 0) and without a clear bias elsewhere (CS2 −1.4, Valorant −1.6, Dota 2
+  −0.3; Siege and Rocket League have too few cases). The players' parts carry most of a
+  rebuild; a separate roster jump is not warranted.
+- **A tested remedy**: a shift of δ log-odds per year away (capped at two years), δ chosen on
+  2022–2024 per game, scored on 2025–2026 on the series with a side back after 90+ days
+  (`inactive.ts remedy`):
+
+| Game | δ chosen (log-odds per year away) | Test Δ log-loss on series with a side back after 90+ days [95% CI] [n] |
+|---|--:|---|
+| CS2 | 0.1 | −0.0057 [−0.0096, −0.0017] [n 581] |
+| League | -0.2 | +0.0015 [−0.0046, +0.0075] [n 306] |
+| Dota 2 | 0.1 | +0.0026 [−0.0069, +0.0125] [n 192] |
+| Valorant | -0.1 | −0.0042 [−0.0085, −0.0001] [n 319] |
+| Siege | -0.4 | −0.0319 [−0.0762, +0.0065] [n 82] |
+| Rocket League | -0.2 | −0.0002 [−0.0146, +0.0217] [n 77] |
+
+  The chosen δ is a *penalty* in CS2 and Dota 2 and a *bonus* in the other four. It helps CS2
+  (−0.006 on its 581 such series) and Valorant (−0.004), and nothing elsewhere. Spread over
+  all of CS2's test series that is −0.0001: not worth a rule, and a rule whose sign differs by
+  game is a fitted accident until it holds for years.
+
+### 5.4 Who sits in the table who should not? (`inactive.ts audit`)
+
+At every month's end since 2020 with 180 days of results after it, the shipped table's top 10
+(deviation < 75, played within 180 days):
+
+| Game | Month-ends | Top-10 places | …idle 90–180 days | …never played again | …most of last line-up playing elsewhere | #1 idle 90+ days |
+|---|--:|--:|--:|--:|--:|--:|
+| CS2 | 85 | 850 | 8 (0.9%) | 12 (1.4%) | 3 (0.4%) | 0 |
+| League | 69 | 690 | 19 (2.8%) | 29 (4.2%) | 8 (1.2%) | 0 |
+| Dota 2 | 85 | 850 | 18 (2.1%) | 31 (3.6%) | 23 (2.7%) | 0 |
+| Valorant | 29 | 290 | 1 (0.3%) | 8 (2.8%) | 0 (0.0%) | 0 |
+| Siege | 19 | 190 | 3 (1.6%) | 0 (0.0%) | 0 (0.0%) | 0 |
+| Rocket League | 82 | 820 | 72 (8.8%) | 74 (9.0%) | 63 (7.7%) | 1 |
+
+Read by hand, the worst cases are not inactive champions but **identity breaks**: SK telecom T1
+(last played 2019-11-03) stayed #2–#3 in League until March 2020 because PandaScore filed the
+renamed T1 under a new id; DAMWON Gaming did the same in 2021 (to DWG KIA); DBL PONEY was CS2's
+#1 on 2022-03-01, six weeks after its last series, a roster that had disbanded. Rocket League,
+with the fewest series, has the most stale places (9%).
+
+### 5.5 Recommendation
+
+Separate **the forecast** from **the table**:
+
+- **Forecast**: no change. No decay beyond the half-life, no jump at roster changes (v1 §11.3
+  tested jumps; §5.3 shows breaks cost less than the model already assumes, except a little
+  in CS2). The players' parts are what follow a roster.
+- **Table** (who is placed), three rules, the first two from FIDE and Valve:
+  1. **Active**: a series in the last 90 days to be placed (FIDE's spirit, Valve's fade); 90
+     to 180 days away: listed greyed as "inactive since …"; after 180 days: not listed.
+  2. **Roster core**: a team is placed only while at least 3 of the 5 players of its last
+     line-up have not since played for another team (Valve's 3-of-5 rule, read from the
+     line-ups Kiming has). A team whose core left is shown "roster left (to X)" until it plays
+     with a new line-up.
+  3. **Successor ids**: a rename (SKT → T1, DAMWON → DWG KIA) joins the two ids into one team,
+     from Leaguepedia's `TeamRenames` (already read for careers) and, elsewhere, from a line-up
+     that carries on unchanged under a new id on the day the old one stops.
+- Neither rule touches the strength: a team that returns with its core comes back at the
+  strength the model has, which §5.3 says is about right (too low in most games, a little too
+  high in CS2 after 90+ days).
+
+## 6. Ratings of individual players
+
+### 6.1 Two different things called a "player rating"
+
+1. **Win impact from line-ups**: how much better a side does with the player in it, read
+   only from who won. Kiming's shipped model already has it (v1 §4.7: a side is its team's part
+   plus the mean of its players' parts). The literature is regularised adjusted plus-minus in
+   basketball and hockey: Sill (2010), and Gramacy, Jensen & Taddy (2013), whose regularised
+   logistic regression on who was on the ice is exactly Kiming's form; TrueSkill's team of
+   players (Herbrich et al. 2006) is the filter version. Its known weakness: players who always
+   play together cannot be told apart (collinearity), and the prior then decides.
+2. **Performance from per-player statistics**: kills, deaths, damage, gold, objectives per map,
+   compared with what the role and the opponent lead one to expect. HLTV's Rating, Oracle's
+   Elixir's and gol.gg's League statistics, and Riot's planned "in-game stats" (Riot 2024) are
+   of this kind. TrueSkill 2 (Minka, Cleven & Zaykov 2018) combines both: results plus
+   individual statistics (kills, deaths) as extra evidence on skill, which in Halo 5 raised
+   prediction accuracy over results alone.
+
+How a team's skill should be built from its players is itself tested in the literature:
+Dehpanah et al. (2021) compared the sum, the maximum and the minimum of player skills for Elo,
+Glicko and TrueSkill on large online-game datasets and found the maximum predicted best there.
+That was matchmade play between strangers; for fixed professional rosters the mean (Kiming's
+choice) has no such test yet.
+
+### 6.2 What win impact can say on Kiming's data (`players.ts`)
+
+The shipped fit of 2026-12-01 (730 days), per game:
+
+| Game | Players with maps | …played for 2+ teams | Deviation < 100: 1 team / 2+ teams | Median deviation: 1 team / 2+ teams | SD of parts (dev < 100) | Year-to-year r (both years dev < 100) [n] |
+|---|--:|--:|---|---|--:|---|
+| CS2 | 6124 | 3067 | 140 / 852 | 316 / 161 | 101 | 0.31 [641] |
+| League | 3260 | 1543 | 9 / 38 | 313 / 195 | 80 | 0.27 [26] |
+| Dota 2 | 2397 | 1124 | 8 / 232 | 339 / 210 | 119 | 0.28 [191] |
+| Valorant | 3347 | 1488 | 1 / 1 | 315 / 209 | 12 | NaN [0] |
+| Siege | 862 | 392 | 0 / 0 | 295 / 187 | 0 | NaN [0] |
+| Rocket League | 463 | 237 | 4 / 33 | 331 / 218 | 49 | 0.30 [35] |
+
+Read across the table:
+
+- **Most parts are unsure.** A part is identified only by a player's moves (v1 §4.7). A player
+  who played for one team has a median deviation of about 300 points, the prior's spread: the
+  data says nearly nothing about them. Players who played for two or more teams fare better
+  (median 160–220), and only in CS2 and Dota 2 do hundreds of them reach a deviation under
+  100.
+- **They barely hold from year to year**: among players sure in both fits (2025-12 and
+  2026-12), the correlation is about 0.3. Some of that is real change (form, role, team), much
+  is noise.
+- **They help forecasts** (v1 §6.1, and §4.4 here: without them CS2, League, Dota 2 and Rocket League forecast clearly worse, by 0.007 to 0.024 log-loss on the test window, while Valorant and Siege do not change), because they
+  carry a roster's strength to its new team. That is their job.
+- **Verdict**: do not show them as a ranking of players. Use them inside the team rating, and
+  show on a player's page at most "impact on results" with its deviation, where it is under
+  100 (v1 §9.4 already says so).
+
+### 6.3 Free per-player data, game by game
+
+From docs/DATA-SOURCES.md (licences and terms as recorded there) and this study:
+
+| Game | Free per-player source | Coverage | Terms (as recorded) | A performance rating is… |
+|---|---|---|---|---|
+| League | Leaguepedia Cargo `ScoreboardPlayers` (champion, K/D/A, gold, CS, damage, role) | every pro game, years back | CC BY-SA 3.0, name the source | **achievable now**: Kiming already reads it for recent games; years back by the careers job |
+| League, Valorant | GRID Open Access (Riot's official data) | official leagues, 2026-11 on | shown in-product only, never handed on, non-commercial, credit line | achievable for current games; not for bulk derived tables shown off-site |
+| Dota 2 | OpenDota `/matches` (hero, K/D/A, net worth, last hits, damage) | every pro map Valve records | MIT code; no data terms found; 3,000 calls a day | **achievable**: ~4,000 tier S–B maps a year fit in the daily allowance; history in a few weeks of spare calls |
+| Rocket League | ballchasing.com replays (goals, assists, saves, shots, boost) | where fans uploaded the replays | read through the API, don't copy the archive | partial: top tier only, gaps |
+| CS2 | none free: HLTV forbids scraping; PandaScore's player stats are paid; FACEIT's API covers its own tier-2/3 leagues | – | – | **not achievable** for tier 1 without a paid or licensed source |
+| Valorant | GRID (above); vlr.gg has no API | – | – | GRID only, once switched on |
+| Siege | none found | – | – | not achievable |
+
+Oracle's Elixir (League CSVs) and gol.gg have no API and no terms Kiming found; Leaguepedia
+holds the same games under a clear licence.
+
+### 6.4 Recommendation
+
+- **Now**: keep players' parts inside the team model (they are what makes a roster's strength
+  follow it, §5). Do not rank players by them.
+- **League first, then Dota 2**: a performance rating per player per map from Leaguepedia /
+  OpenDota lines, standardised against role and opponent (a z-score of each statistic within
+  role, opponents' strength from the team model), smoothed over time like the team strengths.
+  Validate it the only honest way: does adding the five players' recent performance to the team
+  model improve the forecast of the next series (TrueSkill 2's test)? If not, it is a
+  description, shown as such.
+- **CS2**: no player rating until a licensed source exists (HLTV, PandaScore Historical, or
+  demos). Say so on the page.
+
+## 7. "Power" views on top of the predictive core
+
+The shipped strength already is the power rating in the sports sense (v1 §9.5: Massey,
+Sagarin, FiveThirtyEight): a number whose differences give chances. The question is which
+other views have a statistical basis.
+
+### 7.1 Form, momentum and streaks: tested
+
+Literature: the "hot hand" was famously found absent in basketball shooting (Gilovich,
+Vallone & Tversky 1985), then partly restored once a selection bias in the original measure
+was corrected (Miller & Sanjurjo 2018). The lesson for Kiming: a streak must be judged against
+what the model already expected, never on its own. In rating terms, recent results predicting
+beyond the rating means the rating lags (v1 §9.2).
+
+Test (`power.ts`): each of three features added to a model's log-odds in a logistic regression,
+2022-01 to 2026-11, β > 0 meaning it carries information the model lacks:
+
+Against the old Glicko-2 (M0):
+
+| Game | n | Form β [95% CI] | Momentum β [95% CI] | Streak β [95% CI] |
+|---|--:|---|---|---|
+| CS2 | 69393 | +0.031 [+0.020, +0.043] | +0.015 [−0.006, +0.032] | +0.001 [−0.005, +0.007] |
+| League | 25450 | +0.142 [+0.119, +0.163] | +0.097 [+0.077, +0.122] | +0.058 [+0.049, +0.068] |
+| Dota 2 | 19424 | +0.074 [+0.050, +0.097] | +0.090 [+0.060, +0.118] | +0.027 [+0.017, +0.037] |
+| Valorant | 16740 | +0.092 [+0.071, +0.113] | +0.063 [+0.025, +0.096] | +0.041 [+0.030, +0.054] |
+| Siege | 5901 | +0.052 [+0.012, +0.090] | +0.095 [+0.055, +0.149] | +0.030 [+0.008, +0.051] |
+| Rocket League | 3812 | +0.009 [−0.056, +0.070] | −0.047 [−0.192, +0.076] | −0.017 [−0.056, +0.015] |
+
+Against the shipped model:
+
+| Game | n | Form β [95% CI] | Momentum β [95% CI] | Streak β [95% CI] |
+|---|--:|---|---|---|
+| CS2 | 69393 | −0.039 [−0.051, −0.024] | +0.006 [−0.016, +0.024] | −0.018 [−0.024, −0.012] |
+| League | 25450 | −0.000 [−0.028, +0.022] | +0.008 [−0.013, +0.029] | +0.001 [−0.009, +0.012] |
+| Dota 2 | 19424 | −0.031 [−0.059, −0.009] | +0.027 [−0.004, +0.057] | −0.009 [−0.020, +0.001] |
+| Valorant | 16740 | −0.030 [−0.056, +0.001] | +0.004 [−0.034, +0.042] | −0.007 [−0.020, +0.009] |
+| Siege | 5901 | −0.039 [−0.081, +0.002] | +0.059 [+0.016, +0.111] | +0.006 [−0.011, +0.028] |
+| Rocket League | 3812 | −0.092 [−0.142, −0.038] | −0.084 [−0.221, +0.034] | −0.051 [−0.089, −0.021] |
+
+- **Against the old Glicko-2 (M0)**, form and streaks predict in five of six games: M0 lags.
+- **Against the shipped model**, form's β is zero or negative everywhere: the strength already
+  reacts fully (if anything slightly too much). Streaks add nothing. Momentum within an event
+  is positive only in Siege (and unsure). **Form is a description of what happened, never a
+  reason to expect more** (v1's conclusion, now on six games and five years).
+
+### 7.2 What "on fire" can honestly show
+
+A sound "form" view is **results against expectation** over a window: wins minus the sum of
+the chances given before each series, with the noise luck alone gives, √Σp(1−p) (v1 §9.3,
+`season.ts`). "On fire" = more than two of those above expectation over the last 10 series or
+30 days. It is descriptive and should say so: "won 9 of 10, expected 6.1 (± 1.4)". It is the
+honest answer to "who is overperforming", and it does not move the rating twice.
+
+### 7.3 Peak and best of all time
+
+- **Peak** must be read from the smoothed history ("as known now", §9.1), not the filter's,
+  which overshoots after a lucky run. Even smoothed, the maximum of a noisy path is biased
+  upwards (it picks the luckiest month), and more so for teams with fewer maps. Two sound
+  definitions: (a) the peak of the rating minus one deviation (a conservative peak, as
+  TrueSkill's leaderboards use μ − 3σ, Herbrich et al. 2006); (b) the best average over a fixed
+  span, as Chessmetrics does with its "best 1-year / 5-year peak" (Sonas 2005). Use (b) with one
+  year for teams: it rewards a sustained level, which is what "best team ever" means.
+- **Across eras inside one game**: the scale is anchored only by the teams that span both
+  eras. With tier middles fitted per period (v1 §11.5), a 1900 in 2018 and a 1900 in 2026 mean
+  "this far above that year's typical tier-C team", not the same absolute play. Games change
+  (CS:GO to CS2, League's patches), so absolute comparison is undefined; the honest claim is
+  "dominance over its own era" (gap to the era's #2, or to the era's top 10). That is also
+  Chessmetrics's and Edo's position for chess (§8.4).
+- **Across games**: no "best team ever, all games" table. §3 explains why.
+
+### 7.4 Recommendation
+
+Ship four views, all derived from the predictive strength: the strength itself (with ±);
+**results against expectation** for a season and for the last 10 series (labelled as what
+happened); **peak** as the best one-year average of the smoothed history, with the date; and,
+per game, **dominance in its era** (gap to that year's #2 and #10). No momentum or streak
+badges beyond "won 7 in a row" as a plain fact.
+
+## 8. Chess
+
+### 8.1 The question, and what the literature says
+
+FIDE keeps three Elo lists (standard, rapid, blitz), each fed only by its own games, published
+monthly. The owner doubts three separate lists and asks whether one overall power rating is
+better.
+
+- **Elo is beaten as a forecaster, but not by much.** In Kaggle's "Elo versus the Rest of the
+  World" (Sonas 2010), Glicko-style and regularised models beat Elo on held-out chess games; the
+  winner (Sismanis 2010, "Elo++") was a regularised Elo with time weights, close to what Kiming's
+  Bradley–Terry does. Glickman & Jones (1999) and Glickman (1995) set out why: Elo has no
+  uncertainty and a fixed K.
+- **One rating across time controls exists and was tested.** The Universal Rating System
+  (Sonas, Glickman, Miller & Rischard; Grand Chess Tour, 2017) rates every player from classical,
+  rapid and blitz games together, rapid and blitz counting less, and publishes a classical-scale
+  rating; its authors report it predicted classical, rapid and blitz results better than FIDE's
+  lists year after year. It was used for Grand Chess Tour seeding and is not maintained in the
+  open today.
+- **Draws** need their own model (v1 §8: Davidson 1970), with the draw share rising with level
+  and falling with speed.
+
+### 8.2 The test (`chess-v2.ts`)
+
+744,380 Lichess broadcast games between two FIDE-identified players (FIDE ids are in the
+broadcasts from 2023 on). Each game's PGN carries both players' FIDE ratings as the organiser
+entered them: the list of that time control in 82% of the checkable cases (a player's rapid or
+blitz rating differs from the same month's classical one), else the classical one. Every model
+gives each game a rating gap and a level; a Davidson model (White's edge, scale, draw share by
+level and speed: six numbers) turns them into win / draw / loss and is fitted per model on
+2024. Test: 2025-01 to 2026-11, the 430,713 games every model could rate, 3-way log-loss, 95%
+intervals from a bootstrap over events.
+
+Test window 2025-01 to 2026-11, 430713 games with both PGN ratings (all models rated both players).
+
+| Model | Settings (tuned on 2024) | 3-way log-loss | Δ vs header [95% CI] | Classical Δ | Rapid Δ | Blitz Δ |
+|---|---|--:|---|--:|--:|--:|
+| header | {} θ=34.72/342.11/-0.04/0.13/-0.48/-1.03 | 0.9298 | – | – (305,481 games) | – (70,312) | – (54,920) |
+| standard | {} θ=34.86/343.40/-0.04/0.13/-0.51/-1.05 | 0.9299 | +0.0002 [−0.0004, +0.0007] | +0.0001 [+0.0000, +0.0001] | −0.0029 [−0.0053, −0.0004] | +0.0047 [+0.0018, +0.0077] |
+| blend | {"wr":0.5,"wb":0.5} θ=34.41/337.85/-0.04/0.13/-0.50/-1.05 | 0.9273 | −0.0025 [−0.0029, −0.0021] | −0.0002 [−0.0002, −0.0001] | −0.0091 [−0.0104, −0.0077] | −0.0068 [−0.0085, −0.0051] |
+| live | {"k":45} θ=32.80/316.50/-0.04/0.13/-0.48/-1.03 | 0.9251 | −0.0047 [−0.0051, −0.0043] | −0.0041 [−0.0046, −0.0038] | −0.0053 [−0.0067, −0.0039] | −0.0070 [−0.0084, −0.0054] |
+| blend+live | {"wr":0.5,"wb":0.5,"k":45} θ=32.61/313.74/-0.04/0.13/-0.50/-1.05 | 0.9233 | −0.0065 [−0.0071, −0.0059] | −0.0043 [−0.0047, −0.0039] | −0.0125 [−0.0147, −0.0103] | −0.0108 [−0.0131, −0.0084] |
+| kiming | {"k":40,"ko":16} θ=38.57/371.21/-0.01/0.12/-0.54/-1.10 | 0.9401 | +0.0103 [+0.0090, +0.0115] | +0.0161 [+0.0149, +0.0173] | −0.0011 [−0.0045, +0.0026] | −0.0073 [−0.0107, −0.0035] |
+
+- **header**: FIDE's rating of the game's own list, as published (0.930; v1's month of games:
+  0.930 too).
+- **standard**: the classical list for every game. Worse for blitz, better for rapid.
+- **blend**: for rapid and blitz, half the own list and half the classical one. Better for both
+  (−0.009 rapid, −0.007 blitz): the three lists together know more than one alone. This is the
+  URS's point, confirmed on Kiming's data.
+- **live**: the own list plus every result since it was published, round by round (an Elo update
+  with a K above FIDE's; FIDE's lists are monthly and lag, most of all for juniors). Better in
+  every time control.
+- **blend + live**: both, −0.0065 overall, −0.012 in rapid and −0.011 in blitz. The best model
+  tested.
+- **kiming**: a rating made only from the games Kiming holds (one number per player plus an
+  offset per time control). Much worse in classical (+0.016), but *better than FIDE's blitz list*
+  in blitz (−0.007): FIDE's blitz ratings are stale for many players, who play few rated blitz
+  events.
+
+The gains are small in log-loss terms because chess between rated players is already well
+forecast and draws dominate; for comparison, v1's Davidson draw model gained 0.15 over a single
+draw rate.
+
+### 8.3 What a Kiming chess rating should be
+
+- **Not a replacement of FIDE.** A rating from Kiming's games alone is clearly worse in classical
+  chess, where FIDE's lists rest on far more games than any broadcast archive.
+- **Kiming's chess "power" rating = FIDE's three lists combined, made live**: per player and time
+  control, (own list + classical list) / 2 for rapid and blitz, plus every result since the list
+  was published. It forecasts better than any FIDE list in every time control (§8.2), it moves
+  after every round, and it gives a rating in a time control where the player has none (from the
+  other lists). Show it as "Kiming live rating (classical / rapid / blitz)", beside FIDE's, never
+  as FIDE's.
+- **One overall number?** The data says the three time controls share most of a player's
+  strength, but not all: the best blend kept half of the own list. One "overall" number per
+  player (the URS's choice: the classical-scale rating from all games) is defensible for a
+  ranking of the best players across formats, but a forecast for a blitz game should use the
+  blitz-specific rating. Recommendation: forecasts per time control; an "overall" view =
+  the mean of the three live ratings, labelled as such, if the owner wants one table.
+- **Online events FIDE doesn't rate** (Titled Tuesday, Champions Chess Tour): only 4,890 games in
+  the broadcast archive look online. They could feed the live rating with their own offset (an
+  online-against-OTB term, fitted like the time-control offsets), but Kiming holds too few to
+  test it. Not now.
+- **Per-round updates**: yes; that is the "live" part, and it is what 2700chess.com shows for the
+  top players.
+
+### 8.4 All-time ratings across eras (Lumbra)
+
+Literature:
+
+- **Elo (1978)** rated historical players with his own system, five-year averages.
+- **Chessmetrics** (Sonas 2005, [chessmetrics.com](http://www.chessmetrics.com)): a
+  performance-rating method run over historical games month by month, with peak 1-, 5- and
+  10-year averages.
+- **Edo** (Edwards, [edochess.ca](http://www.edochess.ca)): Bradley–Terry per player and year,
+  each player's consecutive years linked by hypothetical drawn games so that strength changes
+  slowly: a smoother over the 19th century.
+- **TrueSkill Through Time** (Dangauthier et al. 2007) rated 3.5 million historical games from
+  ChessBase 1850–2006 with Gaussian random-walk skills and found that players' strength across
+  eras can be compared only relative to their contemporaries; the Julia/Python/R implementation
+  (Landfried & Mocskos 2025) scales to millions of games. **Whole-History Rating** (Coulom 2008)
+  is the same idea with a Newton solver.
+- **Engine-based ("intrinsic") ratings** compare the quality of moves, not results, and so are
+  the only way to compare eras in absolute terms (Regan & Haworth 2011; Alliot 2017, ranking
+  world champions by a Stockfish-based model). Results-based ratings are anchored only by the
+  people who span two eras.
+
+What Lumbra offers (`lumbra-eras.ts`; players by FIDE id or by the name as written, a proxy):
+
+| Decade | Games with a result | Players | Games with both Elo | Players also in the next decade | Games in the largest connected group |
+|---|--:|--:|--:|--:|--:|
+| 1800s | 72 | 81 | 0% | 7% | 29% |
+| 1810s | 49 | 37 | 0% | 11% | 76% |
+| 1820s | 56 | 46 | 0% | 39% | 50% |
+| 1830s | 670 | 205 | 0% | 28% | 80% |
+| 1840s | 1141 | 352 | 0% | 38% | 92% |
+| 1850s | 3843 | 957 | 1% | 22% | 66% |
+| 1860s | 3048 | 1143 | 1% | 17% | 92% |
+| 1870s | 2528 | 1081 | 1% | 21% | 87% |
+| 1880s | 5047 | 1423 | 1% | 27% | 95% |
+| 1890s | 7106 | 2249 | 2% | 24% | 92% |
+| 1900s | 14209 | 3942 | 3% | 21% | 94% |
+| 1910s | 10203 | 3546 | 2% | 27% | 95% |
+| 1920s | 20656 | 6031 | 4% | 28% | 97% |
+| 1930s | 31764 | 7981 | 3% | 26% | 97% |
+| 1940s | 31165 | 8223 | 4% | 35% | 96% |
+| 1950s | 78338 | 15598 | 3% | 36% | 98% |
+| 1960s | 138688 | 28118 | 3% | 37% | 98% |
+| 1970s | 234940 | 51660 | 38% | 41% | 98% |
+| 1980s | 513183 | 102401 | 43% | 46% | 99% |
+| 1990s | 1881715 | 227812 | 48% | 32% | 99% |
+| 2000s | 3257707 | 301200 | 78% | 29% | 99% |
+| 2010s | 4547980 | 303844 | 91% | 27% | 100% |
+| 2020s | 2614931 | 258651 | 88% | – | 99% |
+
+- From the 1880s on, nearly every game lies in one connected group of players, and a quarter
+  to a third of each decade's players play in the next: enough links for a smoother to carry
+  one scale through time. Before 1850 the games are too few.
+- Elo ratings in the games start in the 1970s; earlier decades need a model that rates from
+  results alone, which is what Edo and TTT do.
+- Feasible at Kiming's scale: 10.7 million games is TTT's published scale; the Bradley–Terry code
+  of `strength.ts` with players as "teams" and yearly random-walk links (Edo) would need a
+  sparse solver over (player, year) pairs, a few hundred thousand unknowns. Hours on this
+  machine, once; not a daily job.
+- Lumbra is CC BY-NC (non-commercial); an all-time rating derived from it is under the same
+  terms (docs/DATA-SOURCES.md).
+
+**Recommendation**: an "all-time" chess view as an Edo/TTT-style smoother over Lumbra plus
+the broadcasts, yearly, showing each great player's **peak relative to their era** (gap to
+the year's #2 and #10, §7.3), never "Fischer 1972 vs Carlsen 2014 in absolute points". Build it
+after the esports work: it is a one-off computation with its own identity work (Lumbra's names
+before FIDE ids, `lumbra-identity.ts`).
+
+## 9. Rating history: how to keep it and show it
+
+### 9.1 What the literature and the systems do
+
+- **FIDE** publishes a list a month and keeps every list since 2001 (standard) and 2012 (rapid,
+  blitz) for download; a player's page draws the monthly points. Nothing is recomputed: a list
+  once published is final (FIDE Rating Regulations 2024).
+- **Glicko, Elo, TrueSkill** are filters: each result moves the rating once; the history is the
+  sequence of values. **TrueSkill Through Time, Whole-History Rating and Kiming's
+  Bradley–Terry** are smoothers: a later result also changes what the model believes about the
+  past (Dangauthier et al. 2007; Coulom 2008; Landfried & Mocskos 2025). For such a model there
+  are two honest histories, and they answer different questions:
+  - **as known then** ("what did Kiming say on 2025-03-03?"): the value fitted that day, from
+    results before it. It never moves once drawn. v1 §9.1 chose this for the charts.
+  - **as known now** ("how strong was this team in March 2025, knowing everything?"): the
+    smoothed path. It moves as results arrive, and it is the right input for "peak" and
+    "best of all time" (§7.3), since a filter's early values are biased towards the starting
+    point and its late values lag (Glickman 1999 §2; Coulom 2008 §1).
+- **Derived data.** A rating is a pure function of the results and the model's settings. The
+  standard design is to keep the results as the record and every rating as derived data that
+  can be rebuilt (Kleppmann 2017, ch. 11–12, "derived data" and event sourcing). A model change
+  is then a rebuild, not a migration.
+
+### 9.2 Sizes on Kiming's data (`history-size.ts`)
+
+| Game | Teams | Series | Team-weeks (rated span + 26 weeks) | Team match-days | Series × 2 sides |
+|---|--:|--:|--:|--:|--:|
+| CS2 | 5,087 | 95,396 | 333,776 | 152,204 | 190,792 |
+| League | 1,874 | 47,571 | 189,962 | 88,664 | 95,142 |
+| Dota 2 | 2,457 | 39,367 | 146,782 | 61,433 | 78,734 |
+| Valorant | 1,919 | 18,610 | 122,721 | 35,004 | 37,220 |
+| Siege | 635 | 8,487 | 46,402 | 15,211 | 16,974 |
+| Rocket League | 587 | 7,247 | 35,143 | 6,828 | 14,494 |
+| **All** | | | **874,786** | **359,344** | **433,356** |
+
+At about 40 bytes a point (team, day, rating, deviation), every match-day point of every team
+in every year is 14 MB; every weekly point 35 MB. A rebuild is cheap: the monthly tables of
+every game since 2014 (`monthly.ts`, 700 fits) take 170 s on this machine, and a weekly history
+four times that.
+
+### 9.3 Recommendation
+
+1. **Keep** results as the record (already so). **Derive** two histories, both rebuilt whenever
+   the model's version changes:
+   - **as known then**: a point per team per day it played (the value after that day's fit;
+     with a filter this would be "after each match"), plus a weekly point while it is idle, so
+     a chart shows decay and gaps. This is what charts and "what Kiming said" use. Daily is the
+     finest grain that means anything: production fits once a day, and every series of a day is
+     forecast from the same fit.
+   - **as known now**: a monthly point per team from one smoothing fit over all years
+     (§7.3). This is what peaks, eras and "best ever" use.
+2. **Version every derived row** with the model's version (`model: "bt-2026-12"`), write a new
+   version beside the old one, switch reads when it is complete, then delete the old. That
+   makes a model change safe and reversible. Storage: where the current `ratingHistory` table
+   (26 weekly points per team, `ratingsWalk.ts`) lives, or as one JSON file per game and year on
+   R2 (`ratings/<model>/<game>/<year>.json`, 0.2–3 MB each), which the history importer already
+   writes for chess. R2 is the cheaper home for all years: Convex's free plan counts every row
+   read, and a team page reading one file per year costs nothing there.
+3. **Show**: a line per team, weekly by default, daily when zoomed to a season, with a ±1
+   deviation band (v1 §9.1); the event and the result on hover at match days; a gap drawn as a
+   dashed, widening band. A tick where the roster changed (§5.4). The y-axis in the shared
+   points of §3, with the chance of beating a reference (the current #10) on hover, since points
+   alone mean little to a reader.
+4. **Chess**: FIDE's own history, monthly, from FIDE's list archive (one download a month,
+   about 30 MB a year for three lists, already the pattern of `fide.ts`), drawn as FIDE's line;
+   Kiming's own line (§8) beside it, never instead of it.
+
+## 10. Races and head-to-head speedruns
+
+### 10.1 Trackmania
+
+Kiming reads Nadeo's Cup of the Day and Cup of the Week: a qualifier with every driver's time
+and Division 1's finishing order of 64. That is a ranking of many at once, not pairs.
+
+- **Plackett–Luce** (Plackett 1975; Luce 1959): a finishing order as successive choices with
+  chance proportional to strength. It is Bradley–Terry for orders, fitted by Hunter's (2004) MM
+  algorithm or by the same Newton–CG as `strength.ts`; Bayesian versions by Guiver & Snelson
+  (2009). Over time: Glickman & Hennessy's (2015) stochastic rank-ordered logit, Plackett–Luce
+  with each competitor's strength a Gaussian random walk, built for exactly this (they rated
+  Olympic women's alpine skiers).
+- **Elo-MMR** (Ebtekar & Liu 2021): a fast filter for contests of thousands (Codeforces,
+  TopCoder), robust to a single bad round, with a published comparison against TrueSkill and
+  Glicko on such contests. A good fallback if a smoother is too slow, which it should not be at
+  Kiming's scale (a cup a day, 64 to a few thousand drivers).
+- **Times, not only orders.** The qualifier gives each driver's time on the same track. A
+  driver's log-time gap to the track's median is a measured margin, like maps won in a series;
+  a Thurstonian (Gaussian) model of those gaps uses all of it, as margin-of-victory models do
+  for scores (Kovalchik 2020). A track effect per cup takes out how hard the track is.
+- **Recommendation**: a Plackett–Luce smoother on Division 1 orders (top 64) plus the qualifier
+  order, with a time-gap term once tested; backtested by the log-likelihood of each cup's actual
+  top 8 before it is raced, as v1 §12 planned. Nadeo's cups go back to July 2020 (about 2,000
+  cups), enough for the protocol of §2.
+
+### 10.2 MCSR Ranked
+
+MCSR Ranked (the owner's "some day") is one-against-one: two players race the same seed in
+separate worlds; the first to finish wins, a forfeit loses. The game's own ladder uses an
+Elo-style rating; no published formula was found for this study.
+
+- The model is the team games' with one player a side: **Bradley–Terry with time weights**
+  (`strength.ts` with `playerSd = 0`, no tiers), and a forfeit counted as a loss.
+- **Margin**: both finish times are known when both finish. A win by four minutes says more than
+  a win by four seconds; Kovalchik's (2020) margin-adjusted Elo and a Thurstonian time-gap model
+  are two ways to use it. Test whether it helps, as v1 did for maps (§4.2).
+- **Seed luck** is large in speedrunning (a good seed can halve a time). Since both players get
+  the same seed, it cancels in the head-to-head; it does not cancel in times, so a time model
+  needs a seed effect, as Trackmania's needs a track effect.
+- **Volume** (not measured here): ranked players likely play far more matches each than any
+  esport team, so a filter (Glicko-2 or Weng–Lin) may do nearly as well as a smoother; test
+  both, as §4 did. The daily refit is cheap either way.
+- Data: the API and its terms were not checked for this study (the site appears to offer a
+  public API). Read both before building; the data plan is the owner's "some day".
+
+## 11. Proposed design: Kiming Rating v2
+
+One engine, one calibrated scale, tailored per game only where a test says so, and a few
+views on top.
+
+### 11.1 The core (per head-to-head game)
+
+- **Base model**: the shipped Bradley–Terry smoother of maps (`strength.ts`), kept. It is the
+  best single model on the tuning window in five of six games (§4.3), the literature's choice
+  for this kind of data (a smoother beats a filter when pools meet rarely: Dangauthier et al.
+  2007; Coulom 2008; Cattelan et al. 2013), and it is already in production.
+- **Settings** (`strengthOptionsFor`), chosen by §2's protocol and re-checked yearly: half-life
+  **180 days** in every game (now 120); players' parts on in every game; the league part in
+  League only (as now); team and player spreads, tier middles and the 730-day reach as now.
+- **Blend**: a simplified Kalman filter with players (Szczecinski & Tihon 2023; ε 0.001 per day,
+  σ0 1.2 logits, a side = mean of its line-up) run beside it, and the forecast = 0.7 ×
+  smoother + 0.3 × filter on the log-odds scale (§4.6). Shown points are blended the same way.
+  This is the largest single gain found (−0.0045 to −0.0135 log-loss against shipped on the
+  test window, all six games).
+- **Calibration check** per game, monthly on the last year's forecasts (the slope, §2.3), stored
+  and shown in the info sheet. No stretch is applied: a stretch fitted per game gained at most
+  0.0008 on the next two years (CS2, Valorant) and cost in Rocket League (§4.5). A stretch comes in only if a game's slope stays outside
+  [0.85, 1.15] for two years running.
+- **No** LAN term or stretch, tier weights, inactivity decay, roster jumps, patch jumps, form or
+  momentum term (§4.5, §5, §7; v1 §11): each was tested and none helped out of sample.
+
+### 11.2 The scale
+
+- Points on the logistic scale already shipped (173.7 points = one logit of a map). Each game
+  keeps its own 1500 (or the elite anchor of §3.3 if the owner chooses it).
+- Every cross-game statement is a chance or a gap, never a level (§3.2).
+
+### 11.3 The table (who is placed)
+
+Deviation under 75 (as now) **and** the three rules of §5.5: active within 90 days (greyed to
+180), roster core of 3 still there, successor ids joined.
+
+### 11.4 Views
+
+- **Kiming rating** with its ± (as now).
+- **Results against expectation** (season, last 10 series): what happened, labelled so (§7.2).
+- **Peak**: best one-year average of the smoothed history, with its year (§7.3).
+- **Era dominance** per game: lead over that year's #2 and #10 (§7.3).
+- **League ranking** of leagues (v1 §11.6, League only) as now.
+- **Players**: no ranking from team results (§6); a performance rating for League (then Dota 2)
+  from per-player lines once tested.
+- **Chess**: FIDE's three lists as FIDE's; beside them the **Kiming live rating** per time
+  control (blend + live, §8.3); an all-time era view from Lumbra later (§8.4).
+- **History**: as-known-then (daily at match days, weekly when idle) for charts; as-known-now
+  (monthly, smoothed) for peaks and eras; all derived, versioned, rebuilt on a model change
+  (§9.3).
+
+### 11.5 Races
+
+Trackmania: Plackett–Luce smoother over cups, once Nadeo's history is read (§10.1).
+MCSR Ranked: the head-to-head model with one player a side (§10.2).
+
+## 12. Build plan
+
+Each phase ends with its backtest on §2's windows and the owner seeing the result in the
+running app. Nothing below changes a free plan's footprint by more than noted.
+
+| Phase | What | Where | Cost | Gate to finish |
+|---|---|---|---|---|
+| **0. Harness** (done here) | v2 scripts, tests, this document | `scripts/research/ratings/v2` | – | – |
+| **1. Settings, blend and calibration check** | half-life 180 days in `strengthOptionsFor` (§4.4); the Kalman filter with players in `packages/domain/src/predict` and its 70/30 blend (§4.6), first confirming that blending points (map scale) matches blending series chances, and trying a smoother with a faster players' memory as the single-model alternative; a monthly job that computes each game's calibration slope over the last year of its own forecasts (Kiming keeps them, `forecasts.ts`) and stores six numbers; turn `PREDICTED` on for Valorant, Dota 2 and Siege where §4.3 and `gate.ts` pass | `packages/domain/src/predict`, `convex/ratings*.ts` | one small row per game, one μ and σ per player and team for the filter; no new reads | the walks of §4.4 and §4.6 reproduced from the app's code; slope per game inside [0.85, 1.15] |
+| **2. Table rules** | active 90/180, roster core 3-of-5, successor ids (Leaguepedia renames for League; line-up carry-over elsewhere); "inactive since", "roster left" labels | `rating.ts` `placesOf`, `rosters.ts`, Rankings tab | reads the line-ups the recompute already holds | the audit of §5.4 shows no stale top-10 places in a re-run |
+| **3. History v2** | daily-at-match-day + weekly points, model version on every row, rebuild on version change; as-known-now monthly smoothing fit; R2 files per game and year for all years | `ratingsWalk.ts`, history writer (R2 as for chess) | ~875k weekly points all years ≈ 35 MB on R2; Convex keeps only the 26 recent weeks | a chart of any team back to its first series; rebuild of all games under 15 min |
+| **4. Views** | results against expectation (last 10, season); peak (best one-year average); era dominance; cross-game "how close is the top" card in chances | `season.ts`, Rankings and team pages | none | owner review in the app |
+| **5. Chess live rating** | blend + live per time control, from the broadcasts Kiming reads; FIDE's monthly history from FIDE's list archive | `chess.ts`, `fide.ts`, player page | one FIDE download a month | §8.2's gain holds on the months after this study |
+| **6. Player performance (League, then Dota 2)** | per-map lines → role-standardised performance → smoothed; tested as an addition to the team forecast | Leaguepedia / OpenDota jobs already running; new derived table | Leaguepedia: back years ~1 query per 20 series at 3 s; OpenDota: spare daily calls | shown as a rating only if it improves forecasts (§6.4), else as statistics |
+| **7. Trackmania** | Nadeo cup history (from 2020), Plackett–Luce smoother, backtest | `nadeo.ts`, new domain model | Nadeo's own limits | log-likelihood of top 8 beats a times-only baseline |
+| **8. All-time chess** | Edo/TTT-style yearly smoother over Lumbra + broadcasts, era view | `scripts/history` (offline), R2 | one-off, hours | face validity against Chessmetrics/Edo for the 19th–20th century |
+| **9. MCSR Ranked** | when the owner adds the game: terms, data, head-to-head model | – | – | – |
+
+Phases 1 and 2 are small and give most of the value; 3 is what the owner's "history"
+question needs; 5 is the chess answer; 6–9 are optional.
+
+## 13. Decisions for the owner
+
+| # | Decision | Options | Recommendation |
+|---|---|---|---|
+| 1 | One system or per game | (a) one model, one shared setting, per-game parts only where a test shows a gain (League's league part); (b) every setting tuned per game; (c) a different model per game | **(a)**: per-game tuning gains nothing out of sample beyond League's league part, and one setting keeps one scale (§3.3, §4.4) |
+| 2 | The forecast | (a) the smoother alone, half-life 180; (b) the smoother blended 70/30 with a Kalman filter with players | **(b)**: better in all six games on the test window; it adds a second model to maintain and explain, which is the price (§4.6) |
+| 3 | How to show cross-game comparisons | (a) one table of all teams by points; (b) chances and gaps per game ("#1 vs #2: 54% per map"); (c) percentiles | **(b)** only; (a) and (c) are not meaningful across games (§3.2) |
+| 4 | Anchor of each game's scale | (a) 1500 = middle of the game's tiers (now); (b) 2000 = the game's top-10 average | **(a)** for continuity; (b) only if a common-looking number matters more than history (§3.3) |
+| 5 | Inactivity in the table | (a) as now (180 days); (b) 90 days placed, greyed to 180; (c) a rating decay | **(b)**, and not (c): most teams return *better* than forecast, and a tuned decay helps only CS2, by too little to matter (§5.3) |
+| 6 | Roster rule | (a) none; (b) Valve's 3-of-5 core, "roster left" label | **(b)** (§5.5) |
+| 7 | Player ratings | (a) win-impact parts as a ranking; (b) parts kept internal, performance rating for League/Dota 2 later; (c) none | **(b)** (§6.4) |
+| 8 | "Form / on fire" | (a) as a predictive boost; (b) as results against expectation, descriptive | **(b)** (§7) |
+| 9 | Chess | (a) FIDE only; (b) FIDE plus a Kiming live rating per time control; (c) one overall Kiming number replacing the lists | **(b)**, with an optional "overall" mean view (§8.3) |
+| 10 | All-time chess from Lumbra | (a) build later as a one-off; (b) not at all | **(a)**, after phases 1–5; non-commercial terms apply (§8.4) |
+| 11 | History storage | (a) Convex rows only; (b) R2 files per game and year, Convex for the recent weeks | **(b)** (§9.3) |
+| 12 | Paid player data for CS2 | (a) stay free (no CS2 player rating); (b) pay (PandaScore Historical, from 400 € a game a month) | **(a)**, as the owner decided before (no paid data unless cheap) |
+
+## 14. Limitations
+
+- **One source.** Every esports result is PandaScore's; its tiers, its ids (renames break
+  continuity, §5.4) and its coverage of early years (CS:GO before 2019, Dota 2 before 2016 are
+  thin) bound everything here.
+- **The test window overlaps v1's** (§2.2): the shipped settings were chosen inside it.
+- **LAN is known for a fifth to a third of series**, so the LAN test (§4.5) speaks for those.
+- **No map names or rounds**: margins finer than maps, map-specific strength and patches per map
+  remain untestable (v1 §13).
+- **Line-ups are per event**, and lists of ten (main and academy) blur players' parts.
+- **Chess**: PGN ratings are what organisers typed; the list behind a rapid/blitz rating is
+  inferred (82% differ from classical). FIDE ids start in 2023, so the chess test spans two
+  years. The "live" K sat at the edge of the first grids and was widened until it did not.
+- **Lumbra's identities** here are by FIDE id or name string, a proxy for the build's own.
+- **Filters were tuned on coarse grids**; their best settings may be a little better than shown.
+  For the filters without players the gap to the smoother (§4.3) is larger than any grid step's
+  effect; the filters with players are close to it and were the better forecaster in Dota 2's
+  test window, which a finer grid could change either way.
+- **Chess**: the "kiming" model's offset K sat at the grid's lower edge (16); it is the
+  worst model by far, so a wider grid would not change the conclusion.
+
+## 15. References
+
+Peer-reviewed unless marked (book), (report), (preprint) or (web).
+
+- Agresti, A. (2013). _Categorical Data Analysis_, 3rd ed. Wiley. (book)
+- Alliot, J.-M. (2017). Who is the master? _ICGA Journal_ 39(1):3–43. https://doi.org/10.3233/ICG-160012
+- Aoki, R. Y. S., Assunção, R. M., & Vaz de Melo, P. O. S. (2017). Luck is hard to beat: the
+  difficulty of sports prediction. _KDD '17_, 1367–1376. https://doi.org/10.1145/3097983.3098045
+- Ben-Naim, E., Vazquez, F., & Redner, S. (2006). Parity and predictability of competitions.
+  _Journal of Quantitative Analysis in Sports_ 2(4). https://doi.org/10.2202/1559-0410.1034
+- Bradley, R. A., & Terry, M. E. (1952). Rank analysis of incomplete block designs I.
+  _Biometrika_ 39:324–345. https://doi.org/10.2307/2334029
+- Cattelan, M., Varin, C., & Firth, D. (2013). Dynamic Bradley–Terry modelling of sports
+  tournaments. _JRSS C_ 62(1):135–150. https://doi.org/10.1111/j.1467-9876.2012.01046.x
+- Clemen, R. T. (1989). Combining forecasts: a review and annotated bibliography. _International
+  Journal of Forecasting_ 5(4):559–583. https://doi.org/10.1016/0169-2070(89)90012-5
+- Coulom, R. (2008). Whole-history rating: a Bayesian rating system for players of time-varying
+  strength. _Computers and Games 2008_, LNCS 5131:113–124. https://doi.org/10.1007/978-3-540-87608-3_11
+- Cox, D. R. (1958). Two further applications of a model for binary regression. _Biometrika_
+  45:562–565. https://doi.org/10.2307/2333203
+- Dangauthier, P., Herbrich, R., Minka, T., & Graepel, T. (2007). TrueSkill Through Time:
+  revisiting the history of chess. _NeurIPS 20_.
+  https://papers.nips.cc/paper/2007/hash/9f53d83ec0691550f7d2507d57f4f5a2-Abstract.html
+- Davidson, R. R. (1970). On extending the Bradley–Terry model to accommodate ties. _JASA_
+  65:317–328. https://doi.org/10.1080/01621459.1970.10481082
+- Dehpanah, A., Ghori, M. F., Gemmell, J., & Mobasher, B. (2021). Evaluating team skill
+  aggregation in online competitive games. _IEEE Conference on Games 2021_.
+  https://doi.org/10.1109/CoG52621.2021.9618994
+- Diebold, F. X., & Mariano, R. S. (1995). Comparing predictive accuracy. _Journal of Business &
+  Economic Statistics_ 13(3):253–263. https://doi.org/10.1080/07350015.1995.10524599
+- Dixon, M. J., & Coles, S. G. (1997). Modelling association football scores and inefficiencies
+  in the football betting market. _JRSS C_ 46:265–280. https://doi.org/10.1111/1467-9876.00065
+- Ebtekar, A., & Liu, P. (2021). Elo-MMR: a rating system for massive multiplayer competitions.
+  _The Web Conference (WWW '21)_, 1772–1784. https://doi.org/10.1145/3442381.3450091
+- Edwards, R. Edo historical chess ratings. http://www.edochess.ca (web)
+- Elo, A. E. (1978). _The Rating of Chessplayers, Past and Present_. Arco. (book)
+- FIDE (2024). FIDE Rating Regulations, applied from 1 March 2024.
+  https://handbook.fide.com/chapter/B022024 (web)
+- FiveThirtyEight. How our NFL predictions work.
+  https://fivethirtyeight.com/methodology/how-our-nfl-predictions-work/ (web)
+- Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., & Rubin, D. B. (2013).
+  _Bayesian Data Analysis_, 3rd ed. CRC. (book)
+- Gilovich, T., Vallone, R., & Tversky, A. (1985). The hot hand in basketball: on the
+  misperception of random sequences. _Cognitive Psychology_ 17(3):295–314.
+  https://doi.org/10.1016/0010-0285(85)90010-6
+- Glickman, M. E. (1995). A comprehensive guide to chess ratings. _American Chess Journal_
+  3:59–102. http://www.glicko.net/research/acjpaper.pdf
+- Glickman, M. E. (1999). Parameter estimation in large dynamic paired comparison experiments.
+  _JRSS C_ 48(3):377–394. https://doi.org/10.1111/1467-9876.00159
+- Glickman, M. E. (2001). Dynamic paired comparison models with stochastic variances. _Journal of
+  Applied Statistics_ 28(6):673–689. https://doi.org/10.1080/02664760120059219
+- Glickman, M. E., & Hennessy, J. (2015). A stochastic rank ordered logit model for rating
+  multi-competitor games and sports. _Journal of Quantitative Analysis in Sports_ 11(3):131–144.
+  https://doi.org/10.1515/jqas-2015-0012
+- Glickman, M. E., & Jones, A. C. (1999). Rating the chess rating system. _Chance_ 12(2):21–28.
+  http://www.glicko.net/research.html (no DOI found)
+- Gneiting, T., & Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and
+  estimation. _JASA_ 102:359–378. https://doi.org/10.1198/016214506000001437
+- Gramacy, R. B., Jensen, S. T., & Taddy, M. (2013). Estimating player contribution in hockey
+  with regularized logistic regression. _Journal of Quantitative Analysis in Sports_ 9(1):97–111.
+  https://doi.org/10.1515/jqas-2012-0001
+- Guiver, J., & Snelson, E. (2009). Bayesian inference for Plackett–Luce ranking models.
+  _ICML 2009_, 377–384. https://doi.org/10.1145/1553374.1553423
+- Herbrich, R., Minka, T., & Graepel, T. (2006). TrueSkill: a Bayesian skill rating system.
+  _NeurIPS 19_. https://papers.nips.cc/paper/2006/hash/f44ee263952e65b3610b8ba51229d1f9-Abstract.html
+- Hunter, D. R. (2004). MM algorithms for generalized Bradley–Terry models. _Annals of
+  Statistics_ 32:384–406. https://doi.org/10.1214/aos/1079120141
+- Kleppmann, M. (2017). _Designing Data-Intensive Applications_. O'Reilly. Ch. 11–12. (book)
+- Knorr-Held, L. (2000). Dynamic rating of sports teams. _The Statistician_ 49(2):261–276.
+  https://doi.org/10.1111/1467-9884.00235
+- Kovalchik, S. (2020). Extension of the Elo rating system to margin of victory. _International
+  Journal of Forecasting_ 36(4):1329–1341. https://doi.org/10.1016/j.ijforecast.2020.01.006
+- Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations.
+  _Annals of Statistics_ 17:1217–1241. https://doi.org/10.1214/aos/1176347265
+- Landfried, G., & Mocskos, E. (2025). TrueSkill Through Time: reliable initial skill estimates
+  and historical comparability with Julia, Python, and R. _Journal of Statistical Software_
+  112(6). https://doi.org/10.18637/jss.v112.i06
+- Lopez, M. J., Matthews, G. J., & Baumer, B. S. (2018). How often does the best team win? A
+  unified approach to understanding randomness in North American sport. _Annals of Applied
+  Statistics_ 12(4):2483–2516. https://doi.org/10.1214/18-AOAS1165
+- Luce, R. D. (1959). _Individual Choice Behavior_. Wiley. (book)
+- Miller, J. B., & Sanjurjo, A. (2018). Surprised by the hot hand fallacy? A truth in the law of
+  small numbers. _Econometrica_ 86(6):2019–2047. https://doi.org/10.3982/ECTA14943
+- Minka, T., Cleven, R., & Zaykov, Y. (2018). TrueSkill 2: an improved Bayesian skill rating
+  system. Microsoft Research, MSR-TR-2018-8. (report)
+  https://www.microsoft.com/en-us/research/publication/trueskill-2-improved-bayesian-skill-rating-system/
+- Niculescu-Mizil, A., & Caruana, R. (2005). Predicting good probabilities with supervised
+  learning. _ICML 2005_, 625–632. https://doi.org/10.1145/1102351.1102430
+- Plackett, R. L. (1975). The analysis of permutations. _JRSS C_ 24:193–202.
+  https://doi.org/10.2307/2346567
+- Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to
+  regularized likelihood methods. _Advances in Large Margin Classifiers_, MIT Press. (book chapter)
+- Regan, K. W., & Haworth, G. M. (2011). Intrinsic chess ratings. _AAAI-11_, 834–839.
+  https://doi.org/10.1609/aaai.v25i1.7951
+- Riot Games (2024). Dev diary: unveiling the Global Power Rankings.
+  https://lolesports.com/news/dev-diary-unveiling-the-global-power-rankings (web)
+- Sill, J. (2010). Improved NBA adjusted +/− using regularization and out-of-sample testing.
+  _MIT Sloan Sports Analytics Conference_. (conference paper)
+- Sismanis, Y. (2010). How I won the "Chess Ratings – Elo vs the Rest of the World" competition.
+  arXiv:1012.4571. (preprint)
+- Sonas, J. (2010). Chess ratings – Elo versus the Rest of the World (Kaggle competition).
+  https://www.kaggle.com/c/chess (web)
+- Sonas, J. (2005). Chessmetrics. http://www.chessmetrics.com (web)
+- Sonas, J., Glickman, M. E., Miller, J. I., & Rischard, M. (2017). Universal Rating System.
+  https://universalrating.com; Grand Chess Tour announcement:
+  https://grandchesstour.org/news/grand-chess-tour-introduces-innovative-universal-rating-system/ (web)
+- Szczecinski, L., & Tihon, R. (2023). Simplified Kalman filter for online rating: one-fits-all
+  approach. _Journal of Quantitative Analysis in Sports_ 19(4):295–315.
+  https://doi.org/10.1515/jqas-2021-0061
+- Valve (2025–2026). Counter-Strike Regional Standings, model and data.
+  https://github.com/ValveSoftware/counter-strike_regional_standings (web)
+- Weng, R. C., & Lin, C.-J. (2011). A Bayesian approximation method for online ranking. _JMLR_
+  12:267–300. https://jmlr.org/papers/v12/weng11a.html
+- Zermelo, E. (1929). Die Berechnung der Turnier-Ergebnisse als ein Maximumproblem der
+  Wahrscheinlichkeitsrechnung. _Mathematische Zeitschrift_ 29:436–460.
+  https://doi.org/10.1007/BF01180541
