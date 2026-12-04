@@ -903,15 +903,15 @@ With players (the shipped form), tuning Δ · test Δ against the 180-day smooth
 | Valorant | +0.0032 [+0.0017, +0.0047] · +0.0054 [+0.0036, +0.0073] | +0.0043 [+0.0026, +0.0060] · +0.0078 [+0.0054, +0.0103] | +0.0062 [+0.0036, +0.0090] · +0.0056 [+0.0023, +0.0087] | +0.0045 [+0.0026, +0.0063] · +0.0072 [+0.0047, +0.0097] |
 | Siege | +0.0033 [+0.0008, +0.0063] · +0.0052 [+0.0021, +0.0084] | +0.0041 [+0.0008, +0.0077] · +0.0068 [+0.0027, +0.0105] | +0.0049 [+0.0008, +0.0094] · +0.0064 [+0.0008, +0.0123] | +0.0035 [+0.0003, +0.0070] · +0.0056 [+0.0019, +0.0095] |
 | Rocket League | +0.0006 [−0.0019, +0.0031] · +0.0028 [−0.0009, +0.0069] | +0.0004 [−0.0036, +0.0039] · +0.0057 [+0.0002, +0.0116] | +0.0067 [+0.0016, +0.0119] · −0.0028 [−0.0100, +0.0053] | +0.0016 [−0.0029, +0.0059] · +0.0019 [−0.0038, +0.0085] |
-| CS2 | – | – | – | SS2_CS2 |
-| League (league part on) | – | – | – | SS2_LOL |
+| CS2 | – | – | – | +0.0018 [+0.0009, +0.0026] · +0.0023 [+0.0012, +0.0034] |
+| League (league part on) | – | – | – | +0.0029 [+0.0016, +0.0043] · +0.0039 [+0.0016, +0.0065] |
 
 - **For a team alone, the random walk beats the decay in CS2, League and Dota 2** (−0.003 to
   −0.008, tuning and test agreeing) and loses in Valorant and Siege. A random walk lets a team's
   level move between periods without forgetting old results; the decay forgets them.
 - **With players' parts, that gain disappears**: a random-walk team part on top of players is
-  level with the shipped decay in Dota 2 and worse in Valorant, Siege and Rocket League. The
-  players' parts already carry what the walk captures (a team's level moves mostly when its
+  level with the shipped decay in Dota 2 and worse in the other five (CS2 +0.002 and League +0.004
+  on test, though their team-only walks gained most). The players' parts already carry what the walk captures (a team's level moves mostly when its
   players change, §5.7).
 - So the shipped form (decay, players) stays. A state-space team part is the better choice only
   where no line-ups exist (before 2022 in the all-time fits of §7.5).
