@@ -352,7 +352,7 @@ The windows are round 1's (RATINGS-V2.md §2.2): **warm-up** before 2022 (rating
 is scored; the `win` weights of §5.1 are fitted here), **tuning** 2022–2024 (every combination's
 coefficients are fitted here), **test** 2025-01 to 2026-11 (read once). Settings were fixed
 before the test was read (half-life 180 days, prior 15 maps, Elo K 24 for teams and 16 for
-players); §5.4 shows other settings only as a sensitivity check. Forecasts are compared by
+players); §5.3 shows other settings only as a sensitivity check. Forecasts are compared by
 log-loss, paired on the same maps, with 95% intervals from a block bootstrap over weeks.
 
 ```sh
