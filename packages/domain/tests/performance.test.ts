@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { PlayerLine } from "../src/model.ts";
 import {
+  type DotaPerfInput,
   MIN_MAPS,
   type PerfLine,
   type PerfMap,
@@ -133,11 +134,9 @@ describe("Dota 2 positions and maps", () => {
         players: players([0, 0, 0, 1, 2]),
       }),
     ).toBeUndefined();
-    const lacking = players();
+    const lacking: DotaPerfInput[] = players();
     lacking[2] = { ...lacking[2]!, gold: null };
-    expect(
-      dotaPerfMap({ matchId: 1, at: NOW, seconds: 2400, players: lacking }),
-    ).toBeUndefined();
+    expect(dotaPerfMap({ matchId: 1, at: NOW, seconds: 2400, players: lacking })).toBeUndefined();
   });
 });
 

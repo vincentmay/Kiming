@@ -111,25 +111,22 @@ export const recompute = internalAction({
     const rebuilt = !kept;
     const opts = (cursor: string | null) => ({ numItems: PAGE, cursor });
     const fresh = kept
-      ? await readAll(
-          (cursor): Promise<Page> =>
-            ctx.runQuery(internal.performance.changed, {
-              since: meta!.mark! - OVERLAP,
-              paginationOpts: opts(cursor),
-            }),
+      ? await readAll((cursor): Promise<Page> =>
+          ctx.runQuery(internal.performance.changed, {
+            since: meta!.mark! - OVERLAP,
+            paginationOpts: opts(cursor),
+          }),
         )
-      : await readAll(
-          (cursor): Promise<Page> =>
-            ctx.runQuery(internal.performance.window, { from, paginationOpts: opts(cursor) }),
+      : await readAll((cursor): Promise<Page> =>
+          ctx.runQuery(internal.performance.window, { from, paginationOpts: opts(cursor) }),
         );
 
     const byKey = new Map<string, PerfMap>();
     for (const m of [...(kept?.maps ?? []), ...fresh]) if (m.at >= from) byKey.set(m.key, m);
     const maps = [...byKey.values()];
-    const players = [
-      ...performanceOf(maps, "lol", now),
-      ...performanceOf(maps, "dota2", now),
-    ].map(rowOf);
+    const players = [...performanceOf(maps, "lol", now), ...performanceOf(maps, "dota2", now)].map(
+      rowOf,
+    );
 
     const before = kept?.rows ?? {};
     const rows: Record<string, string> = {};

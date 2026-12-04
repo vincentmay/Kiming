@@ -229,7 +229,7 @@ describe("OpenDota", () => {
         map.lines
           .filter((l) => l.side === side)
           .map((l) => l.role)
-          .sort(),
+          .sort((a, b) => a - b),
       ).toEqual([0, 1, 2, 3, 4]);
   });
 

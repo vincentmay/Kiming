@@ -38,7 +38,14 @@ function season(maps: number, first = 0): PerfMap[] {
         dmg: 15_000 + team * 300,
       })),
     );
-    out.push({ key: `m${i}`, game: "lol", at: NOW - (i % 300) * DAY - DAY, level: 1, minutes: 30, lines });
+    out.push({
+      key: `m${i}`,
+      game: "lol",
+      at: NOW - (i % 300) * DAY - DAY,
+      level: 1,
+      minutes: 30,
+      lines,
+    });
   }
   return out;
 }

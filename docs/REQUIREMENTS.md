@@ -297,6 +297,18 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 - **P1.** Player: name, handle, country, role or title, picture with credit, rating where the game
   has one; the current team; the career as dated stretches (League from Leaguepedia); recent
   matches.
+- **P2 (Agreed 2026-12-04, PLAYER-RATINGS.md §7.2, RATINGS-V2.md decision 11).** League and Dota 2
+  players: "How they played", never a rating, a rank or one number. Each measure (kill
+  participation; share of team gold, Dota 2 net worth; share of team damage; deaths per 10
+  minutes; against the opponent in the same role, gold and CS a minute, Dota 2 net worth and last
+  hits a minute and gold, experience and last hits at 10 minutes) as the player's own figure and
+  a band of percentiles ("52nd–89th") among the players of the same role at the same level (League:
+  Tier S–A or Tier B events; Dota 2: professional leagues) with 30 maps or more over the last 12
+  months. The band is the percentile give or take how far players typically move in a year. Shown
+  from 30 maps in the role and level, with the count of maps; below that only the count. A line
+  under it says that statistics carry their team; the source (Leaguepedia, OpenDota) is named.
+  Worked out once a day (`performanceNode.recompute`) from `perfMaps`; the history is loaded with
+  `scripts/performance/history.ts`.
 - **O1.** Organisation: its teams in every game, each with where it stands and what it is doing;
   their line-ups; chess players the organisation has signed; its place in each Club Championship.
   Teams are linked to an organisation by the name they play under (`seasons.linkOrgs`), since no

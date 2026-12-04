@@ -52,10 +52,15 @@ const pageOf = v.object({
   isDone: v.boolean(),
   continueCursor: v.string(),
 });
-const strip = ({ _id, _creationTime, seen, ...map }: { seen: number } & typeof perfMap.type & {
-  _id: unknown;
-  _creationTime: number;
-}) => map;
+const strip = ({
+  _id,
+  _creationTime,
+  seen,
+  ...map
+}: { seen: number } & typeof perfMap.type & {
+    _id: unknown;
+    _creationTime: number;
+  }) => map;
 
 /** Maps written since `since`, a page at a time: what a day's recompute reads. */
 export const changed = internalQuery({

@@ -115,7 +115,10 @@ const FIELDS = [
   "teamfight_participation",
 ];
 
-const linesSql = (from: string, to: string) => `SELECT m.match_id, m.start_time, m.duration, m.leagueid, l.tier,
+const linesSql = (
+  from: string,
+  to: string,
+) => `SELECT m.match_id, m.start_time, m.duration, m.leagueid, l.tier,
  m.radiant_team_id rt, m.dire_team_id dt, m.radiant_win rw,
  string_agg(concat_ws(':', ${FIELDS.map((f) => `coalesce(pm.${f}::text,'')`).join(", ")}), ';' ORDER BY pm.player_slot) p
  FROM matches m JOIN leagues l USING(leagueid) JOIN player_matches pm USING(match_id)
@@ -134,9 +137,12 @@ async function explorer(sql: string): Promise<unknown[]> {
   for (let attempt = 0; attempt < 3; attempt++) {
     if (requests) await pause(DOTA_BREATH);
     requests++;
-    const res = await fetch(`https://api.opendota.com/api/explorer?sql=${encodeURIComponent(sql)}`, {
-      headers: AGENT,
-    });
+    const res = await fetch(
+      `https://api.opendota.com/api/explorer?sql=${encodeURIComponent(sql)}`,
+      {
+        headers: AGENT,
+      },
+    );
     if (res.status === 429) {
       log("OpenDota: 429, waiting a minute");
       await pause(60_000);
@@ -150,7 +156,8 @@ async function explorer(sql: string): Promise<unknown[]> {
 }
 
 async function pullDota(): Promise<void> {
-  for (const dir of ["dota-months", "dota-lane-months"]) mkdirSync(join(DATA, dir), { recursive: true });
+  for (const dir of ["dota-months", "dota-lane-months"])
+    mkdirSync(join(DATA, dir), { recursive: true });
   for (const [a, b] of months()) {
     for (const [dir, sql] of [
       ["dota-months", linesSql],
@@ -189,7 +196,10 @@ function buildDota(): PerfMap[] {
     const laneFile = join(DATA, "dota-lane-months", `${a}.json`);
     const lane = new Map<number, Map<number, (number | null)[]>>();
     if (existsSync(laneFile))
-      for (const r of JSON.parse(readFileSync(laneFile, "utf8")) as { match_id: number; p: string }[])
+      for (const r of JSON.parse(readFileSync(laneFile, "utf8")) as {
+        match_id: number;
+        p: string;
+      }[])
         lane.set(
           r.match_id,
           new Map(
@@ -271,7 +281,11 @@ const CARGO = {
   region: "T.Region",
 };
 
-async function cargoPage(from: string, to: string, offset: number): Promise<Record<string, string>[]> {
+async function cargoPage(
+  from: string,
+  to: string,
+  offset: number,
+): Promise<Record<string, string>[]> {
   const q = new URLSearchParams({
     action: "cargoquery",
     format: "json",
@@ -290,7 +304,9 @@ async function cargoPage(from: string, to: string, offset: number): Promise<Reco
     requests++;
     const res = await fetch(`https://lol.fandom.com/api.php?${q}`, { headers: AGENT });
     const body = res.ok
-      ? ((await res.json().catch(() => null)) as { cargoquery?: { title: Record<string, string> }[] } | null)
+      ? ((await res.json().catch(() => null)) as {
+          cargoquery?: { title: Record<string, string> }[];
+        } | null)
       : null;
     if (body?.cargoquery) return body.cargoquery.map((r) => r.title);
     log(`Leaguepedia refused (${res.status}); resting two minutes`);
@@ -383,7 +399,7 @@ function load(): void {
   // A batch is one command line, and Windows allows 32,767 characters.
   const LINE = 24_000;
   const total = { added: 0, kept: 0, batches: 0 };
-  for (let at = 0; at < maps.length; ) {
+  for (let at = 0; at < maps.length;) {
     const batch: string[] = [];
     let length = 0;
     while (at < maps.length && (!batch.length || length + maps[at]!.length + 1 <= LINE)) {
