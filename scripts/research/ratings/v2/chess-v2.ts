@@ -275,9 +275,9 @@ if (import.meta.main) {
     header: [{}],
     standard: [{}],
     blend: [0.25, 0.5, 0.75].flatMap((wr) => [0.25, 0.5, 0.75].map((wb) => ({ wr, wb }))),
-    live: [10, 20, 30, 45].map((k) => ({ k })),
+    live: [30, 45, 70, 100].map((k) => ({ k })),
     "blend+live": [],
-    kiming: [40, 60, 90].flatMap((k) => [8, 16].map((ko) => ({ k, ko }))),
+    kiming: [30, 40, 60].flatMap((k) => [16, 30].map((ko) => ({ k, ko }))),
   };
   const all = games.map((_, i) => i);
   const ok = (rs: ({ rw: number; rb: number } | undefined)[]) => (i: number) => !!rs[i];
