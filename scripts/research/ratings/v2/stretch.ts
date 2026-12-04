@@ -46,3 +46,16 @@ for (const g of ALL_GAMES) {
     );
   }
 }
+
+console.log(`\nOne stretch per game (fitted on 2022–2024) against none, on 2025-01 to 2026-11 (negative: the stretch helps).\n`);
+console.log("| Game | Stretch a, b (tuning) | Test n | Log-loss without → with | Δ [95% CI] |");
+console.log("|---|---|--:|---|---|");
+for (const g of ALL_GAMES) {
+  const all = rowsFor(g, spec);
+  const ab = platt(tuneRows(all));
+  const test = testRows(all) as Scored[];
+  const st = test.map((r) => apply(r as Row, ab)) as Scored[];
+  console.log(
+    `| ${GAME_NAME[g]} | ${ab[0].toFixed(3)}, ${ab[1].toFixed(3)} | ${test.length} | ${summarize(test).logLoss.toFixed(4)} → ${summarize(st).logLoss.toFixed(4)} | ${ci(pairedDiff(test, st))} |`,
+  );
+}
