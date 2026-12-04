@@ -7,6 +7,7 @@ import { ChevronRight, Trophy } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type Board, useBoard } from "./board";
 import { FormLeaders, Movers, RatingRange, SideBySide } from "./charts";
+import { TopTwo } from "./eras";
 import { Leagues } from "./leagues";
 import { Go } from "./links";
 import { orgById, orgIdOfName, orgSide } from "./orgs";
@@ -90,6 +91,13 @@ function GameRankings({ own, game, one }: { own: Board; game: DisciplineId; one:
             <small>
               {system.places.length} {who}
             </small>
+            <ChevronRight size={15} aria-hidden />
+          </Link>
+        ) : null}
+        {one && kiming ? (
+          <Link to="/eras/$discipline" params={{ discipline: game }} className="bx-rx-more">
+            Eras
+            <small>Best years and reigns</small>
             <ChevronRight size={15} aria-hidden />
           </Link>
         ) : null}
@@ -211,6 +219,7 @@ export function RankingsPage({ game }: { game?: string }) {
           {games.map((g) => (
             <GameRankings key={g} own={board} game={g} one={false} />
           ))}
+          <TopTwo board={board} />
           <Clubs board={board} />
         </div>
       )}

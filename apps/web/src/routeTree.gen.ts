@@ -20,6 +20,7 @@ import { Route as AppRankingsRouteImport } from './routes/_app.rankings'
 import { Route as AppScheduleRouteImport } from './routes/_app.schedule'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as AppErasDisciplineRouteImport } from './routes/_app.eras.$discipline'
 import { Route as AppFollowingAddRouteImport } from './routes/_app.following_.add'
 import { Route as AppGameGameIdRouteImport } from './routes/_app.game.$gameId'
 import { Route as AppMatchMatchIdRouteImport } from './routes/_app.match.$matchId'
@@ -84,6 +85,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppErasDisciplineRoute = AppErasDisciplineRouteImport.update({
+  id: '/eras/$discipline',
+  path: '/eras/$discipline',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFollowingAddRoute = AppFollowingAddRouteImport.update({
   id: '/following_/add',
   path: '/following/add',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/schedule': typeof AppScheduleRoute
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
+  '/eras/$discipline': typeof AppErasDisciplineRoute
   '/following/add': typeof AppFollowingAddRoute
   '/game/$gameId': typeof AppGameGameIdRoute
   '/match/$matchId': typeof AppMatchMatchIdRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/eras/$discipline': typeof AppErasDisciplineRoute
   '/following/add': typeof AppFollowingAddRoute
   '/game/$gameId': typeof AppGameGameIdRoute
   '/match/$matchId': typeof AppMatchMatchIdRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/eras/$discipline': typeof AppErasDisciplineRoute
   '/_app/following_/add': typeof AppFollowingAddRoute
   '/_app/game/$gameId': typeof AppGameGameIdRoute
   '/_app/match/$matchId': typeof AppMatchMatchIdRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/search'
     | '/settings'
+    | '/eras/$discipline'
     | '/following/add'
     | '/game/$gameId'
     | '/match/$matchId'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/'
+    | '/eras/$discipline'
     | '/following/add'
     | '/game/$gameId'
     | '/match/$matchId'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/_app/search'
     | '/_app/settings'
     | '/_app/'
+    | '/_app/eras/$discipline'
     | '/_app/following_/add'
     | '/_app/game/$gameId'
     | '/_app/match/$matchId'
@@ -347,6 +359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/eras/$discipline': {
+      id: '/_app/eras/$discipline'
+      path: '/eras/$discipline'
+      fullPath: '/eras/$discipline'
+      preLoaderRoute: typeof AppErasDisciplineRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/following_/add': {
       id: '/_app/following_/add'
       path: '/following/add'
@@ -423,6 +442,7 @@ interface AppRouteChildren {
   AppSearchRoute: typeof AppSearchRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppErasDisciplineRoute: typeof AppErasDisciplineRoute
   AppFollowingAddRoute: typeof AppFollowingAddRoute
   AppGameGameIdRoute: typeof AppGameGameIdRoute
   AppMatchMatchIdRoute: typeof AppMatchMatchIdRoute
@@ -444,6 +464,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSearchRoute: AppSearchRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppErasDisciplineRoute: AppErasDisciplineRoute,
   AppFollowingAddRoute: AppFollowingAddRoute,
   AppGameGameIdRoute: AppGameGameIdRoute,
   AppMatchMatchIdRoute: AppMatchMatchIdRoute,

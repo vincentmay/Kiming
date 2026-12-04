@@ -11,7 +11,7 @@ export function placeOf(path: string): number {
  * that belongs to whichever place it was opened from.
  */
 export function homeOf(path: string): number {
-  if (path.startsWith("/ranking/")) return PLACES.indexOf("/rankings");
+  if (path.startsWith("/ranking/") || path.startsWith("/eras/")) return PLACES.indexOf("/rankings");
   return placeOf(path);
 }
 

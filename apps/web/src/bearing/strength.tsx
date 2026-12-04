@@ -1,7 +1,14 @@
 import "./pages-rank.css";
-import type { StrengthPoint } from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useMemo } from "react";
+import {
+  type HistoryPoint,
+  type RecentSeries,
+  type TeamPeak,
+  useRecentSeries,
+  useSampleSeason,
+  useTeamRatingHistory,
+} from "../lib/rating-history";
 import {
   type SeasonRating,
   groupName,
@@ -11,16 +18,25 @@ import {
   useLeagueView,
   useRatings,
   useSeasonRating,
-  useStrengthHistory,
 } from "../lib/ratings";
 import { AboutRatings } from "./about-ratings";
 import type { Board } from "./board";
+import { RatingChart } from "./rating-chart";
+
+const YEAR_FMT = (at: number) => new Date(at).getUTCFullYear();
+
+/** A peak's year: "2018", or "2018–19" for a year that spans two. */
+function peakYear(peak: TeamPeak): string {
+  const a = YEAR_FMT(peak.from);
+  const b = YEAR_FMT(peak.to);
+  return a === b ? String(a) : `${a}–${String(b).slice(2)}`;
+}
 
 /**
- * A team's Kiming rating on its page (RATINGS.md §9): the strength now with how far it may be
- * off, the last half year week by week with that stretch as a band, and the season against
- * what its strength said. Only once the store keeps Kiming's strengths and their history; the
- * figure on the top card stands alone until then.
+ * A team's Kiming rating on its page (RATINGS-V2.md §7.4, §9.3, §11.4): the rating now with how
+ * far it may be off, its peak (the best one-year average, as known now) with the year, its whole
+ * history as it was shown then, and what happened against what the rating said: the last ten
+ * series and the season. Only once the store keeps Kiming's strengths.
  */
 export function KimingRating({
   team,
@@ -31,76 +47,132 @@ export function KimingRating({
   rating: Rated | undefined;
   board: Board;
 }) {
-  const history = useStrengthHistory(team, board.now);
-  const season = useSeasonRating(team);
-  const names = useLeagueNames(rating?.game ?? "");
-  if (!rating || !isStrength(rating) || (history.length < 2 && !season)) return null;
+  const game = rating?.game;
+  const history = useTeamRatingHistory(game, team);
+  const stored = useSeasonRating(team);
+  const sample = useSampleSeason(game, team);
+  const season = stored ?? sample;
+  const recent = useRecentSeries(game, team);
+  const names = useLeagueNames(game ?? "");
+  // The chart ends on the rating shown today.
+  const points = useMemo((): HistoryPoint[] => {
+    const list = history.points;
+    if (
+      !rating ||
+      (list.length && list.at(-1)!.at >= rating.lastPlayed && list.at(-1)!.at >= board.now)
+    )
+      return list;
+    return [
+      ...list,
+      {
+        at: Math.max(board.now, list.at(-1)?.at ?? 0),
+        rating: rating.rating,
+        deviation: rating.deviation,
+        ...(rating.smoother !== undefined && { smoother: Math.round(rating.smoother) }),
+        ...(rating.elo !== undefined && { elo: Math.round(rating.elo) }),
+      },
+    ];
+  }, [history.points, rating, board.now]);
+  if (!rating || !isStrength(rating)) return null;
+  const waiting = history.loading && history.points.length === 0;
   return (
     <section className="bx-kr">
       <h2 className="bx-h2">
         <span className="bx-rr-h">
           Kiming rating
-          <AboutRatings />
+          <AboutRatings game={game} />
         </span>
         {rating.league ? (
           <small>Measured against {groupName(rating.league, names.get(rating.league))}</small>
         ) : null}
       </h2>
       <div className="bx-panel bx-kr-in">
-        <div className="bx-kr-now">
-          <b>{rating.rating}</b>
-          <small aria-label={`give or take ${rating.deviation}`}>±{rating.deviation}</small>
-          {rating.rank ? <span>#{rating.rank}</span> : null}
+        <div className="bx-kr-head">
+          <div className="bx-kr-now">
+            <b>{rating.rating}</b>
+            <small aria-label={`give or take ${rating.deviation}`}>±{rating.deviation}</small>
+          </div>
+          <dl className="bx-kr-figs">
+            {rating.rank ? (
+              <div>
+                <dt>Place</dt>
+                <dd>#{rating.rank}</dd>
+              </div>
+            ) : null}
+            {history.peak ? (
+              <div>
+                <dt>Peak</dt>
+                <dd>
+                  {Math.round(history.peak.rating)} <small>{peakYear(history.peak)}</small>
+                </dd>
+              </div>
+            ) : waiting ? (
+              <div aria-hidden>
+                <dt>Peak</dt>
+                <dd className="bx-kr-wait" />
+              </div>
+            ) : null}
+          </dl>
         </div>
-        {history.length > 1 ? <Weeks points={history} board={board} /> : null}
+        {waiting ? (
+          <div className="bx-rc-wait" aria-label="Loading the rating's history" />
+        ) : points.length > 1 ? (
+          <RatingChart points={points} peak={history.peak} now={board.now} />
+        ) : null}
+        {recent.length ? <LastSeries list={recent} board={board} /> : null}
         {season ? <Season season={season} board={board} /> : null}
       </div>
     </section>
   );
 }
 
-/** Half a year of a strength: the line, and the stretch it may be off as a band around it. */
-function Weeks({ points, board }: { points: StrengthPoint[]; board: Board }) {
-  const clip = useId();
-  const w = 320;
-  const h = 96;
-  const lo = Math.min(...points.map((p) => p.rating - p.deviation));
-  const hi = Math.max(...points.map((p) => p.rating + p.deviation));
-  const pad = Math.max(10, (hi - lo) * 0.08);
-  const x = (i: number) => (i / (points.length - 1)) * w;
-  const y = (v: number) => h - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * h;
-  const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.rating).toFixed(1)}`).join(" ");
-  const band = [
-    ...points.map((p, i) => `${x(i).toFixed(1)},${y(p.rating + p.deviation).toFixed(1)}`),
-    ...points.map((p, i) => `${x(i).toFixed(1)},${y(p.rating - p.deviation).toFixed(1)}`).reverse(),
-  ].join(" ");
-  const first = points[0]!;
-  const last = points.at(-1)!;
-  const change = last.rating - first.rating;
+/**
+ * The last ten series against what the rating said before each (RATINGS-V2.md §7.2): each as a
+ * mark, a win filled, a loss hollow, its chance as the mark's height; won against expected,
+ * with the stretch luck alone gives.
+ */
+function LastSeries({ list, board }: { list: RecentSeries[]; board: Board }) {
+  const { atlas } = board;
+  const won = list.reduce((n, s) => n + s.won, 0);
+  const expected = list.reduce((n, s) => n + s.p, 0);
+  const noise = Math.sqrt(list.reduce((n, s) => n + s.p * (1 - s.p), 0));
+  const surplus = won - expected;
+  const state = surplus > 2 * noise ? "over" : surplus < -2 * noise ? "under" : undefined;
+  const wins = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
   return (
-    <figure className="bx-kr-weeks">
-      <svg
-        viewBox={`0 0 ${w} ${h}`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={`From ${first.rating} to ${last.rating} over ${points.length} weeks`}
-      >
-        <clipPath id={clip}>
-          <rect width={w} height={h} />
-        </clipPath>
-        <g clipPath={`url(#${clip})`}>
-          <polygon points={band} className="bx-kr-band" />
-          <polyline points={line} className="bx-kr-line" />
-        </g>
-      </svg>
-      <figcaption>
-        <span>{board.times.date(first.at)}</span>
-        <b data-up={change > 0 ? "" : undefined}>
-          {change > 0 ? `+${change}` : change < 0 ? `−${-change}` : "±0"}
-        </b>
-        <span>{board.times.date(last.at)}</span>
-      </figcaption>
-    </figure>
+    <div className="bx-kr-season">
+      <h3>Last {list.length} series</h3>
+      <ol className="bx-kr-last" aria-label="Oldest first">
+        {list.map((s) => {
+          const who = atlas.competitor(s.opponent)?.name ?? "";
+          const result = s.won === 1 ? "won" : s.won === 0 ? "lost" : "drew";
+          return (
+            <li
+              key={`${s.at}|${s.opponent}`}
+              data-won={s.won === 1 ? "" : undefined}
+              data-draw={s.won === 0.5 ? "" : undefined}
+              title={`${result}${who ? ` against ${who}` : ""}, ${Math.round(s.p * 100)}% expected`}
+            >
+              <i style={{ height: `${Math.max(12, s.p * 100)}%` }} />
+            </li>
+          );
+        })}
+      </ol>
+      <dl>
+        <div>
+          <dt>Won</dt>
+          <dd data-state={state}>
+            {wins(won)} of {list.length}
+          </dd>
+        </div>
+        <div>
+          <dt>Expected</dt>
+          <dd>
+            {expected.toFixed(1)} <small>±{noise.toFixed(1)}</small>
+          </dd>
+        </div>
+      </dl>
+    </div>
   );
 }
 
@@ -114,12 +186,7 @@ function Season({ season, board }: { season: SeasonRating; board: Board }) {
   const { played, won, expected, noise } = season;
   const at = (v: number) => `${Math.min(100, Math.max(0, (v / played) * 100))}%`;
   const surplus = won - expected;
-  const word =
-    surplus > 2 * noise
-      ? "Better than its strength said"
-      : surplus < -2 * noise
-        ? "Worse than its strength said"
-        : undefined;
+  const state = surplus > 2 * noise ? "over" : surplus < -2 * noise ? "under" : undefined;
   const wins = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
   return (
     <div className="bx-kr-season">
@@ -140,7 +207,7 @@ function Season({ season, board }: { season: SeasonRating; board: Board }) {
       <dl>
         <div>
           <dt>Won</dt>
-          <dd>
+          <dd data-state={state}>
             {wins(won)} of {played}
           </dd>
         </div>
@@ -163,7 +230,6 @@ function Season({ season, board }: { season: SeasonRating; board: Board }) {
           </div>
         ) : null}
       </dl>
-      {word ? <p>{word}</p> : null}
     </div>
   );
 }
