@@ -2188,6 +2188,42 @@ changes are marked.
 Phases 1 and 2 are small and give most of the value; 3 is what the owner's "history"
 question needs; 5 is the chess answer; 6–9 are optional.
 
+### 12.1 Build (2026-12-04)
+
+**[Build]** Phases 1 to 6 are built on branch `t3/ratings-v2-build`; 7 to 9 are not (the owner's
+§13 answers). Each phase's note: phase 2 §5.8, phases 3 and 4 §9.5 and §7.5, phase 5 §8.8,
+phase 6 PLAYER-RATINGS.md §8.1. Phase 1:
+
+- `strength.ts`: half-life 180 days, region parts (spread 0.5; tags from `regions.ts`, a copy of
+  §4.8's rules), `twoSided` for the history's as-known-now fits. `elo.ts`: the player Elo
+  (K = 24). `shown.ts`: the blend, 0.7 / 0.3 on the log-odds of the two series chances, and the
+  shown points blended the same way; every table row keeps both parts (`smoother`, `elo`).
+- The daily job now keeps a copy of **every** year's results (`history:<game>`), not two: the
+  strengths still read 730 days, the player Elo all of them. Replaying the Elo over 730 days
+  costs +0.0001 to +0.0031 log-loss (last column below), so the longer copy is worth its
+  reads (one full read a month, as before).
+- Valorant, Dota 2 and Siege chances are switched on (`PREDICTED`): `gate-v2.ts` on the firm
+  forecasts of the test window, log-loss 0.6282 vs M0 0.6562 (Valorant, 4,126), 0.5807 vs
+  0.6184 (Dota 2, 6,108), 0.6128 vs 0.6346 (Siege, 1,290); calibration error 0.011–0.035.
+- The monthly calibration check (`calibration.ts`, cron on the 2nd) stores each game's slope
+  of the last year's kept chances of the running model; the info sheet shows it.
+
+`scripts/research/ratings/v2/build-check.ts` re-runs §4.11's final walk from the app's code
+(log `logs/build-check.log`). The app reproduces the study to rounding:
+
+| Game          | max Δp smoother | max Δp Elo | Test log-loss | Δ vs shipped [95% CI]      | Δ vs M0 [95% CI]           | Elo over 730 days only vs all |
+| ------------- | --------------: | ---------: | ------------: | -------------------------- | -------------------------- | ----------------------------- |
+| League        |          3.5e-7 |          0 |        0.5757 | −0.0044 [−0.0066, −0.0022] | −0.0427 [−0.0511, −0.0348] | +0.0021 [+0.0013, +0.0029]    |
+| Dota 2        |          1.4e-6 |          0 |        0.5829 | −0.0122 [−0.0145, −0.0100] | −0.0432 [−0.0508, −0.0353] | +0.0021 [+0.0014, +0.0027]    |
+| Valorant      |          4.4e-7 |          0 |        0.6170 | −0.0079 [−0.0103, −0.0056] | −0.0336 [−0.0397, −0.0276] | +0.0024 [+0.0015, +0.0032]    |
+| Siege         |          2.5e-7 |          0 |        0.6084 | −0.0067 [−0.0093, −0.0041] | −0.0243 [−0.0330, −0.0161] | +0.0031 [+0.0022, +0.0041]    |
+| Rocket League |               0 |          0 |        0.5163 | −0.0190 [−0.0249, −0.0136] | −0.0741 [−0.0901, −0.0554] | +0.0001 [−0.0034, +0.0023]    |
+| CS2           |               0 |          0 |        0.6080 | −0.0088 [−0.0103, −0.0074] | −0.0294 [−0.0325, −0.0263] | +0.0017 [+0.0014, +0.0020]    |
+
+Siege and Rocket League were run again after phase 3's faster fit (typed arrays) was merged in:
+the same to the last digit. On a local copy of production's data, a day's run of League takes
+11 s; the first run after a model change re-walks half a year and continues in further runs.
+
 ## 13. Decisions for the owner
 
 Decisions new in round 2 or changed by it are marked **[Round 2]**.
