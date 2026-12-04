@@ -108,7 +108,14 @@ const T0 = [35, 400, Math.log(0.3), 0.15, 0, 0];
 const STEP = [20, 60, 0.3, 0.05, 0.01, 0.01];
 /** Davidson numbers per time control, fitted on the tuning rows of that time control. */
 const fitPer = (rows: Row[]) =>
-  Object.fromEntries(SP.map((sp) => [sp, minimize((x) => meanLoss(rows.filter((r) => r.speed === sp), x), T0, STEP, 400)]));
+  Object.fromEntries(
+    SP.map((sp) => {
+      const part = rows.filter((r) => r.speed === sp);
+      // Only the first four numbers matter within one time control.
+      const t = minimize((x) => meanLoss(part, [...x, 0, 0]), T0.slice(0, 4), STEP.slice(0, 4), 250);
+      return [sp, [...t, 0, 0]];
+    }),
+  );
 const lossPer = (rows: Row[], th: Record<string, number[]>) =>
   rows.reduce((s, r) => s + meanLoss([r], th[r.speed]!), 0) / rows.length;
 const sg = (x: number) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(4);
@@ -128,7 +135,7 @@ function overallRun() {
   const specTune = rowsWith(games, tuneC, spec);
   const thSpec = fitPer(specTune);
   const grid: number[][] = [];
-  for (const ar of [0, 0.25, 0.5, 0.75, 1]) for (const ab of [0, 0.25, 0.5, 0.75, 1]) grid.push([1, ar, ab]);
+  for (const ar of [0, 0.5, 1]) for (const ab of [0, 0.25, 0.5, 1]) grid.push([1, ar, ab]);
   const scored = grid.map((a) => {
     const rows = rowsWith(games, tuneC, (k, s) => overall(v, k, s, a));
     const th = fitPer(rows);
@@ -144,11 +151,11 @@ function overallRun() {
   console.log(`Tuning games (2024): ${tuneC.length}; test games (2025-01 to 2026-11): ${testC.length}.`);
   console.log(`Specific per time control (round 1's blend + live): tuning log-loss ${lossPer(specTune, thSpec).toFixed(4)}.`);
   console.log("\nOverall weights a_s / a_r / a_b, tuning log-loss on all games and on classical games:\n");
-  console.log("| a_r \\ a_b | " + [0, 0.25, 0.5, 0.75, 1].join(" | ") + " |");
-  console.log("|---|" + [0, 0.25, 0.5, 0.75, 1].map(() => "--:").join("|") + "|");
-  for (const ar of [0, 0.25, 0.5, 0.75, 1])
+  console.log("| a_r \\ a_b | " + [0, 0.25, 0.5, 1].join(" | ") + " |");
+  console.log("|---|" + [0, 0.25, 0.5, 1].map(() => "--:").join("|") + "|");
+  for (const ar of [0, 0.5, 1])
     console.log(
-      `| ${ar} | ${[0, 0.25, 0.5, 0.75, 1]
+      `| ${ar} | ${[0, 0.25, 0.5, 1]
         .map((ab) => {
           const x = scored.find((q) => q.a[1] === ar && q.a[2] === ab)!;
           return `${x.all.toFixed(4)} / ${x.s.toFixed(4)}`;

@@ -38,6 +38,7 @@ import {
 } from "./common.ts";
 import { filterModel } from "./filters.ts";
 import { regionOf } from "./regions.ts";
+import { elo2 } from "./elo2.ts";
 import { Strengths as StrengthsX } from "./strength-x.ts";
 
 const OUT = join(DATA, "v2rows");
@@ -79,6 +80,16 @@ export function modelOf(spec: string, game: Game): Model {
         },
         { players: n("p", 2) > 0, league: n("lg", 0) > 0, reach: n("reach", 730) },
       );
+    case "elok":
+      return elo2({
+        name: spec,
+        k0: n("k0", 40),
+        k1: n("k1", 20),
+        n: n("n", 30),
+        tierStart: o.ts === "1",
+        cap: n("cap", 0) || undefined,
+        imp: { s: n("is", 1), a: n("ia", 1), final: n("if", 1), playoff: n("ip", 1) },
+      });
     case "bx": {
       // Round 2: the research copy with region, state-space and importance options.
       const tierW: Record<string, number> = { s: n("ws", 1), a: n("wa", 1), b: n("wb", 1), c: n("wc", 1), d: n("wd", 1) };
