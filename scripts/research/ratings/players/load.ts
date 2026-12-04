@@ -172,6 +172,9 @@ export function loadDota(): PMap[] {
   return out;
 }
 
+/** League regions kept (as `pull-leaguepedia.mjs` reads them): the major leagues and internationals. */
+const MAJOR = new Set(["Korea", "China", "Europe", "EMEA", "North America", "Americas", "International"]);
+
 const LOL_ROLE: Record<string, number> = { Top: 0, Jungle: 1, Mid: 2, Bot: 3, Support: 4 };
 
 let lolCache: PMap[] | undefined;
@@ -181,6 +184,7 @@ export function loadLol(): PMap[] {
   for (const text of readFileSync(join(DATA, "lol-lines.jsonl"), "utf8").split("\n")) {
     if (!text.trim()) continue;
     const r = JSON.parse(text) as Record<string, string>;
+    if (!MAJOR.has(r.region ?? "")) continue;
     const g = games.get(r.g!) ?? { rows: [] };
     g.rows.push(r);
     games.set(r.g!, g);

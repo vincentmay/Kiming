@@ -2,7 +2,7 @@
  * PLAYER-RATINGS.md §5.1: every player's line of every game in Leaguepedia's "Primary"
  * tournaments (the top regional leagues and the international events), read from the wiki's
  * Cargo tables (ScoreboardPlayers joined to ScoreboardGames and Tournaments). Leaguepedia is
- * CC BY-SA 3.0; it asks for no key. Asked politely: one request at a time, 15 s apart (Fandom
+ * CC BY-SA 3.0; it asks for no key. Asked politely: one request at a time, 12–15 s apart (Fandom
  * refuses visitors who are not signed in after a few quicker ones), two minutes' rest when refused,
  * 500 lines (50 games) per request, about 70 requests per year of games. Each page is kept as it
  * arrives, so a refusal or a stop loses nothing.
@@ -19,7 +19,13 @@ const OUT = join(resolve(process.env.RATINGS_DATA ?? ".local/ux/ratings"), "play
 const MONTHS = join(OUT, "lol-months");
 mkdirSync(MONTHS, { recursive: true });
 const AGENT = { "User-Agent": "Kiming-research/1.0 (non-commercial research; polite pace)" };
-const BREATH = Number(process.env.LP_BREATH ?? 15000);
+const BREATH = Number(process.env.LP_BREATH ?? 12000);
+/**
+ * The regions read (Leaguepedia's `Tournaments.Region`): the four major leagues' and the
+ * international events. Months read before this filter (2021-01 to 2022-02) hold every region;
+ * `load.ts` keeps the same regions, so the study is the same either way.
+ */
+export const MAJOR = ["Korea", "China", "Europe", "EMEA", "North America", "Americas", "International"];
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const FIELDS = {
@@ -54,7 +60,7 @@ async function page(from, to, offset) {
     fields: Object.entries(FIELDS)
       .map(([as, f]) => `${f}=${as}`)
       .join(","),
-    where: `SG.DateTime_UTC >= '${from}-01' AND SG.DateTime_UTC < '${to}-01' AND T.TournamentLevel='Primary'`,
+    where: `SG.DateTime_UTC >= '${from}-01' AND SG.DateTime_UTC < '${to}-01' AND T.TournamentLevel='Primary' AND T.Region IN (${MAJOR.map((r) => `'${r}'`).join(",")})`,
     order_by: "SG.DateTime_UTC,SP.GameId,SP.Side,SP.Role_Number",
     limit: "500",
     offset: String(offset),

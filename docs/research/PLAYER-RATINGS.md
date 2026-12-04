@@ -338,6 +338,24 @@ A side's value is the mean of its five players.
 
 <!-- RESULTS -->
 
+## 6. Per game: method, minimum data, verdict
+
+Three levels of data decide what is possible:
+
+- **L1, line-ups only** (who played each series or map; Kiming has this for every game from
+  PandaScore, per event): only top-down win impact. It improves team forecasts (round 1, and
+  `pelo` in §5.3) but cannot tell teammates apart: P1/P2 fail for individuals (round 1: median
+  deviation ~300 points; year-to-year r ≈ 0.3).
+- **L2, per-map lines** (kills, deaths, gold, damage per player per map): bottom-up scores
+  standardised by role, as tested in §5. Reliable within a year, but (§5.3–5.4) they add little or
+  nothing to forecasts beyond L1, so they are **statistics**, not a skill rating.
+- **L3, round- or event-level data** (every kill with the game state; minute-by-minute gold):
+  win-probability-added or laning measures (§2.4) in the currency of winning. The literature's
+  best candidate for a proper rating; for Kiming, only Dota 2's minute-10 values (`lane`) are
+  free, and they were tested.
+
+<!-- PER GAME -->
+
 ## References
 
 Peer-reviewed first; then preprints; then documented industry systems (web pages, as read on

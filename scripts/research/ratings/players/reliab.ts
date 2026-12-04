@@ -114,7 +114,7 @@ function run(game: PGame) {
       const xs: number[] = [];
       const ys: number[] = [];
       for (const [p, [a, n]] of sum)
-        if (n >= MIN) {
+        if (n >= 5) {
           xs.push(a / n);
           ys.push(plain.get(p) ?? 0);
         }
