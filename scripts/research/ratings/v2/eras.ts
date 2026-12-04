@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { DATA, type Game } from "../data.ts";
 import { SCALE } from "../../../../packages/domain/src/predict/forecast.ts";
 import { ALL_GAMES, DAY, GAME_NAME, lineupAt, ofGame } from "./common.ts";
+import { regionOf } from "./regions.ts";
 import { Strengths } from "./strength-x.ts";
 
 const sig = (x: number) => 1 / (1 + Math.exp(-x));
@@ -31,7 +32,14 @@ export function erasOf(game: Game): { months: Month[]; names: Map<string, string
   const res = ofGame(game);
   const names = new Map<string, string>();
   const played = new Map<string, number[]>();
-  const m = new Strengths({ halfLife: 180, twoSided: true, ...(game === "lol" ? { leagueSd: 1.5 } : {}) });
+  // ERA_RA=<sd>: with the region parts of §4.8 (a region-adjusted era view).
+  const ra = Number(process.env.ERA_RA ?? 0);
+  const m = new Strengths({
+    halfLife: 180,
+    twoSided: true,
+    ...(game === "lol" ? { leagueSd: 1.5 } : {}),
+    ...(ra ? { regionSd: ra } : {}),
+  });
   for (const r of res) {
     names.set(r.a, r.names[0]);
     names.set(r.b, r.names[1]);
@@ -47,6 +55,7 @@ export function erasOf(game: Game): { months: Month[]; names: Map<string, string
       winner: r.winner,
       tier: r.tier,
       league: game === "lol" ? r.league : undefined,
+      ...(ra ? { region: regionOf(r.label, game) } : {}),
       lineups: [lineupAt(r.a, r.day), lineupAt(r.b, r.day)],
     });
   }
@@ -131,7 +140,7 @@ if (import.meta.main) {
   for (const g of games) {
     const t0 = Date.now();
     const { months, names } = erasOf(g);
-    writeFileSync(join(DATA, `eras-${g}.json`), JSON.stringify({ months, names: Object.fromEntries(names) }));
+    writeFileSync(join(DATA, `eras-${g}${process.env.ERA_RA ? "-ra" : ""}.json`), JSON.stringify({ months, names: Object.fromEntries(names) }));
     console.error(`${g}: ${months.length} months in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     report(g, months, names);
   }

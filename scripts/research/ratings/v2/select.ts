@@ -118,7 +118,12 @@ export function variants(specs: string[], games: Game[] = ALL_GAMES) {
   console.log(`| Game | ${specs.map((s) => `${s}: tuning Δ · test Δ`).join(" | ")} |`);
   console.log(`|---|${specs.map(() => "---").join("|")}|`);
   for (const g of games) {
-    const all = rowsFor(g, process.env.BASE ?? "ship");
+    let all: Row[];
+    try {
+      all = rowsFor(g, process.env.BASE ?? "ship");
+    } catch {
+      continue;
+    }
     const cells = specs.map((s) => {
       try {
         const r = rowsFor(g, s);

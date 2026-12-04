@@ -6,6 +6,7 @@
  *   node round2.ts regions <base> <spec…>            §4.8: Δ on test, split by same/cross region
  *   node round2.ts stages <base> <spec…>             §4.9: Δ on test by stage and tier
  *   node round2.ts stagecal <spec>                   §4.9: are finals more/less predictable?
+ *   node round2.ts stagefit <spec>                   §4.9: does a stretch per stage help on test?
  *
  * Specs per game can differ: `lol=` prefixes are read as "League uses this spec instead", e.g.
  * `bt:h=180|lol=bt:h=180,lg=1.5`.
@@ -19,6 +20,9 @@ import { ALL_GAMES, GAME_NAME, type Res2, ci, fmt, ofGame, stageOf } from "./com
 import { rowsFor, testRows, tuneRows } from "./core.ts";
 import { regionOf } from "./regions.ts";
 import { platt, slopeCI } from "./scale.ts";
+
+/** Games to run (env GAMES=cs2,lol; default all). */
+const GAMES = process.env.GAMES ? (process.env.GAMES.split(",") as Game[]) : ALL_GAMES;
 
 /** `a|lol=b`: spec a, or b for League. */
 export const specFor = (spec: string, g: Game) => {
@@ -54,7 +58,7 @@ const W = Array.from({ length: 21 }, (_, i) => i / 20);
 function blend(a: string, b: string) {
   // Shared w: the one minimising the mean over games of each game's tuning log-loss.
   const per: Record<string, { A: Row[]; B: Row[] }> = {};
-  for (const g of ALL_GAMES) per[g] = { A: rows(g, a), B: rows(g, b) };
+  for (const g of GAMES) per[g] = { A: rows(g, a), B: rows(g, b) };
   let shared = 1;
   let best = Infinity;
   for (const w of W) {
@@ -66,7 +70,7 @@ function blend(a: string, b: string) {
     "| Game | w per game (tuning) | Test: shared w vs smoother alone | Test: per-game w vs shared w | Test: points blend vs chances blend (shared w) | Max |Δp| points vs chances |",
   );
   console.log("|---|--:|---|---|---|--:|");
-  for (const g of ALL_GAMES) {
+  for (const g of GAMES) {
     const { A, B } = per[g]!;
     let wg = 1;
     let bg = Infinity;
@@ -103,7 +107,7 @@ function stack(specs: string[]) {
   console.log(`Shared weights (${specs.join(", ")}) chosen on tuning: ${shared.join(" / ")}\n`);
   console.log("| Game | Weights per game (tuning) | Test Δ shared 3-pool vs first alone | Test Δ per-game vs shared |");
   console.log("|---|---|---|---|");
-  for (const g of ALL_GAMES) {
+  for (const g of GAMES) {
     const rs = per[g]!;
     let wg = grid[0]!;
     let bg = Infinity;
@@ -147,9 +151,14 @@ function regions(base: string, specs: string[]) {
     `| Game | Model | Test Δ vs ${base}: all | same region | different regions | a side's region unknown | n same / cross / unknown |`,
   );
   console.log("|---|---|---|---|---|---|---|");
-  for (const g of ALL_GAMES) {
+  for (const g of GAMES) {
     const { at } = regionIndex(g);
-    const B = testRows(rows(g, base));
+    let B: Row[];
+    try {
+      B = testRows(rows(g, base));
+    } catch {
+      continue;
+    }
     const kind = B.map((r) => {
       const ra = at(r.a, r.day);
       const rb = at(r.b, r.day);
@@ -178,9 +187,14 @@ function regions(base: string, specs: string[]) {
 function stages(base: string, specs: string[]) {
   console.log(`| Game | Model | Test Δ vs ${base}: all | tier S–A | finals | playoffs (last stage) | groups / regular |`);
   console.log("|---|---|---|---|---|---|---|");
-  for (const g of ALL_GAMES) {
+  for (const g of GAMES) {
     const byKey = new Map(ofGame(g).map((r) => [r.key, r]));
-    const B = testRows(rows(g, base));
+    let B: Row[];
+    try {
+      B = testRows(rows(g, base));
+    } catch {
+      continue;
+    }
     const stage = B.map((r) => stageOf(byKey.get(r.key)! as Res2));
     for (const s of specs) {
       let S: Row[];
@@ -205,7 +219,7 @@ function stages(base: string, specs: string[]) {
 function stagecal(spec: string) {
   console.log("| Game | Stage | n | Slope b [95% CI] | Favourite's wins − chance (pts) [95% CI] | Log-loss |");
   console.log("|---|---|--:|---|---|--:|");
-  for (const g of ALL_GAMES) {
+  for (const g of GAMES) {
     const byKey = new Map(ofGame(g).map((r) => [r.key, r]));
     const R = rows(g, spec).filter((r) => r.day >= 0);
     for (const st of ["final", "playoff", "group"] as const) {
@@ -224,6 +238,41 @@ function stagecal(spec: string) {
   void platt;
 }
 
+/**
+ * `stagefit <spec>`: §4.9's remedy test. A Platt stretch of the series log-odds per stage
+ * (final / playoff / group), fitted on 2022–2024, scored on 2025–2026 against one stretch for
+ * all and against none. Negative Δ: knowing the stage helps the forecast.
+ */
+function stagefit(spec: string) {
+  console.log("| Game | Stretch per stage, tuning (a, b) | Test n (finals) | Δ vs none [95% CI] | Δ vs one stretch [95% CI] |");
+  console.log("|---|---|--:|---|---|");
+  for (const g of GAMES) {
+    let R: Row[];
+    try {
+      R = rows(g, spec);
+    } catch {
+      continue;
+    }
+    const byKey = new Map(ofGame(g).map((r) => [r.key, r]));
+    const st = (r: Row) => stageOf(byKey.get(r.key)! as Res2);
+    const tune = tuneRows(R);
+    const test = testRows(R);
+    const fit = new Map<string, [number, number]>();
+    for (const k of ["final", "playoff", "group"]) {
+      const part = tune.filter((r) => st(r) === k);
+      fit.set(k, part.length >= 50 ? platt(part) : [0, 1]);
+    }
+    const one = platt(tune);
+    const apply = (r: Row, [a, b]: [number, number]) => ({ ...r, p: 1 / (1 + Math.exp(-(a + b * lo(r.p)))) });
+    const per = test.map((r) => apply(r, fit.get(st(r))!));
+    const all = test.map((r) => apply(r, one));
+    const cells = ["final", "playoff", "group"].map((k) => `${k[0]} ${fit.get(k)![0].toFixed(2)}, ${fit.get(k)![1].toFixed(2)}`).join("; ");
+    console.log(
+      `| ${GAME_NAME[g]} | ${cells} | ${test.length} (${test.filter((r) => st(r) === "final").length}) | ${ci(pairedDiff(test as Scored[], per as Scored[]))} | ${ci(pairedDiff(all as Scored[], per as Scored[]))} |`,
+    );
+  }
+}
+
 if (import.meta.main) {
   const [cmd, ...a] = process.argv.slice(2);
   if (cmd === "blend") blend(a[0]!, a[1]!);
@@ -231,5 +280,6 @@ if (import.meta.main) {
   else if (cmd === "regions") regions(a[0]!, a.slice(1));
   else if (cmd === "stages") stages(a[0]!, a.slice(1));
   else if (cmd === "stagecal") stagecal(a[0]!);
+  else if (cmd === "stagefit") stagefit(a[0]!);
   else console.error("usage: round2.ts blend|stack|regions|stages|stagecal …");
 }
