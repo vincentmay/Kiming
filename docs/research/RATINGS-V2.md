@@ -17,7 +17,7 @@ below) and does not repeat it. Every number about Kiming's data comes from a scr
    half-life **180 days** (now 120), players on, plus League's league part (as now). Tuning
    settings or calibration per game bought nothing out of sample (§4.4, §4.5). **[Round 2]** Add
    a **region part** per home region, one shared spread for every game: it helps in five games
-   and never hurts, and the gain sits where regions meet (CS2 −0.017 log-loss on its
+   and never hurts, and the gain sits where regions meet (CS2 −0.019 log-loss on its
    cross-region test maps) (§4.8).
 2. **Blend it 70/30 with an online player Elo.** The smoother is the best single model, but an
    online player rating knows something it doesn't. **[Round 2]** The partner changes from round
@@ -25,8 +25,8 @@ below) and does not repeat it. Every number about Kiming's data comes from a scr
    method of the parallel player study, PLAYER-RATINGS.md): equally good (±0.0005 in five games),
    and simpler. The weight, now chosen on 2022–2024 only, is again 0.7 for every game. Forecast
    from the blended chances; show the blended points (§4.10). With region parts, the proposed
-   forecast beats the shipped model in **all six games** by 0.004 to 0.017 log-loss on the
-   2025–2026 test window, and the site before 2026-12 by 0.024 to 0.072 (§4.11).
+   forecast beats the shipped model in **all six games** by 0.004 to 0.019 log-loss on the
+   2025–2026 test window, and the site before 2026-12 by 0.024 to 0.074 (§4.11).
 3. **Compare games only as chances, never as points.** The scale is nearly calibrated in every
    game (slopes 0.87–1.05; §3.2), so "#1 leads #2 by 28 points" means a 54% chance per map in
    any game. Absolute levels, whole-table spreads and percentiles are not comparable. No #1 has
@@ -111,7 +111,7 @@ Dota 2) → Trackmania → all-time chess. The owner's decisions are in §13.
 ### Round 2 findings [Round 2]
 
 1. **Region parts gain where regions meet.** On the test window, CS2's 1,842 cross-region maps
-   gain −0.0166 and Dota 2's −0.0042; the whole test window −0.0009 to −0.0056 in CS2, Dota 2,
+   gain −0.0189 and Dota 2's −0.0042; the whole test window −0.0009 to −0.0056 in CS2, Dota 2,
    Valorant and Rocket League, about 0 in Siege and League (whose league part already is a
    region term) (§4.8).
 2. **Importance weights hurt.** Weighting tier S or finals up costs +0.0005 to +0.0037 in every
@@ -267,13 +267,13 @@ cached walks and fail instead of starting an hours-long one; `GAMES=cs2,lol` lim
 export RATINGS_DATA=C:/Users/vmay1/kiming-ratings-data CACHED_ONLY=1
 node scripts/research/ratings/v2/core.ts run <game> "bx:ra=0.25" "bx:ra=0.5" "bx:pd=30,rw=0.2,h=365" "elok:k0=40,k1=16,n=30" pelo:k=24
 BASE=bt:h=180 node scripts/research/ratings/v2/select.ts vars "bx:ra=0.25" "bx:ra=0.5" "bx:rgt=1.5"   # §4.8
-node scripts/research/ratings/v2/round2.ts regions bt:h=180 "bx:ra=0.25"     # §4.8, same vs cross region
+node scripts/research/ratings/v2/round2.ts regions bt:h=180 "bx:ra=0.5"     # §4.8, same vs cross region
 node scripts/research/ratings/v2/round2.ts stages bt:h=180 "bx:wf=1.5,wp=1.25"  # §4.9
 node scripts/research/ratings/v2/round2.ts stagecal bt:h=180 | stagefit bt:h=180  # §4.9
 node scripts/research/ratings/v2/round2.ts blend bt:h=180 kf:e=0.001,s0=1.2,p=1   # §4.10.4
 node scripts/research/ratings/v2/round2.ts stack bt:h=180 kf:e=0.001,s0=1.2,p=1 pelo:k=24
 node scripts/research/ratings/v2/round2.ts versus bt:h=180 kf:e=0.001,s0=1.2,p=1 pelo:k=24   # §4.10.3
-node scripts/research/ratings/v2/round2.ts final "bx:ra=0.25|lol=bx:lg=1.5,ra=0.25" pelo:k=24 0.7   # §4.11
+node scripts/research/ratings/v2/round2.ts final "bx:ra=0.5|lol=bx:lg=1.5,ra=0.5" pelo:k=24 0.7   # §4.11
 node scripts/research/ratings/v2/orgs.ts | anchor.ts | activity.ts | rosters.ts   # §3.4, §3.5, §5.6, §5.7
 node scripts/research/ratings/v2/eras.ts all          # §7.5 (ERA_RA=0.25 for the region-adjusted run)
 node scripts/research/ratings/v2/chess-r2.ts overall | activity   # §8.6, §8.7
@@ -755,7 +755,7 @@ Tuning Δ · test Δ against the 180-day smoother (`select.ts vars`, BASE=bt:h=1
 
 | Game | ra=0.25 | ra=0.5 | ra=1 | rgt=1.5 (league prior by region and tier) |
 |---|---|---|---|---|
-| CS2 | −0.0013 [−0.0019, −0.0006] · −0.0022 [−0.0032, −0.0012] | CS2_R05 | – | – |
+| CS2 | −0.0013 [−0.0019, −0.0006] · −0.0022 [−0.0032, −0.0012] | −0.0012 [−0.0020, −0.0004] · −0.0020 [−0.0033, −0.0008] | – | – |
 | League (with its league part) | −0.0000 [−0.0001, +0.0001] · −0.0002 [−0.0004, −0.0001] | +0.0001 [−0.0001, +0.0004] · −0.0005 [−0.0009, −0.0002] | – | – |
 | Dota 2 | −0.0011 [−0.0017, −0.0005] · −0.0011 [−0.0019, −0.0003] | −0.0013 [−0.0022, −0.0003] · −0.0013 [−0.0027, +0.0002] | −0.0012 [−0.0024, −0.0001] · −0.0011 [−0.0029, +0.0008] | +0.0003 [−0.0012, +0.0018] · +0.0004 [−0.0019, +0.0028] |
 | Valorant | −0.0005 [−0.0009, −0.0001] · −0.0009 [−0.0014, −0.0005] | −0.0008 [−0.0017, +0.0002] · −0.0017 [−0.0027, −0.0008] | −0.0008 [−0.0022, +0.0007] · −0.0023 [−0.0039, −0.0008] | +0.0006 [−0.0013, +0.0027] · −0.0024 [−0.0046, −0.0002] |
@@ -769,15 +769,15 @@ Test Δ split by whether the two sides share a home region (`round2.ts regions`)
 
 | Game | Model | Test Δ: all | same region | different regions | a side's region unknown | n same / cross / unknown |
 |---|---|---|---|---|---|---|
-| CS2 | ra=0.25 | −0.0022 [−0.0032, −0.0012] | −0.0006 [−0.0010, −0.0002] | **−0.0166 [−0.0233, −0.0105]** | −0.0046 [−0.0107, +0.0013] | 22781 / 1842 / 4085 |
-| League | lg=1.5, ra=0.25 | −0.0002 [−0.0004, −0.0001] | −0.0002 [−0.0004, −0.0000] | −0.0007 [−0.0019, +0.0004] | −0.0003 [−0.0010, +0.0005] | 6399 / 532 / 1172 |
+| CS2 | ra=0.5 | −0.0020 [−0.0033, −0.0008] | −0.0007 [−0.0011, −0.0002] | **−0.0189 [−0.0268, −0.0115]** | −0.0021 [−0.0098, +0.0055] | 22781 / 1842 / 4085 |
+| League | lg=1.5, ra=0.5 | −0.0005 [−0.0009, −0.0002] | −0.0004 [−0.0007, −0.0000] | −0.0016 [−0.0039, +0.0007] | −0.0009 [−0.0029, +0.0010] | 6399 / 532 / 1172 |
 | Dota 2 | ra=0.5 | −0.0013 [−0.0027, +0.0002] | −0.0004 [−0.0013, +0.0005] | **−0.0042 [−0.0065, −0.0020]** | +0.0004 [−0.0042, +0.0051] | 3552 / 2170 / 1880 |
 | Valorant | ra=0.5 | −0.0017 [−0.0027, −0.0008] | −0.0003 [−0.0009, +0.0002] | −0.0072 [−0.0165, +0.0027] | −0.0041 [−0.0063, −0.0022] | 4514 / 410 / 1578 |
 | Siege | ra=0.5 | −0.0007 [−0.0019, +0.0003] | +0.0003 [−0.0007, +0.0012] | −0.0009 [−0.0035, +0.0018] | −0.0022 [−0.0048, +0.0006] | 1175 / 289 / 781 |
 | Rocket League | ra=0.5 | −0.0056 [−0.0081, −0.0032] | −0.0030 [−0.0071, +0.0001] | −0.0039 [−0.0097, +0.0017] | −0.0084 [−0.0145, −0.0036] | 492 / 170 / 574 |
 
 - **Region parts help in five games and never hurt**: −0.0011 to −0.0082 on test, the sign
-  agreeing on tuning. The gain sits where it should: in **cross-region** maps (CS2 −0.017 on
+  agreeing on tuning. The gain sits where it should: in **cross-region** maps (CS2 −0.019 on
   its 1,842 international maps, Dota 2 −0.004), the matches a region's level decides. Siege is
   neutral; League gains almost nothing, because its league part (shipped) already is a region
   term (its major leagues are its regions).
@@ -1019,26 +1019,27 @@ two-model blend except in CS2 (by 0.0004).
 ### 4.11 Conclusion on the core, round 2
 
 The proposed forecast: the smoother (half-life 180 days, players' parts, League's league part)
-**with region parts** (ra = 0.25), blended **70/30 with a player Elo** (K = 24) on the log-odds,
+**with region parts** (ra = 0.5), blended **70/30 with a player Elo** (K = 24) on the log-odds,
 against the shipped model and the site before 2026-12 on the test window (`round2.ts final`):
 
 | Game | Test log-loss | Δ vs shipped [95% CI] | Δ vs M0 [95% CI] | Calibration slope [95% CI] | Round 1's proposal (no regions, Kalman partner), recomputed on the same rows: Δ vs shipped |
 |---|--:|---|---|---|---|
-| CS2 | 0.6082 | −0.0086 [−0.0100, −0.0074] | −0.0292 [−0.0323, −0.0261] | 0.92 [0.88, 0.95] | −0.0070 |
-| League | 0.5759 | −0.0041 [−0.0064, −0.0019] | −0.0425 [−0.0508, −0.0346] | 1.08 [1.02, 1.14] | −0.0046 |
-| Dota 2 | 0.5833 | −0.0118 [−0.0141, −0.0096] | −0.0428 [−0.0504, −0.0351] | 0.97 [0.90, 1.02] | −0.0104 |
-| Valorant | 0.6177 | −0.0072 [−0.0095, −0.0051] | −0.0329 [−0.0391, −0.0269] | 0.94 [0.86, 1.02] | −0.0066 |
-| Siege | 0.6087 | −0.0064 [−0.0088, −0.0039] | −0.0240 [−0.0326, −0.0159] | 1.07 [0.94, 1.20] | −0.0062 |
-| Rocket League | 0.5184 | −0.0169 [−0.0232, −0.0113] | −0.0720 [−0.0883, −0.0530] | 1.00 [0.84, 1.19] | −0.0135 |
+| CS2 | 0.6080 | −0.0088 [−0.0103, −0.0074] | −0.0294 [−0.0325, −0.0263] | 0.91 [0.87, 0.95] | −0.0070 |
+| League | 0.5757 | −0.0044 [−0.0066, −0.0022] | −0.0427 [−0.0511, −0.0348] | 1.09 [1.03, 1.14] | −0.0046 |
+| Dota 2 | 0.5829 | −0.0122 [−0.0145, −0.0100] | −0.0432 [−0.0508, −0.0353] | 0.96 [0.90, 1.02] | −0.0104 |
+| Valorant | 0.6170 | −0.0079 [−0.0103, −0.0056] | −0.0336 [−0.0397, −0.0276] | 0.94 [0.86, 1.02] | −0.0066 |
+| Siege | 0.6084 | −0.0067 [−0.0093, −0.0041] | −0.0243 [−0.0330, −0.0161] | 1.07 [0.94, 1.20] | −0.0062 |
+| Rocket League | 0.5163 | −0.0190 [−0.0249, −0.0136] | −0.0741 [−0.0901, −0.0554] | 1.00 [0.85, 1.19] | −0.0135 |
 
-- Better than the shipped model in all six games (−0.004 to −0.017) and than round 1's proposal
-  in five (League −0.0005 behind, inside noise). Calibration slopes 0.92–1.08.
+- Better than the shipped model in all six games (−0.004 to −0.019) and than round 1's proposal
+  in five (League level: −0.0044 against −0.0046). Calibration slopes 0.91–1.09.
 - **Tested and not adopted**: importance and stage weights (§4.9), a stage stretch (§4.9),
   a state-space team part (§4.10.1), Elo with FIDE's K schedule (§4.10.2), a league prior by
   region (§4.8), a third model in the pool (§4.10.4), per-game blend weights (§4.10.4).
-- A larger region spread (0.5) is a little better on tuning in Dota 2, Valorant, Siege and
-  Rocket League; CS2's and League's walks at 0.5 were still running when this was written. Adopt
-  0.5 only if those confirm it on tuning; 0.25 is safe in all six.
+- **The region spread is 0.5**, chosen on tuning: it is a little better than 0.25 on 2022–2024
+  in Dota 2, Valorant, Siege and Rocket League and level in CS2 and League (§4.8). At 0.25 the
+  test gains above are 0.0002–0.0007 smaller (Rocket League 0.0021). The blend's w was checked
+  with region parts at 0.25 (again 0.7, §4.10.4) and kept.
 
 ## 5. Inactivity and roster changes
 
@@ -1964,10 +1965,10 @@ views on top. Round 2's changes are marked **[Round 2]**.
   **180 days** in every game (now 120); players' parts on in every game; the league part in
   League only (as now); team and player spreads, tier middles and the 730-day reach as now.
 - **[Round 2] Region parts**: one additive part per home region, pulled to 0 with a spread of
-  **0.25 logits** shared by every game (0.5 where §4.8's runs confirm it on tuning), on top of
+  **0.5 logits** shared by every game (chosen on tuning, §4.8), on top of
   team and players. A team's home region is the region most of its tagged series carry; series
   are tagged from their league's name (`regions.ts`'s list, to be kept with the leagues). An
-  untagged team gets none. Gain on the whole test window at 0.25: −0.0002 (League) to −0.0025
+  untagged team gets none. Gain on the whole test window: −0.0005 (League) to −0.0056
   (Rocket League), mostly on cross-region maps (§4.8).
 - **Blend [Round 2: new partner]**: an online **player Elo** (the player study's method; K = 24
   Elo points per map in every game, a side = mean of its line-up's ratings, a team id where no
@@ -1976,7 +1977,7 @@ views on top. Round 2's changes are marked **[Round 2]**.
   log-odds scale. The **shown points** are blended the same way (0.7 × the smoother's points +
   0.3 × the player Elo's gap converted to the same scale); a series chance computed from blended
   points is 0.0006–0.0045 worse, so it is not used for forecasts (§4.10.4). Gain with region
-  parts: −0.004 to −0.017 log-loss against shipped on the test window, all six games (§4.11).
+  parts: −0.004 to −0.019 log-loss against shipped on the test window, all six games (§4.11).
   Round 1's Kalman filter with players is an equivalent fallback (±0.0005, §4.10.3).
 - **Calibration check** per game, monthly on the last year's forecasts (the slope, §2.3), stored
   and shown in the info sheet. No stretch is applied: a stretch fitted per game gained at most
@@ -2072,7 +2073,7 @@ Decisions new in round 2 or changed by it are marked **[Round 2]**.
 |---|---|---|---|
 | 1 | One system or per game | (a) one model, one shared setting, per-game parts only where a test shows a gain (League's league part); (b) every setting tuned per game; (c) a different model per game | **(a)**: per-game tuning gains nothing out of sample beyond League's league part, and one setting keeps one scale (§3.3, §4.4) |
 | 2 | **[Round 2]** The forecast | (a) the smoother alone, half-life 180; (b) the smoother blended 70/30 with a Kalman filter with players (round 1); (c) the smoother blended 70/30 with a player Elo (K = 24) | **(c)**: level with (b) (±0.0005 in five games, §4.10.3) and simpler (one number per player, FIDE's update rule); (b) is the fallback. Both beat (a) in all six games |
-| 3 | **[Round 2]** Region parts | (a) none; (b) one region part per home region, one shared spread (0.25 logits); (c) a league prior by region and tier | **(b)**: better on test in five games (−0.0002 to −0.0025 at 0.25, up to −0.0056 at 0.5), never worse, the gain on cross-region maps; (c) is no better (§4.8) |
+| 3 | **[Round 2]** Region parts | (a) none; (b) one region part per home region, one shared spread (0.5 logits); (c) a league prior by region and tier | **(b)**: better on test in five games (−0.0005 to −0.0056), never worse, the gain on cross-region maps; (c) is no better (§4.8) |
 | 4 | **[Round 2]** Blended points or blended chances | (a) forecast from blended series chances, show blended points; (b) everything from blended points | **(a)**: (b) is 0.0006–0.0045 worse as a forecast; the two differ by at most 4–8 percentage points in long series (§4.10.4) |
 | 5 | **[Round 2]** Event importance | (a) no weights; a note that finals are closer in CS2 and Dota 2; (b) importance weights by tier or stage; (c) a stretch per stage | **(a)**: (b) is worse in every game tested, (c) no better than one stretch (§4.9) |
 | 6 | How to show cross-game comparisons | (a) one table of all teams by points; (b) chances and gaps per game ("#1 vs #2: 54% per map"); (c) percentiles | **(b)** only; (a) and (c) are not meaningful across games (§3.2) |
@@ -2114,7 +2115,7 @@ Decisions new in round 2 or changed by it are marked **[Round 2]**.
 - **[Round 2] Importance weights were not run for CS2 and League** (hours per walk); the four
   other games and the literature agree (§4.9).
 - **[Round 2] Region tags come from league names** and cover 50–90% of series; an untagged team
-  gets no region part. The spread 0.5 was run in all six games only partly (§4.8 says which).
+  gets no region part. The spreads 1 and the league prior by region (rgt) were run in four games only (§4.8).
 - **[Round 2] Player Elo against the Kalman filter is a tie** (±0.0005 in five games); the choice
   between them is by simplicity, not accuracy.
 - **[Round 2] The player Elo reads Kiming's event line-ups**, so the caveat above (lists of
