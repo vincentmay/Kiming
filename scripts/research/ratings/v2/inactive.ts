@@ -12,9 +12,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DATA, type Game } from "../data.ts";
-import { rng, summarize, type Scored } from "../metrics.ts";
+import { pairedDiff, rng, summarize, type Scored } from "../metrics.ts";
 import type { Row } from "../models.ts";
-import { ALL_GAMES, GAME_NAME, lineupAt, ofGame } from "./common.ts";
+import { ALL_GAMES, GAME_NAME, ci, lineupAt, ofGame } from "./common.ts";
 import { rowsFor, testRows, tuneRows } from "./core.ts";
 import type { Month } from "./monthly.ts";
 
@@ -121,7 +121,7 @@ function cuts(specs: string[]) {
  * and Glicko's growing deviation, in its simplest form. δ is chosen on the tuning window.
  */
 function remedy(spec: string) {
-  console.log(`\n| Game | δ chosen (log-odds per year away) | Test Δ log-loss on series with a side back after 90+ days [n] |`);
+  console.log(`\n| Game | δ chosen (log-odds per year away) | Test Δ log-loss on series with a side back after 90+ days [95% CI] [n] |`);
   console.log("|---|--:|---|");
   for (const g of ALL_GAMES) {
     const ctx = contextOf(g);
@@ -147,7 +147,9 @@ function remedy(spec: string) {
     });
     const before = summarize(test as Scored[]).logLoss;
     const after = summarize(adj(test, best) as Scored[]).logLoss;
-    console.log(`| ${GAME_NAME[g]} | ${best} | ${(after - before >= 0 ? "+" : "−") + Math.abs(after - before).toFixed(4)} [${test.length}] |`);
+    const d = ci(pairedDiff(test as Scored[], adj(test, best) as Scored[]));
+    console.log(`| ${GAME_NAME[g]} | ${best} | ${d} [n ${test.length}] |`);
+    void after; void before;
   }
 }
 

@@ -36,7 +36,7 @@ export function choose(specs: string[], games: Game[] = ALL_GAMES) {
   return out;
 }
 
-if (import.meta.main && !["test", "compact"].includes(process.argv[2]!)) {
+if (import.meta.main && !["test", "compact", "vars", "blend"].includes(process.argv[2]!)) {
   const specs = process.argv.slice(2);
   const best = choose(specs);
   const fams = [...new Set(specs.map(family))];
@@ -107,3 +107,61 @@ export function compact(specs: string[], games: Game[] = ALL_GAMES) {
   }
 }
 if (import.meta.main && process.argv[2] === "compact") compact(process.argv.slice(3));
+
+/**
+ * `select.ts vars <spec…>`: each variant of the shipped model against it, per game: paired
+ * Δ log-loss on the tuning window, then on the test window. §4.4's table.
+ */
+export function variants(specs: string[], games: Game[] = ALL_GAMES) {
+  console.log(`| Game | ${specs.map((s) => `${s}: tuning Δ · test Δ`).join(" | ")} |`);
+  console.log(`|---|${specs.map(() => "---").join("|")}|`);
+  for (const g of games) {
+    const all = rowsFor(g, "ship");
+    const cells = specs.map((s) => {
+      try {
+        const r = rowsFor(g, s);
+        const t = ci(pairedDiff(tuneRows(all) as Scored[], tuneRows(r) as Scored[]));
+        const e = ci(pairedDiff(testRows(all) as Scored[], testRows(r) as Scored[]));
+        return `${t}<br>${e}`;
+      } catch {
+        return "–";
+      }
+    });
+    console.log(`| ${GAME_NAME[g]} | ${cells.join(" | ")} |`);
+  }
+}
+if (import.meta.main && process.argv[2] === "vars") variants(process.argv.slice(3));
+
+/**
+ * `select.ts blend <a> <b>`: a forecast that averages two models' log-odds, w·a + (1−w)·b, w
+ * chosen on the tuning window per game, scored on the test window against a alone. Tests
+ * whether a smoother and a filter know different things (an ensemble, Gneiting & Raftery 2007).
+ */
+export function blend(a: string, b: string, games: Game[] = ALL_GAMES) {
+  const lo = (p: number) => {
+    const q = Math.min(1 - 1e-9, Math.max(1e-9, p));
+    return Math.log(q / (1 - q));
+  };
+  const mix = (ra: Scored[], rb: Scored[], w: number) =>
+    ra.map((r, i) => ({ ...r, p: 1 / (1 + Math.exp(-(w * lo(r.p) + (1 - w) * lo(rb[i]!.p)))) }));
+  console.log(`| Game | w on ${a} (tuning) | Tuning Δ vs ${a} [95% CI] | Test Δ vs ${a} [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE |`);
+  console.log("|---|--:|---|---|--:|---|--:|");
+  for (const g of games) {
+    const A = rowsFor(g, a);
+    const B = rowsFor(g, b);
+    const [ta, tb, ea, eb] = [tuneRows(A), tuneRows(B), testRows(A), testRows(B)] as Scored[][];
+    let best = 1;
+    let bestL = Infinity;
+    const ws = process.env.BLEND_W ? [Number(process.env.BLEND_W)] : [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];
+    for (const w of ws) {
+      const l = summarize(mix(ta!, tb!, w)).logLoss;
+      if (l < bestL) [best, bestL] = [w, l];
+    }
+    const mt = mix(ta!, tb!, best);
+    const me = mix(ea!, eb!, best);
+    console.log(
+      `| ${GAME_NAME[g]} | ${best} | ${ci(pairedDiff(ta!, mt))} | ${ci(pairedDiff(ea!, me))} | ${fmt(summarize(me).logLoss)} | ${ci(pairedDiff(testRows(rowsFor(g, "ship")) as Scored[], me))} | ${fmt(summarize(me).ece, 3)} |`,
+    );
+  }
+}
+if (import.meta.main && process.argv[2] === "blend") blend(process.argv[3]!, process.argv[4]!);
