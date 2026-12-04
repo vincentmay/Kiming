@@ -414,7 +414,9 @@ part; its fair comparison is `bt:h=180,lg=1.5`).
   on test; 90 days is worse everywhere. Results lose half their weight in half a year: about
   how long a roster's level lasts.
 - **Players' parts help clearly** in CS2 (without them +0.0065), League (+0.019), Dota 2
-  (+0.016) and Rocket League (+0.024), and are neutral in Valorant and Siege.
+  (+0.016) and Rocket League (+0.024), and are neutral in Valorant and Siege. In Siege and
+  Rocket League the tuning window preferred no players by a margin inside noise (−0.002, §4.2);
+  the test window then cost Rocket League +0.024 without them, so they stay on everywhere.
 - **The league part helps only League** (it is what the shipped model already uses there); in
   Dota 2, Valorant and Siege it makes the test worse (+0.002 to +0.004).
 - So per-game tuning of the smoother buys nothing beyond what is already shipped: **one shared
