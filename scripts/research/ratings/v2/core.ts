@@ -89,6 +89,7 @@ export function rowsFor(game: Game, spec: string, recompute = false): Row[] {
   const f = file(game, spec);
   if (!recompute && existsSync(f))
     return readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);
+  if (process.env.CACHED_ONLY) throw new Error(`${game} ${spec}: not computed yet`);
   const t0 = Date.now();
   const results = ofGame(game);
   const isBt = spec.startsWith("bt") || spec === "ship";

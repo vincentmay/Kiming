@@ -42,7 +42,7 @@ interface Row {
 }
 
 /** Davidson 3-way probabilities; θ = [adv, scale, nu0, nu1, nuR, nuB]. */
-function probs(r: Row, t: number[]): [number, number, number] {
+export function probs(r: Row, t: number[]): [number, number, number] {
   const x = ((r.d + t[0]!) * Math.LN10) / t[1]!;
   const nu = Math.exp(t[2]! + (t[3]! * (r.L - 2000)) / 100 + (r.speed === "r" ? t[4]! : r.speed === "b" ? t[5]! : 0));
   const pw = Math.exp(x / 2);
@@ -57,7 +57,7 @@ const lossOf = (r: Row, t: number[]) => {
 const meanLoss = (rows: Row[], t: number[]) => rows.reduce((s, r) => s + lossOf(r, t), 0) / rows.length;
 
 /** Nelder–Mead, enough for six smooth parameters. */
-function minimize(f: (x: number[]) => number, x0: number[], steps: number[], iters = 600): number[] {
+export function minimize(f: (x: number[]) => number, x0: number[], steps: number[], iters = 600): number[] {
   const n = x0.length;
   let simplex = [x0, ...x0.map((_, i) => x0.map((v, j) => (i === j ? v + steps[i]! : v)))];
   let vals = simplex.map(f);

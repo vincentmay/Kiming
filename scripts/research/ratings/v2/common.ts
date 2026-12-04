@@ -19,7 +19,10 @@ import {
 import type { Model, Row } from "../models.ts";
 
 export { DAY };
-export const ALL_GAMES: Game[] = ["cs2", "lol", "dota2", "valorant", "r6siege", "rocket-league"];
+/** The six games; `V2_GAMES=valorant,dota2` narrows a run. */
+export const ALL_GAMES: Game[] = process.env.V2_GAMES
+  ? (process.env.V2_GAMES.split(",") as Game[])
+  : ["cs2", "lol", "dota2", "valorant", "r6siege", "rocket-league"];
 export const GAME_NAME: Record<Game, string> = {
   cs2: "CS2",
   lol: "League",
