@@ -29,6 +29,7 @@ import {
 export * from "./chess.ts";
 export * from "./elo.ts";
 export * from "./forecast.ts";
+export * from "./history.ts";
 export * from "./regions.ts";
 export * from "./score.ts";
 export * from "./season.ts";
