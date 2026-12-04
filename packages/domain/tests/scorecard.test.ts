@@ -73,7 +73,7 @@ describe("the chance a page shows", () => {
   });
 
   test("names its model with a fingerprint of the settings", () => {
-    expect(teamModelOf(true)).toMatch(/^strengths-[0-9a-z]+$/);
+    expect(teamModelOf(true)).toMatch(/^strengths-elo-[0-9a-z]+$/);
     expect(teamModelOf(true, { leagueSd: 1.5 })).not.toBe(teamModelOf(true));
     expect(teamModelOf(false)).toBe("glicko2-series");
     expect(CHESS_MODEL_NAME).toMatch(/^fide-davidson-[0-9a-z]+$/);

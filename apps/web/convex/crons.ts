@@ -82,9 +82,14 @@ crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
 // only what is new (`ratings.ts`). The years before come from `backfill.run`.
 crons.interval("results", { hours: 1 }, internal.ratings.backfill, {});
 
-// Kiming's ratings, worked out afresh from the last two years of results, in Node
-// (`ratingsNode.ts`): it reads only the results that changed since the day before.
+// Kiming's ratings, worked out afresh in Node (`ratingsNode.ts`): the strengths from the last two
+// years of results, the player Elo from all of them; it reads only what changed since the day
+// before.
 crons.interval("ratings", { hours: 24 }, internal.ratingsNode.recompute, {});
+
+// Once a month, each team game's calibration slope over the last year of its kept chances
+// (`calibration.ts`, RATINGS-V2.md §11.1): one read of a year's chances, six small rows.
+crons.cron("rating calibration", "15 5 2 * *", internal.calibration.check, {});
 
 // Which step of which season each event is, and who is listed at the international events
 // and invited to a Major (`seasons.ts`): one Leaguepedia request, and three files once per Major.

@@ -192,8 +192,8 @@ describe("keeping the chance as a match begins", () => {
     expect(after[0]).toEqual(before);
   });
 
-  test("nothing is kept for a game whose chances have not passed their backtest", async () => {
-    // Valorant's teams are rated, but no chance is shown for it yet (`PREDICTED`).
+  test("a game whose chances passed their backtest keeps them (Valorant since Rating v2)", async () => {
+    // Valorant's chances passed the gate with Kiming Rating v2 (`PREDICTED`, `gate-v2.ts`).
     const t = await live();
     await rate(
       t,
@@ -203,7 +203,7 @@ describe("keeping the chance as a match begins", () => {
     const ev = { ...event("valorant"), id: "ev-cs2" };
     await t.mutation(internal.ingest.put, { tournament: ev, matches: [series("scheduled")] });
     await t.mutation(internal.ingest.refreshMatches, { matches: [series("live")] });
-    expect(await kept(t)).toHaveLength(0);
+    expect(await kept(t)).toHaveLength(1);
   });
 
   test("nothing is kept where no chance was shown before the start", async () => {
@@ -457,7 +457,14 @@ describe("the scorecard", () => {
 
     await putResult(t, result(1));
     const card = await t.query(api.forecasts.scorecard, { topic: "teams" });
-    expect(card.games.map((g) => g.game)).toEqual(["cs2", "lol", "rocket-league"]);
+    expect(card.games.map((g) => g.game)).toEqual([
+      "cs2",
+      "lol",
+      "rocket-league",
+      "valorant",
+      "dota2",
+      "r6siege",
+    ]);
     expect(card.games[0]?.summary.n).toBe(1);
     expect(card.all.n).toBe(1);
     expect(card.all.accuracy.mean).toBe(0);

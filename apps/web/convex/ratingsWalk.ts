@@ -1,8 +1,13 @@
 import {
+  PlayerElo,
   RECENT,
   type SeriesPlayed,
   Strengths,
   bestOfScore,
+  blendOutcome,
+  blendedRating,
+  eloMap,
+  seriesOutcome,
   strengthOptionsFor,
 } from "@bearing/domain/predict";
 
@@ -17,10 +22,10 @@ export const WEEK = 7 * DAY;
 /** Weeks of history a chart shows, and the first run writes. */
 export const HISTORY_WEEKS = 26;
 /**
- * How far back the daily fit reads: two years, the window the study tuned the model on
- * (RATINGS.md §3.1). With a half-life of 120 days a map two years old counts 1.5% of one played
- * today, so the many years `backfill.ts` adds before it change today's strengths by nothing
- * worth a read; they are for the head-to-head, a team's record and the backtests.
+ * How far back the strengths' fit reads: two years, the window the study tuned the model on
+ * (RATINGS.md §3.1). With a half-life of 180 days a map two years old counts 6% of one played
+ * today. The player Elo that the forecast blends in (RATINGS-V2.md §11.1) reads every year: run
+ * over the last two alone, it forecast worse (Siege +0.003 log-loss, `build-check.ts`).
  */
 export const REACH = 730 * DAY;
 
@@ -96,6 +101,7 @@ export interface KeptResult {
   score: number[];
   tier?: string;
   league?: string;
+  region?: string;
   source?: "start.gg";
 }
 
@@ -123,6 +129,7 @@ export function seriesOf(
       tier: r.tier,
       lineups: [lineupAt(a, r.at), lineupAt(b, r.at)],
       ...(r.league && { league: r.league }),
+      ...(r.region && { region: r.region }),
     });
     if (r.source) continue;
     if (r.names[0]) names.set(a, r.names[0]);
@@ -179,6 +186,17 @@ export function walkWeeks(
 ): { points: Point[]; seasons: SeasonDelta[]; through: number } {
   const sorted = [...results].sort((x, y) => x.at - y.at);
   const model = new Strengths(strengthOptionsFor(game));
+  // RATINGS-V2.md §11.1: the player Elo runs beside the strengths over every result, in order.
+  const elo = new PlayerElo();
+  const add = (r: SeriesPlayed) => {
+    model.add(r);
+    elo.add(r);
+  };
+  /** A team's shown rating as it stands, the strengths' blended with its Elo; 1500 if unseen. */
+  const shown = (team: string) => {
+    const s = model.strength(team);
+    return s ? blendedRating(s.rating, elo.teamRating(team)) : 1500;
+  };
   const points: Point[] = [];
   const seasons = new Map<string, SeasonDelta>();
   const yearOf = (t: number) => String(new Date(t).getUTCFullYear());
@@ -194,7 +212,7 @@ export function walkWeeks(
     return s;
   };
   let i = 0;
-  while (i < sorted.length && sorted[i]!.at < from) model.add(sorted[i++]!);
+  while (i < sorted.length && sorted[i]!.at < from) add(sorted[i++]!);
   let through = from;
   for (let at = from; at <= to; at += WEEK) {
     // At least one week on, so that a walk carried on in runs always gets further.
@@ -204,16 +222,25 @@ export function walkWeeks(
       // The week's series, each with the chance the fit of its Monday gave it.
       while (i < sorted.length && sorted[i]!.at < at) {
         const r = sorted[i++]!;
-        model.add(r);
+        // The chance it was given: the Monday's fit, blended with the player Elo as it stood
+        // just before the series (RATINGS-V2.md §11.1), both with the line-ups that played it.
+        const eloChance = eloMap(
+          elo.seriesSide(r.teams[0], r.lineups?.[0]) - elo.seriesSide(r.teams[1], r.lineups?.[1]),
+        );
+        const ra = shown(r.teams[0]);
+        const rb = shown(r.teams[1]);
+        add(r);
         if (!counted(r.at)) continue;
-        const f = model.forecast(r.teams[0], r.teams[1], {
-          bestOf: bestOfScore(r.score ?? []),
-          now: r.at,
-          tier: r.tier,
-          lineups: r.lineups,
-        });
-        const ra = model.strength(r.teams[0])?.rating ?? 1500;
-        const rb = model.strength(r.teams[1])?.rating ?? 1500;
+        const bestOf = bestOfScore(r.score ?? []);
+        const f = blendOutcome(
+          model.forecast(r.teams[0], r.teams[1], {
+            bestOf,
+            now: r.at,
+            tier: r.tier,
+            lineups: r.lineups,
+          }),
+          seriesOutcome(eloChance, bestOf),
+        );
         const sides = [
           { team: r.teams[0], p: f.win + f.draw / 2, opponent: rb, won: r.winner === 0 },
           { team: r.teams[1], p: f.loss + f.draw / 2, opponent: ra, won: r.winner === 1 },
@@ -228,13 +255,14 @@ export function walkWeeks(
         }
       }
     }
+    model.forget(at - REACH);
     model.fit(at);
     for (const s of model.strengths()) {
       if (at - s.lastPlayed > RECENT) continue;
       const p = {
         key: s.team,
         at,
-        rating: Math.round(s.rating),
+        rating: Math.round(blendedRating(s.rating, elo.teamRating(s.team))),
         deviation: Math.round(s.deviation),
       };
       if (at >= keep) points.push(p);

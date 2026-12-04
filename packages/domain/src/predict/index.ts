@@ -14,7 +14,10 @@
 
 import type { DisciplineId } from "../model.ts";
 import { type Rated as StoredRating, rounded } from "../rating.ts";
+import type { PlayerElo } from "./elo.ts";
 import type { Tier } from "./forecast.ts";
+import { blendedRating } from "./shown.ts";
+import { playerEloOf } from "./elo.ts";
 import {
   type SeriesPlayed,
   type StrengthOptions,
@@ -24,7 +27,9 @@ import {
 } from "./strength.ts";
 
 export * from "./chess.ts";
+export * from "./elo.ts";
 export * from "./forecast.ts";
+export * from "./regions.ts";
 export * from "./score.ts";
 export * from "./season.ts";
 export * from "./series.ts";
@@ -45,7 +50,11 @@ export const LEAGUE_SD = 1.5;
  * "leagues" are no level to measure a team against. Its best-of-two group series end 1–1 often;
  * those count as a map won by each side, as League's and Rocket League's drawn series do
  * (`strength.ts`), and a forecast of an even length gives the draw its own share
- * (`seriesOutcome`). None of the three has been backtested yet (`PREDICTED` in `rating.ts`).
+ * (`seriesOutcome`). All three passed the gate with Kiming Rating v2 (`PREDICTED` in `rating.ts`).
+ *
+ * Every game also takes the v2 defaults of `STRENGTH_MODEL` (RATINGS-V2.md §4.4, §4.8): one
+ * half-life (180 days) and one region spread (0.5) for all, since per-game tuning gained nothing
+ * out of sample; League alone keeps its league part, which the study found it alone gains from.
  */
 export function strengthOptionsFor(game: string): Partial<StrengthOptions> {
   return game === "lol" ? { leagueSd: LEAGUE_SD } : {};
@@ -88,6 +97,7 @@ export function rateByStrength(
     strengthsOf(list, now, { ...strengthOptionsFor(game), ...options }),
     names,
     now,
+    { elo: playerEloOf(list.filter((r) => r.at < now)) },
   );
 }
 
@@ -102,9 +112,20 @@ export function ratedOf(
   model: Strengths,
   names: ReadonlyMap<string, string>,
   now: number,
-  { placeable = () => true }: { placeable?: (team: string) => boolean } = {},
+  {
+    placeable = () => true,
+    elo,
+  }: {
+    placeable?: (team: string) => boolean;
+    /** RATINGS-V2.md §11.1: the player Elo run over the same results, blended into the rows. */
+    elo?: PlayerElo;
+  } = {},
 ): StoredRating[] {
-  const strengths = model.strengths();
+  // Each team's shown rating: the strengths' blended with its player Elo (§11.1).
+  const strengths = model.strengths().map((s) => {
+    const e = elo?.teamRating(s.team);
+    return { ...s, smoother: s.rating, elo: e, rating: blendedRating(s.rating, e) };
+  });
   const places = placesOf(
     strengths.filter((s) => placeable(s.team)),
     now,
@@ -121,6 +142,7 @@ export function ratedOf(
       lastPlayed: s.lastPlayed,
       rank: places.get(s.team),
       league: model.homeLeagueOf(s.team) ?? groupOf(model.homeTier(s.team)),
+      ...(s.elo !== undefined && { smoother: s.smoother, elo: s.elo }),
     }),
   );
 }

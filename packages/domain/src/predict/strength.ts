@@ -37,6 +37,8 @@ import {
 } from "./forecast.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
+/** How far either way a two-sided fit (`twoSided`) reads: the daily fit's own reach. */
+const TWO_SIDED_REACH = 730 * DAY;
 
 export interface StrengthOptions {
   /** §4.5: after how many days a map counts for half. */
@@ -64,11 +66,28 @@ export interface StrengthOptions {
    * The study adopted 1.5 for League only (§11.7; `strengthOptionsFor`).
    */
   leagueSd?: number;
+  /**
+   * RATINGS-V2.md §4.8: how far, on the logistic scale, a region's part may stray from 0. Each
+   * team carries the part of its home region (the region most of its region-tagged maps were
+   * played in, `SeriesPlayed.region`) on top of its own and its players': θ = team + players +
+   * region. A team without a tagged map gets none. 0 leaves regions out.
+   */
+  regionSd: number;
+  /**
+   * RATINGS-V2.md §9.4: a fit that reads the results after `now` as well as before it, each
+   * weighted by its distance from `now` (within the 730-day reach either way): a past moment as
+   * it is known now, for smoothed histories and eras. Off for every forecast.
+   */
+  twoSided?: boolean;
 }
 
-/** The settings the study chose (RATINGS.md §7). */
+/**
+ * The settings the studies chose: RATINGS.md §7, with RATINGS-V2.md §4.4 (a half-life of 180
+ * days in every game) and §4.8 (region parts with a spread of 0.5, one value for every game).
+ */
 export const STRENGTH_MODEL: StrengthOptions = {
-  halfLife: 120,
+  halfLife: 180,
+  regionSd: 0.5,
   teamSd: 1,
   playerSd: 2,
   tierPrior: true,
@@ -91,6 +110,11 @@ export interface SeriesPlayed {
   lineups?: readonly [readonly string[] | undefined, readonly string[] | undefined];
   /** The league it was played in (`ps-league-<id>`), where known; used only with `leagueSd`. */
   league?: string;
+  /**
+   * The region its event is played in (`regionOf`, RATINGS-V2.md §4.8), where the event names
+   * exactly one; absent for internationals. Used only with `regionSd`.
+   */
+  region?: string;
 }
 
 /** A league's middle as last fitted (RATINGS.md §11.6). */
@@ -150,6 +174,8 @@ interface Rec {
   lb: Int32Array;
   /** The league's index, or −1. */
   league: number;
+  /** The region's index, or −1. */
+  region: number;
 }
 
 /** What one fit knew of each league, and how to ask how sure a contrast of its parts is. */
@@ -191,6 +217,11 @@ export class Strengths {
   private leagueMid = new Float64Array(0);
   private homeLeague = new Int32Array(0);
   private leagueFit: LeagueFit | undefined;
+  private regionIndex = new Map<string, number>();
+  private regionIds: string[] = [];
+  private regionMid = new Float64Array(0);
+  private hRegion = new Float64Array(0);
+  private homeRegion = new Int32Array(0);
   private fittedAt: number | undefined;
 
   constructor(options: Partial<StrengthOptions> = {}) {
@@ -231,6 +262,17 @@ export class Strengths {
     return i;
   }
 
+  private region(id: string | undefined): number {
+    if (!id || !this.options.regionSd) return -1;
+    let i = this.regionIndex.get(id);
+    if (i === undefined) {
+      i = this.regionIds.length;
+      this.regionIndex.set(id, i);
+      this.regionIds.push(id);
+    }
+    return i;
+  }
+
   private lineup(ids: readonly string[] | undefined): Int32Array {
     if (!ids?.length || this.options.playerSd <= 0) return new Int32Array(0);
     return Int32Array.from(ids, (p) => this.player(p));
@@ -250,7 +292,18 @@ export class Strengths {
     const la = this.lineup(s.lineups?.[0]);
     const lb = this.lineup(s.lineups?.[1]);
     const tier = TIERS.indexOf(tierOf(s.tier) ?? "d");
-    this.recs.push({ a, b, wa, wb, at: s.at, tier, la, lb, league: this.league(s.league) });
+    this.recs.push({
+      a,
+      b,
+      wa,
+      wb,
+      at: s.at,
+      tier,
+      la,
+      lb,
+      league: this.league(s.league),
+      region: this.region(s.region),
+    });
     for (const [t, l] of [
       [a, la],
       [b, lb],
@@ -261,6 +314,14 @@ export class Strengths {
       }
       this.series[t]!++;
     }
+  }
+
+  /**
+   * Leave out the results played before `before`: a walk through time keeps the fit to the
+   * reach the daily fit reads (two years), however many years it was fed.
+   */
+  forget(before: number): void {
+    this.recs = this.recs.filter((r) => r.at >= before);
   }
 
   private grow() {
@@ -295,13 +356,18 @@ export class Strengths {
     const NL = leagued ? this.leagueIds.length : 0;
     // The leagues' parts come last, after the tiers'.
     const L0 = n + m + K;
-    const size = n + m + K + NL;
+    // The regions' parts last of all (RATINGS-V2.md §4.8).
+    const NR = o.regionSd ? this.regionIds.length : 0;
+    const R0 = L0 + NL;
+    const size = n + m + K + NL + NR;
     const lambda = Math.LN2 / (o.halfLife * DAY);
-    const recs = this.recs.filter((r) => r.at < now);
+    const recs = o.twoSided
+      ? this.recs.filter((r) => Math.abs(r.at - now) <= TWO_SIDED_REACH)
+      : this.recs.filter((r) => r.at < now);
     const R = recs.length;
     const weights = Float64Array.from(
       recs,
-      (r) => Math.exp(-lambda * (now - r.at)) * (o.tierWeight[TIERS[r.tier]!] ?? 1),
+      (r) => Math.exp(-lambda * Math.abs(now - r.at)) * (o.tierWeight[TIERS[r.tier]!] ?? 1),
     );
     const precT = 1 / (o.teamSd * o.teamSd);
     const precP = o.playerSd > 0 ? 1 / (o.playerSd * o.playerSd) : 0;
@@ -344,6 +410,28 @@ export class Strengths {
     const leagueAnchor = Int32Array.from({ length: NL }, (_, l) =>
       tiered ? n + m + leagues!.info[l]!.tierIndex : -1,
     );
+    // RATINGS-V2.md §4.8: each team's home region, the one most of its weighted tagged maps carry.
+    const homeRegion = new Int32Array(n).fill(-1);
+    if (NR) {
+      const byTeam = new Map<number, Map<number, number>>();
+      for (let k = 0; k < R; k++) {
+        const r = recs[k]!;
+        if (r.region < 0) continue;
+        const w = weights[k]! * (r.wa + r.wb);
+        for (const t of [r.a, r.b]) {
+          const mm = byTeam.get(t) ?? new Map<number, number>();
+          mm.set(r.region, (mm.get(r.region) ?? 0) + w);
+          byTeam.set(t, mm);
+        }
+      }
+      for (const [t, mm] of byTeam) {
+        let best = -1;
+        let top = 0;
+        for (const [g, w] of mm) if (w > top) [best, top] = [g, w];
+        homeRegion[t] = best;
+      }
+    }
+    const precR = NR ? 1 / (o.regionSd * o.regionSd) : 0;
 
     // All parts in one vector: teams, then players, then the tiers' middles, then the leagues'.
     const x = new Float64Array(size);
@@ -351,9 +439,11 @@ export class Strengths {
     x.set(this.beta.subarray(0, m), n);
     if (tiered) x.set(this.middle, n + m);
     if (NL) x.set(this.leagueMid.subarray(0, Math.min(NL, this.leagueMid.length)), L0);
+    if (NR) x.set(this.regionMid.subarray(0, Math.min(NR, this.regionMid.length)), R0);
 
     const sideOf = (v: Float64Array, t: number, l: Int32Array) => {
       let s = v[t]!;
+      if (NR && homeRegion[t]! >= 0) s += v[R0 + homeRegion[t]!]!;
       if (l.length) {
         let sum = 0;
         for (const q of l) sum += v[n + q]!;
@@ -382,6 +472,8 @@ export class Strengths {
         curv[k] = w * total * p * (1 - p);
         grad[r.a]! += res;
         grad[r.b]! -= res;
+        if (NR && homeRegion[r.a]! >= 0) grad[R0 + homeRegion[r.a]!]! += res;
+        if (NR && homeRegion[r.b]! >= 0) grad[R0 + homeRegion[r.b]!]! -= res;
         for (const q of r.la) grad[n + q]! += res / r.la.length;
         for (const q of r.lb) grad[n + q]! -= res / r.lb.length;
       }
@@ -407,6 +499,10 @@ export class Strengths {
         f += 0.5 * precP * v[n + q]! ** 2;
         if (grad) grad[n + q]! += precP * v[n + q]!;
       }
+      for (let g = 0; g < NR; g++) {
+        f += 0.5 * precR * v[R0 + g]! ** 2;
+        if (grad) grad[R0 + g]! += precR * v[R0 + g]!;
+      }
       if (tiered)
         for (let k = 0; k < K; k++) {
           f += 0.5 * precM * v[n + m + k]! ** 2;
@@ -423,6 +519,8 @@ export class Strengths {
         const hs = curv[k]! * (sideOf(v, r.a, r.la) - sideOf(v, r.b, r.lb));
         out[r.a]! += hs;
         out[r.b]! -= hs;
+        if (NR && homeRegion[r.a]! >= 0) out[R0 + homeRegion[r.a]!]! += hs;
+        if (NR && homeRegion[r.b]! >= 0) out[R0 + homeRegion[r.b]!]! -= hs;
         for (const q of r.la) out[n + q]! += hs / r.la.length;
         for (const q of r.lb) out[n + q]! -= hs / r.lb.length;
       }
@@ -439,6 +537,7 @@ export class Strengths {
         if (a >= 0) out[a]! -= precL * gap;
       }
       for (let q = 0; q < m; q++) out[n + q]! += precP * v[n + q]!;
+      for (let g = 0; g < NR; g++) out[R0 + g]! += precR * v[R0 + g]!;
       if (tiered) for (let k = 0; k < K; k++) out[n + m + k]! += precM * v[n + m + k]!;
       // Middles of a fit without them stay where they are: give them a curvature of one.
       if (!tiered) for (let k = 0; k < K; k++) out[n + m + k] = v[n + m + k]!;
@@ -453,6 +552,11 @@ export class Strengths {
         const h = curv[k]!;
         dg[r.a]! += h;
         dg[r.b]! += h;
+        // A region's part cancels in a map inside it.
+        if (NR && homeRegion[r.a] !== homeRegion[r.b]) {
+          if (homeRegion[r.a]! >= 0) dg[R0 + homeRegion[r.a]!]! += h;
+          if (homeRegion[r.b]! >= 0) dg[R0 + homeRegion[r.b]!]! += h;
+        }
         const na = r.la.length;
         const nb = r.lb.length;
         for (const q of r.la) {
@@ -476,6 +580,7 @@ export class Strengths {
         dg[n + q]! += precP;
         mm[q]! += precP;
       }
+      for (let g = 0; g < NR; g++) dg[R0 + g]! += precR;
       for (let k = 0; k < K; k++) dg[n + m + k]! += tiered ? precM : 1;
       return { dg, mm };
     };
@@ -550,6 +655,9 @@ export class Strengths {
     this.hMiddle = tiered ? dg.slice(n + m, n + m + K) : new Float64Array(K);
     this.leagueMid = x.slice(L0, L0 + NL);
     this.homeLeague = homeLeague;
+    this.regionMid = x.slice(R0, R0 + NR);
+    this.hRegion = dg.slice(R0, R0 + NR);
+    this.homeRegion = homeRegion;
     this.leagueFit = {
       at: L0,
       tierAt: n + m,
@@ -583,8 +691,12 @@ export class Strengths {
     this.fittedAt = now;
   }
 
-  /** A side's strength and how unsure it is, on the logistic scale. */
-  private side(team: string, lineup?: readonly string[], tier?: string) {
+  /**
+   * A side's strength and how unsure it is, on the logistic scale: its team's part, its home
+   * region's, and its players'. `lineup` null means the team's part alone (no line-up known);
+   * undefined means its last line-up, which is right only for a fit as of the latest results.
+   */
+  private side(team: string, lineup?: readonly string[] | null, tier?: string) {
     const t = this.teams.get(team);
     const o = this.options;
     const fresh = () => {
@@ -594,16 +706,15 @@ export class Strengths {
     const base =
       t === undefined || t >= this.hGamma.length
         ? fresh()
-        : {
-            mean: this.gamma[t]!,
-            variance: 1 / this.hGamma[t]!,
-          };
+        : this.withRegion(t, { mean: this.gamma[t]!, variance: 1 / this.hGamma[t]! });
     const players =
-      lineup?.length && o.playerSd > 0
-        ? lineup.map((p) => this.players.get(p))
-        : t !== undefined
-          ? [...(this.lastLineup[t] ?? [])]
-          : [];
+      lineup === null
+        ? []
+        : lineup?.length && o.playerSd > 0
+          ? lineup.map((p) => this.players.get(p))
+          : t !== undefined
+            ? [...(this.lastLineup[t] ?? [])]
+            : [];
     if (!players.length || o.playerSd <= 0) return base;
     let mean = 0;
     let variance = 0;
@@ -616,11 +727,28 @@ export class Strengths {
     return { mean: base.mean + mean / n, variance: base.variance + variance / (n * n) };
   }
 
-  /** A team's strength as last fitted; undefined for a team never seen. */
-  strength(team: string): Strength | undefined {
+  /** A team's part with its home region's added (RATINGS-V2.md §4.8). */
+  private withRegion(t: number, s: { mean: number; variance: number }) {
+    const g = this.homeRegion[t] ?? -1;
+    if (g < 0 || g >= this.regionMid.length) return s;
+    return { mean: s.mean + this.regionMid[g]!, variance: s.variance + 1 / this.hRegion[g]! };
+  }
+
+  /** The region a team plays most of its tagged maps in, as of the last fit. */
+  homeRegionOf(team: string): string | undefined {
+    const t = this.teams.get(team);
+    const g = t === undefined ? -1 : (this.homeRegion[t] ?? -1);
+    return g >= 0 ? this.regionIds[g] : undefined;
+  }
+
+  /**
+   * A team's strength as last fitted; undefined for a team never seen. `lineup`: the players to
+   * count (null: the team's part alone); its last line-up where not given.
+   */
+  strength(team: string, lineup?: readonly string[] | null): Strength | undefined {
     const t = this.teams.get(team);
     if (t === undefined || this.fittedAt === undefined) return undefined;
-    const s = this.side(team);
+    const s = this.side(team, lineup);
     return {
       team,
       rating: 1500 + SCALE * s.mean,
@@ -631,8 +759,13 @@ export class Strengths {
     };
   }
 
-  strengths(): Strength[] {
-    return this.teamIds.flatMap((id) => this.strength(id) ?? []);
+  /**
+   * Every team's strength as last fitted. `lineupOf`: each team's line-up as of the fit's day
+   * (RATINGS-V2.md §9.4: a fit of the past reads each team with the players of that time, not
+   * its latest), null for its part alone; its last line-up where not given.
+   */
+  strengths(lineupOf?: (team: string) => readonly string[] | null | undefined): Strength[] {
+    return this.teamIds.flatMap((id) => this.strength(id, lineupOf?.(id)) ?? []);
   }
 
   /** Every player's part, as last fitted (§4.7); empty when players are left out. */

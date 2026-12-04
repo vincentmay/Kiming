@@ -210,6 +210,8 @@ async function teamForecast(
       rating: r.rating,
       deviation: r.deviation,
       ...(chance.newcomer[i] && { newcomer: true }),
+      ...(r.smoother !== undefined && { smoother: r.smoother }),
+      ...(r.elo !== undefined && { elo: r.elo }),
     })),
     base: coinChance(doc.bestOf),
   };
@@ -361,7 +363,7 @@ const WEEKS = 520;
 
 /**
  * How Kiming's chances have done since they began to be kept: for the team games each game and
- * all three together, or chess. `since` is when the first chance of these games was kept, or
+ * all of them together, or chess. `since` is when the first chance of these games was kept, or
  * else when the first of any was; 0 while none is. A few small rows per game, whatever the
  * number of matches.
  */

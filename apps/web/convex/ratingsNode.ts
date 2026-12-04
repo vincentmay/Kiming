@@ -3,7 +3,14 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { DisciplineId as Game } from "@bearing/domain";
 import { PANDA_GAMES } from "@bearing/domain/pandascore";
-import { TIERS, RECENT, ratedOf, strengthOptionsFor, strengthsOf } from "@bearing/domain/predict";
+import {
+  TIERS,
+  RECENT,
+  playerEloOf,
+  ratedOf,
+  strengthOptionsFor,
+  strengthsOf,
+} from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -118,12 +125,13 @@ async function readAll(
 }
 
 /**
- * A game's results of the last two years (`REACH`), as the fit reads them. Kept as a copy in
- * file storage between runs (`results:<game>` in `ratingMeta`): a run reads only the results
- * written or changed since the last (`ratings.changed`), lays them over the copy and writes it
- * back. Once a month, or where the copy is missing or was marked stale (a result removed), it is
- * built afresh from the table's last two years (`ratings.window`). So a day costs a few hundred
- * rows of database reads however many years `results` holds, and a month one read of two years.
+ * Every result of a game, as the ratings read them: the strengths the last two years
+ * (`REACH`), the player Elo all of them (RATINGS-V2.md §11.1). Kept as a copy in file storage
+ * between runs (`history:<game>` in `ratingMeta`; the copy of two years before v2 was
+ * `results:<game>`): a run reads only the results written or changed since the last
+ * (`ratings.changed`), lays them over the copy and writes it back. Once a month, or where the
+ * copy is missing, it is built afresh from the whole table (`ratings.window`). So a day costs a
+ * few hundred rows of database reads, and a month one read of the game's results.
  * A run that only goes on with the walk takes the copy as it is.
  */
 async function resultsOf(
@@ -133,11 +141,11 @@ async function resultsOf(
   now: number,
   walking: boolean,
 ): Promise<Copied[]> {
-  const key = `results:${game}`;
+  const key = `history:${game}`;
   const kept = metas.find((m) => m.key === key);
-  const from = now - REACH;
+  const from = 0;
   let copy = kept?.file ? await readCopy(ctx, kept.file) : null;
-  if (walking && copy) return copy.filter((r) => r.at >= from);
+  if (walking && copy) return copy;
   const fresh = !copy || !kept || now - kept.at > REBUILD;
   let rows: Copied[];
   let built = kept?.at ?? now;
@@ -167,6 +175,9 @@ async function resultsOf(
     new Blob([gzipSync(JSON.stringify(rows))], { type: "application/gzip" }),
   );
   await ctx.runMutation(internal.ratings.putMeta, { key, at: built, file, mark: now });
+  // The copy of two years kept before Rating v2 is no longer read.
+  if (metas.some((m) => m.key === `results:${game}`))
+    await ctx.runMutation(internal.ratings.dropMeta, { key: `results:${game}` });
   return rows;
 }
 
@@ -297,11 +308,18 @@ export const rate = internalAction({
 
       // A run that goes on with the walk leaves the strengths as the run before it wrote them.
       if (!walking) {
-        // League middles for League alone (RATINGS.md §11.7).
-        const model = strengthsOf(list, now, strengthOptionsFor(game));
+        // League middles for League alone (RATINGS.md §11.7); the last two years.
+        const model = strengthsOf(
+          list.filter((r) => r.at >= now - REACH),
+          now,
+          strengthOptionsFor(game),
+        );
+        // The player Elo over every year, blended in (RATINGS-V2.md §11.1).
+        const elo = playerEloOf(list.filter((r) => r.at < now));
         // A side known only from start.gg counts in the fit, and is not written.
         const all: Rated[] = ratedOf(game, model, names, now, {
           placeable: (team) => !startggOnly(team),
+          elo,
         }).filter((r) => !startggOnly(r.team));
         await inBatches(all, WRITE, (ratings) =>
           ctx.runMutation(internal.ratings.putRatings, { ratings }),

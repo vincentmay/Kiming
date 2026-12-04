@@ -436,6 +436,13 @@ export default defineSchema({
     rank: v.optional(v.number()),
     /** The group its strength is measured against: `tier:a`, later a league's id. */
     league: v.optional(v.string()),
+    /**
+     * Kiming Rating v2 (RATINGS-V2.md §11.1): the strengths' own rating and the player Elo of
+     * the team's last line-up, which `rating` blends 70/30 and the chance before a series
+     * blends as chances. Absent on rows written before v2.
+     */
+    smoother: v.optional(v.number()),
+    elo: v.optional(v.number()),
   })
     .index("by_team", ["team"])
     .index("by_game_and_rank", ["game", "rank"])
@@ -558,6 +565,9 @@ export default defineSchema({
         rating: v.number(),
         deviation: v.optional(v.number()),
         newcomer: v.optional(v.boolean()),
+        /** Kiming Rating v2: the two models the chance blended (RATINGS-V2.md §11.1). */
+        smoother: v.optional(v.number()),
+        elo: v.optional(v.number()),
       }),
     ),
     /** Chess: how fast it was played, and which side had White where that was known. */
@@ -603,6 +613,21 @@ export default defineSchema({
    * the history (`week`), and the copy of the event line-ups the recompute keeps in file
    * storage (`file`), with the time of the last change to `lineups` it holds (`mark`).
    */
+  /**
+   * Kiming Rating v2's monthly calibration check (`calibration.ts`, RATINGS-V2.md §11.1): per
+   * team game, the calibration slope of the running model's kept chances over the last year.
+   */
+  calibration: defineTable({
+    game: disciplineId,
+    at: v.number(),
+    /** The model whose chances were checked (`teamModelOf`). */
+    model: v.string(),
+    n: v.number(),
+    slope: v.number(),
+    /** Its 95% interval. */
+    low: v.number(),
+    high: v.number(),
+  }).index("by_game", ["game"]),
   ratingMeta: defineTable({
     key: v.string(),
     at: v.number(),

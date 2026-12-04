@@ -5,6 +5,7 @@ import {
   leagueOfEvent,
   mapResult,
 } from "@bearing/domain/pandascore";
+import { regionOf } from "@bearing/domain/predict";
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -90,6 +91,8 @@ export const rated = v.object({
   lastPlayed: v.number(),
   rank: v.optional(v.number()),
   league: v.optional(v.string()),
+  smoother: v.optional(v.number()),
+  elo: v.optional(v.number()),
 });
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -247,6 +250,8 @@ const kept = v.object({
   score: v.array(v.number()),
   tier: v.optional(v.string()),
   league: v.optional(v.string()),
+  /** RATINGS-V2.md §4.8: the region its event names (`regionOf`), where exactly one. */
+  region: v.optional(v.string()),
   source: v.optional(v.literal("start.gg")),
 });
 const keptPage = v.object({
@@ -265,6 +270,7 @@ function keptOf(r: Doc<"results">): Infer<typeof kept> {
     score: r.score,
     tier: r.tier,
     league: r.league,
+    region: regionOf(r.label),
     source: r.source,
   };
 }
@@ -272,7 +278,8 @@ function keptOf(r: Doc<"results">): Infer<typeof kept> {
 /**
  * One page of a game's results from `from` on, the oldest first, PandaScore's and start.gg's:
  * what the ratings' copy is built from afresh (`ratingsNode.rate`, once a month or when it is
- * missing). The window, not the whole table: older results weigh nothing in the fit.
+ * missing). Since Kiming Rating v2 the copy holds every year: the strengths read the last two,
+ * the player Elo all of them (RATINGS-V2.md §11.1).
  */
 export const window = internalQuery({
   args: { game: disciplineId, from: v.number(), paginationOpts: paginationOptsValidator },
@@ -349,6 +356,8 @@ function fields(r: Infer<typeof rated>) {
     r.lastPlayed,
     r.rank ?? null,
     r.league ?? null,
+    r.smoother ?? null,
+    r.elo ?? null,
   ];
 }
 
@@ -389,6 +398,22 @@ export const putMeta = internalMutation({
     if (row.file && doc.file !== undefined && row.file !== doc.file)
       await ctx.storage.delete(row.file);
     await ctx.db.patch("ratingMeta", row._id, doc);
+    return null;
+  },
+});
+
+/** A job's state taken out, with its file: the copies of two years kept before Rating v2. */
+export const dropMeta = internalMutation({
+  args: { key: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { key }) => {
+    const row = await ctx.db
+      .query("ratingMeta")
+      .withIndex("by_key", (q) => q.eq("key", key))
+      .first();
+    if (!row) return null;
+    if (row.file) await ctx.storage.delete(row.file);
+    await ctx.db.delete("ratingMeta", row._id);
     return null;
   },
 });

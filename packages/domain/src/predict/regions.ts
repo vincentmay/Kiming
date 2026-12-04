@@ -1,0 +1,67 @@
+/**
+ * The region a series is played in, read from its event's name (RATINGS-V2.md §4.8): the region
+ * parts of the strengths (`strength.ts`, `regionSd`) need each team's home region, and a team's
+ * home region is the one most of its tagged maps carry. A series is tagged only when its name
+ * names exactly one region; internationals ("IEM Katowice", "Worlds", "The International") and
+ * names that name none or two stay untagged, so the tags need only be right for regional leagues,
+ * cups and qualifiers. The rules are the study's (`scripts/research/ratings/v2/regions.ts`),
+ * which measured them at 50–90% of series tagged per game.
+ *
+ * Macro-regions, the same in every game: eu (Western, Central and Northern Europe, with
+ * EMEA-wide leagues), cis (Eastern Europe and the CIS), na, sa (South and Latin America), cn,
+ * kr, jp, sea (Southeast Asia, Taiwan, Hong Kong, Macau and South Asia), oce, mena (Middle East
+ * and North Africa) and tr (Turkey).
+ */
+
+const RULES: [string, RegExp][] = [
+  [
+    "cis",
+    /\b(cis|eastern europe|east europe|russia|russian|ukrain|lcl|epic league|pushka|eeu|kazakh|belarus|baltic)\b/,
+  ],
+  ["mena", /\b(mena|arabian|saudi|middle east|egypt|uae|qatar|kuwait|north africa|superdome)\b/],
+  ["tr", /\b(turkey|turkish|tcl|türkiye)\b/],
+  [
+    "oce",
+    /\b(oceania|oce|oc|anz|australia|australian|new zealand|lco|opl|mel premiership|oceanic)\b/,
+  ],
+  [
+    "cn",
+    /\b(china|chinese|lpl|ldl|demacia|cn league|huya|mars dota|professional league (top|secondary)|qh sports|nesl|panghu)\b/,
+  ],
+  ["kr", /\b(korea|korean|lck|soop|afreeca(tv)?|kespa)\b/],
+  ["jp", /\b(japan|japanese|ljl)\b/],
+  [
+    "sea",
+    /\b(southeast asia|south east asia|sea|vcs|pcs|lms|thailand|thai|vietnam|philippin\w*|indonesia|malaysia|singapore|taiwan|hong kong|macau|south asia|india|indian|nodwin|asia pacific|apac|asia)\b/,
+  ],
+  [
+    "sa",
+    /\b(south america|brazil|brasil|brasileir\w*|cblol|gamers club|dust2\.br|latam|latin america|latinoamerica\w*|lla|copa|sudamericano|mexic\w*|argentin\w*|chile|southern cone|aorus league|fireleague|circuito|lta south|cono sur|peru)\b/,
+  ],
+  [
+    "na",
+    /\b(north america|north american|na|nalcs|na lcs|lcs|nacl|usa|united states|canada|nerd street|pittsburgh|lta north|nsg)\b/,
+  ],
+  [
+    "eu",
+    /\b(europe|european|eu|emea|eu lcs|lec|erl|nordic|dach|france|french|spain|spanish|germany|german|polska|polski|polish|dust2\.dk|danish|denmark|svenska|swed\w*|elisa|suomi|finland|meisterschaft|swiss|portugal|portuguese|ukic|uk|ireland|iceland\w*|tipsport|czech|slovak|balkan|italy|italian|benelux|elgiganten|lfl|prime league|lvp|nlc|hitpoint|elite series|gll|lit|ebl|lplol|ultraliga|vrl|pg nationals|parken|united21|nine to five|norway|norwegian|greece|greek|romania\w*|hungar\w*|austria\w*|netherlands|dutch|belgi\w*|britain|british|bulgaria\w*|croatia\w*|serbia\w*|adriatic|iberian|esea advanced europe|esl meisterschaft)\b/,
+  ],
+];
+
+/** The region a series' event names, or undefined (international, unclear, or two regions). */
+export function regionOf(label: string | undefined): string | undefined {
+  if (!label) return undefined;
+  const s = label.toLowerCase().replace(/[^a-z0-9.\s&/-]+/g, " ");
+  // "EU LCS" before "LCS"; "Europe/CIS" names two and stays untagged.
+  const hits = new Set<string>();
+  for (const [r, re] of RULES) if (re.test(s)) hits.add(r);
+  if (hits.has("eu") && /\beu lcs\b/.test(s)) hits.delete("na");
+  if (
+    hits.has("cis") &&
+    hits.has("eu") &&
+    /eastern europe|east europe/.test(s) &&
+    !/western|west europe|\beu\b|emea/.test(s)
+  )
+    hits.delete("eu");
+  return hits.size === 1 ? [...hits][0] : undefined;
+}

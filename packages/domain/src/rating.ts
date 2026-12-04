@@ -31,16 +31,18 @@ export const RATED: readonly DisciplineId[] = [
  * game's chances are shown only once a backtest of its own results has passed the gate of
  * docs/research/RATINGS.md §5: on the test window, the chances shown are as often right as they
  * say (calibration within that of the games already shown) and better than a coin. Valorant,
- * Dota 2 and Rainbow Six Siege (added 2026-11-30) are rated and ranked, but say no chance until
- * theirs has been run and passed.
+ * Dota 2 and Rainbow Six Siege (added 2026-11-30) passed it with Kiming Rating v2's forecast
+ * (RATINGS-V2.md §12 phase 1, `scripts/research/ratings/v2/gate-v2.ts`): firm chances' log-loss
+ * 0.628, 0.581 and 0.613 against a coin's 0.693 and M0's 0.656, 0.618 and 0.635; ECE 0.03,
+ * 0.01 and 0.04.
  */
 export const PREDICTED: Readonly<Record<DisciplineId, boolean>> = {
   cs2: true,
   lol: true,
   "rocket-league": true,
-  valorant: false,
-  dota2: false,
-  r6siege: false,
+  valorant: true,
+  dota2: true,
+  r6siege: true,
   // Chess has its own chances, from FIDE ratings (RATINGS.md §8), not Kiming's.
   chess: false,
   trackmania: false,
@@ -339,6 +341,15 @@ export interface Rated extends TeamRating {
    * §4.6): `tier:a` for the teams that mostly play tier-A events. Later, a league's own id.
    */
   league?: string;
+  /**
+   * Kiming Rating v2 (RATINGS-V2.md §11.1): the two models the shown `rating` blends, on the same
+   * scale. `smoother` is the strengths' own rating (whose `deviation` this row keeps), `elo` the
+   * mean player Elo of the team's last line-up. The chance before a series blends the two
+   * models' chances; `rating` is 0.7 · smoother + 0.3 · elo, for showing and placing. Absent on
+   * rows of the old ratings and on rows written before v2.
+   */
+  smoother?: number;
+  elo?: number;
 }
 
 /**
@@ -357,6 +368,8 @@ export function rounded(r: Rated): Rated {
     lastPlayed: r.lastPlayed,
     ...(r.rank !== undefined && { rank: r.rank }),
     ...(r.league !== undefined && { league: r.league }),
+    ...(r.smoother !== undefined && { smoother: Math.round(r.smoother) }),
+    ...(r.elo !== undefined && { elo: Math.round(r.elo) }),
   };
 }
 

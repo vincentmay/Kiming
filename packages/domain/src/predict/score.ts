@@ -317,3 +317,67 @@ export function summarize(weeks: readonly Sums[]): Summary {
     bins,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// The calibration slope (RATINGS-V2.md §2.3, §11.1)
+
+/** A chance said for the first side and whether it won: 1 a win, 0 a loss (draws left out). */
+export interface Said {
+  p: number;
+  y: 0 | 1;
+}
+
+/** A calibration slope with its 95% interval: 1 is calibrated, below 1 too sure, above too shy. */
+export interface Slope {
+  n: number;
+  slope: number;
+  low: number;
+  high: number;
+}
+
+/**
+ * The calibration slope of a set of chances (Cox 1958): b of the logistic regression of what
+ * happened on the log-odds of what was said, logit P(y = 1) = a + b · logit(p), fitted by
+ * Newton's method, with its interval from the curvature at the fit. Undefined for fewer than
+ * `MIN_SCORED` chances or where the fit does not settle (every chance on one side).
+ */
+export function calibrationSlope(said: readonly Said[]): Slope | undefined {
+  if (said.length < MIN_SCORED) return undefined;
+  const xs = said.map(({ p }) => {
+    const q = Math.min(1 - 1e-9, Math.max(1e-9, p));
+    return Math.log(q / (1 - q));
+  });
+  let a = 0;
+  let b = 1;
+  let info = [0, 0, 0];
+  for (let step = 0; step < 50; step++) {
+    let ga = 0;
+    let gb = 0;
+    let haa = 0;
+    let hab = 0;
+    let hbb = 0;
+    for (let i = 0; i < said.length; i++) {
+      const x = xs[i]!;
+      const m = 1 / (1 + Math.exp(-(a + b * x)));
+      const r = said[i]!.y - m;
+      const w = m * (1 - m);
+      ga += r;
+      gb += r * x;
+      haa += w;
+      hab += w * x;
+      hbb += w * x * x;
+    }
+    const det = haa * hbb - hab * hab;
+    if (!(det > 0)) return undefined;
+    const da = (hbb * ga - hab * gb) / det;
+    const db = (haa * gb - hab * ga) / det;
+    a += da;
+    b += db;
+    info = [haa, hab, hbb];
+    if (Math.abs(da) + Math.abs(db) < 1e-10) break;
+  }
+  const [haa, hab, hbb] = info as [number, number, number];
+  const se = Math.sqrt(haa / (haa * hbb - hab * hab));
+  if (!Number.isFinite(b) || !Number.isFinite(se)) return undefined;
+  return { n: said.length, slope: b, low: b - 1.96 * se, high: b + 1.96 * se };
+}

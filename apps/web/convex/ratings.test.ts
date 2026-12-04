@@ -304,7 +304,7 @@ describe("the ratings", () => {
     const copy = await t.run((ctx) =>
       ctx.db
         .query("ratingMeta")
-        .withIndex("by_key", (q) => q.eq("key", "results:lol"))
+        .withIndex("by_key", (q) => q.eq("key", "history:lol"))
         .first(),
     );
     // Built by the game's own run, which the daily job schedules a little later.
@@ -331,11 +331,11 @@ describe("the ratings", () => {
     vi.setSystemTime(NOW + DAY);
     await recompute(t);
     expect(await series()).toBe(was + 1);
-    // Marked stale (a result removed), the copy is read afresh from the table's two years.
+    // Marked stale (a result removed), the copy is read afresh from the whole table.
     await t.run(async (ctx) => {
       const meta = await ctx.db
         .query("ratingMeta")
-        .withIndex("by_key", (q) => q.eq("key", "results:lol"))
+        .withIndex("by_key", (q) => q.eq("key", "history:lol"))
         .first();
       await ctx.db.patch("ratingMeta", meta!._id, { at: 0 });
     });

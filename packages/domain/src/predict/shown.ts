@@ -8,9 +8,44 @@
 
 import { type Rated, confident } from "../rating.ts";
 import { type Speed, CHESS_MODEL, chessOutcome } from "./chess.ts";
+import { PLAYER_ELO, eloMap } from "./elo.ts";
 import { FIRM, type Forecast, RECENT, SCALE, UNKNOWN, forecastOf } from "./forecast.ts";
 import { type Outcome, seriesOutcome } from "./series.ts";
 import { STRENGTH_MODEL, type StrengthOptions } from "./strength.ts";
+
+/**
+ * RATINGS-V2.md §4.10–4.11: the strengths' weight in Kiming's forecast; the player Elo has the
+ * rest. Chosen on 2022–2024 alone, one weight for every game (per-game weights gained nothing).
+ */
+export const BLEND = 0.7;
+
+const logit = (p: number) => {
+  const q = Math.min(1 - 1e-9, Math.max(1e-9, p));
+  return Math.log(q / (1 - q));
+};
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+
+/**
+ * Two models' chances blended as RATINGS-V2.md §4.10.4 settles it: a weighted mean of their
+ * log-odds, `w` the first's weight. A series of an even length keeps a draw: the draw's share
+ * is the weighted mean of the two, and the win's share of the rest is blended on the log-odds;
+ * for a series that cannot be drawn that is the plain blend of the two chances.
+ */
+export function blendOutcome(a: Outcome, b: Outcome, w = BLEND): Outcome {
+  const draw = w * a.draw + (1 - w) * b.draw;
+  const share = (o: Outcome) => (o.win + o.loss > 0 ? o.win / (o.win + o.loss) : 0.5);
+  const win = (1 - draw) * sigmoid(w * logit(share(a)) + (1 - w) * logit(share(b)));
+  return { win, draw, loss: 1 - draw - win };
+}
+
+/**
+ * The rating a table shows and places by (RATINGS-V2.md §11.1): the two models' points blended
+ * with the forecast's weight. Both are on one scale (173.7 points to a logit of a map), so a
+ * gap between two shown ratings is the blend of the two models' gaps.
+ */
+export function blendedRating(smoother: number, elo: number | undefined, w = BLEND): number {
+  return elo === undefined ? smoother : w * smoother + (1 - w) * elo;
+}
 
 /**
  * Whether a row is one of Kiming's strengths (of maps, with a group) rather than a Glicko-2
@@ -26,8 +61,23 @@ export function isStrength(r: Pick<Rated, "volatility">): boolean {
  * `firm` false marks it rough; `shown` false means too little is known to say.
  */
 export function chanceOf(a: Rated, b: Rated, bestOf: number, now: number): Forecast {
-  if (isStrength(a) && isStrength(b))
-    return forecastOf(a, b, bestOf, {}, { a: now - a.lastPlayed, b: now - b.lastPlayed });
+  if (isStrength(a) && isStrength(b)) {
+    // The strengths' own chance, from their own ratings (the shown rating is a blend).
+    const own = (r: Rated) => ({ rating: r.smoother ?? r.rating, deviation: r.deviation });
+    const f = forecastOf(
+      own(a),
+      own(b),
+      bestOf,
+      {},
+      { a: now - a.lastPlayed, b: now - b.lastPlayed },
+    );
+    if (a.elo === undefined || b.elo === undefined) return f;
+    // RATINGS-V2.md §11.1: blended with the player Elo's chance of the same series.
+    const length = Math.max(1, Math.round(bestOf));
+    const map = eloMap(a.elo - b.elo);
+    const blended = blendOutcome(f, seriesOutcome(map, length));
+    return { ...f, ...blended, map: sigmoid(BLEND * logit(f.map) + (1 - BLEND) * logit(map)) };
+  }
   // The old ratings were never tested for chances beyond their own gate: shown only where both
   // are confident, as they always were, and then plainly.
   const f = forecastOf(a, b, bestOf, { unit: "series" });
@@ -143,7 +193,7 @@ function fingerprintOf(value: unknown): string {
  */
 export function teamModelOf(strength: boolean, options: Partial<StrengthOptions> = {}): string {
   return strength
-    ? `strengths-${fingerprintOf({ ...STRENGTH_MODEL, ...options, FIRM, UNKNOWN, RECENT })}`
+    ? `strengths-elo-${fingerprintOf({ ...STRENGTH_MODEL, ...options, FIRM, UNKNOWN, RECENT, BLEND, PLAYER_ELO })}`
     : "glicko2-series";
 }
 
