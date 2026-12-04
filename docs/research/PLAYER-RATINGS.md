@@ -7,7 +7,49 @@ not repeat them. The inventory of per-player data *sources* (free and paid, pric
 round 2's job in RATINGS-V2.md; this document is about *method*. Every number about data comes
 from a script in `scripts/research/ratings/players/` (§4.3 says how to run them).
 
-<!-- SUMMARY -->
+## Summary
+
+**Verdict: Kiming cannot rate individual esports players properly with data it can get for free,
+in any of the six games.** It can show honest, role-standardised performance *statistics* for Dota
+2 and League, and facts for every game. Players still belong in the team model, where they
+improve forecasts.
+
+What "properly" means here (§3): six tests from the measurement literature (Franks et al. 2016;
+Hvattum & Gelade 2021; Efron & Morris 1975): **P1** reliable within a season, **P2** holds after
+a player changes team, **P3** is not just the team's result, **P4** fair across roles, **P5**
+improves walk-forward forecasts of games not yet played, **P6** honest intervals. No industry
+rating (HLTV, VLR, STRATZ IMP, SiegeGG) publishes P2 or P5.
+
+Findings, on 118,734 professional Dota 2 maps (OpenDota) and 13,328 major-region League games
+(Leaguepedia), 2021–2026, test window 2025-01 to 2026-11:
+
+1. **Statistics are reliable but carry the team.** Role-standardised box scores reach a season
+   reliability of 0.84–0.86 (0.7 after 25–43 maps). But a player's box score correlates 0.56
+   (Dota 2) and 0.73 (League) with the team's win rate, and is 1.2–1.3 SDs higher in won maps.
+2. **Nothing survives a change of team well.** Year to year, for players who moved: 0.22–0.53
+   (best: share of team totals in Dota 2, 0.47; lane-opponent differences in League, 0.53).
+   Results-only win impact drops to 0.38 (Dota 2) and 0.22 (League).
+3. **Shares are clean but do not predict.** A player's share of team gold, damage and kill
+   participation is free of the result (r 0.04–0.06 with team win rate) and holds across moves,
+   but adds nothing to forecasts and pushes supports and mid laners out of the top 50.
+4. **Results know more than statistics.** Rating each player from results and averaging the five
+   beats a team Elo by 0.020 (Dota 2) and 0.008 (League) log-loss, and beats Kiming's shipped
+   model by 0.008 / 0.004. Statistics add 0.001–0.002 to the shipped model, and **nothing
+   distinguishable from zero** once a results player rating is in (League: −0.0025 only where
+   rosters changed).
+5. **One season's intervals are too narrow.** 80% intervals held only 47–62% of the time the next
+   year: players' levels drift more than sampling noise.
+6. **No candidate passes all six tests** (§5.5). The literature's best candidate, win probability
+   added per round or event (Xenopoulos et al. 2020; HLTV Rating 3.0), needs round-level data
+   Kiming does not have free in any game.
+
+Recommendations (§6–§8): no player rating or player ranking in any game for now (D1); a
+"Performance" block for Dota 2 and League with documented statistics as **percentiles within
+role**, from 30 maps, with a drift-aware band and never called a rating (D2, D7); keep win impact
+inside the team model and do not show it (D3); no paid data for ratings (D4); read Dota 2's
+history through OpenDota's explorer (D5); and let round 2 test an online player rating inside
+the team model, the largest forecasting gain found (D6). Re-run the tests yearly and when
+round-level data arrives.
 
 ## 1. The question
 
@@ -282,7 +324,27 @@ position played most often that year. After that, 59–77% of sides field five d
 
 ### 4.2 League: Leaguepedia's Cargo tables
 
-<!-- LOL DATA -->
+Leaguepedia's Cargo interface (CC BY-SA 3.0, no key) joined `ScoreboardPlayers` to
+`ScoreboardGames` and `Tournaments`: every player line of every game in tournaments the wiki
+rates "Primary", 500 lines a request. Fandom refuses visitors who are not signed in after a few
+quick requests, so the pull ran at one request every 12–15 s (no refusals at that pace), about
+350 requests over three hours. To keep it gentle the study keeps the **major regions** (Korea,
+China, Europe/EMEA, North America/Americas, International): **13,328 games**, 2021-01 to
+2026-11, with roles named in the data (every side has five distinct roles).
+
+| Year | Games | Teams | Players | Players with 20+ games |
+|---|--:|--:|--:|--:|
+| 2021 | 2,129 | 85 | 570 | 283 |
+| 2022 | 2,111 | 76 | 549 | 272 |
+| 2023 | 2,049 | 61 | 403 | 268 |
+| 2024 | 2,019 | 56 | 418 | 260 |
+| 2025 | 2,533 | 71 | 450 | 289 |
+| 2026 (to Nov) | 2,487 | 157 | 841 | 245 |
+
+2026 holds more teams because Leaguepedia files more of 2026's leagues under the major regions
+(the 2026 re-organisation of Riot's leagues); it lies in the test window only. Player names are
+Leaguepedia's page links as entered; renamed players are not joined (a small loss of history).
+League's per-game lines carry no timeline, so there is no `lane` score for League.
 
 ### 4.3 Protocol
 
@@ -354,7 +416,17 @@ Players with 20+ maps in a calendar year, 2021–2025, medians over the years (`
 | `rapm` (results only) | 0.70 | 97 | 0.64 / **0.38** | – | 0.64 | – | – |
 | `hybrid` (RAPM, box prior) | 0.70 | 95 | 0.62 / **0.38** | – | 0.66 | – | – |
 
-<!-- LOL RELIAB -->
+**League** (about 260–290 such players a year, median 73 games each):
+
+| Score | Year reliability (P1) | Games for 0.7 | Year→next r: stayed / **moved** [n] (P2) | Won − lost, in game SDs (P3) | r with team's win rate (P3) | Top 50 by role, Top/Jng/Mid/Bot/Sup (P4) | 80% interval holds next year (P6) |
+|---|--:|--:|---|--:|--:|---|--:|
+| `box` | 0.84 | 33 | 0.66 / **0.44** [350 / 404] | 1.32 | 0.73 | 12 16 4 11 7 | 57% |
+| `boxhero` | 0.83 | 35 | 0.67 / **0.42** | 1.34 | 0.74 | 11 18 3 9 9 | 57% |
+| `share` | 0.83 | 36 | 0.43 / **0.40** | 0.08 | 0.04 | 15 17 2 9 7 | 51% |
+| `opp` | 0.82 | 37 | 0.71 / **0.53** | 1.32 | 0.77 | 11 12 7 13 7 | 62% |
+| `win` | 0.81 | 40 | 0.61 / **0.37** | 1.57 | 0.87 | 6 11 7 12 14 | 62% |
+| `rapm` (results only) | 0.68 | 79 | 0.51 / **0.22** | – | 0.74 | – | – |
+| `hybrid` (RAPM, box prior) | 0.69 | 77 | 0.54 / **0.29** | – | 0.75 | – | – |
 
 What it says:
 
@@ -369,9 +441,13 @@ What it says:
   ones, and a player's yearly `box` correlates 0.56 with the team's win rate (`win`, built to
   follow winning, 0.78). `share` is free of that (0.03 SD; r = 0.06), as it must be: a share is
   measured against one's own team.
-- **Role fairness differs.** `box` and `win` spread the top 50 across all five positions;
-  `share`, `opp` and `lane` hardly admit supports (3–7 of 50 for position 4 or 5): standardising
-  within role equalises means and spreads, but not who stands out at the top.
+- **Role fairness differs.** In Dota 2, `box` and `win` spread the top 50 across all five
+  positions; `share`, `opp` and `lane` hardly admit supports (3–7 of 50 for position 4 or 5). In
+  League, mid laners are nearly absent from the top 50 of `box`, `boxhero` and `share` (2–4), and
+  only `opp` and `win` come close to balance. Standardising within role equalises means and
+  spreads, but not who stands out at the top.
+- **League looks like Dota 2.** Within-year reliability 0.81–0.84; across team changes 0.37–0.53
+  (`opp` holds best, 0.53); results-only win impact falls to 0.22 for players who moved.
 - **Intervals from one year are too narrow.** An empirical-Bayes 80% interval for next year's
   mean holds only 47–62% of the time: players' levels move between years by more than sampling
   noise. An honest interval must add that drift (or be built from the year-to-year spread).
@@ -422,7 +498,70 @@ What it says:
   roster changes. On top of the player Elo, no performance rating adds anything distinguishable
   from zero. This is TrueSkill 2's test (§2.5), and in professional Dota 2 it fails.
 
-<!-- SHIP RESULTS -->
+**League**, 5,020 test games (1,099 with a changed roster). Against a team Elo (0.6446):
+`pelo` −0.0081 [−0.0140, −0.0028] (roster changed −0.0218); team + `box` −0.0048 [−0.0087,
+−0.0014]; team + `boxhero` −0.0048; team + `opp` −0.0038; team + `win` −0.0026; team + `share`
+−0.0005. Against `team + pelo` (0.6365), adding:
+
+| Added | Δ, all | Δ, roster changed | Δ, settled |
+|---|---|---|---|
+| `box` | −0.0015 [−0.0031, +0.0002] | −0.0028 [−0.0056, +0.0000] | −0.0012 |
+| `boxhero` | **−0.0016 [−0.0030, −0.0001]** | −0.0026 [−0.0053, −0.0000] | −0.0013 |
+| `opp` | −0.0010 [−0.0028, +0.0009] | −0.0021 | −0.0007 |
+| `win` | −0.0006 [−0.0013, +0.0001] | −0.0005 | −0.0006 |
+| `share` | −0.0002 [−0.0006, +0.0001] | −0.0004 | −0.0002 |
+
+### 5.4 Against Kiming's own team model
+
+The fair base is the model Kiming ships (`ship.ts`: the strengths smoother with players' parts,
+half-life 180 days as round 1 recommends), walked over the same maps with weekly refits. Two
+caveats: these are OpenDota's and Leaguepedia's team ids, without PandaScore's tiers, so the
+model is not production's exact walk; and production refits daily.
+
+| Base / added | Dota 2: Δ all | Dota 2: Δ roster changed | League: Δ all | League: Δ roster changed |
+|---|---|---|---|---|
+| shipped model (log-loss) | 0.6525 | | 0.6399 | |
+| + `box` | −0.0012 [−0.0017, −0.0007] | −0.0015 [−0.0024, −0.0007] | −0.0019 [−0.0045, +0.0004] | **−0.0100 [−0.0169, −0.0045]** |
+| + `opp` | −0.0017 [−0.0023, −0.0010] | −0.0021 [−0.0031, −0.0012] | −0.0011 [−0.0038, +0.0015] | −0.0085 [−0.0151, −0.0029] |
+| + `boxhero` | −0.0013 [−0.0018, −0.0008] | −0.0018 | −0.0019 [−0.0043, +0.0003] | −0.0091 [−0.0152, −0.0041] |
+| + `lane` | −0.0009 [−0.0015, −0.0002] | −0.0010 | – | – |
+| + `share` | −0.0004 [−0.0008, −0.0001] | −0.0005 | −0.0002 | −0.0009 |
+| + `pelo` (results only) | **−0.0081 [−0.0096, −0.0066]** | −0.0088 | **−0.0044 [−0.0083, −0.0008]** | −0.0141 |
+| shipped + `pelo` (log-loss) | 0.6444 | | 0.6355 | |
+| … + `box` | −0.0001 | −0.0002 | −0.0009 [−0.0022, +0.0005] | **−0.0025 [−0.0050, −0.0002]** |
+| … + `opp` | −0.0001 | −0.0002 | −0.0003 [−0.0019, +0.0013] | −0.0017 [−0.0048, +0.0013] |
+| … + `boxhero` | −0.0001 | −0.0003 | −0.0009 [−0.0021, +0.0003] | −0.0022 [−0.0044, −0.0001] |
+| … + `share` | −0.0002 | −0.0002 | −0.0002 | −0.0004 |
+
+What it says:
+
+- **Statistics add a little to today's shipped model**, in Dota 2 overall (`opp` −0.0017) and in
+  League where rosters changed (`box` −0.0100). Their information is real but small.
+- **Results add more.** A player Elo from results alone adds 4–7 times as much (Dota 2 −0.0081,
+  League −0.0044). The shipped model's players' parts, refitted inside a 730-day smoother, do not
+  carry a player's record across moves as well as an online player rating does. That is a
+  finding for the team model (round 1's 70/30 blend with a Kalman filter with players points the
+  same way, RATINGS-V2.md §4.6), not for a player page.
+- **Once results are used well, statistics add almost nothing**: in Dota 2 at most −0.0003, in
+  League −0.0009 overall (interval through 0) and −0.0025 where rosters changed (just below 0).
+
+### 5.5 The battery, scored
+
+| Candidate | P1 reliable | P2 holds after a move | P3 not the result | P4 role-fair | P5 improves forecasts | P6 honest interval |
+|---|---|---|---|---|---|---|
+| `box` (Dota 2) | yes (0.86) | borderline (0.40) | no (r 0.56 with team wins) | yes | only over the shipped model, not over a results player rating | no (53%) |
+| `box` (League) | yes (0.84) | yes (0.44) | no (r 0.73) | no (mid 4 of 50) | over the shipped model where rosters changed; barely over a results player rating there | no (57%) |
+| `opp` | yes (0.82–0.84) | Dota 2 no (0.33), League yes (0.53) | no (r 0.66–0.77) | Dota 2 no, League nearly | as `box` | no |
+| `share` | yes (0.83–0.90) | yes (0.40–0.47) | **yes** (r 0.04–0.06) | no (supports, mid laners) | no | no |
+| `lane` (Dota 2) | yes (0.84) | no (0.22) | partly (r 0.40) | no | no | no |
+| `win` | yes (0.75–0.81) | no (0.35–0.37) | no (r 0.78–0.87) | yes | no | no |
+| `rapm` / `hybrid` | borderline (0.68–0.70) | no (0.22–0.38) | no (r 0.64–0.75) | – | `pelo` yes, strongly | – |
+
+**No candidate passes all six in either game.** The pattern is consistent: what can be measured
+per player (statistics) is reliable but carries the team and the result, or (shares) is clean but
+does not say who wins; what says who wins (results) cannot tell teammates apart well enough to
+survive a move. P6 fails as built for every score; that one is fixable (an interval that includes
+year-to-year drift), the others are not fixable with end-of-map lines.
 
 ## 6. Per game: method, minimum data, verdict
 
@@ -440,7 +579,111 @@ Three levels of data decide what is possible:
   best candidate for a proper rating; for Kiming, only Dota 2's minute-10 values (`lane`) are
   free, and they were tested.
 
-<!-- PER GAME -->
+| Game | Data Kiming can have free | Best method on it | Minimum data for a proper rating | Proper rating achievable? | Show instead |
+|---|---|---|---|---|---|
+| **Dota 2** | L1; L2 and minute-10 values (OpenDota explorer, tested here) | statistics per role (`box`, `share`, `opp`, `lane`) as description; results player rating inside the team model | L3: gold and win-probability added per event (OpenDota's parsed series hold gold/xp per minute; events need replays), then the battery | **No** on L2 (§5.5). L3 untested; possible in principle, costly to build | performance statistics per role (§7.2) |
+| **League** | L1; L2 (Leaguepedia, tested here) | as Dota 2; `box`/`boxhero` come closest (P5 barely, where rosters changed) but fail P3 and P4 | L3: timelines (gold, kills with game state; Maymin 2021's win probability added). GRID's official data (round 2's inventory) may carry them | **No** on L2. Re-test if GRID gives timelines | performance statistics per role |
+| **Valorant** | L1; L2 and perhaps round events via GRID Open Access once switched on (shown in-product only) | none yet; round 1: players' parts add nothing to Valorant's team forecasts | L3: round-level kills with economy (VLR's and HLTV 3.0's approach: win probability added per round) | **Not now**; testable with GRID round data | facts (§7.1); statistics once GRID is on |
+| **CS2** | L1 only (no free per-player source; round 2 lists the paid ones) | none for players | L3: demos or a licensed round-level feed (HLTV 3.0 Round Swing, Leetify, Xenopoulos et al. 2020) | **No** without paid data | facts only |
+| **Siege** | L1 only | none | L3 round data | **No** | facts only |
+| **Rocket League** | L1; L2 partial (ballchasing replays where fans uploaded them) | none; three-player rosters make results somewhat more identifiable (round 1: players' parts help team forecasts) | L2 complete for top tier, then the battery; expected-goals values (BLAST's rating) for L3 | **No** with gaps in coverage | facts; statistics only where coverage is complete for a competition |
+
+"Facts" means what is true without a model (§7.1). A **results player rating** (`pelo`, or the
+shipped model's players' parts) belongs inside the team model in every game: it is the largest
+forecasting gain found here (§5.3–5.4), but per individual it is too unsure and too tied to the
+team (P2 0.22–0.38) to be shown as a ranking.
+
+## 7. Proposed design
+
+### 7.1 Facts, every game (no model)
+
+On a player's page: teams and dates (roster history, with the source); series and maps played
+per year and tier; titles and placements; and the team's strength while the player was in it,
+**labelled as the team's** ("Team strength while on the roster"), from the team model. All of it
+is true without any claim about the player's own skill.
+
+### 7.2 Performance statistics, Dota 2 and League
+
+A "Performance" block, never called a rating:
+
+- **The measures**: documented, standard statistics with their usual names, per role:
+  kill participation, share of team gold, share of team damage, deaths per 10 minutes, and the
+  difference to the opponent in the same role (gold and farm per minute; Dota 2 also gold,
+  experience and last hits at 10 minutes). These are the shares and differences of Oracle's
+  Elixir and the lane differentials of §5.1: the most individual measures found (`share` is
+  free of the result; `opp` holds best across moves in League).
+- **The scale**: each as a **percentile among players of the same role** in the same
+  competition level over the same 12 months ("62nd percentile of mid laners in major
+  leagues"), not a z-score and not a composite. No single number, no list of "best players"
+  across roles (P4 fails for every composite).
+- **The sample**: shown only from **30 maps in the last 12 months** (P1: 25–43 maps reach a
+  reliability of 0.7 for these scores), with the number of maps always visible.
+- **The range**: a band whose width comes from the year-to-year spread, not from one year's
+  sampling noise (P6 failed by 20–30 points without that); it says "between the 45th and 75th
+  percentile", not a spurious exact rank.
+- **The words**: "How they played", "compared with other mid laners", never "skill", "rating",
+  "best", "impact". Statistics carry their team: a line under the block says so.
+
+### 7.3 Inside the team model
+
+Results player ratings stay in the team model, where they earn their keep. §5.4 adds one
+finding for round 2: an online player rating (`pelo`) added to the shipped smoother improves map
+forecasts by 0.004–0.008 log-loss on these data, more than any statistic does. Round 2 should
+test it on production's walk (it is close to round 1's Kalman filter with players).
+
+### 7.4 When to revisit a rating
+
+Re-run the battery (§3.2, `scripts/research/ratings/players/`) once a year, and when one of
+these arrives: GRID's League or Valorant data with timelines or round events; a licensed CS2
+round-level feed; Dota 2 event values from OpenDota's parsed data. A score that passes all six
+may then be shown as a rating, with its interval.
+
+## 8. Build plan and owner decisions
+
+### 8.1 Phases
+
+1. **Facts on player pages, all games** (§7.1). Data Kiming already has (PandaScore line-ups,
+   results, the team model). No new source.
+2. **Per-map lines history.** Dota 2: read OpenDota's explorer one month at a time (71
+   requests for 2021–2026, against ~125,000 for the per-match route Kiming's job uses today) and
+   keep the per-match job for new maps. League: Leaguepedia, as the careers job does now, at the
+   pace measured here (12–15 s, or the bot account production already has). Store lines per map,
+   derived statistics per player-month.
+3. **Performance block** (§7.2) for Dota 2 and League: percentiles per role and competition
+   level, 30-map minimum, drift-aware band; nightly recompute from the stored lines.
+4. **Valorant statistics** when GRID is switched on (round 2's inventory), same pipeline.
+5. **Yearly re-test** of the battery; a rating only if something passes.
+
+### 8.2 Decisions for the owner
+
+| # | Decision | Recommendation | Why |
+|---|---|---|---|
+| D1 | Show a single-number player rating or a ranking of players in any game? | **No, in no game for now.** | No method passes the six tests on data Kiming can get (§5.5). The industry's ratings (HLTV, VLR, IMP) publish no such tests either. |
+| D2 | Show per-role performance statistics for Dota 2 and League? | **Yes**, as §7.2: percentiles within role, 30+ maps, a band, never called a rating. | Reliable (P1) and honest when labelled as what happened. |
+| D3 | Show players' win impact (their part in the team model), as round 1 allowed where its deviation is under 100? | **No.** Keep it inside the team model. | It falls to 0.22–0.38 year to year for players who change team: it is mostly the team. |
+| D4 | Pay for CS2 (or Siege) per-player data to rate those players? | **Not for ratings.** Revisit only together with a commercial plan and round 2's prices. | Even paid per-map lines are L2, which fails here; a rating would need round-level data and a new study. |
+| D5 | Read Dota 2's history through OpenDota's explorer (monthly bulk queries)? | **Yes.** | 71 requests instead of ~125,000; within OpenDota's free use. |
+| D6 | Let round 2 test an online player rating inside the team model (§7.3)? | **Yes.** | The largest gain this study found (−0.004 to −0.008 log-loss), and it is about teams. |
+| D7 | Minimum sample before a player's statistics appear | **30 maps in 12 months.** | 25–43 maps reach a reliability of 0.7 (§5.2). |
+
+## 9. Limitations
+
+- **Two games, L2 data.** Only Dota 2 and League were tested; CS2, Valorant, Siege and Rocket
+  League verdicts rest on the data levels and the literature, not on Kiming's experiments.
+- **Not production's walk.** The shipped model ran on OpenDota's and Leaguepedia's team ids,
+  without tiers, refitted weekly; it did worse here (Dota 2 0.6525) than a plain player Elo,
+  which production's walk may not repeat (RATINGS-V2.md §4.3 has production's numbers).
+- **Broad Dota 2 tiers.** OpenDota's "professional" tier includes third-tier leagues; Kiming's
+  S–B is narrower. League is limited to major regions.
+- **Roles in Dota 2 are inferred** from lane and farm (59–77% of sides get five distinct roles);
+  errors there blur `opp`, `lane` and role standardisation.
+- **One window, one setting.** Half-life 180 days and a 15-map prior were fixed beforehand;
+  shorter memories helped slightly (§5.3, read on test). The `win` weights were fitted on 2021
+  only.
+- **Event-level methods untested.** Win probability added (the literature's best candidate)
+  needs data Kiming does not have; this study cannot say it would pass.
+- **Names.** League players are joined by Leaguepedia's page link as entered; renames split a
+  player's history in two.
 
 ## References
 
