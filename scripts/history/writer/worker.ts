@@ -3,7 +3,7 @@
  * the importer on the owner's machine, and takes away files no build names any more. It exists because the Cloudflare API lets a token write
  * about four objects a second (1,200 requests in five minutes), which made the first upload a
  * matter of half a day; through a binding the same writes take minutes. It can only put files
- * under `chess/` and delete files named by a hash (never a manifest), never read or list, and only
+ * under `chess/` and `ratings/` and delete files named by a hash (never a manifest), never read or list, and only
  * for requests signed with the shared secret (HMAC-SHA256 over the time and the body's hash), at
  * most five minutes old.
  *
@@ -30,8 +30,12 @@ export interface BatchFile {
   cache: string;
 }
 
-/** What may be written: the served files of a source, by the layout's names. */
-export const KEY = /^chess\/[a-z0-9-]+\/v\d+\/(?:[a-z]\/)?[A-Za-z0-9._~-]+\.json$/;
+/**
+ * What may be written: the served files of a chess source, or of the team games' rating history
+ * (`ratings/v1/<game>/…`, `packages/domain/src/ratings-history.ts`), by the layouts' names.
+ */
+export const KEY =
+  /^(?:chess\/[a-z0-9-]+\/v\d+|ratings\/v\d+\/[a-z0-9-]+)\/(?:[a-z]\/)?[A-Za-z0-9._~-]+\.json$/;
 /** What may be deleted: a file named by its content's hash. A manifest is only ever replaced. */
 export const HASHED = /\.[0-9a-f]{12}\.json$/;
 const CACHES = new Set(["public, max-age=31536000, immutable", "public, max-age=300"]);

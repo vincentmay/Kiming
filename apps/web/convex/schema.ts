@@ -513,18 +513,38 @@ export default defineSchema({
     above: v.optional(v.number()),
   }).index("by_game_and_key", ["game", "key"]),
   /**
-   * Kiming's strengths over time, one point a week (the Monday's fit) per team and per group,
-   * as they were known then: a point is never rewritten. A point that would say the same as the
-   * one before is not written, so a gap means "unchanged". `key` is the team's id, or
-   * `group:<game>:<group key>` for a group.
+   * Kiming's ratings over time, as they were known then (RATINGS-V2.md §9.3–9.4): a team's
+   * point at the end of each day it played and each Monday while idle, a group's each Monday. A
+   * point is never rewritten. A point that would say the same as the one before is not written,
+   * so a gap means "unchanged". `key` is the team's id, or `group:<game>:<group key>` for a
+   * group. Only the recent 26 weeks are kept; the years before are files on R2
+   * (`@bearing/domain/ratings-history`).
    */
   ratingHistory: defineTable({
     key: v.string(),
     game: disciplineId,
     at: v.number(),
+    /** A team's shown rating: the strengths' and the player Elo's blended. */
     rating: v.number(),
     deviation: v.number(),
+    /** A team's two parts: the strengths' own rating and the player Elo's (v2 rows). */
+    smoother: v.optional(v.number()),
+    elo: v.optional(v.number()),
+    /** The model it came from (`teamModelOf`); absent on the rows written before v2's history. */
+    model: v.optional(v.string()),
   }).index("by_key_and_at", ["key", "at"]),
+  /**
+   * A team's last ten series against what its rating said before each (RATINGS-V2.md §7.2, the
+   * "results against expectation" of its page), worked out by the weekly walk.
+   */
+  ratingRecent: defineTable({
+    team: v.string(),
+    game: disciplineId,
+    /** Oldest first. `won`: 1, 0, or 0.5 for a draw; `p`: the chance it was given. */
+    series: v.array(
+      v.object({ at: v.number(), opponent: v.string(), won: v.number(), p: v.number() }),
+    ),
+  }).index("by_team", ["team"]),
   /**
    * A team's season measured against its strength (RATINGS.md §9.3): its series counted week by
    * week, each with the chance it was given before it was played (`season.ts` in the domain).
@@ -650,6 +670,8 @@ export default defineSchema({
     week: v.optional(v.number()),
     file: v.optional(v.id("_storage")),
     mark: v.optional(v.number()),
+    /** A game's row: the model its kept history is of (`teamModelOf`); a new one rebuilds it. */
+    model: v.optional(v.string()),
   }).index("by_key", ["key"]),
   /**
    * FIDE's top chess players by standard, rapid and blitz rating, as Lichess's list of FIDE

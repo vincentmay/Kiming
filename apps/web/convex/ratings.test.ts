@@ -494,23 +494,36 @@ describe("the ratings", () => {
     const many = [...Array.from({ length: 60 }, (_, i) => `nobody-${i}`), "ps-team-1"];
     expect(await t.query(api.ratings.of, { ids: many })).toEqual([]);
   });
-  test("the history keeps a point a week for half a year, the groups and the seasons beside", async () => {
+  test("the history keeps a point a match day and an idle week for half a year, the groups, seasons and last series beside", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const t = await season();
     await recompute(t);
     const [one] = await t.query(api.ratings.history, { keys: ["ps-team-1"] });
     expect(one!.points.length).toBeGreaterThan(5);
-    expect(one!.points.length).toBeLessThanOrEqual(HISTORY_WEEKS);
-    // Every point is a Monday's, oldest first, within the half year before this Monday; a week
-    // whose figures did not move has none.
+    // Every point is a day's end (the fit after a day played, or a Monday while idle), oldest
+    // first, within the half year before this Monday; a day whose figures did not move has none.
     const monday = mondayOf(NOW);
-    expect(one!.points.every((p) => p.at === mondayOf(p.at))).toBe(true);
+    expect(one!.points.every((p) => p.at % DAY === 0)).toBe(true);
+    expect(one!.points.every((p, i) => i === 0 || p.at > one!.points[i - 1]!.at)).toBe(true);
     expect(one!.points.at(-1)!.at).toBeLessThanOrEqual(monday);
-    expect(new Set(one!.points.map((p) => `${p.rating}|${p.deviation}`)).size).toBe(
-      one!.points.length,
-    );
+    expect(
+      one!.points.every(
+        (p, i) =>
+          i === 0 ||
+          p.rating !== one!.points[i - 1]!.rating ||
+          p.deviation !== one!.points[i - 1]!.deviation,
+      ),
+    ).toBe(true);
     expect(one!.points[0]!.at).toBeGreaterThanOrEqual(monday - (HISTORY_WEEKS - 1) * 7 * DAY);
+    // Both parts beside the shown rating, and the model they came from.
+    expect(one!.points.every((p) => p.smoother !== undefined && p.elo !== undefined)).toBe(true);
+    expect(one!.model).toMatch(/^strengths-elo-/);
+    // The last ten series against what the rating said: the best team won them all.
+    const last = await t.query(api.ratings.recent, { team: "ps-team-1" });
+    expect(last!.length).toBeGreaterThan(0);
+    expect(last!.length).toBeLessThanOrEqual(10);
+    expect(last!.every((x) => x.won === 1 && x.p > 0 && x.p < 1)).toBe(true);
     // The tiers' middles, with the teams that play mostly at each (no tier given reads as D).
     const groups = await t.query(api.ratings.groups, { game: "lol" });
     expect(groups.map((g) => g.key).sort()).toEqual([
@@ -678,7 +691,7 @@ describe("a season, week by week", () => {
       const part = walkWeeks("cs2", results, {
         from: at,
         to,
-        keep: run ? at + 7 * DAY : from,
+        keep: run ? at + DAY : from,
         seasons: from,
         until: 0,
       });

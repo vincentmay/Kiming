@@ -17,6 +17,7 @@
     "./sample": "./src/sample/index.ts",
     "./sample/follows": "./src/sample/follows.ts",
     "./sample/seasons": "./src/sample/seasons.ts",
+    "./sample/rating-history": "./src/sample/rating-history.ts",
     "./lichess": "./src/sources/lichess.ts",
     "./nadeo": "./src/sources/nadeo.ts",
     "./pandascore": "./src/sources/pandascore.ts",
@@ -31,7 +32,8 @@
     "./wikipedia": "./src/sources/wikipedia.ts",
     "./startgg": "./src/sources/startgg.ts",
     "./ballchasing": "./src/sources/ballchasing.ts",
-    "./chess-history": "./src/chess-history.ts"
+    "./chess-history": "./src/chess-history.ts",
+    "./ratings-history": "./src/ratings-history.ts"
   },
   "scripts": {
     "test": "vp test"

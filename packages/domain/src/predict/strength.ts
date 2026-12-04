@@ -441,15 +441,50 @@ export class Strengths {
     if (NL) x.set(this.leagueMid.subarray(0, Math.min(NL, this.leagueMid.length)), L0);
     if (NR) x.set(this.regionMid.subarray(0, Math.min(NR, this.regionMid.length)), R0);
 
-    const sideOf = (v: Float64Array, t: number, l: Int32Array) => {
-      let s = v[t]!;
-      if (NR && homeRegion[t]! >= 0) s += v[R0 + homeRegion[t]!]!;
-      if (l.length) {
+    // Each map's two sides (2k its first, 2k + 1 its second) in flat arrays, for the loops below
+    // that a fit runs hundreds of times: the side's team, its home region's part (or −1), and its
+    // players' parts. The same sums in the same order as reading the maps themselves.
+    const sideTeam = new Int32Array(2 * R);
+    const sideRegion = new Int32Array(2 * R);
+    const sideCount = new Float64Array(2 * R);
+    const sideStart = new Int32Array(2 * R + 1);
+    let seats = 0;
+    for (let k = 0; k < R; k++) seats += recs[k]!.la.length + recs[k]!.lb.length;
+    const sidePlayer = new Int32Array(seats);
+    for (let k = 0, j = 0; k < R; k++) {
+      const r = recs[k]!;
+      for (let i = 2 * k; i < 2 * k + 2; i++) {
+        const t = i === 2 * k ? r.a : r.b;
+        const l = i === 2 * k ? r.la : r.lb;
+        sideTeam[i] = t;
+        sideRegion[i] = NR && homeRegion[t]! >= 0 ? R0 + homeRegion[t]! : -1;
+        sideCount[i] = l.length;
+        sideStart[i] = j;
+        for (const q of l) sidePlayer[j++] = n + q;
+        sideStart[i + 1] = j;
+      }
+    }
+    const sideOf = (v: Float64Array, i: number) => {
+      let s = v[sideTeam[i]!]!;
+      const g = sideRegion[i]!;
+      if (g >= 0) s += v[g]!;
+      const c = sideCount[i]!;
+      if (c) {
         let sum = 0;
-        for (const q of l) sum += v[n + q]!;
-        s += sum / l.length;
+        for (let j = sideStart[i]!, end = sideStart[i + 1]!; j < end; j++)
+          sum += v[sidePlayer[j]!]!;
+        s += sum / c;
       }
       return s;
+    };
+    /** Adds `h` to every part of side `i`: the team, the region, and a share to each player. */
+    const spread = (out: Float64Array, i: number, h: number) => {
+      out[sideTeam[i]!]! += h;
+      const g = sideRegion[i]!;
+      if (g >= 0) out[g]! += h;
+      const c = sideCount[i]!;
+      for (let j = sideStart[i]!, end = sideStart[i + 1]!; j < end; j++)
+        out[sidePlayer[j]!]! += h / c;
     };
     const curv = new Float64Array(R);
 
@@ -460,7 +495,7 @@ export class Strengths {
       for (let k = 0; k < R; k++) {
         const r = recs[k]!;
         const w = weights[k]!;
-        const d = sideOf(v, r.a, r.la) - sideOf(v, r.b, r.lb);
+        const d = sideOf(v, 2 * k) - sideOf(v, 2 * k + 1);
         // −log σ(d) and −log σ(−d), computed without overflow.
         const softA = d > 0 ? Math.log1p(Math.exp(-d)) : -d + Math.log1p(Math.exp(d));
         const softB = softA + d;
@@ -470,12 +505,8 @@ export class Strengths {
         const total = r.wa + r.wb;
         const res = w * (total * p - r.wa);
         curv[k] = w * total * p * (1 - p);
-        grad[r.a]! += res;
-        grad[r.b]! -= res;
-        if (NR && homeRegion[r.a]! >= 0) grad[R0 + homeRegion[r.a]!]! += res;
-        if (NR && homeRegion[r.b]! >= 0) grad[R0 + homeRegion[r.b]!]! -= res;
-        for (const q of r.la) grad[n + q]! += res / r.la.length;
-        for (const q of r.lb) grad[n + q]! -= res / r.lb.length;
+        spread(grad, 2 * k, res);
+        spread(grad, 2 * k + 1, -res);
       }
       for (let t = 0; t < n; t++) {
         const a = anchor[t]!;
@@ -515,14 +546,9 @@ export class Strengths {
     const times = (v: Float64Array, out: Float64Array) => {
       out.fill(0);
       for (let k = 0; k < R; k++) {
-        const r = recs[k]!;
-        const hs = curv[k]! * (sideOf(v, r.a, r.la) - sideOf(v, r.b, r.lb));
-        out[r.a]! += hs;
-        out[r.b]! -= hs;
-        if (NR && homeRegion[r.a]! >= 0) out[R0 + homeRegion[r.a]!]! += hs;
-        if (NR && homeRegion[r.b]! >= 0) out[R0 + homeRegion[r.b]!]! -= hs;
-        for (const q of r.la) out[n + q]! += hs / r.la.length;
-        for (const q of r.lb) out[n + q]! -= hs / r.lb.length;
+        const hs = curv[k]! * (sideOf(v, 2 * k) - sideOf(v, 2 * k + 1));
+        spread(out, 2 * k, hs);
+        spread(out, 2 * k + 1, -hs);
       }
       for (let t = 0; t < n; t++) {
         const a = anchor[t]!;

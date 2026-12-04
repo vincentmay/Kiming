@@ -1600,6 +1600,28 @@ longest runs at #1, the largest leads, each with its dates, computed monthly fro
 fit and versioned with the model. No cross-game "greatest ever", and no absolute peak ratings
 compared across years (§3.5).
 
+**Build (phase 3, 2026-12).** The app's code reproduces these tables: `nowMonths` and `erasOf`
+(`packages/domain/src/predict/history.ts`) on the shipped model with region parts (0.5), run by
+`history ratings-build` over the same copy of the data, against the study's region-adjusted run
+(`eras-<game>-ra.json`):
+
+| Game          | Spans: same team and months | Largest gap | Runs at #1            | Largest lead           |
+| ------------- | --------------------------: | ----------: | --------------------- | ---------------------- |
+| CS2           |                    10 of 10 |      0.1 pt | the same              | 129 points (study 128) |
+| League        |                     8 of 10 |      0.6 pt | the same              | see below              |
+| Dota 2        |                     8 of 10 |      0.2 pt | LGD 15 (study 14)     | 93 points (study 95)   |
+| Valorant      |                     3 of 10 |      2.0 pt | Fnatic 13 (study 14)  | 136 points (study 137) |
+| Siege         |                    10 of 10 |      0.6 pt | Liquid 12 (study 10)  | 71 points (study 73)   |
+| Rocket League |                     9 of 10 |      0.2 pt | Karmine 13 (study 14) | 98 points (study 97)   |
+
+The spans that differ are neighbours swapped by tenths of a point or the same team's span a
+month later; Valorant's ten are the same teams within two points, in another order. The one
+cause found: the shipped deviation also counts the uncertainty of the region part, so in thin
+months a team stays unplaced (deviation 75 or more) where the study placed it. League 2014-12:
+EDward Gaming at ±81 in the app, ±73 in the study, so League's largest lead is SK telecom T1's
+116 points (2015-06), as in the plain run. The app shows each team once per list and marks the
+game's first year of results "Early data".
+
 ## 8. Chess
 
 ### 8.1 The question, and what the literature says
@@ -1977,6 +1999,33 @@ building the "as known now" history for every game (§7.5):
 
 Storage stays as round 1 proposed (R2 files per game and year, versioned; Convex keeps the
 recent weeks). Sizes do not change with the blend (one more number a point).
+
+### 9.5 Build (phase 3, 2026-12)
+
+- **Store.** The daily job (`ratingsNode.rate`, `walkDays` in
+  `packages/domain/src/predict/history.ts`) writes a point per team at the end of each day it
+  played and a Monday point while idle, with the blended rating, the deviation, both parts and
+  the model's version on every row (`ratingHistory`), keeps 26 weeks, and keeps each team's last
+  ten series with the chance it was given (`ratingRecent`). A new model version drops the old
+  rows and walks the half year again. No new cron: the daily job reads and writes as before,
+  plus up to ten small rows for the teams that played.
+- **Files.** `history ratings-build` (`scripts/history`) builds every year of both histories
+  for every game, offline, from a copy of the results and line-ups, under `ratings/v1/<game>/`
+  (the contract is `packages/domain/src/ratings-history.ts`): a manifest, an index of teams in
+  shards of about 128 (name, first and last series, years, peak), and per year and shard the
+  "then" points and the "now" months. Every file but the manifest is named by its content, so a
+  monthly upload puts up only what changed.
+- **Measured** (14 threads on 8 cores, shared with other jobs, data to 2026-12-03): all six
+  games in **8.4 to 8.8 minutes** (15.1 before the fit's inner loops read flat arrays and the stretches
+  were weighted by maps and players; the two builds' 1,618 files are byte for byte the same).
+  30.7 MB of JSON, 9.6 MB gzipped: CS2 722 files and 3.8 MB gzipped, League 226 and 2.1,
+  Dota 2 416 and 1.7, Valorant 114 and 1.2, Siege 66 and 0.5, Rocket League 74 and 0.3. A year's
+  shard is 6 KB gzipped (median; at most 22 KB). A team's whole history is one manifest, one
+  index shard and a shard per year: Astralis's 2016–2026 is 13 requests and 223 KB unzipped.
+- **Shown.** The team page draws the files' years and the store's weeks after them as one line
+  with its band, the peak year as a column (§7.3), and its last ten series and season against
+  what the rating expected. The Eras page (§7.5) and the Rankings tab's "how close the top is"
+  read the same files and the store's current table.
 
 ## 10. Races and head-to-head speedruns
 

@@ -80,6 +80,10 @@ export function nameOf(atlas: Atlas, path: string): string {
     const game = atlas.world.disciplines.find((d) => d.id === id);
     return game ? `${game.short} rankings` : "Rankings";
   }
+  if (kind === "eras") {
+    const game = atlas.world.disciplines.find((d) => d.id === id);
+    return game ? `${game.short} eras` : "Eras";
+  }
   if (kind === "org") return orgById(atlas, id)?.name ?? "Back";
   if (kind === "settings") return "Settings";
   if (kind === "match") {

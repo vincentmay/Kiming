@@ -15,10 +15,11 @@ import {
   strengthsOf,
   successorRows,
   successorsOf,
+  teamModelOf,
 } from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, internalAction } from "./_generated/server";
 import { disciplineId } from "./validators";
@@ -46,6 +47,7 @@ import {
  * at the most in the study), which the default runtime could not be sure to hold.
  */
 
+const DAY = 24 * 60 * 60 * 1000;
 /** Results read at once, and ratings, seasons or groups written at once. */
 const READ = 2000;
 const WRITE = 200;
@@ -74,6 +76,7 @@ interface Meta {
   week?: number;
   file?: Id<"_storage">;
   mark?: number;
+  model?: string;
 }
 
 interface Played {
@@ -202,6 +205,32 @@ async function renamesOf(ctx: ActionCtx, game: string, metas: Meta[]): Promise<T
   }
 }
 
+/**
+ * RATINGS-V2.md §9.3: a game's kept history taken out before the walk of a new model writes it
+ * afresh, key by key (its rated teams, its tiers and its leagues). Runs once per change of the
+ * model: it reads the game's ratings rows and its history rows once.
+ */
+async function dropHistoryOf(ctx: ActionCtx, game: string, groups: string[]): Promise<void> {
+  const drop = async (keys: string[]) => {
+    while (await ctx.runMutation(internal.ratings.dropHistory, { keys })) {
+      // A key with more rows than one call takes: again.
+    }
+  };
+  await drop(groups);
+  let cursor: string | null = null;
+  do {
+    const found: { teams: string[]; isDone: boolean; continueCursor: string } = await ctx.runQuery(
+      internal.ratings.teamsPage,
+      {
+        game: game as Game,
+        paginationOpts: { numItems: 100, cursor },
+      },
+    );
+    await drop(found.teams);
+    cursor = found.isDone ? null : found.continueCursor;
+  } while (cursor);
+}
+
 /** Write a list in batches through a mutation. */
 async function inBatches<T>(list: T[], size: number, write: (part: T[]) => Promise<unknown>) {
   for (let i = 0; i < list.length; i += size) await write(list.slice(i, i + size));
@@ -209,14 +238,23 @@ async function inBatches<T>(list: T[], size: number, write: (part: T[]) => Promi
 
 /**
  * Once a day: every rated game's strengths, worked out afresh from all its results and the
- * line-ups of who played them (RATINGS.md §10.1), with the groups' middles; and once a week,
- * the Monday's point of every team's and group's history and the week's series counted into
- * each team's season.
+ * line-ups of who played them (RATINGS.md §10.1), with the groups' middles; and its history as
+ * known then (RATINGS-V2.md §9.5), walked to the last Monday: a point for each team at the end
+ * of each day it played, a Monday point for every team idle a week or more and for every group,
+ * each series against the chance it was given (a team's last ten), and the week's series
+ * counted into each team's season.
  *
  * What it reads: of `results` and of `lineups` only the rows changed since its last run (each
  * game's `rate` reads its own results, `resultsOf`). What it has read of both is kept in file
  * storage, a file a game for each, rewritten only when something in it changed. The first run
  * reads two years of results and every line-up once, and writes half a year of history.
+ *
+ * What it writes, a week's walk over all games: a history row for each team on each day it
+ * played (a few hundred), one for each team and group seen lately on the Monday (a few thousand,
+ * as before), the rows older than 27 weeks of each key written to taken out, and one
+ * `ratingRecent` row read and rewritten for each team that played. A walk runs once a week,
+ * after its Monday; the other days only fit. A new model version (`teamModelOf`) takes a game's
+ * kept history out once and walks its half year again.
  */
 export const recompute = internalAction({
   args: {},
@@ -279,6 +317,7 @@ export const recompute = internalAction({
             at: now,
             week: kept?.week,
             file,
+            ...(kept?.model && { model: kept.model }),
           });
         }
       }
@@ -401,9 +440,19 @@ export const rate = internalAction({
         await ctx.runMutation(internal.ratings.putGroups, { game, groups, prune: true });
       }
 
-      // Once a week, the Monday's history and the week's series.
-      if (kept?.week !== monday) {
-        const first = kept?.week === undefined;
+      // Once a week, the history of the week's days and the week's series. A new model's history
+      // is walked afresh, the old one's taken out first (RATINGS-V2.md §9.3).
+      const model = teamModelOf(true, strengthOptionsFor(game));
+      const stale = !walking && kept?.week !== undefined && kept.model !== model;
+      if (stale) {
+        const groups = await ctx.runQuery(api.ratings.groups, { game });
+        await dropHistoryOf(ctx, game, [
+          ...TIERS.map((t) => `group:${game}:tier:${t}`),
+          ...groups.map((g) => `group:${game}:${g.key}`),
+        ]);
+      }
+      if (kept?.week !== monday || stale) {
+        const first = kept?.week === undefined || stale;
         const start = monday - (HISTORY_WEEKS - 1) * WEEK;
         const from = first
           ? Math.min(start, mondayOf(Date.UTC(new Date(monday).getUTCFullYear(), 0, 1)))
@@ -412,23 +461,29 @@ export const rate = internalAction({
         const walked = walkWeeks(game, list, {
           from,
           to: monday,
-          keep: first ? start : Math.max(from + WEEK, start),
+          // A walk that carries on: every day after the Monday it starts from, walked before.
+          keep: first ? start : Math.max(from + DAY, start),
           seasons: seasons ?? -Infinity,
           until: started + BUDGET,
         });
         const points = walked.points.filter((p) => !startggOnly(p.key));
         await inBatches(points, POINTS, (points) =>
-          ctx.runMutation(internal.ratings.putHistory, { game, points }),
+          ctx.runMutation(internal.ratings.putHistory, { game, points, model }),
         );
         const deltas = walked.seasons.filter((s) => !startggOnly(s.team));
         await inBatches(deltas, WRITE, (seasons) =>
           ctx.runMutation(internal.ratings.putSeasons, { game, seasons }),
+        );
+        const recent = walked.recent.filter((r) => !startggOnly(r.team));
+        await inBatches(recent, WRITE, (recent) =>
+          ctx.runMutation(internal.ratings.putRecent, { game, recent }),
         );
         await ctx.runMutation(internal.ratings.putMeta, {
           key: game,
           at: now,
           week: walked.through,
           file,
+          model,
         });
         if (walked.through < monday)
           await ctx.scheduler.runAfter(0, internal.ratingsNode.rate, {

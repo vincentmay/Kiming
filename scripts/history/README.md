@@ -1,6 +1,6 @@
 # Chess history importer
 
-Builds Kiming's chess history and puts it on R2: the files the player and game pages read
+Builds Kiming's chess history, and the years of Kiming's team ratings, and puts them on R2: the files the player and game pages read
 (`kiming-history`, public at `https://history.kiming.vincentmay.com`) and the archive they are
 built from (`kiming-archive`, private). The layout of the served files is the contract in
 `packages/domain/src/chess-history.ts`; sources, licences and measurements are in
@@ -71,6 +71,35 @@ The download is by hand (the site asks for it): "OTB Complete" from
 - A new Lumbra edition: download, unpack, `lumbra-canonical`, `lumbra-build`; the monthly run
   uploads it. Game ids come from what a game is (day, round, result, family names, moves), so an
   unchanged game keeps its address.
+
+## Kiming's rating history
+
+The team ratings' years before the store's last half year (`docs/research/RATINGS-V2.md` §9),
+under their own root `ratings/v1/` of the same bucket. The layout is the contract in
+`packages/domain/src/ratings-history.ts`. The builder reads a copy of the results and line-ups
+(`results.jsonl`, `lineups.jsonl`, as `scripts/research/ratings/pull*.mjs` write them) from
+`--ratings-data <dir>` (or `RATINGS_DATA`, or `~/kiming-ratings-data`) and writes its builds to
+`served-ratings/` in the data folder. Once a month, after the month's first days:
+
+    RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/pull.mjs --prod           # results (the owner runs it)
+    RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/pull-lineups.mjs --prod   # line-ups (the owner runs it)
+    pnpm --filter @bearing/history history ratings-build    # every game, all years (about 10 min, 14 threads)
+    pnpm --filter @bearing/history history ratings-upload   # the new files, the manifests last
+    pnpm --filter @bearing/history history ratings-prune    # once a build is wholly up: the files it replaced
+
+- `ratings-build` walks every game "as known then" (a fit at the end of each day with a result,
+  a point for each team that played, a weekly point while idle: the store's daily job, all years)
+  and "as known now" (a two-sided fit at each month's end, each team read with its line-up of
+  the month), cut into stretches that run on every thread but two. It writes one pack per build
+  and `eras-<game>.json` and `report.json` beside it. `--games cs2,lol` builds some games only,
+  `--at 2026-11-30` as of a day.
+- `ratings-serve` serves the latest build on `localhost:5831`: run the app with
+  `VITE_HISTORY_URL=http://localhost:5831` to read it.
+- The files are named by their content: a month's upload puts up the years that changed and the
+  manifests. The writer Worker must know the `ratings/` root (`history writer` once, after the
+  change of 2026-12 that added it).
+- A new model version (`teamModelOf`) needs nothing more: the build names it in every file, and
+  the store's daily job rebuilds its own weeks when its version changes.
 
 ## Other commands
 

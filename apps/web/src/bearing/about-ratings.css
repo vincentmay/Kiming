@@ -224,3 +224,51 @@
 .bx-mp-odds > span > .bx-mp-odds-drawn {
   background: color-mix(in srgb, var(--ink3) 45%, transparent);
 }
+
+/* A game's own facts at the end of the sheet: a term, then the fact, each on a hairline. */
+.bx-about-facts {
+  margin: 20px 0 0;
+  border-radius: 14px;
+  background: var(--sunk);
+  padding: 2px 14px;
+}
+.bx-about-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+}
+.bx-about-facts > div + div {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.bx-about-facts dt {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx-about-facts dd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: right;
+}
+.bx-about-facts dd[data-ok] {
+  color: var(--accent);
+}
+.bx-about-facts dd small {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-about-facts code {
+  font:
+    650 12.5px/1.3 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  color: var(--ink2);
+}

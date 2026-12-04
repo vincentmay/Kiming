@@ -230,6 +230,11 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   control for a year leaves its table, and their page says since when, the rating kept. A
   chess player's page shows FIDE's and Kiming's ratings side by side; chess chances come from
   the live ratings (`docs/research/RATINGS-V2.md` §8.8).
+- **R6 (Agreed on 2026-12-04).** Each rated game has an Eras page, linked from its rankings: its
+  most dominant twelve months, longest runs at #1 and widest leads over #2, each dated, as
+  chances per map from the history as known now (`docs/research/RATINGS-V2.md` §7.5). No
+  greatest across games, no points compared across years. The Rankings tab shows how close each
+  game's top is as #1's chance per map against #2.
 
 ### 4.5 Following
 
@@ -296,8 +301,9 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 ### 4.8 Team, player and organisation
 
 - **T1.** Team: mark, name, game, region; its organisation and the organisation's other teams; what
-  is live and next; results and form; its Kiming rating with its trend; maps where the game has
-  them; head to head.
+  is live and next; results and form; its Kiming rating with its history back to its first
+  series (as it stood then), its peak year, and its last ten series and season against what the
+  rating expected; maps where the game has them; head to head.
 - **T2 (Agreed on 2026-11-29).** Rosters as they stand, in the game's order of positions, with
   substitutes and staff apart. For League, each player's contract end and the moves announced in
   the last six months, each with its source; for other games, what their sources give, and no
