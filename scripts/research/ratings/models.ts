@@ -20,6 +20,9 @@ export interface Prediction {
   /** Whether the model would show it plainly. */
   firm: boolean;
   spread?: number;
+  /** The first side's edge on one map, on the logistic scale (mean), and its variance. */
+  d?: number;
+  v?: number;
 }
 
 export interface Model {
@@ -42,6 +45,8 @@ export interface Row {
   p: number;
   firm: boolean;
   spread?: number;
+  d?: number;
+  v?: number;
   /** Series each side had played before, within the data. */
   seenA: number;
   seenB: number;
@@ -74,6 +79,7 @@ export function walk(model: Model, results: readonly Res[], from: number): Row[]
           p: f.p,
           firm: f.firm,
           spread: f.spread,
+          ...(f.d === undefined ? {} : { d: f.d, v: f.v }),
           seenA: seen.get(r.a) ?? 0,
           seenB: seen.get(r.b) ?? 0,
         });

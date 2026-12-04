@@ -139,7 +139,13 @@ export function filterModel(o: FilterOptions): Model {
       const a = team(sideIds(r.a, r.day), r.day);
       const b = team(sideIds(r.b, r.day), r.day);
       const o2 = seriesOutcome(pMap(a, b), r.bestOf);
-      return { p: o2.draw ? o2.win / (o2.win + o2.loss) : o2.win, firm: true, spread: Math.sqrt(a.v + b.v) };
+      return {
+        p: o2.draw ? o2.win / (o2.win + o2.loss) : o2.win,
+        firm: true,
+        spread: Math.sqrt(a.v + b.v),
+        d: (a.mu - b.mu) / (o.kind === "kalman" ? (o.scale ?? 1) : 1),
+        v: a.v + b.v,
+      };
     },
     add(day) {
       for (const r of day as Res2[]) {

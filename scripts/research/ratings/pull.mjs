@@ -12,7 +12,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const CLI = resolve("apps/web/node_modules/convex/bin/main.js");
+const CLI = resolve(process.env.CONVEX_CLI ?? "apps/web/node_modules/convex/bin/main.js");
+const CWD = resolve(process.env.CONVEX_CWD ?? "apps/web");
 const prod = process.argv.includes("--prod");
 const out = resolve(process.env.RATINGS_DATA ?? ".local/ux/ratings");
 mkdirSync(out, { recursive: true });
@@ -24,7 +25,7 @@ for (;;) {
   const text = execFileSync(
     process.execPath,
     [CLI, "run", "results:exportPage", args, ...(prod ? ["--prod"] : [])],
-    { cwd: resolve("apps/web"), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    { cwd: CWD, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   const page = JSON.parse(text.slice(text.indexOf("{")));
   for (const row of page.rows) lines.push(JSON.stringify(row));

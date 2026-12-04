@@ -33,9 +33,12 @@ import {
   ci,
   fmt,
   ofGame,
+  stageOf,
   strengthWalker,
 } from "./common.ts";
 import { filterModel } from "./filters.ts";
+import { regionOf } from "./regions.ts";
+import { Strengths as StrengthsX } from "./strength-x.ts";
 
 const OUT = join(DATA, "v2rows");
 
@@ -76,6 +79,42 @@ export function modelOf(spec: string, game: Game): Model {
         },
         { players: n("p", 2) > 0, league: n("lg", 0) > 0, reach: n("reach", 730) },
       );
+    case "bx": {
+      // Round 2: the research copy with region, state-space and importance options.
+      const tierW: Record<string, number> = { s: n("ws", 1), a: n("wa", 1), b: n("wb", 1), c: n("wc", 1), d: n("wd", 1) };
+      const stageW = { final: n("wf", 1), playoff: n("wp", 1), group: 1 };
+      const weighted = ["ws", "wa", "wb", "wc", "wd", "wf", "wp"].some((k) => o[k] !== undefined);
+      const rgt = n("rgt", 0);
+      const lg = n("lg", 0) || rgt;
+      return strengthWalker(
+        spec,
+        {},
+        {
+          players: n("p", 2) > 0,
+          reach: n("reach", 730),
+          make: () =>
+            new StrengthsX({
+              halfLife: n("h", 180),
+              teamSd: n("sd", STRENGTH_MODEL.teamSd),
+              playerSd: n("p", STRENGTH_MODEL.playerSd),
+              leagueSd: lg || undefined,
+              regionSd: n("ra", 0) || undefined,
+              periodDays: n("pd", 0) || undefined,
+              rwSd: n("rw", 0.1),
+            }) as unknown as Strengths,
+          leagueKey: rgt
+            ? (r) => {
+                const g = regionOf(r.label, game);
+                return g ? `${g}|${r.tier || "d"}` : undefined;
+              }
+            : lg
+              ? (r) => r.league
+              : undefined,
+          region: n("ra", 0) ? (r) => regionOf(r.label, game) : undefined,
+          weight: weighted ? (r) => (tierW[r.tier] ?? 1) * stageW[stageOf(r)] : undefined,
+        },
+      );
+    }
     case "ship":
       return strengthWalker(spec, game === "lol" ? { leagueSd: 1.5 } : {}, { players: true, league: game === "lol" });
     default:
@@ -92,7 +131,7 @@ export function rowsFor(game: Game, spec: string, recompute = false): Row[] {
   if (process.env.CACHED_ONLY) throw new Error(`${game} ${spec}: not computed yet`);
   const t0 = Date.now();
   const results = ofGame(game);
-  const isBt = spec.startsWith("bt") || spec === "ship";
+  const isBt = spec.startsWith("bt") || spec.startsWith("bx") || spec === "ship";
   // A strengths fit reads only the 730 days before it; nothing older needs feeding.
   const from = isBt ? results.findIndex((r) => r.day >= TUNE_FROM - 800) : 0;
   const rows = walk(modelOf(spec, game), results.slice(Math.max(0, from)), TUNE_FROM).filter((r) => r.day < TEST_TO);

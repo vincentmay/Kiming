@@ -145,9 +145,18 @@ export const REACH_DAYS = 730;
 export function strengthWalker(
   name: string,
   options: Partial<StrengthOptions>,
-  opts: { players?: boolean; league?: boolean; reach?: number } = {},
+  opts: {
+    players?: boolean;
+    league?: boolean;
+    reach?: number;
+    /** Round 2: the research copy (`strength-x.ts`) and what it reads of each series. */
+    make?: () => Strengths;
+    leagueKey?: (r: Res2) => string | undefined;
+    region?: (r: Res2) => string | undefined;
+    weight?: (r: Res2) => number;
+  } = {},
 ): Model & { model: Strengths } {
-  const model = new Strengths(options);
+  const model = opts.make ? opts.make() : new Strengths(options);
   const reach = (opts.reach ?? REACH_DAYS) * DAY;
   let fitted = -1;
   let pruned = -Infinity;
@@ -167,14 +176,15 @@ export function strengthWalker(
         model.fit(now);
         fitted = r.day;
       }
-      const f = model.forecast(r.a, r.b, {
-        bestOf: r.bestOf,
-        now: r.day * DAY,
-        tier: r.tier,
-        lineups: opts.players ? [lu(r.a, r.day), lu(r.b, r.day)] : undefined,
-      });
+      const lus = opts.players ? ([lu(r.a, r.day), lu(r.b, r.day)] as const) : undefined;
+      const f = model.forecast(r.a, r.b, { bestOf: r.bestOf, now: r.day * DAY, tier: r.tier, lineups: lus });
       const p = f.draw ? f.win / (f.win + f.loss) : f.win;
-      return { p, firm: f.firm, spread: f.spread };
+      // The two sides' means and variances on the logistic scale, for blending points (§4.6).
+      // biome-ignore lint: the research harness reads the private side()
+      const side = (model as any).side.bind(model);
+      const sa = side(r.a, lus?.[0], r.tier);
+      const sb = side(r.b, lus?.[1], r.tier);
+      return { p, firm: f.firm, spread: f.spread, d: sa.mean - sb.mean, v: sa.variance + sb.variance };
     },
     add(day) {
       for (const r of day as Res2[])
@@ -184,9 +194,11 @@ export function strengthWalker(
           score: r.score,
           winner: r.winner,
           tier: r.tier,
-          league: opts.league ? r.league : undefined,
+          league: opts.leagueKey ? opts.leagueKey(r) : opts.league ? r.league : undefined,
           lineups: opts.players ? [lu(r.a, r.day), lu(r.b, r.day)] : undefined,
-        });
+          ...(opts.region ? { region: opts.region(r) } : {}),
+          ...(opts.weight ? { weight: opts.weight(r) } : {}),
+        } as Parameters<Strengths["add"]>[0]);
     },
   };
 }
@@ -198,3 +210,35 @@ export const fmt = (x: number, d = 4) => (Number.isFinite(x) ? x.toFixed(d) : "�
 export const signed = (x: number, d = 4) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
 export const ci = (m: { mean: number; lo: number; hi: number }, d = 4) =>
   `${signed(m.mean, d)} [${signed(m.lo, d)}, ${signed(m.hi, d)}]`;
+
+/**
+ * Round 2, §6 (event importance): each series' place in its event, from the order of its
+ * stages, since stage names are not in the copy. "final": the event's last decided series (an
+ * event of 4+ series); "playoff": the event's last stage, where it has 2+ stages; else "group".
+ */
+let stageCache: Map<string, "final" | "playoff" | "group"> | undefined;
+export function stageOf(r: Res2): "final" | "playoff" | "group" {
+  if (!stageCache) {
+    stageCache = new Map();
+    const byEvent = new Map<string, Res2[]>();
+    for (const x of loadAll()) {
+      if (!x.event) continue;
+      const k = `${x.game}|${x.event}`;
+      const l = byEvent.get(k) ?? [];
+      l.push(x);
+      byEvent.set(k, l);
+    }
+    for (const list of byEvent.values()) {
+      const firstOf = new Map<string, number>();
+      for (const x of list) if (x.stage && !firstOf.has(x.stage)) firstOf.set(x.stage, x.at);
+      let last: string | undefined;
+      let lastAt = -Infinity;
+      for (const [st, at] of firstOf) if (at > lastAt) [last, lastAt] = [st, at];
+      const decided = list.filter((x) => x.winner !== undefined);
+      const fin = decided.length >= 4 ? decided[decided.length - 1]!.key : undefined;
+      for (const x of list)
+        stageCache.set(x.key, x.key === fin ? "final" : firstOf.size >= 2 && x.stage === last ? "playoff" : "group");
+    }
+  }
+  return stageCache.get(r.key) ?? "group";
+}
