@@ -297,6 +297,98 @@ What this shows:
    mean of its top 10 today), so that "2100" reads "100 points above this game's top-10
    average" in every game. It is an owner decision (§13).
 
+### 3.4 An organisation across games (round 2)
+
+The owner asked whether an organisation (Vitality, Falcons, G2) can have one rating across the
+games it plays. No peer-reviewed method rates a club across different sports or games; the
+nearest relatives are multi-sport "club of the year" tables (points for titles), which are
+descriptive by construction. The only common currency between games is a probability (§3.2),
+so an honest cross-game number must be built from chances, and it can only describe.
+
+Definition tested (`orgs.ts`): in each game, an organisation's **elite chance** = the mean chance
+per map of its best placed team against that game's top 8 placed teams (itself left out), from
+the fit of 2026-12-01. An organisation's number is the mean over the games where it has a placed
+team. Teams are matched to organisations by name, after dropping words like "Esports" or
+"Gaming"; that is a proxy and misses organisations whose teams carry different names.
+
+Organisations placed in 3+ games on 2026-12-01: 9. Elite chance = mean chance per map against the game's top 8.
+
+| Organisation | Games | Mean elite chance (top 8 / top 16) | Per game: place (elite chance vs top 8) |
+|---|--:|---|---|
+| Vitality | 3 | 58% / 63% | CS2 #1 (62%), Valorant #4 (57%), Rocket League #2 (54%) |
+| Falcons | 4 | 56% / 60% | CS2 #6 (46%), Dota 2 #5 (49%), Siege #2 (60%), Rocket League #1 (70%) |
+| FUT | 3 | 44% / 51% | CS2 #5 (49%), Valorant #7 (40%), Rocket League #7 (44%) |
+| G2 | 3 | 43% / 52% | CS2 #14 (35%), League #10 (37%), Valorant #3 (57%) |
+| NRG | 3 | 42% / 48% | CS2 #38 (25%), Valorant #2 (60%), Rocket League #8 (42%) |
+| Liquid | 3 | 38% / 45% | CS2 #20 (31%), League #21 (29%), Dota 2 #4 (54%) |
+| FURIA | 3 | 35% / 39% | CS2 #4 (49%), League #36 (14%), Siege #6 (43%) |
+| Virtus.pro | 3 | 34% / 39% | CS2 #23 (30%), Dota 2 #22 (22%), Siege #3 (50%) |
+| Gentle Mates | 3 | 33% / 40% | CS2 #68 (17%), Valorant #10 (30%), Rocket League #3 (53%) |
+
+Spearman ρ between the top-8 and top-16 orders: 0.93 (n = 9). Median SD of an organisation's
+per-game elite chances: 14 points.
+
+- The order is fairly stable to the choice of reference field (ρ 0.93), but an organisation's
+  games disagree a lot (a spread of 14 points per game), so a mean of three or four numbers is
+  unsure by about ±8 points: Vitality and Falcons stand out; the rest are not separable.
+- The number depends on choices with no scientific answer: which games count (a new
+  organisation in one game is absent, not weak), how to weigh games of different sizes, and
+  whether a weak team in a fourth game should lower the mean (playing more games is then
+  punished) or not count.
+- **Recommendation: no org rating and no org ranking.** If the owner wants the idea, show an
+  **organisation card**: each game's place and elite chance side by side ("Vitality: CS2 #1,
+  62% against the top 8; Valorant #4, 57%; Rocket League #2, 54%"), labelled as a description,
+  with no total. That says everything the data supports and nothing it does not.
+
+### 3.5 The scale's unit and anchor, with FIDE as the teacher (round 2)
+
+**Unit.** Kiming's points already use FIDE's unit: 400 points is a factor of 10 in the odds
+(Elo 1978; FIDE Rating Regulations 2024, table 8.1b), i.e. 173.7 points per logit of a map. Keep
+it: it is the unit every chess and esports reader knows, and the scale is calibrated in it
+(§3.2).
+
+**Anchor.** Each game's 1500 is the middle of its tiers (the tier middles of the prior). How
+much does the top of the scale drift on that anchor (`anchor.ts`, from the month-end tables of
+the two-sided smoother of §7.5)?
+
+| Game | Years | Yearly mean of the top 10 (first → last; lowest, highest) | Range (points) | #1 − #10, median month (points) |
+|---|--:|---|--:|--:|
+| CS2 | 2016–2026 | 1624 → 1894; 1624, 1902 | 279 | 140 |
+| League | 2015–2026 | 1778 → 2048; 1778, 2116 | 338 | 158 |
+| Dota 2 | 2016–2026 | 1902 → 1911; 1735, 1928 | 192 | 119 |
+| Valorant | 2021–2026 | 1744 → 1801; 1744, 1823 | 80 | 94 |
+| Siege | 2020–2026 | 1732 → 1865; 1712, 1865 | 153 | 126 |
+| Rocket League | 2020–2026 | 1676 → 1860; 1670, 1905 | 234 | 113 |
+
+The top 10's level moves by 80 (Valorant) to 340 points (League) over the years, in five games
+more than the whole #1–#10 spread of a typical month.
+Part of that may be real (a deeper top tier), part is the anchor: a results-based scale is
+carried through time only by teams and players who span the years (Berry, Reese & Larkey 1999,
+"bridging different eras"; Glickman 1999), and the pool below the top changes with PandaScore's
+coverage. The two cannot be told apart from results alone. So **an absolute level does not mean
+the same in different years**: "2050 in 2026" is not "better than 2000 in 2021".
+
+What FIDE teaches here (Sonas 2024, the analysis behind FIDE's changes of 2024-03-01):
+
+- FIDE's ratings had become **too spread out**: in 2019–2023 standard games, a 200-point
+  favourite scored 68%, not the table's 76%; 1000- and 2000-rated players were about 600
+  points apart in performance, not 1000. The cause was a "deflation engine": many new players
+  entering with initial ratings too low, taking points from the pool. FIDE fixed it with a
+  one-off compression (+0.4 × (2000 − R) below 2000), a floor of 1400, and **initial ratings
+  that count two hypothetical draws against 1800-rated opponents**, i.e. a prior that pulls a
+  newcomer's first estimate towards the middle (FIDE 2024; FIDE news of 2 January 2024).
+- Kiming's smoother has no pool of points to leak: it is refitted on all results every day, and
+  a newcomer starts at its tier's middle with a spread, which is the Bayesian form of FIDE's
+  two hypothetical draws. Its calibration slope is checked (§3.2) and sits near 1, where FIDE's
+  had drifted to about two thirds (68% instead of 76% at +200 is a slope of 0.65 on the
+  log-odds scale). So none of FIDE's repairs is needed; the lesson is to keep
+  checking the slope, which §11 does monthly.
+
+**Recommendation: keep 1500 per game (tier middle) and FIDE's unit.** Do not re-anchor so that
+the top 10 sits at 2000 each month: it would hide real changes in the gap between the top and
+the middle, and move every team's number when others' change. Compare years only through
+dominance over the era (§7.5) and chances, never through levels.
+
 ## 4. The best core model per game
 
 ### 4.1 The candidates, and what the literature says about them
@@ -663,6 +755,46 @@ Separate **the forecast** from **the table**:
   strength the model has, which §5.3 says is about right (too low in most games, a little too
   high in CS2 after 90+ days).
 
+### 5.6 How long is "active", per game (round 2)
+
+Round 1 proposed one rule: placed if a series in the last 90 days, greyed to 180. Seasons
+differ by game (League's splits, Valorant's VCT off-season, Rocket League's summer), so the
+rule should follow each game's calendar. The test (`activity.ts`): top team-years (15+ series at
+tier S or A in a calendar year, 2019–2025), the longest gap in each such year (normally the
+off-season), and for their idle spells the chance of playing again within 180 days given d
+days idle.
+
+| Game | Top team-years | Longest gap in the year: median / 75th / 90th pct (days) | P(back within 180 d \| idle 30 / 60 / 90 / 120 / 180 d) | Gaps > 90 d among top teams that came back |
+|---|--:|---|---|--:|
+| CS2 | 242 | 42 / 51 / 62 | 94% / 79% / 61% / 45% / 21% (n 1154/322/166/115/80) | 0.4% |
+| League | 390 | 69 / 90 / 115 | 93% / 90% / 84% / 78% / 37% (n 1634/1071/623/440/147) | 1.9% |
+| Dota 2 | 200 | 49 / 66 / 83 | 90% / 71% / 47% / 34% / 19% (n 1068/332/182/143/107) | 0.5% |
+| Valorant | 78 | 70 / 96 / 112 | 97% / 93% / 86% / 75% / 48% (n 497/228/115/59/27) | 2.2% |
+| Siege | 144 | 63 / 82 / 123 | 93% / 85% / 73% / 59% / 12% (n 735/345/182/119/51) | 1.8% |
+| Rocket League | 215 | 60 / 88 / 139 | 77% / 64% / 49% / 38% / 27% (n 682/399/269/210/166) | 3.4% |
+
+Two signals decide the cut: how long a top team's normal break is (the 90th percentile of its
+longest gap in a year), and whether a top team idle for 90 days is still likely to return
+(the 90-day column).
+
+- **CS2 and Dota 2**: breaks are short (90th percentile 62 and 83 days) and after 90 idle days
+  only 61% and 47% return within half a year. 90 days fits.
+- **League and Valorant**: the off-season is long (90th percentile 115 and 112 days; a quarter
+  of top teams' years have a break over 90 days) and after 90 idle days 84–86% still return. A
+  90-day rule would grey the world's best League and Valorant teams every winter. **120 days.**
+- **Siege** is between: breaks to 123 days at the 90th percentile, 73% return after 90 days.
+  120 days, with the greying doing the rest.
+- **Rocket League**: breaks can be long (90th percentile 139 days) but after 90 idle days only
+  49% return: three-player rosters dissolve quickly. 90 days; the summer break greys some top
+  teams for a few weeks, which is honest.
+- After 180 days idle, 12–48% come back within the next half year; delisting at 180 days in
+  every game (as round 1) is right: a team that returns is listed again at its next series.
+
+**Rule (replaces §5.5's first rule):** placed if a series in the last **90 days** (CS2, Dota 2,
+Rocket League) or **120 days** (League, Valorant, Siege); greyed "inactive since …" up to 180
+days; then not listed. The forecast does not change (§5.3). The numbers per game are a setting,
+re-checked yearly with `activity.ts`.
+
 ## 6. Ratings of individual players
 
 ### 6.1 Two different things called a "player rating"
@@ -746,6 +878,70 @@ holds the same games under a clear licence.
 - **CS2**: no player rating until a licensed source exists (HLTV, PandaScore Historical, or
   demos). Say so on the page.
 
+### 6.5 Every per-player data source, free and paid (round 2)
+
+Round 1 listed the free sources (§6.3). The owner asked for all of them, paid included, with
+price, licence, coverage and history. From docs/DATA-SOURCES.md (terms as read there, dates
+given) and this round's checks; prices are the published ones, "on request" where none is
+published:
+
+| Source | Games | Per-player content | History | Price | Licence / terms | Status for Kiming |
+|---|---|---|---|---|---|---|
+| Leaguepedia (Cargo API) | League | every pro game: role, champion, K/D/A, gold, CS, damage | years back, the major leagues | free | CC BY-SA 3.0, name the source | in use (recent years); back years readable |
+| GRID, Riot Open Access | League, Valorant | Riot's official series record; per-player state during and after a series | from the programme's start (2026-11 for Kiming) | free | shown in-product only, never handed on, non-commercial, credit line (GRID terms, Nov 2026) | League in use; Valorant built, switched off |
+| OpenDota API | Dota 2 | every pro map: hero, K/D/A, net worth, last hits, damage, lane | Valve's records, years back | free: 60 a minute, 3,000 a day without a key; a paid key raises the limit | MIT code; no data terms found | in use (tiers S–B) |
+| Valve Steam Web API (`GetMatchDetails`) | Dota 2 | the same match records OpenDota parses | years back | free with a Steam key | Steam Web API terms | not needed while OpenDota answers |
+| STRATZ API | Dota 2 | parsed matches, positions, player statistics | years back | free with a token; no published limits found | STRATZ terms | not used; an alternative to OpenDota |
+| ballchasing.com API | Rocket League | goals, assists, saves, shots, boost, demolitions per player | where fans uploaded replays | free (2 a second, 1,000 replays an hour) | API use allowed; read through the API, don't copy the archive | in use (tiers S–B) |
+| FACEIT Data API | CS2 | map scores and player statistics of FACEIT-run leagues (ESL Challenger League, ESEA) | FACEIT's leagues only | free key | terms must be read in a browser before use | not used; tier 2–3 only |
+| PandaScore Historical | all six | map names and scores, player lines per map | PandaScore's coverage | from 400 € per game per month (Live: from 1,000 €) | clean terms, data deleted when the plan ends | declined by the owner (2026-11-16) |
+| BALLDONTLIE | CS2 | maps, rounds, economy, player lines per map | not stated | 39.99 US$ a month | any use allowed; no third-party clearance; origin of data unstated | declined by the owner (2026-11-16) |
+| GRID (commercial) | CS2, Dota 2 (ESL's data since 2025), others | official per-player data | official | "custom-priced", not published | commercial licence | the former free programme for CS2 and Dota 2 shows commercial plans only (2026-11-16) |
+| Abios | all six | player statistics | not stated | not published | commercial | not contacted |
+| Bayes Esports | – | – | – | – | – | insolvent in 2025; GRID took over its assets (September 2025) |
+| R6 Esports Data Portal (Ubisoft with GRID, 2024-03-18) | Siege | official match data | from 2024 | for professional teams | team access only | not open to Kiming |
+| Liquipedia (LiquipediaDB) | all | rosters, some match statistics | years back | Enterprise plan, price not published | CC BY-SA 3.0; free API refused to Kiming | refused (2026-11) |
+| HLTV | CS2 | the reference CS statistics, demos | 2012 on | no API | reading by program forbidden | not usable |
+| vlr.gg, siege.gg | Valorant, Siege | match pages with player lines | years back | no API | no permission | not usable |
+| Octane.gg | Rocket League | was the open statistics source | – | – | – | dead (domain for sale) |
+
+What this means per game:
+
+| Game | Best affordable per-player source | History it gives | Gap |
+|---|---|---|---|
+| League | Leaguepedia (free) | the major leagues, years back | minor leagues thinner |
+| Dota 2 | OpenDota (free) | every pro map Valve records | positions are guessed |
+| Rocket League | ballchasing (free) | uploaded replays only | lower tiers, older years |
+| Valorant | GRID Open Access (free, restricted use) | from 2026-11 only | back years: none free |
+| CS2 | none free for tier 1; FACEIT for tier 2–3 | – | tier 1 needs PandaScore (400 €/month) or BALLDONTLIE (40 $/month), both declined |
+| Siege | none | – | the official portal is for teams only |
+
+### 6.6 Is a proper player rating achievable, per game? (round 2)
+
+The method question is answered at length by a sibling study, docs/research/PLAYER-RATINGS.md
+on the branch `t3/player-ratings-research` (literature, criteria for a "proper" rating,
+reliability and forecast tests on League and Dota 2 lines). The literature it rests on in
+brief: plus-minus and its regularised forms divide team results among the players on the field
+(Sill 2010; Gramacy, Jensen & Taddy 2013; Hvattum 2019's review; Kharrat, McHale & Peña 2020
+for football); bottom-up ratings value what each player did (Maymin 2021 for League, with kill
+and death values from win probability; Xenopoulos, Doraiswamy & Silva 2020 for CS:GO action
+values from round win probability; Hodge et al. 2021 for Dota 2 win prediction from in-game
+state); hybrids use one as evidence for the other (TrueSkill 2, Minka et al. 2018).
+
+Combined with §6.2 and §6.5, per game:
+
+| Game | Achievable? | With which data and method |
+|---|---|---|
+| League | **yes** | Leaguepedia lines; a role-standardised performance score with a win-impact prior, validated by forecasting the next series (sibling study) |
+| Dota 2 | **yes** | OpenDota lines; the same, with positions from OpenDota's lane data |
+| Rocket League | partly | ballchasing lines for tier S–B where replays exist; three players a side make win impact better identified than in 5-player games (§5.7) |
+| Valorant | not yet | GRID's lines exist only from 2026-11; in a year or two, as League |
+| CS2 | **no**, unless paid | tier-1 lines exist only in paid or forbidden sources; win impact alone is too unsure to rank (§6.2) |
+| Siege | **no** | no per-player source |
+
+The round 1 recommendation (§6.4) stands; round 2 adds the paid options and their prices, and
+points the method to the sibling study.
+
 ## 7. "Power" views on top of the predictive core
 
 The shipped strength already is the power rating in the sports sense (v1 §9.5: Massey,
@@ -823,6 +1019,65 @@ Ship four views, all derived from the predictive strength: the strength itself (
 happened); **peak** as the best one-year average of the smoothed history, with the date; and,
 per game, **dominance in its era** (gap to that year's #2 and #10). No momentum or streak
 badges beyond "won 7 in a row" as a plain fact.
+
+### 7.5 All-time and era dominance in every game (round 2)
+
+**Literature.** Comparing eras from results alone needs (a) a smoother, so each year's ratings use
+the results before *and* after it, and (b) a measure that does not depend on the scale's drift.
+Chessmetrics (Sonas 2005) and Edo (Edwards) smooth chess history and report peaks as averages
+over 1, 5 or 10 years; TrueSkill Through Time (Dangauthier et al. 2007; Landfried & Mocskos
+2025) and Whole-History Rating (Coulom 2008) do it with random-walk skills; Baker & McHale
+(2014, 2017) rate tennis's greatest players with a dynamic paired-comparison model and an
+empirical-Bayes variant; Berry, Reese & Larkey (1999) bridge eras in baseball, hockey and golf
+through the players who span them. All of them warn that absolute levels across decades rest on
+those overlaps; §3.5 shows Kiming's top-10 level drifts by 80–340 points. So the honest
+all-time measure is **dominance over one's own era**.
+
+**Method** (`eras.ts`). At every month's end, a two-sided fit (the shipped strengths with
+players, half-life 180 days, results up to 730 days before and after the month, each weighted by
+its distance). Each team is read with its line-up of that month (§9.4). Placed: deviation under
+75 and a series in the previous 90 days. A team's **dominance** in a month = its mean chance to
+win a map against the other nine of that month's top 10: a probability, so comparable across
+months and games. Its **peak** = the best 12-month mean of its dominance (in the top 10 in at
+least 9 of the 12 months; a month outside counts as 0.5), Chessmetrics's 1-year peak in
+chances. Also the longest unbroken run at #1 and the largest lead over #2. A region-adjusted
+variant (`ERA_RA=0.25`, §4.8's region parts) was run for every game.
+
+The five most dominant 12-month spans per game (mean chance per map against the rest of the top
+10):
+
+| # | CS2 | League | Dota 2 | Valorant | Siege | Rocket League |
+|--:|---|---|---|---|---|---|
+| 1 | Astralis 2018-03 – 2019-02, 70.5% | Gen.G 2024, 70.8% | Team Secret 2019-12 – 2020-11, 65.1% | Fnatic 2022-12 – 2023-11, 65.9% | W7M 2023-03 – 2024-02, 67.3% | Karmine Corp 2024-10 – 2025-09, 70.3% |
+| 2 | Vitality 2025, 69.2% | SK telecom T1 2015-05 – 2016-04, 69.6% | Team Falcons 2023-11 – 2024-10, 63.4% | LOUD 2022-02 – 2022-11, 61.4% | BDS 2024-03 – 2025-02, 65.9% | Team Falcons 2024-03 – 2025-02, 60.5% |
+| 3 | Spirit 2024, 63.0% | T1 2022, 63.6% | LGD 2021-02 – 2022-01, 61.2% | Gambit 2021-07 – 2022-03, 54.7% | FaZe 2023-11 – 2024-10, 61.7% | NRG 2020-04 – 2021-03, 59.0% |
+| 4 | Gambit 2020-10 – 2021-09, 62.2% | Hanwha Life 2025, 61.9% | PARIVISION 2024-10 – 2025-09, 60.0% | OpTic 2022-02 – 2022-11, 54.5% | Team Liquid 2021-03 – 2022-02, 59.1% | Vitality 2023-03 – 2024-02, 57.2% |
+| 5 | Natus Vincere 2021-06 – 2022-05, 61.7% | ROX Tigers 2015-10 – 2016-09, 61.7% | Team Liquid 2017-05 – 2018-04, 59.4% | Shopify Rebellion Black 2024, 54.0% | FURIA 2024-12 – 2025-11, 58.7% | Gentle Mates 2025-11 – 2026-10, 56.8% |
+| Longest run at #1 (months) | Astralis 48, Vitality 21, Gambit 9 | SK telecom T1 26, Gen.G 23, DWG KIA 12 | Team Liquid 19, Team Secret 16, LGD 14 | Fnatic 15, LOUD 10, Gambit 6 | W7M 24, BDS 14, FaZe 14 | NRG 20, Karmine Corp 14, Vitality 4 |
+| Largest lead over #2 | 125 points, 67% per map (Astralis over Liquid, 2018-09) | 116 points, 66% (SK telecom T1 over KT Rolster, 2015-06) | 100 points, 64% (Team Falcons over Gaimin Gladiators, 2023-11) | 137 points, 69% (Fnatic over Paper Rex, 2023-01) | 75 points, 61% (W7M over BDS, 2023-08) | 97 points, 64% (Team Falcons over Gentle Mates, 2026-09) |
+
+- **Face validity.** The lists name the teams the scenes call the great sides of their games
+  (Astralis's 2018, SK telecom T1's 2015, Fnatic's 2023, Gen.G's 2024): a check of face
+  validity, not proof.
+- **A bug found on the way** (§9.4): the first run read every team with its *latest* line-up and
+  produced 2018 tables without Astralis, Liquid or Natus Vincere. Fixed by reading each month's
+  line-up. Any "as known now" history in the product must do the same.
+- **Regions.** With region parts, the lists barely change (in Siege BDS and W7M swap; League's
+  largest lead becomes EDward Gaming's 152 points in 2014-12, from the thinly covered first
+  season). Kiming's coverage before 2020 is mostly international and top-tier, so region
+  isolation shows little in these tables. Use the region-adjusted fit if §4.8's region parts
+  are adopted, else the plain one.
+- **Not comparable across games**: a 70% era in CS2 and a 70% era in Rocket League are equally
+  dominant over their fields, which says nothing about which team was "better" (§3).
+- **Caveats.** Early years are thin (CS:GO before 2019 has 400–1,200 series a year; League's
+  2014 season and Valorant's 2021 are partial), so the first year of each game should carry a
+  "few results" mark. Dominance against the top 10 depends on how deep the coverage is: a
+  thinly covered year has a top 10 of only the very best, which lowers everyone's dominance.
+
+**Recommendation**: show per game an **"Eras" page**: the best 12-month spans by dominance, the
+longest runs at #1, the largest leads, each with its dates, computed monthly from the two-sided
+fit and versioned with the model. No cross-game "greatest ever", and no absolute peak ratings
+compared across years (§3.5).
 
 ## 8. Chess
 
@@ -978,6 +1233,109 @@ the year's #2 and #10, §7.3), never "Fischer 1972 vs Carlsen 2014 in absolute p
 after the esports work: it is a one-off computation with its own identity work (Lumbra's names
 before FIDE ids, `lumbra-identity.ts`).
 
+### 8.5 FIDE's Elo as a teacher (round 2)
+
+The owner asked what Kiming can learn from FIDE's rules and the literature on each. FIDE Rating
+Regulations (2024, in force from 2024-03-01, with the amendments noted), and what each rule is
+for, what the evidence says, and what Kiming does with it:
+
+| FIDE rule | What it does | Evidence | For Kiming |
+|---|---|---|---|
+| **K-factor** 40 for a newcomer's first 30 games (and under-18s below 2300), 20 below 2400, 10 from 2400; K × games in a period ≤ 700 | moves new and young players fast, established ones slowly | Elo (1978) set K by experience; Glicko (Glickman 1995, 1999) derives it: the step should shrink with the rating's uncertainty, which FIDE's schedule approximates by games played. For forecasting, K is a trade-off between noise and lag (Aldous 2017); tuned K beats a fixed one in football (Hvattum & Arntzen 2010) | Tested on esports maps (`elo2.ts`, below): a FIDE-style schedule beats plain Elo in every game, but stays far behind the smoother, which has a per-team uncertainty built in. **Kiming already does what the K schedule approximates.** |
+| **400-point rule**: a gap above 400 counts as 400 (since 2025-10-01 only for players below 2650; in rapid and blitz games with a gap of 600+ are not rated when one player is above 2600, since 2024-12-01) | protects the strong from losing points in mismatches; limits rating "farming" | Sonas (2024): favourites with a 412+ gap scored at or below 92% in most eras, so the traditional rule fits the data better than none | Tested as a cap on Elo: **no effect** on esports maps (gaps that large are rare and their results as expected). Not needed: a forecast should use the real gap. |
+| **Initial rating**: from at least 5 games against rated players, **plus two hypothetical draws against 1800-rated opponents**; at most 2200; floor 1400 (from 2024-03-01) | stops newcomers entering too low and draining the pool | Sonas (2024): too-low initial ratings were the "deflation engine"; the two draws are a prior pulling a first estimate to the middle | Kiming's smoother starts a newcomer at its tier's middle with a spread: the Bayesian form of the same idea. A tested Elo analogue (newcomer at its tier's average established rating) was worse (+0.007 to +0.029 log-loss), because newcomers to a tier are weaker than its established teams; the fitted tier middles of the smoother get this right. |
+| **One-off compression** (2024-03-01): + 0.4 × (2000 − R) below 2000 | undoes accumulated deflation | Sonas (2024): at +200 points favourites scored 68%, not 76%; ratings were "too spread out" | Kiming refits on all results daily: nothing accumulates. The equivalent check is the calibration slope (§3.2, §11), monthly. |
+| **Inactivity**: a player without a rated game for one year is listed inactive (not removed, rating unchanged) | keeps lists of active players without decaying ratings | no decay is the literature's consensus for Elo-type ratings; uncertainty grows instead (Glicko) | Kiming already: no decay, uncertainty grows; "inactive" is a table rule (§5.6, §8.7). |
+| **Time-control categories**: standard (≥ 60 min each for 60 moves, rising to 120/90 min by level; 60' + 30" made standard from November 2026), rapid (> 10 and < 60 min), blitz (≤ 10 min); three separate lists; a rapid/blitz rating starts from the standard one when a player has none | keeps different games apart | Sonas (2024) shows the three lists behave alike but blitz and rapid are noisier (at +500, 85% standard, 83% rapid, 82% blitz); the URS combines them | Kiming's live rating per time control borrows from the others (§8.2–8.3); §8.6 tests one overall number. |
+| **Monthly lists** | a published, final rating once a month | – | Kiming updates per round (§8.3) and keeps FIDE's list beside it. |
+
+**What Kiming takes from FIDE:**
+
+1. **The unit and the meaning of a gap** (400 points = 10:1), already shipped (§3.5).
+2. **A prior for newcomers, not a free start**: Kiming's tier middles are it (FIDE's two draws).
+3. **Watch the spread**: FIDE learned from Sonas's curves that its ratings had drifted too
+   wide; Kiming's monthly calibration slope per game is the same health check, automated.
+4. **No decay, an "inactive" label instead**: as FIDE, with per-game windows (§5.6) and
+   12 months in chess (§8.7).
+5. **Keep the published list beside the forecast**: FIDE's list is final and monthly; Kiming's
+   live rating moves per round and is labelled as Kiming's.
+
+What Kiming does *not* take: the K schedule (a smoother with uncertainty does it better), the
+400-point cap (no effect, and a forecast should use the real gap), floors (they bias ratings;
+FIDE's own floor history is part of its deflation story), and a one-off compression (nothing to
+compress in a model that refits).
+
+### 8.6 One overall chess rating (round 2)
+
+Round 1 left "one overall number" as an optional view (§8.3). This round tests it as a
+forecaster. Literature: the Universal Rating System rates every player from classical, rapid and
+blitz together, faster games counting less, on one classical-scale number (Sonas, Glickman,
+Miller & Rischard 2017); FIDE keeps three lists; Sonas (2024) shows the three behave alike but
+faster play is noisier (at a 500-point gap, 85% standard, 83% rapid, 82% blitz).
+
+Test (`chess-r2.ts overall`): each player's three live ratings (round 1's "specific" model: own
+list made live, rapid and blitz half classical); the overall rating = a weighted mean
+a_s·S + a_r·R + a_b·B over the lists the player has, the weights chosen on 2024 (a_s = 1,
+a_r ∈ {0, ½, 1}, a_b ∈ {0, ¼, ½, 1}); every model gets its own Davidson model per time control.
+Test: 2025-01 to 2026-11, 464,843 games, 3-way log-loss.
+
+| Rating | 3-way log-loss | Δ vs specific | Classical Δ [95% CI] | Rapid Δ [95% CI] | Blitz Δ [95% CI] |
+|---|--:|--:|---|---|---|
+| FIDE list of the game's time control | 0.9144 | +0.0066 | +0.0042 [+0.0038, +0.0046] | +0.0133 [+0.0116, +0.0149] | +0.0114 [+0.0097, +0.0131] |
+| **specific** per time control (round 1: own list live, rapid/blitz ½ classical) | **0.9078** | – | – | – | – |
+| overall, weights chosen on 2024 (1 / ½ / ¼) | 0.9104 | +0.0026 | +0.0031 [+0.0027, +0.0035] | +0.0006 [+0.0001, +0.0010] | +0.0022 [+0.0013, +0.0031] |
+| overall, equal weights (1 / 1 / 1) | 0.9157 | +0.0079 | +0.0112 [+0.0105, +0.0120] | +0.0007 [+0.0000, +0.0013] | −0.0013 [−0.0022, −0.0004] |
+
+(The classical-only number rates only players with a classical rating, 416,908 games, and is
+left out of the comparison.)
+
+- **One number forecasts worse than a rating per time control, in every time control**
+  (+0.0006 to +0.0031), though still better than FIDE's own lists in rapid and blitz. A
+  player's classical, rapid and blitz strengths share most, not all, of their information;
+  round 1's blend (half own list, half classical) already takes the shared part.
+- **As a ranking**, the overall number (weights 1 / ½ / ¼, i.e. 57% classical, 29% rapid, 14%
+  blitz) is the best single compromise on 2024 and mostly reads sensibly: Magnus Carlsen (FIDE
+  1503014) first at the end of 2024 and 2025, by about 50 points. At the end of 2023 Hikaru
+  Nakamura led it, carried by an inflated live blitz rating (next point).
+- A warning from the same table: Hikaru Nakamura's *live* blitz rating stood at 3229 at the end
+  of 2023, far above any FIDE blitz rating, because broadcasts include online events FIDE does not
+  rate and the live K (45) compounds over hundreds of fast games. The build must feed the live
+  rating only with FIDE-rated events (or give online events their own offset, §8.3) and tune K
+  per time control.
+
+**Recommendation:** forecasts and the main tables per time control (round 1's live rating). An
+**overall** table as a view, labelled "Kiming overall: classical 4/7, rapid 2/7, blitz 1/7",
+built from each player's active lists only (§8.7), updated per round with the live ratings. Not
+a replacement for any list.
+
+### 8.7 How long is "active" in chess, per time control (round 2)
+
+The owner's example: Hikaru Nakamura plays few classical games now. FIDE marks a player
+inactive after one year without a rated game in that list. The test (`chess-r2.ts activity`):
+the 100 players with the highest classical rating in the broadcasts, and their game days per
+time control.
+
+| Time control | Top-100 classical players with a broadcast game in it: last 6 / 12 / 24 months | Gaps between game days (median / 90th pct / 95th pct, days) | P(plays again within 12 months \| idle 6 months) |
+|---|---|---|---|
+| classical | 83 / 90 / 93 | 1 / 21 / 51 | 84% (63) |
+| rapid | 71 / 87 / 92 | 1 / 126 / 186 | 88% (119) |
+| blitz | 73 / 88 / 91 | 9 / 162 / 219 | 84% (129) |
+
+Hikaru Nakamura (FIDE 2016192), broadcast game days per year (classical / rapid / blitz): 2023
+27 / 17 / 6; 2024 26 / 12 / 9; 2025 9 / 12 / 14; 2026 3 / 3 / 10. Last game days: classical
+2026-03-21, rapid 2026-10-27, blitz 2026-08-15.
+
+- Rapid and blitz events are rarer than classical rounds: a top player's 90th-percentile gap
+  is 4–5 months in rapid and blitz, three weeks in classical. A 90-day rule would make most of
+  the elite "inactive" in blitz half the year.
+- After six idle months, 84–88% of top players play again within the next year, in every time
+  control: six months says little about retirement.
+- **Rule: 12 months per time control, as FIDE.** Placed in a time control's table if a game in
+  it in the last 12 months (FIDE's or a broadcast); after that, "inactive in classical since
+  March 2026" on the player's page, with the rating kept. Hikaru stays in the classical table
+  until 2027-03 and in rapid and blitz as long as he plays them. The overall view (§8.6) uses a
+  player's active lists only.
+
 ## 9. Rating history: how to keep it and show it
 
 ### 9.1 What the literature and the systems do
@@ -1044,6 +1402,32 @@ four times that.
 4. **Chess**: FIDE's own history, monthly, from FIDE's list archive (one download a month,
    about 30 MB a year for three lists, already the pattern of `fide.ts`), drawn as FIDE's line;
    Kiming's own line (§8) beside it, never instead of it.
+
+### 9.4 Rating history, re-checked (round 2)
+
+Round 1's granularity holds: **as known then**, a point per team per match day (production fits
+once a day, so nothing finer means anything) plus a weekly point while idle; **as known now**,
+a monthly point from one smoothing fit over all years. Round 2 adds three findings from
+building the "as known now" history for every game (§7.5):
+
+1. **Read each past month with the line-up of that month.** The shipped model reads a team's
+   strength with the line-up it fielded last. In a walk that adds results in order (production,
+   and every round 1 script) that is right. In a fit over all years it is not: the first era
+   run rated 2018's Astralis with its 2026 players, whose parts the 2018 window knows nothing
+   about, and dropped every team still active today from the 2016–2019 tables. The research copy
+   now takes each team's line-up as of the date (`lineupAsOf`, or the team's own part before
+   line-ups are known); the build must do the same (§12, phase 3).
+2. **Two-sided, ±730 days, is cheap enough to rebuild everything.** The monthly "as known now"
+   fit (results before *and* after each month, weighted by their distance) took 14 s (Rocket
+   League) to about 5 minutes (CS2, 125 months) per game on this machine while it was busy
+   with other work: all six games in well under the 15 minutes §12 sets for a rebuild.
+3. **With the blend (§4.6), store the blended point and both parts.** "As known then" keeps the
+   blended point, the smoother's deviation, and the two parts (smoother and filter) so a chart
+   can explain a jump. The filter is a pure function of the results in order and replays over
+   all years in seconds, so its state need not be stored, only versioned with the model.
+
+Storage stays as round 1 proposed (R2 files per game and year, versioned; Convex keeps the
+recent weeks). Sizes do not change with the blend (one more number a point).
 
 ## 10. Races and head-to-head speedruns
 
