@@ -22,7 +22,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useHistory } from "../lib/meetings";
 import { withheldOf } from "../lib/later";
 import { useRatings } from "../lib/ratings";
-import { KimingRating } from "./strength";
+import { KimingRating, TableMark } from "./strength";
 import { rankingLabel } from "./systems";
 import { useTeamHistory } from "../lib/rosters";
 import { achievements, didWin, scoreLine } from "../lib/view";
@@ -114,7 +114,14 @@ export function FollowButton({ follow, name }: { follow: Follow; name: string })
 export function Figures({
   figs,
 }: {
-  figs: { value: ReactNode; label: string; to?: { discipline: string; kiming?: boolean } }[];
+  figs: {
+    value: ReactNode;
+    label: string;
+    to?: { discipline: string; kiming?: boolean };
+    /** A state under the label, as a chip (`TableMark`); `dim` greys the figure with it. */
+    mark?: ReactNode;
+    dim?: boolean;
+  }[];
 }) {
   if (!figs.length) return null;
   return (
@@ -127,6 +134,7 @@ export function Figures({
             params={{ discipline: f.to.discipline }}
             search={f.to.kiming ? { by: "kiming" } : {}}
             className="bx-fig-go"
+            data-dim={f.dim ? "" : undefined}
           >
             <b>{f.value}</b>
             <span>
@@ -137,11 +145,13 @@ export function Figures({
                 <ChevronRight size={13} aria-hidden />
               </em>
             </span>
+            {f.mark ? <i className="bx-fig-mark">{f.mark}</i> : null}
           </Link>
         ) : (
-          <div key={f.label}>
+          <div key={f.label} data-dim={f.dim ? "" : undefined}>
             <b>{f.value}</b>
             <span>{f.label}</span>
+            {f.mark ? <i className="bx-fig-mark">{f.mark}</i> : null}
           </div>
         ),
       )}
@@ -880,7 +890,9 @@ export function TeamPage({ teamId }: { teamId: string }) {
           },
         ]
       : []),
-    // Kiming's own place and rating, where the rating is sure enough to place the team.
+    // Kiming's own place and rating, where the rating is sure enough to place the team; and
+    // where the table lists it greyed, or no longer places it for its roster or a new id
+    // (RATINGS-V2.md §11.3), the rating with that said beneath.
     ...(rating?.rank
       ? [
           {
@@ -892,9 +904,23 @@ export function TeamPage({ teamId }: { teamId: string }) {
             ),
             label: "Kiming rating",
             to: { discipline: team.discipline, kiming: true },
+            mark: rating.rebuilt ? <TableMark rating={rating} board={board} /> : undefined,
           },
         ]
-      : []),
+      : rating && (rating.idle || rating.left || rating.into)
+        ? [
+            {
+              value: String(rating.rating),
+              label: "Kiming rating",
+              // A greyed team is in the table, without a number; the others are not.
+              ...(rating.idle && !rating.left && !rating.into
+                ? { to: { discipline: team.discipline, kiming: true } }
+                : {}),
+              mark: <TableMark rating={rating} board={board} />,
+              dim: true,
+            },
+          ]
+        : []),
     ...(hiding
       ? kept.length + olderYear.length
         ? [{ value: String(kept.length + olderYear.length), label: `Matches in ${thisYear}` }]

@@ -12,7 +12,7 @@ import { Go } from "./links";
 import { orgById, orgIdOfName, orgSide } from "./orgs";
 import { PlaceRows, SystemTabs, dayOf } from "./ranking";
 import { CardSky } from "./sky";
-import { type SystemId, formLeaders, rankedGames, useSystems } from "./systems";
+import { type SystemId, formLeaders, placedOnly, rankedGames, useSystems } from "./systems";
 import { Disc, GameIcon, TopCard } from "./ui";
 
 /** How far back "lately" reaches for form. */
@@ -96,10 +96,10 @@ function GameRankings({ own, game, one }: { own: Board; game: DisciplineId; one:
       </section>
       {one ? (
         <div className="bx-rx-stats">
-          {kiming ? <RatingRange system={kiming} board={board} /> : null}
+          {kiming ? <RatingRange system={placedOnly(kiming)} board={board} /> : null}
           {kiming ? <Leagues game={game} board={board} /> : null}
           {kiming && official && official.unit === "points" ? (
-            <SideBySide left={official} right={kiming} board={board} />
+            <SideBySide left={official} right={placedOnly(kiming)} board={board} />
           ) : null}
           {official?.moves ? <Movers system={official} board={board} /> : null}
           <FormLeaders forms={forms} board={own} days={FORM_DAYS} />

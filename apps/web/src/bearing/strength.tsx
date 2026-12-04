@@ -1,7 +1,15 @@
 import "./pages-rank.css";
-import type { StrengthPoint } from "@bearing/domain/predict";
+import {
+  type ChessList,
+  type StrengthPoint,
+  chessActive,
+  chessCutoff,
+  chessLastOf,
+} from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
-import { type ReactNode, useId } from "react";
+import { ArrowRight, ChevronRight, Moon, Repeat2, UserRoundX } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { usePlayerHistory } from "../lib/history";
 import {
   type SeasonRating,
   groupName,
@@ -15,6 +23,88 @@ import {
 } from "../lib/ratings";
 import { AboutRatings } from "./about-ratings";
 import type { Board } from "./board";
+import { Go } from "./links";
+
+/**
+ * What Kiming's table says of a team beyond its number (RATINGS-V2.md §11.3), as a chip: its state
+ * in colour and a word or two. `rebuilt`: it kept only a minority of its line-up, within its 10
+ * series since. `idle`: listed greyed, with the day it last played. `left`: its roster core plays
+ * for another team, which the chip leads to; `into`: its id carries on as another (a rename).
+ */
+export function TableMark({ rating, board }: { rating: Rated; board: Board }) {
+  if (rating.into) return <MovedTag kind="into" to={rating.into} />;
+  if (rating.left) return <MovedTag kind="left" to={rating.left} />;
+  if (rating.idle)
+    return (
+      <span className="bx-rt" data-k="idle">
+        <Moon size={12} aria-hidden />
+        Last played {board.times.date(rating.lastPlayed)}
+      </span>
+    );
+  if (rating.rebuilt) return <RosterTag kind="rebuilt" />;
+  return null;
+}
+
+/** A rebuilt roster's chip, in a table's row as on a team's page. */
+export function RosterTag({ kind }: { kind: "rebuilt" }) {
+  return (
+    <span className="bx-rt" data-k={kind}>
+      <Repeat2 size={12} aria-hidden />
+      Rebuilt roster
+    </span>
+  );
+}
+
+/** FIDE's lists, in the words a page uses for their time controls. */
+const CHESS_LISTS: readonly { list: ChessList; word: string }[] = [
+  { list: "standard", word: "classical" },
+  { list: "rapid", word: "rapid" },
+  { list: "blitz", word: "blitz" },
+];
+
+const MONTH = new Intl.DateTimeFormat(undefined, {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/**
+ * RATINGS-V2.md §8.7: the time controls a chess player has not played in for a year, by their
+ * games on record, each with the month of their last game in it. They are off that FIDE list;
+ * the rating stays. A time control with no game on record at all says nothing.
+ */
+export function ChessIdle({ pid }: { pid: string }) {
+  const history = usePlayerHistory(pid);
+  const [now] = useState(Date.now);
+  if (history.state !== "ready" || !history.games) return null;
+  const last = chessLastOf(history.games);
+  const cutoff = chessCutoff(now, history.through);
+  const idle = CHESS_LISTS.filter(({ list }) => last[list] && !chessActive(last[list], cutoff));
+  if (!idle.length) return null;
+  return (
+    <div className="bx-rts">
+      {idle.map(({ list, word }) => (
+        <span key={list} className="bx-rt" data-k="idle">
+          <Moon size={12} aria-hidden />
+          Inactive in {word} since {MONTH.format(Date.parse(`${last[list]}T12:00:00Z`))}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Where the team went, as a chip that leads there: its core's new team, or its new id. */
+function MovedTag({ kind, to }: { kind: "left" | "into"; to: { team: string; name: string } }) {
+  return (
+    <Go to={{ kind: "team", id: to.team }} className="bx-rt" data-k={kind}>
+      {kind === "left" ? <UserRoundX size={12} aria-hidden /> : null}
+      <span>{kind === "left" ? "Roster left" : "Now"}</span>
+      {kind === "left" ? <ArrowRight size={12} aria-label="to" /> : null}
+      <b>{to.name || "another team"}</b>
+      <ChevronRight size={12} aria-hidden />
+    </Go>
+  );
+}
 
 /**
  * A team's Kiming rating on its page (RATINGS.md §9): the strength now with how far it may be
@@ -52,6 +142,7 @@ export function KimingRating({
           <small aria-label={`give or take ${rating.deviation}`}>±{rating.deviation}</small>
           {rating.rank ? <span>#{rating.rank}</span> : null}
         </div>
+        <TableMark rating={rating} board={board} />
         {history.length > 1 ? <Weeks points={history} board={board} /> : null}
         {season ? <Season season={season} board={board} /> : null}
       </div>

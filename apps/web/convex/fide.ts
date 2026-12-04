@@ -1,4 +1,20 @@
+import {
+  type DirectoryShard,
+  HISTORY_HOST,
+  type HistoryManifest,
+  type PlayerList,
+  historyKeys,
+  historyRoot,
+  shardOf,
+} from "@bearing/domain/chess-history";
 import { countryOfFederation, fideNames } from "@bearing/domain/lichess";
+import {
+  type ChessLast,
+  chessActive,
+  chessCutoff,
+  chessLastOf,
+  chessLastOfBoth,
+} from "@bearing/domain/predict";
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -36,10 +52,11 @@ import { fideFound, fidePlace, fidePlayer } from "./validators";
  *
  * Lichess marks a player inactive only when FIDE counts them inactive in every time control they
  * are rated in; those are left out of all three lists, as FIDE leaves the inactive out of its
- * own. Inactivity in one list alone is not in Lichess's answer, and such a player stays in; the
- * page says so. Compared with FIDE's own top 100 of December 2026, that put 6 such players on the
- * standard list (Karjakin, Svidler, ...), and about 40 on the rapid and on the blitz list, where
- * many strong players have not played for a year.
+ * own. Inactivity in one list alone is not in Lichess's answer (compared with FIDE's own top 100
+ * of December 2026, that kept 6 such players on the standard list and about 40 on the rapid and on
+ * the blitz list), so it is read from Kiming's own record of games (RATINGS-V2.md §8.7,
+ * `playedOf`): a player is on a list only with a game in that time control within the year the
+ * record reaches back from its last month. The rating itself is not touched.
  *
  * Once a month, on the third (FIDE publishes on the first; Lichess reads it every night at
  * four), and by hand: `npx convex run fide:refresh`.
@@ -108,15 +125,23 @@ export function foundOf(raw: LichessFidePlayer): Found | null {
  * equal ratings sharing a place as in FIDE's own lists, a hundred at most. Only ratings at the
  * watch line or above: below it not everyone is asked.
  */
-export function rankOf(found: Found[], list: FideList): Place[] {
+export function rankOf(found: Found[], list: FideList, now = Date.now()): Place[] {
   const active = found
-    .filter((f) => !f.inactive && (f[list] ?? 0) >= WATCH)
+    .filter((f) => !f.inactive && (f[list] ?? 0) >= WATCH && activeIn(f, list, now))
     .sort((a, b) => b[list]! - a[list]! || a.name.localeCompare(b.name));
   let rank = 0;
   return active.slice(0, TOP).map((f, i) => {
     if (i === 0 || active[i - 1]![list] !== f[list]) rank = i + 1;
     return { id: `fide-${f.id}`, rank, rating: f[list]! };
   });
+}
+
+/**
+ * §8.7: whether a player has played in a list's time control within the year, by Kiming's record
+ * of games (`played`). A player whose record could not be read is taken as active, as before.
+ */
+export function activeIn(f: Pick<Found, "played">, list: FideList, now: number): boolean {
+  return !f.played || chessActive(f.played[list], chessCutoff(now, f.played.through));
 }
 
 /** Everyone on any of the lists, once, as the screens show them. */
@@ -253,6 +278,60 @@ export const next = internalQuery({
 
 const answer = v.object({ id: v.number(), found: v.optional(fideFound) });
 
+/** Kiming's record of games: the broadcasts first, then the older games' root. */
+const RECORD = [historyRoot("lichess-broadcast"), historyRoot("lumbra")] as const;
+
+/** A file of the record: undefined where it is not there, null where it could not be read. */
+async function recordFile<T>(key: string): Promise<T | null | undefined> {
+  const response = await fetch(`${HISTORY_HOST}/${key}`, {
+    headers: { Accept: "application/json", "User-Agent": AGENT },
+  }).catch(() => null);
+  if (response?.status === 404) return undefined;
+  if (!response?.ok) return null;
+  return (await response.json().catch(() => null)) as T | null;
+}
+
+/** A player's last game in each time control in one root of the record; null if unreadable. */
+async function lastIn(root: string, manifest: HistoryManifest, pid: string) {
+  const shard = shardOf(pid, manifest.hashes.length);
+  const directory = await recordFile<DirectoryShard>(
+    historyKeys.shard(root, shard, manifest.hashes[shard]!),
+  );
+  if (!directory) return null;
+  const entry = directory.players[pid];
+  if (!entry) return {};
+  const list =
+    entry.games ??
+    (entry.list ? await recordFile<PlayerList>(historyKeys.list(root, pid, entry.list)) : null);
+  if (!list) return null;
+  return chessLastOf(list.g.map((g) => ({ day: g[1], speed: g[11], mark: g[12] })));
+}
+
+/**
+ * RATINGS-V2.md §8.7: a player's last game in each time control, as the record of games has it,
+ * read as the player pages read it. The older games' root is asked only where the broadcasts
+ * leave a list the player is rated in without a game in the year. Undefined where the record
+ * could not be read: the player is then taken as active.
+ */
+export async function playedOf(
+  found: Found,
+  manifests: readonly (HistoryManifest | null | undefined)[],
+  now = Date.now(),
+): Promise<Found["played"]> {
+  const [broadcasts, older] = manifests;
+  if (!broadcasts) return undefined;
+  const pid = `fide-${found.id}`;
+  let last: ChessLast | null = await lastIn(RECORD[0], broadcasts, pid);
+  if (!last) return undefined;
+  const cutoff = chessCutoff(now, broadcasts.to);
+  if (older && LISTS.some((list) => found[list] && !chessActive(last![list], cutoff))) {
+    const more = await lastIn(RECORD[1], older, pid);
+    if (!more) return undefined;
+    last = chessLastOfBoth(last, more);
+  }
+  return { through: broadcasts.to, ...last };
+}
+
 /**
  * Lichess's answers for some of the players: they leave the queue, and the strong ones are kept.
  * When the queue is empty the lists are put together and the refresh ends. Says how many are left.
@@ -286,7 +365,7 @@ export const note = internalMutation({
  */
 async function settle(ctx: MutationCtx, found: Found[], asked: number) {
   const day = new Date().toISOString().slice(0, 10);
-  const [standard, rapid, blitz] = LISTS.map((list) => rankOf(found, list)) as [
+  const [standard, rapid, blitz] = LISTS.map((list) => rankOf(found, list, Date.now())) as [
     Place[],
     Place[],
     Place[],
@@ -424,6 +503,18 @@ export const ask = internalAction({
               : null;
             const found = raw?.id === id ? foundOf(raw) : null;
             answers.push({ id, ...(found && { found }) });
+          }
+          // What the record of games says of each, all at once: it is Kiming's own, not Lichess.
+          if (answers.some((a) => a.found)) {
+            const manifests = await Promise.all(
+              RECORD.map((root) => recordFile<HistoryManifest>(historyKeys.players(root))),
+            );
+            await Promise.all(
+              answers.map(async (a) => {
+                const played = a.found && (await playedOf(a.found, manifests));
+                if (a.found && played) a.found.played = played;
+              }),
+            );
           }
           left = answers.length
             ? await ctx.runMutation(internal.fide.note, { answers })

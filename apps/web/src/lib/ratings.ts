@@ -36,7 +36,10 @@ function useWithheld(): Set<string> {
   return withheldOf(useAtlas());
 }
 
-/** A game's best-rated teams, in order; undefined while they are on their way. */
+/**
+ * A game's table as listed, in rating order (RATINGS-V2.md §11.3): the placed teams with their
+ * number and, among them, the greyed ones without (`idle`); undefined while on its way.
+ */
 export function useTopRatings(game: string): Rated[] | undefined {
   const withheld = useWithheld();
   const top = useTopRated(game);
@@ -55,7 +58,9 @@ function useTopRated(game: string): Rated[] | undefined {
   const sample = useQuery({ ...sampleQuery, enabled: !reader && rated });
   if (!rated) return [];
   if (reader) return stored.data;
-  return sample.data?.filter((r) => r.game === game && r.rank).sort((x, y) => x.rank! - y.rank!);
+  return sample.data
+    ?.filter((r) => r.game === game && r.listed)
+    .sort((x, y) => x.listed! - y.listed!);
 }
 
 /** The ratings of the teams named, by team; those without one are left out. */

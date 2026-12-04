@@ -607,6 +607,18 @@ export const fideFound = v.object({
   standard: v.optional(v.number()),
   rapid: v.optional(v.number()),
   blitz: v.optional(v.number()),
+  /**
+   * RATINGS-V2.md §8.7: their last game in each time control in Kiming's record of games, and
+   * the month the record reaches to. Absent where the record could not be read.
+   */
+  played: v.optional(
+    v.object({
+      through: v.string(),
+      standard: v.optional(v.string()),
+      rapid: v.optional(v.string()),
+      blitz: v.optional(v.string()),
+    }),
+  ),
 });
 
 export const follow = v.object({

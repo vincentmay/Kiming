@@ -36,6 +36,145 @@
   background: var(--chip);
 }
 
+/* A figure's state under its label (`TableMark`): a greyed figure keeps its place, quieter. */
+.bx-fig-mark {
+  display: block;
+  margin-top: 8px;
+  font-style: normal;
+}
+.bx-figs > [data-dim] > b {
+  color: var(--soft);
+  opacity: 0.7;
+}
+
+/* ---- Kiming's table marks (RATINGS-V2.md §11.3): a small chip, the state in its colour ---- */
+
+.bx .bx-rt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border-radius: 10px;
+  background: var(--chip, var(--sunk));
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.bx .bx-rt b {
+  font-weight: 800;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx .bx-rt svg {
+  flex: none;
+}
+.bx .bx-rt[data-k="rebuilt"] {
+  background: var(--tag, var(--accent-soft));
+  color: var(--tag-ink, var(--accent));
+}
+/* Several chips in a row, below a top card's facts. */
+.bx .bx-rts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+/* Where a team went: the chip leads there. */
+.bx a.bx-rt {
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx a.bx-rt > svg:last-child {
+  opacity: 0.6;
+  margin-left: -1px;
+}
+@media (hover: hover) {
+  .bx a.bx-rt:hover {
+    background: color-mix(in srgb, currentColor 16%, transparent);
+  }
+}
+.bx a.bx-rt:active {
+  transform: scale(0.96);
+}
+.bx a.bx-rt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* On a top card the chips are glass, the words white; a rebuilt roster's in the card's tag. */
+.bx-stage .bx-rt {
+  height: 26px;
+  padding: 0 11px 0 9px;
+  border-radius: 13px;
+  font-size: 12.5px;
+  color: #fff;
+  max-width: 100%;
+}
+.bx-stage .bx-rt[data-k="rebuilt"] {
+  color: var(--tag-ink);
+}
+/* A figure's own type is large; a chip in it keeps its own. */
+.bx .bx-figs .bx-rt b,
+.bx .bx-figs .bx-rt span {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: inherit;
+  color: inherit;
+}
+.bx .bx-figs .bx-rt span {
+  font-weight: inherit;
+}
+/* In a team's rating panel, under the figure. */
+.bx-kr-now + .bx-rt {
+  margin-top: 8px;
+}
+/* In a table's row, before the rest of its line. */
+.bx-rr-who small .bx-rt {
+  height: 18px;
+  margin-right: 6px;
+  font-size: 11px;
+}
+.bx-rr-who small:has(.bx-rt) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 3px;
+  min-width: 0;
+}
+/* The rest of the line goes whole below the chip where both do not fit. */
+.bx-rr-who small:has(.bx-rt) > * {
+  flex: none;
+  max-width: 100%;
+}
+
+/* A greyed place: listed in rating order, without a number, quieter in every part. */
+.bx-rr-row[data-k="idle"] .bx-rr-n {
+  display: flex;
+  justify-content: flex-end;
+  color: var(--ink3);
+}
+.bx-rr-row[data-k="idle"] > :nth-child(2) {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.bx-rr-row[data-k="idle"] .bx-rr-who b,
+.bx-rr-row[data-k="idle"] .bx-rr-v {
+  color: var(--ink3);
+}
+.bx-rr-row[data-k="idle"] .bx-range,
+.bx-rr-row[data-k="idle"] .bx-spark {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
 /* ---- The tab ---- */
 
 .bx .bx-rx-games {

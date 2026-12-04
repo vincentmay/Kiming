@@ -2,7 +2,7 @@ import "./pages-event.css";
 import "./pages-rank.css";
 import type { Ranking } from "@bearing/domain";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, Star } from "lucide-react";
+import { ChevronDown, Moon, Star } from "lucide-react";
 import { useState } from "react";
 import type { Board } from "./board";
 import { useBoard } from "./board";
@@ -21,6 +21,7 @@ import { AboutRatings } from "./about-ratings";
 import { LeaguePicks, Leagues } from "./leagues";
 import { Back, Go } from "./links";
 import { CardSky } from "./sky";
+import { RosterTag } from "./strength";
 import { FollowButton } from "./team";
 import {
   KIMING_RATING,
@@ -28,6 +29,7 @@ import {
   type System,
   type SystemId,
   keepersOf,
+  placedOnly,
   rankedGames,
   useSystems,
 } from "./systems";
@@ -105,9 +107,14 @@ export function PlaceRows({
             ].filter(Boolean)
           : [];
         const tag = full ? p.leagueName : undefined;
+        // RATINGS-V2.md §11.3: a greyed place, listed in rating order without a number, says
+        // when the team last played, in the short table as in the long one.
+        const idle = !!p.idle && !!p.lastPlayed;
         const body = (
           <>
-            <span className="bx-rr-n">{p.rank}</span>
+            <span className="bx-rr-n">
+              {idle ? <Moon size={14} aria-label="Inactive" /> : p.rank}
+            </span>
             <Mark place={p} board={board} size={30} />
             <span className="bx-rr-who">
               <b>
@@ -116,9 +123,12 @@ export function PlaceRows({
                   <Star size={13} className="bx-starred" aria-label="You follow this" />
                 ) : null}
               </b>
-              {sub.length || tag ? (
+              {idle ? (
+                <small>Last played {times.date(p.lastPlayed!)}</small>
+              ) : sub.length || tag || p.rebuilt ? (
                 <small>
-                  <Meta wrap facts={[fact.tag(tag), ...sub]} />
+                  {p.rebuilt ? <RosterTag kind="rebuilt" /> : null}
+                  {sub.length || tag ? <Meta wrap facts={[fact.tag(tag), ...sub]} /> : null}
                 </small>
               ) : null}
             </span>
@@ -138,12 +148,13 @@ export function PlaceRows({
           </>
         );
         const key = p.id || p.name;
+        const state = idle ? "idle" : undefined;
         return to ? (
-          <Go key={key} to={{ kind: to.kind, id: to.id }} className="bx-rr-row">
+          <Go key={key} to={{ kind: to.kind, id: to.id }} className="bx-rr-row" data-k={state}>
             {body}
           </Go>
         ) : (
-          <div key={key} className="bx-rr-row">
+          <div key={key} className="bx-rr-row" data-k={state}>
             {body}
           </div>
         );
@@ -318,11 +329,11 @@ export function RankingPage({
             </>
           ) : null}
           {system.places.some((p) => p.deviation) ? (
-            <RatingRange system={system} board={board} />
+            <RatingRange system={placedOnly(system)} board={board} />
           ) : null}
           {system.moves ? <Movers system={system} board={board} /> : null}
           {kiming && official && official.unit === "points" && !league ? (
-            <SideBySide left={official} right={kiming} board={board} />
+            <SideBySide left={official} right={placedOnly(kiming)} board={board} />
           ) : null}
           {kimingShown && !league ? <Leagues game={discipline} board={board} /> : null}
         </div>
