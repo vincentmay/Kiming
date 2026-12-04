@@ -31,7 +31,7 @@ const TUNE = [DAY0("2024-01-01"), DAY0("2025-01-01")] as const;
 const TEST = [DAY0("2025-01-01"), DAY0("2026-12-01")] as const;
 const SPEEDS = ["s", "r", "b"] as const;
 
-interface Row {
+export interface Row {
   i: number;
   d: number; // white − black, points
   L: number; // mean level
@@ -50,11 +50,11 @@ export function probs(r: Row, t: number[]): [number, number, number] {
   const z = pw + pb + nu;
   return [pw / z, nu / z, pb / z];
 }
-const lossOf = (r: Row, t: number[]) => {
+export const lossOf = (r: Row, t: number[]) => {
   const [w, d, l] = probs(r, t);
   return -Math.log(Math.max(1e-12, r.s === 1 ? w : r.s === 0 ? l : d));
 };
-const meanLoss = (rows: Row[], t: number[]) => rows.reduce((s, r) => s + lossOf(r, t), 0) / rows.length;
+export const meanLoss = (rows: Row[], t: number[]) => rows.reduce((s, r) => s + lossOf(r, t), 0) / rows.length;
 
 /** Nelder–Mead, enough for six smooth parameters. */
 export function minimize(f: (x: number[]) => number, x0: number[], steps: number[], iters = 600): number[] {
@@ -197,7 +197,7 @@ function rowsOf(games: ChessGame[], rs: ({ rw: number; rb: number } | undefined)
   return rows;
 }
 
-function pairedEvents(a: Row[], ta: number[], b: Row[], tb: number[], seed = 5) {
+export function pairedEvents(a: Row[], ta: number[], b: Row[], tb: number[], seed = 5) {
   const evs = new Map<string, { s: number; n: number }>();
   let tot = 0;
   for (let k = 0; k < a.length; k++) {

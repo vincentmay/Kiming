@@ -372,7 +372,9 @@ export class Strengths {
     const R0 = L0 + NL;
     const size = n + m + K + NL + NR;
     const lambda = Math.LN2 / (o.halfLife * DAY);
-    const recs = o.twoSided ? this.recs : this.recs.filter((r) => r.at < now);
+    const recs = o.twoSided
+      ? this.recs.filter((r) => Math.abs(r.at - now) <= 730 * DAY)
+      : this.recs.filter((r) => r.at < now);
     const R = recs.length;
     const weights = Float64Array.from(
       recs,
