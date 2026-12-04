@@ -54,7 +54,7 @@ function Row({ m, game }: { m: MeasureResult; game: Performance["game"] }) {
 
 export function PerformanceBlock({ perf }: { perf: Performance }) {
   const role = ROLES[perf.game][perf.role];
-  const level = LEVELS[perf.level];
+  const level = LEVELS[perf.game][perf.level] ?? "";
   const source = SOURCE[perf.game];
   const heading = (
     <h2 className="bx-h2">

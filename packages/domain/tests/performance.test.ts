@@ -53,6 +53,12 @@ describe("a League map from stored lines", () => {
     const a = lolPerfMap({ at: 0, level: 1, clock: 1800, lines: lolLines() })!;
     const b = lolPerfMap({ at: 5, level: 2, clock: 1800, lines: lolLines().reverse() })!;
     expect(a.key).toBe(b.key);
+    // The store's match may list red first: the same map.
+    const blueFirst = lolLines().map((l) => (l.side ? l : { ...l, kills: l.kills + 1 }));
+    const redFirst = blueFirst.map((l) => ({ ...l, side: 1 - l.side }));
+    expect(lolPerfMap({ at: 0, level: 1, clock: 1800, lines: redFirst })!.key).toBe(
+      lolPerfMap({ at: 0, level: 1, clock: 1800, lines: blueFirst })!.key,
+    );
     const other = lolLines();
     other[3] = { ...other[3]!, kills: 9 };
     expect(lolPerfMap({ at: 0, level: 1, clock: 1800, lines: other })!.key).not.toBe(a.key);
@@ -110,8 +116,9 @@ describe("Dota 2 positions and maps", () => {
     );
 
   test("a parsed map: positions from lanes, minute 10 only where all three values are", () => {
-    const map = dotaPerfMap({ matchId: 77, at: NOW, level: 1, seconds: 2400, players: players() })!;
+    const map = dotaPerfMap({ matchId: 77, at: NOW, seconds: 2400, players: players() })!;
     expect(map.key).toBe("od-77");
+    expect(map.level).toBe(1);
     expect(map.lines.slice(0, 5).map((l) => l.role)).toEqual([0, 1, 2, 3, 4]);
     expect(map.lines[0]!.g10).toBe(4000);
     expect(map.lines[4]!.g10).toBeUndefined();
@@ -122,7 +129,6 @@ describe("Dota 2 positions and maps", () => {
       dotaPerfMap({
         matchId: 1,
         at: NOW,
-        level: 1,
         seconds: 2400,
         players: players([0, 0, 0, 1, 2]),
       }),
@@ -130,7 +136,7 @@ describe("Dota 2 positions and maps", () => {
     const lacking = players();
     lacking[2] = { ...lacking[2]!, gold: null };
     expect(
-      dotaPerfMap({ matchId: 1, at: NOW, level: 1, seconds: 2400, players: lacking }),
+      dotaPerfMap({ matchId: 1, at: NOW, seconds: 2400, players: lacking }),
     ).toBeUndefined();
   });
 });

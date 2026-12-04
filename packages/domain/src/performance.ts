@@ -33,7 +33,7 @@ import { positionIndex } from "./squad.ts";
  */
 
 export type PerfGame = "lol" | "dota2";
-/** 1: events of tiers S and A; 2: tier B (and OpenDota's "professional" leagues in the history). */
+/** League: 1 for events of tiers S and A, 2 for tier B. Dota 2: always 1 (`LEVELS`). */
 export type PerfLevel = 1 | 2;
 
 export const WINDOW_DAYS = 365;
@@ -166,7 +166,7 @@ export const measuresOf = (game: PerfGame) => MEASURES.filter((m) => m.games.inc
  * How far a player's percentile typically moves from one 12 months to the next, per measure: the
  * median absolute change among players with `MIN_MAPS` in the same role and level in two
  * consecutive windows (calendar years 2021–2025, then the 12 months to 2026-12-01), on the study's
- * data (`spread.ts` in scripts/research/ratings/players; 839 League and 2,175 Dota 2 player
+ * data (`spread.ts` in scripts/research/ratings/players; 839 League and 2,742 Dota 2 player
  * pairs). The band is the percentile plus and minus this: half of all players stood inside such a
  * band a year later.
  */
@@ -176,11 +176,11 @@ export const SPREAD: Record<PerfGame, Partial<Record<MeasureKey, number>>> = {
     kp: 13,
     goldShare: 14,
     dmgShare: 16,
-    deaths10: 10,
+    deaths10: 9,
     goldDiff: 17,
     csDiff: 15,
     gold10Diff: 17,
-    xp10Diff: 17,
+    xp10Diff: 18,
     lh10Diff: 17,
   },
 };
@@ -202,7 +202,16 @@ export const ROLES: Record<PerfGame, readonly { name: string; many: string }[]> 
   ],
 };
 
-export const LEVELS: Record<PerfLevel, string> = { 1: "Tier S–A events", 2: "Tier B events" };
+/**
+ * What a level is called. League has two: tiers S–A and tier B. Dota 2 has one: OpenDota rates
+ * too few of the year's leagues "premium" to make a top level of its own (147 of some 7,100 maps
+ * from 2025-12 to 2026-11), so its "premium" and "professional" leagues, and Kiming's tiers S–B,
+ * are one level, "professional leagues".
+ */
+export const LEVELS: Record<PerfGame, Partial<Record<PerfLevel, string>>> = {
+  lol: { 1: "Tier S–A events", 2: "Tier B events" },
+  dota2: { 1: "professional leagues" },
+};
 
 /** The competition level of an event's tier; tiers C and D are not compared. */
 export function levelOf(tier: Tournament["tier"] | string | undefined): PerfLevel | undefined {
@@ -231,13 +240,17 @@ const n = (x: number | undefined): x is number => typeof x === "number" && Numbe
 
 /**
  * League's maps have no shared id between the wiki's history and the store's matches, so a map is
- * known by its lines: the ten players' kills, deaths, assists, gold and minions in a fixed order.
+ * known by its lines: the ten players' kills, deaths, assists, gold and minions by role, the two
+ * sides in a fixed order whichever the store's match lists first (the wiki lists blue first).
  */
 export function lolPerfKey(lines: readonly PerfLine[]): string {
-  const text = [...lines]
-    .sort((x, y) => x.side - y.side || x.role - y.role)
-    .map((l) => `${l.k}/${l.d}/${l.a}/${l.gold}/${l.cs}`)
-    .join("|");
+  const sideText = (side: number) =>
+    lines
+      .filter((l) => l.side === side)
+      .sort((x, y) => x.role - y.role)
+      .map((l) => `${l.k}/${l.d}/${l.a}/${l.gold}/${l.cs}`)
+      .join("|");
+  const text = [sideText(0), sideText(1)].sort().join("||");
   // FNV-1a, twice over with different seeds: 64 bits are plenty for some ten thousand maps a year.
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193 ^ 0x5bd1e995;
@@ -345,12 +358,12 @@ export interface DotaPerfInput {
 
 /**
  * A Dota 2 map: ten lines with net worth, last hits and hero damage, a lane for most players (a
- * side where fewer than three have one is not placed), and at least 10 minutes played.
+ * side where fewer than three have one is not placed), and at least 10 minutes played. Every
+ * Dota 2 map is of the one level (`LEVELS`).
  */
 export function dotaPerfMap(input: {
   matchId: number | string;
   at: number;
-  level: PerfLevel;
   seconds: number | undefined;
   players: readonly DotaPerfInput[];
 }): PerfMap | undefined {
@@ -390,7 +403,7 @@ export function dotaPerfMap(input: {
     key: `od-${input.matchId}`,
     game: "dota2",
     at: input.at,
-    level: input.level,
+    level: 1,
     minutes: seconds / 60,
     lines,
   };

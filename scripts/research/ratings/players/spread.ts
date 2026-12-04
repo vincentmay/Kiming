@@ -46,7 +46,8 @@ function toPerf(m: PMap): PerfMap {
     key: m.id,
     game: m.game as PerfGame,
     at: m.at,
-    level: m.game === "lol" || m.tier === "premium" ? 1 : 2,
+    // As the app: League's study data are all of the top level; Dota 2 has one level.
+    level: 1,
     minutes: m.minutes,
     lines,
   };

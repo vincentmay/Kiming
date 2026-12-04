@@ -272,7 +272,8 @@ export const enrich = internalAction({
         const maps = findMaps(pro, target.sides, target.scheduledAt, winners);
         if (!maps) continue;
         const rosters = target.sides.map((s) => s.players);
-        const level = levelOf(target.tier);
+        // Only the tiers the job follows anyway (S to B) are compared; Dota 2 has one level.
+        const compared = !!levelOf(target.tier);
         const games = [];
         const perf: PerfMap[] = [];
         for (const { map, radiant } of maps) {
@@ -281,11 +282,10 @@ export const enrich = internalAction({
           if (!detail?.players?.length) break;
           const read = readMatch(detail, radiant, heroes, rosters);
           const one =
-            level &&
+            compared &&
             dotaPerfMap({
               matchId: detail.match_id,
               at: detail.start_time * 1000,
-              level,
               seconds: detail.duration ?? undefined,
               players: perfPlayersOf(detail, read.lines ?? []),
             });
