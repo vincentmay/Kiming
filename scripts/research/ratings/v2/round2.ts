@@ -6,6 +6,7 @@
  *   node round2.ts regions <base> <spec…>            §4.8: Δ on test, split by same/cross region
  *   node round2.ts stages <base> <spec…>             §4.9: Δ on test by stage and tier
  *   node round2.ts stagecal <spec>                   §4.9: are finals more/less predictable?
+ *   node round2.ts final <smoother> <partner> [w]     §11: the proposed forecast vs shipped and M0
  *   node round2.ts versus <smoother> <b> <c>          §4.10: blend with b vs blend with c
  *   node round2.ts stagefit <spec>                   §4.9: does a stretch per stage help on test?
  *
@@ -303,6 +304,24 @@ function versus(a: string, b: string, c: string) {
   }
 }
 
+/**
+ * `final <smoother> <partner> <w>`: §11's proposed forecast (w · smoother + (1 − w) · partner on
+ * the log-odds) on the test window, against the shipped model and the site before 2026-12 (M0).
+ */
+function final(a: string, b: string, w: number) {
+  console.log(`| Game | Test log-loss | Δ vs shipped [95% CI] | Δ vs M0 [95% CI] | Calibration slope [95% CI] |`);
+  console.log("|---|--:|---|---|---|");
+  for (const g of GAMES) {
+    const F = mixChances(testRows(rows(g, a)), testRows(rows(g, b)), w);
+    const S = testRows(rowsFor(g, "ship"));
+    const M = testRows(rowsFor(g, "M0"));
+    const sl = slopeCI(F);
+    console.log(
+      `| ${GAME_NAME[g]} | ${fmt(ll(F))} | ${ci(pairedDiff(S as Scored[], F as Scored[]))} | ${ci(pairedDiff(M as Scored[], F as Scored[]))} | ${sl.b.toFixed(2)} [${sl.lo.toFixed(2)}, ${sl.hi.toFixed(2)}] |`,
+    );
+  }
+}
+
 if (import.meta.main) {
   const [cmd, ...a] = process.argv.slice(2);
   if (cmd === "blend") blend(a[0]!, a[1]!);
@@ -311,6 +330,7 @@ if (import.meta.main) {
   else if (cmd === "stages") stages(a[0]!, a.slice(1));
   else if (cmd === "stagecal") stagecal(a[0]!);
   else if (cmd === "stagefit") stagefit(a[0]!);
+  else if (cmd === "final") final(a[0]!, a[1]!, Number(a[2] ?? 0.7));
   else if (cmd === "versus") versus(a[0]!, a[1]!, a[2]!);
   else console.error("usage: round2.ts blend|stack|regions|stages|stagecal …");
 }
