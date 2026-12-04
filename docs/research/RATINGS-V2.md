@@ -247,6 +247,10 @@ over-confident, i.e. gaps too big):
 | Siege | 7 | – |
 | Rocket League | 9 | – |
 
+Siege and Rocket League have fewer than ten teams under the shipped gate (deviation < 75)
+today, too few for this row; their teams play fewer series, so fewer are sure enough. That is
+a table rule question (§5.5), not a scale one.
+
 What this shows:
 
 - **The owner's example does not happen on this scale**: no game has had a #1 300 points
@@ -280,13 +284,14 @@ What this shows:
 
 1. One code path (`strength.ts`) for every head-to-head team game, with one shared setting and
    per-game settings only where a game's structure differs and the test says so (§4.4: today
-   only League's league part).
+   only League's league part), and the same 70/30 blend with the Kalman filter in every game
+   (§4.6).
 2. A per-game calibration check, monthly over the last year's forecasts (the slope of §2.3).
    It is a monitor, not a correction: a stretch only if a game's slope stays outside
    [0.85, 1.15] for two years running, which none does today (§4.5). Then 100 points means the
    same chance in every game.
 3. Show cross-game comparisons only as chances and gaps ("Vitality's lead over #2: 52% per map,
-   57% sure it is real"; "League's top two are closer than CS2's"), never as one table of all
+   57% sure it is real"; "CS2's top two are closer than League's"), never as one table of all
    games' teams by points, and never percentiles of whole tables.
 4. If a common anchor is wanted for display, anchor each game at its own elite (e.g. 2000 = the
    mean of its top 10 today), so that "2100" reads "100 points above this game's top-10
@@ -483,18 +488,19 @@ log-odds = w · smoother + (1 − w) · Kalman-with-players (`kf:e=0.001,s0=1.2,
 Chosen per game, w ranged 0.4 (Rocket League) to 0.9 (Siege), median 0.7. **One shared w = 0.7**
 on the 180-day smoother (League with its league part), scored on 2025–2026:
 
-| Game | w on bt:h=180 (tuning) | Tuning Δ vs bt:h=180 [95% CI] | Test Δ vs bt:h=180 [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE |
-|---|--:|---|---|--:|---|--:|
-| CS2 | 0.7 | −0.0017 [−0.0024, −0.0010] | −0.0052 [−0.0060, −0.0044] | 0.6098 | −0.0070 [−0.0079, −0.0061] | 0.008 |
-| Dota 2 | 0.7 | −0.0044 [−0.0059, −0.0027] | −0.0088 [−0.0108, −0.0071] | 0.5848 | −0.0104 [−0.0124, −0.0084] | 0.014 |
-| Valorant | 0.7 | −0.0010 [−0.0026, +0.0006] | −0.0042 [−0.0061, −0.0024] | 0.6189 | −0.0061 [−0.0084, −0.0039] | 0.021 |
-| Siege | 0.7 | +0.0013 [−0.0010, +0.0036] | −0.0039 [−0.0061, −0.0016] | 0.6088 | −0.0062 [−0.0086, −0.0038] | 0.025 |
-| Rocket League | 0.7 | −0.0100 [−0.0144, −0.0062] | −0.0071 [−0.0121, −0.0027] | 0.5218 | −0.0135 [−0.0200, −0.0077] | 0.029 |
-| League | 0.7 | −0.0001 [−0.0012, +0.0010] | −0.0023 [−0.0045, −0.0003] | 0.5756 | −0.0045 [−0.0069, −0.0022] | 0.017 |
+| Game | w on bt:h=180 (tuning) | Tuning Δ vs bt:h=180 [95% CI] | Test Δ vs bt:h=180 [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE | Test slope [95% CI] |
+|---|--:|---|---|--:|---|--:|---|
+| CS2 | 0.7 | −0.0017 [−0.0024, −0.0010] | −0.0052 [−0.0060, −0.0044] | 0.6098 | −0.0070 [−0.0079, −0.0061] | 0.008 | 0.941 [0.904, 0.976] |
+| Dota 2 | 0.7 | −0.0044 [−0.0059, −0.0027] | −0.0088 [−0.0108, −0.0071] | 0.5848 | −0.0104 [−0.0124, −0.0084] | 0.014 | 0.991 [0.926, 1.052] |
+| Valorant | 0.7 | −0.0010 [−0.0026, +0.0006] | −0.0042 [−0.0061, −0.0024] | 0.6189 | −0.0061 [−0.0084, −0.0039] | 0.021 | 0.904 [0.831, 0.984] |
+| Siege | 0.7 | +0.0013 [−0.0010, +0.0036] | −0.0039 [−0.0061, −0.0016] | 0.6088 | −0.0062 [−0.0086, −0.0038] | 0.025 | 1.030 [0.906, 1.165] |
+| Rocket League | 0.7 | −0.0100 [−0.0144, −0.0062] | −0.0071 [−0.0121, −0.0027] | 0.5218 | −0.0135 [−0.0200, −0.0077] | 0.029 | 0.999 [0.844, 1.185] |
+| League | 0.7 | −0.0001 [−0.0012, +0.0010] | −0.0023 [−0.0045, −0.0003] | 0.5756 | −0.0045 [−0.0069, −0.0022] | 0.017 | 1.066 [1.010, 1.117] |
 
 - **Better in all six games** on the test window: −0.002 to −0.009 against the 180-day
   smoother alone, **−0.0045 to −0.0135 against the shipped model**. On tuning it is better or
-  level in five games (Siege +0.0013, inside noise). ECE stays at 0.008–0.029.
+  level in five games (Siege +0.0013, inside noise). ECE stays at 0.008–0.029 and the calibration slopes at 0.90–1.07,
+  closer to 1 than the shipped model's in Dota 2 and Rocket League.
 - The gain is as large as the gap between the shipped model and the best single alternative,
   and it holds with one weight for every game, so it is not a per-game fit.
 - Why: the filter moves players' strengths after every map and so follows roster form and role

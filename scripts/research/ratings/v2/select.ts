@@ -10,6 +10,8 @@ import type { Game } from "../data.ts";
 import { intervalOf, pairedDiff, summarize, type Scored } from "../metrics.ts";
 import { ALL_GAMES, GAME_NAME, ci, fmt } from "./common.ts";
 import { rowsFor, testRows, tuneRows } from "./core.ts";
+import type { Row } from "../models.ts";
+import { slopeCI } from "./scale.ts";
 
 const family = (spec: string) => {
   const kind = spec.split(":")[0]!;
@@ -144,8 +146,8 @@ export function blend(a: string, b: string, games: Game[] = ALL_GAMES) {
   };
   const mix = (ra: Scored[], rb: Scored[], w: number) =>
     ra.map((r, i) => ({ ...r, p: 1 / (1 + Math.exp(-(w * lo(r.p) + (1 - w) * lo(rb[i]!.p)))) }));
-  console.log(`| Game | w on ${a} (tuning) | Tuning Δ vs ${a} [95% CI] | Test Δ vs ${a} [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE |`);
-  console.log("|---|--:|---|---|--:|---|--:|");
+  console.log(`| Game | w on ${a} (tuning) | Tuning Δ vs ${a} [95% CI] | Test Δ vs ${a} [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE | Test slope [95% CI] |`);
+  console.log("|---|--:|---|---|--:|---|--:|---|");
   for (const g of games) {
     const A = rowsFor(g, a);
     const B = rowsFor(g, b);
@@ -160,7 +162,7 @@ export function blend(a: string, b: string, games: Game[] = ALL_GAMES) {
     const mt = mix(ta!, tb!, best);
     const me = mix(ea!, eb!, best);
     console.log(
-      `| ${GAME_NAME[g]} | ${best} | ${ci(pairedDiff(ta!, mt))} | ${ci(pairedDiff(ea!, me))} | ${fmt(summarize(me).logLoss)} | ${ci(pairedDiff(testRows(rowsFor(g, "ship")) as Scored[], me))} | ${fmt(summarize(me).ece, 3)} |`,
+      `| ${GAME_NAME[g]} | ${best} | ${ci(pairedDiff(ta!, mt))} | ${ci(pairedDiff(ea!, me))} | ${fmt(summarize(me).logLoss)} | ${ci(pairedDiff(testRows(rowsFor(g, "ship")) as Scored[], me))} | ${fmt(summarize(me).ece, 3)} | ${((s) => `${s.b.toFixed(3)} [${s.lo.toFixed(3)}, ${s.hi.toFixed(3)}]`)(slopeCI(me as unknown as Row[]))} |`,
     );
   }
 }
