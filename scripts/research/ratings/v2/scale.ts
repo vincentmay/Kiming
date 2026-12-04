@@ -60,15 +60,22 @@ export function slopeCI(rows: readonly Row[], resamples = 300) {
   const bs: number[] = [];
   for (let k = 0; k < resamples; k++) {
     const sample: Row[] = [];
-    for (let i = 0; i < blocks.length; i++) sample.push(...blocks[Math.floor(rnd() * blocks.length)]!);
+    for (let i = 0; i < blocks.length; i++)
+      sample.push(...blocks[Math.floor(rnd() * blocks.length)]!);
     bs.push(platt(sample)[1]);
   }
   bs.sort((x, y) => x - y);
-  return { b: platt(rows)[1], lo: bs[Math.floor(0.025 * resamples)]!, hi: bs[Math.floor(0.975 * resamples)]! };
+  return {
+    b: platt(rows)[1],
+    lo: bs[Math.floor(0.025 * resamples)]!,
+    hi: bs[Math.floor(0.975 * resamples)]!,
+  };
 }
 
 function slope(spec: string) {
-  console.log(`\n| Game | Window | n | Calibration slope b [95% CI] (1 = calibrated; < 1 over-confident) |`);
+  console.log(
+    `\n| Game | Window | n | Calibration slope b [95% CI] (1 = calibrated; < 1 over-confident) |`,
+  );
   console.log("|---|---|--:|---|");
   for (const g of ALL_GAMES) {
     const rows = rowsFor(g, spec);
@@ -77,7 +84,9 @@ function slope(spec: string) {
       ["test", testRows(rows)],
     ] as const) {
       const s = slopeCI(r);
-      console.log(`| ${GAME_NAME[g]} | ${w} | ${r.length} | ${s.b.toFixed(3)} [${s.lo.toFixed(3)}, ${s.hi.toFixed(3)}] |`);
+      console.log(
+        `| ${GAME_NAME[g]} | ${w} | ${r.length} | ${s.b.toFixed(3)} [${s.lo.toFixed(3)}, ${s.hi.toFixed(3)}] |`,
+      );
     }
   }
 }
@@ -109,8 +118,12 @@ function top(iso: string) {
     names.set(r.a, r.names[0]);
     names.set(r.b, r.names[1]);
   }
-  console.log(`\nTables as of ${iso} (shipped model, placed teams: deviation < ${SETTLED}, played within 180 days).\n`);
-  console.log("| Game | Placed | #1 | #2 | Gap #1–#2 | #1 wins a map / Bo3 vs #2 | P(#1 really ahead of #2) | Gap #1–#10 | #1 wins a map vs #10 | SD of placed | SD of top 20 |");
+  console.log(
+    `\nTables as of ${iso} (shipped model, placed teams: deviation < ${SETTLED}, played within 180 days).\n`,
+  );
+  console.log(
+    "| Game | Placed | #1 | #2 | Gap #1–#2 | #1 wins a map / Bo3 vs #2 | P(#1 really ahead of #2) | Gap #1–#10 | #1 wins a map vs #10 | SD of placed | SD of top 20 |",
+  );
   console.log("|---|--:|---|---|--:|---|--:|--:|--:|--:|--:|");
   const tops: Record<string, unknown> = {};
   for (const g of ALL_GAMES) {
@@ -137,9 +150,15 @@ function top(iso: string) {
     console.log(
       `| ${GAME_NAME[g]} | ${placed.length} | ${names.get(a!.team)} ${a!.rating.toFixed(0)} ± ${a!.deviation.toFixed(0)} | ${names.get(b!.team)} ${b!.rating.toFixed(0)} ± ${b!.deviation.toFixed(0)} | ${gap.toFixed(0)} | ${(100 * pm).toFixed(0)}% / ${(100 * p3).toFixed(0)}% | ${(100 * pAhead).toFixed(0)}% | ${g10.toFixed(0)} | ${(100 / (1 + Math.exp(-g10 / SCALE))).toFixed(0)}% | ${sd(placed.map((s) => s.rating)).toFixed(0)} | ${sd(placed.slice(0, 20).map((s) => s.rating)).toFixed(0)} |`,
     );
-    tops[g] = placed.slice(0, 20).map((s) => ({ name: names.get(s.team), rating: Math.round(s.rating), deviation: Math.round(s.deviation) }));
+    tops[g] = placed.slice(0, 20).map((s) => ({
+      name: names.get(s.team),
+      rating: Math.round(s.rating),
+      deviation: Math.round(s.deviation),
+    }));
   }
-  console.log(`\n<details><summary>Top 20 per game</summary>\n\n\`\`\`json\n${JSON.stringify(tops, null, 1)}\n\`\`\`\n</details>`);
+  console.log(
+    `\n<details><summary>Top 20 per game</summary>\n\n\`\`\`json\n${JSON.stringify(tops, null, 1)}\n\`\`\`\n</details>`,
+  );
 }
 
 if (import.meta.main) {
@@ -156,7 +175,9 @@ if (import.meta.main) {
  */
 export function leads() {
   const months = JSON.parse(readFileSync(join(DATA, "v2-monthly.json"), "utf8")) as Month[];
-  console.log("\n| Game | Month-ends | Median lead #1–#2 | Largest lead (month, #1 over #2) | …as map / Bo3 chance | Median gap #1–#10 |");
+  console.log(
+    "\n| Game | Month-ends | Median lead #1–#2 | Largest lead (month, #1 over #2) | …as map / Bo3 chance | Median gap #1–#10 |",
+  );
   console.log("|---|--:|--:|---|---|--:|");
   for (const g of ALL_GAMES) {
     const ms = months.filter((m) => m.game === g && m.iso >= "2020-01-01");
@@ -164,7 +185,13 @@ export function leads() {
     for (const m of ms) {
       const placed = m.rows.filter((r) => r.deviation < SETTLED && m.day - r.lastPlayed <= 180);
       if (placed.length < 10) continue;
-      leadsOf.push({ lead: placed[0]!.rating - placed[1]!.rating, m, a: placed[0]!.name, b: placed[1]!.name, g10: placed[0]!.rating - placed[9]!.rating });
+      leadsOf.push({
+        lead: placed[0]!.rating - placed[1]!.rating,
+        m,
+        a: placed[0]!.name,
+        b: placed[1]!.name,
+        g10: placed[0]!.rating - placed[9]!.rating,
+      });
     }
     if (!leadsOf.length) continue;
     const sorted = [...leadsOf].sort((x, y) => x.lead - y.lead);

@@ -57,7 +57,9 @@ if (import.meta.main && !["test", "compact", "vars", "blend"].includes(process.a
  */
 export function testChosen(specs: string[], games: Game[] = ALL_GAMES) {
   const best = choose(specs, games);
-  console.log("\n| Game | Family | Chosen on 2022–2024 | Tuning log-loss | Test log-loss [95% CI] | Δ vs M0 [95% CI] | Δ vs shipped [95% CI] | Accuracy | ECE |");
+  console.log(
+    "\n| Game | Family | Chosen on 2022–2024 | Tuning log-loss | Test log-loss [95% CI] | Δ vs M0 [95% CI] | Δ vs shipped [95% CI] | Accuracy | ECE |",
+  );
   console.log("|---|---|---|--:|---|---|---|--:|--:|");
   for (const g of games) {
     const m0 = testRows(rowsFor(g, "M0")) as Scored[];
@@ -151,7 +153,9 @@ export function blend(a: string, b: string, games: Game[] = ALL_GAMES) {
   };
   const mix = (ra: Scored[], rb: Scored[], w: number) =>
     ra.map((r, i) => ({ ...r, p: 1 / (1 + Math.exp(-(w * lo(r.p) + (1 - w) * lo(rb[i]!.p)))) }));
-  console.log(`| Game | w on ${a} (tuning) | Tuning Δ vs ${a} [95% CI] | Test Δ vs ${a} [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE | Test slope [95% CI] |`);
+  console.log(
+    `| Game | w on ${a} (tuning) | Tuning Δ vs ${a} [95% CI] | Test Δ vs ${a} [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE | Test slope [95% CI] |`,
+  );
   console.log("|---|--:|---|---|--:|---|--:|---|");
   for (const g of games) {
     const A = rowsFor(g, a);
@@ -159,7 +163,9 @@ export function blend(a: string, b: string, games: Game[] = ALL_GAMES) {
     const [ta, tb, ea, eb] = [tuneRows(A), tuneRows(B), testRows(A), testRows(B)] as Scored[][];
     let best = 1;
     let bestL = Infinity;
-    const ws = process.env.BLEND_W ? [Number(process.env.BLEND_W)] : [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];
+    const ws = process.env.BLEND_W
+      ? [Number(process.env.BLEND_W)]
+      : [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];
     for (const w of ws) {
       const l = summarize(mix(ta!, tb!, w)).logLoss;
       if (l < bestL) [best, bestL] = [w, l];

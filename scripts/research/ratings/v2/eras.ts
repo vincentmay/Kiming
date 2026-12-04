@@ -74,7 +74,11 @@ export function erasOf(game: Game): { months: Month[]; names: Map<string, string
         .filter((s) => s.deviation < 75 && active(s.team))
         .sort((a, b) => b.rating - a.rating)
         .slice(0, 20)
-        .map((s) => ({ team: s.team, rating: Math.round(s.rating), deviation: Math.round(s.deviation) }));
+        .map((s) => ({
+          team: s.team,
+          rating: Math.round(s.rating),
+          deviation: Math.round(s.deviation),
+        }));
       months.push({ day, top });
     }
   return { months, names };
@@ -88,7 +92,8 @@ function report(game: Game, months: Month[], names: Map<string, string>) {
     const t10 = mo.top.slice(0, 10);
     if (t10.length < 10) continue;
     for (const a of t10) {
-      const d = t10.filter((b) => b !== a).reduce((s, b) => s + sig((a.rating - b.rating) / SCALE), 0) / 9;
+      const d =
+        t10.filter((b) => b !== a).reduce((s, b) => s + sig((a.rating - b.rating) / SCALE), 0) / 9;
       const l = dom.get(a.team) ?? [];
       l.push({ day: mo.day, d, rating: a.rating });
       dom.set(a.team, l);
@@ -103,17 +108,31 @@ function report(game: Game, months: Month[], names: Map<string, string>) {
       // A month of the 12 outside the top 10 counts as 0.5 (an average top-10 team).
       const filled = (win.reduce((s, x) => s + x.d, 0) + (12 - win.length) * 0.5) / 12;
       if (!best || filled > best.d)
-        best = { team, from: win[0]!.day, to: win.at(-1)!.day, d: filled, rating: Math.max(...win.map((x) => x.rating)) };
+        best = {
+          team,
+          from: win[0]!.day,
+          to: win.at(-1)!.day,
+          d: filled,
+          rating: Math.max(...win.map((x) => x.rating)),
+        };
     }
     if (best) peaks.push(best);
   }
   peaks.sort((a, b) => b.d - a.d);
-  console.log(`\n### ${GAME_NAME[game]}: best 12 months by dominance over the rest of the top 10\n`);
-  console.log("| # | Team | Months | Mean chance per map vs the rest of the top 10 | Highest rating then |");
-  console.log("|--:|---|---|--:|--:|");
-  peaks.slice(0, 10).forEach((p, i) =>
-    console.log(`| ${i + 1} | ${nm(p.team)} | ${iso(p.from)} to ${iso(p.to)} | ${(100 * p.d).toFixed(1)}% | ${p.rating} |`),
+  console.log(
+    `\n### ${GAME_NAME[game]}: best 12 months by dominance over the rest of the top 10\n`,
   );
+  console.log(
+    "| # | Team | Months | Mean chance per map vs the rest of the top 10 | Highest rating then |",
+  );
+  console.log("|--:|---|---|--:|--:|");
+  peaks
+    .slice(0, 10)
+    .forEach((p, i) =>
+      console.log(
+        `| ${i + 1} | ${nm(p.team)} | ${iso(p.from)} to ${iso(p.to)} | ${(100 * p.d).toFixed(1)}% | ${p.rating} |`,
+      ),
+    );
   // Longest run at #1, and the largest lead over #2.
   const runs = new Map<string, number>();
   let cur = "";
@@ -126,7 +145,8 @@ function report(game: Game, months: Month[], names: Map<string, string>) {
     runs.set(t, Math.max(runs.get(t) ?? 0, len));
     if (mo.top.length >= 2) {
       const lead = mo.top[0]!.rating - mo.top[1]!.rating;
-      if (lead > bestLead.lead) bestLead = { lead, day: mo.day, a: mo.top[0]!.team, b: mo.top[1]!.team };
+      if (lead > bestLead.lead)
+        bestLead = { lead, day: mo.day, a: mo.top[0]!.team, b: mo.top[1]!.team };
     }
   }
   const longest = [...runs].sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -141,7 +161,10 @@ if (import.meta.main) {
   for (const g of games) {
     const t0 = Date.now();
     const { months, names } = erasOf(g);
-    writeFileSync(join(DATA, `eras-${g}${process.env.ERA_RA ? "-ra" : ""}.json`), JSON.stringify({ months, names: Object.fromEntries(names) }));
+    writeFileSync(
+      join(DATA, `eras-${g}${process.env.ERA_RA ? "-ra" : ""}.json`),
+      JSON.stringify({ months, names: Object.fromEntries(names) }),
+    );
     console.error(`${g}: ${months.length} months in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     report(g, months, names);
   }

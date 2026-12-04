@@ -66,7 +66,10 @@ export function logisticFit(X: number[][], y: number[], lambda = 0, noIntercept 
     beta = beta.map((b, k) => b + step[k]!);
     if (Math.max(...step.map(Math.abs)) < 1e-9) break;
   }
-  return { beta, predict: (x: number[]) => sigmoid(beta[0]! + x.reduce((s, v, k) => s + beta[k + 1]! * v, 0)) };
+  return {
+    beta,
+    predict: (x: number[]) => sigmoid(beta[0]! + x.reduce((s, v, k) => s + beta[k + 1]! * v, 0)),
+  };
 }
 
 export function corr(xs: number[], ys: number[]): number {
@@ -105,7 +108,8 @@ export interface Row {
   week: number;
 }
 
-export const meanLogLoss = (rows: readonly Row[]) => rows.reduce((s, r) => s + logLoss(r.p, r.y), 0) / rows.length;
+export const meanLogLoss = (rows: readonly Row[]) =>
+  rows.reduce((s, r) => s + logLoss(r.p, r.y), 0) / rows.length;
 
 /** Log-loss of b minus a (negative: b is better), with a 95% interval from a block bootstrap over weeks. */
 export function pairedDiff(a: readonly Row[], b: readonly Row[], resamples = 2000, seed = 7) {
@@ -133,7 +137,11 @@ export function pairedDiff(a: readonly Row[], b: readonly Row[], resamples = 200
     means.push(sum / n);
   }
   means.sort((x, y) => x - y);
-  return { mean: total / a.length, lo: means[Math.floor(0.025 * resamples)]!, hi: means[Math.floor(0.975 * resamples)]! };
+  return {
+    mean: total / a.length,
+    lo: means[Math.floor(0.025 * resamples)]!,
+    hi: means[Math.floor(0.975 * resamples)]!,
+  };
 }
 
 export const signed = (x: number, d = 4) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);

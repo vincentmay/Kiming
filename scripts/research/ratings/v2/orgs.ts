@@ -25,7 +25,10 @@ export const orgKey = (name: string) =>
 if (import.meta.main) {
   const fields = [8, 16];
   const day = Math.floor(Date.parse("2026-12-01T00:00:00Z") / DAY);
-  const perGame: Record<string, Map<string, { name: string; e: number[]; rank: number; rating: number }>> = {};
+  const perGame: Record<
+    string,
+    Map<string, { name: string; e: number[]; rank: number; rating: number }>
+  > = {};
   for (const g of ALL_GAMES) {
     const names = new Map<string, string>();
     const lastDay = new Map<string, number>();
@@ -43,12 +46,20 @@ if (import.meta.main) {
     const out = new Map<string, { name: string; e: number[]; rank: number; rating: number }>();
     placed.forEach((s, i) => {
       const e = fields.map((f) => {
-        const ref = placed.slice(0, f + 1).filter((x) => x.team !== s.team).slice(0, f);
+        const ref = placed
+          .slice(0, f + 1)
+          .filter((x) => x.team !== s.team)
+          .slice(0, f);
         return ref.reduce((acc, x) => acc + sig((s.rating - x.rating) / SCALE), 0) / ref.length;
       });
       const key = orgKey(names.get(s.team) ?? s.team);
       if (!key || out.has(key)) return; // an org's best team in the game
-      out.set(key, { name: names.get(s.team) ?? s.team, e, rank: i + 1, rating: Math.round(s.rating) });
+      out.set(key, {
+        name: names.get(s.team) ?? s.team,
+        e,
+        rank: i + 1,
+        rating: Math.round(s.rating),
+      });
     });
     perGame[g] = out;
     console.error(`${g}: ${placed.length} placed`);
@@ -66,11 +77,17 @@ if (import.meta.main) {
   const multi = [...orgs].filter(([, o]) => o.games.length >= 3);
   const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
   multi.sort((a, b) => mean(b[1].e8) - mean(a[1].e8));
-  console.log(`\nOrganisations placed in 3+ games on 2026-12-01: ${multi.length}. Elite chance = mean chance per map against the game's top 8.\n`);
-  console.log("| Organisation | Games | Mean elite chance (top 8 / top 16) | Per game: place (elite chance vs top 8) |");
+  console.log(
+    `\nOrganisations placed in 3+ games on 2026-12-01: ${multi.length}. Elite chance = mean chance per map against the game's top 8.\n`,
+  );
+  console.log(
+    "| Organisation | Games | Mean elite chance (top 8 / top 16) | Per game: place (elite chance vs top 8) |",
+  );
   console.log("|---|--:|---|---|");
   for (const [k, o] of multi.slice(0, 20))
-    console.log(`| ${k} | ${o.games.length} | ${(100 * mean(o.e8)).toFixed(0)}% / ${(100 * mean(o.e16)).toFixed(0)}% | ${o.cells.join(", ")} |`);
+    console.log(
+      `| ${k} | ${o.games.length} | ${(100 * mean(o.e8)).toFixed(0)}% / ${(100 * mean(o.e16)).toFixed(0)}% | ${o.cells.join(", ")} |`,
+    );
   // How much the order depends on the reference field: rank correlation of the two means.
   const r8 = multi.map(([, o]) => mean(o.e8));
   const r16 = multi.map(([, o]) => mean(o.e16));
@@ -85,7 +102,9 @@ if (import.meta.main) {
   const n = ra.length;
   const rho = 1 - (6 * ra.reduce((s, x, i) => s + (x - rb[i]!) ** 2, 0)) / (n * (n * n - 1));
   // And how unsure: the spread of one org's per-game values.
-  const sds = multi.map(([, o]) => Math.sqrt(o.e8.reduce((s, x) => s + (x - mean(o.e8)) ** 2, 0) / (o.e8.length - 1)));
+  const sds = multi.map(([, o]) =>
+    Math.sqrt(o.e8.reduce((s, x) => s + (x - mean(o.e8)) ** 2, 0) / (o.e8.length - 1)),
+  );
   console.log(
     `\nSpearman ρ between the top-8 and top-16 orders: ${rho.toFixed(2)} (n = ${n}). Median SD of an organisation's per-game elite chances: ${(100 * sds.sort((a, b) => a - b)[Math.floor(sds.length / 2)]!).toFixed(0)} points.`,
   );

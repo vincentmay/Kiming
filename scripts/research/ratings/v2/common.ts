@@ -112,7 +112,11 @@ function loadSpans(): Map<string, Span[]> {
   const text = readFileSync(join(DATA, "lineups.jsonl"), "utf8");
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
-    const row = JSON.parse(line) as { team: string; src?: string; played?: { from: string; to: string; who: string[] }[] };
+    const row = JSON.parse(line) as {
+      team: string;
+      src?: string;
+      played?: { from: string; to: string; who: string[] }[];
+    };
     if (row.src && row.src !== "events") continue;
     for (const p of row.played ?? []) {
       const from = dayOf(p.from);
@@ -140,7 +144,8 @@ export function lineupAt(team: string, day: number): string[] | undefined {
  */
 export function lineupAsOf(team: string, day: number): string[] | null {
   let best: Span | undefined;
-  for (const s of loadSpans().get(team) ?? []) if (s.from <= day && (!best || s.from > best.from)) best = s;
+  for (const s of loadSpans().get(team) ?? [])
+    if (s.from <= day && (!best || s.from > best.from)) best = s;
   return best?.who ?? null;
 }
 
@@ -187,14 +192,25 @@ export function strengthWalker(
         fitted = r.day;
       }
       const lus = opts.players ? ([lu(r.a, r.day), lu(r.b, r.day)] as const) : undefined;
-      const f = model.forecast(r.a, r.b, { bestOf: r.bestOf, now: r.day * DAY, tier: r.tier, lineups: lus });
+      const f = model.forecast(r.a, r.b, {
+        bestOf: r.bestOf,
+        now: r.day * DAY,
+        tier: r.tier,
+        lineups: lus,
+      });
       const p = f.draw ? f.win / (f.win + f.loss) : f.win;
       // The two sides' means and variances on the logistic scale, for blending points (§4.6).
       // biome-ignore lint: the research harness reads the private side()
       const side = (model as any).side.bind(model);
       const sa = side(r.a, lus?.[0], r.tier);
       const sb = side(r.b, lus?.[1], r.tier);
-      return { p, firm: f.firm, spread: f.spread, d: sa.mean - sb.mean, v: sa.variance + sb.variance };
+      return {
+        p,
+        firm: f.firm,
+        spread: f.spread,
+        d: sa.mean - sb.mean,
+        v: sa.variance + sb.variance,
+      };
     },
     add(day) {
       for (const r of day as Res2[])
@@ -247,7 +263,10 @@ export function stageOf(r: Res2): "final" | "playoff" | "group" {
       const decided = list.filter((x) => x.winner !== undefined);
       const fin = decided.length >= 4 ? decided[decided.length - 1]!.key : undefined;
       for (const x of list)
-        stageCache.set(x.key, x.key === fin ? "final" : firstOf.size >= 2 && x.stage === last ? "playoff" : "group");
+        stageCache.set(
+          x.key,
+          x.key === fin ? "final" : firstOf.size >= 2 && x.stage === last ? "playoff" : "group",
+        );
     }
   }
   return stageCache.get(r.key) ?? "group";

@@ -25,7 +25,15 @@ const BREATH = Number(process.env.LP_BREATH ?? 12000);
  * international events. Months read before this filter (2021-01 to 2022-02) hold every region;
  * `load.ts` keeps the same regions, so the study is the same either way.
  */
-export const MAJOR = ["Korea", "China", "Europe", "EMEA", "North America", "Americas", "International"];
+export const MAJOR = [
+  "Korea",
+  "China",
+  "Europe",
+  "EMEA",
+  "North America",
+  "Americas",
+  "International",
+];
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const FIELDS = {
@@ -69,7 +77,9 @@ async function page(from, to, offset) {
     const res = await fetch(`https://lol.fandom.com/api.php?${q}`, { headers: AGENT });
     const j = res.ok ? await res.json().catch(() => null) : null;
     if (j?.cargoquery) return j.cargoquery.map((r) => r.title);
-    console.error(`refused (${res.status} ${JSON.stringify(j?.error?.code ?? "")}); resting two minutes`);
+    console.error(
+      `refused (${res.status} ${JSON.stringify(j?.error?.code ?? "")}); resting two minutes`,
+    );
     await pause(120_000);
   }
   throw new Error("refused five times");
@@ -77,7 +87,7 @@ async function page(from, to, offset) {
 
 const [fromArg = "2021-01", toArg = "2026-12"] = process.argv.slice(2);
 const months = [];
-for (let [y, m] = fromArg.split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` < toArg; ) {
+for (let [y, m] = fromArg.split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` < toArg;) {
   const a = `${y}-${String(m).padStart(2, "0")}`;
   m++;
   if (m > 12) [y, m] = [y + 1, 1];

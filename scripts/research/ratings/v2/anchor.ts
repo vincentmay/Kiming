@@ -12,12 +12,16 @@ import { join } from "node:path";
 import { DATA } from "../data.ts";
 import { ALL_GAMES, DAY, GAME_NAME } from "./common.ts";
 
-console.log("| Game | Years | Yearly mean of the top 10 (first → last; lowest, highest) | Range (points) | #1 − #10, median month (points) |");
+console.log(
+  "| Game | Years | Yearly mean of the top 10 (first → last; lowest, highest) | Range (points) | #1 − #10, median month (points) |",
+);
 console.log("|---|--:|---|--:|--:|");
 for (const g of ALL_GAMES) {
   const f = join(DATA, `eras-${g}.json`);
   if (!existsSync(f)) continue;
-  const { months } = JSON.parse(readFileSync(f, "utf8")) as { months: { day: number; top: { rating: number }[] }[] };
+  const { months } = JSON.parse(readFileSync(f, "utf8")) as {
+    months: { day: number; top: { rating: number }[] }[];
+  };
   const byYear = new Map<number, number[]>();
   const gaps: number[] = [];
   for (const m of months) {
@@ -27,7 +31,9 @@ for (const g of ALL_GAMES) {
     byYear.set(y, [...(byYear.get(y) ?? []), top.reduce((a, b) => a + b, 0) / 10]);
     gaps.push(top[0]! - top[9]!);
   }
-  const ys = [...byYear].filter(([, v]) => v.length >= 6).map(([y, v]) => [y, v.reduce((a, b) => a + b, 0) / v.length] as const);
+  const ys = [...byYear]
+    .filter(([, v]) => v.length >= 6)
+    .map(([y, v]) => [y, v.reduce((a, b) => a + b, 0) / v.length] as const);
   const vals = ys.map(([, v]) => v);
   const lo = Math.min(...vals);
   const hi = Math.max(...vals);

@@ -12,10 +12,19 @@ import { ALL_GAMES, GAME_NAME, lineupAt } from "./common.ts";
 import { rowsFor } from "./core.ts";
 import { specFor } from "./round2.ts";
 
-const SIZE: Record<Game, number> = { cs2: 5, lol: 5, dota2: 5, valorant: 5, r6siege: 5, "rocket-league": 3 } as Record<Game, number>;
+const SIZE: Record<Game, number> = {
+  cs2: 5,
+  lol: 5,
+  dota2: 5,
+  valorant: 5,
+  r6siege: 5,
+  "rocket-league": 3,
+} as Record<Game, number>;
 
 function run(withP: string, teamOnly: string) {
-  console.log("| Game | Players kept of the last line-up | Series (next 10 after the change) | Bias with players' parts (pts) [95% CI] | Bias, team part only (pts) [95% CI] | Log-loss with / without players | Cost of leaving players out |");
+  console.log(
+    "| Game | Players kept of the last line-up | Series (next 10 after the change) | Bias with players' parts (pts) [95% CI] | Bias, team part only (pts) [95% CI] | Log-loss with / without players | Cost of leaving players out |",
+  );
   console.log("|---|---|--:|---|---|---|--:|");
   for (const g of ALL_GAMES) {
     const n = SIZE[g];
@@ -55,14 +64,23 @@ function run(withP: string, teamOnly: string) {
     }
     const ci = (e: number[]) => {
       const m = e.reduce((s, v) => s + v, 0) / e.length;
-      const sd = Math.sqrt(e.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, e.length - 1) / e.length);
+      const sd = Math.sqrt(
+        e.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, e.length - 1) / e.length,
+      );
       const f = (v: number) => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1);
       return `${f(m)} [${f(m - 1.96 * sd)}, ${f(m + 1.96 * sd)}]`;
     };
-    const keys = ["none", ...Array.from({ length: 3 }, (_, i) => `${n - 1 - i}`)].filter((k) => acc.has(k));
+    const keys = ["none", ...Array.from({ length: 3 }, (_, i) => `${n - 1 - i}`)].filter((k) =>
+      acc.has(k),
+    );
     for (const k of keys) {
       const x = acc.get(k)!;
-      const label = k === "none" ? "no change in the last 10 series" : Number(k) === n - 3 && n > 3 ? `${k} or fewer of ${n}` : `${k} of ${n}`;
+      const label =
+        k === "none"
+          ? "no change in the last 10 series"
+          : Number(k) === n - 3 && n > 3
+            ? `${k} or fewer of ${n}`
+            : `${k} of ${n}`;
       console.log(
         `| ${GAME_NAME[g]} | ${label} | ${x.e1.length} | ${ci(x.e1)} | ${ci(x.e2)} | ${(x.l1 / x.e1.length).toFixed(3)} / ${(x.l2 / x.e2.length).toFixed(3)} | +${((x.l2 - x.l1) / x.e1.length).toFixed(3)} |`,
       );

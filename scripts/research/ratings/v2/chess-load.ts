@@ -39,7 +39,8 @@ export function loadBroadcast(): ChessGame[] {
       for (const line of text.split("\n")) {
         if (!line) continue;
         const g = JSON.parse(line);
-        const s = g.result === "1-0" ? 1 : g.result === "0-1" ? 0 : g.result === "1/2-1/2" ? 0.5 : -1;
+        const s =
+          g.result === "1-0" ? 1 : g.result === "0-1" ? 0 : g.result === "1/2-1/2" ? 0.5 : -1;
         if (s < 0) continue;
         if (g.speed !== "s" && g.speed !== "r" && g.speed !== "b") continue;
         // Only players FIDE names: a name alone is not an identity.

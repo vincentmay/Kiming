@@ -32,7 +32,14 @@ test("Phi is the normal CDF", () => {
 
 for (const kind of ["trueskill", "wenglin", "kalman"] as const) {
   test(`${kind}: symmetric before play, the winner rises, chances stay in (0, 1)`, () => {
-    const m = filterModel({ name: kind, kind, mu0: kind === "kalman" ? 0 : 25, sigma0: kind === "kalman" ? 1 : 25 / 3, beta: 25 / 6, tau2PerDay: 0.01 });
+    const m = filterModel({
+      name: kind,
+      kind,
+      mu0: kind === "kalman" ? 0 : 25,
+      sigma0: kind === "kalman" ? 1 : 25 / 3,
+      beta: 25 / 6,
+      tau2PerDay: 0.01,
+    });
     const r = res("x", 10, "A", "B", [2, 0]);
     assert.ok(Math.abs(m.predict(r).p - 0.5) < 1e-9);
     m.add([r]);
@@ -65,7 +72,15 @@ test("platt recovers a known stretch", () => {
 
 test("Davidson: three chances sum to 1; White's edge favours White; draws grow with level", () => {
   const t = [35, 400, Math.log(0.3), 0.15, -0.2, -0.4];
-  const row = (d: number, L: number) => ({ i: 0, d, L, speed: "s" as const, s: 1, ev: "e", day: 0 });
+  const row = (d: number, L: number) => ({
+    i: 0,
+    d,
+    L,
+    speed: "s" as const,
+    s: 1,
+    ev: "e",
+    day: 0,
+  });
   const [w, d, l] = probs(row(0, 2000), t);
   assert.ok(Math.abs(w + d + l - 1) < 1e-12);
   assert.ok(w > l);

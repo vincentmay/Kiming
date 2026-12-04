@@ -26,7 +26,8 @@ export function elo2(o: Elo2Options): Model {
   const rating = new Map<string, number>();
   const maps = new Map<string, number>();
   const tierSum = new Map<string, [number, number]>();
-  const pOf = (d: number) => 1 / (1 + 10 ** (-(o.cap ? Math.max(-o.cap, Math.min(o.cap, d)) : d) / 400));
+  const pOf = (d: number) =>
+    1 / (1 + 10 ** (-(o.cap ? Math.max(-o.cap, Math.min(o.cap, d)) : d) / 400));
   const startOf = (tier: string) => {
     if (!o.tierStart) return 1500;
     const t = tierSum.get(tier);
@@ -45,7 +46,11 @@ export function elo2(o: Elo2Options): Model {
     predict(r) {
       const d = get(r.a, r.tier) - get(r.b, r.tier);
       const out = seriesOutcome(pOf(d), r.bestOf);
-      return { p: out.draw ? out.win / (out.win + out.loss) : out.win, firm: true, d: (d * Math.LN10) / 400 };
+      return {
+        p: out.draw ? out.win / (out.win + out.loss) : out.win,
+        firm: true,
+        d: (d * Math.LN10) / 400,
+      };
     },
     add(day) {
       const moves = new Map<string, number>();
@@ -74,7 +79,10 @@ export function elo2(o: Elo2Options): Model {
           for (const t of [r.a, r.b])
             if ((maps.get(t) ?? 0) >= o.n) {
               const s = tierSum.get(r.tier) ?? [1500, 0];
-              s[0] = s[1] < 10 ? (s[0] * s[1] + rating.get(t)!) / (s[1] + 1) : 0.99 * s[0] + 0.01 * rating.get(t)!;
+              s[0] =
+                s[1] < 10
+                  ? (s[0] * s[1] + rating.get(t)!) / (s[1] + 1)
+                  : 0.99 * s[0] + 0.01 * rating.get(t)!;
               s[1]++;
               tierSum.set(r.tier, s);
             }

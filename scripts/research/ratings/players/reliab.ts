@@ -30,7 +30,12 @@ import { corr, median, sigmoid, spearmanBrown } from "./stats.ts";
 const MIN = 20;
 
 /** Ridge logistic regression of results on players, by cyclic coordinate Newton steps. */
-export function rapm(maps: PMap[], lambda: number, sweeps = 40, prior?: Map<string, number>): Map<string, number> {
+export function rapm(
+  maps: PMap[],
+  lambda: number,
+  sweeps = 40,
+  prior?: Map<string, number>,
+): Map<string, number> {
   const ids = new Map<string, number>();
   const rows = maps.map((m) =>
     m.lines.map((l) => {
@@ -85,7 +90,9 @@ function run(game: PGame) {
   const scored = scoreAll(maps);
   console.log(`\n## ${game}: ${maps.length} maps\n`);
   console.log("`win` weights per role (intercept, then the box statistics in order):");
-  WIN_WEIGHTS.forEach((w, r) => console.log(`  role ${r}: ${w.map((x) => x.toFixed(2)).join(" ")}`));
+  WIN_WEIGHTS.forEach((w, r) =>
+    console.log(`  role ${r}: ${w.map((x) => x.toFixed(2)).join(" ")}`),
+  );
 
   const years = [...new Set(maps.map((m) => yearOf(m.day)))].filter((y) => y <= 2025).sort();
   // Player-years per kind.
@@ -97,7 +104,10 @@ function run(game: PGame) {
     let lostSum = 0;
     let lostN = 0;
     const all: number[] = [];
-    const rapmOf = new Map<number, { odd: Map<string, number>; even: Map<string, number>; full: Map<string, number> }>();
+    const rapmOf = new Map<
+      number,
+      { odd: Map<string, number>; even: Map<string, number>; full: Map<string, number> }
+    >();
     const boxIndex = new Map(scored.map((s) => [s.map.id, s] as const));
     /** Each player's mean `box` over some maps, times a slope a fitted against plain RAPM. */
     const priorOf = (ms: PMap[], plain: Map<string, number>) => {
@@ -148,7 +158,18 @@ function run(game: PGame) {
         const k = `${l.player}|${y}`;
         const c = counter.get(k) ?? 0;
         counter.set(k, c + 1);
-        const p = per.get(k) ?? { sum: 0, sq: 0, n: 0, odd: 0, nOdd: 0, even: 0, nEven: 0, role: [0, 0, 0, 0, 0], teams: new Map(), wins: 0 };
+        const p = per.get(k) ?? {
+          sum: 0,
+          sq: 0,
+          n: 0,
+          odd: 0,
+          nOdd: 0,
+          even: 0,
+          nEven: 0,
+          role: [0, 0, 0, 0, 0],
+          teams: new Map(),
+          wins: 0,
+        };
         p.sum += v;
         p.sq += v * v;
         p.n++;
@@ -229,7 +250,8 @@ function run(game: PGame) {
         const means = ps.map(([, p]) => p.sum / p.n);
         const mu = means.reduce((a, b) => a + b, 0) / means.length;
         const varM = means.reduce((a, b) => a + (b - mu) ** 2, 0) / means.length;
-        const s2 = ps.reduce((a, [, p]) => a + (p.sq - (p.sum * p.sum) / p.n) / (p.n - 1), 0) / ps.length;
+        const s2 =
+          ps.reduce((a, [, p]) => a + (p.sq - (p.sum * p.sum) / p.n) / (p.n - 1), 0) / ps.length;
         const noise = ps.reduce((a, [, p]) => a + s2 / p.n, 0) / ps.length;
         const tau2 = Math.max(1e-9, varM - noise);
         const shrunk = ps.map(([key, p]) => {
@@ -244,7 +266,10 @@ function run(game: PGame) {
           coverN++;
         }
         if (y === years.at(-1))
-          for (const { p } of shrunk.filter((x) => x.p.n >= 40).sort((a, b) => b.est - a.est).slice(0, 50))
+          for (const { p } of shrunk
+            .filter((x) => x.p.n >= 40)
+            .sort((a, b) => b.est - a.est)
+            .slice(0, 50))
             top[p.role.indexOf(Math.max(...p.role))]!++;
       }
     const rHalf = median(halves.map((h) => h.r));
@@ -256,7 +281,11 @@ function run(game: PGame) {
     const n70 = (0.7 * (1 - r1)) / (r1 * 0.3);
     const sdRole = roleMeans.map((xs) => {
       const m = xs.reduce((s, x) => s + x, 0) / xs.length;
-      return { m, sd: Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / xs.length), n: xs.length };
+      return {
+        m,
+        sd: Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / xs.length),
+        n: xs.length,
+      };
     });
     table[kind] = [
       kind,
@@ -267,12 +296,16 @@ function run(game: PGame) {
       Number.isFinite(n70) && n70 > 0 ? n70.toFixed(0) : "–",
       `${corr(yty.stay[0]!, yty.stay[1]!).toFixed(2)} [${yty.stay[0]!.length}]`,
       `${corr(yty.move[0]!, yty.move[1]!).toFixed(2)} [${yty.move[0]!.length}]`,
-      kind === "rapm" || kind === "hybrid" ? "–" : ((wonSum / wonN - lostSum / lostN) / sdAll).toFixed(2),
+      kind === "rapm" || kind === "hybrid"
+        ? "–"
+        : ((wonSum / wonN - lostSum / lostN) / sdAll).toFixed(2),
       median(teamCorr).toFixed(2),
       sdRole.map((r) => `${r.m >= 0 ? "+" : ""}${r.m.toFixed(2)}`).join(" "),
       sdRole.map((r) => r.sd.toFixed(2)).join(" "),
       kind === "rapm" || kind === "hybrid" ? "–" : top.join(" "),
-      kind === "rapm" || kind === "hybrid" ? "–" : `${((100 * covered) / coverN).toFixed(0)}% [${coverN}]`,
+      kind === "rapm" || kind === "hybrid"
+        ? "–"
+        : `${((100 * covered) / coverN).toFixed(0)}% [${coverN}]`,
     ];
   }
   console.log(

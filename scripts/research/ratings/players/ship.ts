@@ -29,7 +29,11 @@ if (import.meta.main) {
   let fitted = -Infinity;
   let i = 0;
   const t0 = Date.now();
-  const lineup = (m: (typeof maps)[number], s: 0 | 1) => m.lines.filter((l) => l.side === s).map((l) => l.player).sort();
+  const lineup = (m: (typeof maps)[number], s: 0 | 1) =>
+    m.lines
+      .filter((l) => l.side === s)
+      .map((l) => l.player)
+      .sort();
   while (i < maps.length) {
     const day = maps[i]!.day;
     let j = i;
@@ -40,11 +44,19 @@ if (import.meta.main) {
         m.recs = m.recs.filter((x) => x.at >= (day - REACH) * DAY);
         model.fit(day * DAY);
         fitted = day;
-        if (Math.floor(day / 7) % 13 === 0) console.error(new Date(day * DAY).toISOString().slice(0, 10), `${((Date.now() - t0) / 1000).toFixed(0)} s`);
+        if (Math.floor(day / 7) % 13 === 0)
+          console.error(
+            new Date(day * DAY).toISOString().slice(0, 10),
+            `${((Date.now() - t0) / 1000).toFixed(0)} s`,
+          );
       }
       for (let k = i; k < j; k++) {
         const m = maps[k]!;
-        const f = model.forecast(m.teams[0], m.teams[1], { bestOf: 1, now: day * DAY, lineups: [lineup(m, 0), lineup(m, 1)] });
+        const f = model.forecast(m.teams[0], m.teams[1], {
+          bestOf: 1,
+          now: day * DAY,
+          lineups: [lineup(m, 0), lineup(m, 1)],
+        });
         out[m.id] = f.draw ? f.win / (f.win + f.loss) : f.win;
       }
     }
@@ -61,5 +73,7 @@ if (import.meta.main) {
     i = j;
   }
   writeFileSync(shipFile(game), JSON.stringify(out));
-  console.error(`${game}: ${Object.keys(out).length} maps in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  console.error(
+    `${game}: ${Object.keys(out).length} maps in ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+  );
 }

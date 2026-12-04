@@ -35,7 +35,7 @@ below) and does not repeat it. Every number about Kiming's data comes from a scr
    drifts 80–340 points across years, so a fixed "elite" anchor would mislead (§3.5). No
    organisation rating; at most an organisation card without a total (§3.4).
 4. **Fix the table, not the forecast, for inactivity and rosters.** No decay: in most games
-   teams back from a break do *better* than forecast. **[Round 2]** Active windows per game: a
+   teams back from a break do _better_ than forecast. **[Round 2]** Active windows per game: a
    series in the last **90 days** in CS2, Dota 2 and Rocket League, **120 days** in League,
    Valorant and Siege (their off-seasons are long), greyed to 180 (§5.6). A team's core is a
    **majority** of its last line-up (3 of 5; 2 of 3 in Rocket League); when the core plays for
@@ -140,16 +140,16 @@ Dota 2) → Trackmania → all-time chess. The owner's decisions are in §13.
 The owner asked for "the literal best rating system we can create", planned thoroughly, grounded
 in peer-reviewed work and tested on Kiming's own data. Eight questions (one section each):
 
-| § | Question |
-| - | -------- |
-| 3 | One shared system, or a model tailored to each game? Can gaps be compared across games? |
-| 4 | Which core model is best for each game? |
-| 5 | Inactivity and roster changes: who should stay #1? |
-| 6 | Ratings of individual players, and what free per-player data exists |
-| 7 | "Power" views: form, momentum, peak, best of all time |
-| 8 | Chess: anything to add to FIDE's three lists? One overall rating? All-time ratings? |
-| 9 | Rating history: how to keep it and show it |
-| 10 | Trackmania and MCSR Ranked |
+| §   | Question                                                                                |
+| --- | --------------------------------------------------------------------------------------- |
+| 3   | One shared system, or a model tailored to each game? Can gaps be compared across games? |
+| 4   | Which core model is best for each game?                                                 |
+| 5   | Inactivity and roster changes: who should stay #1?                                      |
+| 6   | Ratings of individual players, and what free per-player data exists                     |
+| 7   | "Power" views: form, momentum, peak, best of all time                                   |
+| 8   | Chess: anything to add to FIDE's three lists? One overall rating? All-time ratings?     |
+| 9   | Rating history: how to keep it and show it                                              |
+| 10  | Trackmania and MCSR Ranked                                                              |
 
 What changed since v1:
 
@@ -167,19 +167,19 @@ What changed since v1:
 **Round 2** (the owner's follow-up of 2026-12-04, plus a request from the parallel player
 study) asked eleven more questions; each is answered in a section marked "(round 2)":
 
-| # | Question | § |
-| - | -------- | - |
-| 1 | Region and league strength, with inter-region play as the link | 4.8 |
-| 2 | Every serious core option, and the blend: is 70/30 right, chosen on tuning only? Points or chances? An online player rating as partner (player study) | 4.10, 4.11 |
-| 3 | FIDE's Elo as a teacher, and the scale's anchor | 3.5, 8.5 |
-| 4 | How long is "active", per game and per chess time control | 5.6, 8.7 |
-| 5 | Roster changes per game (Rocket League has three players) | 5.7 |
-| 6 | Event importance and stages | 4.9 |
-| 7 | Every per-player data source, free and paid, and the method | 6.5, 6.6 |
-| 8 | A rating for an organisation across games | 3.4 |
-| 9 | One overall chess rating | 8.6 |
-| 10 | All-time and era dominance in every game | 7.5 |
-| 11 | Rating history, re-checked | 9.4 |
+| #   | Question                                                                                                                                              | §          |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1   | Region and league strength, with inter-region play as the link                                                                                        | 4.8        |
+| 2   | Every serious core option, and the blend: is 70/30 right, chosen on tuning only? Points or chances? An online player rating as partner (player study) | 4.10, 4.11 |
+| 3   | FIDE's Elo as a teacher, and the scale's anchor                                                                                                       | 3.5, 8.5   |
+| 4   | How long is "active", per game and per chess time control                                                                                             | 5.6, 8.7   |
+| 5   | Roster changes per game (Rocket League has three players)                                                                                             | 5.7        |
+| 6   | Event importance and stages                                                                                                                           | 4.9        |
+| 7   | Every per-player data source, free and paid, and the method                                                                                           | 6.5, 6.6   |
+| 8   | A rating for an organisation across games                                                                                                             | 3.4        |
+| 9   | One overall chess rating                                                                                                                              | 8.6        |
+| 10  | All-time and era dominance in every game                                                                                                              | 7.5        |
+| 11  | Rating history, re-checked                                                                                                                            | 9.4        |
 
 ## 2. Data and protocol
 
@@ -189,14 +189,14 @@ Read once from production on 2026-12-04, read-only (`pull.mjs --prod`, 55 calls 
 `results:exportPage`; `pull-lineups.mjs --prod`, 29 calls of `ratings:changedLineups`): about
 65 MB of reads, a small part of one day's free allowance. start.gg's sets are left out (v1 §15).
 
-| Game | Series | Teams | First | Before 2022 | 2022–2024 | 2025–2026-11 | Decided | LAN flag known (LAN share) | Line-ups for both sides (2022+) | Bo1 / Bo3 / Bo5 |
-|---|--:|--:|---|--:|--:|--:|--:|--:|--:|---|
-| CS2 (with CS:GO) | 95,396 | 5,087 | 2016-01 | 25,707 | 40,866 | 28,823 | 99.5% | 34% (17%) | 97% | 32,821 / 61,550 / 656 |
-| League | 47,571 | 1,874 | 2014-06 | 21,854 | 17,594 | 8,123 | 98.5% | 19% (31%) | 93% | 26,569 / 15,628 / 4,674 |
-| Dota 2 | 39,367 | 2,457 | 2015-10 | 18,410 | 13,160 | 7,797 | 91.8% | 22% (14%) | 89% | 4,360 / 30,684 / 985 |
-| Valorant | 18,610 | 1,919 | 2021-01 | 1,678 | 10,328 | 6,604 | 99.0% | 36% (25%) | 85% | 2,644 / 14,738 / 1,052 |
-| Siege | 8,487 | 635 | 2020-01 | 2,586 | 3,656 | 2,245 | 98.6% | 28% (20%) | 91% | 5,726 / 2,623 / 118 |
-| Rocket League | 7,247 | 587 | 2019-10 | 3,371 | 2,609 | 1,267 | 99.1% | 21% (43%) | 95% | 0 / 160 / 5,383 |
+| Game             | Series | Teams | First   | Before 2022 | 2022–2024 | 2025–2026-11 | Decided | LAN flag known (LAN share) | Line-ups for both sides (2022+) | Bo1 / Bo3 / Bo5         |
+| ---------------- | -----: | ----: | ------- | ----------: | --------: | -----------: | ------: | -------------------------: | ------------------------------: | ----------------------- |
+| CS2 (with CS:GO) | 95,396 | 5,087 | 2016-01 |      25,707 |    40,866 |       28,823 |   99.5% |                  34% (17%) |                             97% | 32,821 / 61,550 / 656   |
+| League           | 47,571 | 1,874 | 2014-06 |      21,854 |    17,594 |        8,123 |   98.5% |                  19% (31%) |                             93% | 26,569 / 15,628 / 4,674 |
+| Dota 2           | 39,367 | 2,457 | 2015-10 |      18,410 |    13,160 |        7,797 |   91.8% |                  22% (14%) |                             89% | 4,360 / 30,684 / 985    |
+| Valorant         | 18,610 | 1,919 | 2021-01 |       1,678 |    10,328 |        6,604 |   99.0% |                  36% (25%) |                             85% | 2,644 / 14,738 / 1,052  |
+| Siege            |  8,487 |   635 | 2020-01 |       2,586 |     3,656 |        2,245 |   98.6% |                  28% (20%) |                             91% | 5,726 / 2,623 / 118     |
+| Rocket League    |  7,247 |   587 | 2019-10 |       3,371 |     2,609 |        1,267 |   99.1% |                  21% (43%) |                             95% | 0 / 160 / 5,383         |
 
 (`inventory.ts`.) Dota 2's undecided share is its best-of-twos. The LAN flag comes from the
 stage's type and is known for a fifth to a third of series. Still missing everywhere: map
@@ -293,8 +293,8 @@ weights (`ws`, `wa`, `wb`, `wf`, `wp`); `elok:` Elo with a FIDE-style K schedule
   parameters (spread of team strength, week-to-week change, home advantage), and compare the
   leagues on one scale: the chance that the better team wins. Aoki, Assunção & Vaz de Melo
   (2017) measure "skill against luck" the same way across sports, and Ben-Naim, Vazquez &
-  Redner (2006) by the frequency of upsets. None of them compares *ratings* across sports; all
-  compare *chances*.
+  Redner (2006) by the frequency of upsets. None of them compares _ratings_ across sports; all
+  compare _chances_.
 - **Tailored and shared at once is partial pooling.** One model form for every game, each game
   with its own settings, settings that are poorly determined pulled towards the others'
   (hierarchical models, Gelman et al. 2013 ch. 5). That is what v1 already does inside a game
@@ -309,42 +309,42 @@ weights (`ws`, `wa`, `wb`, `wf`, `wp`); `elok:` Elo with a FIDE-style K schedule
 **Calibration slopes** of the shipped model (`scale.ts slope ship`; 1 = calibrated, below 1 =
 over-confident, i.e. gaps too big):
 
-| Game | Window | n | Calibration slope b [95% CI] (1 = calibrated; < 1 over-confident) |
-|---|---|--:|---|
-| CS2 | tuning | 40685 | 0.928 [0.900, 0.958] |
-| CS2 | test | 28708 | 0.905 [0.869, 0.939] |
-| League | tuning | 17347 | 1.017 [0.971, 1.054] |
-| League | test | 8103 | 1.019 [0.962, 1.066] |
-| Dota 2 | tuning | 11822 | 0.871 [0.818, 0.929] |
-| Dota 2 | test | 7602 | 0.928 [0.866, 0.983] |
-| Valorant | tuning | 10238 | 0.942 [0.881, 0.999] |
-| Valorant | test | 6502 | 0.886 [0.810, 0.958] |
-| Siege | tuning | 3656 | 0.993 [0.885, 1.102] |
-| Siege | test | 2245 | 0.993 [0.863, 1.126] |
-| Rocket League | tuning | 2576 | 0.754 [0.669, 0.854] |
-| Rocket League | test | 1236 | 1.045 [0.868, 1.270] |
+| Game          | Window |     n | Calibration slope b [95% CI] (1 = calibrated; < 1 over-confident) |
+| ------------- | ------ | ----: | ----------------------------------------------------------------- |
+| CS2           | tuning | 40685 | 0.928 [0.900, 0.958]                                              |
+| CS2           | test   | 28708 | 0.905 [0.869, 0.939]                                              |
+| League        | tuning | 17347 | 1.017 [0.971, 1.054]                                              |
+| League        | test   |  8103 | 1.019 [0.962, 1.066]                                              |
+| Dota 2        | tuning | 11822 | 0.871 [0.818, 0.929]                                              |
+| Dota 2        | test   |  7602 | 0.928 [0.866, 0.983]                                              |
+| Valorant      | tuning | 10238 | 0.942 [0.881, 0.999]                                              |
+| Valorant      | test   |  6502 | 0.886 [0.810, 0.958]                                              |
+| Siege         | tuning |  3656 | 0.993 [0.885, 1.102]                                              |
+| Siege         | test   |  2245 | 0.993 [0.863, 1.126]                                              |
+| Rocket League | tuning |  2576 | 0.754 [0.669, 0.854]                                              |
+| Rocket League | test   |  1236 | 1.045 [0.868, 1.270]                                              |
 
 **Leads at the top**, at every month's end since 2020 (`scale.ts leads`, placed teams only):
 
-| Game | Month-ends | Median lead #1–#2 | Largest lead (month, #1 over #2) | …as map / Bo3 chance | Median gap #1–#10 |
-|---|--:|--:|---|---|--:|
-| CS2 | 91 | 35 | 136 (2026-04-01, Vitality over Spirit) | 69% / 77% | 154 |
-| League | 76 | 40 | 121 (2024-09-01, Gen.G over Hanwha Life Esports) | 67% / 74% | 184 |
-| Dota 2 | 91 | 27 | 128 (2020-10-01, Team Secret over Quincy Crew) | 68% / 75% | 133 |
-| Valorant | 35 | 26 | 106 (2021-06-01, Sentinels over Fnatic) | 65% / 72% | 150 |
-| Siege | 19 | 19 | 63 (2020-12-01, Giants Gaming over TSM) | 59% / 63% | 125 |
-| Rocket League | 90 | 30 | 124 (2025-05-01, Karmine Corp over Team Falcons) | 67% / 75% | 134 |
+| Game          | Month-ends | Median lead #1–#2 | Largest lead (month, #1 over #2)                 | …as map / Bo3 chance | Median gap #1–#10 |
+| ------------- | ---------: | ----------------: | ------------------------------------------------ | -------------------- | ----------------: |
+| CS2           |         91 |                35 | 136 (2026-04-01, Vitality over Spirit)           | 69% / 77%            |               154 |
+| League        |         76 |                40 | 121 (2024-09-01, Gen.G over Hanwha Life Esports) | 67% / 74%            |               184 |
+| Dota 2        |         91 |                27 | 128 (2020-10-01, Team Secret over Quincy Crew)   | 68% / 75%            |               133 |
+| Valorant      |         35 |                26 | 106 (2021-06-01, Sentinels over Fnatic)          | 65% / 72%            |               150 |
+| Siege         |         19 |                19 | 63 (2020-12-01, Giants Gaming over TSM)          | 59% / 63%            |               125 |
+| Rocket League |         90 |                30 | 124 (2025-05-01, Karmine Corp over Team Falcons) | 67% / 75%            |               134 |
 
 **Today** (`scale.ts top 2026-12-01`):
 
-| Game | Placed | #1 | #2 | Gap #1–#2 | #1 wins a map / Bo3 vs #2 | P(#1 really ahead of #2) | Gap #1–#10 | #1 wins a map vs #10 | SD of placed | SD of top 20 |
-|---|--:|---|---|--:|---|--:|--:|--:|--:|--:|
-| CS2 | 250 | Vitality 1937 ± 55 | MOUZ 1923 ± 50 | 14 | 52% / 53% | 57% | 149 | 70% | 150 | 62 |
-| League | 40 | Gen.G 2132 ± 63 | Bilibili Gaming 2103 ± 54 | 28 | 54% / 56% | 63% | 197 | 76% | 119 | 77 |
-| Dota 2 | 55 | Team Yandex 1960 ± 46 | PARIVISION 1940 ± 46 | 19 | 53% / 54% | 62% | 166 | 72% | 191 | 84 |
-| Valorant | 16 | 100 Thieves 1810 ± 71 | NRG 1782 ± 67 | 28 | 54% / 56% | 61% | 232 | 79% | 121 | 121 |
-| Siege | 7 | – |
-| Rocket League | 9 | – |
+| Game          | Placed | #1                    | #2                        | Gap #1–#2 | #1 wins a map / Bo3 vs #2 | P(#1 really ahead of #2) | Gap #1–#10 | #1 wins a map vs #10 | SD of placed | SD of top 20 |
+| ------------- | -----: | --------------------- | ------------------------- | --------: | ------------------------- | -----------------------: | ---------: | -------------------: | -----------: | -----------: |
+| CS2           |    250 | Vitality 1937 ± 55    | MOUZ 1923 ± 50            |        14 | 52% / 53%                 |                      57% |        149 |                  70% |          150 |           62 |
+| League        |     40 | Gen.G 2132 ± 63       | Bilibili Gaming 2103 ± 54 |        28 | 54% / 56%                 |                      63% |        197 |                  76% |          119 |           77 |
+| Dota 2        |     55 | Team Yandex 1960 ± 46 | PARIVISION 1940 ± 46      |        19 | 53% / 54%                 |                      62% |        166 |                  72% |          191 |           84 |
+| Valorant      |     16 | 100 Thieves 1810 ± 71 | NRG 1782 ± 67             |        28 | 54% / 56%                 |                      61% |        232 |                  79% |          121 |          121 |
+| Siege         |      7 | –                     |
+| Rocket League |      9 | –                     |
 
 Siege and Rocket League have fewer than ten teams under the shipped gate (deviation < 75)
 today, too few for this row; their teams play fewer series, so fewer are sure enough. That is
@@ -412,17 +412,17 @@ team. Teams are matched to organisations by name, after dropping words like "Esp
 
 Organisations placed in 3+ games on 2026-12-01: 9. Elite chance = mean chance per map against the game's top 8.
 
-| Organisation | Games | Mean elite chance (top 8 / top 16) | Per game: place (elite chance vs top 8) |
-|---|--:|---|---|
-| Vitality | 3 | 58% / 63% | CS2 #1 (62%), Valorant #4 (57%), Rocket League #2 (54%) |
-| Falcons | 4 | 56% / 60% | CS2 #6 (46%), Dota 2 #5 (49%), Siege #2 (60%), Rocket League #1 (70%) |
-| FUT | 3 | 44% / 51% | CS2 #5 (49%), Valorant #7 (40%), Rocket League #7 (44%) |
-| G2 | 3 | 43% / 52% | CS2 #14 (35%), League #10 (37%), Valorant #3 (57%) |
-| NRG | 3 | 42% / 48% | CS2 #38 (25%), Valorant #2 (60%), Rocket League #8 (42%) |
-| Liquid | 3 | 38% / 45% | CS2 #20 (31%), League #21 (29%), Dota 2 #4 (54%) |
-| FURIA | 3 | 35% / 39% | CS2 #4 (49%), League #36 (14%), Siege #6 (43%) |
-| Virtus.pro | 3 | 34% / 39% | CS2 #23 (30%), Dota 2 #22 (22%), Siege #3 (50%) |
-| Gentle Mates | 3 | 33% / 40% | CS2 #68 (17%), Valorant #10 (30%), Rocket League #3 (53%) |
+| Organisation | Games | Mean elite chance (top 8 / top 16) | Per game: place (elite chance vs top 8)                               |
+| ------------ | ----: | ---------------------------------- | --------------------------------------------------------------------- |
+| Vitality     |     3 | 58% / 63%                          | CS2 #1 (62%), Valorant #4 (57%), Rocket League #2 (54%)               |
+| Falcons      |     4 | 56% / 60%                          | CS2 #6 (46%), Dota 2 #5 (49%), Siege #2 (60%), Rocket League #1 (70%) |
+| FUT          |     3 | 44% / 51%                          | CS2 #5 (49%), Valorant #7 (40%), Rocket League #7 (44%)               |
+| G2           |     3 | 43% / 52%                          | CS2 #14 (35%), League #10 (37%), Valorant #3 (57%)                    |
+| NRG          |     3 | 42% / 48%                          | CS2 #38 (25%), Valorant #2 (60%), Rocket League #8 (42%)              |
+| Liquid       |     3 | 38% / 45%                          | CS2 #20 (31%), League #21 (29%), Dota 2 #4 (54%)                      |
+| FURIA        |     3 | 35% / 39%                          | CS2 #4 (49%), League #36 (14%), Siege #6 (43%)                        |
+| Virtus.pro   |     3 | 34% / 39%                          | CS2 #23 (30%), Dota 2 #22 (22%), Siege #3 (50%)                       |
+| Gentle Mates |     3 | 33% / 40%                          | CS2 #68 (17%), Valorant #10 (30%), Rocket League #3 (53%)             |
 
 Spearman ρ between the top-8 and top-16 orders: 0.93 (n = 9). Median SD of an organisation's
 per-game elite chances: 14 points.
@@ -450,14 +450,14 @@ it: it is the unit every chess and esports reader knows, and the scale is calibr
 much does the top of the scale drift on that anchor (`anchor.ts`, from the month-end tables of
 the two-sided smoother of §7.5)?
 
-| Game | Years | Yearly mean of the top 10 (first → last; lowest, highest) | Range (points) | #1 − #10, median month (points) |
-|---|--:|---|--:|--:|
-| CS2 | 2016–2026 | 1624 → 1894; 1624, 1902 | 279 | 140 |
-| League | 2015–2026 | 1778 → 2048; 1778, 2116 | 338 | 158 |
-| Dota 2 | 2016–2026 | 1902 → 1911; 1735, 1928 | 192 | 119 |
-| Valorant | 2021–2026 | 1744 → 1801; 1744, 1823 | 80 | 94 |
-| Siege | 2020–2026 | 1732 → 1865; 1712, 1865 | 153 | 126 |
-| Rocket League | 2020–2026 | 1676 → 1860; 1670, 1905 | 234 | 113 |
+| Game          |     Years | Yearly mean of the top 10 (first → last; lowest, highest) | Range (points) | #1 − #10, median month (points) |
+| ------------- | --------: | --------------------------------------------------------- | -------------: | ------------------------------: |
+| CS2           | 2016–2026 | 1624 → 1894; 1624, 1902                                   |            279 |                             140 |
+| League        | 2015–2026 | 1778 → 2048; 1778, 2116                                   |            338 |                             158 |
+| Dota 2        | 2016–2026 | 1902 → 1911; 1735, 1928                                   |            192 |                             119 |
+| Valorant      | 2021–2026 | 1744 → 1801; 1744, 1823                                   |             80 |                              94 |
+| Siege         | 2020–2026 | 1732 → 1865; 1712, 1865                                   |            153 |                             126 |
+| Rocket League | 2020–2026 | 1676 → 1860; 1670, 1905                                   |            234 |                             113 |
 
 The top 10's level moves by 80 (Valorant) to 340 points (League) over the years, in five games
 more than the whole #1–#10 spread of a typical month.
@@ -534,19 +534,19 @@ plus substitutes) twice as strong and forecast far worse (log-loss 0.7–1.4).
 
 Chosen on tuning:
 
-| Family | CS2 | League | Dota 2 | Valorant | Siege | Rocket League |
-|---|---|---|---|---|---|---|
-| M0 | M0 (0.6400) | M0 (0.6187) | M0 (0.6323) | M0 (0.6421) | M0 (0.6409) | M0 (0.6099) |
-| elo | elo:k=24 (0.6370) | elo:k=32 (0.6212) | elo:k=16 (0.6307) | elo:k=32 (0.6280) | elo:k=32 (0.6449) | elo:k=8 (0.6066) |
-| elomov | elomov:k=48 (0.6347) | elomov:k=48 (0.6165) | elomov:k=48 (0.6277) | elomov:k=48 (0.6306) | elomov:k=48 (0.6407) | elomov:k=48 (0.6050) |
-| g2 | g2:d=3 (0.6354) | g2:d=3 (0.6157) | g2:d=7 (0.6331) | g2:d=3 (0.6500) | g2:d=3 (0.6449) | g2:d=7 (0.6250) |
-| ts | ts:b=12,t=0.1 (0.6284) | ts:b=12,t=0.1 (0.6128) | ts:b=12,t=0.1 (0.6232) | ts:b=16,t=0.1 (0.6232) | ts:b=12,t=0.1 (0.6353) | ts:b=24,t=0.1 (0.5971) |
-| wl | wl:b=8,t=0.05 (0.6298) | wl:b=8,t=0.05 (0.6160) | wl:b=8,t=0.05 (0.6243) | wl:b=8,t=0.05 (0.6248) | wl:b=8,t=0.05 (0.6386) | wl:b=16,t=0.02 (0.6012) |
+| Family     | CS2                                | League                           | Dota 2                             | Valorant                          | Siege                             | Rocket League                       |
+| ---------- | ---------------------------------- | -------------------------------- | ---------------------------------- | --------------------------------- | --------------------------------- | ----------------------------------- |
+| M0         | M0 (0.6400)                        | M0 (0.6187)                      | M0 (0.6323)                        | M0 (0.6421)                       | M0 (0.6409)                       | M0 (0.6099)                         |
+| elo        | elo:k=24 (0.6370)                  | elo:k=32 (0.6212)                | elo:k=16 (0.6307)                  | elo:k=32 (0.6280)                 | elo:k=32 (0.6449)                 | elo:k=8 (0.6066)                    |
+| elomov     | elomov:k=48 (0.6347)               | elomov:k=48 (0.6165)             | elomov:k=48 (0.6277)               | elomov:k=48 (0.6306)              | elomov:k=48 (0.6407)              | elomov:k=48 (0.6050)                |
+| g2         | g2:d=3 (0.6354)                    | g2:d=3 (0.6157)                  | g2:d=7 (0.6331)                    | g2:d=3 (0.6500)                   | g2:d=3 (0.6449)                   | g2:d=7 (0.6250)                     |
+| ts         | ts:b=12,t=0.1 (0.6284)             | ts:b=12,t=0.1 (0.6128)           | ts:b=12,t=0.1 (0.6232)             | ts:b=16,t=0.1 (0.6232)            | ts:b=12,t=0.1 (0.6353)            | ts:b=24,t=0.1 (0.5971)              |
+| wl         | wl:b=8,t=0.05 (0.6298)             | wl:b=8,t=0.05 (0.6160)           | wl:b=8,t=0.05 (0.6243)             | wl:b=8,t=0.05 (0.6248)            | wl:b=8,t=0.05 (0.6386)            | wl:b=16,t=0.02 (0.6012)             |
 | ts+players | ts:b=8,t=0.02,s0=8.33,p=1 (0.6289) | ts:b=12,t=0.1,s0=18,p=1 (0.6126) | ts:b=8,t=0.02,s0=8.33,p=1 (0.6226) | ts:b=8,t=0.1,s0=8.33,p=1 (0.6319) | ts:b=8,t=0.1,s0=8.33,p=1 (0.6486) | ts:b=12,t=0.02,s0=8.33,p=1 (0.5888) |
-| wl+players | wl:b=8,t=0.02,s0=18,p=1 (0.6307) | wl:b=8,t=0.1,s0=18,p=1 (0.6130) | wl:b=12,t=0.02,s0=18,p=1 (0.6224) | wl:b=12,t=0.1,s0=18,p=1 (0.6314) | wl:b=8,t=0.1,s0=18,p=1 (0.6493) | wl:b=24,t=0.02,s0=18,p=1 (0.5881) |
-| kf | kf:e=0.001,s0=0.7 (0.6276) | kf:e=0.002,s0=1.2 (0.6094) | kf:e=0.001,s0=0.7 (0.6215) | kf:e=0.001,s0=0.7 (0.6212) | kf:e=0.002,s0=1.2 (0.6339) | kf:e=0.0005,s0=0.7 (0.6013) |
-| kf+players | kf:e=0.001,s0=1.2,p=1 (0.6285) | kf:e=0.001,s0=1.2,p=1 (0.6128) | kf:e=0.001,s0=1.2,p=1 (0.6216) | kf:e=0.001,s0=1.2,p=1 (0.6296) | kf:e=0.001,s0=1.2,p=1 (0.6473) | kf:e=0.001,s0=1.2,p=1 (0.6005) |
-| bt | bt:h=270 (0.6191) | bt:h=180,lg=1.5 (0.5950) | bt:h=180 (0.6125) | bt:h=180 (0.6145) | bt:p=0 (0.6245) | bt:p=0 (0.6062) |
+| wl+players | wl:b=8,t=0.02,s0=18,p=1 (0.6307)   | wl:b=8,t=0.1,s0=18,p=1 (0.6130)  | wl:b=12,t=0.02,s0=18,p=1 (0.6224)  | wl:b=12,t=0.1,s0=18,p=1 (0.6314)  | wl:b=8,t=0.1,s0=18,p=1 (0.6493)   | wl:b=24,t=0.02,s0=18,p=1 (0.5881)   |
+| kf         | kf:e=0.001,s0=0.7 (0.6276)         | kf:e=0.002,s0=1.2 (0.6094)       | kf:e=0.001,s0=0.7 (0.6215)         | kf:e=0.001,s0=0.7 (0.6212)        | kf:e=0.002,s0=1.2 (0.6339)        | kf:e=0.0005,s0=0.7 (0.6013)         |
+| kf+players | kf:e=0.001,s0=1.2,p=1 (0.6285)     | kf:e=0.001,s0=1.2,p=1 (0.6128)   | kf:e=0.001,s0=1.2,p=1 (0.6216)     | kf:e=0.001,s0=1.2,p=1 (0.6296)    | kf:e=0.001,s0=1.2,p=1 (0.6473)    | kf:e=0.001,s0=1.2,p=1 (0.6005)      |
+| bt         | bt:h=270 (0.6191)                  | bt:h=180,lg=1.5 (0.5950)         | bt:h=180 (0.6125)                  | bt:h=180 (0.6145)                 | bt:p=0 (0.6245)                   | bt:p=0 (0.6062)                     |
 
 ### 4.3 Results on the test window
 
@@ -554,14 +554,14 @@ Test log-loss of each family's chosen setting (2025-01 to 2026-11), with the pai
 to the shipped model in brackets (below 0 = better than shipped). Full table with intervals,
 accuracy and ECE: `select.ts test`.
 
-| Game | shipped | M0 (Glicko-2, series) | Elo (maps) | Elo + margin | Glicko-2 (maps) | TrueSkill | Weng–Lin | Kalman | best filter + players | BT smoother (chosen) |
-|---|--:|---|---|---|---|---|---|---|---|---|
-| CS2 | 0.6168 | 0.6374 (+0.0206)<br><sub>M0</sub> | 0.6370 (+0.0202)<br><sub>elo:k=24</sub> | 0.6337 (+0.0170)<br><sub>elomov:k=48</sub> | 0.6327 (+0.0160)<br><sub>g2:d=3</sub> | 0.6259 (+0.0092)<br><sub>ts:b=12,t=0.1</sub> | 0.6275 (+0.0107)<br><sub>wl:b=8,t=0.05</sub> | 0.6250 (+0.0082)<br><sub>kf:e=0.001,s0=0.7</sub> | 0.6121 (−0.0047)<br><sub>kf:e=0.001,s0=1.2,p=1</sub> | 0.6142 (−0.0026)<br><sub>bt:h=270</sub> |
-| League | 0.5800 | 0.6184 (+0.0383)<br><sub>M0</sub> | 0.6216 (+0.0416)<br><sub>elo:k=32</sub> | 0.6192 (+0.0392)<br><sub>elomov:k=48</sub> | 0.6135 (+0.0335)<br><sub>g2:d=3</sub> | 0.6110 (+0.0309)<br><sub>ts:b=12,t=0.1</sub> | 0.6148 (+0.0348)<br><sub>wl:b=8,t=0.05</sub> | 0.6060 (+0.0260)<br><sub>kf:e=0.002,s0=1.2</sub> | 0.5969 (+0.0169)<br><sub>ts:b=12,t=0.1,s0=18,p=1</sub> | 0.5778 (−0.0022)<br><sub>bt:h=180,lg=1.5</sub> |
-| Dota 2 | 0.5951 | 0.6261 (+0.0309)<br><sub>M0</sub> | 0.6226 (+0.0275)<br><sub>elo:k=16</sub> | 0.6224 (+0.0272)<br><sub>elomov:k=48</sub> | 0.6273 (+0.0322)<br><sub>g2:d=7</sub> | 0.6139 (+0.0188)<br><sub>ts:b=12,t=0.1</sub> | 0.6153 (+0.0202)<br><sub>wl:b=8,t=0.05</sub> | 0.6122 (+0.0171)<br><sub>kf:e=0.001,s0=0.7</sub> | 0.5863 (−0.0088)<br><sub>kf:e=0.001,s0=1.2,p=1</sub> | 0.5936 (−0.0015)<br><sub>bt:h=180</sub> |
-| Valorant | 0.6250 | 0.6507 (+0.0257)<br><sub>M0</sub> | 0.6461 (+0.0212)<br><sub>elo:k=32</sub> | 0.6413 (+0.0163)<br><sub>elomov:k=48</sub> | 0.6679 (+0.0429)<br><sub>g2:d=3</sub> | 0.6366 (+0.0116)<br><sub>ts:b=16,t=0.1</sub> | 0.6394 (+0.0145)<br><sub>wl:b=8,t=0.05</sub> | 0.6353 (+0.0104)<br><sub>kf:e=0.001,s0=0.7</sub> | 0.6278 (+0.0028)<br><sub>kf:e=0.001,s0=1.2,p=1</sub> | 0.6230 (−0.0019)<br><sub>bt:h=180</sub> |
-| Siege | 0.6150 | 0.6327 (+0.0176)<br><sub>M0</sub> | 0.6390 (+0.0239)<br><sub>elo:k=32</sub> | 0.6357 (+0.0206)<br><sub>elomov:k=48</sub> | 0.6382 (+0.0231)<br><sub>g2:d=3</sub> | 0.6315 (+0.0165)<br><sub>ts:b=12,t=0.1</sub> | 0.6330 (+0.0180)<br><sub>wl:b=8,t=0.05</sub> | 0.6311 (+0.0161)<br><sub>kf:e=0.002,s0=1.2</sub> | 0.6121 (−0.0029)<br><sub>kf:e=0.001,s0=1.2,p=1</sub> | 0.6175 (+0.0025)<br><sub>bt:p=0</sub> |
-| Rocket League | 0.5353 | 0.5904 (+0.0551)<br><sub>M0</sub> | 0.5738 (+0.0385)<br><sub>elo:k=8</sub> | 0.5677 (+0.0324)<br><sub>elomov:k=48</sub> | 0.6013 (+0.0660)<br><sub>g2:d=7</sub> | 0.5610 (+0.0257)<br><sub>ts:b=24,t=0.1</sub> | 0.5632 (+0.0279)<br><sub>wl:b=16,t=0.02</sub> | 0.5563 (+0.0210)<br><sub>kf:e=0.0005,s0=0.7</sub> | 0.5381 (+0.0028)<br><sub>wl:b=24,t=0.02,s0=18,p=1</sub> | 0.5596 (+0.0243)<br><sub>bt:p=0</sub> |
+| Game          | shipped | M0 (Glicko-2, series)             | Elo (maps)                              | Elo + margin                               | Glicko-2 (maps)                       | TrueSkill                                    | Weng–Lin                                      | Kalman                                            | best filter + players                                   | BT smoother (chosen)                           |
+| ------------- | ------: | --------------------------------- | --------------------------------------- | ------------------------------------------ | ------------------------------------- | -------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------- |
+| CS2           |  0.6168 | 0.6374 (+0.0206)<br><sub>M0</sub> | 0.6370 (+0.0202)<br><sub>elo:k=24</sub> | 0.6337 (+0.0170)<br><sub>elomov:k=48</sub> | 0.6327 (+0.0160)<br><sub>g2:d=3</sub> | 0.6259 (+0.0092)<br><sub>ts:b=12,t=0.1</sub> | 0.6275 (+0.0107)<br><sub>wl:b=8,t=0.05</sub>  | 0.6250 (+0.0082)<br><sub>kf:e=0.001,s0=0.7</sub>  | 0.6121 (−0.0047)<br><sub>kf:e=0.001,s0=1.2,p=1</sub>    | 0.6142 (−0.0026)<br><sub>bt:h=270</sub>        |
+| League        |  0.5800 | 0.6184 (+0.0383)<br><sub>M0</sub> | 0.6216 (+0.0416)<br><sub>elo:k=32</sub> | 0.6192 (+0.0392)<br><sub>elomov:k=48</sub> | 0.6135 (+0.0335)<br><sub>g2:d=3</sub> | 0.6110 (+0.0309)<br><sub>ts:b=12,t=0.1</sub> | 0.6148 (+0.0348)<br><sub>wl:b=8,t=0.05</sub>  | 0.6060 (+0.0260)<br><sub>kf:e=0.002,s0=1.2</sub>  | 0.5969 (+0.0169)<br><sub>ts:b=12,t=0.1,s0=18,p=1</sub>  | 0.5778 (−0.0022)<br><sub>bt:h=180,lg=1.5</sub> |
+| Dota 2        |  0.5951 | 0.6261 (+0.0309)<br><sub>M0</sub> | 0.6226 (+0.0275)<br><sub>elo:k=16</sub> | 0.6224 (+0.0272)<br><sub>elomov:k=48</sub> | 0.6273 (+0.0322)<br><sub>g2:d=7</sub> | 0.6139 (+0.0188)<br><sub>ts:b=12,t=0.1</sub> | 0.6153 (+0.0202)<br><sub>wl:b=8,t=0.05</sub>  | 0.6122 (+0.0171)<br><sub>kf:e=0.001,s0=0.7</sub>  | 0.5863 (−0.0088)<br><sub>kf:e=0.001,s0=1.2,p=1</sub>    | 0.5936 (−0.0015)<br><sub>bt:h=180</sub>        |
+| Valorant      |  0.6250 | 0.6507 (+0.0257)<br><sub>M0</sub> | 0.6461 (+0.0212)<br><sub>elo:k=32</sub> | 0.6413 (+0.0163)<br><sub>elomov:k=48</sub> | 0.6679 (+0.0429)<br><sub>g2:d=3</sub> | 0.6366 (+0.0116)<br><sub>ts:b=16,t=0.1</sub> | 0.6394 (+0.0145)<br><sub>wl:b=8,t=0.05</sub>  | 0.6353 (+0.0104)<br><sub>kf:e=0.001,s0=0.7</sub>  | 0.6278 (+0.0028)<br><sub>kf:e=0.001,s0=1.2,p=1</sub>    | 0.6230 (−0.0019)<br><sub>bt:h=180</sub>        |
+| Siege         |  0.6150 | 0.6327 (+0.0176)<br><sub>M0</sub> | 0.6390 (+0.0239)<br><sub>elo:k=32</sub> | 0.6357 (+0.0206)<br><sub>elomov:k=48</sub> | 0.6382 (+0.0231)<br><sub>g2:d=3</sub> | 0.6315 (+0.0165)<br><sub>ts:b=12,t=0.1</sub> | 0.6330 (+0.0180)<br><sub>wl:b=8,t=0.05</sub>  | 0.6311 (+0.0161)<br><sub>kf:e=0.002,s0=1.2</sub>  | 0.6121 (−0.0029)<br><sub>kf:e=0.001,s0=1.2,p=1</sub>    | 0.6175 (+0.0025)<br><sub>bt:p=0</sub>          |
+| Rocket League |  0.5353 | 0.5904 (+0.0551)<br><sub>M0</sub> | 0.5738 (+0.0385)<br><sub>elo:k=8</sub>  | 0.5677 (+0.0324)<br><sub>elomov:k=48</sub> | 0.6013 (+0.0660)<br><sub>g2:d=7</sub> | 0.5610 (+0.0257)<br><sub>ts:b=24,t=0.1</sub> | 0.5632 (+0.0279)<br><sub>wl:b=16,t=0.02</sub> | 0.5563 (+0.0210)<br><sub>kf:e=0.0005,s0=0.7</sub> | 0.5381 (+0.0028)<br><sub>wl:b=24,t=0.02,s0=18,p=1</sub> | 0.5596 (+0.0243)<br><sub>bt:p=0</sub>          |
 
 What it shows:
 
@@ -569,8 +569,8 @@ What it shows:
   five games**, by 0.007 to 0.014 over the best filter (§4.2). The exception is Rocket League,
   the smallest game, where the filters with players were best on tuning (0.588 against the
   smoother's 0.606) and tie the shipped model on test (+0.003, interval ±0.018).
-- **On the test window the order is the same except for one family**: the filters *with
-  players* catch up. The Kalman filter with players beats the shipped model in CS2 (−0.005)
+- **On the test window the order is the same except for one family**: the filters _with
+  players_ catch up. The Kalman filter with players beats the shipped model in CS2 (−0.005)
   and Dota 2 (−0.009), ties it in Valorant, Siege and Rocket League, and loses clearly only in
   League (+0.017). §4.6 uses that.
 - **Without players, every filter is clearly worse** than the smoother (+0.008 to +0.035), and
@@ -587,14 +587,14 @@ What it shows:
 The shipped model's own settings, each changed alone (`core.ts report`, Δ against shipped, 95%
 interval):
 
-| Game | bt:h=90: tuning Δ · test Δ | bt:h=180: tuning Δ · test Δ | bt:h=270: tuning Δ · test Δ | bt:h=180,lg=1.5: tuning Δ · test Δ | bt:p=0: tuning Δ · test Δ | bt:lg=1.5: tuning Δ · test Δ |
-|---|---|---|---|---|---|---|
-| CS2 | +0.0013 [+0.0011, +0.0016]<br>+0.0019 [+0.0015, +0.0023] | −0.0011 [−0.0014, −0.0007]<br>−0.0017 [−0.0022, −0.0013] | −0.0013 [−0.0019, −0.0007]<br>−0.0026 [−0.0034, −0.0017] | – | +0.0041 [+0.0026, +0.0057]<br>+0.0065 [+0.0044, +0.0086] | – |
-| League | +0.0050 [+0.0031, +0.0073]<br>+0.0094 [+0.0047, +0.0151] | +0.0024 [+0.0010, +0.0041]<br>+0.0042 [−0.0001, +0.0090] | +0.0022 [+0.0006, +0.0037]<br>+0.0031 [−0.0011, +0.0079] | −0.0003 [−0.0009, +0.0003]<br>−0.0022 [−0.0035, −0.0009] | +0.0105 [+0.0075, +0.0136]<br>+0.0194 [+0.0139, +0.0255] | – |
-| Dota 2 | +0.0012 [+0.0005, +0.0019]<br>+0.0021 [+0.0012, +0.0029] | −0.0006 [−0.0015, +0.0003]<br>−0.0015 [−0.0024, −0.0005] | −0.0003 [−0.0018, +0.0013]<br>−0.0021 [−0.0037, −0.0002] | – | +0.0055 [+0.0015, +0.0098]<br>+0.0159 [+0.0106, +0.0210] | +0.0025 [+0.0009, +0.0041]<br>+0.0020 [−0.0006, +0.0047] |
-| Valorant | +0.0010 [+0.0003, +0.0017]<br>+0.0019 [+0.0010, +0.0028] | −0.0008 [−0.0016, +0.0002]<br>−0.0019 [−0.0030, −0.0009] | −0.0007 [−0.0022, +0.0009]<br>−0.0028 [−0.0045, −0.0009] | – | +0.0005 [−0.0017, +0.0030]<br>+0.0022 [−0.0013, +0.0056] | +0.0011 [−0.0010, +0.0032]<br>+0.0030 [+0.0007, +0.0050] |
-| Siege | +0.0022 [+0.0010, +0.0033]<br>+0.0018 [+0.0005, +0.0033] | −0.0010 [−0.0026, +0.0004]<br>−0.0024 [−0.0037, −0.0009] | −0.0004 [−0.0031, +0.0022]<br>−0.0023 [−0.0048, +0.0004] | – | −0.0022 [−0.0056, +0.0012]<br>+0.0025 [−0.0022, +0.0078] | +0.0019 [−0.0010, +0.0050]<br>+0.0043 [+0.0008, +0.0076] |
-| Rocket League | +0.0004 [−0.0010, +0.0020]<br>+0.0064 [+0.0035, +0.0092] | +0.0007 [−0.0007, +0.0022]<br>−0.0064 [−0.0096, −0.0033] | +0.0021 [−0.0003, +0.0046]<br>−0.0100 [−0.0152, −0.0043] | – | −0.0020 [−0.0140, +0.0093]<br>+0.0243 [+0.0108, +0.0374] | +0.0002 [−0.0027, +0.0029]<br>−0.0016 [−0.0073, +0.0042] |
+| Game          | bt:h=90: tuning Δ · test Δ                               | bt:h=180: tuning Δ · test Δ                              | bt:h=270: tuning Δ · test Δ                              | bt:h=180,lg=1.5: tuning Δ · test Δ                       | bt:p=0: tuning Δ · test Δ                                | bt:lg=1.5: tuning Δ · test Δ                             |
+| ------------- | -------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
+| CS2           | +0.0013 [+0.0011, +0.0016]<br>+0.0019 [+0.0015, +0.0023] | −0.0011 [−0.0014, −0.0007]<br>−0.0017 [−0.0022, −0.0013] | −0.0013 [−0.0019, −0.0007]<br>−0.0026 [−0.0034, −0.0017] | –                                                        | +0.0041 [+0.0026, +0.0057]<br>+0.0065 [+0.0044, +0.0086] | –                                                        |
+| League        | +0.0050 [+0.0031, +0.0073]<br>+0.0094 [+0.0047, +0.0151] | +0.0024 [+0.0010, +0.0041]<br>+0.0042 [−0.0001, +0.0090] | +0.0022 [+0.0006, +0.0037]<br>+0.0031 [−0.0011, +0.0079] | −0.0003 [−0.0009, +0.0003]<br>−0.0022 [−0.0035, −0.0009] | +0.0105 [+0.0075, +0.0136]<br>+0.0194 [+0.0139, +0.0255] | –                                                        |
+| Dota 2        | +0.0012 [+0.0005, +0.0019]<br>+0.0021 [+0.0012, +0.0029] | −0.0006 [−0.0015, +0.0003]<br>−0.0015 [−0.0024, −0.0005] | −0.0003 [−0.0018, +0.0013]<br>−0.0021 [−0.0037, −0.0002] | –                                                        | +0.0055 [+0.0015, +0.0098]<br>+0.0159 [+0.0106, +0.0210] | +0.0025 [+0.0009, +0.0041]<br>+0.0020 [−0.0006, +0.0047] |
+| Valorant      | +0.0010 [+0.0003, +0.0017]<br>+0.0019 [+0.0010, +0.0028] | −0.0008 [−0.0016, +0.0002]<br>−0.0019 [−0.0030, −0.0009] | −0.0007 [−0.0022, +0.0009]<br>−0.0028 [−0.0045, −0.0009] | –                                                        | +0.0005 [−0.0017, +0.0030]<br>+0.0022 [−0.0013, +0.0056] | +0.0011 [−0.0010, +0.0032]<br>+0.0030 [+0.0007, +0.0050] |
+| Siege         | +0.0022 [+0.0010, +0.0033]<br>+0.0018 [+0.0005, +0.0033] | −0.0010 [−0.0026, +0.0004]<br>−0.0024 [−0.0037, −0.0009] | −0.0004 [−0.0031, +0.0022]<br>−0.0023 [−0.0048, +0.0004] | –                                                        | −0.0022 [−0.0056, +0.0012]<br>+0.0025 [−0.0022, +0.0078] | +0.0019 [−0.0010, +0.0050]<br>+0.0043 [+0.0008, +0.0076] |
+| Rocket League | +0.0004 [−0.0010, +0.0020]<br>+0.0064 [+0.0035, +0.0092] | +0.0007 [−0.0007, +0.0022]<br>−0.0064 [−0.0096, −0.0033] | +0.0021 [−0.0003, +0.0046]<br>−0.0100 [−0.0152, −0.0043] | –                                                        | −0.0020 [−0.0140, +0.0093]<br>+0.0243 [+0.0108, +0.0374] | +0.0002 [−0.0027, +0.0029]<br>−0.0016 [−0.0073, +0.0042] |
 
 Each cell: Δ on 2022–2024, then Δ on 2025–2026 (League's half-life variants lack the league
 part; its fair comparison is `bt:h=180,lg=1.5`).
@@ -623,37 +623,37 @@ scored on 2025–2026 against one stretch for all (`stretch.ts ship`):
 
 Stretch of ship's log-odds by group, fitted on 2022–2024, Δ log-loss on 2025-01 to 2026-11 against one stretch for all (negative: the groups differ usefully).
 
-| Game | Grouping | Stretch per group (tuning) | Test n | Δ vs one stretch [95% CI] |
-|---|---|---|--:|---|
-| CS2 | LAN / online | online 0.99, LAN 1.00 (all 0.99) | 28378 | −0.0001 [−0.0003, +0.0001] |
-| CS2 | tier S–A / B–D | B–D 0.93, S–A 0.85 (all 0.93) | 28708 | +0.0001 [−0.0000, +0.0002] |
-| CS2 | best of 1 / 3+ | Bo3+ 0.89, Bo1 1.00 (all 0.93) | 28708 | −0.0001 [−0.0004, +0.0001] |
-| League | LAN / online | online 0.84, LAN 1.09 (all 0.83) | 7526 | +0.0202 [+0.0159, +0.0247] |
-| League | tier S–A / B–D | B–D 1.03, S–A 0.96 (all 1.02) | 8103 | −0.0000 [−0.0003, +0.0002] |
-| League | best of 1 / 3+ | Bo3+ 0.98, Bo1 1.04 (all 1.02) | 8103 | +0.0002 [−0.0001, +0.0005] |
-| Dota 2 | LAN / online | online 0.98, LAN 1.44 (all 1.02) | 7489 | +0.0033 [+0.0006, +0.0062] |
-| Dota 2 | tier S–A / B–D | B–D 0.81, S–A 1.11 (all 0.87) | 7602 | +0.0005 [−0.0006, +0.0017] |
-| Dota 2 | best of 1 / 3+ | Bo3+ 0.87, Bo1 0.99 (all 0.87) | 7602 | −0.0001 [−0.0003, +0.0002] |
-| Valorant | LAN / online | online 0.77, LAN 0.41 (all 0.68) | 5927 | +0.0037 [+0.0012, +0.0063] |
-| Valorant | tier S–A / B–D | B–D 0.96, S–A 0.73 (all 0.94) | 6502 | +0.0001 [−0.0006, +0.0008] |
-| Valorant | best of 1 / 3+ | Bo3+ 0.92, Bo1 1.03 (all 0.94) | 6502 | −0.0002 [−0.0005, +0.0002] |
-| Siege | LAN / online | online 1.60, LAN 2.77 (all 1.69) | 2199 | +0.0134 [−0.0005, +0.0345] |
-| Siege | tier S–A / B–D | B–D 1.18, S–A 0.74 (all 0.99) | 2245 | +0.0009 [−0.0030, +0.0048] |
-| Siege | best of 1 / 3+ | Bo1 1.04, Bo3+ 0.88 (all 0.99) | 2245 | +0.0003 [−0.0015, +0.0021] |
-| Rocket League | LAN / online | LAN 1.25, online 0.48 (all 1.04) | 1218 | +0.0250 [+0.0056, +0.0443] |
-| Rocket League | tier S–A / B–D | B–D 0.78, S–A 0.74 (all 0.75) | 1236 | +0.0013 [+0.0002, +0.0024] |
-| Rocket League | best of 1 / 3+ | Bo3+ 0.75 (all 0.75) | 1236 | +0.0000 [+0.0000, +0.0000] |
+| Game          | Grouping       | Stretch per group (tuning)       | Test n | Δ vs one stretch [95% CI]  |
+| ------------- | -------------- | -------------------------------- | -----: | -------------------------- |
+| CS2           | LAN / online   | online 0.99, LAN 1.00 (all 0.99) |  28378 | −0.0001 [−0.0003, +0.0001] |
+| CS2           | tier S–A / B–D | B–D 0.93, S–A 0.85 (all 0.93)    |  28708 | +0.0001 [−0.0000, +0.0002] |
+| CS2           | best of 1 / 3+ | Bo3+ 0.89, Bo1 1.00 (all 0.93)   |  28708 | −0.0001 [−0.0004, +0.0001] |
+| League        | LAN / online   | online 0.84, LAN 1.09 (all 0.83) |   7526 | +0.0202 [+0.0159, +0.0247] |
+| League        | tier S–A / B–D | B–D 1.03, S–A 0.96 (all 1.02)    |   8103 | −0.0000 [−0.0003, +0.0002] |
+| League        | best of 1 / 3+ | Bo3+ 0.98, Bo1 1.04 (all 1.02)   |   8103 | +0.0002 [−0.0001, +0.0005] |
+| Dota 2        | LAN / online   | online 0.98, LAN 1.44 (all 1.02) |   7489 | +0.0033 [+0.0006, +0.0062] |
+| Dota 2        | tier S–A / B–D | B–D 0.81, S–A 1.11 (all 0.87)    |   7602 | +0.0005 [−0.0006, +0.0017] |
+| Dota 2        | best of 1 / 3+ | Bo3+ 0.87, Bo1 0.99 (all 0.87)   |   7602 | −0.0001 [−0.0003, +0.0002] |
+| Valorant      | LAN / online   | online 0.77, LAN 0.41 (all 0.68) |   5927 | +0.0037 [+0.0012, +0.0063] |
+| Valorant      | tier S–A / B–D | B–D 0.96, S–A 0.73 (all 0.94)    |   6502 | +0.0001 [−0.0006, +0.0008] |
+| Valorant      | best of 1 / 3+ | Bo3+ 0.92, Bo1 1.03 (all 0.94)   |   6502 | −0.0002 [−0.0005, +0.0002] |
+| Siege         | LAN / online   | online 1.60, LAN 2.77 (all 1.69) |   2199 | +0.0134 [−0.0005, +0.0345] |
+| Siege         | tier S–A / B–D | B–D 1.18, S–A 0.74 (all 0.99)    |   2245 | +0.0009 [−0.0030, +0.0048] |
+| Siege         | best of 1 / 3+ | Bo1 1.04, Bo3+ 0.88 (all 0.99)   |   2245 | +0.0003 [−0.0015, +0.0021] |
+| Rocket League | LAN / online   | LAN 1.25, online 0.48 (all 1.04) |   1218 | +0.0250 [+0.0056, +0.0443] |
+| Rocket League | tier S–A / B–D | B–D 0.78, S–A 0.74 (all 0.75)    |   1236 | +0.0013 [+0.0002, +0.0024] |
+| Rocket League | best of 1 / 3+ | Bo3+ 0.75 (all 0.75)             |   1236 | +0.0000 [+0.0000, +0.0000] |
 
 One stretch per game (fitted on 2022–2024) against none, on 2025-01 to 2026-11 (negative: the stretch helps).
 
-| Game | Stretch a, b (tuning) | Test n | Log-loss without → with | Δ [95% CI] |
-|---|---|--:|---|---|
-| CS2 | 0.062, 0.928 | 28708 | 0.6168 → 0.6161 | −0.0007 [−0.0012, −0.0003] |
-| League | 0.046, 1.017 | 8103 | 0.5800 → 0.5799 | −0.0002 [−0.0006, +0.0004] |
-| Dota 2 | 0.076, 0.871 | 7602 | 0.5951 → 0.5947 | −0.0004 [−0.0018, +0.0009] |
-| Valorant | 0.019, 0.942 | 6502 | 0.6250 → 0.6242 | −0.0008 [−0.0013, −0.0002] |
-| Siege | -0.017, 0.993 | 2245 | 0.6150 → 0.6152 | +0.0001 [−0.0003, +0.0005] |
-| Rocket League | 0.155, 0.754 | 1236 | 0.5353 → 0.5395 | +0.0042 [−0.0031, +0.0116] |
+| Game          | Stretch a, b (tuning) | Test n | Log-loss without → with | Δ [95% CI]                 |
+| ------------- | --------------------- | -----: | ----------------------- | -------------------------- |
+| CS2           | 0.062, 0.928          |  28708 | 0.6168 → 0.6161         | −0.0007 [−0.0012, −0.0003] |
+| League        | 0.046, 1.017          |   8103 | 0.5800 → 0.5799         | −0.0002 [−0.0006, +0.0004] |
+| Dota 2        | 0.076, 0.871          |   7602 | 0.5951 → 0.5947         | −0.0004 [−0.0018, +0.0009] |
+| Valorant      | 0.019, 0.942          |   6502 | 0.6250 → 0.6242         | −0.0008 [−0.0013, −0.0002] |
+| Siege         | -0.017, 0.993         |   2245 | 0.6150 → 0.6152         | +0.0001 [−0.0003, +0.0005] |
+| Rocket League | 0.155, 0.754          |   1236 | 0.5353 → 0.5395         | +0.0042 [−0.0031, +0.0116] |
 
 - **No grouping helps.** LAN stretches fitted on 2022–2024 make 2025–2026 worse in four
   games (+0.003 to +0.025; the LAN flag is known for a fifth to a third of series, and the
@@ -681,14 +681,14 @@ log-odds = w · smoother + (1 − w) · Kalman-with-players (`kf:e=0.001,s0=1.2,
 Chosen per game, w ranged 0.4 (Rocket League) to 0.9 (Siege), median 0.7. **One shared w = 0.7**
 on the 180-day smoother (League with its league part), scored on 2025–2026:
 
-| Game | w on bt:h=180 (tuning) | Tuning Δ vs bt:h=180 [95% CI] | Test Δ vs bt:h=180 [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] | ECE | Test slope [95% CI] |
-|---|--:|---|---|--:|---|--:|---|
-| CS2 | 0.7 | −0.0017 [−0.0024, −0.0010] | −0.0052 [−0.0060, −0.0044] | 0.6098 | −0.0070 [−0.0079, −0.0061] | 0.008 | 0.941 [0.904, 0.976] |
-| Dota 2 | 0.7 | −0.0044 [−0.0059, −0.0027] | −0.0088 [−0.0108, −0.0071] | 0.5848 | −0.0104 [−0.0124, −0.0084] | 0.014 | 0.991 [0.926, 1.052] |
-| Valorant | 0.7 | −0.0010 [−0.0026, +0.0006] | −0.0042 [−0.0061, −0.0024] | 0.6189 | −0.0061 [−0.0084, −0.0039] | 0.021 | 0.904 [0.831, 0.984] |
-| Siege | 0.7 | +0.0013 [−0.0010, +0.0036] | −0.0039 [−0.0061, −0.0016] | 0.6088 | −0.0062 [−0.0086, −0.0038] | 0.025 | 1.030 [0.906, 1.165] |
-| Rocket League | 0.7 | −0.0100 [−0.0144, −0.0062] | −0.0071 [−0.0121, −0.0027] | 0.5218 | −0.0135 [−0.0200, −0.0077] | 0.029 | 0.999 [0.844, 1.185] |
-| League | 0.7 | −0.0001 [−0.0012, +0.0010] | −0.0023 [−0.0045, −0.0003] | 0.5756 | −0.0045 [−0.0069, −0.0022] | 0.017 | 1.066 [1.010, 1.117] |
+| Game          | w on bt:h=180 (tuning) | Tuning Δ vs bt:h=180 [95% CI] | Test Δ vs bt:h=180 [95% CI] | Test log-loss | Test Δ vs shipped [95% CI] |   ECE | Test slope [95% CI]  |
+| ------------- | ---------------------: | ----------------------------- | --------------------------- | ------------: | -------------------------- | ----: | -------------------- |
+| CS2           |                    0.7 | −0.0017 [−0.0024, −0.0010]    | −0.0052 [−0.0060, −0.0044]  |        0.6098 | −0.0070 [−0.0079, −0.0061] | 0.008 | 0.941 [0.904, 0.976] |
+| Dota 2        |                    0.7 | −0.0044 [−0.0059, −0.0027]    | −0.0088 [−0.0108, −0.0071]  |        0.5848 | −0.0104 [−0.0124, −0.0084] | 0.014 | 0.991 [0.926, 1.052] |
+| Valorant      |                    0.7 | −0.0010 [−0.0026, +0.0006]    | −0.0042 [−0.0061, −0.0024]  |        0.6189 | −0.0061 [−0.0084, −0.0039] | 0.021 | 0.904 [0.831, 0.984] |
+| Siege         |                    0.7 | +0.0013 [−0.0010, +0.0036]    | −0.0039 [−0.0061, −0.0016]  |        0.6088 | −0.0062 [−0.0086, −0.0038] | 0.025 | 1.030 [0.906, 1.165] |
+| Rocket League |                    0.7 | −0.0100 [−0.0144, −0.0062]    | −0.0071 [−0.0121, −0.0027]  |        0.5218 | −0.0135 [−0.0200, −0.0077] | 0.029 | 0.999 [0.844, 1.185] |
+| League        |                    0.7 | −0.0001 [−0.0012, +0.0010]    | −0.0023 [−0.0045, −0.0003]  |        0.5756 | −0.0045 [−0.0069, −0.0022] | 0.017 | 1.066 [1.010, 1.117] |
 
 - **Better in all six games** on the test window: −0.002 to −0.009 against the 180-day
   smoother alone, **−0.0045 to −0.0135 against the shipped model**. On tuning it is better or
@@ -703,7 +703,7 @@ on the 180-day smoother (League with its league part), scored on 2025–2026:
   the same gain; that is worth testing in the build (§12, phase 1) but was not tested here.
 - **It can keep one number per team.** Both models rate on the logistic scale of a map, so
   blended points, 0.7 × smoother + 0.3 × filter (each side's line-up as now), give a blended
-  map chance as their difference. The test above blended the *series* chances; blending the
+  map chance as their difference. The test above blended the _series_ chances; blending the
   points and then turning the map chance into a series chance is nearly, not exactly, the
   same, and phase 1 (§12) should confirm it. The ± would stay the smoother's.
 - Cost: the Kalman filter over all six games' history runs in seconds and keeps one μ and σ per
@@ -753,28 +753,28 @@ across them.
 
 Tuning Δ · test Δ against the 180-day smoother (`select.ts vars`, BASE=bt:h=180):
 
-| Game | ra=0.25 | ra=0.5 | ra=1 | rgt=1.5 (league prior by region and tier) |
-|---|---|---|---|---|
-| CS2 | −0.0013 [−0.0019, −0.0006] · −0.0022 [−0.0032, −0.0012] | −0.0012 [−0.0020, −0.0004] · −0.0020 [−0.0033, −0.0008] | – | – |
-| League (with its league part) | −0.0000 [−0.0001, +0.0001] · −0.0002 [−0.0004, −0.0001] | +0.0001 [−0.0001, +0.0004] · −0.0005 [−0.0009, −0.0002] | – | – |
-| Dota 2 | −0.0011 [−0.0017, −0.0005] · −0.0011 [−0.0019, −0.0003] | −0.0013 [−0.0022, −0.0003] · −0.0013 [−0.0027, +0.0002] | −0.0012 [−0.0024, −0.0001] · −0.0011 [−0.0029, +0.0008] | +0.0003 [−0.0012, +0.0018] · +0.0004 [−0.0019, +0.0028] |
-| Valorant | −0.0005 [−0.0009, −0.0001] · −0.0009 [−0.0014, −0.0005] | −0.0008 [−0.0017, +0.0002] · −0.0017 [−0.0027, −0.0008] | −0.0008 [−0.0022, +0.0007] · −0.0023 [−0.0039, −0.0008] | +0.0006 [−0.0013, +0.0027] · −0.0024 [−0.0046, −0.0002] |
-| Siege | −0.0001 [−0.0006, +0.0002] · −0.0004 [−0.0009, +0.0001] | −0.0002 [−0.0011, +0.0007] · −0.0007 [−0.0019, +0.0003] | +0.0002 [−0.0013, +0.0017] · −0.0009 [−0.0027, +0.0007] | +0.0033 [+0.0001, +0.0070] · +0.0011 [−0.0014, +0.0035] |
-| Rocket League | −0.0011 [−0.0017, −0.0004] · −0.0025 [−0.0036, −0.0015] | −0.0019 [−0.0034, −0.0004] · −0.0056 [−0.0081, −0.0032] | −0.0023 [−0.0049, +0.0005] · −0.0082 [−0.0120, −0.0043] | −0.0005 [−0.0026, +0.0017] · −0.0051 [−0.0100, +0.0001] |
+| Game                          | ra=0.25                                                 | ra=0.5                                                  | ra=1                                                    | rgt=1.5 (league prior by region and tier)               |
+| ----------------------------- | ------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- |
+| CS2                           | −0.0013 [−0.0019, −0.0006] · −0.0022 [−0.0032, −0.0012] | −0.0012 [−0.0020, −0.0004] · −0.0020 [−0.0033, −0.0008] | –                                                       | –                                                       |
+| League (with its league part) | −0.0000 [−0.0001, +0.0001] · −0.0002 [−0.0004, −0.0001] | +0.0001 [−0.0001, +0.0004] · −0.0005 [−0.0009, −0.0002] | –                                                       | –                                                       |
+| Dota 2                        | −0.0011 [−0.0017, −0.0005] · −0.0011 [−0.0019, −0.0003] | −0.0013 [−0.0022, −0.0003] · −0.0013 [−0.0027, +0.0002] | −0.0012 [−0.0024, −0.0001] · −0.0011 [−0.0029, +0.0008] | +0.0003 [−0.0012, +0.0018] · +0.0004 [−0.0019, +0.0028] |
+| Valorant                      | −0.0005 [−0.0009, −0.0001] · −0.0009 [−0.0014, −0.0005] | −0.0008 [−0.0017, +0.0002] · −0.0017 [−0.0027, −0.0008] | −0.0008 [−0.0022, +0.0007] · −0.0023 [−0.0039, −0.0008] | +0.0006 [−0.0013, +0.0027] · −0.0024 [−0.0046, −0.0002] |
+| Siege                         | −0.0001 [−0.0006, +0.0002] · −0.0004 [−0.0009, +0.0001] | −0.0002 [−0.0011, +0.0007] · −0.0007 [−0.0019, +0.0003] | +0.0002 [−0.0013, +0.0017] · −0.0009 [−0.0027, +0.0007] | +0.0033 [+0.0001, +0.0070] · +0.0011 [−0.0014, +0.0035] |
+| Rocket League                 | −0.0011 [−0.0017, −0.0004] · −0.0025 [−0.0036, −0.0015] | −0.0019 [−0.0034, −0.0004] · −0.0056 [−0.0081, −0.0032] | −0.0023 [−0.0049, +0.0005] · −0.0082 [−0.0120, −0.0043] | −0.0005 [−0.0026, +0.0017] · −0.0051 [−0.0100, +0.0001] |
 
 League's own league part in the other games (round 1, §4.4) made Dota 2, Valorant and Siege
 worse; in Rocket League it is neutral (−0.0004 · +0.0011).
 
 Test Δ split by whether the two sides share a home region (`round2.ts regions`):
 
-| Game | Model | Test Δ: all | same region | different regions | a side's region unknown | n same / cross / unknown |
-|---|---|---|---|---|---|---|
-| CS2 | ra=0.5 | −0.0020 [−0.0033, −0.0008] | −0.0007 [−0.0011, −0.0002] | **−0.0189 [−0.0268, −0.0115]** | −0.0021 [−0.0098, +0.0055] | 22781 / 1842 / 4085 |
-| League | lg=1.5, ra=0.5 | −0.0005 [−0.0009, −0.0002] | −0.0004 [−0.0007, −0.0000] | −0.0016 [−0.0039, +0.0007] | −0.0009 [−0.0029, +0.0010] | 6399 / 532 / 1172 |
-| Dota 2 | ra=0.5 | −0.0013 [−0.0027, +0.0002] | −0.0004 [−0.0013, +0.0005] | **−0.0042 [−0.0065, −0.0020]** | +0.0004 [−0.0042, +0.0051] | 3552 / 2170 / 1880 |
-| Valorant | ra=0.5 | −0.0017 [−0.0027, −0.0008] | −0.0003 [−0.0009, +0.0002] | −0.0072 [−0.0165, +0.0027] | −0.0041 [−0.0063, −0.0022] | 4514 / 410 / 1578 |
-| Siege | ra=0.5 | −0.0007 [−0.0019, +0.0003] | +0.0003 [−0.0007, +0.0012] | −0.0009 [−0.0035, +0.0018] | −0.0022 [−0.0048, +0.0006] | 1175 / 289 / 781 |
-| Rocket League | ra=0.5 | −0.0056 [−0.0081, −0.0032] | −0.0030 [−0.0071, +0.0001] | −0.0039 [−0.0097, +0.0017] | −0.0084 [−0.0145, −0.0036] | 492 / 170 / 574 |
+| Game          | Model          | Test Δ: all                | same region                | different regions              | a side's region unknown    | n same / cross / unknown |
+| ------------- | -------------- | -------------------------- | -------------------------- | ------------------------------ | -------------------------- | ------------------------ |
+| CS2           | ra=0.5         | −0.0020 [−0.0033, −0.0008] | −0.0007 [−0.0011, −0.0002] | **−0.0189 [−0.0268, −0.0115]** | −0.0021 [−0.0098, +0.0055] | 22781 / 1842 / 4085      |
+| League        | lg=1.5, ra=0.5 | −0.0005 [−0.0009, −0.0002] | −0.0004 [−0.0007, −0.0000] | −0.0016 [−0.0039, +0.0007]     | −0.0009 [−0.0029, +0.0010] | 6399 / 532 / 1172        |
+| Dota 2        | ra=0.5         | −0.0013 [−0.0027, +0.0002] | −0.0004 [−0.0013, +0.0005] | **−0.0042 [−0.0065, −0.0020]** | +0.0004 [−0.0042, +0.0051] | 3552 / 2170 / 1880       |
+| Valorant      | ra=0.5         | −0.0017 [−0.0027, −0.0008] | −0.0003 [−0.0009, +0.0002] | −0.0072 [−0.0165, +0.0027]     | −0.0041 [−0.0063, −0.0022] | 4514 / 410 / 1578        |
+| Siege         | ra=0.5         | −0.0007 [−0.0019, +0.0003] | +0.0003 [−0.0007, +0.0012] | −0.0009 [−0.0035, +0.0018]     | −0.0022 [−0.0048, +0.0006] | 1175 / 289 / 781         |
+| Rocket League | ra=0.5         | −0.0056 [−0.0081, −0.0032] | −0.0030 [−0.0071, +0.0001] | −0.0039 [−0.0097, +0.0017]     | −0.0084 [−0.0145, −0.0036] | 492 / 170 / 574          |
 
 - **Region parts help in five games and never hurt**: −0.0011 to −0.0082 on test, the sign
   agreeing on tuning. The gain sits where it should: in **cross-region** maps (CS2 −0.019 on
@@ -795,7 +795,7 @@ Test Δ split by whether the two sides share a home region (`round2.ts regions`)
 
 **Literature.** Two different things hide in "importance":
 
-- *Weighting results by importance* when learning ratings: the World Football Elo ratings
+- _Weighting results by importance_ when learning ratings: the World Football Elo ratings
   multiply K by the match's importance (60 for World Cup finals down to 20 for friendlies;
   eloratings.net), and FIFA's ranking since 2018 uses an importance factor I from 5 to 60 in an
   Elo update (FIFA 2018). Tested for prediction, these weights do not help: Szczecinski & Roatis
@@ -804,7 +804,7 @@ Test Δ split by whether the two sides share a home region (`round2.ts regions`)
   most predictive of the football rankings they compared. Hvattum & Arntzen (2010) set Elo's K
   for football by out-of-sample fit, not importance. FiveThirtyEight's Elo models use one K for
   every game of a season and weight by margin, not importance.
-- *Whether important games play differently*: favourites may be more or less reliable in finals
+- _Whether important games play differently_: favourites may be more or less reliable in finals
   (pressure, preparation, the closer quality of finalists). That is a calibration question.
 
 **Tests.** (1) Importance weights in the smoother: tier S maps ×1.5 and A ×1.25 (`ws`, `wa`; and
@@ -816,43 +816,43 @@ on tuning and scored on test (`round2.ts stagefit`).
 
 Importance weights, test Δ against the 180-day smoother, by stage (`round2.ts stages`):
 
-| Game | Weights | Test Δ: all | tier S–A | finals | playoffs | groups / regular |
-|---|---|---|---|---|---|---|
-| Dota 2 | finals ×1.5, playoffs ×1.25 | +0.0009 [+0.0002, +0.0016] | +0.0003 [−0.0007, +0.0014] | −0.0016 [−0.0056, +0.0029] | −0.0004 [−0.0020, +0.0012] | +0.0013 [+0.0005, +0.0021] |
-| Dota 2 | tier S ×1.5, A ×1.25 | +0.0001 [−0.0006, +0.0008] | −0.0003 [−0.0023, +0.0018] | +0.0008 [−0.0030, +0.0051] | +0.0006 [−0.0006, +0.0019] | −0.0001 [−0.0009, +0.0007] |
-| Valorant | finals ×1.5, playoffs ×1.25 | +0.0005 [−0.0002, +0.0013] | +0.0020 [−0.0007, +0.0047] | −0.0025 [−0.0070, +0.0023] | +0.0000 [−0.0017, +0.0018] | +0.0008 [−0.0000, +0.0016] |
-| Valorant | tier S ×1.5, A ×1.25 | +0.0005 [+0.0001, +0.0009] | +0.0010 [−0.0015, +0.0036] | −0.0002 [−0.0022, +0.0023] | +0.0008 [−0.0001, +0.0019] | +0.0004 [−0.0000, +0.0009] |
-| Siege | finals ×1.5, playoffs ×1.25 | +0.0005 [−0.0004, +0.0014] | +0.0006 [−0.0008, +0.0021] | +0.0060 [+0.0018, +0.0108] | +0.0005 [−0.0032, +0.0042] | +0.0003 [−0.0006, +0.0011] |
-| Siege | finals ×2, playoffs ×1.5 | +0.0012 [−0.0004, +0.0028] | +0.0010 [−0.0018, +0.0039] | +0.0118 [+0.0034, +0.0207] | +0.0016 [−0.0052, +0.0083] | +0.0007 [−0.0008, +0.0023] |
-| Siege | tier S ×2, A ×1.5, B ×1.25 | +0.0034 [+0.0003, +0.0067] | +0.0057 [+0.0010, +0.0103] | −0.0036 [−0.0188, +0.0160] | +0.0052 [−0.0019, +0.0133] | +0.0033 [−0.0002, +0.0070] |
+| Game          | Weights                     | Test Δ: all                | tier S–A                   | finals                     | playoffs                   | groups / regular           |
+| ------------- | --------------------------- | -------------------------- | -------------------------- | -------------------------- | -------------------------- | -------------------------- |
+| Dota 2        | finals ×1.5, playoffs ×1.25 | +0.0009 [+0.0002, +0.0016] | +0.0003 [−0.0007, +0.0014] | −0.0016 [−0.0056, +0.0029] | −0.0004 [−0.0020, +0.0012] | +0.0013 [+0.0005, +0.0021] |
+| Dota 2        | tier S ×1.5, A ×1.25        | +0.0001 [−0.0006, +0.0008] | −0.0003 [−0.0023, +0.0018] | +0.0008 [−0.0030, +0.0051] | +0.0006 [−0.0006, +0.0019] | −0.0001 [−0.0009, +0.0007] |
+| Valorant      | finals ×1.5, playoffs ×1.25 | +0.0005 [−0.0002, +0.0013] | +0.0020 [−0.0007, +0.0047] | −0.0025 [−0.0070, +0.0023] | +0.0000 [−0.0017, +0.0018] | +0.0008 [−0.0000, +0.0016] |
+| Valorant      | tier S ×1.5, A ×1.25        | +0.0005 [+0.0001, +0.0009] | +0.0010 [−0.0015, +0.0036] | −0.0002 [−0.0022, +0.0023] | +0.0008 [−0.0001, +0.0019] | +0.0004 [−0.0000, +0.0009] |
+| Siege         | finals ×1.5, playoffs ×1.25 | +0.0005 [−0.0004, +0.0014] | +0.0006 [−0.0008, +0.0021] | +0.0060 [+0.0018, +0.0108] | +0.0005 [−0.0032, +0.0042] | +0.0003 [−0.0006, +0.0011] |
+| Siege         | finals ×2, playoffs ×1.5    | +0.0012 [−0.0004, +0.0028] | +0.0010 [−0.0018, +0.0039] | +0.0118 [+0.0034, +0.0207] | +0.0016 [−0.0052, +0.0083] | +0.0007 [−0.0008, +0.0023] |
+| Siege         | tier S ×2, A ×1.5, B ×1.25  | +0.0034 [+0.0003, +0.0067] | +0.0057 [+0.0010, +0.0103] | −0.0036 [−0.0188, +0.0160] | +0.0052 [−0.0019, +0.0133] | +0.0033 [−0.0002, +0.0070] |
 | Rocket League | finals ×1.5, playoffs ×1.25 | +0.0019 [+0.0002, +0.0041] | +0.0017 [−0.0005, +0.0040] | +0.0108 [−0.0056, +0.0331] | +0.0038 [−0.0010, +0.0097] | +0.0009 [−0.0004, +0.0025] |
-| Rocket League | finals ×2, playoffs ×1.5 | +0.0037 [+0.0007, +0.0077] | +0.0034 [−0.0005, +0.0077] | +0.0197 [−0.0106, +0.0607] | +0.0077 [−0.0011, +0.0185] | +0.0017 [−0.0006, +0.0044] |
-| Rocket League | tier S ×1.5 | −0.0002 [−0.0025, +0.0026] | +0.0009 [−0.0026, +0.0045] | +0.0028 [−0.0103, +0.0169] | −0.0006 [−0.0050, +0.0036] | −0.0002 [−0.0033, +0.0037] |
+| Rocket League | finals ×2, playoffs ×1.5    | +0.0037 [+0.0007, +0.0077] | +0.0034 [−0.0005, +0.0077] | +0.0197 [−0.0106, +0.0607] | +0.0077 [−0.0011, +0.0185] | +0.0017 [−0.0006, +0.0044] |
+| Rocket League | tier S ×1.5                 | −0.0002 [−0.0025, +0.0026] | +0.0009 [−0.0026, +0.0045] | +0.0028 [−0.0103, +0.0169] | −0.0006 [−0.0050, +0.0036] | −0.0002 [−0.0033, +0.0037] |
 
 (CS2 and League were not run with importance weights: their walks take hours each, and the four
 other games and the literature agree.)
 
 Calibration by stage, 2022-01 to 2026-11 (180-day smoother):
 
-| Game | n (final / playoff / group) | Slope b [95% CI]: final / playoff / group | Favourite's wins − chance (pts) [95% CI]: final / playoff / group |
-|---|---|---|---|
-| CS2 | 2337 / 10639 / 56417 | 0.78 [0.66, 0.89] / 0.87 [0.82, 0.92] / 0.90 [0.88, 0.93] | −3.0 [−5.0, −1.1] / −1.9 [−2.8, −1.0] / −0.9 [−1.3, −0.6] |
-| League | 498 / 2584 / 22368 | 0.92 [0.67, 1.21] / 1.01 [0.90, 1.12] / 0.98 [0.95, 1.01] | +1.6 [−2.4, +5.6] / −0.2 [−2.0, +1.5] / −0.3 [−0.9, +0.3] |
-| Dota 2 | 859 / 3189 / 15376 | 0.68 [0.51, 0.85] / 0.72 [0.62, 0.83] / 0.90 [0.86, 0.95] | −4.4 [−7.6, −1.2] / −3.0 [−4.6, −1.3] / −1.2 [−1.9, −0.5] |
-| Valorant | 602 / 2611 / 13527 | 0.92 [0.66, 1.25] / 0.85 [0.74, 0.95] / 0.89 [0.84, 0.93] | +2.1 [−1.6, +5.8] / −2.4 [−4.3, −0.6] / −1.3 [−2.0, −0.5] |
-| Siege | 192 / 712 / 4997 | 1.17 [0.70, 1.77] / 0.96 [0.74, 1.26] / 0.96 [0.88, 1.04] | +2.1 [−4.4, +8.6] / −0.8 [−4.3, +2.7] / −0.5 [−1.8, +0.8] |
-| Rocket League | 118 / 648 / 3046 | 0.35 [−0.09, 0.91] / 0.93 [0.73, 1.15] / 0.83 [0.74, 0.93] | −11.5 [−20.6, −2.3] / +1.2 [−2.2, +4.6] / −1.4 [−3.0, +0.2] |
+| Game          | n (final / playoff / group) | Slope b [95% CI]: final / playoff / group                  | Favourite's wins − chance (pts) [95% CI]: final / playoff / group |
+| ------------- | --------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| CS2           | 2337 / 10639 / 56417        | 0.78 [0.66, 0.89] / 0.87 [0.82, 0.92] / 0.90 [0.88, 0.93]  | −3.0 [−5.0, −1.1] / −1.9 [−2.8, −1.0] / −0.9 [−1.3, −0.6]         |
+| League        | 498 / 2584 / 22368          | 0.92 [0.67, 1.21] / 1.01 [0.90, 1.12] / 0.98 [0.95, 1.01]  | +1.6 [−2.4, +5.6] / −0.2 [−2.0, +1.5] / −0.3 [−0.9, +0.3]         |
+| Dota 2        | 859 / 3189 / 15376          | 0.68 [0.51, 0.85] / 0.72 [0.62, 0.83] / 0.90 [0.86, 0.95]  | −4.4 [−7.6, −1.2] / −3.0 [−4.6, −1.3] / −1.2 [−1.9, −0.5]         |
+| Valorant      | 602 / 2611 / 13527          | 0.92 [0.66, 1.25] / 0.85 [0.74, 0.95] / 0.89 [0.84, 0.93]  | +2.1 [−1.6, +5.8] / −2.4 [−4.3, −0.6] / −1.3 [−2.0, −0.5]         |
+| Siege         | 192 / 712 / 4997            | 1.17 [0.70, 1.77] / 0.96 [0.74, 1.26] / 0.96 [0.88, 1.04]  | +2.1 [−4.4, +8.6] / −0.8 [−4.3, +2.7] / −0.5 [−1.8, +0.8]         |
+| Rocket League | 118 / 648 / 3046            | 0.35 [−0.09, 0.91] / 0.93 [0.73, 1.15] / 0.83 [0.74, 0.93] | −11.5 [−20.6, −2.3] / +1.2 [−2.2, +4.6] / −1.4 [−3.0, +0.2]       |
 
 A stretch per stage (Platt, fitted on 2022–2024), test Δ:
 
-| Game | Stretch per stage, tuning (b: final; playoff; group) | Test n (finals) | Δ vs no stretch [95% CI] | Δ vs one stretch for all [95% CI] |
-|---|---|--:|---|---|
-| CS2 | 0.73; 0.91; 0.91 | 28708 (935) | −0.0011 [−0.0016, −0.0005] | +0.0000 [−0.0002, +0.0002] |
-| League | 0.79; 1.05; 0.98 | 8103 (210) | −0.0002 [−0.0007, +0.0004] | −0.0000 [−0.0005, +0.0005] |
-| Dota 2 | 0.65; 0.65; 0.89 | 7602 (356) | −0.0006 [−0.0025, +0.0011] | +0.0001 [−0.0008, +0.0010] |
-| Valorant | 0.92; 0.86; 0.90 | 6502 (231) | −0.0013 [−0.0022, −0.0003] | +0.0000 [−0.0001, +0.0001] |
-| Siege | 1.21; 1.00; 0.95 | 2245 (69) | −0.0006 [−0.0024, +0.0013] | −0.0006 [−0.0021, +0.0009] |
-| Rocket League | 0.25; 0.83; 0.74 | 1236 (47) | +0.0075 [−0.0036, +0.0178] | +0.0023 [−0.0037, +0.0081] |
+| Game          | Stretch per stage, tuning (b: final; playoff; group) | Test n (finals) | Δ vs no stretch [95% CI]   | Δ vs one stretch for all [95% CI] |
+| ------------- | ---------------------------------------------------- | --------------: | -------------------------- | --------------------------------- |
+| CS2           | 0.73; 0.91; 0.91                                     |     28708 (935) | −0.0011 [−0.0016, −0.0005] | +0.0000 [−0.0002, +0.0002]        |
+| League        | 0.79; 1.05; 0.98                                     |      8103 (210) | −0.0002 [−0.0007, +0.0004] | −0.0000 [−0.0005, +0.0005]        |
+| Dota 2        | 0.65; 0.65; 0.89                                     |      7602 (356) | −0.0006 [−0.0025, +0.0011] | +0.0001 [−0.0008, +0.0010]        |
+| Valorant      | 0.92; 0.86; 0.90                                     |      6502 (231) | −0.0013 [−0.0022, −0.0003] | +0.0000 [−0.0001, +0.0001]        |
+| Siege         | 1.21; 1.00; 0.95                                     |       2245 (69) | −0.0006 [−0.0024, +0.0013] | −0.0006 [−0.0021, +0.0009]        |
+| Rocket League | 0.25; 0.83; 0.74                                     |       1236 (47) | +0.0075 [−0.0036, +0.0178] | +0.0023 [−0.0037, +0.0081]        |
 
 - **Importance weights never help and often hurt** (+0.0005 to +0.0037 on test; finals ×2 in
   Siege cost +0.012 on the finals themselves). This matches the literature: a result's
@@ -864,7 +864,7 @@ A stretch per stage (Platt, fitted on 2022–2024), test Δ:
   are too few to say.
 - **But a stage-specific correction does not pay**: a stretch per stage, fitted on 2022–2024, is
   no better on 2025–2026 than one stretch for every stage (±0.002), and one stretch gains at most
-  0.001 (§4.5). So the stage is worth *saying* ("finals are closer than ratings suggest", in the
+  0.001 (§4.5). So the stage is worth _saying_ ("finals are closer than ratings suggest", in the
   info sheet), not modelling.
 
 ### 4.10 Every serious core option, re-checked (round 2)
@@ -886,25 +886,25 @@ Laplace's is the standard one at this scale (Glickman 1999; Coulom 2008).
 Team-only (players off, to isolate the team part's dynamics), tuning Δ · test Δ against the
 180-day decay without players:
 
-| Game | random walk, step 0.1, no decay | random walk, step 0.2, no decay | random walk 0.2 + 365-day decay |
-|---|---|---|---|
-| CS2 | −0.0007 [−0.0019, +0.0005] · −0.0017 [−0.0031, −0.0001] | −0.0028 [−0.0044, −0.0011] · −0.0029 [−0.0049, −0.0008] | −0.0036 [−0.0051, −0.0021] · −0.0032 [−0.0049, −0.0013] |
-| League | +0.0034 [+0.0014, +0.0052] · +0.0045 [+0.0011, +0.0080] | −0.0039 [−0.0064, −0.0013] · −0.0047 [−0.0088, −0.0005] | −0.0047 [−0.0070, −0.0023] · −0.0059 [−0.0094, −0.0022] |
-| Dota 2 | −0.0000 [−0.0021, +0.0023] · −0.0016 [−0.0043, +0.0012] | −0.0046 [−0.0078, −0.0013] · −0.0064 [−0.0107, −0.0020] | −0.0055 [−0.0085, −0.0025] · −0.0077 [−0.0118, −0.0034] |
-| Valorant | +0.0059 [+0.0034, +0.0087] · +0.0069 [+0.0042, +0.0099] | +0.0017 [−0.0009, +0.0046] · +0.0053 [+0.0017, +0.0088] | +0.0001 [−0.0022, +0.0026] · +0.0044 [+0.0009, +0.0080] |
-| Siege | +0.0043 [−0.0001, +0.0088] · +0.0072 [+0.0019, +0.0133] | +0.0020 [−0.0022, +0.0065] · +0.0045 [−0.0015, +0.0107] | +0.0016 [−0.0024, +0.0059] · +0.0037 [−0.0017, +0.0091] |
+| Game          | random walk, step 0.1, no decay                         | random walk, step 0.2, no decay                         | random walk 0.2 + 365-day decay                         |
+| ------------- | ------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- |
+| CS2           | −0.0007 [−0.0019, +0.0005] · −0.0017 [−0.0031, −0.0001] | −0.0028 [−0.0044, −0.0011] · −0.0029 [−0.0049, −0.0008] | −0.0036 [−0.0051, −0.0021] · −0.0032 [−0.0049, −0.0013] |
+| League        | +0.0034 [+0.0014, +0.0052] · +0.0045 [+0.0011, +0.0080] | −0.0039 [−0.0064, −0.0013] · −0.0047 [−0.0088, −0.0005] | −0.0047 [−0.0070, −0.0023] · −0.0059 [−0.0094, −0.0022] |
+| Dota 2        | −0.0000 [−0.0021, +0.0023] · −0.0016 [−0.0043, +0.0012] | −0.0046 [−0.0078, −0.0013] · −0.0064 [−0.0107, −0.0020] | −0.0055 [−0.0085, −0.0025] · −0.0077 [−0.0118, −0.0034] |
+| Valorant      | +0.0059 [+0.0034, +0.0087] · +0.0069 [+0.0042, +0.0099] | +0.0017 [−0.0009, +0.0046] · +0.0053 [+0.0017, +0.0088] | +0.0001 [−0.0022, +0.0026] · +0.0044 [+0.0009, +0.0080] |
+| Siege         | +0.0043 [−0.0001, +0.0088] · +0.0072 [+0.0019, +0.0133] | +0.0020 [−0.0022, +0.0065] · +0.0045 [−0.0015, +0.0107] | +0.0016 [−0.0024, +0.0059] · +0.0037 [−0.0017, +0.0091] |
 | Rocket League | +0.0009 [−0.0044, +0.0065] · −0.0035 [−0.0118, +0.0047] | +0.0007 [−0.0066, +0.0085] · −0.0068 [−0.0168, +0.0042] | −0.0007 [−0.0078, +0.0069] · −0.0067 [−0.0160, +0.0035] |
 
 With players (the shipped form), tuning Δ · test Δ against the 180-day smoother with players:
 
-| Game | random walk 0.1 + 180-day decay | random walk 0.2 + 180-day decay | random walk 0.1, no decay | random walk 0.2 + 365-day decay |
-|---|---|---|---|---|
-| Dota 2 | −0.0015 [−0.0038, +0.0007] · +0.0001 [−0.0013, +0.0015] | −0.0005 [−0.0032, +0.0021] · +0.0013 [−0.0008, +0.0033] | +0.0000 [−0.0030, +0.0033] · +0.0015 [−0.0011, +0.0042] | −0.0010 [−0.0038, +0.0018] · +0.0001 [−0.0020, +0.0022] |
-| Valorant | +0.0032 [+0.0017, +0.0047] · +0.0054 [+0.0036, +0.0073] | +0.0043 [+0.0026, +0.0060] · +0.0078 [+0.0054, +0.0103] | +0.0062 [+0.0036, +0.0090] · +0.0056 [+0.0023, +0.0087] | +0.0045 [+0.0026, +0.0063] · +0.0072 [+0.0047, +0.0097] |
-| Siege | +0.0033 [+0.0008, +0.0063] · +0.0052 [+0.0021, +0.0084] | +0.0041 [+0.0008, +0.0077] · +0.0068 [+0.0027, +0.0105] | +0.0049 [+0.0008, +0.0094] · +0.0064 [+0.0008, +0.0123] | +0.0035 [+0.0003, +0.0070] · +0.0056 [+0.0019, +0.0095] |
-| Rocket League | +0.0006 [−0.0019, +0.0031] · +0.0028 [−0.0009, +0.0069] | +0.0004 [−0.0036, +0.0039] · +0.0057 [+0.0002, +0.0116] | +0.0067 [+0.0016, +0.0119] · −0.0028 [−0.0100, +0.0053] | +0.0016 [−0.0029, +0.0059] · +0.0019 [−0.0038, +0.0085] |
-| CS2 | – | – | – | +0.0018 [+0.0009, +0.0026] · +0.0023 [+0.0012, +0.0034] |
-| League (league part on) | – | – | – | +0.0029 [+0.0016, +0.0043] · +0.0039 [+0.0016, +0.0065] |
+| Game                    | random walk 0.1 + 180-day decay                         | random walk 0.2 + 180-day decay                         | random walk 0.1, no decay                               | random walk 0.2 + 365-day decay                         |
+| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------- |
+| Dota 2                  | −0.0015 [−0.0038, +0.0007] · +0.0001 [−0.0013, +0.0015] | −0.0005 [−0.0032, +0.0021] · +0.0013 [−0.0008, +0.0033] | +0.0000 [−0.0030, +0.0033] · +0.0015 [−0.0011, +0.0042] | −0.0010 [−0.0038, +0.0018] · +0.0001 [−0.0020, +0.0022] |
+| Valorant                | +0.0032 [+0.0017, +0.0047] · +0.0054 [+0.0036, +0.0073] | +0.0043 [+0.0026, +0.0060] · +0.0078 [+0.0054, +0.0103] | +0.0062 [+0.0036, +0.0090] · +0.0056 [+0.0023, +0.0087] | +0.0045 [+0.0026, +0.0063] · +0.0072 [+0.0047, +0.0097] |
+| Siege                   | +0.0033 [+0.0008, +0.0063] · +0.0052 [+0.0021, +0.0084] | +0.0041 [+0.0008, +0.0077] · +0.0068 [+0.0027, +0.0105] | +0.0049 [+0.0008, +0.0094] · +0.0064 [+0.0008, +0.0123] | +0.0035 [+0.0003, +0.0070] · +0.0056 [+0.0019, +0.0095] |
+| Rocket League           | +0.0006 [−0.0019, +0.0031] · +0.0028 [−0.0009, +0.0069] | +0.0004 [−0.0036, +0.0039] · +0.0057 [+0.0002, +0.0116] | +0.0067 [+0.0016, +0.0119] · −0.0028 [−0.0100, +0.0053] | +0.0016 [−0.0029, +0.0059] · +0.0019 [−0.0038, +0.0085] |
+| CS2                     | –                                                       | –                                                       | –                                                       | +0.0018 [+0.0009, +0.0026] · +0.0023 [+0.0012, +0.0034] |
+| League (league part on) | –                                                       | –                                                       | –                                                       | +0.0029 [+0.0016, +0.0043] · +0.0039 [+0.0016, +0.0065] |
 
 - **For a team alone, the random walk beats the decay in CS2, League and Dota 2** (−0.003 to
   −0.008, tuning and test agreeing) and loses in Valorant and Siege. A random walk lets a team's
@@ -920,14 +920,14 @@ With players (the shipped form), tuning Δ · test Δ against the 180-day smooth
 first n maps, then k1, chosen on tuning from k0 ∈ {24, 40, 64}, k1 ∈ {8, 16, 24}, n ∈ {30, 100},
 with and without a newcomer start at its tier's average and the 400-point cap.
 
-| Game | Plain Elo, chosen (tuning) | FIDE-style schedule, chosen (tuning) | Test Δ schedule vs plain | Test Δ schedule vs smoother |
-|---|---|---|---|---|
-| CS2 | k=24 (0.6370) | k0 40, k1 16 (0.6323) | −0.0058 | +0.0161 [+0.0129, +0.0191] |
-| League | k=32 (0.6212) | k0 40, k1 24 (0.6199) | −0.0027 | +0.0411 [+0.0325, +0.0501] |
-| Dota 2 | k=16 (0.6307) | k0 40, k1 16 (0.6274) | −0.0040 | +0.0250 [+0.0178, +0.0324] |
-| Valorant | k=32 (0.6280) | k0 40, k1 24 (0.6268) | −0.0039 | +0.0192 [+0.0138, +0.0252] |
-| Siege | k=32 (0.6449) | k0 64, k1 24 (0.6419) | −0.0039 | +0.0224 [+0.0130, +0.0322] |
-| Rocket League | k=8 (0.6066) | k0 24, k1 8 (0.6023) | −0.0075 | +0.0374 [+0.0170, +0.0548] |
+| Game          | Plain Elo, chosen (tuning) | FIDE-style schedule, chosen (tuning) | Test Δ schedule vs plain | Test Δ schedule vs smoother |
+| ------------- | -------------------------- | ------------------------------------ | ------------------------ | --------------------------- |
+| CS2           | k=24 (0.6370)              | k0 40, k1 16 (0.6323)                | −0.0058                  | +0.0161 [+0.0129, +0.0191]  |
+| League        | k=32 (0.6212)              | k0 40, k1 24 (0.6199)                | −0.0027                  | +0.0411 [+0.0325, +0.0501]  |
+| Dota 2        | k=16 (0.6307)              | k0 40, k1 16 (0.6274)                | −0.0040                  | +0.0250 [+0.0178, +0.0324]  |
+| Valorant      | k=32 (0.6280)              | k0 40, k1 24 (0.6268)                | −0.0039                  | +0.0192 [+0.0138, +0.0252]  |
+| Siege         | k=32 (0.6449)              | k0 64, k1 24 (0.6419)                | −0.0039                  | +0.0224 [+0.0130, +0.0322]  |
+| Rocket League | k=8 (0.6066)               | k0 24, k1 8 (0.6023)                 | −0.0075                  | +0.0374 [+0.0170, +0.0548]  |
 
 - A schedule beats a single K in every game (new teams move faster, as FIDE intends), but Elo
   stays 0.02–0.04 log-loss behind the smoother on test: the smoother's per-team uncertainty
@@ -945,24 +945,24 @@ line-up is known); after every map each player moves by K·(result − forecast)
 
 Alone, tuning log-loss (lower is better):
 
-| | CS2 | League | Dota 2 | Valorant | Siege | Rocket League |
-|---|---|---|---|---|---|---|
-| player Elo (K chosen) | 0.6324 (24) | 0.6158 (32) | 0.6224 (24) | 0.6239 (32) | 0.6486 (32) | 0.5910 (16) |
-| team Elo (K chosen) | 0.6370 | 0.6212 | 0.6307 | 0.6280 | 0.6449 | 0.6066 |
-| Kalman filter with players | 0.6278 | 0.6135 | 0.6216 | 0.6237 | 0.6473 | 0.6007 |
-| smoother (180 days) | 0.6186 | 0.5971 | 0.6125 | 0.6125 | 0.6257 | 0.6090 |
+|                            | CS2         | League      | Dota 2      | Valorant    | Siege       | Rocket League |
+| -------------------------- | ----------- | ----------- | ----------- | ----------- | ----------- | ------------- |
+| player Elo (K chosen)      | 0.6324 (24) | 0.6158 (32) | 0.6224 (24) | 0.6239 (32) | 0.6486 (32) | 0.5910 (16)   |
+| team Elo (K chosen)        | 0.6370      | 0.6212      | 0.6307      | 0.6280      | 0.6449      | 0.6066        |
+| Kalman filter with players | 0.6278      | 0.6135      | 0.6216      | 0.6237      | 0.6473      | 0.6007        |
+| smoother (180 days)        | 0.6186      | 0.5971      | 0.6125      | 0.6125      | 0.6257      | 0.6090        |
 
 As the smoother's partner, the blend with player Elo against the blend with the Kalman filter
 (each with its own shared w chosen on tuning; test window, `round2.ts versus`):
 
-| Game | Smoother + Kalman (w 0.7) | Smoother + player Elo, K per game (w 0.65) | Δ [95% CI] | Smoother + player Elo, K = 24 everywhere (w 0.7) | Δ [95% CI] |
-|---|--:|--:|---|--:|---|
-| CS2 | 0.6097 | 0.6097 | −0.0000 [−0.0005, +0.0004] | 0.6101 | +0.0004 [−0.0000, +0.0007] |
-| League | 0.5755 | 0.5759 | +0.0004 [−0.0003, +0.0011] | 0.5760 | +0.0005 [+0.0000, +0.0010] |
-| Dota 2 | 0.5848 | 0.5834 | −0.0013 [−0.0023, −0.0004] | 0.5843 | −0.0005 [−0.0012, +0.0003] |
-| Valorant | 0.6184 | 0.6186 | +0.0002 [−0.0005, +0.0010] | 0.6183 | −0.0000 [−0.0006, +0.0006] |
-| Siege | 0.6088 | 0.6086 | −0.0002 [−0.0010, +0.0006] | 0.6089 | +0.0001 [−0.0007, +0.0009] |
-| Rocket League | 0.5218 | 0.5196 | −0.0022 [−0.0052, +0.0008] | 0.5200 | −0.0018 [−0.0044, +0.0012] |
+| Game          | Smoother + Kalman (w 0.7) | Smoother + player Elo, K per game (w 0.65) | Δ [95% CI]                 | Smoother + player Elo, K = 24 everywhere (w 0.7) | Δ [95% CI]                 |
+| ------------- | ------------------------: | -----------------------------------------: | -------------------------- | -----------------------------------------------: | -------------------------- |
+| CS2           |                    0.6097 |                                     0.6097 | −0.0000 [−0.0005, +0.0004] |                                           0.6101 | +0.0004 [−0.0000, +0.0007] |
+| League        |                    0.5755 |                                     0.5759 | +0.0004 [−0.0003, +0.0011] |                                           0.5760 | +0.0005 [+0.0000, +0.0010] |
+| Dota 2        |                    0.5848 |                                     0.5834 | −0.0013 [−0.0023, −0.0004] |                                           0.5843 | −0.0005 [−0.0012, +0.0003] |
+| Valorant      |                    0.6184 |                                     0.6186 | +0.0002 [−0.0005, +0.0010] |                                           0.6183 | −0.0000 [−0.0006, +0.0006] |
+| Siege         |                    0.6088 |                                     0.6086 | −0.0002 [−0.0010, +0.0006] |                                           0.6089 | +0.0001 [−0.0007, +0.0009] |
+| Rocket League |                    0.5218 |                                     0.5196 | −0.0022 [−0.0052, +0.0008] |                                           0.5200 | −0.0018 [−0.0044, +0.0012] |
 
 A pool of all three (smoother, Kalman, player Elo), weights shared and chosen on tuning, put
 0.7 / 0 / 0.3 on them: the player Elo replaces the filter, and the filter adds nothing beside it.
@@ -986,14 +986,14 @@ the round 2 harness:
 Smoother (180 days; League with its league part) and Kalman filter with players, a weighted mean
 of log-odds, w chosen on 2022–2024 only (`round2.ts blend`):
 
-| Game | w per game (tuning) | Test: shared w = 0.7 vs smoother alone | Test: per-game w vs shared | Test: blending points vs blending chances | Largest \|Δp\|, points vs chances |
-|---|--:|---|---|---|--:|
-| CS2 | 0.7 | −0.0053 [−0.0061, −0.0045] | +0.0000 | +0.0006 [+0.0004, +0.0009] | 7.6 pts |
-| League | 0.85 | −0.0023 [−0.0046, −0.0003] | +0.0004 [−0.0006, +0.0015] | +0.0009 [+0.0005, +0.0013] | 7.0 pts |
-| Dota 2 | 0.65 | −0.0088 [−0.0108, −0.0071] | −0.0009 [−0.0012, −0.0006] | +0.0010 [+0.0006, +0.0014] | 7.8 pts |
-| Valorant | 0.7 | −0.0047 [−0.0066, −0.0029] | +0.0000 | +0.0006 [−0.0000, +0.0012] | 5.0 pts |
-| Siege | 0.95 | −0.0039 [−0.0061, −0.0016] | +0.0030 [+0.0012, +0.0049] | +0.0007 [+0.0001, +0.0014] | 4.4 pts |
-| Rocket League | 0.4 | −0.0071 [−0.0121, −0.0028] | +0.0016 [−0.0039, +0.0067] | +0.0045 [+0.0018, +0.0073] | 8.4 pts |
+| Game          | w per game (tuning) | Test: shared w = 0.7 vs smoother alone | Test: per-game w vs shared | Test: blending points vs blending chances | Largest \|Δp\|, points vs chances |
+| ------------- | ------------------: | -------------------------------------- | -------------------------- | ----------------------------------------- | --------------------------------: |
+| CS2           |                 0.7 | −0.0053 [−0.0061, −0.0045]             | +0.0000                    | +0.0006 [+0.0004, +0.0009]                |                           7.6 pts |
+| League        |                0.85 | −0.0023 [−0.0046, −0.0003]             | +0.0004 [−0.0006, +0.0015] | +0.0009 [+0.0005, +0.0013]                |                           7.0 pts |
+| Dota 2        |                0.65 | −0.0088 [−0.0108, −0.0071]             | −0.0009 [−0.0012, −0.0006] | +0.0010 [+0.0006, +0.0014]                |                           7.8 pts |
+| Valorant      |                 0.7 | −0.0047 [−0.0066, −0.0029]             | +0.0000                    | +0.0006 [−0.0000, +0.0012]                |                           5.0 pts |
+| Siege         |                0.95 | −0.0039 [−0.0061, −0.0016]             | +0.0030 [+0.0012, +0.0049] | +0.0007 [+0.0001, +0.0014]                |                           4.4 pts |
+| Rocket League |                 0.4 | −0.0071 [−0.0121, −0.0028]             | +0.0016 [−0.0039, +0.0067] | +0.0045 [+0.0018, +0.0073]                |                           8.4 pts |
 
 With region parts in the smoother (ra = 0.25) the shared w is again 0.7 and the blend gains
 −0.0022 (League) to −0.0088 (Dota 2) over that smoother: the region gain (§4.8) and the blend gain
@@ -1022,14 +1022,14 @@ The proposed forecast: the smoother (half-life 180 days, players' parts, League'
 **with region parts** (ra = 0.5), blended **70/30 with a player Elo** (K = 24) on the log-odds,
 against the shipped model and the site before 2026-12 on the test window (`round2.ts final`):
 
-| Game | Test log-loss | Δ vs shipped [95% CI] | Δ vs M0 [95% CI] | Calibration slope [95% CI] | Round 1's proposal (no regions, Kalman partner), recomputed on the same rows: Δ vs shipped |
-|---|--:|---|---|---|---|
-| CS2 | 0.6080 | −0.0088 [−0.0103, −0.0074] | −0.0294 [−0.0325, −0.0263] | 0.91 [0.87, 0.95] | −0.0070 |
-| League | 0.5757 | −0.0044 [−0.0066, −0.0022] | −0.0427 [−0.0511, −0.0348] | 1.09 [1.03, 1.14] | −0.0046 |
-| Dota 2 | 0.5829 | −0.0122 [−0.0145, −0.0100] | −0.0432 [−0.0508, −0.0353] | 0.96 [0.90, 1.02] | −0.0104 |
-| Valorant | 0.6170 | −0.0079 [−0.0103, −0.0056] | −0.0336 [−0.0397, −0.0276] | 0.94 [0.86, 1.02] | −0.0066 |
-| Siege | 0.6084 | −0.0067 [−0.0093, −0.0041] | −0.0243 [−0.0330, −0.0161] | 1.07 [0.94, 1.20] | −0.0062 |
-| Rocket League | 0.5163 | −0.0190 [−0.0249, −0.0136] | −0.0741 [−0.0901, −0.0554] | 1.00 [0.85, 1.19] | −0.0135 |
+| Game          | Test log-loss | Δ vs shipped [95% CI]      | Δ vs M0 [95% CI]           | Calibration slope [95% CI] | Round 1's proposal (no regions, Kalman partner), recomputed on the same rows: Δ vs shipped |
+| ------------- | ------------: | -------------------------- | -------------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
+| CS2           |        0.6080 | −0.0088 [−0.0103, −0.0074] | −0.0294 [−0.0325, −0.0263] | 0.91 [0.87, 0.95]          | −0.0070                                                                                    |
+| League        |        0.5757 | −0.0044 [−0.0066, −0.0022] | −0.0427 [−0.0511, −0.0348] | 1.09 [1.03, 1.14]          | −0.0046                                                                                    |
+| Dota 2        |        0.5829 | −0.0122 [−0.0145, −0.0100] | −0.0432 [−0.0508, −0.0353] | 0.96 [0.90, 1.02]          | −0.0104                                                                                    |
+| Valorant      |        0.6170 | −0.0079 [−0.0103, −0.0056] | −0.0336 [−0.0397, −0.0276] | 0.94 [0.86, 1.02]          | −0.0066                                                                                    |
+| Siege         |        0.6084 | −0.0067 [−0.0093, −0.0041] | −0.0243 [−0.0330, −0.0161] | 1.07 [0.94, 1.20]          | −0.0062                                                                                    |
+| Rocket League |        0.5163 | −0.0190 [−0.0249, −0.0136] | −0.0741 [−0.0901, −0.0554] | 1.00 [0.85, 1.19]          | −0.0135                                                                                    |
 
 - Better than the shipped model in all six games (−0.004 to −0.019) and than round 1's proposal
   in five (League level: −0.0044 against −0.0046). Calibration slopes 0.91–1.09.
@@ -1072,41 +1072,41 @@ in the last 180 days (v1 §5.2). Players' parts carry a roster's strength to its
 Bias = the side's mean (won − chance), percentage points; below 0, the model rated it too high.
 Tuning and test windows together:
 
-| Game | Cut | n | M0 bias [CI] · log-loss | kf:e=0.001,s0=1.2,p=1 bias [CI] · log-loss | bt:p=0 bias [CI] · log-loss | ship bias [CI] · log-loss |
-|---|---|--:|---|---|---|---|
-| CS2 | back after 30–89 days | 3221 | +0.4 [−1.1, +1.9] · 0.620 | −0.2 [−1.5, +1.3] · 0.603 | −0.4 [−1.8, +1.1] · 0.602 | +0.2 [−1.2, +1.6] · 0.594 |
-| CS2 | back after 90–179 days | 718 | −1.7 [−4.9, +1.4] · 0.661 | −4.3 [−7.4, −1.3] · 0.620 | −3.0 [−6.2, −0.1] · 0.619 | −2.8 [−5.6, −0.0] · 0.596 |
-| CS2 | back after 180+ days | 860 | −0.7 [−3.6, +2.1] · 0.654 | −3.7 [−6.4, −0.8] · 0.605 | −4.5 [−7.2, −1.8] · 0.624 | −3.5 [−6.0, −0.7] · 0.604 |
-| CS2 | 3+ new players | 2160 | −0.6 [−2.5, +1.2] · 0.658 | −1.9 [−3.7, −0.2] · 0.608 | −2.4 [−4.2, −0.6] · 0.630 | −1.4 [−3.2, +0.4] · 0.610 |
-| CS2 | no break, ≤1 new player | 128009 | +0.4 [+0.3, +0.5] · 0.638 | +0.3 [+0.2, +0.3] · 0.623 | +0.3 [+0.2, +0.4] · 0.624 | +0.2 [+0.2, +0.3] · 0.620 |
-| League | back after 30–89 days | 1869 | +1.2 [−0.1, +2.6] · 0.643 | +2.7 [+1.4, +4.4] · 0.616 | +1.0 [−0.1, +2.3] · 0.627 | +1.6 [+0.6, +3.0] · 0.608 |
-| League | back after 90–179 days | 837 | −0.1 [−2.5, +2.3] · 0.652 | −0.7 [−3.1, +1.7] · 0.645 | −0.5 [−3.0, +1.9] · 0.637 | −0.2 [−2.6, +2.3] · 0.636 |
-| League | back after 180+ days | 341 | +3.0 [−1.8, +7.7] · 0.678 | −1.2 [−5.7, +3.1] · 0.646 | +1.2 [−3.0, +5.6] · 0.669 | +2.6 [−2.0, +7.3] · 0.666 |
-| League | 3+ new players | 1497 | −2.4 [−4.2, −0.6] · 0.662 | −2.2 [−3.9, −0.5] · 0.623 | −2.9 [−4.6, −1.1] · 0.650 | −1.9 [−3.6, −0.1] · 0.635 |
-| League | no break, ≤1 new player | 46847 | +0.0 [−0.0, +0.1] · 0.615 | −0.0 [−0.1, +0.0] · 0.606 | +0.0 [−0.0, +0.1] · 0.601 | +0.0 [−0.0, +0.1] · 0.587 |
-| Dota 2 | back after 30–89 days | 1071 | +3.9 [+1.5, +6.3] · 0.613 | +4.7 [+2.5, +7.2] · 0.590 | +3.1 [+0.8, +5.3] · 0.594 | +3.6 [+1.4, +6.0] · 0.585 |
-| Dota 2 | back after 90–179 days | 209 | −3.1 [−8.1, +1.7] · 0.611 | −2.7 [−7.7, +1.7] · 0.595 | −4.2 [−9.3, +0.6] · 0.616 | −2.7 [−7.6, +2.3] · 0.595 |
-| Dota 2 | back after 180+ days | 258 | +1.0 [−5.5, +6.6] · 0.603 | −3.7 [−10.2, +1.6] · 0.587 | −2.7 [−9.5, +3.1] · 0.636 | −3.0 [−9.9, +2.7] · 0.607 |
-| Dota 2 | 3+ new players | 1099 | −0.1 [−2.8, +2.7] · 0.627 | +0.2 [−2.2, +2.8] · 0.581 | −1.3 [−3.8, +1.4] · 0.611 | −0.3 [−2.7, +2.3] · 0.591 |
-| Dota 2 | no break, ≤1 new player | 34857 | +0.1 [−0.0, +0.3] · 0.629 | +0.2 [+0.0, +0.3] · 0.608 | +0.1 [+0.0, +0.3] · 0.614 | +0.1 [−0.1, +0.2] · 0.606 |
-| Valorant | back after 30–89 days | 1905 | +3.1 [+1.5, +4.9] · 0.655 | +3.1 [+1.5, +4.9] · 0.626 | +3.1 [+1.6, +4.9] · 0.630 | +3.2 [+1.7, +5.0] · 0.628 |
-| Valorant | back after 90–179 days | 643 | +4.6 [+1.5, +7.9] · 0.673 | +4.8 [+1.7, +8.2] · 0.637 | +4.9 [+2.1, +8.1] · 0.629 | +4.8 [+2.1, +7.9] · 0.625 |
-| Valorant | back after 180+ days | 446 | +3.8 [+0.2, +7.9] · 0.725 | +0.6 [−3.4, +4.7] · 0.699 | +1.7 [−2.3, +5.8] · 0.676 | +1.7 [−2.1, +5.9] · 0.677 |
-| Valorant | 3+ new players | 922 | −1.6 [−4.3, +1.0] · 0.670 | −1.8 [−4.5, +0.7] · 0.631 | −1.8 [−4.6, +0.9] · 0.648 | −1.6 [−4.3, +0.9] · 0.635 |
-| Valorant | no break, ≤1 new player | 28730 | +0.1 [−0.1, +0.2] · 0.642 | +0.1 [−0.1, +0.2] · 0.627 | +0.1 [−0.1, +0.2] · 0.617 | +0.0 [−0.1, +0.1] · 0.616 |
-| Siege | back after 30–89 days | 676 | +0.8 [−1.9, +3.8] · 0.636 | +0.8 [−1.8, +3.7] · 0.627 | −0.2 [−2.9, +2.7] · 0.628 | +0.1 [−2.6, +3.0] · 0.623 |
-| Siege | back after 90–179 days | 246 | +1.6 [−3.5, +8.0] · 0.700 | +0.3 [−4.4, +5.5] · 0.639 | +1.5 [−3.3, +6.9] · 0.647 | +1.5 [−3.2, +6.9] · 0.646 |
-| Siege | back after 180+ days | 106 | +8.2 [−0.3, +15.7] · 0.662 | +3.2 [−4.8, +11.1] · 0.645 | +7.1 [−1.3, +15.6] · 0.670 | +6.2 [−1.9, +14.2] · 0.655 |
-| Siege | 3+ new players | 163 | −3.5 [−10.7, +4.3] · 0.648 | −5.0 [−11.7, +2.1] · 0.603 | −3.6 [−10.4, +3.8] · 0.622 | −3.8 [−10.7, +3.7] · 0.620 |
-| Siege | no break, ≤1 new player | 10344 | +0.3 [+0.1, +0.5] · 0.634 | +0.3 [+0.1, +0.5] · 0.633 | +0.3 [+0.1, +0.5] · 0.619 | +0.2 [+0.1, +0.5] · 0.620 |
-| Rocket League | back after 30–89 days | 386 | +2.4 [−0.6, +5.7] · 0.552 | +1.5 [−1.4, +4.7] · 0.527 | +1.8 [−1.0, +5.0] · 0.530 | +1.6 [−1.1, +4.5] · 0.520 |
-| Rocket League | back after 90–179 days | 113 | −0.9 [−8.0, +6.4] · 0.556 | +0.6 [−6.6, +8.3] · 0.554 | −0.4 [−7.5, +7.1] · 0.524 | +1.1 [−5.7, +8.4] · 0.488 |
-| Rocket League | back after 180+ days | 117 | +1.5 [−6.7, +7.5] · 0.569 | +0.8 [−7.3, +7.5] · 0.523 | +1.9 [−6.1, +7.8] · 0.588 | +1.1 [−6.7, +7.2] · 0.536 |
-| Rocket League | 3+ new players | 50 | +11.0 [−6.0, +28.2] · 0.687 | +6.7 [−8.2, +21.6] · 0.522 | +8.4 [−6.9, +24.3] · 0.595 | +8.7 [−4.8, +22.7] · 0.471 |
-| Rocket League | no break, ≤1 new player | 6645 | +0.4 [+0.3, +0.6] · 0.610 | +0.2 [+0.0, +0.4] · 0.589 | +0.4 [+0.3, +0.6] · 0.598 | +0.4 [+0.2, +0.5] · 0.594 |
+| Game          | Cut                     |      n | M0 bias [CI] · log-loss     | kf:e=0.001,s0=1.2,p=1 bias [CI] · log-loss | bt:p=0 bias [CI] · log-loss | ship bias [CI] · log-loss  |
+| ------------- | ----------------------- | -----: | --------------------------- | ------------------------------------------ | --------------------------- | -------------------------- |
+| CS2           | back after 30–89 days   |   3221 | +0.4 [−1.1, +1.9] · 0.620   | −0.2 [−1.5, +1.3] · 0.603                  | −0.4 [−1.8, +1.1] · 0.602   | +0.2 [−1.2, +1.6] · 0.594  |
+| CS2           | back after 90–179 days  |    718 | −1.7 [−4.9, +1.4] · 0.661   | −4.3 [−7.4, −1.3] · 0.620                  | −3.0 [−6.2, −0.1] · 0.619   | −2.8 [−5.6, −0.0] · 0.596  |
+| CS2           | back after 180+ days    |    860 | −0.7 [−3.6, +2.1] · 0.654   | −3.7 [−6.4, −0.8] · 0.605                  | −4.5 [−7.2, −1.8] · 0.624   | −3.5 [−6.0, −0.7] · 0.604  |
+| CS2           | 3+ new players          |   2160 | −0.6 [−2.5, +1.2] · 0.658   | −1.9 [−3.7, −0.2] · 0.608                  | −2.4 [−4.2, −0.6] · 0.630   | −1.4 [−3.2, +0.4] · 0.610  |
+| CS2           | no break, ≤1 new player | 128009 | +0.4 [+0.3, +0.5] · 0.638   | +0.3 [+0.2, +0.3] · 0.623                  | +0.3 [+0.2, +0.4] · 0.624   | +0.2 [+0.2, +0.3] · 0.620  |
+| League        | back after 30–89 days   |   1869 | +1.2 [−0.1, +2.6] · 0.643   | +2.7 [+1.4, +4.4] · 0.616                  | +1.0 [−0.1, +2.3] · 0.627   | +1.6 [+0.6, +3.0] · 0.608  |
+| League        | back after 90–179 days  |    837 | −0.1 [−2.5, +2.3] · 0.652   | −0.7 [−3.1, +1.7] · 0.645                  | −0.5 [−3.0, +1.9] · 0.637   | −0.2 [−2.6, +2.3] · 0.636  |
+| League        | back after 180+ days    |    341 | +3.0 [−1.8, +7.7] · 0.678   | −1.2 [−5.7, +3.1] · 0.646                  | +1.2 [−3.0, +5.6] · 0.669   | +2.6 [−2.0, +7.3] · 0.666  |
+| League        | 3+ new players          |   1497 | −2.4 [−4.2, −0.6] · 0.662   | −2.2 [−3.9, −0.5] · 0.623                  | −2.9 [−4.6, −1.1] · 0.650   | −1.9 [−3.6, −0.1] · 0.635  |
+| League        | no break, ≤1 new player |  46847 | +0.0 [−0.0, +0.1] · 0.615   | −0.0 [−0.1, +0.0] · 0.606                  | +0.0 [−0.0, +0.1] · 0.601   | +0.0 [−0.0, +0.1] · 0.587  |
+| Dota 2        | back after 30–89 days   |   1071 | +3.9 [+1.5, +6.3] · 0.613   | +4.7 [+2.5, +7.2] · 0.590                  | +3.1 [+0.8, +5.3] · 0.594   | +3.6 [+1.4, +6.0] · 0.585  |
+| Dota 2        | back after 90–179 days  |    209 | −3.1 [−8.1, +1.7] · 0.611   | −2.7 [−7.7, +1.7] · 0.595                  | −4.2 [−9.3, +0.6] · 0.616   | −2.7 [−7.6, +2.3] · 0.595  |
+| Dota 2        | back after 180+ days    |    258 | +1.0 [−5.5, +6.6] · 0.603   | −3.7 [−10.2, +1.6] · 0.587                 | −2.7 [−9.5, +3.1] · 0.636   | −3.0 [−9.9, +2.7] · 0.607  |
+| Dota 2        | 3+ new players          |   1099 | −0.1 [−2.8, +2.7] · 0.627   | +0.2 [−2.2, +2.8] · 0.581                  | −1.3 [−3.8, +1.4] · 0.611   | −0.3 [−2.7, +2.3] · 0.591  |
+| Dota 2        | no break, ≤1 new player |  34857 | +0.1 [−0.0, +0.3] · 0.629   | +0.2 [+0.0, +0.3] · 0.608                  | +0.1 [+0.0, +0.3] · 0.614   | +0.1 [−0.1, +0.2] · 0.606  |
+| Valorant      | back after 30–89 days   |   1905 | +3.1 [+1.5, +4.9] · 0.655   | +3.1 [+1.5, +4.9] · 0.626                  | +3.1 [+1.6, +4.9] · 0.630   | +3.2 [+1.7, +5.0] · 0.628  |
+| Valorant      | back after 90–179 days  |    643 | +4.6 [+1.5, +7.9] · 0.673   | +4.8 [+1.7, +8.2] · 0.637                  | +4.9 [+2.1, +8.1] · 0.629   | +4.8 [+2.1, +7.9] · 0.625  |
+| Valorant      | back after 180+ days    |    446 | +3.8 [+0.2, +7.9] · 0.725   | +0.6 [−3.4, +4.7] · 0.699                  | +1.7 [−2.3, +5.8] · 0.676   | +1.7 [−2.1, +5.9] · 0.677  |
+| Valorant      | 3+ new players          |    922 | −1.6 [−4.3, +1.0] · 0.670   | −1.8 [−4.5, +0.7] · 0.631                  | −1.8 [−4.6, +0.9] · 0.648   | −1.6 [−4.3, +0.9] · 0.635  |
+| Valorant      | no break, ≤1 new player |  28730 | +0.1 [−0.1, +0.2] · 0.642   | +0.1 [−0.1, +0.2] · 0.627                  | +0.1 [−0.1, +0.2] · 0.617   | +0.0 [−0.1, +0.1] · 0.616  |
+| Siege         | back after 30–89 days   |    676 | +0.8 [−1.9, +3.8] · 0.636   | +0.8 [−1.8, +3.7] · 0.627                  | −0.2 [−2.9, +2.7] · 0.628   | +0.1 [−2.6, +3.0] · 0.623  |
+| Siege         | back after 90–179 days  |    246 | +1.6 [−3.5, +8.0] · 0.700   | +0.3 [−4.4, +5.5] · 0.639                  | +1.5 [−3.3, +6.9] · 0.647   | +1.5 [−3.2, +6.9] · 0.646  |
+| Siege         | back after 180+ days    |    106 | +8.2 [−0.3, +15.7] · 0.662  | +3.2 [−4.8, +11.1] · 0.645                 | +7.1 [−1.3, +15.6] · 0.670  | +6.2 [−1.9, +14.2] · 0.655 |
+| Siege         | 3+ new players          |    163 | −3.5 [−10.7, +4.3] · 0.648  | −5.0 [−11.7, +2.1] · 0.603                 | −3.6 [−10.4, +3.8] · 0.622  | −3.8 [−10.7, +3.7] · 0.620 |
+| Siege         | no break, ≤1 new player |  10344 | +0.3 [+0.1, +0.5] · 0.634   | +0.3 [+0.1, +0.5] · 0.633                  | +0.3 [+0.1, +0.5] · 0.619   | +0.2 [+0.1, +0.5] · 0.620  |
+| Rocket League | back after 30–89 days   |    386 | +2.4 [−0.6, +5.7] · 0.552   | +1.5 [−1.4, +4.7] · 0.527                  | +1.8 [−1.0, +5.0] · 0.530   | +1.6 [−1.1, +4.5] · 0.520  |
+| Rocket League | back after 90–179 days  |    113 | −0.9 [−8.0, +6.4] · 0.556   | +0.6 [−6.6, +8.3] · 0.554                  | −0.4 [−7.5, +7.1] · 0.524   | +1.1 [−5.7, +8.4] · 0.488  |
+| Rocket League | back after 180+ days    |    117 | +1.5 [−6.7, +7.5] · 0.569   | +0.8 [−7.3, +7.5] · 0.523                  | +1.9 [−6.1, +7.8] · 0.588   | +1.1 [−6.7, +7.2] · 0.536  |
+| Rocket League | 3+ new players          |     50 | +11.0 [−6.0, +28.2] · 0.687 | +6.7 [−8.2, +21.6] · 0.522                 | +8.4 [−6.9, +24.3] · 0.595  | +8.7 [−4.8, +22.7] · 0.471 |
+| Rocket League | no break, ≤1 new player |   6645 | +0.4 [+0.3, +0.6] · 0.610   | +0.2 [+0.0, +0.4] · 0.589                  | +0.4 [+0.3, +0.6] · 0.598   | +0.4 [+0.2, +0.5] · 0.594  |
 
 - **Breaks do not hurt the way a decay assumes, and the sign differs by game.** Teams back
-  after one to three months do *better* than the shipped forecast in Dota 2 (+3.6 points),
+  after one to three months do _better_ than the shipped forecast in Dota 2 (+3.6 points),
   Valorant (+3.2) and League (+1.6), and as forecast in CS2, Siege and Rocket League.
   Valorant's teams back after 90–179 days do better still (+4.8). Only CS2's teams back after
   90 days or more do worse than forecast (−2.8 and −3.5 points). The model already lets an
@@ -1120,33 +1120,33 @@ Tuning and test windows together:
   2022–2024 per game, scored on 2025–2026 on the series with a side back after 90+ days
   (`inactive.ts remedy`):
 
-| Game | δ chosen (log-odds per year away) | Test Δ log-loss on series with a side back after 90+ days [95% CI] [n] |
-|---|--:|---|
-| CS2 | 0.1 | −0.0057 [−0.0096, −0.0017] [n 581] |
-| League | -0.2 | +0.0015 [−0.0046, +0.0075] [n 306] |
-| Dota 2 | 0.1 | +0.0026 [−0.0069, +0.0125] [n 192] |
-| Valorant | -0.1 | −0.0042 [−0.0085, −0.0001] [n 319] |
-| Siege | -0.4 | −0.0319 [−0.0762, +0.0065] [n 82] |
-| Rocket League | -0.2 | −0.0002 [−0.0146, +0.0217] [n 77] |
+| Game          | δ chosen (log-odds per year away) | Test Δ log-loss on series with a side back after 90+ days [95% CI] [n] |
+| ------------- | --------------------------------: | ---------------------------------------------------------------------- |
+| CS2           |                               0.1 | −0.0057 [−0.0096, −0.0017] [n 581]                                     |
+| League        |                              -0.2 | +0.0015 [−0.0046, +0.0075] [n 306]                                     |
+| Dota 2        |                               0.1 | +0.0026 [−0.0069, +0.0125] [n 192]                                     |
+| Valorant      |                              -0.1 | −0.0042 [−0.0085, −0.0001] [n 319]                                     |
+| Siege         |                              -0.4 | −0.0319 [−0.0762, +0.0065] [n 82]                                      |
+| Rocket League |                              -0.2 | −0.0002 [−0.0146, +0.0217] [n 77]                                      |
 
-  The chosen δ is a *penalty* in CS2 and Dota 2 and a *bonus* in the other four. It helps CS2
-  (−0.006 on its 581 such series) and Valorant (−0.004), and nothing elsewhere. Spread over
-  all of CS2's test series that is −0.0001: not worth a rule, and a rule whose sign differs by
-  game is a fitted accident until it holds for years.
+The chosen δ is a _penalty_ in CS2 and Dota 2 and a _bonus_ in the other four. It helps CS2
+(−0.006 on its 581 such series) and Valorant (−0.004), and nothing elsewhere. Spread over
+all of CS2's test series that is −0.0001: not worth a rule, and a rule whose sign differs by
+game is a fitted accident until it holds for years.
 
 ### 5.4 Who sits in the table who should not? (`inactive.ts audit`)
 
 At every month's end since 2020 with 180 days of results after it, the shipped table's top 10
 (deviation < 75, played within 180 days):
 
-| Game | Month-ends | Top-10 places | …idle 90–180 days | …never played again | …most of last line-up playing elsewhere | #1 idle 90+ days |
-|---|--:|--:|--:|--:|--:|--:|
-| CS2 | 85 | 850 | 8 (0.9%) | 12 (1.4%) | 3 (0.4%) | 0 |
-| League | 69 | 690 | 19 (2.8%) | 29 (4.2%) | 8 (1.2%) | 0 |
-| Dota 2 | 85 | 850 | 18 (2.1%) | 31 (3.6%) | 23 (2.7%) | 0 |
-| Valorant | 29 | 290 | 1 (0.3%) | 8 (2.8%) | 0 (0.0%) | 0 |
-| Siege | 19 | 190 | 3 (1.6%) | 0 (0.0%) | 0 (0.0%) | 0 |
-| Rocket League | 82 | 820 | 72 (8.8%) | 74 (9.0%) | 63 (7.7%) | 1 |
+| Game          | Month-ends | Top-10 places | …idle 90–180 days | …never played again | …most of last line-up playing elsewhere | #1 idle 90+ days |
+| ------------- | ---------: | ------------: | ----------------: | ------------------: | --------------------------------------: | ---------------: |
+| CS2           |         85 |           850 |          8 (0.9%) |           12 (1.4%) |                                3 (0.4%) |                0 |
+| League        |         69 |           690 |         19 (2.8%) |           29 (4.2%) |                                8 (1.2%) |                0 |
+| Dota 2        |         85 |           850 |         18 (2.1%) |           31 (3.6%) |                               23 (2.7%) |                0 |
+| Valorant      |         29 |           290 |          1 (0.3%) |            8 (2.8%) |                                0 (0.0%) |                0 |
+| Siege         |         19 |           190 |          3 (1.6%) |            0 (0.0%) |                                0 (0.0%) |                0 |
+| Rocket League |         82 |           820 |         72 (8.8%) |           74 (9.0%) |                               63 (7.7%) |                1 |
 
 Read by hand, the worst cases are not inactive champions but **identity breaks**: SK telecom T1
 (last played 2019-11-03) stayed #2–#3 in League until March 2020 because PandaScore filed the
@@ -1184,14 +1184,14 @@ tier S or A in a calendar year, 2019–2025), the longest gap in each such year 
 off-season), and for their idle spells the chance of playing again within 180 days given d
 days idle.
 
-| Game | Top team-years | Longest gap in the year: median / 75th / 90th pct (days) | P(back within 180 d \| idle 30 / 60 / 90 / 120 / 180 d) | Gaps > 90 d among top teams that came back |
-|---|--:|---|---|--:|
-| CS2 | 242 | 42 / 51 / 62 | 94% / 79% / 61% / 45% / 21% (n 1154/322/166/115/80) | 0.4% |
-| League | 390 | 69 / 90 / 115 | 93% / 90% / 84% / 78% / 37% (n 1634/1071/623/440/147) | 1.9% |
-| Dota 2 | 200 | 49 / 66 / 83 | 90% / 71% / 47% / 34% / 19% (n 1068/332/182/143/107) | 0.5% |
-| Valorant | 78 | 70 / 96 / 112 | 97% / 93% / 86% / 75% / 48% (n 497/228/115/59/27) | 2.2% |
-| Siege | 144 | 63 / 82 / 123 | 93% / 85% / 73% / 59% / 12% (n 735/345/182/119/51) | 1.8% |
-| Rocket League | 215 | 60 / 88 / 139 | 77% / 64% / 49% / 38% / 27% (n 682/399/269/210/166) | 3.4% |
+| Game          | Top team-years | Longest gap in the year: median / 75th / 90th pct (days) | P(back within 180 d \| idle 30 / 60 / 90 / 120 / 180 d) | Gaps > 90 d among top teams that came back |
+| ------------- | -------------: | -------------------------------------------------------- | ------------------------------------------------------- | -----------------------------------------: |
+| CS2           |            242 | 42 / 51 / 62                                             | 94% / 79% / 61% / 45% / 21% (n 1154/322/166/115/80)     |                                       0.4% |
+| League        |            390 | 69 / 90 / 115                                            | 93% / 90% / 84% / 78% / 37% (n 1634/1071/623/440/147)   |                                       1.9% |
+| Dota 2        |            200 | 49 / 66 / 83                                             | 90% / 71% / 47% / 34% / 19% (n 1068/332/182/143/107)    |                                       0.5% |
+| Valorant      |             78 | 70 / 96 / 112                                            | 97% / 93% / 86% / 75% / 48% (n 497/228/115/59/27)       |                                       2.2% |
+| Siege         |            144 | 63 / 82 / 123                                            | 93% / 85% / 73% / 59% / 12% (n 735/345/182/119/51)      |                                       1.8% |
+| Rocket League |            215 | 60 / 88 / 139                                            | 77% / 64% / 49% / 38% / 27% (n 682/399/269/210/166)     |                                       3.4% |
 
 Two signals decide the cut: how long a top team's normal break is (the 90th percentile of its
 longest gap in a year), and whether a top team idle for 90 days is still likely to return
@@ -1224,37 +1224,37 @@ three players a side. The test (`rosters.ts`): after every change of a team's li
 the forecast's bias (wins − forecast chance) with the smoother's players' parts and without
 them (team part only), 2022-01 to 2026-11.
 
-| Game | Players kept of the last line-up | Series (next 10 after the change) | Bias with players' parts (pts) [95% CI] | Bias, team part only (pts) [95% CI] | Log-loss with / without players | Cost of leaving players out |
-|---|---|--:|---|---|---|--:|
-| CS2 | no change in the last 10 series | 93720 | −0.0 [−0.3, +0.3] | +0.2 [−0.1, +0.5] | 0.618 / 0.625 | +0.007 |
-| CS2 | 4 of 5 | 21416 | +1.0 [+0.4, +1.6] | +0.4 [−0.3, +1.0] | 0.616 / 0.621 | +0.005 |
-| CS2 | 3 of 5 | 8185 | +0.6 [−0.4, +1.6] | −0.2 [−1.2, +0.8] | 0.616 / 0.625 | +0.009 |
-| CS2 | 2 or fewer of 5 | 8444 | −0.2 [−1.2, +0.8] | −1.0 [−2.0, +0.0] | 0.621 / 0.638 | +0.017 |
-| League | no change in the last 10 series | 29694 | −0.3 [−0.8, +0.2] | −0.4 [−0.9, +0.2] | 0.595 / 0.605 | +0.011 |
-| League | 4 of 5 | 2834 | +0.9 [−0.7, +2.5] | +0.5 [−1.2, +2.1] | 0.581 / 0.591 | +0.010 |
-| League | 3 of 5 | 2720 | +0.2 [−1.5, +1.9] | −0.0 [−1.8, +1.7] | 0.586 / 0.606 | +0.020 |
-| League | 2 or fewer of 5 | 9779 | −0.5 [−1.4, +0.4] | −0.7 [−1.7, +0.2] | 0.593 / 0.621 | +0.028 |
-| Dota 2 | no change in the last 10 series | 21859 | −0.2 [−0.8, +0.4] | +0.2 [−0.5, +0.8] | 0.597 / 0.611 | +0.014 |
-| Dota 2 | 4 of 5 | 5485 | +0.3 [−0.9, +1.5] | −0.7 [−1.9, +0.5] | 0.598 / 0.613 | +0.015 |
-| Dota 2 | 3 of 5 | 2511 | +0.1 [−1.7, +1.8] | −0.4 [−2.1, +1.4] | 0.581 / 0.599 | +0.017 |
-| Dota 2 | 2 or fewer of 5 | 3435 | +0.8 [−0.7, +2.3] | +0.1 [−1.5, +1.6] | 0.595 / 0.635 | +0.039 |
-| Valorant | no change in the last 10 series | 18231 | −1.1 [−1.8, −0.5] | −1.4 [−2.0, −0.7] | 0.615 / 0.619 | +0.003 |
-| Valorant | 4 of 5 | 4259 | +2.6 [+1.2, +4.0] | +2.6 [+1.2, +4.0] | 0.612 / 0.615 | +0.003 |
-| Valorant | 3 of 5 | 2835 | +1.8 [+0.0, +3.5] | +1.8 [+0.0, +3.5] | 0.633 / 0.637 | +0.004 |
-| Valorant | 2 or fewer of 5 | 5111 | +0.2 [−1.1, +1.5] | +0.3 [−1.0, +1.6] | 0.621 / 0.631 | +0.010 |
-| Siege | no change in the last 10 series | 6327 | −0.2 [−1.3, +1.0] | −0.2 [−1.3, +1.0] | 0.622 / 0.623 | +0.001 |
-| Siege | 4 of 5 | 1227 | +1.0 [−1.5, +3.5] | +0.7 [−1.8, +3.2] | 0.583 / 0.582 | −0.001 |
-| Siege | 3 of 5 | 804 | +0.9 [−2.2, +4.1] | +0.9 [−2.3, +4.1] | 0.606 / 0.607 | +0.001 |
-| Siege | 2 or fewer of 5 | 1003 | −0.0 [−2.9, +2.8] | +0.0 [−2.9, +2.9] | 0.620 / 0.633 | +0.013 |
-| Rocket League | no change in the last 10 series | 4932 | −0.9 [−2.2, +0.3] | −1.0 [−2.3, +0.2] | 0.585 / 0.592 | +0.007 |
-| Rocket League | 2 of 3 | 920 | +3.0 [+0.2, +5.8] | +2.9 [+0.1, +5.7] | 0.564 / 0.566 | +0.002 |
-| Rocket League | 1 of 3 | 270 | +3.3 [−1.7, +8.3] | +3.8 [−1.3, +8.9] | 0.528 / 0.540 | +0.013 |
-| Rocket League | 0 of 3 | 323 | +2.7 [−2.0, +7.5] | +5.1 [+0.0, +10.2] | 0.560 / 0.630 | +0.070 |
+| Game          | Players kept of the last line-up | Series (next 10 after the change) | Bias with players' parts (pts) [95% CI] | Bias, team part only (pts) [95% CI] | Log-loss with / without players | Cost of leaving players out |
+| ------------- | -------------------------------- | --------------------------------: | --------------------------------------- | ----------------------------------- | ------------------------------- | --------------------------: |
+| CS2           | no change in the last 10 series  |                             93720 | −0.0 [−0.3, +0.3]                       | +0.2 [−0.1, +0.5]                   | 0.618 / 0.625                   |                      +0.007 |
+| CS2           | 4 of 5                           |                             21416 | +1.0 [+0.4, +1.6]                       | +0.4 [−0.3, +1.0]                   | 0.616 / 0.621                   |                      +0.005 |
+| CS2           | 3 of 5                           |                              8185 | +0.6 [−0.4, +1.6]                       | −0.2 [−1.2, +0.8]                   | 0.616 / 0.625                   |                      +0.009 |
+| CS2           | 2 or fewer of 5                  |                              8444 | −0.2 [−1.2, +0.8]                       | −1.0 [−2.0, +0.0]                   | 0.621 / 0.638                   |                      +0.017 |
+| League        | no change in the last 10 series  |                             29694 | −0.3 [−0.8, +0.2]                       | −0.4 [−0.9, +0.2]                   | 0.595 / 0.605                   |                      +0.011 |
+| League        | 4 of 5                           |                              2834 | +0.9 [−0.7, +2.5]                       | +0.5 [−1.2, +2.1]                   | 0.581 / 0.591                   |                      +0.010 |
+| League        | 3 of 5                           |                              2720 | +0.2 [−1.5, +1.9]                       | −0.0 [−1.8, +1.7]                   | 0.586 / 0.606                   |                      +0.020 |
+| League        | 2 or fewer of 5                  |                              9779 | −0.5 [−1.4, +0.4]                       | −0.7 [−1.7, +0.2]                   | 0.593 / 0.621                   |                      +0.028 |
+| Dota 2        | no change in the last 10 series  |                             21859 | −0.2 [−0.8, +0.4]                       | +0.2 [−0.5, +0.8]                   | 0.597 / 0.611                   |                      +0.014 |
+| Dota 2        | 4 of 5                           |                              5485 | +0.3 [−0.9, +1.5]                       | −0.7 [−1.9, +0.5]                   | 0.598 / 0.613                   |                      +0.015 |
+| Dota 2        | 3 of 5                           |                              2511 | +0.1 [−1.7, +1.8]                       | −0.4 [−2.1, +1.4]                   | 0.581 / 0.599                   |                      +0.017 |
+| Dota 2        | 2 or fewer of 5                  |                              3435 | +0.8 [−0.7, +2.3]                       | +0.1 [−1.5, +1.6]                   | 0.595 / 0.635                   |                      +0.039 |
+| Valorant      | no change in the last 10 series  |                             18231 | −1.1 [−1.8, −0.5]                       | −1.4 [−2.0, −0.7]                   | 0.615 / 0.619                   |                      +0.003 |
+| Valorant      | 4 of 5                           |                              4259 | +2.6 [+1.2, +4.0]                       | +2.6 [+1.2, +4.0]                   | 0.612 / 0.615                   |                      +0.003 |
+| Valorant      | 3 of 5                           |                              2835 | +1.8 [+0.0, +3.5]                       | +1.8 [+0.0, +3.5]                   | 0.633 / 0.637                   |                      +0.004 |
+| Valorant      | 2 or fewer of 5                  |                              5111 | +0.2 [−1.1, +1.5]                       | +0.3 [−1.0, +1.6]                   | 0.621 / 0.631                   |                      +0.010 |
+| Siege         | no change in the last 10 series  |                              6327 | −0.2 [−1.3, +1.0]                       | −0.2 [−1.3, +1.0]                   | 0.622 / 0.623                   |                      +0.001 |
+| Siege         | 4 of 5                           |                              1227 | +1.0 [−1.5, +3.5]                       | +0.7 [−1.8, +3.2]                   | 0.583 / 0.582                   |                      −0.001 |
+| Siege         | 3 of 5                           |                               804 | +0.9 [−2.2, +4.1]                       | +0.9 [−2.3, +4.1]                   | 0.606 / 0.607                   |                      +0.001 |
+| Siege         | 2 or fewer of 5                  |                              1003 | −0.0 [−2.9, +2.8]                       | +0.0 [−2.9, +2.9]                   | 0.620 / 0.633                   |                      +0.013 |
+| Rocket League | no change in the last 10 series  |                              4932 | −0.9 [−2.2, +0.3]                       | −1.0 [−2.3, +0.2]                   | 0.585 / 0.592                   |                      +0.007 |
+| Rocket League | 2 of 3                           |                               920 | +3.0 [+0.2, +5.8]                       | +2.9 [+0.1, +5.7]                   | 0.564 / 0.566                   |                      +0.002 |
+| Rocket League | 1 of 3                           |                               270 | +3.3 [−1.7, +8.3]                       | +3.8 [−1.3, +8.9]                   | 0.528 / 0.540                   |                      +0.013 |
+| Rocket League | 0 of 3                           |                               323 | +2.7 [−2.0, +7.5]                       | +5.1 [+0.0, +10.2]                  | 0.560 / 0.630                   |                      +0.070 |
 
 - **The forecast follows roster changes without help.** With players' parts the bias stays
   within about ±1 point for every group in CS2, League, Dota 2 and Siege, including rosters
   rebuilt from two players or fewer. Valorant (4 of 5: +2.6) and Rocket League (2 of 3: +3.0)
-  show that a team that replaces one player does a little *better* than forecast: the new player
+  show that a team that replaces one player does a little _better_ than forecast: the new player
   was chosen to improve it. No jump or decay at a change is needed (as round 1 found, §5.3).
 - **Players' parts matter most when most of a roster changed**: leaving them out costs 0.017
   (CS2), 0.028 (League), 0.039 (Dota 2) and 0.070 log-loss (Rocket League, 0 of 3 kept) on
@@ -1297,22 +1297,21 @@ choice) has no such test yet.
 
 The shipped fit of 2026-12-01 (730 days), per game:
 
-| Game | Players with maps | …played for 2+ teams | Deviation < 100: 1 team / 2+ teams | Median deviation: 1 team / 2+ teams | SD of parts (dev < 100) | Year-to-year r (both years dev < 100) [n] |
-|---|--:|--:|---|---|--:|---|
-| CS2 | 6124 | 3067 | 140 / 852 | 316 / 161 | 101 | 0.31 [641] |
-| League | 3260 | 1543 | 9 / 38 | 313 / 195 | 80 | 0.27 [26] |
-| Dota 2 | 2397 | 1124 | 8 / 232 | 339 / 210 | 119 | 0.28 [191] |
-| Valorant | 3347 | 1488 | 1 / 1 | 315 / 209 | 12 | NaN [0] |
-| Siege | 862 | 392 | 0 / 0 | 295 / 187 | 0 | NaN [0] |
-| Rocket League | 463 | 237 | 4 / 33 | 331 / 218 | 49 | 0.30 [35] |
+| Game          | Players with maps | …played for 2+ teams | Deviation < 100: 1 team / 2+ teams | Median deviation: 1 team / 2+ teams | SD of parts (dev < 100) | Year-to-year r (both years dev < 100) [n] |
+| ------------- | ----------------: | -------------------: | ---------------------------------- | ----------------------------------- | ----------------------: | ----------------------------------------- |
+| CS2           |              6124 |                 3067 | 140 / 852                          | 316 / 161                           |                     101 | 0.31 [641]                                |
+| League        |              3260 |                 1543 | 9 / 38                             | 313 / 195                           |                      80 | 0.27 [26]                                 |
+| Dota 2        |              2397 |                 1124 | 8 / 232                            | 339 / 210                           |                     119 | 0.28 [191]                                |
+| Valorant      |              3347 |                 1488 | 1 / 1                              | 315 / 209                           |                      12 | NaN [0]                                   |
+| Siege         |               862 |                  392 | 0 / 0                              | 295 / 187                           |                       0 | NaN [0]                                   |
+| Rocket League |               463 |                  237 | 4 / 33                             | 331 / 218                           |                      49 | 0.30 [35]                                 |
 
 Read across the table:
 
 - **Most parts are unsure.** A part is identified only by a player's moves (v1 §4.7). A player
   who played for one team has a median deviation of about 300 points, the prior's spread: the
   data says nearly nothing about them. Players who played for two or more teams fare better
-  (median 160–220), and only in CS2 and Dota 2 do hundreds of them reach a deviation under
-  100.
+  (median 160–220), and only in CS2 and Dota 2 do hundreds of them reach a deviation under 100.
 - **They barely hold from year to year**: among players sure in both fits (2025-12 and
   2026-12), the correlation is about 0.3. Some of that is real change (form, role, team), much
   is noise.
@@ -1326,15 +1325,15 @@ Read across the table:
 
 From docs/DATA-SOURCES.md (licences and terms as recorded there) and this study:
 
-| Game | Free per-player source | Coverage | Terms (as recorded) | A performance rating is… |
-|---|---|---|---|---|
-| League | Leaguepedia Cargo `ScoreboardPlayers` (champion, K/D/A, gold, CS, damage, role) | every pro game, years back | CC BY-SA 3.0, name the source | **achievable now**: Kiming already reads it for recent games; years back by the careers job |
-| League, Valorant | GRID Open Access (Riot's official data) | official leagues, 2026-11 on | shown in-product only, never handed on, non-commercial, credit line | achievable for current games; not for bulk derived tables shown off-site |
-| Dota 2 | OpenDota `/matches` (hero, K/D/A, net worth, last hits, damage) | every pro map Valve records | MIT code; no data terms found; 3,000 calls a day | **achievable**: ~4,000 tier S–B maps a year fit in the daily allowance; history in a few weeks of spare calls |
-| Rocket League | ballchasing.com replays (goals, assists, saves, shots, boost) | where fans uploaded the replays | read through the API, don't copy the archive | partial: top tier only, gaps |
-| CS2 | none free: HLTV forbids scraping; PandaScore's player stats are paid; FACEIT's API covers its own tier-2/3 leagues | – | – | **not achievable** for tier 1 without a paid or licensed source |
-| Valorant | GRID (above); vlr.gg has no API | – | – | GRID only, once switched on |
-| Siege | none found | – | – | not achievable |
+| Game             | Free per-player source                                                                                             | Coverage                        | Terms (as recorded)                                                 | A performance rating is…                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| League           | Leaguepedia Cargo `ScoreboardPlayers` (champion, K/D/A, gold, CS, damage, role)                                    | every pro game, years back      | CC BY-SA 3.0, name the source                                       | **achievable now**: Kiming already reads it for recent games; years back by the careers job                   |
+| League, Valorant | GRID Open Access (Riot's official data)                                                                            | official leagues, 2026-11 on    | shown in-product only, never handed on, non-commercial, credit line | achievable for current games; not for bulk derived tables shown off-site                                      |
+| Dota 2           | OpenDota `/matches` (hero, K/D/A, net worth, last hits, damage)                                                    | every pro map Valve records     | MIT code; no data terms found; 3,000 calls a day                    | **achievable**: ~4,000 tier S–B maps a year fit in the daily allowance; history in a few weeks of spare calls |
+| Rocket League    | ballchasing.com replays (goals, assists, saves, shots, boost)                                                      | where fans uploaded the replays | read through the API, don't copy the archive                        | partial: top tier only, gaps                                                                                  |
+| CS2              | none free: HLTV forbids scraping; PandaScore's player stats are paid; FACEIT's API covers its own tier-2/3 leagues | –                               | –                                                                   | **not achievable** for tier 1 without a paid or licensed source                                               |
+| Valorant         | GRID (above); vlr.gg has no API                                                                                    | –                               | –                                                                   | GRID only, once switched on                                                                                   |
+| Siege            | none found                                                                                                         | –                               | –                                                                   | not achievable                                                                                                |
 
 Oracle's Elixir (League CSVs) and gol.gg have no API and no terms Kiming found; Leaguepedia
 holds the same games under a clear licence.
@@ -1359,36 +1358,36 @@ price, licence, coverage and history. From docs/DATA-SOURCES.md (terms as read t
 given) and this round's checks; prices are the published ones, "on request" where none is
 published:
 
-| Source | Games | Per-player content | History | Price | Licence / terms | Status for Kiming |
-|---|---|---|---|---|---|---|
-| Leaguepedia (Cargo API) | League | every pro game: role, champion, K/D/A, gold, CS, damage | years back, the major leagues | free | CC BY-SA 3.0, name the source | in use (recent years); back years readable |
-| GRID, Riot Open Access | League, Valorant | Riot's official series record; per-player state during and after a series | from the programme's start (2026-11 for Kiming) | free | shown in-product only, never handed on, non-commercial, credit line (GRID terms, Nov 2026) | League in use; Valorant built, switched off |
-| OpenDota API | Dota 2 | every pro map: hero, K/D/A, net worth, last hits, damage, lane | Valve's records, years back | free: 60 a minute, 3,000 a day without a key; a paid key raises the limit | MIT code; no data terms found | in use (tiers S–B) |
-| Valve Steam Web API (`GetMatchDetails`) | Dota 2 | the same match records OpenDota parses | years back | free with a Steam key | Steam Web API terms | not needed while OpenDota answers |
-| STRATZ API | Dota 2 | parsed matches, positions, player statistics | years back | free with a token; no published limits found | STRATZ terms | not used; an alternative to OpenDota |
-| ballchasing.com API | Rocket League | goals, assists, saves, shots, boost, demolitions per player | where fans uploaded replays | free (2 a second, 1,000 replays an hour) | API use allowed; read through the API, don't copy the archive | in use (tiers S–B) |
-| FACEIT Data API | CS2 | map scores and player statistics of FACEIT-run leagues (ESL Challenger League, ESEA) | FACEIT's leagues only | free key | terms must be read in a browser before use | not used; tier 2–3 only |
-| PandaScore Historical | all six | map names and scores, player lines per map | PandaScore's coverage | from 400 € per game per month (Live: from 1,000 €) | clean terms, data deleted when the plan ends | declined by the owner (2026-11-16) |
-| BALLDONTLIE | CS2 | maps, rounds, economy, player lines per map | not stated | 39.99 US$ a month | any use allowed; no third-party clearance; origin of data unstated | declined by the owner (2026-11-16) |
-| GRID (commercial) | CS2, Dota 2 (ESL's data since 2025), others | official per-player data | official | "custom-priced", not published | commercial licence | the former free programme for CS2 and Dota 2 shows commercial plans only (2026-11-16) |
-| Abios | all six | player statistics | not stated | not published | commercial | not contacted |
-| Bayes Esports | – | – | – | – | – | insolvent in 2025; GRID took over its assets (September 2025) |
-| R6 Esports Data Portal (Ubisoft with GRID, 2024-03-18) | Siege | official match data | from 2024 | for professional teams | team access only | not open to Kiming |
-| Liquipedia (LiquipediaDB) | all | rosters, some match statistics | years back | Enterprise plan, price not published | CC BY-SA 3.0; free API refused to Kiming | refused (2026-11) |
-| HLTV | CS2 | the reference CS statistics, demos | 2012 on | no API | reading by program forbidden | not usable |
-| vlr.gg, siege.gg | Valorant, Siege | match pages with player lines | years back | no API | no permission | not usable |
-| Octane.gg | Rocket League | was the open statistics source | – | – | – | dead (domain for sale) |
+| Source                                                 | Games                                       | Per-player content                                                                   | History                                         | Price                                                                     | Licence / terms                                                                            | Status for Kiming                                                                     |
+| ------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Leaguepedia (Cargo API)                                | League                                      | every pro game: role, champion, K/D/A, gold, CS, damage                              | years back, the major leagues                   | free                                                                      | CC BY-SA 3.0, name the source                                                              | in use (recent years); back years readable                                            |
+| GRID, Riot Open Access                                 | League, Valorant                            | Riot's official series record; per-player state during and after a series            | from the programme's start (2026-11 for Kiming) | free                                                                      | shown in-product only, never handed on, non-commercial, credit line (GRID terms, Nov 2026) | League in use; Valorant built, switched off                                           |
+| OpenDota API                                           | Dota 2                                      | every pro map: hero, K/D/A, net worth, last hits, damage, lane                       | Valve's records, years back                     | free: 60 a minute, 3,000 a day without a key; a paid key raises the limit | MIT code; no data terms found                                                              | in use (tiers S–B)                                                                    |
+| Valve Steam Web API (`GetMatchDetails`)                | Dota 2                                      | the same match records OpenDota parses                                               | years back                                      | free with a Steam key                                                     | Steam Web API terms                                                                        | not needed while OpenDota answers                                                     |
+| STRATZ API                                             | Dota 2                                      | parsed matches, positions, player statistics                                         | years back                                      | free with a token; no published limits found                              | STRATZ terms                                                                               | not used; an alternative to OpenDota                                                  |
+| ballchasing.com API                                    | Rocket League                               | goals, assists, saves, shots, boost, demolitions per player                          | where fans uploaded replays                     | free (2 a second, 1,000 replays an hour)                                  | API use allowed; read through the API, don't copy the archive                              | in use (tiers S–B)                                                                    |
+| FACEIT Data API                                        | CS2                                         | map scores and player statistics of FACEIT-run leagues (ESL Challenger League, ESEA) | FACEIT's leagues only                           | free key                                                                  | terms must be read in a browser before use                                                 | not used; tier 2–3 only                                                               |
+| PandaScore Historical                                  | all six                                     | map names and scores, player lines per map                                           | PandaScore's coverage                           | from 400 € per game per month (Live: from 1,000 €)                        | clean terms, data deleted when the plan ends                                               | declined by the owner (2026-11-16)                                                    |
+| BALLDONTLIE                                            | CS2                                         | maps, rounds, economy, player lines per map                                          | not stated                                      | 39.99 US$ a month                                                         | any use allowed; no third-party clearance; origin of data unstated                         | declined by the owner (2026-11-16)                                                    |
+| GRID (commercial)                                      | CS2, Dota 2 (ESL's data since 2025), others | official per-player data                                                             | official                                        | "custom-priced", not published                                            | commercial licence                                                                         | the former free programme for CS2 and Dota 2 shows commercial plans only (2026-11-16) |
+| Abios                                                  | all six                                     | player statistics                                                                    | not stated                                      | not published                                                             | commercial                                                                                 | not contacted                                                                         |
+| Bayes Esports                                          | –                                           | –                                                                                    | –                                               | –                                                                         | –                                                                                          | insolvent in 2025; GRID took over its assets (September 2025)                         |
+| R6 Esports Data Portal (Ubisoft with GRID, 2024-03-18) | Siege                                       | official match data                                                                  | from 2024                                       | for professional teams                                                    | team access only                                                                           | not open to Kiming                                                                    |
+| Liquipedia (LiquipediaDB)                              | all                                         | rosters, some match statistics                                                       | years back                                      | Enterprise plan, price not published                                      | CC BY-SA 3.0; free API refused to Kiming                                                   | refused (2026-11)                                                                     |
+| HLTV                                                   | CS2                                         | the reference CS statistics, demos                                                   | 2012 on                                         | no API                                                                    | reading by program forbidden                                                               | not usable                                                                            |
+| vlr.gg, siege.gg                                       | Valorant, Siege                             | match pages with player lines                                                        | years back                                      | no API                                                                    | no permission                                                                              | not usable                                                                            |
+| Octane.gg                                              | Rocket League                               | was the open statistics source                                                       | –                                               | –                                                                         | –                                                                                          | dead (domain for sale)                                                                |
 
 What this means per game:
 
-| Game | Best affordable per-player source | History it gives | Gap |
-|---|---|---|---|
-| League | Leaguepedia (free) | the major leagues, years back | minor leagues thinner |
-| Dota 2 | OpenDota (free) | every pro map Valve records | positions are guessed |
-| Rocket League | ballchasing (free) | uploaded replays only | lower tiers, older years |
-| Valorant | GRID Open Access (free, restricted use) | from 2026-11 only | back years: none free |
-| CS2 | none free for tier 1; FACEIT for tier 2–3 | – | tier 1 needs PandaScore (400 €/month) or BALLDONTLIE (40 $/month), both declined |
-| Siege | none | – | the official portal is for teams only |
+| Game          | Best affordable per-player source         | History it gives              | Gap                                                                              |
+| ------------- | ----------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------- |
+| League        | Leaguepedia (free)                        | the major leagues, years back | minor leagues thinner                                                            |
+| Dota 2        | OpenDota (free)                           | every pro map Valve records   | positions are guessed                                                            |
+| Rocket League | ballchasing (free)                        | uploaded replays only         | lower tiers, older years                                                         |
+| Valorant      | GRID Open Access (free, restricted use)   | from 2026-11 only             | back years: none free                                                            |
+| CS2           | none free for tier 1; FACEIT for tier 2–3 | –                             | tier 1 needs PandaScore (400 €/month) or BALLDONTLIE (40 $/month), both declined |
+| Siege         | none                                      | –                             | the official portal is for teams only                                            |
 
 ### 6.6 Is a proper player rating achievable, per game? (round 2)
 
@@ -1404,14 +1403,14 @@ state); hybrids use one as evidence for the other (TrueSkill 2, Minka et al. 201
 
 Combined with §6.2 and §6.5, per game:
 
-| Game | Achievable? | With which data and method |
-|---|---|---|
-| League | **yes** | Leaguepedia lines; a role-standardised performance score with a win-impact prior, validated by forecasting the next series (sibling study) |
-| Dota 2 | **yes** | OpenDota lines; the same, with positions from OpenDota's lane data |
-| Rocket League | partly | ballchasing lines for tier S–B where replays exist; three players a side make win impact better identified than in 5-player games (§5.7) |
-| Valorant | not yet | GRID's lines exist only from 2026-11; in a year or two, as League |
-| CS2 | **no**, unless paid | tier-1 lines exist only in paid or forbidden sources; win impact alone is too unsure to rank (§6.2) |
-| Siege | **no** | no per-player source |
+| Game          | Achievable?         | With which data and method                                                                                                                 |
+| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| League        | **yes**             | Leaguepedia lines; a role-standardised performance score with a win-impact prior, validated by forecasting the next series (sibling study) |
+| Dota 2        | **yes**             | OpenDota lines; the same, with positions from OpenDota's lane data                                                                         |
+| Rocket League | partly              | ballchasing lines for tier S–B where replays exist; three players a side make win impact better identified than in 5-player games (§5.7)   |
+| Valorant      | not yet             | GRID's lines exist only from 2026-11; in a year or two, as League                                                                          |
+| CS2           | **no**, unless paid | tier-1 lines exist only in paid or forbidden sources; win impact alone is too unsure to rank (§6.2)                                        |
+| Siege         | **no**              | no per-player source                                                                                                                       |
 
 The round 1 recommendation (§6.4) stands; round 2 adds the paid options and their prices, and
 points the method to the sibling study.
@@ -1435,25 +1434,25 @@ Test (`power.ts`): each of three features added to a model's log-odds in a logis
 
 Against the old Glicko-2 (M0):
 
-| Game | n | Form β [95% CI] | Momentum β [95% CI] | Streak β [95% CI] |
-|---|--:|---|---|---|
-| CS2 | 69393 | +0.031 [+0.020, +0.043] | +0.015 [−0.006, +0.032] | +0.001 [−0.005, +0.007] |
-| League | 25450 | +0.142 [+0.119, +0.163] | +0.097 [+0.077, +0.122] | +0.058 [+0.049, +0.068] |
-| Dota 2 | 19424 | +0.074 [+0.050, +0.097] | +0.090 [+0.060, +0.118] | +0.027 [+0.017, +0.037] |
-| Valorant | 16740 | +0.092 [+0.071, +0.113] | +0.063 [+0.025, +0.096] | +0.041 [+0.030, +0.054] |
-| Siege | 5901 | +0.052 [+0.012, +0.090] | +0.095 [+0.055, +0.149] | +0.030 [+0.008, +0.051] |
-| Rocket League | 3812 | +0.009 [−0.056, +0.070] | −0.047 [−0.192, +0.076] | −0.017 [−0.056, +0.015] |
+| Game          |     n | Form β [95% CI]         | Momentum β [95% CI]     | Streak β [95% CI]       |
+| ------------- | ----: | ----------------------- | ----------------------- | ----------------------- |
+| CS2           | 69393 | +0.031 [+0.020, +0.043] | +0.015 [−0.006, +0.032] | +0.001 [−0.005, +0.007] |
+| League        | 25450 | +0.142 [+0.119, +0.163] | +0.097 [+0.077, +0.122] | +0.058 [+0.049, +0.068] |
+| Dota 2        | 19424 | +0.074 [+0.050, +0.097] | +0.090 [+0.060, +0.118] | +0.027 [+0.017, +0.037] |
+| Valorant      | 16740 | +0.092 [+0.071, +0.113] | +0.063 [+0.025, +0.096] | +0.041 [+0.030, +0.054] |
+| Siege         |  5901 | +0.052 [+0.012, +0.090] | +0.095 [+0.055, +0.149] | +0.030 [+0.008, +0.051] |
+| Rocket League |  3812 | +0.009 [−0.056, +0.070] | −0.047 [−0.192, +0.076] | −0.017 [−0.056, +0.015] |
 
 Against the shipped model:
 
-| Game | n | Form β [95% CI] | Momentum β [95% CI] | Streak β [95% CI] |
-|---|--:|---|---|---|
-| CS2 | 69393 | −0.039 [−0.051, −0.024] | +0.006 [−0.016, +0.024] | −0.018 [−0.024, −0.012] |
-| League | 25450 | −0.000 [−0.028, +0.022] | +0.008 [−0.013, +0.029] | +0.001 [−0.009, +0.012] |
-| Dota 2 | 19424 | −0.031 [−0.059, −0.009] | +0.027 [−0.004, +0.057] | −0.009 [−0.020, +0.001] |
-| Valorant | 16740 | −0.030 [−0.056, +0.001] | +0.004 [−0.034, +0.042] | −0.007 [−0.020, +0.009] |
-| Siege | 5901 | −0.039 [−0.081, +0.002] | +0.059 [+0.016, +0.111] | +0.006 [−0.011, +0.028] |
-| Rocket League | 3812 | −0.092 [−0.142, −0.038] | −0.084 [−0.221, +0.034] | −0.051 [−0.089, −0.021] |
+| Game          |     n | Form β [95% CI]         | Momentum β [95% CI]     | Streak β [95% CI]       |
+| ------------- | ----: | ----------------------- | ----------------------- | ----------------------- |
+| CS2           | 69393 | −0.039 [−0.051, −0.024] | +0.006 [−0.016, +0.024] | −0.018 [−0.024, −0.012] |
+| League        | 25450 | −0.000 [−0.028, +0.022] | +0.008 [−0.013, +0.029] | +0.001 [−0.009, +0.012] |
+| Dota 2        | 19424 | −0.031 [−0.059, −0.009] | +0.027 [−0.004, +0.057] | −0.009 [−0.020, +0.001] |
+| Valorant      | 16740 | −0.030 [−0.056, +0.001] | +0.004 [−0.034, +0.042] | −0.007 [−0.020, +0.009] |
+| Siege         |  5901 | −0.039 [−0.081, +0.002] | +0.059 [+0.016, +0.111] | +0.006 [−0.011, +0.028] |
+| Rocket League |  3812 | −0.092 [−0.142, −0.038] | −0.084 [−0.221, +0.034] | −0.051 [−0.089, −0.021] |
 
 - **Against the old Glicko-2 (M0)**, form and streaks predict in five of six games: M0 lags.
 - **Against the shipped model**, form's β is zero or negative everywhere: the strength already
@@ -1497,10 +1496,9 @@ badges beyond "won 7 in a row" as a plain fact.
 ### 7.5 All-time and era dominance in every game (round 2)
 
 **Literature.** Comparing eras from results alone needs (a) a smoother, so each year's ratings use
-the results before *and* after it, and (b) a measure that does not depend on the scale's drift.
+the results before _and_ after it, and (b) a measure that does not depend on the scale's drift.
 Chessmetrics (Sonas 2005) and Edo (Edwards) smooth chess history and report peaks as averages
-over 1, 5 or 10 years; TrueSkill Through Time (Dangauthier et al. 2007; Landfried & Mocskos
-2025) and Whole-History Rating (Coulom 2008) do it with random-walk skills; Baker & McHale
+over 1, 5 or 10 years; TrueSkill Through Time (Dangauthier et al. 2007; Landfried & Mocskos 2025) and Whole-History Rating (Coulom 2008) do it with random-walk skills; Baker & McHale
 (2014, 2017) rate tennis's greatest players with a dynamic paired-comparison model and an
 empirical-Bayes variant; Berry, Reese & Larkey (1999) bridge eras in baseball, hockey and golf
 through the players who span them. All of them warn that absolute levels across decades rest on
@@ -1520,20 +1518,20 @@ variant (`ERA_RA=0.25`, §4.8's region parts) was run for every game.
 The five most dominant 12-month spans per game (mean chance per map against the rest of the top
 10):
 
-| # | CS2 | League | Dota 2 | Valorant | Siege | Rocket League |
-|--:|---|---|---|---|---|---|
-| 1 | Astralis 2018-03 – 2019-02, 70.5% | Gen.G 2024, 70.8% | Team Secret 2019-12 – 2020-11, 65.1% | Fnatic 2022-12 – 2023-11, 65.9% | W7M 2023-03 – 2024-02, 67.3% | Karmine Corp 2024-10 – 2025-09, 70.3% |
-| 2 | Vitality 2025, 69.2% | SK telecom T1 2015-05 – 2016-04, 69.6% | Team Falcons 2023-11 – 2024-10, 63.4% | LOUD 2022-02 – 2022-11, 61.4% | BDS 2024-03 – 2025-02, 65.9% | Team Falcons 2024-03 – 2025-02, 60.5% |
-| 3 | Spirit 2024, 63.0% | T1 2022, 63.6% | LGD 2021-02 – 2022-01, 61.2% | Gambit 2021-07 – 2022-03, 54.7% | FaZe 2023-11 – 2024-10, 61.7% | NRG 2020-04 – 2021-03, 59.0% |
-| 4 | Gambit 2020-10 – 2021-09, 62.2% | Hanwha Life 2025, 61.9% | PARIVISION 2024-10 – 2025-09, 60.0% | OpTic 2022-02 – 2022-11, 54.5% | Team Liquid 2021-03 – 2022-02, 59.1% | Vitality 2023-03 – 2024-02, 57.2% |
-| 5 | Natus Vincere 2021-06 – 2022-05, 61.7% | ROX Tigers 2015-10 – 2016-09, 61.7% | Team Liquid 2017-05 – 2018-04, 59.4% | Shopify Rebellion Black 2024, 54.0% | FURIA 2024-12 – 2025-11, 58.7% | Gentle Mates 2025-11 – 2026-10, 56.8% |
-| Longest run at #1 (months) | Astralis 48, Vitality 21, Gambit 9 | SK telecom T1 26, Gen.G 23, DWG KIA 12 | Team Liquid 19, Team Secret 16, LGD 14 | Fnatic 15, LOUD 10, Gambit 6 | W7M 24, BDS 14, FaZe 14 | NRG 20, Karmine Corp 14, Vitality 4 |
-| Largest lead over #2 | 125 points, 67% per map (Astralis over Liquid, 2018-09) | 116 points, 66% (SK telecom T1 over KT Rolster, 2015-06) | 100 points, 64% (Team Falcons over Gaimin Gladiators, 2023-11) | 137 points, 69% (Fnatic over Paper Rex, 2023-01) | 75 points, 61% (W7M over BDS, 2023-08) | 97 points, 64% (Team Falcons over Gentle Mates, 2026-09) |
+|                          # | CS2                                                     | League                                                   | Dota 2                                                         | Valorant                                         | Siege                                  | Rocket League                                            |
+| -------------------------: | ------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------- | -------------------------------------------------------- |
+|                          1 | Astralis 2018-03 – 2019-02, 70.5%                       | Gen.G 2024, 70.8%                                        | Team Secret 2019-12 – 2020-11, 65.1%                           | Fnatic 2022-12 – 2023-11, 65.9%                  | W7M 2023-03 – 2024-02, 67.3%           | Karmine Corp 2024-10 – 2025-09, 70.3%                    |
+|                          2 | Vitality 2025, 69.2%                                    | SK telecom T1 2015-05 – 2016-04, 69.6%                   | Team Falcons 2023-11 – 2024-10, 63.4%                          | LOUD 2022-02 – 2022-11, 61.4%                    | BDS 2024-03 – 2025-02, 65.9%           | Team Falcons 2024-03 – 2025-02, 60.5%                    |
+|                          3 | Spirit 2024, 63.0%                                      | T1 2022, 63.6%                                           | LGD 2021-02 – 2022-01, 61.2%                                   | Gambit 2021-07 – 2022-03, 54.7%                  | FaZe 2023-11 – 2024-10, 61.7%          | NRG 2020-04 – 2021-03, 59.0%                             |
+|                          4 | Gambit 2020-10 – 2021-09, 62.2%                         | Hanwha Life 2025, 61.9%                                  | PARIVISION 2024-10 – 2025-09, 60.0%                            | OpTic 2022-02 – 2022-11, 54.5%                   | Team Liquid 2021-03 – 2022-02, 59.1%   | Vitality 2023-03 – 2024-02, 57.2%                        |
+|                          5 | Natus Vincere 2021-06 – 2022-05, 61.7%                  | ROX Tigers 2015-10 – 2016-09, 61.7%                      | Team Liquid 2017-05 – 2018-04, 59.4%                           | Shopify Rebellion Black 2024, 54.0%              | FURIA 2024-12 – 2025-11, 58.7%         | Gentle Mates 2025-11 – 2026-10, 56.8%                    |
+| Longest run at #1 (months) | Astralis 48, Vitality 21, Gambit 9                      | SK telecom T1 26, Gen.G 23, DWG KIA 12                   | Team Liquid 19, Team Secret 16, LGD 14                         | Fnatic 15, LOUD 10, Gambit 6                     | W7M 24, BDS 14, FaZe 14                | NRG 20, Karmine Corp 14, Vitality 4                      |
+|       Largest lead over #2 | 125 points, 67% per map (Astralis over Liquid, 2018-09) | 116 points, 66% (SK telecom T1 over KT Rolster, 2015-06) | 100 points, 64% (Team Falcons over Gaimin Gladiators, 2023-11) | 137 points, 69% (Fnatic over Paper Rex, 2023-01) | 75 points, 61% (W7M over BDS, 2023-08) | 97 points, 64% (Team Falcons over Gentle Mates, 2026-09) |
 
 - **Face validity.** The lists name the teams the scenes call the great sides of their games
   (Astralis's 2018, SK telecom T1's 2015, Fnatic's 2023, Gen.G's 2024): a check of face
   validity, not proof.
-- **A bug found on the way** (§9.4): the first run read every team with its *latest* line-up and
+- **A bug found on the way** (§9.4): the first run read every team with its _latest_ line-up and
   produced 2018 tables without Astralis, Liquid or Natus Vincere. Fixed by reading each month's
   line-up. Any "as known now" history in the product must do the same.
 - **Regions.** With region parts, the lists barely change (in Siege BDS and W7M swap; League's
@@ -1582,20 +1580,19 @@ broadcasts from 2023 on). Each game's PGN carries both players' FIDE ratings as 
 entered them: the list of that time control in 82% of the checkable cases (a player's rapid or
 blitz rating differs from the same month's classical one), else the classical one. Every model
 gives each game a rating gap and a level; a Davidson model (White's edge, scale, draw share by
-level and speed: six numbers) turns them into win / draw / loss and is fitted per model on
-2024. Test: 2025-01 to 2026-11, the 430,713 games every model could rate, 3-way log-loss, 95%
+level and speed: six numbers) turns them into win / draw / loss and is fitted per model on 2024. Test: 2025-01 to 2026-11, the 430,713 games every model could rate, 3-way log-loss, 95%
 intervals from a bootstrap over events.
 
 Test window 2025-01 to 2026-11, 430713 games with both PGN ratings (all models rated both players).
 
-| Model | Settings (tuned on 2024) | 3-way log-loss | Δ vs header [95% CI] | Classical Δ | Rapid Δ | Blitz Δ |
-|---|---|--:|---|--:|--:|--:|
-| header | {} θ=34.72/342.11/-0.04/0.13/-0.48/-1.03 | 0.9298 | – | – (305,481 games) | – (70,312) | – (54,920) |
-| standard | {} θ=34.86/343.40/-0.04/0.13/-0.51/-1.05 | 0.9299 | +0.0002 [−0.0004, +0.0007] | +0.0001 [+0.0000, +0.0001] | −0.0029 [−0.0053, −0.0004] | +0.0047 [+0.0018, +0.0077] |
-| blend | {"wr":0.5,"wb":0.5} θ=34.41/337.85/-0.04/0.13/-0.50/-1.05 | 0.9273 | −0.0025 [−0.0029, −0.0021] | −0.0002 [−0.0002, −0.0001] | −0.0091 [−0.0104, −0.0077] | −0.0068 [−0.0085, −0.0051] |
-| live | {"k":45} θ=32.80/316.50/-0.04/0.13/-0.48/-1.03 | 0.9251 | −0.0047 [−0.0051, −0.0043] | −0.0041 [−0.0046, −0.0038] | −0.0053 [−0.0067, −0.0039] | −0.0070 [−0.0084, −0.0054] |
-| blend+live | {"wr":0.5,"wb":0.5,"k":45} θ=32.61/313.74/-0.04/0.13/-0.50/-1.05 | 0.9233 | −0.0065 [−0.0071, −0.0059] | −0.0043 [−0.0047, −0.0039] | −0.0125 [−0.0147, −0.0103] | −0.0108 [−0.0131, −0.0084] |
-| kiming | {"k":40,"ko":16} θ=38.57/371.21/-0.01/0.12/-0.54/-1.10 | 0.9401 | +0.0103 [+0.0090, +0.0115] | +0.0161 [+0.0149, +0.0173] | −0.0011 [−0.0045, +0.0026] | −0.0073 [−0.0107, −0.0035] |
+| Model      | Settings (tuned on 2024)                                         | 3-way log-loss | Δ vs header [95% CI]       |                Classical Δ |                    Rapid Δ |                    Blitz Δ |
+| ---------- | ---------------------------------------------------------------- | -------------: | -------------------------- | -------------------------: | -------------------------: | -------------------------: |
+| header     | {} θ=34.72/342.11/-0.04/0.13/-0.48/-1.03                         |         0.9298 | –                          |          – (305,481 games) |                 – (70,312) |                 – (54,920) |
+| standard   | {} θ=34.86/343.40/-0.04/0.13/-0.51/-1.05                         |         0.9299 | +0.0002 [−0.0004, +0.0007] | +0.0001 [+0.0000, +0.0001] | −0.0029 [−0.0053, −0.0004] | +0.0047 [+0.0018, +0.0077] |
+| blend      | {"wr":0.5,"wb":0.5} θ=34.41/337.85/-0.04/0.13/-0.50/-1.05        |         0.9273 | −0.0025 [−0.0029, −0.0021] | −0.0002 [−0.0002, −0.0001] | −0.0091 [−0.0104, −0.0077] | −0.0068 [−0.0085, −0.0051] |
+| live       | {"k":45} θ=32.80/316.50/-0.04/0.13/-0.48/-1.03                   |         0.9251 | −0.0047 [−0.0051, −0.0043] | −0.0041 [−0.0046, −0.0038] | −0.0053 [−0.0067, −0.0039] | −0.0070 [−0.0084, −0.0054] |
+| blend+live | {"wr":0.5,"wb":0.5,"k":45} θ=32.61/313.74/-0.04/0.13/-0.50/-1.05 |         0.9233 | −0.0065 [−0.0071, −0.0059] | −0.0043 [−0.0047, −0.0039] | −0.0125 [−0.0147, −0.0103] | −0.0108 [−0.0131, −0.0084] |
+| kiming     | {"k":40,"ko":16} θ=38.57/371.21/-0.01/0.12/-0.54/-1.10           |         0.9401 | +0.0103 [+0.0090, +0.0115] | +0.0161 [+0.0149, +0.0173] | −0.0011 [−0.0045, +0.0026] | −0.0073 [−0.0107, −0.0035] |
 
 - **header**: FIDE's rating of the game's own list, as published (0.930; v1's month of games:
   0.930 too).
@@ -1609,7 +1606,7 @@ Test window 2025-01 to 2026-11, 430713 games with both PGN ratings (all models r
 - **blend + live**: both, −0.0065 overall, −0.012 in rapid and −0.011 in blitz. The best model
   tested.
 - **kiming**: a rating made only from the games Kiming holds (one number per player plus an
-  offset per time control). Much worse in classical (+0.016), but *better than FIDE's blitz list*
+  offset per time control). Much worse in classical (+0.016), but _better than FIDE's blitz list_
   in blitz (−0.007): FIDE's blitz ratings are stale for many players, who play few rated blitz
   events.
 
@@ -1664,30 +1661,30 @@ Literature:
 What Lumbra offers (`lumbra-eras.ts`; players by FIDE id or by the name as written, a proxy):
 
 | Decade | Games with a result | Players | Games with both Elo | Players also in the next decade | Games in the largest connected group |
-|---|--:|--:|--:|--:|--:|
-| 1800s | 72 | 81 | 0% | 7% | 29% |
-| 1810s | 49 | 37 | 0% | 11% | 76% |
-| 1820s | 56 | 46 | 0% | 39% | 50% |
-| 1830s | 670 | 205 | 0% | 28% | 80% |
-| 1840s | 1141 | 352 | 0% | 38% | 92% |
-| 1850s | 3843 | 957 | 1% | 22% | 66% |
-| 1860s | 3048 | 1143 | 1% | 17% | 92% |
-| 1870s | 2528 | 1081 | 1% | 21% | 87% |
-| 1880s | 5047 | 1423 | 1% | 27% | 95% |
-| 1890s | 7106 | 2249 | 2% | 24% | 92% |
-| 1900s | 14209 | 3942 | 3% | 21% | 94% |
-| 1910s | 10203 | 3546 | 2% | 27% | 95% |
-| 1920s | 20656 | 6031 | 4% | 28% | 97% |
-| 1930s | 31764 | 7981 | 3% | 26% | 97% |
-| 1940s | 31165 | 8223 | 4% | 35% | 96% |
-| 1950s | 78338 | 15598 | 3% | 36% | 98% |
-| 1960s | 138688 | 28118 | 3% | 37% | 98% |
-| 1970s | 234940 | 51660 | 38% | 41% | 98% |
-| 1980s | 513183 | 102401 | 43% | 46% | 99% |
-| 1990s | 1881715 | 227812 | 48% | 32% | 99% |
-| 2000s | 3257707 | 301200 | 78% | 29% | 99% |
-| 2010s | 4547980 | 303844 | 91% | 27% | 100% |
-| 2020s | 2614931 | 258651 | 88% | – | 99% |
+| ------ | ------------------: | ------: | ------------------: | ------------------------------: | -----------------------------------: |
+| 1800s  |                  72 |      81 |                  0% |                              7% |                                  29% |
+| 1810s  |                  49 |      37 |                  0% |                             11% |                                  76% |
+| 1820s  |                  56 |      46 |                  0% |                             39% |                                  50% |
+| 1830s  |                 670 |     205 |                  0% |                             28% |                                  80% |
+| 1840s  |                1141 |     352 |                  0% |                             38% |                                  92% |
+| 1850s  |                3843 |     957 |                  1% |                             22% |                                  66% |
+| 1860s  |                3048 |    1143 |                  1% |                             17% |                                  92% |
+| 1870s  |                2528 |    1081 |                  1% |                             21% |                                  87% |
+| 1880s  |                5047 |    1423 |                  1% |                             27% |                                  95% |
+| 1890s  |                7106 |    2249 |                  2% |                             24% |                                  92% |
+| 1900s  |               14209 |    3942 |                  3% |                             21% |                                  94% |
+| 1910s  |               10203 |    3546 |                  2% |                             27% |                                  95% |
+| 1920s  |               20656 |    6031 |                  4% |                             28% |                                  97% |
+| 1930s  |               31764 |    7981 |                  3% |                             26% |                                  97% |
+| 1940s  |               31165 |    8223 |                  4% |                             35% |                                  96% |
+| 1950s  |               78338 |   15598 |                  3% |                             36% |                                  98% |
+| 1960s  |              138688 |   28118 |                  3% |                             37% |                                  98% |
+| 1970s  |              234940 |   51660 |                 38% |                             41% |                                  98% |
+| 1980s  |              513183 |  102401 |                 43% |                             46% |                                  99% |
+| 1990s  |             1881715 |  227812 |                 48% |                             32% |                                  99% |
+| 2000s  |             3257707 |  301200 |                 78% |                             29% |                                  99% |
+| 2010s  |             4547980 |  303844 |                 91% |                             27% |                                 100% |
+| 2020s  |             2614931 |  258651 |                 88% |                               – |                                  99% |
 
 - From the 1880s on, nearly every game lies in one connected group of players, and a quarter
   to a third of each decade's players play in the next: enough links for a smoother to carry
@@ -1713,15 +1710,15 @@ The owner asked what Kiming can learn from FIDE's rules and the literature on ea
 Regulations (2024, in force from 2024-03-01, with the amendments noted), and what each rule is
 for, what the evidence says, and what Kiming does with it:
 
-| FIDE rule | What it does | Evidence | For Kiming |
-|---|---|---|---|
-| **K-factor** 40 for a newcomer's first 30 games (and under-18s below 2300), 20 below 2400, 10 from 2400; K × games in a period ≤ 700 | moves new and young players fast, established ones slowly | Elo (1978) set K by experience; Glicko (Glickman 1995, 1999) derives it: the step should shrink with the rating's uncertainty, which FIDE's schedule approximates by games played. For forecasting, K is a trade-off between noise and lag (Aldous 2017); tuned K beats a fixed one in football (Hvattum & Arntzen 2010) | Tested on esports maps (`elo2.ts`, below): a FIDE-style schedule beats plain Elo in every game, but stays far behind the smoother, which has a per-team uncertainty built in. **Kiming already does what the K schedule approximates.** |
-| **400-point rule**: a gap above 400 counts as 400 (since 2025-10-01 only for players below 2650; in rapid and blitz games with a gap of 600+ are not rated when one player is above 2600, since 2024-12-01) | protects the strong from losing points in mismatches; limits rating "farming" | Sonas (2024): favourites with a 412+ gap scored at or below 92% in most eras, so the traditional rule fits the data better than none | Tested as a cap on Elo: **no effect** on esports maps (gaps that large are rare and their results as expected). Not needed: a forecast should use the real gap. |
-| **Initial rating**: from at least 5 games against rated players, **plus two hypothetical draws against 1800-rated opponents**; at most 2200; floor 1400 (from 2024-03-01) | stops newcomers entering too low and draining the pool | Sonas (2024): too-low initial ratings were the "deflation engine"; the two draws are a prior pulling a first estimate to the middle | Kiming's smoother starts a newcomer at its tier's middle with a spread: the Bayesian form of the same idea. A tested Elo analogue (newcomer at its tier's average established rating) was worse (+0.007 to +0.029 log-loss), because newcomers to a tier are weaker than its established teams; the fitted tier middles of the smoother get this right. |
-| **One-off compression** (2024-03-01): + 0.4 × (2000 − R) below 2000 | undoes accumulated deflation | Sonas (2024): at +200 points favourites scored 68%, not 76%; ratings were "too spread out" | Kiming refits on all results daily: nothing accumulates. The equivalent check is the calibration slope (§3.2, §11), monthly. |
-| **Inactivity**: a player without a rated game for one year is listed inactive (not removed, rating unchanged) | keeps lists of active players without decaying ratings | no decay is the literature's consensus for Elo-type ratings; uncertainty grows instead (Glicko) | Kiming already: no decay, uncertainty grows; "inactive" is a table rule (§5.6, §8.7). |
-| **Time-control categories**: standard (≥ 60 min each for 60 moves, rising to 120/90 min by level; 60' + 30" made standard from November 2026), rapid (> 10 and < 60 min), blitz (≤ 10 min); three separate lists; a rapid/blitz rating starts from the standard one when a player has none | keeps different games apart | Sonas (2024) shows the three lists behave alike but blitz and rapid are noisier (at +500, 85% standard, 83% rapid, 82% blitz); the URS combines them | Kiming's live rating per time control borrows from the others (§8.2–8.3); §8.6 tests one overall number. |
-| **Monthly lists** | a published, final rating once a month | – | Kiming updates per round (§8.3) and keeps FIDE's list beside it. |
+| FIDE rule                                                                                                                                                                                                                                                                                  | What it does                                                                  | Evidence                                                                                                                                                                                                                                                                                                                 | For Kiming                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **K-factor** 40 for a newcomer's first 30 games (and under-18s below 2300), 20 below 2400, 10 from 2400; K × games in a period ≤ 700                                                                                                                                                       | moves new and young players fast, established ones slowly                     | Elo (1978) set K by experience; Glicko (Glickman 1995, 1999) derives it: the step should shrink with the rating's uncertainty, which FIDE's schedule approximates by games played. For forecasting, K is a trade-off between noise and lag (Aldous 2017); tuned K beats a fixed one in football (Hvattum & Arntzen 2010) | Tested on esports maps (`elo2.ts`, below): a FIDE-style schedule beats plain Elo in every game, but stays far behind the smoother, which has a per-team uncertainty built in. **Kiming already does what the K schedule approximates.**                                                                                                                 |
+| **400-point rule**: a gap above 400 counts as 400 (since 2025-10-01 only for players below 2650; in rapid and blitz games with a gap of 600+ are not rated when one player is above 2600, since 2024-12-01)                                                                                | protects the strong from losing points in mismatches; limits rating "farming" | Sonas (2024): favourites with a 412+ gap scored at or below 92% in most eras, so the traditional rule fits the data better than none                                                                                                                                                                                     | Tested as a cap on Elo: **no effect** on esports maps (gaps that large are rare and their results as expected). Not needed: a forecast should use the real gap.                                                                                                                                                                                         |
+| **Initial rating**: from at least 5 games against rated players, **plus two hypothetical draws against 1800-rated opponents**; at most 2200; floor 1400 (from 2024-03-01)                                                                                                                  | stops newcomers entering too low and draining the pool                        | Sonas (2024): too-low initial ratings were the "deflation engine"; the two draws are a prior pulling a first estimate to the middle                                                                                                                                                                                      | Kiming's smoother starts a newcomer at its tier's middle with a spread: the Bayesian form of the same idea. A tested Elo analogue (newcomer at its tier's average established rating) was worse (+0.007 to +0.029 log-loss), because newcomers to a tier are weaker than its established teams; the fitted tier middles of the smoother get this right. |
+| **One-off compression** (2024-03-01): + 0.4 × (2000 − R) below 2000                                                                                                                                                                                                                        | undoes accumulated deflation                                                  | Sonas (2024): at +200 points favourites scored 68%, not 76%; ratings were "too spread out"                                                                                                                                                                                                                               | Kiming refits on all results daily: nothing accumulates. The equivalent check is the calibration slope (§3.2, §11), monthly.                                                                                                                                                                                                                            |
+| **Inactivity**: a player without a rated game for one year is listed inactive (not removed, rating unchanged)                                                                                                                                                                              | keeps lists of active players without decaying ratings                        | no decay is the literature's consensus for Elo-type ratings; uncertainty grows instead (Glicko)                                                                                                                                                                                                                          | Kiming already: no decay, uncertainty grows; "inactive" is a table rule (§5.6, §8.7).                                                                                                                                                                                                                                                                   |
+| **Time-control categories**: standard (≥ 60 min each for 60 moves, rising to 120/90 min by level; 60' + 30" made standard from November 2026), rapid (> 10 and < 60 min), blitz (≤ 10 min); three separate lists; a rapid/blitz rating starts from the standard one when a player has none | keeps different games apart                                                   | Sonas (2024) shows the three lists behave alike but blitz and rapid are noisier (at +500, 85% standard, 83% rapid, 82% blitz); the URS combines them                                                                                                                                                                     | Kiming's live rating per time control borrows from the others (§8.2–8.3); §8.6 tests one overall number.                                                                                                                                                                                                                                                |
+| **Monthly lists**                                                                                                                                                                                                                                                                          | a published, final rating once a month                                        | –                                                                                                                                                                                                                                                                                                                        | Kiming updates per round (§8.3) and keeps FIDE's list beside it.                                                                                                                                                                                                                                                                                        |
 
 **What Kiming takes from FIDE:**
 
@@ -1734,7 +1731,7 @@ for, what the evidence says, and what Kiming does with it:
 5. **Keep the published list beside the forecast**: FIDE's list is final and monthly; Kiming's
    live rating moves per round and is labelled as Kiming's.
 
-What Kiming does *not* take: the K schedule (a smoother with uncertainty does it better), the
+What Kiming does _not_ take: the K schedule (a smoother with uncertainty does it better), the
 400-point cap (no effect, and a forecast should use the real gap), floors (they bias ratings;
 FIDE's own floor history is part of its deflation story), and a one-off compression (nothing to
 compress in a model that refits).
@@ -1753,12 +1750,12 @@ a_s·S + a_r·R + a_b·B over the lists the player has, the weights chosen on 20
 a_r ∈ {0, ½, 1}, a_b ∈ {0, ¼, ½, 1}); every model gets its own Davidson model per time control.
 Test: 2025-01 to 2026-11, 464,843 games, 3-way log-loss.
 
-| Rating | 3-way log-loss | Δ vs specific | Classical Δ [95% CI] | Rapid Δ [95% CI] | Blitz Δ [95% CI] |
-|---|--:|--:|---|---|---|
-| FIDE list of the game's time control | 0.9144 | +0.0066 | +0.0042 [+0.0038, +0.0046] | +0.0133 [+0.0116, +0.0149] | +0.0114 [+0.0097, +0.0131] |
-| **specific** per time control (round 1: own list live, rapid/blitz ½ classical) | **0.9078** | – | – | – | – |
-| overall, weights chosen on 2024 (1 / ½ / ¼) | 0.9104 | +0.0026 | +0.0031 [+0.0027, +0.0035] | +0.0006 [+0.0001, +0.0010] | +0.0022 [+0.0013, +0.0031] |
-| overall, equal weights (1 / 1 / 1) | 0.9157 | +0.0079 | +0.0112 [+0.0105, +0.0120] | +0.0007 [+0.0000, +0.0013] | −0.0013 [−0.0022, −0.0004] |
+| Rating                                                                          | 3-way log-loss | Δ vs specific | Classical Δ [95% CI]       | Rapid Δ [95% CI]           | Blitz Δ [95% CI]           |
+| ------------------------------------------------------------------------------- | -------------: | ------------: | -------------------------- | -------------------------- | -------------------------- |
+| FIDE list of the game's time control                                            |         0.9144 |       +0.0066 | +0.0042 [+0.0038, +0.0046] | +0.0133 [+0.0116, +0.0149] | +0.0114 [+0.0097, +0.0131] |
+| **specific** per time control (round 1: own list live, rapid/blitz ½ classical) |     **0.9078** |             – | –                          | –                          | –                          |
+| overall, weights chosen on 2024 (1 / ½ / ¼)                                     |         0.9104 |       +0.0026 | +0.0031 [+0.0027, +0.0035] | +0.0006 [+0.0001, +0.0010] | +0.0022 [+0.0013, +0.0031] |
+| overall, equal weights (1 / 1 / 1)                                              |         0.9157 |       +0.0079 | +0.0112 [+0.0105, +0.0120] | +0.0007 [+0.0000, +0.0013] | −0.0013 [−0.0022, −0.0004] |
 
 (The classical-only number rates only players with a classical rating, 416,908 games, and is
 left out of the comparison.)
@@ -1768,10 +1765,9 @@ left out of the comparison.)
   player's classical, rapid and blitz strengths share most, not all, of their information;
   round 1's blend (half own list, half classical) already takes the shared part.
 - **As a ranking**, the overall number (weights 1 / ½ / ¼, i.e. 57% classical, 29% rapid, 14%
-  blitz) is the best single compromise on 2024 and mostly reads sensibly: Magnus Carlsen (FIDE
-  1503014) first at the end of 2024 and 2025, by about 50 points. At the end of 2023 Hikaru
+  blitz) is the best single compromise on 2024 and mostly reads sensibly: Magnus Carlsen (FIDE 1503014) first at the end of 2024 and 2025, by about 50 points. At the end of 2023 Hikaru
   Nakamura led it, carried by an inflated live blitz rating (next point).
-- A warning from the same table: Hikaru Nakamura's *live* blitz rating stood at 3229 at the end
+- A warning from the same table: Hikaru Nakamura's _live_ blitz rating stood at 3229 at the end
   of 2023, far above any FIDE blitz rating, because broadcasts include online events FIDE does not
   rate and the live K (45) compounds over hundreds of fast games. The build must feed the live
   rating only with FIDE-rated events (or give online events their own offset, §8.3) and tune K
@@ -1790,10 +1786,10 @@ the 100 players with the highest classical rating in the broadcasts, and their g
 time control.
 
 | Time control | Top-100 classical players with a broadcast game in it: last 6 / 12 / 24 months | Gaps between game days (median / 90th pct / 95th pct, days) | P(plays again within 12 months \| idle 6 months) |
-|---|---|---|---|
-| classical | 83 / 90 / 93 | 1 / 21 / 51 | 84% (63) |
-| rapid | 71 / 87 / 92 | 1 / 126 / 186 | 88% (119) |
-| blitz | 73 / 88 / 91 | 9 / 162 / 219 | 84% (129) |
+| ------------ | ------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------ |
+| classical    | 83 / 90 / 93                                                                   | 1 / 21 / 51                                                 | 84% (63)                                         |
+| rapid        | 71 / 87 / 92                                                                   | 1 / 126 / 186                                               | 88% (119)                                        |
+| blitz        | 73 / 88 / 91                                                                   | 9 / 162 / 219                                               | 84% (129)                                        |
 
 Hikaru Nakamura (FIDE 2016192), broadcast game days per year (classical / rapid / blitz): 2023
 27 / 17 / 6; 2024 26 / 12 / 9; 2025 9 / 12 / 14; 2026 3 / 3 / 10. Last game days: classical
@@ -1835,15 +1831,15 @@ Hikaru Nakamura (FIDE 2016192), broadcast game days per year (classical / rapid 
 
 ### 9.2 Sizes on Kiming's data (`history-size.ts`)
 
-| Game | Teams | Series | Team-weeks (rated span + 26 weeks) | Team match-days | Series × 2 sides |
-|---|--:|--:|--:|--:|--:|
-| CS2 | 5,087 | 95,396 | 333,776 | 152,204 | 190,792 |
-| League | 1,874 | 47,571 | 189,962 | 88,664 | 95,142 |
-| Dota 2 | 2,457 | 39,367 | 146,782 | 61,433 | 78,734 |
-| Valorant | 1,919 | 18,610 | 122,721 | 35,004 | 37,220 |
-| Siege | 635 | 8,487 | 46,402 | 15,211 | 16,974 |
-| Rocket League | 587 | 7,247 | 35,143 | 6,828 | 14,494 |
-| **All** | | | **874,786** | **359,344** | **433,356** |
+| Game          | Teams | Series | Team-weeks (rated span + 26 weeks) | Team match-days | Series × 2 sides |
+| ------------- | ----: | -----: | ---------------------------------: | --------------: | ---------------: |
+| CS2           | 5,087 | 95,396 |                            333,776 |         152,204 |          190,792 |
+| League        | 1,874 | 47,571 |                            189,962 |          88,664 |           95,142 |
+| Dota 2        | 2,457 | 39,367 |                            146,782 |          61,433 |           78,734 |
+| Valorant      | 1,919 | 18,610 |                            122,721 |          35,004 |           37,220 |
+| Siege         |   635 |  8,487 |                             46,402 |          15,211 |           16,974 |
+| Rocket League |   587 |  7,247 |                             35,143 |           6,828 |           14,494 |
+| **All**       |       |        |                        **874,786** |     **359,344** |      **433,356** |
 
 At about 40 bytes a point (team, day, rating, deviation), every match-day point of every team
 in every year is 14 MB; every weekly point 35 MB. A rebuild is cheap: the monthly tables of
@@ -1892,7 +1888,7 @@ building the "as known now" history for every game (§7.5):
    now takes each team's line-up as of the date (`lineupAsOf`, or the team's own part before
    line-ups are known); the build must do the same (§12, phase 3).
 2. **Two-sided, ±730 days, is cheap enough to rebuild everything.** The monthly "as known now"
-   fit (results before *and* after each month, weighted by their distance) took 14 s (Rocket
+   fit (results before _and_ after each month, weighted by their distance) took 14 s (Rocket
    League) to about 5 minutes (CS2, 125 months) per game on this machine while it was busy
    with other work: all six games in well under the 15 minutes §12 sets for a rebuild.
 3. **With the blend (§4.6, §4.10), store the blended point and both parts.** "As known then"
@@ -2049,18 +2045,18 @@ Each phase ends with its backtest on §2's windows and the owner seeing the resu
 running app. Nothing below changes a free plan's footprint by more than noted. **[Round 2]**
 changes are marked.
 
-| Phase | What | Where | Cost | Gate to finish |
-|---|---|---|---|---|
-| **0. Harness** (done here) | v2 scripts, tests, this document; round 2's `round2.ts`, `strength-x.ts`, `pelo.ts`, `elo2.ts`, `eras.ts` and the others of §2.4 | `scripts/research/ratings/v2` | – | – |
-| **1. Settings, regions, blend and calibration check** | half-life 180 days in `strengthOptionsFor` (§4.4); **[Round 2]** region parts in `strength.ts` with a region tag per league (§4.8); **[Round 2]** the player Elo in `packages/domain/src/predict` and its 70/30 blend of series chances on log-odds, points blended for display (§4.10–4.11; the points-or-chances question is settled); a monthly job that computes each game's calibration slope over the last year of its own forecasts (Kiming keeps them, `forecasts.ts`) and stores six numbers; turn `PREDICTED` on for Valorant, Dota 2 and Siege where §4.3 and `gate.ts` pass | `packages/domain/src/predict`, `convex/ratings*.ts` | one number per player for the Elo (no variance), one small row per game, one region tag per league; no new reads | `round2.ts final` reproduced from the app's code; slope per game inside [0.85, 1.15] |
-| **2. Table rules** | **[Round 2]** active 90 days (CS2, Dota 2, Rocket League) or 120 days (League, Valorant, Siege), greyed to 180 (§5.6); **[Round 2]** majority core (3 of 5, 2 of 3) with "roster left (to X)" and "rebuilt roster" (§5.7); successor ids (Leaguepedia renames for League; line-up carry-over elsewhere); chess 12 months per time control (§8.7) | `rating.ts` `placesOf`, `rosters.ts`, Rankings tab, chess tables | reads the line-ups the recompute already holds | the audit of §5.4 shows no stale top-10 places in a re-run |
-| **3. History v2** | daily-at-match-day + weekly points, model version on every row, rebuild on version change; as-known-now monthly smoothing fit, **[Round 2]** with each month's line-up (§9.4) and the blended point with both parts; R2 files per game and year for all years | `ratingsWalk.ts`, history writer (R2 as for chess) | ~875k weekly points all years ≈ 35 MB on R2; Convex keeps only the 26 recent weeks | a chart of any team back to its first series; rebuild of all games under 15 min; §7.5's era tables reproduced |
-| **4. Views** | results against expectation (last 10, season); peak (best one-year average); **[Round 2]** Eras page (§7.5); cross-game "how close is the top" card in chances; **[Round 2]** finals note in the info sheet (§4.9); organisation card if the owner wants it (§3.4) | `season.ts`, Rankings and team pages | none | owner review in the app |
-| **5. Chess live rating** | blend + live per time control, from the broadcasts Kiming reads, **[Round 2]** FIDE-rated events only; **[Round 2]** the overall view (§8.6); FIDE's monthly history from FIDE's list archive | `chess.ts`, `fide.ts`, player page | one FIDE download a month | §8.2's gain holds on the months after this study |
-| **6. Player performance (League, then Dota 2)** | per-map lines → role-standardised performance → smoothed; tested as an addition to the team forecast (method: PLAYER-RATINGS.md) | Leaguepedia / OpenDota jobs already running; new derived table | Leaguepedia: back years ~1 query per 20 series at 3 s; OpenDota: spare daily calls | shown as a rating only if it improves forecasts (§6.4), else as statistics |
-| **7. Trackmania** | Nadeo cup history (from 2020), Plackett–Luce smoother, backtest | `nadeo.ts`, new domain model | Nadeo's own limits | log-likelihood of top 8 beats a times-only baseline |
-| **8. All-time chess** | Edo/TTT-style yearly smoother over Lumbra + broadcasts, era view | `scripts/history` (offline), R2 | one-off, hours | face validity against Chessmetrics/Edo for the 19th–20th century |
-| **9. MCSR Ranked** | when the owner adds the game: terms, data, head-to-head model | – | – | – |
+| Phase                                                 | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Where                                                            | Cost                                                                                                             | Gate to finish                                                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **0. Harness** (done here)                            | v2 scripts, tests, this document; round 2's `round2.ts`, `strength-x.ts`, `pelo.ts`, `elo2.ts`, `eras.ts` and the others of §2.4                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `scripts/research/ratings/v2`                                    | –                                                                                                                | –                                                                                                             |
+| **1. Settings, regions, blend and calibration check** | half-life 180 days in `strengthOptionsFor` (§4.4); **[Round 2]** region parts in `strength.ts` with a region tag per league (§4.8); **[Round 2]** the player Elo in `packages/domain/src/predict` and its 70/30 blend of series chances on log-odds, points blended for display (§4.10–4.11; the points-or-chances question is settled); a monthly job that computes each game's calibration slope over the last year of its own forecasts (Kiming keeps them, `forecasts.ts`) and stores six numbers; turn `PREDICTED` on for Valorant, Dota 2 and Siege where §4.3 and `gate.ts` pass | `packages/domain/src/predict`, `convex/ratings*.ts`              | one number per player for the Elo (no variance), one small row per game, one region tag per league; no new reads | `round2.ts final` reproduced from the app's code; slope per game inside [0.85, 1.15]                          |
+| **2. Table rules**                                    | **[Round 2]** active 90 days (CS2, Dota 2, Rocket League) or 120 days (League, Valorant, Siege), greyed to 180 (§5.6); **[Round 2]** majority core (3 of 5, 2 of 3) with "roster left (to X)" and "rebuilt roster" (§5.7); successor ids (Leaguepedia renames for League; line-up carry-over elsewhere); chess 12 months per time control (§8.7)                                                                                                                                                                                                                                        | `rating.ts` `placesOf`, `rosters.ts`, Rankings tab, chess tables | reads the line-ups the recompute already holds                                                                   | the audit of §5.4 shows no stale top-10 places in a re-run                                                    |
+| **3. History v2**                                     | daily-at-match-day + weekly points, model version on every row, rebuild on version change; as-known-now monthly smoothing fit, **[Round 2]** with each month's line-up (§9.4) and the blended point with both parts; R2 files per game and year for all years                                                                                                                                                                                                                                                                                                                           | `ratingsWalk.ts`, history writer (R2 as for chess)               | ~875k weekly points all years ≈ 35 MB on R2; Convex keeps only the 26 recent weeks                               | a chart of any team back to its first series; rebuild of all games under 15 min; §7.5's era tables reproduced |
+| **4. Views**                                          | results against expectation (last 10, season); peak (best one-year average); **[Round 2]** Eras page (§7.5); cross-game "how close is the top" card in chances; **[Round 2]** finals note in the info sheet (§4.9); organisation card if the owner wants it (§3.4)                                                                                                                                                                                                                                                                                                                      | `season.ts`, Rankings and team pages                             | none                                                                                                             | owner review in the app                                                                                       |
+| **5. Chess live rating**                              | blend + live per time control, from the broadcasts Kiming reads, **[Round 2]** FIDE-rated events only; **[Round 2]** the overall view (§8.6); FIDE's monthly history from FIDE's list archive                                                                                                                                                                                                                                                                                                                                                                                           | `chess.ts`, `fide.ts`, player page                               | one FIDE download a month                                                                                        | §8.2's gain holds on the months after this study                                                              |
+| **6. Player performance (League, then Dota 2)**       | per-map lines → role-standardised performance → smoothed; tested as an addition to the team forecast (method: PLAYER-RATINGS.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Leaguepedia / OpenDota jobs already running; new derived table   | Leaguepedia: back years ~1 query per 20 series at 3 s; OpenDota: spare daily calls                               | shown as a rating only if it improves forecasts (§6.4), else as statistics                                    |
+| **7. Trackmania**                                     | Nadeo cup history (from 2020), Plackett–Luce smoother, backtest                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `nadeo.ts`, new domain model                                     | Nadeo's own limits                                                                                               | log-likelihood of top 8 beats a times-only baseline                                                           |
+| **8. All-time chess**                                 | Edo/TTT-style yearly smoother over Lumbra + broadcasts, era view                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `scripts/history` (offline), R2                                  | one-off, hours                                                                                                   | face validity against Chessmetrics/Edo for the 19th–20th century                                              |
+| **9. MCSR Ranked**                                    | when the owner adds the game: terms, data, head-to-head model                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | –                                                                | –                                                                                                                | –                                                                                                             |
 
 Phases 1 and 2 are small and give most of the value; 3 is what the owner's "history"
 question needs; 5 is the chess answer; 6–9 are optional.
@@ -2069,27 +2065,27 @@ question needs; 5 is the chess answer; 6–9 are optional.
 
 Decisions new in round 2 or changed by it are marked **[Round 2]**.
 
-| # | Decision | Options | Recommendation |
-|---|---|---|---|
-| 1 | One system or per game | (a) one model, one shared setting, per-game parts only where a test shows a gain (League's league part); (b) every setting tuned per game; (c) a different model per game | **(a)**: per-game tuning gains nothing out of sample beyond League's league part, and one setting keeps one scale (§3.3, §4.4) |
-| 2 | **[Round 2]** The forecast | (a) the smoother alone, half-life 180; (b) the smoother blended 70/30 with a Kalman filter with players (round 1); (c) the smoother blended 70/30 with a player Elo (K = 24) | **(c)**: level with (b) (±0.0005 in five games, §4.10.3) and simpler (one number per player, FIDE's update rule); (b) is the fallback. Both beat (a) in all six games |
-| 3 | **[Round 2]** Region parts | (a) none; (b) one region part per home region, one shared spread (0.5 logits); (c) a league prior by region and tier | **(b)**: better on test in five games (−0.0005 to −0.0056), never worse, the gain on cross-region maps; (c) is no better (§4.8) |
-| 4 | **[Round 2]** Blended points or blended chances | (a) forecast from blended series chances, show blended points; (b) everything from blended points | **(a)**: (b) is 0.0006–0.0045 worse as a forecast; the two differ by at most 4–8 percentage points in long series (§4.10.4) |
-| 5 | **[Round 2]** Event importance | (a) no weights; a note that finals are closer in CS2 and Dota 2; (b) importance weights by tier or stage; (c) a stretch per stage | **(a)**: (b) is worse in every game tested, (c) no better than one stretch (§4.9) |
-| 6 | How to show cross-game comparisons | (a) one table of all teams by points; (b) chances and gaps per game ("#1 vs #2: 54% per map"); (c) percentiles | **(b)** only; (a) and (c) are not meaningful across games (§3.2) |
-| 7 | Anchor of each game's scale | (a) 1500 = middle of the game's tiers (now); (b) 2000 = the game's top-10 average | **(a)**; **[Round 2]** now tested: the top 10's level drifts 80–340 points across years, which (b) would hide and turn into moves of every team's number (§3.5) |
-| 8 | **[Round 2]** Inactivity in the table | (a) as now (180 days); (b) 90 days everywhere, greyed to 180; (c) per game: 90 days (CS2, Dota 2, Rocket League), 120 days (League, Valorant, Siege), greyed to 180; (d) a rating decay | **(c)**: (b) would grey the best League and Valorant teams every off-season; not (d): most teams return *better* than forecast (§5.3, §5.6) |
-| 9 | **[Round 2]** Roster rule | (a) none; (b) Valve's 3-of-5 core; (c) a majority core per game (3 of 5; 2 of 3 in Rocket League), "roster left (to X)" at once, "rebuilt roster" for 10 series | **(c)**: the forecast handles changes by itself; the rule keeps the table's names honest (§5.7) |
-| 10 | **[Round 2]** Organisation rating | (a) none; (b) an organisation card: each game's place and elite chance side by side, no total; (c) an organisation rating or ranking | **(a)**, or **(b)** if the owner wants organisations visible; not (c): games are not comparable as points and an organisation's teams share nothing the data can rate (§3.4) |
-| 11 | Player ratings | (a) win-impact parts as a ranking; (b) parts kept internal, performance rating for League/Dota 2 later; (c) none | **(b)** (§6.4); **[Round 2]** achievable for League and Dota 2, partly Rocket League (§6.6), method per PLAYER-RATINGS.md |
-| 12 | "Form / on fire" | (a) as a predictive boost; (b) as results against expectation, descriptive | **(b)** (§7) |
-| 13 | Chess | (a) FIDE only; (b) FIDE plus a Kiming live rating per time control; (c) one overall Kiming number replacing the lists | **(b)**; **[Round 2]** the live rating fed only FIDE-rated events (§8.6) |
-| 14 | **[Round 2]** Overall chess rating | (a) none; (b) a view: classical 4/7, rapid 2/7, blitz 1/7, active lists only; (c) one overall rating for forecasts and tables | **(b)**: (c) forecasts worse in every time control (+0.0006 to +0.0031) (§8.6) |
-| 15 | **[Round 2]** Chess activity | (a) 12 months per time control, as FIDE; (b) one window over all time controls | **(a)** (§8.7) |
-| 16 | **[Round 2]** Eras and all-time in esports | (a) an Eras page per game: dominance over one's era, runs at #1, leads; (b) all-time peaks in points; (c) none | **(a)**: points drift across years (§3.5); dominance is a chance and comparable over time within a game (§7.5) |
-| 17 | All-time chess from Lumbra | (a) build later as a one-off; (b) not at all | **(a)**, after phases 1–5; non-commercial terms apply (§8.4) |
-| 18 | History storage | (a) Convex rows only; (b) R2 files per game and year, Convex for the recent weeks | **(b)** (§9.3); **[Round 2]** with each month's line-up in the as-known-now fit (§9.4) |
-| 19 | Paid player data for CS2 | (a) stay free (no CS2 player rating); (b) pay (PandaScore Historical, from 400 € a game a month; BALLDONTLIE from 40 $ a month) | **(a)**, as the owner decided before (no paid data unless cheap); **[Round 2]** all sources and prices in §6.5 |
+| #   | Decision                                        | Options                                                                                                                                                                                 | Recommendation                                                                                                                                                               |
+| --- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | One system or per game                          | (a) one model, one shared setting, per-game parts only where a test shows a gain (League's league part); (b) every setting tuned per game; (c) a different model per game               | **(a)**: per-game tuning gains nothing out of sample beyond League's league part, and one setting keeps one scale (§3.3, §4.4)                                               |
+| 2   | **[Round 2]** The forecast                      | (a) the smoother alone, half-life 180; (b) the smoother blended 70/30 with a Kalman filter with players (round 1); (c) the smoother blended 70/30 with a player Elo (K = 24)            | **(c)**: level with (b) (±0.0005 in five games, §4.10.3) and simpler (one number per player, FIDE's update rule); (b) is the fallback. Both beat (a) in all six games        |
+| 3   | **[Round 2]** Region parts                      | (a) none; (b) one region part per home region, one shared spread (0.5 logits); (c) a league prior by region and tier                                                                    | **(b)**: better on test in five games (−0.0005 to −0.0056), never worse, the gain on cross-region maps; (c) is no better (§4.8)                                              |
+| 4   | **[Round 2]** Blended points or blended chances | (a) forecast from blended series chances, show blended points; (b) everything from blended points                                                                                       | **(a)**: (b) is 0.0006–0.0045 worse as a forecast; the two differ by at most 4–8 percentage points in long series (§4.10.4)                                                  |
+| 5   | **[Round 2]** Event importance                  | (a) no weights; a note that finals are closer in CS2 and Dota 2; (b) importance weights by tier or stage; (c) a stretch per stage                                                       | **(a)**: (b) is worse in every game tested, (c) no better than one stretch (§4.9)                                                                                            |
+| 6   | How to show cross-game comparisons              | (a) one table of all teams by points; (b) chances and gaps per game ("#1 vs #2: 54% per map"); (c) percentiles                                                                          | **(b)** only; (a) and (c) are not meaningful across games (§3.2)                                                                                                             |
+| 7   | Anchor of each game's scale                     | (a) 1500 = middle of the game's tiers (now); (b) 2000 = the game's top-10 average                                                                                                       | **(a)**; **[Round 2]** now tested: the top 10's level drifts 80–340 points across years, which (b) would hide and turn into moves of every team's number (§3.5)              |
+| 8   | **[Round 2]** Inactivity in the table           | (a) as now (180 days); (b) 90 days everywhere, greyed to 180; (c) per game: 90 days (CS2, Dota 2, Rocket League), 120 days (League, Valorant, Siege), greyed to 180; (d) a rating decay | **(c)**: (b) would grey the best League and Valorant teams every off-season; not (d): most teams return _better_ than forecast (§5.3, §5.6)                                  |
+| 9   | **[Round 2]** Roster rule                       | (a) none; (b) Valve's 3-of-5 core; (c) a majority core per game (3 of 5; 2 of 3 in Rocket League), "roster left (to X)" at once, "rebuilt roster" for 10 series                         | **(c)**: the forecast handles changes by itself; the rule keeps the table's names honest (§5.7)                                                                              |
+| 10  | **[Round 2]** Organisation rating               | (a) none; (b) an organisation card: each game's place and elite chance side by side, no total; (c) an organisation rating or ranking                                                    | **(a)**, or **(b)** if the owner wants organisations visible; not (c): games are not comparable as points and an organisation's teams share nothing the data can rate (§3.4) |
+| 11  | Player ratings                                  | (a) win-impact parts as a ranking; (b) parts kept internal, performance rating for League/Dota 2 later; (c) none                                                                        | **(b)** (§6.4); **[Round 2]** achievable for League and Dota 2, partly Rocket League (§6.6), method per PLAYER-RATINGS.md                                                    |
+| 12  | "Form / on fire"                                | (a) as a predictive boost; (b) as results against expectation, descriptive                                                                                                              | **(b)** (§7)                                                                                                                                                                 |
+| 13  | Chess                                           | (a) FIDE only; (b) FIDE plus a Kiming live rating per time control; (c) one overall Kiming number replacing the lists                                                                   | **(b)**; **[Round 2]** the live rating fed only FIDE-rated events (§8.6)                                                                                                     |
+| 14  | **[Round 2]** Overall chess rating              | (a) none; (b) a view: classical 4/7, rapid 2/7, blitz 1/7, active lists only; (c) one overall rating for forecasts and tables                                                           | **(b)**: (c) forecasts worse in every time control (+0.0006 to +0.0031) (§8.6)                                                                                               |
+| 15  | **[Round 2]** Chess activity                    | (a) 12 months per time control, as FIDE; (b) one window over all time controls                                                                                                          | **(a)** (§8.7)                                                                                                                                                               |
+| 16  | **[Round 2]** Eras and all-time in esports      | (a) an Eras page per game: dominance over one's era, runs at #1, leads; (b) all-time peaks in points; (c) none                                                                          | **(a)**: points drift across years (§3.5); dominance is a chance and comparable over time within a game (§7.5)                                                               |
+| 17  | All-time chess from Lumbra                      | (a) build later as a one-off; (b) not at all                                                                                                                                            | **(a)**, after phases 1–5; non-commercial terms apply (§8.4)                                                                                                                 |
+| 18  | History storage                                 | (a) Convex rows only; (b) R2 files per game and year, Convex for the recent weeks                                                                                                       | **(b)** (§9.3); **[Round 2]** with each month's line-up in the as-known-now fit (§9.4)                                                                                       |
+| 19  | Paid player data for CS2                        | (a) stay free (no CS2 player rating); (b) pay (PandaScore Historical, from 400 € a game a month; BALLDONTLIE from 40 $ a month)                                                         | **(a)**, as the owner decided before (no paid data unless cheap); **[Round 2]** all sources and prices in §6.5                                                               |
 
 ## 14. Limitations
 

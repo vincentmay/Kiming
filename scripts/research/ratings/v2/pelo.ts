@@ -25,7 +25,11 @@ export function playerElo(o: { name: string; k: number }): Model {
     predict(r) {
       const d = mean(ids(r.a, r.day)) - mean(ids(r.b, r.day));
       const out = seriesOutcome(pOf(d), r.bestOf);
-      return { p: out.draw ? out.win / (out.win + out.loss) : out.win, firm: true, d: (d * Math.LN10) / 400 };
+      return {
+        p: out.draw ? out.win / (out.win + out.loss) : out.win,
+        firm: true,
+        d: (d * Math.LN10) / 400,
+      };
     },
     add(day) {
       for (const r of day as Res2[]) {

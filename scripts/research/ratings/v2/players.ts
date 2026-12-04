@@ -41,8 +41,12 @@ const corr = (xs: number[], ys: number[]) => {
   return sxy / Math.sqrt(sxx * syy);
 };
 
-console.log("\nPlayers' parts (win impact, points on the team scale), fit of 2026-12-01 over 730 days.\n");
-console.log("| Game | Players with maps | …played for 2+ teams | Deviation < 100: 1 team / 2+ teams | Median deviation: 1 team / 2+ teams | SD of parts (dev < 100) | Year-to-year r (both years dev < 100) [n] |");
+console.log(
+  "\nPlayers' parts (win impact, points on the team scale), fit of 2026-12-01 over 730 days.\n",
+);
+console.log(
+  "| Game | Players with maps | …played for 2+ teams | Deviation < 100: 1 team / 2+ teams | Median deviation: 1 team / 2+ teams | SD of parts (dev < 100) | Year-to-year r (both years dev < 100) [n] |",
+);
 console.log("|---|--:|--:|---|---|--:|---|");
 for (const g of ALL_GAMES) {
   const now = day("2026-12-01");
@@ -61,9 +65,20 @@ for (const g of ALL_GAMES) {
   const firm = ps.filter((p) => p.deviation < 100).map((p) => p.rating);
   const mean = firm.reduce((s, x) => s + x, 0) / Math.max(1, firm.length);
   const sd = Math.sqrt(firm.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, firm.length));
-  const prev = new Map(m0.playerStrengths().filter((p) => p.weight > 0 && p.deviation < 100).map((p) => [p.player, p.rating]));
+  const prev = new Map(
+    m0
+      .playerStrengths()
+      .filter((p) => p.weight > 0 && p.deviation < 100)
+      .map((p) => [p.player, p.rating]),
+  );
   const pairs = ps.filter((p) => p.deviation < 100 && prev.has(p.player));
-  const r = pairs.length > 5 ? corr(pairs.map((p) => prev.get(p.player)!), pairs.map((p) => p.rating)) : NaN;
+  const r =
+    pairs.length > 5
+      ? corr(
+          pairs.map((p) => prev.get(p.player)!),
+          pairs.map((p) => p.rating),
+        )
+      : NaN;
   console.log(
     `| ${GAME_NAME[g]} | ${ps.length} | ${many.length} | ${sure(one)} / ${sure(many)} | ${med(one)} / ${med(many)} | ${sd.toFixed(0)} | ${r.toFixed(2)} [${pairs.length}] |`,
   );

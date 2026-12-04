@@ -86,12 +86,18 @@ export function filterModel(o: FilterOptions): Model {
   const team = (ids: string[], day: number) => {
     const bs = ids.map((i) => get(i, day));
     const a = 1 / bs.length;
-    return { bs, a, mu: a * bs.reduce((s, b) => s + b.mu, 0), v: a * a * bs.reduce((s, b) => s + b.v, 0) };
+    return {
+      bs,
+      a,
+      mu: a * bs.reduce((s, b) => s + b.mu, 0),
+      v: a * a * bs.reduce((s, b) => s + b.v, 0),
+    };
   };
   type Side = ReturnType<typeof team>;
   const pMap = (a: Side, b: Side) => {
     if (o.kind === "trueskill") return Phi((a.mu - b.mu) / Math.sqrt(a.v + b.v + 2 * o.beta ** 2));
-    if (o.kind === "wenglin") return 1 / (1 + Math.exp(-(a.mu - b.mu) / Math.sqrt(a.v + b.v + 2 * o.beta ** 2)));
+    if (o.kind === "wenglin")
+      return 1 / (1 + Math.exp(-(a.mu - b.mu) / Math.sqrt(a.v + b.v + 2 * o.beta ** 2)));
     // Kalman: the predictive chance, the variance damping the slope (as Glicko's g(φ)).
     const s = o.scale ?? 1;
     const g = 1 / Math.sqrt(1 + (3 * (a.v + b.v)) / (Math.PI ** 2 * s * s));

@@ -44,7 +44,9 @@ export interface Row {
 /** Davidson 3-way probabilities; θ = [adv, scale, nu0, nu1, nuR, nuB]. */
 export function probs(r: Row, t: number[]): [number, number, number] {
   const x = ((r.d + t[0]!) * Math.LN10) / t[1]!;
-  const nu = Math.exp(t[2]! + (t[3]! * (r.L - 2000)) / 100 + (r.speed === "r" ? t[4]! : r.speed === "b" ? t[5]! : 0));
+  const nu = Math.exp(
+    t[2]! + (t[3]! * (r.L - 2000)) / 100 + (r.speed === "r" ? t[4]! : r.speed === "b" ? t[5]! : 0),
+  );
   const pw = Math.exp(x / 2);
   const pb = Math.exp(-x / 2);
   const z = pw + pb + nu;
@@ -54,18 +56,30 @@ export const lossOf = (r: Row, t: number[]) => {
   const [w, d, l] = probs(r, t);
   return -Math.log(Math.max(1e-12, r.s === 1 ? w : r.s === 0 ? l : d));
 };
-export const meanLoss = (rows: Row[], t: number[]) => rows.reduce((s, r) => s + lossOf(r, t), 0) / rows.length;
+export const meanLoss = (rows: Row[], t: number[]) =>
+  rows.reduce((s, r) => s + lossOf(r, t), 0) / rows.length;
 
 /** Nelder–Mead, enough for six smooth parameters. */
-export function minimize(f: (x: number[]) => number, x0: number[], steps: number[], iters = 600): number[] {
+export function minimize(
+  f: (x: number[]) => number,
+  x0: number[],
+  steps: number[],
+  iters = 600,
+): number[] {
   const n = x0.length;
   let simplex = [x0, ...x0.map((_, i) => x0.map((v, j) => (i === j ? v + steps[i]! : v)))];
   let vals = simplex.map(f);
   for (let it = 0; it < iters; it++) {
-    const order = vals.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+    const order = vals
+      .map((v, i) => [v, i] as const)
+      .sort((a, b) => a[0] - b[0])
+      .map(([, i]) => i);
     simplex = order.map((i) => simplex[i]!);
     vals = order.map((i) => vals[i]!);
-    const c = Array.from({ length: n }, (_, j) => simplex.slice(0, n).reduce((s, p) => s + p[j]!, 0) / n);
+    const c = Array.from(
+      { length: n },
+      (_, j) => simplex.slice(0, n).reduce((s, p) => s + p[j]!, 0) / n,
+    );
     const worst = simplex[n]!;
     const at = (k: number) => c.map((v, j) => v + k * (v - worst[j]!));
     const xr = at(1);
@@ -81,7 +95,9 @@ export function minimize(f: (x: number[]) => number, x0: number[], steps: number
       const fc = f(xc);
       if (fc < vals[n]!) [simplex[n], vals[n]] = [xc, fc];
       else {
-        simplex = simplex.map((p, i) => (i === 0 ? p : p.map((v, j) => simplex[0]![j]! + 0.5 * (v - simplex[0]![j]!))));
+        simplex = simplex.map((p, i) =>
+          i === 0 ? p : p.map((v, j) => simplex[0]![j]! + 0.5 * (v - simplex[0]![j]!)),
+        );
         vals = simplex.map(f);
       }
     }
@@ -93,7 +109,10 @@ export function minimize(f: (x: number[]) => number, x0: number[], steps: number
 type Source = (g: ChessGame, i: number) => { rw: number; rb: number } | undefined;
 
 /** Walks the games in order and gives each game's ratings as a model saw them before it. */
-function ratingsOf(games: ChessGame[], o: { blend?: Record<string, number>; k?: number; kiming?: { k: number; kOff: number } }): ({ rw: number; rb: number } | undefined)[] {
+function ratingsOf(
+  games: ChessGame[],
+  o: { blend?: Record<string, number>; k?: number; kiming?: { k: number; kOff: number } },
+): ({ rw: number; rb: number } | undefined)[] {
   const last = new Map<string, number>(); // player|speed → last PGN rating
   const live = new Map<string, { base: number; delta: number }>(); // player|speed
   const kim = new Map<string, number>();
@@ -104,7 +123,12 @@ function ratingsOf(games: ChessGame[], o: { blend?: Record<string, number>; k?: 
   while (i < games.length) {
     // One round (day + round label) at a time: every game of it forecast before any is counted.
     let j = i;
-    while (j < games.length && games[j]!.day === games[i]!.day && games[j]!.round === games[i]!.round) j++;
+    while (
+      j < games.length &&
+      games[j]!.day === games[i]!.day &&
+      games[j]!.round === games[i]!.round
+    )
+      j++;
     const round = games.slice(i, j);
     const said: ({ rw: number; rb: number } | undefined)[] = [];
     for (const g of round) {
@@ -118,7 +142,10 @@ function ratingsOf(games: ChessGame[], o: { blend?: Record<string, number>; k?: 
           said.push(undefined);
           continue;
         }
-        said.push({ rw: kw + (off.get(`${g.w}|${g.speed}`) ?? 0), rb: kb + (off.get(`${g.b}|${g.speed}`) ?? 0) });
+        said.push({
+          rw: kw + (off.get(`${g.w}|${g.speed}`) ?? 0),
+          rb: kb + (off.get(`${g.b}|${g.speed}`) ?? 0),
+        });
         continue;
       }
       if (rw === undefined || rb === undefined) {
@@ -186,13 +213,25 @@ function ratingsOf(games: ChessGame[], o: { blend?: Record<string, number>; k?: 
   return out;
 }
 
-function rowsOf(games: ChessGame[], rs: ({ rw: number; rb: number } | undefined)[], keep: Set<number>): Row[] {
+function rowsOf(
+  games: ChessGame[],
+  rs: ({ rw: number; rb: number } | undefined)[],
+  keep: Set<number>,
+): Row[] {
   const rows: Row[] = [];
   for (const i of keep) {
     const g = games[i]!;
     const r = rs[i];
     if (!r) continue;
-    rows.push({ i, d: r.rw - r.rb, L: (r.rw + r.rb) / 2, speed: g.speed, s: g.s, ev: g.event, day: g.day });
+    rows.push({
+      i,
+      d: r.rw - r.rb,
+      L: (r.rw + r.rb) / 2,
+      speed: g.speed,
+      s: g.s,
+      ev: g.event,
+      day: g.day,
+    });
   }
   return rows;
 }
@@ -246,13 +285,20 @@ if (import.meta.main) {
         if (g.speed === "s") seen.set(`${p}|${m}`, e);
         else if (seen.has(`${p}|${m}`)) seen.get(`${p}|${m}`) === e ? same++ : differ++;
       }
-    console.log(`rapid/blitz PGN rating equal to the same month's classical one: ${same}; different: ${differ}`);
+    console.log(
+      `rapid/blitz PGN rating equal to the same month's classical one: ${same}; different: ${differ}`,
+    );
     const by = new Map<string, number>();
     for (const g of games) {
       const y = new Date(g.day * 86400000).getUTCFullYear();
       by.set(`${y} ${g.speed}`, (by.get(`${y} ${g.speed}`) ?? 0) + 1);
     }
-    console.log([...by].sort().map(([k, v]) => `${k}: ${v}`).join("\n"));
+    console.log(
+      [...by]
+        .sort()
+        .map(([k, v]) => `${k}: ${v}`)
+        .join("\n"),
+    );
     console.log(`online-looking events: ${games.filter((g) => g.online).length}`);
     process.exit(0);
   }
@@ -262,7 +308,10 @@ if (import.meta.main) {
   const inW = (w: readonly [number, number]) => (g: ChessGame) => g.day >= w[0] && g.day < w[1];
   const header = ratingsOf(games, {});
   const kimTune: Record<string, { k: number; kOff: number }> = {};
-  const candidates: Record<string, (p: Record<string, number>) => ({ rw: number; rb: number } | undefined)[]> = {
+  const candidates: Record<
+    string,
+    (p: Record<string, number>) => ({ rw: number; rb: number } | undefined)[]
+  > = {
     header: () => header,
     standard: () => ratingsOf(games, { blend: { r: 0, b: 0 } }),
     blend: (p) => ratingsOf(games, { blend: { r: p.wr!, b: p.wb! } }),
@@ -281,11 +330,18 @@ if (import.meta.main) {
   };
   const all = games.map((_, i) => i);
   const ok = (rs: ({ rw: number; rb: number } | undefined)[]) => (i: number) => !!rs[i];
-  const tuneIdx = all.filter((i) => inW(TUNE)(games[i]!) && header[i] && games[i]!.we && games[i]!.be);
-  const testIdx = all.filter((i) => inW(TEST)(games[i]!) && header[i] && games[i]!.we && games[i]!.be);
+  const tuneIdx = all.filter(
+    (i) => inW(TUNE)(games[i]!) && header[i] && games[i]!.we && games[i]!.be,
+  );
+  const testIdx = all.filter(
+    (i) => inW(TEST)(games[i]!) && header[i] && games[i]!.we && games[i]!.be,
+  );
   const T0 = [35, 400, Math.log(0.3), 0.15, -0.2, -0.4];
   const STEP = [20, 60, 0.3, 0.05, 0.2, 0.2];
-  const chosen: Record<string, { p: Record<string, number>; t: number[]; rs: ReturnType<typeof ratingsOf> }> = {};
+  const chosen: Record<
+    string,
+    { p: Record<string, number>; t: number[]; rs: ReturnType<typeof ratingsOf> }
+  > = {};
   for (const [name, grid] of Object.entries(grids)) {
     let g = grid;
     if (name === "blend+live") g = [{ ...chosen.blend!.p, ...chosen.live!.p }];
@@ -307,8 +363,12 @@ if (import.meta.main) {
   // Test: the games every model has a rating for.
   const common = testIdx.filter((i) => Object.values(chosen).every((c) => !!c.rs[i]));
   const base = rowsOf(games, chosen.header!.rs, new Set(common));
-  console.log(`\nTest window 2025-01 to 2026-11, ${common.length} games with both PGN ratings (all models rated both players).\n`);
-  console.log("| Model | Settings (tuned on 2024) | 3-way log-loss | Δ vs header [95% CI] | Classical Δ | Rapid Δ | Blitz Δ |");
+  console.log(
+    `\nTest window 2025-01 to 2026-11, ${common.length} games with both PGN ratings (all models rated both players).\n`,
+  );
+  console.log(
+    "| Model | Settings (tuned on 2024) | 3-way log-loss | Δ vs header [95% CI] | Classical Δ | Rapid Δ | Blitz Δ |",
+  );
   console.log("|---|---|--:|---|--:|--:|--:|");
   for (const [name, c] of Object.entries(chosen)) {
     const rows = rowsOf(games, c.rs, new Set(common));

@@ -9,8 +9,12 @@ for (const g of (process.argv[2] ? [process.argv[2]] : ["dota2", "lol"]) as PGam
   const t0 = Date.now();
   const maps = loadGame(g);
   settleRoles(maps);
-  console.log(`\n${g}: ${maps.length} maps, loaded in ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
-  console.log("| Year | Maps | Teams | Players | Players with 20+ maps | Median maps per player | Roles distinct per side |");
+  console.log(
+    `\n${g}: ${maps.length} maps, loaded in ${((Date.now() - t0) / 1000).toFixed(0)} s\n`,
+  );
+  console.log(
+    "| Year | Maps | Teams | Players | Players with 20+ maps | Median maps per player | Roles distinct per side |",
+  );
   console.log("|---|--:|--:|--:|--:|--:|--:|");
   const years = [...new Set(maps.map((m) => yearOf(m.day)))].sort();
   for (const y of years) {
@@ -20,7 +24,8 @@ for (const g of (process.argv[2] ? [process.argv[2]] : ["dota2", "lol"]) as PGam
     let distinct = 0;
     for (const m of ms) {
       for (const l of m.lines) per.set(l.player, (per.get(l.player) ?? 0) + 1);
-      for (const s of [0, 1]) if (new Set(m.lines.filter((l) => l.side === s).map((l) => l.role)).size === 5) distinct++;
+      for (const s of [0, 1])
+        if (new Set(m.lines.filter((l) => l.side === s).map((l) => l.role)).size === 5) distinct++;
     }
     const counts = [...per.values()].sort((a, b) => a - b);
     console.log(

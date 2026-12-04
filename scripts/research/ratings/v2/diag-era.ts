@@ -11,12 +11,20 @@ for (const r of res) {
   names.set(r.b, r.names[1]);
   if (r.day > day + 730) break;
   n++;
-  m.add({ at: r.at, teams: [r.a, r.b], score: r.score, winner: r.winner, tier: r.tier, lineups: [lineupAt(r.a, r.day), lineupAt(r.b, r.day)] });
+  m.add({
+    at: r.at,
+    teams: [r.a, r.b],
+    score: r.score,
+    winner: r.winner,
+    tier: r.tier,
+    lineups: [lineupAt(r.a, r.day), lineupAt(r.b, r.day)],
+  });
 }
 m.fit(day * DAY);
 const all = m.strengths().sort((a, b) => b.rating - a.rating);
 console.log(n, "series fed");
-for (const s of all.slice(0, 25)) console.log(names.get(s.team), Math.round(s.rating), Math.round(s.deviation));
+for (const s of all.slice(0, 25))
+  console.log(names.get(s.team), Math.round(s.rating), Math.round(s.deviation));
 for (const want of ["Astralis", "Team Liquid", "Natus Vincere", "FaZe Clan"]) {
   const s = all.find((x) => names.get(x.team) === want);
   console.log(want, s && Math.round(s.rating), s && Math.round(s.deviation), s && all.indexOf(s));

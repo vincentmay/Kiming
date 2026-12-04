@@ -42,13 +42,19 @@ import { regionOf } from "./regions.ts";
 import { elo2 } from "./elo2.ts";
 import { playerElo } from "./pelo.ts";
 import { Strengths as StrengthsX } from "./strength-x.ts";
+import type { Strengths } from "../../../../packages/domain/src/predict/strength.ts";
 
 const OUT = join(DATA, "v2rows");
 
 function kv(spec: string): Record<string, string> {
   const i = spec.indexOf(":");
   if (i < 0) return {};
-  return Object.fromEntries(spec.slice(i + 1).split(",").map((x) => x.split("=") as [string, string]));
+  return Object.fromEntries(
+    spec
+      .slice(i + 1)
+      .split(",")
+      .map((x) => x.split("=") as [string, string]),
+  );
 }
 
 export function modelOf(spec: string, game: Game): Model {
@@ -63,13 +69,41 @@ export function modelOf(spec: string, game: Game): Model {
     case "elomov":
       return elo({ name: spec, k: n("k", 48), unit: "series", mov: true });
     case "g2":
-      return ladderModel(spec, { unit: "map", periodDays: n("d", 1), prior: "tier", startDeviation: n("sd0", 350) });
+      return ladderModel(spec, {
+        unit: "map",
+        periodDays: n("d", 1),
+        prior: "tier",
+        startDeviation: n("sd0", 350),
+      });
     case "ts":
-      return filterModel({ name: spec, kind: "trueskill", mu0: 25, sigma0: n("s0", 25 / 3), beta: n("b", 25 / 6), tau2PerDay: n("t", 0.05), players: o.p === "1" });
+      return filterModel({
+        name: spec,
+        kind: "trueskill",
+        mu0: 25,
+        sigma0: n("s0", 25 / 3),
+        beta: n("b", 25 / 6),
+        tau2PerDay: n("t", 0.05),
+        players: o.p === "1",
+      });
     case "wl":
-      return filterModel({ name: spec, kind: "wenglin", mu0: 25, sigma0: n("s0", 25 / 3), beta: n("b", 25 / 6), tau2PerDay: n("t", 0.05), players: o.p === "1" });
+      return filterModel({
+        name: spec,
+        kind: "wenglin",
+        mu0: 25,
+        sigma0: n("s0", 25 / 3),
+        beta: n("b", 25 / 6),
+        tau2PerDay: n("t", 0.05),
+        players: o.p === "1",
+      });
     case "kf":
-      return filterModel({ name: spec, kind: "kalman", sigma0: n("s0", 1), beta: 0, tau2PerDay: n("e", 0.002), players: o.p === "1" });
+      return filterModel({
+        name: spec,
+        kind: "kalman",
+        sigma0: n("s0", 1),
+        beta: 0,
+        tau2PerDay: n("e", 0.002),
+        players: o.p === "1",
+      });
     case "bt":
       return strengthWalker(
         spec,
@@ -96,7 +130,13 @@ export function modelOf(spec: string, game: Game): Model {
       });
     case "bx": {
       // Round 2: the research copy with region, state-space and importance options.
-      const tierW: Record<string, number> = { s: n("ws", 1), a: n("wa", 1), b: n("wb", 1), c: n("wc", 1), d: n("wd", 1) };
+      const tierW: Record<string, number> = {
+        s: n("ws", 1),
+        a: n("wa", 1),
+        b: n("wb", 1),
+        c: n("wc", 1),
+        d: n("wd", 1),
+      };
       const stageW = { final: n("wf", 1), playoff: n("wp", 1), group: 1 };
       const weighted = ["ws", "wa", "wb", "wc", "wd", "wf", "wp"].some((k) => o[k] !== undefined);
       const rgt = n("rgt", 0);
@@ -131,44 +171,63 @@ export function modelOf(spec: string, game: Game): Model {
       );
     }
     case "ship":
-      return strengthWalker(spec, game === "lol" ? { leagueSd: 1.5 } : {}, { players: true, league: game === "lol" });
+      return strengthWalker(spec, game === "lol" ? { leagueSd: 1.5 } : {}, {
+        players: true,
+        league: game === "lol",
+      });
     default:
       throw new Error(`unknown spec ${spec}`);
   }
 }
 
-const file = (game: string, spec: string) => join(OUT, game, `${spec.replace(/[^a-zA-Z0-9=.,_-]/g, "_")}.jsonl`);
+const file = (game: string, spec: string) =>
+  join(OUT, game, `${spec.replace(/[^a-zA-Z0-9=.,_-]/g, "_")}.jsonl`);
 
 export function rowsFor(game: Game, spec: string, recompute = false): Row[] {
   const f = file(game, spec);
   if (!recompute && existsSync(f))
-    return readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);
+    return readFileSync(f, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as Row);
   if (process.env.CACHED_ONLY) throw new Error(`${game} ${spec}: not computed yet`);
   const t0 = Date.now();
   const results = ofGame(game);
   const isBt = spec.startsWith("bt") || spec.startsWith("bx") || spec === "ship";
   // A strengths fit reads only the 730 days before it; nothing older needs feeding.
   const from = isBt ? results.findIndex((r) => r.day >= TUNE_FROM - 800) : 0;
-  const rows = walk(modelOf(spec, game), results.slice(Math.max(0, from)), TUNE_FROM).filter((r) => r.day < TEST_TO);
+  const rows = walk(modelOf(spec, game), results.slice(Math.max(0, from)), TUNE_FROM).filter(
+    (r) => r.day < TEST_TO,
+  );
   mkdirSync(join(OUT, game), { recursive: true });
   writeFileSync(f, rows.map((r) => JSON.stringify(r)).join("\n"));
-  console.error(`${game} ${spec}: ${rows.length} rows in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  console.error(
+    `${game} ${spec}: ${rows.length} rows in ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+  );
   return rows;
 }
 
-export const tuneRows = (rows: Row[]) => rows.filter((r) => r.day >= TUNE_FROM && r.day < TEST_FROM);
+export const tuneRows = (rows: Row[]) =>
+  rows.filter((r) => r.day >= TUNE_FROM && r.day < TEST_FROM);
 export const testRows = (rows: Row[]) => rows.filter((r) => r.day >= TEST_FROM && r.day < TEST_TO);
 
 function report(window: "tune" | "test", games: Game[], base: string, specs: string[]) {
   const pick = window === "tune" ? tuneRows : testRows;
-  console.log(`\n### ${window === "tune" ? "Tuning window (2022–2024)" : "Test window (2025-01 to 2026-11)"}\n`);
-  console.log("| Game | Model | n | Log-loss [95% CI] | Δ vs " + base + " [95% CI] | Brier | Accuracy | ECE |");
+  console.log(
+    `\n### ${window === "tune" ? "Tuning window (2022–2024)" : "Test window (2025-01 to 2026-11)"}\n`,
+  );
+  console.log(
+    "| Game | Model | n | Log-loss [95% CI] | Δ vs " +
+      base +
+      " [95% CI] | Brier | Accuracy | ECE |",
+  );
   console.log("|---|---|--:|---|---|--:|--:|--:|");
   for (const g of games) {
     const b = pick(rowsFor(g, base));
     for (const spec of [base, ...specs]) {
       const r = pick(rowsFor(g, spec));
-      if (r.length !== b.length) throw new Error(`${g} ${spec}: ${r.length} rows against ${b.length}`);
+      if (r.length !== b.length)
+        throw new Error(`${g} ${spec}: ${r.length} rows against ${b.length}`);
       const s = summarize(r as Scored[]);
       const iv = intervalOf(r as Scored[]);
       const d = spec === base ? "–" : ci(pairedDiff(b as Scored[], r as Scored[]));

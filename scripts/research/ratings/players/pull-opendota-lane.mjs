@@ -14,7 +14,9 @@ import { join, resolve } from "node:path";
 const OUT = join(resolve(process.env.RATINGS_DATA ?? ".local/ux/ratings"), "players");
 const MONTHS = join(OUT, "dota-lane-months");
 mkdirSync(MONTHS, { recursive: true });
-const AGENT = { "User-Agent": "Kiming-research/1.0 (non-commercial research; one query per month)" };
+const AGENT = {
+  "User-Agent": "Kiming-research/1.0 (non-commercial research; one query per month)",
+};
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const monthSql = (from, to) => `SELECT m.match_id,
@@ -26,7 +28,7 @@ const monthSql = (from, to) => `SELECT m.match_id,
 
 const [fromArg = "2021-01", toArg = "2026-12"] = process.argv.slice(2);
 const months = [];
-for (let [y, m] = fromArg.split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` < toArg; ) {
+for (let [y, m] = fromArg.split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` < toArg;) {
   const a = `${y}-${String(m).padStart(2, "0")}`;
   m++;
   if (m > 12) [y, m] = [y + 1, 1];
@@ -35,7 +37,10 @@ for (let [y, m] = fromArg.split("-").map(Number); `${y}-${String(m).padStart(2, 
 for (const [a, b] of months) {
   const file = join(MONTHS, `${a}.json`);
   if (existsSync(file)) continue;
-  const res = await fetch(`https://api.opendota.com/api/explorer?sql=${encodeURIComponent(monthSql(a, b))}`, { headers: AGENT });
+  const res = await fetch(
+    `https://api.opendota.com/api/explorer?sql=${encodeURIComponent(monthSql(a, b))}`,
+    { headers: AGENT },
+  );
   if (res.status === 429) {
     console.error("429: stopping; start again later");
     break;
@@ -51,7 +56,9 @@ for (const [a] of months) {
   const file = join(MONTHS, `${a}.json`);
   if (!existsSync(file)) continue;
   for (const r of JSON.parse(readFileSync(file, "utf8")))
-    out[r.match_id] = r.p.split(";").map((s) => s.split(":").map((x) => (x === "" ? null : Number(x))));
+    out[r.match_id] = r.p
+      .split(";")
+      .map((s) => s.split(":").map((x) => (x === "" ? null : Number(x))));
 }
 writeFileSync(join(OUT, "dota-lane.json"), JSON.stringify(out));
 console.log("maps", Object.keys(out).length);

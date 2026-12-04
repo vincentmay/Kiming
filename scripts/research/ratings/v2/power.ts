@@ -62,7 +62,11 @@ function betaCI(xs: X[], resamples = 200) {
     bs.push(fit2(s)[1]);
   }
   bs.sort((p, q) => p - q);
-  return { b: fit2(xs)[1], lo: bs[Math.floor(0.025 * resamples)]!, hi: bs[Math.floor(0.975 * resamples)]! };
+  return {
+    b: fit2(xs)[1],
+    lo: bs[Math.floor(0.025 * resamples)]!,
+    hi: bs[Math.floor(0.975 * resamples)]!,
+  };
 }
 
 function features(game: Game, rows: Row[]) {
@@ -106,7 +110,9 @@ function features(game: Game, rows: Row[]) {
 
 if (import.meta.main) {
   const spec = process.argv[2] ?? "ship";
-  console.log(`\nβ on top of ${spec}'s log-odds, 2022-01 to 2026-11 (tuning and test windows). Units: form per series of surprise (won − chance) over the last five; momentum per series won (+1) or lost (−1) last in the same event; streak per win (or loss, −1) in a row, capped at 5.\n`);
+  console.log(
+    `\nβ on top of ${spec}'s log-odds, 2022-01 to 2026-11 (tuning and test windows). Units: form per series of surprise (won − chance) over the last five; momentum per series won (+1) or lost (−1) last in the same event; streak per win (or loss, −1) in a row, capped at 5.\n`,
+  );
   console.log("| Game | n | Form β [95% CI] | Momentum β [95% CI] | Streak β [95% CI] |");
   console.log("|---|--:|---|---|---|");
   for (const g of ALL_GAMES) {
@@ -118,6 +124,8 @@ if (import.meta.main) {
       const s = (x: number) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(3);
       return `${s(r.b)} [${s(r.lo)}, ${s(r.hi)}]`;
     };
-    console.log(`| ${GAME_NAME[g]} | ${rows.length} | ${c("form")} | ${c("momentum")} | ${c("streak")} |`);
+    console.log(
+      `| ${GAME_NAME[g]} | ${rows.length} | ${c("form")} | ${c("momentum")} | ${c("streak")} |`,
+    );
   }
 }

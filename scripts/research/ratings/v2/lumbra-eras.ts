@@ -17,7 +17,10 @@ import { gunzipSync } from "node:zlib";
 
 const ROOT = process.env.KIMING_HISTORY_DATA ?? join(homedir(), "kiming-history-data");
 const base = join(ROOT, "archive/canonical/lumbra");
-const edition = readdirSync(base).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().at(-1)!;
+const edition = readdirSync(base)
+  .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+  .sort()
+  .at(-1)!;
 const dir = join(base, edition);
 
 interface Dec {
@@ -27,9 +30,12 @@ interface Dec {
   edges: [string, string][];
 }
 const decs = new Map<number, Dec>();
-const idOf = (p: { name?: string; fide?: number }) => (p.fide ? `f${p.fide}` : `n${(p.name ?? "").toLowerCase().trim()}`);
+const idOf = (p: { name?: string; fide?: number }) =>
+  p.fide ? `f${p.fide}` : `n${(p.name ?? "").toLowerCase().trim()}`;
 
-for (const f of readdirSync(dir).filter((x) => x.endsWith(".ndjson.gz")).sort()) {
+for (const f of readdirSync(dir)
+  .filter((x) => x.endsWith(".ndjson.gz"))
+  .sort()) {
   const text = gunzipSync(readFileSync(join(dir, f))).toString("utf8");
   for (const line of text.split("\n")) {
     if (!line) continue;
@@ -84,13 +90,17 @@ function giantShare(edges: [string, string][]) {
 }
 
 console.log(`\nLumbra edition ${edition}.\n`);
-console.log("| Decade | Games with a result | Players | Games with both Elo | Players also in the next decade | Games in the largest connected group |");
+console.log(
+  "| Decade | Games with a result | Players | Games with both Elo | Players also in the next decade | Games in the largest connected group |",
+);
 console.log("|---|--:|--:|--:|--:|--:|");
 const keys = [...decs.keys()].sort((a, b) => a - b);
 for (const d of keys) {
   const x = decs.get(d)!;
   const next = decs.get(d + 10);
-  const carry = next ? [...x.players].filter((p) => next.players.has(p)).length / x.players.size : NaN;
+  const carry = next
+    ? [...x.players].filter((p) => next.players.has(p)).length / x.players.size
+    : NaN;
   console.log(
     `| ${d}s | ${x.games} | ${x.players.size} | ${((100 * x.elo) / x.games).toFixed(0)}% | ${Number.isFinite(carry) ? `${(100 * carry).toFixed(0)}%` : "–"} | ${(100 * giantShare(x.edges)).toFixed(0)}% |`,
   );

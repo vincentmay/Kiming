@@ -27,24 +27,72 @@ import { logisticFit } from "./stats.ts";
 /** Statistics used, with their sign (deaths count against). */
 export const BOX: Record<PGame, [string, number][]> = {
   dota2: [
-    ["kpm", 1], ["dpm", -1], ["apm", 1], ["goldpm", 1], ["xppm", 1], ["cspm", 1],
-    ["dmgpm", 1], ["towerpm", 1], ["healpm", 1], ["wardpm", 1], ["stunpm", 1],
+    ["kpm", 1],
+    ["dpm", -1],
+    ["apm", 1],
+    ["goldpm", 1],
+    ["xppm", 1],
+    ["cspm", 1],
+    ["dmgpm", 1],
+    ["towerpm", 1],
+    ["healpm", 1],
+    ["wardpm", 1],
+    ["stunpm", 1],
   ],
-  lol: [["kpm", 1], ["dpm", -1], ["apm", 1], ["goldpm", 1], ["cspm", 1], ["dmgpm", 1], ["vspm", 1]],
+  lol: [
+    ["kpm", 1],
+    ["dpm", -1],
+    ["apm", 1],
+    ["goldpm", 1],
+    ["cspm", 1],
+    ["dmgpm", 1],
+    ["vspm", 1],
+  ],
 };
 const SHARE: Record<PGame, [string, number][]> = {
-  dota2: [["kp", 1], ["dshare", -1], ["goldshare", 1], ["dmgshare", 1], ["csshare", 1], ["wardshare", 1]],
-  lol: [["kp", 1], ["dshare", -1], ["goldshare", 1], ["dmgshare", 1], ["csshare", 1], ["vsshare", 1]],
+  dota2: [
+    ["kp", 1],
+    ["dshare", -1],
+    ["goldshare", 1],
+    ["dmgshare", 1],
+    ["csshare", 1],
+    ["wardshare", 1],
+  ],
+  lol: [
+    ["kp", 1],
+    ["dshare", -1],
+    ["goldshare", 1],
+    ["dmgshare", 1],
+    ["csshare", 1],
+    ["vsshare", 1],
+  ],
 };
 const OPP: Record<PGame, [string, number][]> = {
-  dota2: [["goldpm_o", 1], ["xppm_o", 1], ["cspm_o", 1], ["dmgpm_o", 1], ["kd_o", 1]],
-  lol: [["goldpm_o", 1], ["cspm_o", 1], ["dmgpm_o", 1], ["vspm_o", 1], ["kd_o", 1]],
+  dota2: [
+    ["goldpm_o", 1],
+    ["xppm_o", 1],
+    ["cspm_o", 1],
+    ["dmgpm_o", 1],
+    ["kd_o", 1],
+  ],
+  lol: [
+    ["goldpm_o", 1],
+    ["cspm_o", 1],
+    ["dmgpm_o", 1],
+    ["vspm_o", 1],
+    ["kd_o", 1],
+  ],
 };
-const LANE: [string, number][] = [["g10_o", 1], ["x10_o", 1], ["lh10_o", 1]];
+const LANE: [string, number][] = [
+  ["g10_o", 1],
+  ["x10_o", 1],
+  ["lh10_o", 1],
+];
 export const KINDS = ["box", "share", "opp", "win", "boxhero", "lane"] as const;
 export type Kind = (typeof KINDS)[number];
 /** The kinds a game has: `lane` needs minute-10 values, which only Dota 2's source gives. */
-export const kindsOf = (game: PGame): Kind[] => KINDS.filter((k) => k !== "lane" || game === "dota2");
+export const kindsOf = (game: PGame): Kind[] =>
+  KINDS.filter((k) => k !== "lane" || game === "dota2");
 
 /** Adds the derived statistics (per minute, shares, against the opponent in the same role). */
 export function derive(m: PMap): Record<string, number>[] {
@@ -88,7 +136,8 @@ export function derive(m: PMap): Record<string, number>[] {
     me.kd_o = o ? me.kpm! - me.dpm! - (o.kpm! - o.dpm!) : 0;
     const ls = m.lines[i]!.s;
     const os = j >= 0 ? m.lines[j]!.s : undefined;
-    const dif = (k: string) => (os && Number.isFinite(ls[k]) && Number.isFinite(os[k]) ? ls[k]! - os[k]! : 0);
+    const dif = (k: string) =>
+      os && Number.isFinite(ls[k]) && Number.isFinite(os[k]) ? ls[k]! - os[k]! : 0;
     me.g10_o = dif("g10");
     me.x10_o = dif("x10");
     me.lh10_o = dif("lh10");

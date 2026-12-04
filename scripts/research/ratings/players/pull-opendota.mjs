@@ -21,7 +21,9 @@ import { join, resolve } from "node:path";
 const OUT = join(resolve(process.env.RATINGS_DATA ?? ".local/ux/ratings"), "players");
 const MONTHS = join(OUT, "dota-months");
 mkdirSync(MONTHS, { recursive: true });
-const AGENT = { "User-Agent": "Kiming-research/1.0 (non-commercial research; one query per month)" };
+const AGENT = {
+  "User-Agent": "Kiming-research/1.0 (non-commercial research; one query per month)",
+};
 const BREATH = 4000;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -43,9 +45,25 @@ async function sql(text) {
 
 /** Fields of a player's line, in order (NULL becomes ""). */
 export const FIELDS = [
-  "account_id", "player_slot", "hero_id", "kills", "deaths", "assists", "gold_per_min",
-  "xp_per_min", "last_hits", "denies", "hero_damage", "tower_damage", "hero_healing",
-  "lane_role", "net_worth", "obs_placed", "sen_placed", "stuns", "teamfight_participation",
+  "account_id",
+  "player_slot",
+  "hero_id",
+  "kills",
+  "deaths",
+  "assists",
+  "gold_per_min",
+  "xp_per_min",
+  "last_hits",
+  "denies",
+  "hero_damage",
+  "tower_damage",
+  "hero_healing",
+  "lane_role",
+  "net_worth",
+  "obs_placed",
+  "sen_placed",
+  "stuns",
+  "teamfight_participation",
 ];
 
 const monthSql = (from, to) => `SELECT m.match_id, m.start_time, m.duration, m.leagueid, l.tier,
@@ -58,7 +76,7 @@ const monthSql = (from, to) => `SELECT m.match_id, m.start_time, m.duration, m.l
 
 const [fromArg = "2021-01", toArg = "2026-12"] = process.argv.slice(2);
 const months = [];
-for (let [y, m] = fromArg.split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` < toArg; ) {
+for (let [y, m] = fromArg.split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` < toArg;) {
   const a = `${y}-${String(m).padStart(2, "0")}`;
   m++;
   if (m > 12) [y, m] = [y + 1, 1];
@@ -75,9 +93,15 @@ for (const [a, b] of months) {
 }
 
 for (const [name, q] of [
-  ["dota-leagues.json", "SELECT leagueid, name, tier FROM leagues WHERE tier IN ('premium','professional')"],
+  [
+    "dota-leagues.json",
+    "SELECT leagueid, name, tier FROM leagues WHERE tier IN ('premium','professional')",
+  ],
   ["dota-teams.json", "SELECT team_id, name, tag FROM teams"],
-  ["dota-pros.json", "SELECT account_id, name, team_id, fantasy_role, team_name FROM notable_players"],
+  [
+    "dota-pros.json",
+    "SELECT account_id, name, team_id, fantasy_role, team_name FROM notable_players",
+  ],
 ]) {
   if (existsSync(join(OUT, name))) continue;
   writeFileSync(join(OUT, name), JSON.stringify(await sql(q)));
@@ -97,8 +121,14 @@ for (const [a] of months) {
     });
     lines.push(
       JSON.stringify({
-        id: r.match_id, at: r.start_time * 1000, duration: r.duration, league: r.leagueid,
-        tier: r.tier, teams: [r.rt, r.dt], winner: r.rw === true ? 0 : r.rw === false ? 1 : null, players,
+        id: r.match_id,
+        at: r.start_time * 1000,
+        duration: r.duration,
+        league: r.leagueid,
+        tier: r.tier,
+        teams: [r.rt, r.dt],
+        winner: r.rw === true ? 0 : r.rw === false ? 1 : null,
+        players,
       }),
     );
   }

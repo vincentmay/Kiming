@@ -9,7 +9,9 @@
  */
 import { ALL_GAMES, GAME_NAME, ofGame } from "./common.ts";
 
-console.log("\n| Game | Teams | Series | Team-weeks (rated span + 26 weeks) | Team match-days | Series × 2 sides |");
+console.log(
+  "\n| Game | Teams | Series | Team-weeks (rated span + 26 weeks) | Team match-days | Series × 2 sides |",
+);
 console.log("|---|--:|--:|--:|--:|--:|");
 let tw = 0;
 let td = 0;
@@ -30,6 +32,8 @@ for (const g of ALL_GAMES) {
   tw += weeks;
   td += days.size;
   ss += rs.length * 2;
-  console.log(`| ${GAME_NAME[g]} | ${first.size} | ${rs.length} | ${weeks} | ${days.size} | ${rs.length * 2} |`);
+  console.log(
+    `| ${GAME_NAME[g]} | ${first.size} | ${rs.length} | ${weeks} | ${days.size} | ${rs.length * 2} |`,
+  );
 }
 console.log(`| All | | | ${tw} | ${td} | ${ss} |`);

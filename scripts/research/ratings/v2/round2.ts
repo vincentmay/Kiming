@@ -48,8 +48,8 @@ const mixPoints = (ra: Row[], rb: Row[], w: number): Row[] =>
   ra.map((r, i) => {
     const d = w * r.d! + (1 - w) * rb[i]!.d!;
     const f = forecastOf(
-      { rating: 1500 + SCALE * d, deviation: SCALE * Math.sqrt(r.v!), volatility: 0 },
-      { rating: 1500, deviation: 0, volatility: 0 },
+      { rating: 1500 + SCALE * d, deviation: SCALE * Math.sqrt(r.v!) },
+      { rating: 1500, deviation: 0 },
       r.bestOf,
     );
     return { ...r, p: f.draw ? f.win / (f.win + f.loss) : f.win };
@@ -64,7 +64,10 @@ function blend(a: string, b: string) {
   let shared = 1;
   let best = Infinity;
   for (const w of W) {
-    const m = ALL_GAMES.reduce((s, g) => s + ll(mixChances(tuneRows(per[g]!.A), tuneRows(per[g]!.B), w)), 0);
+    const m = ALL_GAMES.reduce(
+      (s, g) => s + ll(mixChances(tuneRows(per[g]!.A), tuneRows(per[g]!.B), w)),
+      0,
+    );
     if (m < best) [shared, best] = [w, m];
   }
   console.log(`Shared w chosen on 2022–2024 (mean of the games' log-loss): ${shared}\n`);
@@ -96,7 +99,8 @@ function stack(specs: string[]) {
   // Weights on the simplex (step 0.1), chosen on tuning per game and shared; log-odds pool.
   const grid: number[][] = [];
   const st = 10;
-  for (let i = 0; i <= st; i++) for (let j = 0; j <= st - i; j++) grid.push([i / st, j / st, (st - i - j) / st]);
+  for (let i = 0; i <= st; i++)
+    for (let j = 0; j <= st - i; j++) grid.push([i / st, j / st, (st - i - j) / st]);
   const mix = (rs: Row[][], w: number[]) =>
     rs[0]!.map((r, k) => ({ ...r, p: sig(w.reduce((s, wi, m) => s + wi * lo(rs[m]![k]!.p), 0)) }));
   const per = Object.fromEntries(ALL_GAMES.map((g) => [g, specs.map((s) => rows(g, s))]));
@@ -107,7 +111,9 @@ function stack(specs: string[]) {
     if (m < best) [shared, best] = [w, m];
   }
   console.log(`Shared weights (${specs.join(", ")}) chosen on tuning: ${shared.join(" / ")}\n`);
-  console.log("| Game | Weights per game (tuning) | Test Δ shared 3-pool vs first alone | Test Δ per-game vs shared |");
+  console.log(
+    "| Game | Weights per game (tuning) | Test Δ shared 3-pool vs first alone | Test Δ per-game vs shared |",
+  );
   console.log("|---|---|---|---|");
   for (const g of GAMES) {
     const rs = per[g]!;
@@ -141,7 +147,8 @@ function regionIndex(g: Game) {
   }
   const at = (t: string, day: number) => {
     const c: Record<string, number> = {};
-    for (const h of hist.get(t) ?? []) if (h.day < day && h.day >= day - 365) c[h.reg] = (c[h.reg] ?? 0) + 1;
+    for (const h of hist.get(t) ?? [])
+      if (h.day < day && h.day >= day - 365) c[h.reg] = (c[h.reg] ?? 0) + 1;
     const e = Object.entries(c).sort((x, y) => y[1] - x[1]);
     return e[0]?.[0];
   };
@@ -187,7 +194,9 @@ function regions(base: string, specs: string[]) {
 }
 
 function stages(base: string, specs: string[]) {
-  console.log(`| Game | Model | Test Δ vs ${base}: all | tier S–A | finals | playoffs (last stage) | groups / regular |`);
+  console.log(
+    `| Game | Model | Test Δ vs ${base}: all | tier S–A | finals | playoffs (last stage) | groups / regular |`,
+  );
   console.log("|---|---|---|---|---|---|---|");
   for (const g of GAMES) {
     const byKey = new Map(ofGame(g).map((r) => [r.key, r]));
@@ -219,7 +228,9 @@ function stages(base: string, specs: string[]) {
 
 /** Are big matches different? Calibration slope and favourite's bias by stage, 2022–2026. */
 function stagecal(spec: string) {
-  console.log("| Game | Stage | n | Slope b [95% CI] | Favourite's wins − chance (pts) [95% CI] | Log-loss |");
+  console.log(
+    "| Game | Stage | n | Slope b [95% CI] | Favourite's wins − chance (pts) [95% CI] | Log-loss |",
+  );
   console.log("|---|---|--:|---|---|--:|");
   for (const g of GAMES) {
     const byKey = new Map(ofGame(g).map((r) => [r.key, r]));
@@ -246,7 +257,9 @@ function stagecal(spec: string) {
  * all and against none. Negative Δ: knowing the stage helps the forecast.
  */
 function stagefit(spec: string) {
-  console.log("| Game | Stretch per stage, tuning (a, b) | Test n (finals) | Δ vs none [95% CI] | Δ vs one stretch [95% CI] |");
+  console.log(
+    "| Game | Stretch per stage, tuning (a, b) | Test n (finals) | Δ vs none [95% CI] | Δ vs one stretch [95% CI] |",
+  );
   console.log("|---|---|--:|---|---|");
   for (const g of GAMES) {
     let R: Row[];
@@ -265,10 +278,15 @@ function stagefit(spec: string) {
       fit.set(k, part.length >= 50 ? platt(part) : [0, 1]);
     }
     const one = platt(tune);
-    const apply = (r: Row, [a, b]: [number, number]) => ({ ...r, p: 1 / (1 + Math.exp(-(a + b * lo(r.p)))) });
+    const apply = (r: Row, [a, b]: [number, number]) => ({
+      ...r,
+      p: 1 / (1 + Math.exp(-(a + b * lo(r.p)))),
+    });
     const per = test.map((r) => apply(r, fit.get(st(r))!));
     const all = test.map((r) => apply(r, one));
-    const cells = ["final", "playoff", "group"].map((k) => `${k[0]} ${fit.get(k)![0].toFixed(2)}, ${fit.get(k)![1].toFixed(2)}`).join("; ");
+    const cells = ["final", "playoff", "group"]
+      .map((k) => `${k[0]} ${fit.get(k)![0].toFixed(2)}, ${fit.get(k)![1].toFixed(2)}`)
+      .join("; ");
     console.log(
       `| ${GAME_NAME[g]} | ${cells} | ${test.length} (${test.filter((r) => st(r) === "final").length}) | ${ci(pairedDiff(test as Scored[], per as Scored[]))} | ${ci(pairedDiff(all as Scored[], per as Scored[]))} |`,
     );
@@ -285,7 +303,10 @@ function versus(a: string, b: string, c: string) {
     let best = 1;
     let bl = Infinity;
     for (const w of W) {
-      const m = GAMES.reduce((s, g) => s + ll(mixChances(tuneRows(rows(g, a)), tuneRows(rows(g, x)), w)), 0);
+      const m = GAMES.reduce(
+        (s, g) => s + ll(mixChances(tuneRows(rows(g, a)), tuneRows(rows(g, x)), w)),
+        0,
+      );
       if (m < bl) [best, bl] = [w, m];
     }
     return best;
@@ -294,13 +315,17 @@ function versus(a: string, b: string, c: string) {
   const wc = sharedW(c);
   console.log(`Shared w: with ${b} ${wb}; with ${c} ${wc}
 `);
-  console.log(`| Game | Test log-loss, smoother + first | smoother + second | Δ second vs first [95% CI] |`);
+  console.log(
+    `| Game | Test log-loss, smoother + first | smoother + second | Δ second vs first [95% CI] |`,
+  );
   console.log("|---|--:|--:|---|");
   for (const g of GAMES) {
     const A = testRows(rows(g, a));
     const B = mixChances(A, testRows(rows(g, b)), wb);
     const C = mixChances(A, testRows(rows(g, c)), wc);
-    console.log(`| ${GAME_NAME[g]} | ${fmt(ll(B))} | ${fmt(ll(C))} | ${ci(pairedDiff(B as Scored[], C as Scored[]))} |`);
+    console.log(
+      `| ${GAME_NAME[g]} | ${fmt(ll(B))} | ${fmt(ll(C))} | ${ci(pairedDiff(B as Scored[], C as Scored[]))} |`,
+    );
   }
 }
 
@@ -309,7 +334,9 @@ function versus(a: string, b: string, c: string) {
  * the log-odds) on the test window, against the shipped model and the site before 2026-12 (M0).
  */
 function final(a: string, b: string, w: number) {
-  console.log(`| Game | Test log-loss | Δ vs shipped [95% CI] | Δ vs M0 [95% CI] | Calibration slope [95% CI] |`);
+  console.log(
+    `| Game | Test log-loss | Δ vs shipped [95% CI] | Δ vs M0 [95% CI] | Calibration slope [95% CI] |`,
+  );
   console.log("|---|--:|---|---|---|");
   for (const g of GAMES) {
     const F = mixChances(testRows(rows(g, a)), testRows(rows(g, b)), w);

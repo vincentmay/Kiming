@@ -21,7 +21,16 @@
  *   HALF=180 PRIOR=15 KT=24 KP=16 … to vary the settings; BASE=team,pelo to measure against another base.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { DAY, type PGame, type PMap, TEST_FROM, TEST_TO, TUNE_FROM, loadGame, settleRoles } from "./load.ts";
+import {
+  DAY,
+  type PGame,
+  type PMap,
+  TEST_FROM,
+  TEST_TO,
+  TUNE_FROM,
+  loadGame,
+  settleRoles,
+} from "./load.ts";
 import { KINDS, type Kind, type Scored, kindsOf, scoreAll } from "./perf.ts";
 import { shipFile } from "./ship.ts";
 import { type Row, ci, logisticFit, meanLogLoss, pairedDiff } from "./stats.ts";
@@ -66,13 +75,22 @@ export function walk(scored: Scored[], extra?: (m: PMap) => Record<string, numbe
         const side = (k: 0 | 1) => m.lines.filter((l) => l.side === k).map((l) => l.player);
         const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
         const f: Record<string, number> = {
-          team: ((teamElo.get(m.teams[0]) ?? 1500) - (teamElo.get(m.teams[1]) ?? 1500)) / 400 * Math.LN10,
-          pelo: (mean(side(0).map((p) => pElo.get(p) ?? 1500)) - mean(side(1).map((p) => pElo.get(p) ?? 1500))) / 400 * Math.LN10,
+          team:
+            (((teamElo.get(m.teams[0]) ?? 1500) - (teamElo.get(m.teams[1]) ?? 1500)) / 400) *
+            Math.LN10,
+          pelo:
+            ((mean(side(0).map((p) => pElo.get(p) ?? 1500)) -
+              mean(side(1).map((p) => pElo.get(p) ?? 1500))) /
+              400) *
+            Math.LN10,
         };
         for (const kind of KINDS)
-          f[kind] = mean(side(0).map((p) => ratingOf(p, day, kind))) - mean(side(1).map((p) => ratingOf(p, day, kind)));
+          f[kind] =
+            mean(side(0).map((p) => ratingOf(p, day, kind))) -
+            mean(side(1).map((p) => ratingOf(p, day, kind)));
         if (extra) Object.assign(f, extra(m));
-        const isNew = (p: string, t: string) => (tenure.get(`${p}|${t}`) ?? []).filter((d) => d >= day - 60).length < 3;
+        const isNew = (p: string, t: string) =>
+          (tenure.get(`${p}|${t}`) ?? []).filter((d) => d >= day - 60).length < 3;
         const changed = ([0, 1] as const).some((k) => side(k).some((p) => isNew(p, m.teams[k])));
         rows.push({ day, y: m.winner === 0 ? 1 : 0, week: Math.floor(day / 7), changed, f });
       }
@@ -92,7 +110,11 @@ export function walk(scored: Scored[], extra?: (m: PMap) => Record<string, numbe
       for (const p of side(0)) pElo.set(p, (pElo.get(p) ?? 1500) + KP * (y - pp));
       for (const p of side(1)) pElo.set(p, (pElo.get(p) ?? 1500) - KP * (y - pp));
       m.lines.forEach((l, k) => {
-        const r = perf.get(l.player) ?? { s: Object.fromEntries(KINDS.map((x) => [x, 0])), w: 0, at: day };
+        const r = perf.get(l.player) ?? {
+          s: Object.fromEntries(KINDS.map((x) => [x, 0])),
+          w: 0,
+          at: day,
+        };
         const f = Math.exp(-decay * (day - r.at));
         for (const kind of KINDS) r.s[kind] = r.s[kind]! * f + s.score[k]![kind];
         r.w = r.w * f + 1;
@@ -114,13 +136,21 @@ export function evaluate(rows: FRow[], specs: string[][], base: string[]) {
   const tune = rows.filter((r) => r.day < TEST_FROM);
   const test = rows.filter((r) => r.day >= TEST_FROM);
   const fitOf = (feats: string[]) => {
-    const fit = logisticFit(tune.map((r) => feats.map((k) => r.f[k]!)), tune.map((r) => r.y));
-    const pred = (rs: FRow[]): Row[] => rs.map((r) => ({ p: fit.predict(feats.map((k) => r.f[k]!)), y: r.y, week: r.week }));
+    const fit = logisticFit(
+      tune.map((r) => feats.map((k) => r.f[k]!)),
+      tune.map((r) => r.y),
+    );
+    const pred = (rs: FRow[]): Row[] =>
+      rs.map((r) => ({ p: fit.predict(feats.map((k) => r.f[k]!)), y: r.y, week: r.week }));
     return { fit, pred };
   };
   const b = fitOf(base);
-  console.log(`\nTuning ${tune.length} maps, test ${test.length} (${test.filter((r) => r.changed).length} with a side new to its team).\n`);
-  console.log("| Model | Coefficients (tuning) | Test log-loss | Δ vs base, all [95%] | Δ vs base, roster changed [95%] | Δ vs base, settled |");
+  console.log(
+    `\nTuning ${tune.length} maps, test ${test.length} (${test.filter((r) => r.changed).length} with a side new to its team).\n`,
+  );
+  console.log(
+    "| Model | Coefficients (tuning) | Test log-loss | Δ vs base, all [95%] | Δ vs base, roster changed [95%] | Δ vs base, settled |",
+  );
   console.log("|---|---|--:|---|---|---|");
   for (const feats of [base, ...specs]) {
     const m = fitOf(feats);
@@ -130,7 +160,12 @@ export function evaluate(rows: FRow[], specs: string[][], base: string[]) {
     const st = test.map((r, k) => (!r.changed ? k : -1)).filter((k) => k >= 0);
     const pick = (xs: Row[], ix: number[]) => ix.map((k) => xs[k]!);
     console.log(
-      `| ${feats.join(" + ")} | ${m.fit.beta.slice(1).map((x) => x.toFixed(2)).join(", ")} | ${meanLogLoss(all).toFixed(4)} | ${ci(pairedDiff(ball, all))} | ${ci(pairedDiff(pick(ball, ch), pick(all, ch)))} | ${ci(pairedDiff(pick(ball, st), pick(all, st)))} |`,
+      `| ${feats.join(" + ")} | ${m.fit.beta
+        .slice(1)
+        .map((x) => x.toFixed(2))
+        .join(
+          ", ",
+        )} | ${meanLogLoss(all).toFixed(4)} | ${ci(pairedDiff(ball, all))} | ${ci(pairedDiff(pick(ball, ch), pick(all, ch)))} | ${ci(pairedDiff(pick(ball, st), pick(all, st)))} |`,
     );
   }
 }
@@ -140,9 +175,14 @@ if (import.meta.main) {
     const maps = loadGame(g);
     settleRoles(maps);
     // Kiming's shipped team model (`ship.ts`), as the logit of its chance per map, where cached.
-    const ship: Record<string, number> = existsSync(shipFile(g)) ? JSON.parse(readFileSync(shipFile(g), "utf8")) : {};
-    const logit = (p: number) => Math.log(Math.min(1 - 1e-6, Math.max(1e-6, p)) / (1 - Math.min(1 - 1e-6, Math.max(1e-6, p))));
-    const rows = walk(scoreAll(maps), (m) => ({ ship: m.id in ship ? logit(ship[m.id]!) : Number.NaN }));
+    const ship: Record<string, number> = existsSync(shipFile(g))
+      ? JSON.parse(readFileSync(shipFile(g), "utf8"))
+      : {};
+    const logit = (p: number) =>
+      Math.log(Math.min(1 - 1e-6, Math.max(1e-6, p)) / (1 - Math.min(1 - 1e-6, Math.max(1e-6, p))));
+    const rows = walk(scoreAll(maps), (m) => ({
+      ship: m.id in ship ? logit(ship[m.id]!) : Number.NaN,
+    }));
     console.log(`\n## ${g} (HALF=${HALF} PRIOR=${PRIOR} KT=${KT} KP=${KP})`);
     const kinds = kindsOf(g) as readonly Kind[];
     const base = (process.env.BASE ?? "team").split(",");
@@ -156,7 +196,12 @@ if (import.meta.main) {
         ...kinds.map((k) => ["team", "pelo", k]),
         ["team", "pelo", "box", "share", "opp"],
         ...(Object.keys(ship).length
-          ? [["ship"], ["ship", "pelo"], ...kinds.map((k) => ["ship", k]), ...kinds.map((k) => ["ship", "pelo", k])]
+          ? [
+              ["ship"],
+              ["ship", "pelo"],
+              ...kinds.map((k) => ["ship", k]),
+              ...kinds.map((k) => ["ship", "pelo", k]),
+            ]
           : []),
       ].filter((f) => f.join() !== base.join()),
       base,

@@ -73,7 +73,8 @@ interface OdLine {
 function positions(side: OdLine[]): number[] {
   const out = new Array<number>(side.length).fill(-1);
   const byLh = (ix: number[]) => [...ix].sort((a, b) => side[b]!.last_hits - side[a]!.last_hits);
-  const lane = (l: number) => side.map((p, i) => (p.lane_role === l ? i : -1)).filter((i) => i >= 0);
+  const lane = (l: number) =>
+    side.map((p, i) => (p.lane_role === l ? i : -1)).filter((i) => i >= 0);
   const mid = byLh(lane(2));
   const safe = byLh(lane(1));
   const off = byLh(lane(3));
@@ -95,9 +96,12 @@ let dotaCache: PMap[] | undefined;
 export function loadDota(): PMap[] {
   if (dotaCache) return dotaCache;
   const leagues = new Map<number, string>(
-    (JSON.parse(readFileSync(join(DATA, "dota-leagues.json"), "utf8")) as { leagueid: number; name: string }[]).map(
-      (l) => [l.leagueid, l.name],
-    ),
+    (
+      JSON.parse(readFileSync(join(DATA, "dota-leagues.json"), "utf8")) as {
+        leagueid: number;
+        name: string;
+      }[]
+    ).map((l) => [l.leagueid, l.name]),
   );
   // Minute-10 gold, experience and last hits per slot (`pull-opendota-lane.mjs`), where pulled.
   const laneFile = join(DATA, "dota-lane.json");
@@ -121,7 +125,10 @@ export function loadDota(): PMap[] {
     if (m.players.length !== 10 || m.duration < 600) continue;
     if (m.players.some((p) => !p.account_id)) continue;
     const minutes = m.duration / 60;
-    const sides = [m.players.filter((p) => p.player_slot < 128), m.players.filter((p) => p.player_slot >= 128)];
+    const sides = [
+      m.players.filter((p) => p.player_slot < 128),
+      m.players.filter((p) => p.player_slot >= 128),
+    ];
     if (sides[0]!.length !== 5 || sides[1]!.length !== 5) continue;
     const at10 = new Map((lane[String(m.id)] ?? []).map((r) => [r[0], r] as const));
     const lines: Line[] = [];
@@ -173,7 +180,15 @@ export function loadDota(): PMap[] {
 }
 
 /** League regions kept (as `pull-leaguepedia.mjs` reads them): the major leagues and internationals. */
-const MAJOR = new Set(["Korea", "China", "Europe", "EMEA", "North America", "Americas", "International"]);
+const MAJOR = new Set([
+  "Korea",
+  "China",
+  "Europe",
+  "EMEA",
+  "North America",
+  "Americas",
+  "International",
+]);
 
 const LOL_ROLE: Record<string, number> = { Top: 0, Jungle: 1, Mid: 2, Bot: 3, Support: 4 };
 
@@ -223,7 +238,12 @@ export function loadLol(): PMap[] {
         },
       });
     }
-    const roles = (s: number) => lines.filter((l) => l.side === s).map((l) => l.role).sort().join("");
+    const roles = (s: number) =>
+      lines
+        .filter((l) => l.side === s)
+        .map((l) => l.role)
+        .sort()
+        .join("");
     if (!ok || roles(0) !== "01234" || roles(1) !== "01234") continue;
     const at = Date.parse(`${r0.at!.replace(" ", "T")}Z`);
     out.push({
@@ -271,6 +291,7 @@ export function settleRoles(maps: PMap[]): void {
 /** Team-level sums of a map, used for shares. */
 export function teamSums(m: PMap): [Record<string, number>, Record<string, number>] {
   const sums: [Record<string, number>, Record<string, number>] = [{}, {}];
-  for (const l of m.lines) for (const [k, v] of Object.entries(l.s)) sums[l.side][k] = (sums[l.side][k] ?? 0) + v;
+  for (const l of m.lines)
+    for (const [k, v] of Object.entries(l.s)) sums[l.side][k] = (sums[l.side][k] ?? 0) + v;
   return sums;
 }

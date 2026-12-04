@@ -78,7 +78,9 @@ if (import.meta.main) {
         }));
       out.push({ game: g, day, iso: new Date(day * DAY).toISOString().slice(0, 10), rows });
     }
-    console.error(`${g}: ${out.filter((x) => x.game === g).length} months in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    console.error(
+      `${g}: ${out.filter((x) => x.game === g).length} months in ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+    );
   }
   writeFileSync(join(DATA, "v2-monthly.json"), JSON.stringify(out));
 }

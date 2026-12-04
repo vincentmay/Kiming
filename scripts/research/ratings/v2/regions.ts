@@ -14,11 +14,20 @@
 import type { Game } from "../data.ts";
 
 const RULES: [string, RegExp][] = [
-  ["cis", /\b(cis|eastern europe|east europe|russia|russian|ukrain|lcl|epic league|pushka|eeu|kazakh|belarus|baltic)\b/],
+  [
+    "cis",
+    /\b(cis|eastern europe|east europe|russia|russian|ukrain|lcl|epic league|pushka|eeu|kazakh|belarus|baltic)\b/,
+  ],
   ["mena", /\b(mena|arabian|saudi|middle east|egypt|uae|qatar|kuwait|north africa|superdome)\b/],
   ["tr", /\b(turkey|turkish|tcl|türkiye)\b/],
-  ["oce", /\b(oceania|oce|oc|anz|australia|australian|new zealand|lco|opl|mel premiership|oceanic)\b/],
-  ["cn", /\b(china|chinese|lpl|ldl|demacia|cn league|huya|mars dota|professional league (top|secondary)|qh sports|nesl|panghu)\b/],
+  [
+    "oce",
+    /\b(oceania|oce|oc|anz|australia|australian|new zealand|lco|opl|mel premiership|oceanic)\b/,
+  ],
+  [
+    "cn",
+    /\b(china|chinese|lpl|ldl|demacia|cn league|huya|mars dota|professional league (top|secondary)|qh sports|nesl|panghu)\b/,
+  ],
   ["kr", /\b(korea|korean|lck|soop|afreeca(tv)?|kespa)\b/],
   ["jp", /\b(japan|japanese|ljl)\b/],
   [
@@ -47,14 +56,21 @@ export function regionOf(label: string | undefined, _game?: Game): string | unde
   const hits = new Set<string>();
   for (const [r, re] of RULES) if (re.test(s)) hits.add(r);
   if (hits.has("eu") && /\beu lcs\b/.test(s)) hits.delete("na");
-  if (hits.has("cis") && hits.has("eu") && /eastern europe|east europe/.test(s) && !/western|west europe|\beu\b|emea/.test(s))
+  if (
+    hits.has("cis") &&
+    hits.has("eu") &&
+    /eastern europe|east europe/.test(s) &&
+    !/western|west europe|\beu\b|emea/.test(s)
+  )
     hits.delete("eu");
   return hits.size === 1 ? [...hits][0] : undefined;
 }
 
 if (import.meta.main) {
   const { ofGame, ALL_GAMES, GAME_NAME } = await import("./common.ts");
-  console.log("| Game | Series | Region-tagged | eu | cis | na | sa | cn | kr | jp | sea | oce | mena | tr |");
+  console.log(
+    "| Game | Series | Region-tagged | eu | cis | na | sa | cn | kr | jp | sea | oce | mena | tr |",
+  );
   console.log("|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
   for (const g of ALL_GAMES) {
     const rs = ofGame(g);
@@ -75,7 +91,14 @@ if (import.meta.main) {
   if (process.argv[2] === "untagged") {
     const g = process.argv[3] as Game;
     const n: Record<string, number> = {};
-    for (const r of ofGame(g)) if (!regionOf(r.label, g)) n[r.label ?? "?"] = (n[r.label ?? "?"] ?? 0) + 1;
-    console.log(Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([k, v]) => `${v} ${k}`).join("\n"));
+    for (const r of ofGame(g))
+      if (!regionOf(r.label, g)) n[r.label ?? "?"] = (n[r.label ?? "?"] ?? 0) + 1;
+    console.log(
+      Object.entries(n)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 60)
+        .map(([k, v]) => `${v} ${k}`)
+        .join("\n"),
+    );
   }
 }

@@ -19,15 +19,27 @@ const apply = (r: Row, ab: [number, number]) => {
 };
 
 const spec = process.argv[2] ?? "ship";
-console.log(`\nStretch of ${spec}'s log-odds by group, fitted on 2022–2024, Δ log-loss on 2025-01 to 2026-11 against one stretch for all (negative: the groups differ usefully).\n`);
-console.log("| Game | Grouping | Stretch per group (tuning) | Test n | Δ vs one stretch [95% CI] |");
+console.log(
+  `\nStretch of ${spec}'s log-odds by group, fitted on 2022–2024, Δ log-loss on 2025-01 to 2026-11 against one stretch for all (negative: the groups differ usefully).\n`,
+);
+console.log(
+  "| Game | Grouping | Stretch per group (tuning) | Test n | Δ vs one stretch [95% CI] |",
+);
 console.log("|---|---|---|--:|---|");
 for (const g of ALL_GAMES) {
   const res = new Map(ofGame(g).map((r) => [r.key, r] as const));
   const all = rowsFor(g, spec);
   const groupings: [string, (r: Row) => string | undefined][] = [
-    ["LAN / online", (r) => (res.get(r.key)?.lan === undefined ? undefined : res.get(r.key)!.lan ? "LAN" : "online")],
-    ["tier S–A / B–D", (r) => (["s", "a"].includes(r.tier) ? "S–A" : ["b", "c", "d"].includes(r.tier) ? "B–D" : undefined)],
+    [
+      "LAN / online",
+      (r) =>
+        res.get(r.key)?.lan === undefined ? undefined : res.get(r.key)!.lan ? "LAN" : "online",
+    ],
+    [
+      "tier S–A / B–D",
+      (r) =>
+        ["s", "a"].includes(r.tier) ? "S–A" : ["b", "c", "d"].includes(r.tier) ? "B–D" : undefined,
+    ],
     ["best of 1 / 3+", (r) => (r.bestOf === 1 ? "Bo1" : "Bo3+")],
   ];
   for (const [label, key] of groupings) {
@@ -47,7 +59,9 @@ for (const g of ALL_GAMES) {
   }
 }
 
-console.log(`\nOne stretch per game (fitted on 2022–2024) against none, on 2025-01 to 2026-11 (negative: the stretch helps).\n`);
+console.log(
+  `\nOne stretch per game (fitted on 2022–2024) against none, on 2025-01 to 2026-11 (negative: the stretch helps).\n`,
+);
 console.log("| Game | Stretch a, b (tuning) | Test n | Log-loss without → with | Δ [95% CI] |");
 console.log("|---|---|--:|---|---|");
 for (const g of ALL_GAMES) {

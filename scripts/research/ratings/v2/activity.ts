@@ -16,7 +16,9 @@ const q = (a: number[], f: number) => {
 
 if (import.meta.main) {
   const END = Math.floor(Date.parse("2026-12-01T00:00:00Z") / DAY);
-  console.log("| Game | Top team-years | Longest gap in the year: median / 75th / 90th pct (days) | P(back within 180 d \\| idle 30 / 60 / 90 / 120 / 180 d) | Gaps > 90 d among top teams that came back |");
+  console.log(
+    "| Game | Top team-years | Longest gap in the year: median / 75th / 90th pct (days) | P(back within 180 d \\| idle 30 / 60 / 90 / 120 / 180 d) | Gaps > 90 d among top teams that came back |",
+  );
   console.log("|---|--:|---|---|--:|");
   for (const g of ALL_GAMES) {
     const days = new Map<string, number[]>();
