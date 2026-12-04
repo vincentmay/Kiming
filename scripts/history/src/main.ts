@@ -24,6 +24,7 @@
  *
  * Kiming's rating history of the team games (`ratings.ts`, README.md "Ratings"):
  *
+ *     pnpm --filter @bearing/history history ratings-renames   # League's renames from Leaguepedia, into the ratings data
  *     pnpm --filter @bearing/history history ratings-build     # every game's files, from the ratings data
  *     pnpm --filter @bearing/history history ratings-serve     # the latest ratings build on localhost:5831
  *     pnpm --filter @bearing/history history ratings-upload    # its files to kiming-history (the owner runs it)
@@ -58,7 +59,9 @@ import { MONTHLY, addWrites, monthNow, usedThisMonth } from "./ledger.ts";
 import { buildLumbra } from "./lumbra-build.ts";
 import { type LumbraManifest, lumbraDir, writeLumbra } from "./lumbra.ts";
 import { writeMonths } from "./month.ts";
-import { RATED_GAMES, buildRatings, buildSampleRatings } from "./ratings.ts";
+import { allRenamesUrl, type LpRename } from "@bearing/domain/leaguepedia-career";
+import { rowsOf } from "@bearing/domain/leaguepedia";
+import { RATED_GAMES, RENAMES_FILE, buildRatings, buildSampleRatings } from "./ratings.ts";
 import { openPack } from "./store.ts";
 import { Uploaded, type Writer, prune, uploadArchive, uploadPack, wrangler } from "./upload.ts";
 import { fetchPeople, readPeople } from "./wikidata.ts";
@@ -591,16 +594,50 @@ function latestRatings(): string {
 }
 
 /** Every game's files from the copy of the store's results and line-ups, timed. */
+/** The copy of results and line-ups the ratings are built from. */
+const ratingsInput = () =>
+  path.resolve(
+    opt["ratings-data"] ??
+      process.env.RATINGS_DATA ??
+      path.join(os.homedir(), "kiming-ratings-data"),
+  );
+
+/**
+ * Leaguepedia's whole table of team renames (about 1,300 rows, three questions three seconds
+ * apart), kept in the ratings data for `ratings-build` as the daily job keeps it
+ * (`leaguepedia.renames`): League's renamed teams are joined by it (RATINGS-V2.md §5.5).
+ */
+async function ratingsRenames(): Promise<void> {
+  const PAGE = 500;
+  const rows: LpRename[] = [];
+  for (let offset = 0; offset < 20 * PAGE; offset += PAGE) {
+    if (offset) await new Promise((r) => setTimeout(r, 3000));
+    const res = await fetch(allRenamesUrl(offset), {
+      headers: { "User-Agent": "Kiming/1.0 (https://kiming.vincentmay.com; non-commercial)" },
+    });
+    if (!res.ok) throw new Error(`Leaguepedia: HTTP ${res.status}`);
+    const page = rowsOf<LpRename>(await res.json());
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
+  if (rows.length < PAGE) throw new Error(`Leaguepedia gave only ${rows.length} renames.`);
+  const kept = rows.map((r) => ({
+    day: String(r.day).slice(0, 10),
+    oldName: r.oldName,
+    newName: r.newName,
+    ...(r.verb && { verb: r.verb }),
+  }));
+  const file = path.join(ratingsInput(), RENAMES_FILE);
+  fs.writeFileSync(file, JSON.stringify(kept));
+  log(`${kept.length} renames kept in ${file}.`);
+}
+
 async function ratingsBuild(): Promise<void> {
   if (opt.sample) {
     log(`Built the sample's files: ${buildSampleRatings(ratingsServed)}.`);
     return;
   }
-  const input = path.resolve(
-    opt["ratings-data"] ??
-      process.env.RATINGS_DATA ??
-      path.join(os.homedir(), "kiming-ratings-data"),
-  );
+  const input = ratingsInput();
   const report = await buildRatings({
     input,
     out: ratingsServed,
@@ -678,6 +715,9 @@ async function ratingsPrune(): Promise<void> {
 }
 
 switch (command) {
+  case "ratings-renames":
+    await ratingsRenames();
+    break;
   case "ratings-build":
     await ratingsBuild();
     break;

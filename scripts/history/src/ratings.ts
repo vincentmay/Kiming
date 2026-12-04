@@ -26,13 +26,16 @@ import {
   type NowMonth,
   REACH,
   type SeriesPlayed,
+  type TeamRename,
   type ThenPoint,
   WEEK,
   monthEnds,
   mondayOf,
   nowMonths,
+  joinSuccessors,
   regionOf,
   strengthOptionsFor,
+  successorsOf,
   teamModelOf,
   walkDays,
 } from "@bearing/domain/predict";
@@ -60,7 +63,12 @@ export interface GameData {
   game: string;
   results: (KeptResult & { key: string })[];
   spans: Spans;
+  /** League's renames (`ratings-renames`), which join a renamed team's two ids. */
+  renames?: TeamRename[];
 }
+
+/** Where `ratings-renames` keeps League's renames in the data folder. */
+export const RENAMES_FILE = "renames-lol.json";
 
 interface Stored {
   key: string;
@@ -115,6 +123,10 @@ export function readData(dir: string, games: readonly string[]): Map<string, Gam
     if (!g || row.src !== "events") continue;
     g.spans[row.key] = { team: row.team, spans: spansOf(row.played ?? []) };
   }
+  const renames = path.join(dir, RENAMES_FILE);
+  const lol = out.get("lol");
+  if (lol && fs.existsSync(renames))
+    lol.renames = JSON.parse(fs.readFileSync(renames, "utf8")) as TeamRename[];
   for (const g of out.values()) g.results.sort((x, y) => x.at - y.at || x.key.localeCompare(y.key));
   return out;
 }
@@ -143,9 +155,14 @@ export type JobResult =
     }
   | { kind: "now"; game: string; from: number; months: NowMonth[]; seconds: number };
 
-/** One game's series as the daily job reads them (start.gg's sets left out, as there). */
+/**
+ * One game's series as the daily job reads them (start.gg's sets left out, as there): a team that
+ * carries on under a new id is one with it (RATINGS-V2.md §5.5, `ratingsNode.rate`).
+ */
 function seriesFor(data: GameData) {
-  return seriesOf(data.results, lineupsBy(data.spans));
+  const { list: played, names } = seriesOf(data.results, lineupsBy(data.spans));
+  const list = joinSuccessors(played, successorsOf(data.game, played, data.renames ?? []));
+  return { list, names };
 }
 
 /** The work of one thread. */
