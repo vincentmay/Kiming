@@ -16,6 +16,7 @@ import {
   rowsOf,
   tenuresUrl,
 } from "@bearing/domain/leaguepedia";
+import { type LpRename, allRenamesUrl } from "@bearing/domain/leaguepedia-career";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -659,6 +660,44 @@ export const tenures = internalAction({
     // More teams may be waiting; a full run books the next, a handful of times at most.
     if (teams.length >= TEAMS_PER_RUN && runs < 10)
       await ctx.scheduler.runAfter(10_000, internal.leaguepedia.tenures, { runs: runs + 1 });
+    return null;
+  },
+});
+
+/** Rows of the renames table asked at once (the wiki's most), and fewer than a whole table has. */
+const RENAMES_PAGE = 500;
+const RENAMES_ENOUGH = 500;
+
+/**
+ * Once a month: Leaguepedia's whole table of team renames (`TeamRenames`, about 1,300 rows, three
+ * questions), kept as a file for League's ratings (`renames:lol` in `ratingMeta`), which join a
+ * renamed team's two ids by it (RATINGS-V2.md §5.5, `successorsOf`). A run the wiki cut short,
+ * or that came back thin, leaves the file of the month before.
+ */
+export const renames = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const rows: LpRename[] = [];
+    for (let offset = 0; offset < 20 * RENAMES_PAGE; offset += RENAMES_PAGE) {
+      if (offset) await pause(BREATH);
+      const page = await ask<LpRename>(allRenamesUrl(offset));
+      if (!page) return null;
+      rows.push(...page);
+      if (page.length < RENAMES_PAGE) break;
+    }
+    if (rows.length < RENAMES_ENOUGH) return null;
+    const kept = rows.map((r) => ({
+      day: String(r.day).slice(0, 10),
+      oldName: r.oldName,
+      newName: r.newName,
+      ...(r.verb && { verb: r.verb }),
+    }));
+    const file = await ctx.storage.store(
+      new Blob([JSON.stringify(kept)], { type: "application/json" }),
+    );
+    await ctx.runMutation(internal.ratings.putMeta, { key: "renames:lol", at: Date.now(), file });
     return null;
   },
 });

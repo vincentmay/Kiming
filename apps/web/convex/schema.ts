@@ -443,9 +443,22 @@ export default defineSchema({
      */
     smoother: v.optional(v.number()),
     elo: v.optional(v.number()),
+    /**
+     * Kiming Rating v2's table (RATINGS-V2.md §11.3): the position among the listed teams, placed
+     * and greyed alike (`rank` numbers the placed alone); greyed, without a series in the game's
+     * active window; the team its roster core left for; a rebuilt roster within its 10 series;
+     * and, for an id that carries on as another (a rename), that one.
+     */
+    listed: v.optional(v.number()),
+    idle: v.optional(v.boolean()),
+    left: v.optional(v.object({ team: v.string(), name: v.string() })),
+    rebuilt: v.optional(v.boolean()),
+    into: v.optional(v.object({ team: v.string(), name: v.string() })),
   })
     .index("by_team", ["team"])
     .index("by_game_and_rank", ["game", "rank"])
+    // The table as listed, placed and greyed teams in rating order (`ratings.top`).
+    .index("by_game_and_listed", ["game", "listed"])
     // A group's placed teams, best first (`ratings.group`).
     .index("by_game_and_league_and_rank", ["game", "league", "rank"]),
   /**

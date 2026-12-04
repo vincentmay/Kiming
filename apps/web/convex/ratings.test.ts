@@ -163,6 +163,7 @@ describe("the backfill", () => {
     );
   });
 
+  // Eighteen pages of results written: some seconds when every test runs at once.
   test("a run spends no more than its allowance, and stops at a refusal", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
@@ -200,7 +201,7 @@ describe("the backfill", () => {
     expect(calls).toBe(1);
     const after = await t.query(internal.ingest.digests, { scope: "results" });
     expect(after).toEqual(digests);
-  });
+  }, 20_000);
 
   test("nothing is asked on sample data or without a token", async () => {
     const fetch = vi.fn();
@@ -216,8 +217,11 @@ describe("the backfill", () => {
 });
 
 describe("the ratings", () => {
-  /** A season of results: team 1 beats everyone, team 2 everyone but team 1, and so on. */
-  async function season() {
+  /**
+   * A season of results: team 1 beats everyone, team 2 everyone but team 1, and so on. With
+   * `renamed`, team 4 plays its last 20 weeks as "Team Five", under a new id (`ps-team-5`).
+   */
+  async function season({ renamed = false } = {}) {
     const t = await live();
     await t.run(async (ctx) => {
       let id = 0;
@@ -232,12 +236,14 @@ describe("the ratings", () => {
         ] as const) {
           // The winner is listed second now and then, so that sides do not decide anything.
           const turn = (week + a) % 2 === 0;
+          const five = renamed && b === 4 && week <= 20;
+          const [idB, nameB] = five ? ["ps-team-5", "Team Five"] : [`ps-team-${b}`, `Team ${b}`];
           await ctx.db.insert("results", {
             key: `ps-match-${++id}`,
             game: "lol",
             at: NOW - week * 7 * DAY + id * 60_000,
-            teams: turn ? [`ps-team-${b}`, `ps-team-${a}`] : [`ps-team-${a}`, `ps-team-${b}`],
-            names: turn ? [`Team ${b}`, `Team ${a}`] : [`Team ${a}`, `Team ${b}`],
+            teams: turn ? [idB, `ps-team-${a}`] : [`ps-team-${a}`, idB],
+            names: turn ? [nameB, `Team ${a}`] : [`Team ${a}`, nameB],
             winner: turn ? 1 : 0,
             score: turn ? [1, 2] : [2, 1],
           });
@@ -277,6 +283,53 @@ describe("the ratings", () => {
     expect(named[0]).toMatchObject({ name: "Old name", series: 1 });
     expect(named[0]!.rank).toBeUndefined();
     expect(await t.query(api.ratings.top, { game: "cs2" })).toEqual([]);
+  });
+
+  test("past League's 120 days a team is listed greyed, without a number, until 180", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW + 100 * DAY);
+    const t = await season();
+    await recompute(t);
+    const active = await t.query(api.ratings.top, { game: "lol" });
+    expect(active.map((r) => [r.rank, r.listed, !!r.idle])).toEqual([
+      [1, 1, false],
+      [2, 2, false],
+      [3, 3, false],
+      [4, 4, false],
+    ]);
+    vi.setSystemTime(NOW + 130 * DAY);
+    await recompute(t);
+    const idle = await t.query(api.ratings.top, { game: "lol" });
+    expect(idle.map((r) => r.team)).toEqual(["ps-team-1", "ps-team-2", "ps-team-3", "ps-team-4"]);
+    expect(idle.every((r) => r.idle && r.rank === undefined)).toBe(true);
+  });
+
+  test("a renamed team is rated as one under its new id; the old id points to it", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const t = await season({ renamed: true });
+    // Leaguepedia's renames, a page as full as the wiki's real table and an empty one after.
+    const day = new Date(NOW - 20.5 * 7 * DAY).toISOString().slice(0, 10);
+    const filler = Array.from({ length: 499 }, (_, i) => ({
+      title: { day: "2015-01-01", oldName: `Old ${i}`, newName: `New ${i}`, verb: "Rename" },
+    }));
+    const pages = [
+      [{ title: { day, oldName: "Team 4", newName: "Team Five", verb: "Rename" } }, ...filler],
+      [],
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ cargoquery: pages.shift() ?? [] })),
+    );
+    await settle(t.action(internal.leaguepedia.renames, {}));
+    await recompute(t);
+    const top = await t.query(api.ratings.top, { game: "lol" });
+    expect(top.map((r) => r.team)).toEqual(["ps-team-1", "ps-team-2", "ps-team-3", "ps-team-5"]);
+    expect(top[3]).toMatchObject({ name: "Team Five", series: 120, rank: 4 });
+    const [old] = await t.query(api.ratings.of, { ids: ["ps-team-4"] });
+    expect(old).toMatchObject({ name: "Team 4", into: { team: "ps-team-5", name: "Team Five" } });
+    expect(old!.rank).toBeUndefined();
+    expect(old!.rating).toBe(top[3]!.rating);
   });
 
   test("a day on which nothing changed writes nothing", async () => {

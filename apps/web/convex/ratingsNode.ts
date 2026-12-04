@@ -6,10 +6,15 @@ import { PANDA_GAMES } from "@bearing/domain/pandascore";
 import {
   TIERS,
   RECENT,
+  type TeamRename,
+  joinSuccessors,
   playerEloOf,
   ratedOf,
+  rosterMarksOf,
   strengthOptionsFor,
   strengthsOf,
+  successorRows,
+  successorsOf,
 } from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { v } from "convex/values";
@@ -26,6 +31,7 @@ import {
   lineupsBy,
   mergeCopy,
   mondayOf,
+  recentOnly,
   seriesOf,
   shownLeagues,
   spansOf,
@@ -181,6 +187,21 @@ async function resultsOf(
   return rows;
 }
 
+/**
+ * League's renames as `leaguepedia.renames` last kept them (RATINGS-V2.md §5.5); none for the
+ * other games, or before the first are kept.
+ */
+async function renamesOf(ctx: ActionCtx, game: string, metas: Meta[]): Promise<TeamRename[]> {
+  const file = game === "lol" ? metas.find((m) => m.key === "renames:lol")?.file : undefined;
+  const blob = file ? await ctx.storage.get(file) : null;
+  if (!blob) return [];
+  try {
+    return JSON.parse(await blob.text()) as TeamRename[];
+  } catch {
+    return [];
+  }
+}
+
 /** Write a list in batches through a mutation. */
 async function inBatches<T>(list: T[], size: number, write: (part: T[]) => Promise<unknown>) {
   for (let i = 0; i < list.length; i += size) await write(list.slice(i, i + size));
@@ -304,7 +325,11 @@ export const rate = internalAction({
       // start.gg's sets count only once switched on, after the backtest of RATINGS.md §15.
       const startgg = process.env.STARTGG_RATINGS === "on";
       const stored = await resultsOf(ctx, game, metas, started, !!walking);
-      const { list, names } = seriesOf(stored, lineupAt, { startgg });
+      const { list: played, names } = seriesOf(stored, lineupAt, { startgg });
+      // RATINGS-V2.md §5.5: a team that carries on under a new id is rated as one with it, by
+      // its line-ups and, for League, by Leaguepedia's renames (`leaguepedia.renames`).
+      const successors = successorsOf(game, played, await renamesOf(ctx, game, metas));
+      const list = joinSuccessors(played, successors);
 
       // A run that goes on with the walk leaves the strengths as the run before it wrote them.
       if (!walking) {
@@ -316,11 +341,17 @@ export const rate = internalAction({
         );
         // The player Elo over every year, blended in (RATINGS-V2.md §11.1).
         const elo = playerEloOf(list.filter((r) => r.at < now));
-        // A side known only from start.gg counts in the fit, and is not written.
-        const all: Rated[] = ratedOf(game, model, names, now, {
+        // A side known only from start.gg counts in the fit, and is not written. The table's
+        // rules place the rest (RATINGS-V2.md §11.3): active windows and the roster core.
+        const rows: Rated[] = ratedOf(game, model, names, now, {
           placeable: (team) => !startggOnly(team),
           elo,
-        }).filter((r) => !startggOnly(r.team));
+          marks: rosterMarksOf(game, list, now),
+        });
+        const all = [
+          ...rows,
+          ...successorRows(rows, recentOnly(successors, played, now), names),
+        ].filter((r) => !startggOnly(r.team));
         await inBatches(all, WRITE, (ratings) =>
           ctx.runMutation(internal.ratings.putRatings, { ratings }),
         );

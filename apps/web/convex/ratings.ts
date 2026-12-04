@@ -93,6 +93,11 @@ export const rated = v.object({
   league: v.optional(v.string()),
   smoother: v.optional(v.number()),
   elo: v.optional(v.number()),
+  listed: v.optional(v.number()),
+  idle: v.optional(v.boolean()),
+  left: v.optional(v.object({ team: v.string(), name: v.string() })),
+  rebuilt: v.optional(v.boolean()),
+  into: v.optional(v.object({ team: v.string(), name: v.string() })),
 });
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -358,6 +363,11 @@ function fields(r: Infer<typeof rated>) {
     r.league ?? null,
     r.smoother ?? null,
     r.elo ?? null,
+    r.listed ?? null,
+    r.idle ?? null,
+    r.left ? [r.left.team, r.left.name] : null,
+    r.rebuilt ?? null,
+    r.into ? [r.into.team, r.into.name] : null,
   ];
 }
 
@@ -759,15 +769,24 @@ export const of = query({
   },
 });
 
-/** A game's fifty best-rated teams, in order: only teams with a place. */
+/**
+ * A game's table as listed (RATINGS-V2.md §11.3), in rating order: the placed teams with their
+ * number and, among them, the greyed ones without (`idle`), fifty rows at most. Until the rows
+ * have been written with the table's rules (`listed`), the placed teams alone, as before.
+ */
 export const top = query({
   args: { game: disciplineId },
   returns: v.array(rated),
   handler: async (ctx, { game }) => {
-    const rows = await ctx.db
+    let rows = await ctx.db
       .query("ratings")
-      .withIndex("by_game_and_rank", (q) => q.eq("game", game).gte("rank", 1))
+      .withIndex("by_game_and_listed", (q) => q.eq("game", game).gte("listed", 1))
       .take(50);
+    if (!rows.length)
+      rows = await ctx.db
+        .query("ratings")
+        .withIndex("by_game_and_rank", (q) => q.eq("game", game).gte("rank", 1))
+        .take(50);
     return rows.map(({ _id, _creationTime, ...doc }) => doc);
   },
 });

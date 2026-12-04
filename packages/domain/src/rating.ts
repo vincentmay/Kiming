@@ -350,6 +350,20 @@ export interface Rated extends TeamRating {
    */
   smoother?: number;
   elo?: number;
+  /**
+   * Kiming Rating v2's table (RATINGS-V2.md §11.3, `predict/table.ts`). `listed`: its position
+   * among the teams the table lists, placed and greyed alike, in rating order; `rank` is the
+   * placed teams' number alone. `idle`: listed but greyed, without a series in its game's active
+   * window (90 or 120 days). Absent on rows written before phase 2.
+   */
+  listed?: number;
+  idle?: boolean;
+  /** The core of its last line-up has since played for this team, and it has not: not placed. */
+  left?: { team: string; name: string };
+  /** It kept only a minority of its line-up, and is within its 10 series since. */
+  rebuilt?: boolean;
+  /** An id that carries on as another (a rename): that one, whose rating this row repeats. */
+  into?: { team: string; name: string };
 }
 
 /**
@@ -370,6 +384,11 @@ export function rounded(r: Rated): Rated {
     ...(r.league !== undefined && { league: r.league }),
     ...(r.smoother !== undefined && { smoother: Math.round(r.smoother) }),
     ...(r.elo !== undefined && { elo: Math.round(r.elo) }),
+    ...(r.listed !== undefined && { listed: r.listed }),
+    ...(r.idle && { idle: true }),
+    ...(r.left && { left: { team: r.left.team, name: r.left.name } }),
+    ...(r.rebuilt && { rebuilt: true }),
+    ...(r.into && { into: { team: r.into.team, name: r.into.name } }),
   };
 }
 

@@ -42,6 +42,23 @@ export interface LpRename {
   day: string;
   oldName: string;
   newName: string;
+  /** "rename", "rebrand", "acquire", …: only in `allRenamesUrl`'s answer. */
+  verb?: string;
+}
+
+/**
+ * The whole table of renames, the oldest first, 500 to a page (about 1,300 rows in December
+ * 2026): what Kiming Rating v2 joins a renamed team's two ids by (RATINGS-V2.md §5.5).
+ */
+export function allRenamesUrl(offset = 0): string {
+  return cargo(
+    {
+      tables: "TeamRenames",
+      fields: "Date=day,OriginalName=oldName,NewName=newName,Verb=verb",
+      order_by: "Date,OriginalName",
+    },
+    offset,
+  );
 }
 
 /** Every rename from or to these teams. */
