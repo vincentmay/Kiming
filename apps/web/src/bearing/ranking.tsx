@@ -18,11 +18,13 @@ import {
   rangeOf,
 } from "./charts";
 import { AboutRatings } from "./about-ratings";
+import { LiveChange } from "./chess-ratings";
 import { LeaguePicks, Leagues } from "./leagues";
 import { Back, Go } from "./links";
 import { CardSky } from "./sky";
 import { FollowButton } from "./team";
 import {
+  KIMING_LIVE,
   KIMING_RATING,
   type Place,
   type System,
@@ -100,6 +102,8 @@ export function PlaceRows({
         const sub = full
           ? [
               p.note,
+              // Kiming's live rating: the FIDE rating it rests on, named as FIDE's.
+              p.fide !== undefined ? `FIDE ${p.fide}` : undefined,
               p.series ? `${p.series} series` : undefined,
               p.lastPlayed ? `last ${times.date(p.lastPlayed)}` : undefined,
             ].filter(Boolean)
@@ -131,6 +135,7 @@ export function PlaceRows({
                   <small aria-label={`give or take ${p.deviation}`}> ±{p.deviation}</small>
                 ) : null}
               </span>
+              {p.delta ? <LiveChange change={p.delta} /> : null}
               {scale && p.deviation ? (
                 <RangeBar value={p.value} deviation={p.deviation} {...scale} />
               ) : null}
@@ -152,7 +157,18 @@ export function PlaceRows({
   );
 }
 
-/** The systems of a game as tabs, where it has more than one. */
+/** Chess's tables by time control, in this order. */
+const SPEED_TABS: { speed: NonNullable<System["speed"]>; label: string }[] = [
+  { speed: "standard", label: "Standard" },
+  { speed: "rapid", label: "Rapid" },
+  { speed: "blitz", label: "Blitz" },
+  { speed: "overall", label: "Overall" },
+];
+
+/**
+ * The systems of a game as tabs, where it has more than one. Chess's tables are picked by time
+ * control, and then by who keeps them: FIDE's list, or Kiming's live rating beside it.
+ */
 export function SystemTabs({
   systems,
   value,
@@ -163,6 +179,37 @@ export function SystemTabs({
   onChange: (id: SystemId) => void;
 }) {
   if (systems.length < 2) return null;
+  if (systems.every((s) => s.speed)) {
+    const current = systems.find((s) => s.id === value) ?? systems[0]!;
+    const speeds = SPEED_TABS.filter((t) => systems.some((s) => s.speed === t.speed));
+    const keepers = systems.filter((s) => s.speed === current.speed);
+    const pickSpeed = (speed: string) => {
+      const same = systems.filter((s) => s.speed === speed);
+      const next = same.find((s) => s.keeper === current.keeper) ?? same[0];
+      if (next) onChange(next.id);
+    };
+    return (
+      <div className="bx-rr-seg" data-two={keepers.length > 1 ? "" : undefined}>
+        <Segmented
+          label="Time control"
+          value={current.speed!}
+          onChange={pickSpeed}
+          options={speeds.map((t) => ({ value: t.speed, label: t.label }))}
+        />
+        {keepers.length > 1 ? (
+          <Segmented
+            label="Whose rating"
+            value={current.id}
+            onChange={onChange}
+            options={keepers.map((s) => ({
+              value: s.id,
+              label: s.keeper === "Kiming" ? KIMING_LIVE : (s.keeper ?? s.tab),
+            }))}
+          />
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="bx-rr-seg">
       <Segmented

@@ -257,6 +257,8 @@ export interface LivePlace {
   fide?: number;
   /** Rated games Kiming has counted since. */
   games?: number;
+  /** Kiming's change since FIDE's rating, whole (not for the overall view). */
+  change?: number;
 }
 
 /**
@@ -284,6 +286,7 @@ export function livePlaces(
       rating: Math.round(liveRating(state, view)!),
       fide: list!.base,
       games: list!.games,
+      change: Math.round(list!.delta),
     });
   }
   return rankPlaces(rated, limit);

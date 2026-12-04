@@ -19,7 +19,16 @@ import { type KeyboardEvent, type ReactNode, useId, useMemo, useState } from "re
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Clock3, Flag, Trophy, TrendingDown, TrendingUp } from "lucide-react";
 import { CONFIRMED_WITHIN } from "@bearing/domain/freshness";
-import { RECENT, chessChance, speedOf, teamChance } from "@bearing/domain/predict";
+import {
+  CHESS_LIVE_MODEL,
+  RECENT,
+  chessChance,
+  liveRating,
+  speedOf,
+  teamChance,
+} from "@bearing/domain/predict";
+import { reader } from "../lib/backend";
+import { useChessLive } from "../lib/live-rating";
 import { type Rated, isPredicted } from "@bearing/domain/rating";
 import { useHistory, useMeetings } from "../lib/meetings";
 import { useRatingGroups, useRatingsOf } from "../lib/ratings";
@@ -896,20 +905,27 @@ function ChanceCap({ rough, chess }: { rough?: boolean; chess?: boolean }) {
 }
 
 /**
- * The chances of a game of chess, from the players' FIDE ratings: White's edge, and a draw
- * that grows with the players' level and shrinks with a faster clock (RATINGS.md §8). Where it
- * is not yet known who has White, either way round is as likely.
+ * The chances of a game of chess, from the players' Kiming live ratings (RATINGS-V2.md §8.2:
+ * they forecast better than FIDE's lists): White's edge, and a draw that grows with the players'
+ * level and shrinks with a faster clock. The FIDE rating the event gives a player is their list,
+ * as in the chance kept for scoring (`convex/forecasts.ts`). Where it is not yet known who has
+ * White, either way round is as likely.
  */
 function ChessChance({ view, board }: { view: MatchView; board: Board }) {
   const [a, b] = view.sides;
+  const { states, loading } = useChessLive([a?.id, b?.id]);
   const pa = a?.id ? board.atlas.player(a.id) : undefined;
   const pb = b?.id ? board.atlas.player(b.id) : undefined;
   const fa = pa?.rating?.system === "FIDE" ? pa.rating.value : undefined;
   const fb = pb?.rating?.system === "FIDE" ? pb.rating.value : undefined;
-  if (!a || !b || !fa || !fb) return null;
+  // As the store keeps a chance: only with both FIDE ratings (the sample's are lists of its own).
+  if (!a || !b || loading || (reader && (!fa || !fb))) return null;
   const t = view.tournament;
   const speed = speedOf(t.name, t.timeControl?.speed);
-  const odds = chessChance(fa, fb, speed, view.match.games[0]?.firstSide);
+  const la = liveRating(states.get(a.id ?? "") ?? {}, speed, fa);
+  const lb = liveRating(states.get(b.id ?? "") ?? {}, speed, fb);
+  if (la === undefined || lb === undefined) return null;
+  const odds = chessChance(la, lb, speed, view.match.games[0]?.firstSide, CHESS_LIVE_MODEL);
   return (
     <Block cap={<ChanceCap chess />}>
       <Odds a={a} b={b} win={odds.win} draw={odds.draw} />

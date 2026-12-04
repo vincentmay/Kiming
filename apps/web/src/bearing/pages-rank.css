@@ -217,6 +217,104 @@
   font-weight: 650;
   color: var(--ink3);
 }
+/* Kiming's change to a live chess rating since FIDE's: up in the accent, down quietly. */
+.bx-rr-v .bx-rr-d {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx-rr-v .bx-rr-d[data-up] {
+  color: var(--accent);
+}
+/* A chess player's ratings: FIDE's lists, and Kiming's live rating beside each. */
+.bx .bx-crt {
+  padding: 4px 18px 6px;
+  max-width: 560px;
+}
+.bx-crt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 112px;
+  gap: 12px;
+  align-items: center;
+  min-height: 50px;
+  padding-block: 6px;
+  box-shadow: inset 0 1px 0 var(--hair);
+  font-variant-numeric: tabular-nums;
+}
+.bx .bx-crt-k {
+  display: grid;
+  gap: 1px;
+  color: var(--ink);
+}
+.bx .bx-crt-k small {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+  font-variant-numeric: normal;
+}
+.bx-crt-row > :nth-child(n + 2) {
+  text-align: right;
+  justify-self: end;
+}
+.bx-crt-row b {
+  font-size: 15px;
+  font-weight: 750;
+}
+.bx-crt-row > span {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx .bx-crt-head {
+  min-height: 36px;
+  box-shadow: none;
+}
+.bx .bx-crt-head > span {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.bx .bx-crt-live {
+  display: grid;
+  justify-items: end;
+  color: var(--ink);
+}
+.bx .bx-crt-live > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.bx .bx-crt-live .bx-rr-d {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx .bx-crt-live .bx-rr-d[data-up] {
+  color: var(--accent);
+}
+.bx .bx-crt-row[data-idle] .bx-crt-live > span {
+  color: var(--ink3);
+}
+.bx .bx-crt-all b {
+  color: var(--ink2);
+}
+/* Chess: the time control, and beside it whose rating. */
+.bx-rr-seg[data-two] {
+  max-width: 680px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bx-rr-seg[data-two] > .bx-seg:first-child {
+  flex: 3 1 300px;
+}
+.bx-rr-seg[data-two] > .bx-seg + .bx-seg {
+  flex: 2 1 220px;
+}
 .bx .bx-rr-all {
   width: 100%;
   min-height: 48px;

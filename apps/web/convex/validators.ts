@@ -632,6 +632,7 @@ export const livePlace = v.object({
   rating: v.number(),
   fide: v.optional(v.number()),
   games: v.optional(v.number()),
+  change: v.optional(v.number()),
 });
 
 export const follow = v.object({
