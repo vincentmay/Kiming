@@ -336,7 +336,93 @@ past map scores (half-life 180 days) shrunk toward the role average by a prior w
 (empirical Bayes; 15 is about (1 − ρ)/ρ for a single map's reliability ρ ≈ 0.06 found in §5.2).
 A side's value is the mean of its five players.
 
-<!-- RESULTS -->
+### 5.2 Is it the player's? Reliability, stability, roles (P1–P4, P6)
+
+Players with 20+ maps in a calendar year, 2021–2025, medians over the years (`reliab.ts`).
+"Moved" means the team the player played most for differs between the two years.
+
+**Dota 2** (about 1,100–1,500 such players a year, median 95 maps each):
+
+| Score | Year reliability (P1) | Maps for 0.7 | Year→next r: stayed / **moved** [n] (P2) | Won − lost, in map SDs (P3) | r with team's win rate (P3) | Top 50 by role, pos 1–5 (P4) | 80% interval holds next year (P6) |
+|---|--:|--:|---|--:|--:|---|--:|
+| `box` | 0.86 | 35 | 0.50 / **0.40** [1,119 / 2,158] | 1.19 | 0.56 | 12 10 12 8 8 | 53% |
+| `boxhero` | 0.76 | 70 | 0.50 / **0.37** | 1.09 | 0.56 | 18 6 11 8 7 | 58% |
+| `share` | **0.90** | **25** | 0.50 / **0.47** | **0.03** | **0.06** | 16 15 10 3 6 | 47% |
+| `opp` | 0.84 | 43 | 0.47 / **0.33** | 1.21 | 0.66 | 10 13 18 3 6 | 59% |
+| `lane` | 0.84 | 41 | 0.33 / **0.22** | 0.37 | 0.40 | 4 15 18 6 7 | 62% |
+| `win` | 0.75 | 72 | 0.55 / **0.35** | 1.54 | 0.78 | 11 10 9 8 12 | 61% |
+| `rapm` (results only) | 0.70 | 97 | 0.64 / **0.38** | – | 0.64 | – | – |
+| `hybrid` (RAPM, box prior) | 0.70 | 95 | 0.62 / **0.38** | – | 0.66 | – | – |
+
+<!-- LOL RELIAB -->
+
+What it says:
+
+- **Within a year, every statistic-based score is reliable** (0.75–0.90 over a season's ~95
+  maps; 25–70 maps reach 0.7). Win impact from results reaches 0.70 only because teammates share
+  it: its split halves agree largely because the same team won in both.
+- **Across a change of team, none holds well.** For players who moved, year-to-year
+  correlations are 0.22–0.47, against 0.33–0.64 for those who stayed. The best is `share`
+  (0.47 / 0.50: almost no drop), the only score whose stability does not depend on staying.
+  Results-only win impact (`rapm`) falls from 0.64 to 0.38: much of it was the team.
+- **Box scores restate the result.** A player's `box` is 1.2 SDs higher in won maps than in lost
+  ones, and a player's yearly `box` correlates 0.56 with the team's win rate (`win`, built to
+  follow winning, 0.78). `share` is free of that (0.03 SD; r = 0.06), as it must be: a share is
+  measured against one's own team.
+- **Role fairness differs.** `box` and `win` spread the top 50 across all five positions;
+  `share`, `opp` and `lane` hardly admit supports (3–7 of 50 for position 4 or 5): standardising
+  within role equalises means and spreads, but not who stands out at the top.
+- **Intervals from one year are too narrow.** An empirical-Bayes 80% interval for next year's
+  mean holds only 47–62% of the time: players' levels move between years by more than sampling
+  noise. An honest interval must add that drift (or be built from the year-to-year spread).
+
+### 5.3 Does it improve forecasts? (P5)
+
+Walk-forward map forecasts, test window 2025-01 to 2026-11, log-loss (lower is better); Δ is the
+paired difference to the base with its 95% interval; "roster changed" are maps where a side
+fielded a player with fewer than 3 maps for that team in the 60 days before (`forecast.ts`).
+
+**Dota 2**, 24,521 test maps (11,959 with a changed roster). Against a team Elo:
+
+| Model | Test log-loss | Δ, all | Δ, roster changed | Δ, settled |
+|---|--:|---|---|---|
+| team Elo | 0.6653 | base | base | base |
+| player Elo from results (`pelo`) | **0.6449** | **−0.0204** [−0.0237, −0.0170] | **−0.0294** [−0.0347, −0.0239] | −0.0118 [−0.0152, −0.0085] |
+| `box` alone | 0.6741 | +0.0089 [+0.0052, +0.0124] | +0.0015 | +0.0159 |
+| team + `box` | 0.6602 | −0.0051 [−0.0064, −0.0038] | −0.0087 | −0.0017 |
+| team + `opp` | 0.6590 | −0.0062 [−0.0076, −0.0049] | −0.0103 | −0.0024 |
+| team + `boxhero` | 0.6598 | −0.0055 [−0.0067, −0.0042] | −0.0095 | −0.0016 |
+| team + `win` | 0.6608 | −0.0045 [−0.0060, −0.0029] | −0.0094 | +0.0001 |
+| team + `lane` | 0.6622 | −0.0031 [−0.0040, −0.0021] | −0.0046 | −0.0016 |
+| team + `share` | 0.6638 | −0.0015 [−0.0021, −0.0008] | −0.0022 | −0.0008 |
+
+Against the player Elo (`team + pelo`, 0.6449), adding any performance rating:
+
+| Added | Δ, all | Δ, roster changed | Δ, settled |
+|---|---|---|---|
+| `box` | −0.0003 [−0.0008, +0.0003] | −0.0006 [−0.0015, +0.0003] | −0.0000 |
+| `boxhero` | −0.0004 [−0.0009, +0.0001] | −0.0008 [−0.0015, +0.0000] | −0.0000 |
+| `opp` | −0.0003 [−0.0009, +0.0004] | −0.0005 [−0.0016, +0.0006] | −0.0001 |
+| `lane` | −0.0003 [−0.0008, +0.0002] | −0.0002 [−0.0009, +0.0005] | −0.0004 |
+| `share` | −0.0001 [−0.0005, +0.0002] | −0.0000 [−0.0007, +0.0006] | −0.0002 |
+| `win` | +0.0001 [−0.0004, +0.0007] | −0.0002 [−0.0012, +0.0006] | +0.0005 |
+| `box` + `share` + `opp` | −0.0003 [−0.0010, +0.0004] | −0.0004 [−0.0015, +0.0007] | −0.0002 |
+
+Sensitivity (read on test, so not a choice): a shorter memory (half-life 90 days, prior 5 maps)
+gives `box` −0.0007 [−0.0014, −0.0000] overall and −0.0014 where rosters changed; a longer one
+(365 days, prior 30) gives −0.0001. Recent statistics carry a trace of form, nothing more.
+
+What it says:
+
+- **Players matter, and results alone find it.** Rating each player from results and averaging
+  the five beats rating the team by 0.020 log-loss, most where rosters changed (0.029), because a
+  player's record follows them to the next team (round 1 found the same inside the shipped model).
+- **Statistics know less than results, and nothing beyond them.** On top of a team Elo,
+  statistics help (−0.0015 to −0.0062), mostly by the same mechanism, carrying players across
+  roster changes. On top of the player Elo, no performance rating adds anything distinguishable
+  from zero. This is TrueSkill 2's test (§2.5), and in professional Dota 2 it fails.
+
+<!-- SHIP RESULTS -->
 
 ## 6. Per game: method, minimum data, verdict
 
