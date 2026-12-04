@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 import type { Match, Player, Tournament } from "@bearing/domain";
 import {
+  CHESS_LIVE_MODEL,
+  CHESS_LIVE_MODEL_NAME,
   chessChance,
   coinChance,
   fideChance,
@@ -384,9 +386,11 @@ describe("chess", () => {
       matches: [board("live")],
     });
     const [row] = await kept(t, "lichess-g1");
-    const shown = chessChance(2650, 2550, "rapid", 0);
+    // No live rating yet: the FIDE ratings the event gives, through the live rating's model.
+    const shown = chessChance(2650, 2550, "rapid", 0, CHESS_LIVE_MODEL);
     expect(row).toMatchObject({
       game: "chess",
+      model: CHESS_LIVE_MODEL_NAME,
       win: shown.win,
       draw: shown.draw,
       loss: shown.loss,

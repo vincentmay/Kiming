@@ -1,6 +1,9 @@
 import {
-  CHESS_MODEL_NAME,
+  CHESS_LIVE_MODEL,
+  CHESS_LIVE_MODEL_NAME,
   type End,
+  type LiveState,
+  liveRating,
   type Summary,
   addTo,
   chessChance,
@@ -48,8 +51,8 @@ import { disciplineId, type match } from "./validators";
  * start.gg) when its row first says it is over and who won. A chance is settled once; one never
  * settled (a forfeit, a match called off) is simply never scored.
  *
- * Cost: one read of the match's event, two to three of ratings or players and one write when a
- * match begins; one read and two writes when it is settled. Nothing at all on the writes of a
+ * Cost: one read of the match's event, two to four of ratings or players (a game of chess: its
+ * two players and their two live ratings, `chessLive.ts`) and one write when a match begins; one read and two writes when it is settled. Nothing at all on the writes of a
  * match that neither begins nor ends.
  */
 
@@ -57,7 +60,7 @@ type MatchDoc = Infer<typeof match>;
 type Event = Doc<"tournaments">["doc"];
 
 /** A single game of chess between two players, as `ChessChance` shows a chance for. */
-function isBoard(doc: MatchDoc): boolean {
+export function isBoard(doc: MatchDoc): boolean {
   return (
     doc.sides.length === 2 &&
     doc.bestOf === 1 &&
@@ -237,12 +240,24 @@ async function chessForecast(
   if (!fa || !fb) return undefined;
   const speed = speedOf(event.name, event.timeControl?.speed);
   const white = doc.games[0]?.firstSide;
-  const c = chessChance(fa, fb, speed, white);
+  // RATINGS-V2.md §8.2: the Kiming live ratings forecast better than FIDE's lists in every time
+  // control, so the chance is theirs, with the FIDE rating the event gives each player as their
+  // list (`liveRating`): the same the game's page shows (`ChessChance`).
+  const [la, lb] = await Promise.all(
+    ids.map(async (player, i) => {
+      const row = await ctx.db
+        .query("chessLive")
+        .withIndex("by_player", (q) => q.eq("player", player))
+        .first();
+      return liveRating((row?.lists as LiveState | undefined) ?? {}, speed, i ? fb : fa)!;
+    }),
+  );
+  const c = chessChance(la!, lb!, speed, white, CHESS_LIVE_MODEL);
   return {
     key: doc.id,
     game: "chess",
     tier: event.tier,
-    model: CHESS_MODEL_NAME,
+    model: CHESS_LIVE_MODEL_NAME,
     keptAt: now,
     at: Date.parse(doc.scheduledAt),
     bestOf: doc.bestOf,
@@ -251,7 +266,7 @@ async function chessForecast(
     draw: c.draw,
     loss: c.loss,
     firm: true,
-    inputs: [{ rating: fa }, { rating: fb }],
+    inputs: [{ rating: la! }, { rating: lb! }],
     speed,
     ...(white !== undefined && { white }),
     base: fideChance(fa, fb),

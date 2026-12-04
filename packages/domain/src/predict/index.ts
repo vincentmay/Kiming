@@ -4,6 +4,8 @@
  * - `strength.ts`: team (and player) strengths for CS2, League and Rocket League (§4.5–4.7, §7).
  * - `forecast.ts` and `series.ts`: the chance before a series, from two strengths (§4.2, §5).
  * - `chess.ts`: a game of chess from FIDE ratings, draws included (§8).
+ * - `chess-live.ts`: Kiming's live chess rating per time control, and the overall view
+ *   (RATINGS-V2.md §8).
  * - `season.ts`: strength of schedule and results against expectation (§9).
  * - `shown.ts`: the chance a match's page shows, as it is also kept for scoring (§5, §8).
  * - `score.ts`: those kept chances scored once the results are in (§2.7, §3.3).
@@ -27,6 +29,7 @@ import {
 } from "./strength.ts";
 
 export * from "./chess.ts";
+export * from "./chess-live.ts";
 export * from "./elo.ts";
 export * from "./forecast.ts";
 export * from "./regions.ts";

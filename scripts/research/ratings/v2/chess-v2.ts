@@ -109,7 +109,7 @@ export function minimize(
 type Source = (g: ChessGame, i: number) => { rw: number; rb: number } | undefined;
 
 /** Walks the games in order and gives each game's ratings as a model saw them before it. */
-function ratingsOf(
+export function ratingsOf(
   games: ChessGame[],
   o: { blend?: Record<string, number>; k?: number; kiming?: { k: number; kOff: number } },
 ): ({ rw: number; rb: number } | undefined)[] {

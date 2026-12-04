@@ -1,0 +1,205 @@
+/// <reference types="vite/client" />
+import type { Match, Player, Tournament } from "@bearing/domain";
+import {
+  CHESS_LIVE_MODEL,
+  CHESS_LIVE_MODEL_NAME,
+  LIVE,
+  chessChance,
+} from "@bearing/domain/predict";
+import { convexTest } from "convex-test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { api, internal } from "./_generated/api";
+import schema from "./schema";
+
+/**
+ * Kiming's live chess rating as the store keeps it (`chessLive.ts`): fed by the games a read of
+ * rounds finds over, once each, never by an online event; the tables put together daily and moved
+ * as games end; the chance of a game from the two live ratings.
+ */
+
+const modules = import.meta.glob("./**/*.ts");
+const NOW = Date.UTC(2026, 11, 4, 18);
+const DAY = 24 * 60 * 60 * 1000;
+const E = (d: number) => 1 / (1 + 10 ** (-d / 400));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function live() {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  const t = convexTest(schema, modules);
+  await t.run(async (ctx) => {
+    await ctx.db.insert("source", { kind: "live", loadedAt: NOW, generation: 1, loading: false });
+  });
+  return t;
+}
+type T = Awaited<ReturnType<typeof live>>;
+
+const event = (name = "Tata Steel Chess 2027 | Masters"): Tournament => ({
+  id: "ev-chess",
+  discipline: "chess",
+  name,
+  short: "Tata Steel",
+  tier: "S",
+  organizer: "",
+  location: null,
+  start: "2026-12-01",
+  end: "2026-12-10",
+  participantIds: [],
+  stages: [],
+  timeControl: { speed: "standard" },
+  provenance: { source: "Lichess", checkedAt: "2026-12-04T12:00:00Z" },
+});
+
+const player = (id: string, value?: number): Player => ({
+  kind: "player",
+  id,
+  discipline: "chess",
+  handle: id,
+  name: `Player ${id}`,
+  country: "NO",
+  ...(value && { rating: { system: "FIDE", value } }),
+});
+
+function board(
+  id: string,
+  sides: [string, string],
+  status: Match["status"],
+  winner?: 0 | 1 | "draw",
+  at = NOW - 3 * 60 * 60 * 1000,
+): Match {
+  return {
+    id,
+    tournamentId: "ev-chess",
+    stageId: "rounds",
+    roundId: "lichess-r1",
+    scheduledAt: new Date(at).toISOString(),
+    bestOf: 1,
+    status,
+    sides: sides.map((competitorId) => ({ competitorId })),
+    games: [{ label: "Board 1", status, firstSide: 0, ...(winner !== undefined && { winner }) }],
+  };
+}
+
+const store = (t: T, matches: Match[], competitors: Player[], tournament = event()) =>
+  t.mutation(internal.lichess.store, { tournament, competitors, matches });
+
+const states = (t: T, players: string[]) => t.query(api.chessLive.of, { players });
+
+describe("fed by the games over", () => {
+  test("a game over moves both players once; read again it counts for nothing", async () => {
+    const t = await live();
+    const players = [player("fide-1", 2700), player("fide-2", 2500)];
+    await store(t, [board("g1", ["fide-1", "fide-2"], "live")], players);
+    expect(await states(t, ["fide-1", "fide-2"])).toEqual([]);
+    await store(t, [board("g1", ["fide-1", "fide-2"], "finished", 1)], players);
+    const k = LIVE.k * 0.5;
+    const [a, b] = await states(t, ["fide-1", "fide-2"]);
+    expect(a?.lists.standard?.base).toBe(2700);
+    expect(a?.lists.standard?.delta).toBeCloseTo(-k * E(200), 10);
+    // Both from 2400 on: K halved for both.
+    expect(b?.lists.standard?.delta).toBeCloseTo(k * E(200), 10);
+    expect(a?.lists.standard?.games).toBe(1);
+    // The same game read over again.
+    await store(
+      t,
+      [{ ...board("g1", ["fide-1", "fide-2"], "finished", 1), stream: { label: "x", url: "y" } }],
+      players,
+    );
+    expect((await states(t, ["fide-1"]))[0]?.lists.standard?.games).toBe(1);
+  });
+
+  test("a game first read over counts; online events, names alone and old games do not", async () => {
+    const t = await live();
+    const players = [player("fide-1", 2700), player("fide-2", 2500), player("lichess-anon", 2400)];
+    await store(t, [board("g1", ["fide-1", "fide-2"], "finished", "draw")], players);
+    expect((await states(t, ["fide-1"]))[0]?.lists.standard?.games).toBe(1);
+    await store(
+      t,
+      [board("g2", ["fide-1", "fide-2"], "finished", 0)],
+      players,
+      event("Titled Tuesday Blitz December 1"),
+    );
+    await store(t, [board("g3", ["fide-1", "lichess-anon"], "finished", 0)], players);
+    await store(t, [board("g4", ["fide-1", "fide-2"], "finished", 0, NOW - 30 * DAY)], players);
+    expect((await states(t, ["fide-1"]))[0]?.lists.standard?.games).toBe(1);
+  });
+});
+
+describe("the chance of a game", () => {
+  test("from the two live ratings, under the live model's name", async () => {
+    const t = await live();
+    const players = [player("fide-1", 2700), player("fide-2", 2500)];
+    await store(t, [board("g1", ["fide-1", "fide-2"], "finished", 1)], players);
+    await store(t, [board("g2", ["fide-2", "fide-1"], "live")], players);
+    const [row] = await t.run((ctx) =>
+      ctx.db
+        .query("forecasts")
+        .withIndex("by_key", (q) => q.eq("key", "g2"))
+        .collect(),
+    );
+    const [a, b] = await states(t, ["fide-2", "fide-1"]);
+    const la = 2500 + a!.lists.standard!.delta;
+    const lb = 2700 + b!.lists.standard!.delta;
+    const c = chessChance(la, lb, "standard", 0, CHESS_LIVE_MODEL);
+    expect(row).toMatchObject({
+      model: CHESS_LIVE_MODEL_NAME,
+      inputs: [{ rating: la }, { rating: lb }],
+    });
+    expect(row?.win).toBeCloseTo(c.win, 12);
+  });
+});
+
+describe("the tables", () => {
+  test("put together daily from FIDE's lists and the games; moved as games end", async () => {
+    const t = await live();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("fide", {
+        kind: "top",
+        day: "2026-12-03",
+        asked: 3,
+        players: [{ id: "fide-9", name: "Listed Only", country: "US" }],
+        standard: [{ id: "fide-9", rank: 1, rating: 2790 }],
+        rapid: [],
+        blitz: [{ id: "fide-9", rank: 1, rating: 2850 }],
+      });
+      // Idle in classical for over a year: off the classical table, still rated.
+      await ctx.db.insert("chessLive", {
+        player: "fide-5",
+        lists: { standard: { base: 2800, delta: 0, games: 9, last: NOW - 400 * DAY } },
+        standard: 2800,
+        at: NOW - 400 * DAY,
+      });
+    });
+    await store(
+      t,
+      [board("g1", ["fide-1", "fide-2"], "finished", 0)],
+      [player("fide-1", 2700), player("fide-2", 2500)],
+    );
+    await t.mutation(internal.chessLive.rebuild, {});
+    const top = await t.query(api.chessLive.top, {});
+    expect(top?.standard.map((p) => p.id)).toEqual(["fide-9", "fide-1", "fide-2"]);
+    expect(top?.standard[0]).toMatchObject({ rank: 1, rating: 2790, fide: 2790, games: 0 });
+    expect(top?.blitz.map((p) => p.id)).toEqual(["fide-9"]);
+    // Blitz half classical: 2850 and 2790.
+    expect(top?.blitz[0]?.rating).toBe(2820);
+    expect(top?.overall[0]).toMatchObject({
+      id: "fide-9",
+      rating: Math.round((2790 + 2850 / 4) / 1.25),
+    });
+    expect(top?.players.map((p) => p.id).sort()).toEqual(["fide-1", "fide-2", "fide-9"]);
+    expect(top?.players.find((p) => p.id === "fide-1")?.name).toBe("Player fide-1");
+
+    // A newcomer's win against the leader: in at once, without waiting for the day's job.
+    await store(
+      t,
+      [board("g2", ["fide-3", "fide-9"], "finished", 0)],
+      [player("fide-3", 2780), player("fide-9", 2790)],
+    );
+    const moved = await t.query(api.chessLive.top, {});
+    expect(moved?.standard.map((p) => p.id)).toEqual(["fide-3", "fide-9", "fide-1", "fide-2"]);
+    expect(moved?.players.some((p) => p.id === "fide-3")).toBe(true);
+  });
+});
