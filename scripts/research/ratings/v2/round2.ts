@@ -6,6 +6,7 @@
  *   node round2.ts regions <base> <spec…>            §4.8: Δ on test, split by same/cross region
  *   node round2.ts stages <base> <spec…>             §4.9: Δ on test by stage and tier
  *   node round2.ts stagecal <spec>                   §4.9: are finals more/less predictable?
+ *   node round2.ts versus <smoother> <b> <c>          §4.10: blend with b vs blend with c
  *   node round2.ts stagefit <spec>                   §4.9: does a stretch per stage help on test?
  *
  * Specs per game can differ: `lol=` prefixes are read as "League uses this spec instead", e.g.
@@ -273,6 +274,35 @@ function stagefit(spec: string) {
   }
 }
 
+/**
+ * `versus <smoother> <b> <c>`: §4.10's head-to-head of two partners for the smoother: the blend
+ * smoother+b against smoother+c, each with its own shared w chosen on 2022–2024; paired test Δ
+ * (negative: the blend with c is better).
+ */
+function versus(a: string, b: string, c: string) {
+  const sharedW = (x: string) => {
+    let best = 1;
+    let bl = Infinity;
+    for (const w of W) {
+      const m = GAMES.reduce((s, g) => s + ll(mixChances(tuneRows(rows(g, a)), tuneRows(rows(g, x)), w)), 0);
+      if (m < bl) [best, bl] = [w, m];
+    }
+    return best;
+  };
+  const wb = sharedW(b);
+  const wc = sharedW(c);
+  console.log(`Shared w: with ${b} ${wb}; with ${c} ${wc}
+`);
+  console.log(`| Game | Test log-loss, smoother + first | smoother + second | Δ second vs first [95% CI] |`);
+  console.log("|---|--:|--:|---|");
+  for (const g of GAMES) {
+    const A = testRows(rows(g, a));
+    const B = mixChances(A, testRows(rows(g, b)), wb);
+    const C = mixChances(A, testRows(rows(g, c)), wc);
+    console.log(`| ${GAME_NAME[g]} | ${fmt(ll(B))} | ${fmt(ll(C))} | ${ci(pairedDiff(B as Scored[], C as Scored[]))} |`);
+  }
+}
+
 if (import.meta.main) {
   const [cmd, ...a] = process.argv.slice(2);
   if (cmd === "blend") blend(a[0]!, a[1]!);
@@ -281,5 +311,6 @@ if (import.meta.main) {
   else if (cmd === "stages") stages(a[0]!, a.slice(1));
   else if (cmd === "stagecal") stagecal(a[0]!);
   else if (cmd === "stagefit") stagefit(a[0]!);
+  else if (cmd === "versus") versus(a[0]!, a[1]!, a[2]!);
   else console.error("usage: round2.ts blend|stack|regions|stages|stagecal …");
 }

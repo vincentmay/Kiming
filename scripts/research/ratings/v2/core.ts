@@ -16,6 +16,7 @@
  *   kf:e=0.002,s0=1            simplified Kalman filter: ε per day (logits²), σ0 (logits)
  *   bt:h=120,sd=1,p=2,lg=0     the shipped strengths: half-life, team sd, player sd, league sd
  *   ship                       the shipped strengths with production's per-game options
+ *   pelo:k=16                  round 2: Elo per player, a side = mean of its line-up (PLAYER-RATINGS.md)
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -39,6 +40,7 @@ import {
 import { filterModel } from "./filters.ts";
 import { regionOf } from "./regions.ts";
 import { elo2 } from "./elo2.ts";
+import { playerElo } from "./pelo.ts";
 import { Strengths as StrengthsX } from "./strength-x.ts";
 
 const OUT = join(DATA, "v2rows");
@@ -80,6 +82,8 @@ export function modelOf(spec: string, game: Game): Model {
         },
         { players: n("p", 2) > 0, league: n("lg", 0) > 0, reach: n("reach", 730) },
       );
+    case "pelo":
+      return playerElo({ name: spec, k: n("k", 16) });
     case "elok":
       return elo2({
         name: spec,
