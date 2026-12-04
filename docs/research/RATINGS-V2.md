@@ -910,9 +910,9 @@ With players (the shipped form), tuning Δ · test Δ against the 180-day smooth
   −0.008, tuning and test agreeing) and loses in Valorant and Siege. A random walk lets a team's
   level move between periods without forgetting old results; the decay forgets them.
 - **With players' parts, that gain disappears**: a random-walk team part on top of players is
-  level with the shipped decay in Dota 2 and worse in the other five (CS2 +0.002 and League +0.004
-  on test, though their team-only walks gained most). The players' parts already carry what the walk captures (a team's level moves mostly when its
-  players change, §5.7).
+  level with the shipped decay in Dota 2 and worse in the other five (CS2 +0.002 and League
+  +0.004 on test, though their team-only walks gained most). The players' parts already carry
+  what the walk captures (a team's level moves mostly when its players change, §5.7).
 - So the shipped form (decay, players) stays. A state-space team part is the better choice only
   where no line-ups exist (before 2022 in the all-time fits of §7.5).
 
