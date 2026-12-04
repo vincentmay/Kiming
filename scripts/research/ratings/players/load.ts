@@ -10,7 +10,7 @@
  * they played most often that year (professionals rarely change position within a year).
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export const DATA = join(resolve(process.env.RATINGS_DATA ?? ".local/ux/ratings"), "players");
@@ -99,6 +99,11 @@ export function loadDota(): PMap[] {
       (l) => [l.leagueid, l.name],
     ),
   );
+  // Minute-10 gold, experience and last hits per slot (`pull-opendota-lane.mjs`), where pulled.
+  const laneFile = join(DATA, "dota-lane.json");
+  const lane: Record<string, (number | null)[][]> = existsSync(laneFile)
+    ? JSON.parse(readFileSync(laneFile, "utf8"))
+    : {};
   const out: PMap[] = [];
   for (const text of readFileSync(join(DATA, "dota-maps.jsonl"), "utf8").split("\n")) {
     if (!text.trim()) continue;
@@ -118,6 +123,7 @@ export function loadDota(): PMap[] {
     const minutes = m.duration / 60;
     const sides = [m.players.filter((p) => p.player_slot < 128), m.players.filter((p) => p.player_slot >= 128)];
     if (sides[0]!.length !== 5 || sides[1]!.length !== 5) continue;
+    const at10 = new Map((lane[String(m.id)] ?? []).map((r) => [r[0], r] as const));
     const lines: Line[] = [];
     sides.forEach((side, s) => {
       const pos = positions(side);
@@ -141,6 +147,9 @@ export function loadDota(): PMap[] {
             wardpm: ((p.obs_placed ?? 0) + (p.sen_placed ?? 0)) / minutes,
             stunpm: (p.stuns ?? 0) / minutes,
             nw: p.net_worth ?? p.gold_per_min * minutes,
+            g10: at10.get(p.player_slot)?.[1] ?? Number.NaN,
+            x10: at10.get(p.player_slot)?.[2] ?? Number.NaN,
+            lh10: at10.get(p.player_slot)?.[3] ?? Number.NaN,
           },
         }),
       );

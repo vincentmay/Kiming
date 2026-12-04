@@ -20,8 +20,10 @@
  *   RATINGS_DATA=~/kiming-ratings-data node --max-old-space-size=8000 scripts/research/ratings/players/forecast.ts [dota2|lol]
  *   HALF=180 PRIOR=15 KT=24 KP=16 … to vary the settings; BASE=team,pelo to measure against another base.
  */
+import { existsSync, readFileSync } from "node:fs";
 import { DAY, type PGame, type PMap, TEST_FROM, TEST_TO, TUNE_FROM, loadGame, settleRoles } from "./load.ts";
-import { KINDS, type Kind, type Scored, scoreAll } from "./perf.ts";
+import { KINDS, type Kind, type Scored, kindsOf, scoreAll } from "./perf.ts";
+import { shipFile } from "./ship.ts";
 import { type Row, ci, logisticFit, meanLogLoss, pairedDiff } from "./stats.ts";
 
 const HALF = Number(process.env.HALF ?? 180);
@@ -137,9 +139,12 @@ if (import.meta.main) {
   for (const g of (process.argv[2] ? [process.argv[2]] : ["dota2", "lol"]) as PGame[]) {
     const maps = loadGame(g);
     settleRoles(maps);
-    const rows = walk(scoreAll(maps));
+    // Kiming's shipped team model (`ship.ts`), as the logit of its chance per map, where cached.
+    const ship: Record<string, number> = existsSync(shipFile(g)) ? JSON.parse(readFileSync(shipFile(g), "utf8")) : {};
+    const logit = (p: number) => Math.log(Math.min(1 - 1e-6, Math.max(1e-6, p)) / (1 - Math.min(1 - 1e-6, Math.max(1e-6, p))));
+    const rows = walk(scoreAll(maps), (m) => ({ ship: m.id in ship ? logit(ship[m.id]!) : Number.NaN }));
     console.log(`\n## ${g} (HALF=${HALF} PRIOR=${PRIOR} KT=${KT} KP=${KP})`);
-    const kinds = KINDS as readonly Kind[];
+    const kinds = kindsOf(g) as readonly Kind[];
     const base = (process.env.BASE ?? "team").split(",");
     evaluate(
       rows,
@@ -150,6 +155,9 @@ if (import.meta.main) {
         ...kinds.map((k) => ["team", k]),
         ...kinds.map((k) => ["team", "pelo", k]),
         ["team", "pelo", "box", "share", "opp"],
+        ...(Object.keys(ship).length
+          ? [["ship"], ["ship", "pelo"], ...kinds.map((k) => ["ship", k]), ...kinds.map((k) => ["ship", "pelo", k])]
+          : []),
       ].filter((f) => f.join() !== base.join()),
       base,
     );

@@ -40,7 +40,7 @@ if (import.meta.main) {
         m.recs = m.recs.filter((x) => x.at >= (day - REACH) * DAY);
         model.fit(day * DAY);
         fitted = day;
-        if (day % 70 === 0) console.error(new Date(day * DAY).toISOString().slice(0, 10), `${((Date.now() - t0) / 1000).toFixed(0)} s`);
+        if (Math.floor(day / 7) % 13 === 0) console.error(new Date(day * DAY).toISOString().slice(0, 10), `${((Date.now() - t0) / 1000).toFixed(0)} s`);
       }
       for (let k = i; k < j; k++) {
         const m = maps[k]!;

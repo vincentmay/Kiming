@@ -13,6 +13,10 @@
  * - `win`   the `box` z-scores weighted by how strongly each goes with winning in that role,
  *           weights fitted on 2021 only (PandaSkill / STRATZ IMP style; De Bois et al. 2025).
  *
+ * - `lane`  Dota 2 only: gold, experience and last hits at minute 10 minus the opponent's in the
+ *           same role (the laning phase, where a player depends least on the team; Oracle's
+ *           Elixir's GD@15 is League's version). Maps without the minute-10 values score 0.
+ *
  * `hero` variants standardise within role × hero (champion) where the hero has 30+ lines in the
  * reference, else within role (STRATZ's IMP is standardised per hero).
  */
@@ -36,8 +40,11 @@ const OPP: Record<PGame, [string, number][]> = {
   dota2: [["goldpm_o", 1], ["xppm_o", 1], ["cspm_o", 1], ["dmgpm_o", 1], ["kd_o", 1]],
   lol: [["goldpm_o", 1], ["cspm_o", 1], ["dmgpm_o", 1], ["vspm_o", 1], ["kd_o", 1]],
 };
-export const KINDS = ["box", "share", "opp", "win", "boxhero"] as const;
+const LANE: [string, number][] = [["g10_o", 1], ["x10_o", 1], ["lh10_o", 1]];
+export const KINDS = ["box", "share", "opp", "win", "boxhero", "lane"] as const;
 export type Kind = (typeof KINDS)[number];
+/** The kinds a game has: `lane` needs minute-10 values, which only Dota 2's source gives. */
+export const kindsOf = (game: PGame): Kind[] => KINDS.filter((k) => k !== "lane" || game === "dota2");
 
 /** Adds the derived statistics (per minute, shares, against the opponent in the same role). */
 export function derive(m: PMap): Record<string, number>[] {
@@ -79,6 +86,12 @@ export function derive(m: PMap): Record<string, number>[] {
     me.dmgpm_o = o ? me.dmgpm! - o.dmgpm! : 0;
     me.vspm_o = o ? me.vspm! - o.vspm! : 0;
     me.kd_o = o ? me.kpm! - me.dpm! - (o.kpm! - o.dpm!) : 0;
+    const ls = m.lines[i]!.s;
+    const os = j >= 0 ? m.lines[j]!.s : undefined;
+    const dif = (k: string) => (os && Number.isFinite(ls[k]) && Number.isFinite(os[k]) ? ls[k]! - os[k]! : 0);
+    me.g10_o = dif("g10");
+    me.x10_o = dif("x10");
+    me.lh10_o = dif("lh10");
   });
   return out;
 }
@@ -171,6 +184,7 @@ export function scoreAll(maps: PMap[]): Scored[] {
         opp: mean(zOf(ref.role[r]!, x, OPP[game])),
         win: 0,
         boxhero: mean(zOf(href, x, BOX[game])),
+        lane: game === "dota2" && Number.isFinite(l.s.g10) ? mean(zOf(ref.role[r]!, x, LANE)) : 0,
       };
     });
     return { map: m, score, zbox };

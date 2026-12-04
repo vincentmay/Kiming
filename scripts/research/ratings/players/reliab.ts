@@ -24,7 +24,7 @@
  *   RATINGS_DATA=~/kiming-ratings-data node --max-old-space-size=8000 scripts/research/ratings/players/reliab.ts [dota2|lol]
  */
 import { type PGame, type PMap, loadGame, settleRoles, yearOf } from "./load.ts";
-import { KINDS, type Kind, WIN_WEIGHTS, scoreAll } from "./perf.ts";
+import { type Kind, WIN_WEIGHTS, kindsOf, scoreAll } from "./perf.ts";
 import { corr, median, sigmoid, spearmanBrown } from "./stats.ts";
 
 const MIN = 20;
@@ -90,7 +90,7 @@ function run(game: PGame) {
   const years = [...new Set(maps.map((m) => yearOf(m.day)))].filter((y) => y <= 2025).sort();
   // Player-years per kind.
   const table: Record<string, string[]> = {};
-  for (const kind of [...KINDS, "rapm", "hybrid"] as (Kind | "rapm" | "hybrid")[]) {
+  for (const kind of [...kindsOf(game), "rapm", "hybrid"] as (Kind | "rapm" | "hybrid")[]) {
     const per = new Map<string, PY>();
     let wonSum = 0;
     let wonN = 0;

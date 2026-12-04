@@ -251,7 +251,92 @@ the owner's rule for ratings (RATINGS-V2.md) is that a rating is what forecasts;
 that does not improve the forecast of the player's next games knows nothing a team rating does
 not, or knows something that does not matter for winning.
 
-<!-- SECTIONS 4+ -->
+## 4. Data and protocol
+
+### 4.1 Dota 2: OpenDota's explorer
+
+OpenDota offers a public read-only SQL interface over its database (`/api/explorer`). One
+request per month, with each map's ten lines packed into one row, read every map of the leagues
+OpenDota rates "premium" or "professional" from 2021-01 to 2026-11: **125,469 maps in 71
+requests** (about 140 MB, 4 s apart; the per-map `/matches/{id}` route Kiming's job uses would
+have needed 125,000 requests, six weeks of the free daily allowance). A second pass of 71
+requests read each player's gold, experience and last hits at minute 10 (`pull-opendota-lane.mjs`).
+Kept: maps with both team ids, ten account ids and at least 10 minutes: **118,734**.
+
+| Year | Maps | Teams | Players | Players with 20+ maps |
+|---|--:|--:|--:|--:|
+| 2021 | 16,045 | 1,908 | 8,239 | 1,376 |
+| 2022 | 23,614 | 1,498 | 6,463 | 1,539 |
+| 2023 | 29,603 | 1,456 | 5,982 | 1,494 |
+| 2024 | 24,951 | 1,821 | 6,420 | 1,305 |
+| 2025 | 18,694 | 1,906 | 6,974 | 1,132 |
+| 2026 (to Nov) | 5,827 | 765 | 2,676 | 469 |
+
+(`inventory.ts`.) OpenDota's "professional" tier reaches down to third-tier leagues, so this is
+broader than Kiming's tiers S–B; it covers 2026 thinly because OpenDota has tiered few of 2026's
+leagues. **Roles** are not in the data: a map's positions 1–5 come from each player's lane
+(`lane_role`) and farm (the most last hits in the safe lane is position 1, in the off lane 3, the
+mid laner 2, the others supports 4 and 5 by farm), and a player's role in a year is then the
+position played most often that year. After that, 59–77% of sides field five distinct roles
+(stand-ins and role swaps make up the rest).
+
+### 4.2 League: Leaguepedia's Cargo tables
+
+<!-- LOL DATA -->
+
+### 4.3 Protocol
+
+The windows are round 1's (RATINGS-V2.md §2.2): **warm-up** before 2022 (ratings learn, nothing
+is scored; the `win` weights of §5.1 are fitted here), **tuning** 2022–2024 (every combination's
+coefficients are fitted here), **test** 2025-01 to 2026-11 (read once). Settings were fixed
+before the test was read (half-life 180 days, prior 15 maps, Elo K 24 for teams and 16 for
+players); §5.4 shows other settings only as a sensitivity check. Forecasts are compared by
+log-loss, paired on the same maps, with 95% intervals from a block bootstrap over weeks.
+
+```sh
+# data (gentle: ~75 + ~75 OpenDota explorer requests 4 s apart; ~600 Leaguepedia requests 15 s apart)
+RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/players/pull-opendota.mjs
+RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/players/pull-opendota-lane.mjs
+RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/players/pull-leaguepedia.mjs
+# studies (add --max-old-space-size=8000 for Dota 2)
+RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/players/inventory.ts       # §4
+RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/players/reliab.ts dota2|lol   # §5.2
+RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/players/forecast.ts dota2|lol # §5.3
+RATINGS_DATA=~/kiming-ratings-data node scripts/research/ratings/players/ship.ts dota2|lol     # §5.4 base, cached
+RATINGS_DATA=~/kiming-ratings-data BASE=ship,pelo node scripts/research/ratings/players/forecast.ts dota2|lol
+```
+
+## 5. Experiments
+
+### 5.1 The candidates
+
+Bottom-up, from each player's line on a map, every score a z-score against the player's role
+(Dota 2 positions 1–5; League Top, Jungle, Mid, Bot, Support) measured on the two quarters before
+the map's quarter, so that a score never sees the future and follows patches:
+
+| Score | What it is | Literature or practice |
+|---|---|---|
+| `box` | mean of the z-scores of per-minute kills, deaths (−), assists, gold, farm, damage to heroes; Dota 2 also experience, tower damage, healing, wards, stuns; League also vision score | box-score ratings: HLTV 2.0, VLR, SiegeGG, Oracle's Elixir's per-minute statistics |
+| `boxhero` | `box` against the same role **and hero/champion** (where it has 30+ lines) | STRATZ IMP |
+| `share` | the player's share of the team's kills+assists (kill participation), deaths (−), gold, damage, farm, wards/vision | Oracle's Elixir's shares |
+| `opp` | gold, experience, farm, damage, vision and kills−deaths per minute **minus the opponent in the same role** | lane differentials (GD@15) over the whole map |
+| `lane` | gold, experience, last hits at **minute 10** minus the same-role opponent's (Dota 2) | Oracle's Elixir's GD@15/XPD@15/CSD@15 |
+| `win` | the `box` z-scores weighted per role by a logistic regression of the map's result on them (fitted on 2021 only) | PandaSkill's performance model, STRATZ IMP |
+
+Top-down, from results and line-ups only:
+
+| Rating | What it is | Literature |
+|---|---|---|
+| `rapm` | per calendar year, ridge logistic regression of each map's result on +1/−1 indicators of the ten players (λ = 3) | Sill 2010; Gramacy et al. 2013 |
+| `hybrid` | `rapm` shrunk toward a prior mean from the player's own mean `box` (slope fitted across players) | RPM's box-score prior; Matano et al. 2023 |
+| `pelo` | online: an Elo per player, a side being the mean of its five, every player moved by K·(result − forecast) | TrueSkill's mean; Kiming's players' parts in online form |
+
+For forecasts, a player's **performance rating** is the exponentially weighted mean of their
+past map scores (half-life 180 days) shrunk toward the role average by a prior worth 15 maps
+(empirical Bayes; 15 is about (1 − ρ)/ρ for a single map's reliability ρ ≈ 0.06 found in §5.2).
+A side's value is the mean of its five players.
+
+<!-- RESULTS -->
 
 ## References
 
