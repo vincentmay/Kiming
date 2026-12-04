@@ -92,6 +92,10 @@ crons.interval("results", { hours: 1 }, internal.ratings.backfill, {});
 // before.
 crons.interval("ratings", { hours: 24 }, internal.ratingsNode.recompute, {});
 
+// Once a month, Leaguepedia's team renames (three requests), by which League's ratings join a
+// renamed team's two ids (`leaguepedia.renames`, RATINGS-V2.md §5.5).
+crons.cron("league renames", "30 4 1 * *", internal.leaguepedia.renames, {});
+
 // Once a month, each team game's calibration slope over the last year of its kept chances
 // (`calibration.ts`, RATINGS-V2.md §11.1): one read of a year's chances, six small rows.
 crons.cron("rating calibration", "15 5 2 * *", internal.calibration.check, {});

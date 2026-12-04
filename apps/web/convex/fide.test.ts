@@ -2,7 +2,16 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { type LichessFidePlayer, TOP, foundOf, playersOf, rankOf } from "./fide";
+import { HISTORY_HOST } from "@bearing/domain/chess-history";
+import {
+  type LichessFidePlayer,
+  TOP,
+  activeIn,
+  foundOf,
+  playedOf,
+  playersOf,
+  rankOf,
+} from "./fide";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -98,10 +107,38 @@ const KNOWN: Record<number, LichessFidePlayer> = {
   5000001: lichess(5000001, "Club, Player", 2390),
 };
 
-function stubLichess(asked: number[]) {
+/**
+ * Kiming's record of games, a root's players by id with their games as [day, speed]: one
+ * directory shard each, the few games inside it. A root left out is not up (404).
+ */
+type GameRecord = { [root: string]: { [pid: string]: [string, string][] } };
+
+function recordAnswer(url: string, record: GameRecord): Response {
+  const [, root, rest] = /^.*?\/(chess\/[^/]+\/v1)\/(.*)$/.exec(url) ?? [];
+  const players = record[root!];
+  if (!players) return new Response("Not found", { status: 404 });
+  if (rest === "players.json") return Response.json({ to: "2026-11", hashes: ["h"] });
+  return Response.json({
+    players: Object.fromEntries(
+      Object.entries(players).map(([pid, games]) => [
+        pid,
+        {
+          n: games.length,
+          name: pid,
+          games: {
+            g: games.map(([day, speed]) => ["g", day, 0, -1, "d", "", 0, 0, 0, 0, -1, speed]),
+          },
+        },
+      ]),
+    ),
+  });
+}
+
+function stubLichess(asked: number[], record: GameRecord = {}) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
+      if (url.startsWith(HISTORY_HOST)) return recordAnswer(url, record);
       const id = Number(/\/api\/fide\/player\/(\d+)$/.exec(url)?.[1]);
       asked.push(id);
       const raw = KNOWN[id];
@@ -309,6 +346,110 @@ describe("a refresh", () => {
     });
     await t.action(internal.fide.refresh, {});
     expect(asked).toEqual([2016192]);
+  });
+});
+
+describe("active in a time control (RATINGS-V2.md §8.7)", () => {
+  const found = { id: 2016192, name: "Hikaru Nakamura", standard: 2792, rapid: 2718, blitz: 2800 };
+  const broadcasts = { to: "2026-11", hashes: ["h"] } as never;
+
+  test("a year back from the end of the record's last month, the day itself included", () => {
+    const played = { through: "2026-11", standard: "2025-12-01", rapid: "2025-11-30" };
+    expect(activeIn({ played }, "standard", NOW)).toBe(true);
+    expect(activeIn({ played }, "rapid", NOW)).toBe(false);
+    expect(activeIn({ played }, "blitz", NOW)).toBe(false);
+    // A record not read: as before, active.
+    expect(activeIn({}, "blitz", NOW)).toBe(true);
+  });
+
+  test("each list leaves out who has not played in it; the rating is kept for the others", () => {
+    const played = {
+      through: "2026-11",
+      standard: "2025-03-21",
+      rapid: "2026-10-27",
+      blitz: "2026-08-15",
+    };
+    const list = [
+      { ...found, played },
+      { id: 1, name: "Other", standard: 2700, rapid: 2600, blitz: 2600 },
+    ];
+    expect(rankOf(list, "standard", NOW).map((p) => p.id)).toEqual(["fide-1"]);
+    expect(rankOf(list, "rapid", NOW).map((p) => [p.id, p.rating])).toEqual([
+      ["fide-2016192", 2718],
+      ["fide-1", 2600],
+    ]);
+  });
+
+  test("the record: broadcasts first, the older games only where they leave a gap", async () => {
+    const asked: number[] = [];
+    stubLichess(asked, {
+      "chess/lichess-broadcast/v1": {
+        "fide-2016192": [
+          ["2026-10-27", "r"],
+          ["2026-08-15", "b"],
+          ["2025-03-21", "s"],
+          ["2026-11-02", ""],
+        ],
+      },
+      "chess/lumbra/v1": {
+        "fide-2016192": [
+          ["2026-04", "s"],
+          ["2026", "s"],
+        ],
+      },
+    });
+    const lumbra = { to: "2026-11", hashes: ["h"] } as never;
+    expect(await playedOf(found, [broadcasts, lumbra], NOW)).toEqual({
+      through: "2026-11",
+      standard: "2026-04-01",
+      rapid: "2026-10-27",
+      blitz: "2026-08-15",
+    });
+    // Nobody on record: no game in any list.
+    expect(await playedOf({ ...found, id: 1 }, [broadcasts, lumbra], NOW)).toEqual({
+      through: "2026-11",
+    });
+    // No record to read: nothing said.
+    expect(await playedOf(found, [undefined, lumbra], NOW)).toBeUndefined();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 500 })),
+    );
+    expect(await playedOf(found, [broadcasts, lumbra], NOW)).toBeUndefined();
+  });
+
+  test("a refresh puts the record's word on each list", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const asked: number[] = [];
+    stubLichess(asked, {
+      "chess/lichess-broadcast/v1": {
+        "fide-1503014": [
+          ["2026-09-12", "r"],
+          ["2026-08-15", "b"],
+          ["2026-05-24", "s"],
+        ],
+        "fide-2016192": [
+          ["2026-10-27", "r"],
+          ["2026-08-15", "b"],
+          ["2025-03-21", "s"],
+        ],
+        "fide-14204118": [
+          ["2026-10-01", "s"],
+          ["2026-10-02", "r"],
+          ["2026-10-03", "b"],
+        ],
+      },
+    });
+    const t = await world();
+    await t.action(internal.fide.refresh, {});
+    await drain(t);
+    const top = await t.query(api.fide.top, {});
+    // Nakamura without a classical game in the year; the online specialist with no game on record.
+    expect(ids(top?.standard)).toEqual(["fide-1503014", "fide-14204118"]);
+    expect(ids(top?.rapid)).toEqual(["fide-1503014", "fide-14204118", "fide-2016192"]);
+    expect(ids(top?.blitz)).toEqual(["fide-1503014", "fide-2016192", "fide-14204118"]);
+    expect(asked.every((id) => Number.isFinite(id))).toBe(true);
   });
 });
 

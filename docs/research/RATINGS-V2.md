@@ -1269,6 +1269,55 @@ shown as "roster left (to X)". When it plays again with a new line-up, it is pla
 the model already reads the new players. A team that keeps a minority of its line-up gets a
 "rebuilt roster" mark for its next 10 series, the span measured here.
 
+### 5.8 Build (phase 2, 2026-12-04)
+
+Built in `packages/domain/src/predict/table.ts` (`tableOf`, `rosterMarksOf`, `successorsOf`),
+stored on each rating row (`listed`, `idle`, `left`, `rebuilt`, `into`) and shown on the
+Rankings and on team pages. Two choices the rules above left open:
+
+- **Successor ids.** Line-ups exist only from 2021-09, and SKT → T1 (2019), DAMWON → DWG KIA
+  (2021) and DWG KIA → Dplus KIA (3 of 5 kept) each changed line-up over the off-season, so
+  League's joins come from Leaguepedia's `TeamRenames` (verbs "rename" and "rebrand" only, not
+  "acquire"; exactly one id under the old name that stopped within 120 days before the rename,
+  exactly one id under the new name that began after it; read monthly, `leaguepedia.renames`).
+  Elsewhere a new id is joined where its first line-up keeps **4 of 5** of the old id's last
+  (Rocket League: all 3), within 120 days, with no carried player at a third team in between and
+  one candidate each way. 3 of 5 is too loose: it joins a core that moved to another
+  organisation, which the roster rule already shows as "roster left (to X)". Joins on the data
+  copy: CS2 347, League 88, Dota 2 84, Valorant 80, Rocket League 30, Siege 29 (CS2's include
+  DBL PONEY → HEET). An old id keeps a row pointing to its successor ("Now X") for a year.
+- **Chess (§8.7).** Lichess gives no activity per time control, so the monthly FIDE refresh
+  reads each player's games from Kiming's record (the broadcasts, then Lumbra's Gigabase where the
+  broadcasts leave a gap) and lists a player only with a game in that time control within the
+  year back from the record's last month. A player whose record cannot be read stays listed.
+
+The audit of §5.4 re-run (`scripts/research/ratings/v2/table.ts audit`; strengths at every
+month's end since 2020 with half a year after it; "before": deviation < 75 and a series within
+180 days, on the source's ids; "after": the rules of phase 2 on the joined ids):
+
+| Game          | Rules  | Top-10 places | …idle 90+ days | …idle past the game's window | …never played again | …most of last line-up elsewhere | #1 idle past the window |
+| ------------- | ------ | ------------: | -------------: | ---------------------------: | ------------------: | ------------------------------: | ----------------------: |
+| CS2           | before |           850 |      12 (1.4%) |                    12 (1.4%) |           14 (1.6%) |                       14 (1.6%) |                       2 |
+| CS2           | after  |           850 |              0 |                            0 |            3 (0.4%) |                               0 |                       0 |
+| League        | before |           630 |      10 (1.6%) |                     3 (0.5%) |           16 (2.5%) |                       16 (2.5%) |                       0 |
+| League        | after  |           630 |       2 (0.3%) |                            0 |                   0 |                               0 |                       0 |
+| Dota 2        | before |           850 |      23 (2.7%) |                    23 (2.7%) |           33 (3.9%) |                       23 (2.7%) |                       0 |
+| Dota 2        | after  |           850 |              0 |                            0 |           18 (2.1%) |                               0 |                       0 |
+| Valorant      | before |           350 |       2 (0.6%) |                            0 |            3 (0.9%) |                               0 |                       0 |
+| Valorant      | after  |           350 |       2 (0.6%) |                            0 |            4 (1.1%) |                               0 |                       0 |
+| Siege         | before |           110 |              0 |                            0 |            1 (0.9%) |                        1 (0.9%) |                       0 |
+| Siege         | after  |           110 |              0 |                            0 |                   0 |                               0 |                       0 |
+| Rocket League | before |           790 |     88 (11.1%) |                   88 (11.1%) |          81 (10.3%) |                       71 (9.0%) |                       0 |
+| Rocket League | after  |           730 |              0 |                            0 |           50 (6.8%) |                        5 (0.7%) |                       0 |
+
+No numbered place is idle past its game's window any more, and no #1 (the "idle 90+" left in
+League and Valorant are within their 120 days). What stays is what cannot be known at the time:
+a team that played within its window and then disbanded ("never played again": ex-Winstrike,
+Elephant, Undying, RNG in Dota 2, Rocket League's many three-player rosters). Rocket League's 5
+"elsewhere" differ in which line-up counts as the last: the audit takes the last series' line-up
+whatever its size, the rule the last full one. Rocket League has fewer month-ends with ten
+placed teams (73 of 79), since its stale rosters no longer fill the table.
+
 ## 6. Ratings of individual players
 
 ### 6.1 Two different things called a "player rating"

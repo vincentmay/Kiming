@@ -106,6 +106,30 @@ export interface KeptResult {
 }
 
 /**
+ * How long after its last series an id that carries on as another (`successorsOf`) still gets a
+ * row of its own saying so: long enough to take away any place it held when it was joined
+ * (a place needs a series within 180 days), without writing a row a day for every rename ever.
+ */
+export const SUCCESSOR_ROW_DAYS = 365;
+
+/** The joins whose old id played within `SUCCESSOR_ROW_DAYS` (of the series before joining). */
+export function recentOnly(
+  successors: ReadonlyMap<string, string>,
+  played: readonly SeriesPlayed[],
+  now: number,
+): Map<string, string> {
+  const last = new Map<string, number>();
+  for (const r of played)
+    for (const t of r.teams) if (successors.has(t)) last.set(t, Math.max(last.get(t) ?? 0, r.at));
+  return new Map(
+    [...successors].filter(([old]) => now - (last.get(old) ?? 0) <= SUCCESSOR_ROW_DAYS * DAY),
+  );
+}
+
+/** A series as the fit reads it, with the names its sides played under (PandaScore's only). */
+export type Series = SeriesPlayed & { names?: readonly string[] };
+
+/**
  * The series one game's fit reads, from the results kept, with each side's line-up that day.
  * start.gg's sets (RATINGS.md §15) are read only with `startgg` on; a team goes by the name it
  * last played under at PandaScore, never by an entrant's name at start.gg.
@@ -114,8 +138,8 @@ export function seriesOf(
   results: Iterable<KeptResult>,
   lineupAt: (team: string, at: number) => string[] | undefined,
   { startgg = false }: { startgg?: boolean } = {},
-): { list: SeriesPlayed[]; names: Map<string, string> } {
-  const list: SeriesPlayed[] = [];
+): { list: Series[]; names: Map<string, string> } {
+  const list: Series[] = [];
   const names = new Map<string, string>();
   for (const r of results) {
     if (r.source === "start.gg" && !startgg) continue;
@@ -130,6 +154,8 @@ export function seriesOf(
       lineups: [lineupAt(a, r.at), lineupAt(b, r.at)],
       ...(r.league && { league: r.league }),
       ...(r.region && { region: r.region }),
+      // The names played under, for joining a renamed team's ids (RATINGS-V2.md §5.5).
+      ...(!r.source && { names: r.names }),
     });
     if (r.source) continue;
     if (r.names[0]) names.set(a, r.names[0]);

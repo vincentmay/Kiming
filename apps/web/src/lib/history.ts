@@ -87,6 +87,8 @@ interface RootHistory {
   body?: Body;
   stats?: PlayerStats;
   count?: number;
+  /** The last month the source has games of ("2026-10"). */
+  through?: string;
 }
 
 /** One source's files of a player: the directory says where they are, then one or two files. */
@@ -114,9 +116,10 @@ function useRootHistory(source: HistorySource, pid: string): RootHistory {
     enabled: !!entry?.stats,
     ...FOREVER,
   });
+  const through = manifest.data?.to;
   if (manifest.error instanceof Missing) return { state: "none" };
   if (manifest.isError || directory.isError || list.isError) return { state: "failed" };
-  if (directory.data && !entry) return { state: "none" };
+  if (directory.data && !entry) return { state: "none", through };
   if (!entry) return { state: "waiting" };
   const body = entry.games ?? list.data;
   return {
@@ -124,6 +127,7 @@ function useRootHistory(source: HistorySource, pid: string): RootHistory {
     ...(body && { body }),
     ...(stats.data && { stats: stats.data }),
     count: entry.n,
+    through,
   };
 }
 
@@ -141,6 +145,8 @@ export interface PlayerHistory {
   count?: number;
   /** The sources the games come from, for their credits. */
   sources: HistorySource[];
+  /** The last month the broadcasts have games of ("2026-10"): how far the record reaches. */
+  through?: string;
 }
 
 /** A player's games on record, from both sources, as one career newest first. */
@@ -173,6 +179,7 @@ export function usePlayerHistory(pid: string): PlayerHistory {
     ...(ready && games && { games }),
     count,
     sources,
+    ...(broadcasts.through && { through: broadcasts.through }),
   };
 }
 

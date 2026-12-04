@@ -216,7 +216,12 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   `docs/research/RATINGS.md`; a small (i) explains it in plain words (`about-ratings.tsx`).
 - **R3.** A game's own ranking page shows its first places with their strength, how sure it is,
   and a line of recent weeks. For League, its leagues are ranked against each other and each
-  league has its own table; for Counter-Strike and Rocket League, the level of each tier.
+  league has its own table; for Counter-Strike and Rocket League, the level of each tier. A team
+  is numbered only with a series in its game's last 90 days (CS2, Dota 2, Rocket League) or 120
+  (League, Valorant, Siege); up to 180 days it stays listed, greyed, without a number. A team
+  whose roster core plays elsewhere leaves the table ("Roster left → X"), a renamed team carries
+  on under its new id, and a chess player is on a FIDE list only with a game in that time control
+  within the year (`docs/research/RATINGS-V2.md` §5.8, §8.7).
 - **R4.** The championship of clubs across games (Esports World Cup) in its official order.
 - **R5 (Built on 2026-12-04, from the owner's decisions on ratings v2).** Chess: per time control
   (standard, rapid, blitz) FIDE's list and Kiming's live rating, which is FIDE's made live by

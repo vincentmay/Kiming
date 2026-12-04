@@ -1035,7 +1035,11 @@ export function strengthsOf(
  */
 export const SETTLED = 75;
 
-/** Places within a game, 1 for the strongest, for the teams that are settled and recent. */
+/**
+ * Places within a game, 1 for the strongest, for the teams that are settled and recent: the rule
+ * before Kiming Rating v2's table rules (`table.ts`, which the store's rows use since), kept for
+ * the studies that compare with it.
+ */
 export function placesOf(
   list: readonly Strength[],
   now: number,

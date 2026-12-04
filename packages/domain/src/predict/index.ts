@@ -9,6 +9,8 @@
  * - `season.ts`: strength of schedule and results against expectation (§9).
  * - `shown.ts`: the chance a match's page shows, as it is also kept for scoring (§5, §8).
  * - `score.ts`: those kept chances scored once the results are in (§2.7, §3.3).
+ * - `table.ts`: who the table places: active windows, roster core, successor ids (RATINGS-V2.md
+ *   §11.3).
  *
  * `rateByStrength` gives the same rows as `rating.ts`'s `rateGame`, so the store and the pages
  * can switch from the one to the other without changing shape (§10).
@@ -21,12 +23,21 @@ import type { Tier } from "./forecast.ts";
 import { blendedRating } from "./shown.ts";
 import { playerEloOf } from "./elo.ts";
 import {
+  SETTLED,
   type SeriesPlayed,
   type StrengthOptions,
   type Strengths,
-  placesOf,
   strengthsOf,
 } from "./strength.ts";
+import {
+  type RosterMark,
+  type TeamRename,
+  joinSuccessors,
+  rosterMarksOf,
+  successorRows,
+  successorsOf,
+  withTable,
+} from "./table.ts";
 
 export * from "./chess.ts";
 export * from "./chess-live.ts";
@@ -38,6 +49,7 @@ export * from "./season.ts";
 export * from "./series.ts";
 export * from "./shown.ts";
 export * from "./strength.ts";
+export * from "./table.ts";
 
 /** §11.7: the spread of a league's middle around its tier's, for the one game it helps. */
 export const LEAGUE_SD = 1.5;
@@ -81,12 +93,13 @@ export function rateByStrength(
   results: Iterable<SeriesPlayed & { names?: readonly string[] }>,
   now: number,
   options?: Partial<StrengthOptions>,
+  renames: readonly TeamRename[] = [],
 ): StoredRating[] {
   const names = new Map<string, string>();
   const latest = new Map<string, number>();
-  const list: SeriesPlayed[] = [];
+  const played: (SeriesPlayed & { names?: readonly string[] })[] = [];
   for (const r of results) {
-    list.push(r);
+    played.push(r);
     r.teams.forEach((team, i) => {
       const name = r.names?.[i];
       if (name && r.at >= (latest.get(team) ?? -Infinity)) {
@@ -95,13 +108,20 @@ export function rateByStrength(
       }
     });
   }
-  return ratedOf(
+  // RATINGS-V2.md §5.5: a team that carries on under a new id is rated as one with it.
+  const successors = successorsOf(game, played, renames);
+  const list = joinSuccessors(played, successors);
+  const rows = ratedOf(
     game,
     strengthsOf(list, now, { ...strengthOptionsFor(game), ...options }),
     names,
     now,
-    { elo: playerEloOf(list.filter((r) => r.at < now)) },
+    {
+      elo: playerEloOf(list.filter((r) => r.at < now)),
+      marks: rosterMarksOf(game, list, now),
+    },
   );
+  return [...rows, ...successorRows(rows, successors, names)];
 }
 
 /**
@@ -118,10 +138,13 @@ export function ratedOf(
   {
     placeable = () => true,
     elo,
+    marks,
   }: {
     placeable?: (team: string) => boolean;
     /** RATINGS-V2.md §11.1: the player Elo run over the same results, blended into the rows. */
     elo?: PlayerElo;
+    /** RATINGS-V2.md §5.7: the roster marks of the same results (`rosterMarksOf`). */
+    marks?: ReadonlyMap<string, RosterMark>;
   } = {},
 ): StoredRating[] {
   // Each team's shown rating: the strengths' blended with its player Elo (§11.1).
@@ -129,23 +152,18 @@ export function ratedOf(
     const e = elo?.teamRating(s.team);
     return { ...s, smoother: s.rating, elo: e, rating: blendedRating(s.rating, e) };
   });
-  const places = placesOf(
-    strengths.filter((s) => placeable(s.team)),
-    now,
-  );
-  return strengths.map((s) =>
-    rounded({
-      team: s.team,
-      game,
-      name: names.get(s.team) ?? "",
-      rating: s.rating,
-      deviation: s.deviation,
-      volatility: 0,
-      series: s.series,
-      lastPlayed: s.lastPlayed,
-      rank: places.get(s.team),
-      league: model.homeLeagueOf(s.team) ?? groupOf(model.homeTier(s.team)),
-      ...(s.elo !== undefined && { smoother: s.smoother, elo: s.elo }),
-    }),
-  );
+  const rows = strengths.map((s): StoredRating => ({
+    team: s.team,
+    game,
+    name: names.get(s.team) ?? "",
+    rating: s.rating,
+    deviation: s.deviation,
+    volatility: 0,
+    series: s.series,
+    lastPlayed: s.lastPlayed,
+    league: model.homeLeagueOf(s.team) ?? groupOf(model.homeTier(s.team)),
+    ...(s.elo !== undefined && { smoother: s.smoother, elo: s.elo }),
+  }));
+  // RATINGS-V2.md §11.3: placed by the table's rules, on the shown (blended) rating.
+  return withTable(rows, now, { game, settled: SETTLED, marks, placeable, names }).map(rounded);
 }

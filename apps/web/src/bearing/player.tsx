@@ -45,6 +45,7 @@ import {
 import { MatchRow } from "./rows";
 import { ClubChip } from "./season";
 import { CardSky, light } from "./sky";
+import { ChessIdle } from "./strength";
 import {
   type EventLine,
   sinceWords,
@@ -342,6 +343,7 @@ function Listed({ id }: { id: string }) {
                   ...lifeFacts(card, player.born),
                 ]}
               />
+              <ChessIdle pid={id} />
             </div>
             <Figures
               figs={player.ratings.slice(0, 3).map((r) => ({ value: r.value, label: r.label }))}
@@ -1337,6 +1339,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
                 ]}
               />
               {player.discipline === "chess" ? <ClubChip player={player} atlas={atlas} /> : null}
+              {player.discipline === "chess" ? <ChessIdle pid={player.id} /> : null}
               {team && teamSide ? (
                 <Go to={{ kind: "team", id: team.id }} className="bx-pp-team">
                   <Disc side={teamSide} size={24} />

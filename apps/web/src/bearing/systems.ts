@@ -57,7 +57,15 @@ export interface Place {
   /** The team or player, or "" for one Kiming does not know (`name` then says who). */
   id: string;
   name: string;
+  /** Its number; 0 for a greyed place (`idle`), which is listed without one. */
   rank: number;
+  /**
+   * Kiming's (RATINGS-V2.md §11.3): listed in rating order but greyed and without a number, as it
+   * has not played within its game's active window; `lastPlayed` says since when.
+   */
+  idle?: boolean;
+  /** Kiming's: it kept only a minority of its line-up, and is within its 10 series since. */
+  rebuilt?: boolean;
   /** The rating or the points. */
   value: number;
   /** How far the rating may be off, either way, where the system says. */
@@ -110,6 +118,16 @@ export interface System {
   places: Place[];
 }
 
+/**
+ * A system with its numbered places alone: what the pictures drawn from a table compare (how
+ * close the top is, two systems side by side), which a greyed place without a number is not.
+ */
+export function placedOnly(system: System): System {
+  return system.places.some((p) => p.idle)
+    ? { ...system, places: system.places.filter((p) => !p.idle) }
+    : system;
+}
+
 /** What Kiming's own table is called wherever it is offered. */
 export const KIMING_RATING = "Kiming rating";
 /** And what it is, in a line (RATINGS.md §10.4). */
@@ -119,28 +137,26 @@ const NONE: string[] = [];
 const DAY_AT_END = /\s*·?\s*(\d{4}-\d{2}-\d{2})$/;
 
 /**
- * What one of FIDE's top lists is, in a line: by whom, and who is in it that FIDE's own list
- * leaves out. Lichess says who is inactive in every time control (they are left out), not who is
- * inactive in one alone (`convex/fide.ts`): on the lists of December 2026 that was 6 players of
- * the standard top 100, and about 40 of rapid's and of blitz's.
+ * What one of FIDE's top lists is, in a line: by whom, and who is on it. A player is listed only
+ * with a game in that time control within the year (RATINGS-V2.md §8.7, `convex/fide.ts`).
  */
-export function fideAbout(speed: string, few: boolean): string {
-  return `FIDE ratings via Lichess, with ${few ? "a few players" : "players"} inactive in ${speed} alone, whom FIDE's own top 100 leaves out`;
+export function fideAbout(speed: string): string {
+  return `FIDE ratings via Lichess, players with a ${speed} game in the last 12 months`;
 }
 /** And what stands in for them, before the first lists or without a backend. */
 export const FIDE_EVENTS_ABOUT = "Players in Kiming's recent events, by their FIDE rating";
 
 /** FIDE's three lists, as the tabs show them: standard first, and the one a page opens on. */
 const FIDE_LISTS = [
-  { list: "standard", id: "official", tab: "Standard", speed: "classical", few: true },
-  { list: "rapid", id: "rapid", tab: "Rapid", speed: "rapid", few: false },
-  { list: "blitz", id: "blitz", tab: "Blitz", speed: "blitz", few: false },
+  { list: "standard", id: "official", tab: "Standard", speed: "classical" },
+  { list: "rapid", id: "rapid", tab: "Rapid", speed: "rapid" },
+  { list: "blitz", id: "blitz", tab: "Blitz", speed: "blitz" },
 ] as const;
 
 /** FIDE's top lists, as Kiming last put them together, a system each. */
 export function fideSystems(top: FideTop): System[] {
   const players = new Map(top.players.map((p) => [p.id, p]));
-  return FIDE_LISTS.flatMap(({ list, id, tab, speed, few }) => {
+  return FIDE_LISTS.flatMap(({ list, id, tab, speed }) => {
     const places = top[list].flatMap((p): Place[] => {
       const who = players.get(p.id);
       if (!who) return [];
@@ -165,7 +181,7 @@ export function fideSystems(top: FideTop): System[] {
         title: `FIDE ${tab} rating`,
         keeper: "FIDE",
         speed: list,
-        about: fideAbout(speed, few),
+        about: fideAbout(speed),
         day: top.day,
         unit: "rating" as const,
         moves: false,
@@ -345,7 +361,9 @@ export function useSystems(
         places: top.map((r, i) => ({
           id: r.team,
           name: r.name,
-          rank: r.rank ?? i + 1,
+          rank: r.idle ? 0 : (r.rank ?? i + 1),
+          ...(r.idle && { idle: true }),
+          ...(r.rebuilt && { rebuilt: true }),
           value: r.rating,
           deviation: r.deviation,
           series: r.series,
