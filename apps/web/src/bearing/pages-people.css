@@ -802,3 +802,144 @@ a.bx-pp-li + a.bx-pp-li {
     padding: 4px 14px;
   }
 }
+
+/*
+ * "How they played" (performance.tsx): a measure a row, its figure, and a band of percentiles on
+ * a track from the role's lowest to its highest. The band's ends are the figures beside it; the
+ * track itself is marked at the middle only.
+ */
+.bx-pf {
+  padding: 4px 18px 14px;
+}
+.bx-pf-lede {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink2);
+}
+.bx-pf-lede b {
+  color: var(--ink);
+  font-weight: 750;
+}
+.bx-pf-lede > span:last-child {
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bx-pf-sub {
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.bx-pf-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 200px) 76px;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 6px 0;
+}
+.bx-pf-row + .bx-pf-row {
+  border-top: 1px solid var(--hair);
+}
+.bx-pf-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.bx-pf-name > b {
+  font-size: 15px;
+  font-weight: 700;
+  min-width: 0;
+}
+.bx-pf-val {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bx-pf-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+/* The middle of the role: half its players stand below. */
+.bx-pf-track::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--edge);
+}
+.bx-pf-track > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--lo);
+  right: calc(100% - var(--hi));
+  min-width: 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.bx-pf-pct {
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.bx-pf-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink3);
+}
+.bx-pf-few p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.bx-pf-few b {
+  color: var(--ink);
+}
+@media (max-width: 599.98px) {
+  .bx-pf {
+    padding: 4px 14px 12px;
+  }
+  /* On a phone the name and figure take a line, the band the line under it. */
+  .bx-pf-row {
+    grid-template-columns: minmax(0, 1fr) 84px;
+    gap: 8px 14px;
+    padding: 10px 0;
+  }
+  .bx-pf-name {
+    grid-column: 1 / -1;
+  }
+}

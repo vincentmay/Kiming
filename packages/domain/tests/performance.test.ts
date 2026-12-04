@@ -18,6 +18,8 @@ import {
   plainHandle,
   whoOf,
 } from "../src/performance.ts";
+import { buildSampleWorld } from "../src/sample/index.ts";
+import { samplePerformance } from "../src/sample/performance.ts";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1);
@@ -236,6 +238,29 @@ describe("a season's performance", () => {
     for (const m of maps)
       for (const l of m.lines) if (l.who === "t4r0" || l.who === "t5r0") l.handle = "Same";
     expect(aliasesOf(maps).has("h:same")).toBe(false);
+  });
+});
+
+describe("the sample", () => {
+  const world = buildSampleWorld();
+
+  test("a League mid laner of a whole team has every measure, among a dozen and more", () => {
+    const faker = samplePerformance(world, "lol-faker", "lol")!;
+    expect(faker.role).toBe(2);
+    expect(faker.maps).toBeGreaterThanOrEqual(MIN_MAPS);
+    expect(faker.pool).toBeGreaterThanOrEqual(10);
+    expect(faker.measures.map((m) => m.key)).toHaveLength(6);
+  });
+
+  test("Dota 2 has the minute-10 measures; a team with stand-ins shows a count only", () => {
+    const ame = samplePerformance(world, "dota2-ame", "dota2")!;
+    expect(ame.role).toBe(0);
+    expect(ame.measures.map((m) => m.key)).toContain("lh10Diff");
+    const pure = samplePerformance(world, "dota2-pure", "dota2")!;
+    expect(pure.maps).toBeGreaterThan(0);
+    expect(pure.maps).toBeLessThan(MIN_MAPS);
+    expect(pure.measures).toEqual([]);
+    expect(samplePerformance(world, "cs2-zywoo", "cs2")).toBeUndefined();
   });
 });
 
