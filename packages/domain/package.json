@@ -31,7 +31,8 @@
     "./wikipedia": "./src/sources/wikipedia.ts",
     "./startgg": "./src/sources/startgg.ts",
     "./ballchasing": "./src/sources/ballchasing.ts",
-    "./chess-history": "./src/chess-history.ts"
+    "./chess-history": "./src/chess-history.ts",
+    "./performance": "./src/performance.ts"
   },
   "scripts": {
     "test": "vp test"
