@@ -22,6 +22,13 @@
  *     pnpm --filter @bearing/history history lumbra-prune      # files no Lumbra build names any more, taken away
  *     pnpm --filter @bearing/history history continue          # the monthly run: Lichess's new month, then Lumbra's next share
  *
+ * Kiming's rating history of the team games (`ratings.ts`, README.md "Ratings"):
+ *
+ *     pnpm --filter @bearing/history history ratings-build     # every game's files, from the ratings data
+ *     pnpm --filter @bearing/history history ratings-serve     # the latest ratings build on localhost:5831
+ *     pnpm --filter @bearing/history history ratings-upload    # its files to kiming-history (the owner runs it)
+ *     pnpm --filter @bearing/history history ratings-prune     # files neither of the two newest builds names
+ *
  * Options: --data <dir> (default ~/kiming-history-data, or KIMING_HISTORY_DATA), --from and
  * --to <yyyy-mm>, --seed <dir> (earlier downloads to copy instead of fetching), --threads <n>,
  * --max-writes <n> (writes to R2 this run, default 900000; never more than is left of the month's
@@ -31,6 +38,10 @@
  * the Lumbra build (the broadcasts' rows with Lumbra's games added, and the players Lumbra adds).
  * Lumbra: --lumbra <pgn>, --edition <yyyy-mm-dd>, --lumbra-served <dir> (where its builds go, for
  * a roomier disk; remembered in `state/lumbra.json`).
+ *
+ * Ratings: --ratings-data <dir> (the copy of results and line-ups; default RATINGS_DATA or
+ * ~/kiming-ratings-data), --games <a,b> (some games only), --at <yyyy-mm-dd> (build as of a day),
+ * --sample (the sample world's files instead, to serve to the app on the sample).
  *
  * Downloads are untrusted data: they stay in the data folder, apart from these scripts.
  */
@@ -47,6 +58,7 @@ import { MONTHLY, addWrites, monthNow, usedThisMonth } from "./ledger.ts";
 import { buildLumbra } from "./lumbra-build.ts";
 import { type LumbraManifest, lumbraDir, writeLumbra } from "./lumbra.ts";
 import { writeMonths } from "./month.ts";
+import { RATED_GAMES, buildRatings, buildSampleRatings } from "./ratings.ts";
 import { openPack } from "./store.ts";
 import { Uploaded, type Writer, prune, uploadArchive, uploadPack, wrangler } from "./upload.ts";
 import { fetchPeople, readPeople } from "./wikidata.ts";
@@ -75,6 +87,10 @@ const { values: opt, positionals } = parseArgs({
     "lumbra-served": { type: "string" },
     source: { type: "string" },
     canonical: { type: "boolean", default: false },
+    "ratings-data": { type: "string" },
+    games: { type: "string" },
+    at: { type: "string" },
+    sample: { type: "boolean", default: false },
   },
 });
 const command = positionals[0] ?? "run";
@@ -88,6 +104,8 @@ const dirs = {
   state: path.join(data, "state"),
 };
 const manifestFile = path.join(dirs.archive, "canonical", "MANIFEST.json");
+/** The ratings' builds: one pack each, as the broadcasts' (`ratings.ts`). */
+const ratingsServed = path.join(data, "served-ratings");
 const log = (line: string) => console.log(line);
 // Never more than the month has left: R2's free plan is a million writes a month.
 let writesLeft = Math.max(
@@ -564,7 +582,114 @@ async function serve(): Promise<void> {
     );
 }
 
+// ---------------------------------------------------------------------------------------------
+// Kiming's rating history (`ratings.ts`)
+
+function latestRatings(): string {
+  const id = opt.build ?? fs.readFileSync(path.join(ratingsServed, "latest.txt"), "utf8").trim();
+  return path.join(ratingsServed, id);
+}
+
+/** Every game's files from the copy of the store's results and line-ups, timed. */
+async function ratingsBuild(): Promise<void> {
+  if (opt.sample) {
+    log(`Built the sample's files: ${buildSampleRatings(ratingsServed)}.`);
+    return;
+  }
+  const input = path.resolve(
+    opt["ratings-data"] ??
+      process.env.RATINGS_DATA ??
+      path.join(os.homedir(), "kiming-ratings-data"),
+  );
+  const report = await buildRatings({
+    input,
+    out: ratingsServed,
+    games: opt.games ? opt.games.split(",") : RATED_GAMES,
+    ...(opt.at && { now: Date.parse(`${opt.at}T00:00:00Z`) }),
+    threads: Number(opt.threads),
+    log,
+  });
+  const mb = (n: number) => (n / 1e6).toFixed(1);
+  for (const g of report.games)
+    log(
+      `  ${g.game}: ${g.series} series, ${g.teams} teams, ${g.thenPoints} points then, ${g.months} months now, ${g.files} files, ${mb(g.bytes)} MB (${mb(g.gzipped)} MB gzipped)`,
+    );
+  log(`Built ${report.id} in ${(report.seconds / 60).toFixed(1)} min.`);
+}
+
+/** The latest ratings build on this machine, as R2 would serve it (`VITE_HISTORY_URL`). */
+async function ratingsServe(): Promise<void> {
+  const http = await import("node:http");
+  const pack = openPack(latestRatings());
+  const byKey = new Map(pack.objects.map((o) => [o.key, o]));
+  http
+    .createServer((req, res) => {
+      const key = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname.slice(1));
+      const found = byKey.get(key);
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      if (!found) return void res.writeHead(404).end();
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Content-Encoding": "gzip",
+        "Cache-Control": found.cache,
+      });
+      res.end(pack.read(found));
+    })
+    .listen(5831, () => log(`Serving ${path.basename(pack.dir)} at http://localhost:5831`));
+}
+
+/** The latest ratings build to the public bucket: its files, then its manifests. */
+async function ratingsUpload(): Promise<boolean> {
+  const pack = openPack(latestRatings());
+  // Its own list of what is up, as Lumbra's: the broadcasts' prune never sees these names.
+  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-ratings.txt`));
+  log(`Uploading ratings ${path.basename(pack.dir)}: ${pack.objects.length} files.`);
+  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, undefined, (n) =>
+    addWrites(dirs.state, "ratings", n),
+  );
+  pack.close();
+  writesLeft -= r.writes;
+  log(
+    `${r.writes} writes in ${r.seconds.toFixed(0)} s; ${r.complete ? "the build is wholly up" : "more to send: run again"}.`,
+  );
+  return r.complete;
+}
+
+/** Once a ratings build is wholly up: the files neither it nor the build before it names. */
+async function ratingsPrune(): Promise<void> {
+  const ids = fs
+    .readdirSync(ratingsServed)
+    .filter((d) => fs.existsSync(path.join(ratingsServed, d, "index.ndjson")))
+    .sort()
+    .slice(-2);
+  const keep = new Set<string>();
+  for (const id of ids) {
+    const p = openPack(path.join(ratingsServed, id));
+    for (const o of p.objects) keep.add(o.key);
+    p.close();
+  }
+  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-ratings.txt`));
+  const latest = openPack(latestRatings());
+  const up = latest.objects.every((o) => uploaded.has(o.key, o.sha256));
+  latest.close();
+  if (!up) throw new Error("The latest ratings build is not wholly up yet: run `ratings-upload`.");
+  const n = await prune(writerOf(), uploaded, keep, log);
+  log(`${n} old ratings files taken away.`);
+}
+
 switch (command) {
+  case "ratings-build":
+    await ratingsBuild();
+    break;
+  case "ratings-serve":
+    await ratingsServe();
+    break;
+  case "ratings-upload":
+    await ratingsUpload();
+    break;
+  case "ratings-prune":
+    await ratingsPrune();
+    break;
   case "serve":
     await serve();
     break;
