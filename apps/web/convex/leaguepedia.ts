@@ -16,10 +16,12 @@ import {
   rowsOf,
   tenuresUrl,
 } from "@bearing/domain/leaguepedia";
+import { levelOf, lolPerfMap } from "@bearing/domain/performance";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { keepPerfMaps } from "./performance";
 import { game, tournament } from "./validators";
 
 /**
@@ -273,6 +275,24 @@ export const apply = internalMutation({
       };
     });
     await ctx.db.patch("matches", row._id, { doc: { ...row.doc, games } });
+    // The performance statistics' copy of each game with its ten lines (`performance.ts`), at
+    // the level of the event's tier; one read for the event, one for each game's map.
+    const event = await ctx.db
+      .query("tournaments")
+      .withIndex("by_key", (q) => q.eq("key", row.doc.tournamentId))
+      .first();
+    const level = levelOf(event?.doc.tier);
+    if (level) {
+      const perf = args.games.flatMap((read) => {
+        const g = games[read.index];
+        const map =
+          g?.status === "finished"
+            ? lolPerfMap({ at: row.at, level, clock: g.clock, lines: g.lines })
+            : undefined;
+        return map ? [map] : [];
+      });
+      if (perf.length) await keepPerfMaps(ctx, perf);
+    }
     return null;
   },
 });

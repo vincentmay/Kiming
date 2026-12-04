@@ -1,4 +1,5 @@
 import type { Champion, GameResult, PlayerLine } from "../model.ts";
+import { type DotaPerfInput, whoOf } from "../performance.ts";
 import { isTeam } from "./leaguepedia.ts";
 
 /**
@@ -66,6 +67,12 @@ export interface OdPlayer {
   net_worth?: number | null;
   last_hits?: number | null;
   hero_damage?: number | null;
+  /** The lane OpenDota placed the player in (1 safe, 2 mid, 3 off, 4 jungle); parsed maps only. */
+  lane_role?: number | null;
+  /** Gold, experience and last hits at the end of each minute, from 0; parsed maps only. */
+  gold_t?: number[] | null;
+  xp_t?: number[] | null;
+  lh_t?: number[] | null;
 }
 
 /** One map as `/matches/{id}` gives it: only what Kiming reads. */
@@ -224,4 +231,34 @@ export function readMatch(
     }),
     ref: String(match.match_id),
   };
+}
+
+/**
+ * What the performance statistics read of a map beyond the stored lines (`performance.ts`): each
+ * player's lane, and gold, experience and last hits at minute 10, where OpenDota parsed the map.
+ * `lines` are `readMatch`'s, in the same order as the players.
+ */
+export function perfPlayersOf(match: OdMatch, lines: readonly PlayerLine[]): DotaPerfInput[] {
+  const players = match.players ?? [];
+  if (players.length !== lines.length) return [];
+  const at10 = (series: number[] | null | undefined) =>
+    Array.isArray(series) && typeof series[10] === "number" ? series[10] : null;
+  return players.map((p, i) => {
+    const line = lines[i]!;
+    return {
+      who: whoOf(line),
+      ...(line.handle && { handle: line.handle }),
+      side: line.side as 0 | 1,
+      lane: p.lane_role ?? null,
+      k: line.kills,
+      d: line.deaths,
+      a: line.assists,
+      gold: line.gold ?? null,
+      cs: line.cs ?? null,
+      dmg: line.damage ?? null,
+      g10: at10(p.gold_t),
+      x10: at10(p.xp_t),
+      lh10: at10(p.lh_t),
+    };
+  });
 }

@@ -87,6 +87,11 @@ crons.interval("results", { hours: 1 }, internal.ratings.backfill, {});
 // before.
 crons.interval("ratings", { hours: 24 }, internal.ratingsNode.recompute, {});
 
+// "How they played" of League and Dota 2 players over the last 12 months, once a day after the
+// night's lines are in: the day's new maps and a copy in file storage are read, and only the
+// players' rows that changed are written (`performanceNode.ts`).
+crons.cron("player performance", "40 5 * * *", internal.performanceNode.recompute, {});
+
 // Once a month, each team game's calibration slope over the last year of its kept chances
 // (`calibration.ts`, RATINGS-V2.md §11.1): one read of a year's chances, six small rows.
 crons.cron("rating calibration", "15 5 2 * *", internal.calibration.check, {});

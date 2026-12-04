@@ -12,6 +12,7 @@ import type {
   Stint,
   Tournament,
 } from "@bearing/domain";
+import type { PerfMap } from "@bearing/domain/performance";
 import { type Infer, v } from "convex/values";
 
 /**
@@ -659,6 +660,69 @@ export const alertSwitches = v.object({
   moves: v.optional(v.boolean()),
 });
 
+/** One player's line on one map, as the performance statistics keep it (`performance.ts`). */
+export const perfLine = v.object({
+  who: text,
+  handle: maybeText,
+  side: v.union(v.literal(0), v.literal(1)),
+  role: v.number(),
+  k: v.number(),
+  d: v.number(),
+  a: v.number(),
+  gold: v.number(),
+  cs: v.number(),
+  dmg: v.number(),
+  g10: v.optional(v.number()),
+  x10: v.optional(v.number()),
+  lh10: v.optional(v.number()),
+});
+
+export const perfGame = v.union(v.literal("lol"), v.literal("dota2"));
+export const perfLevel = v.union(v.literal(1), v.literal(2));
+
+/** One map of League or Dota 2 with its ten lines (`PerfMap` in the domain). */
+export const perfMap = v.object({
+  key: text,
+  game: perfGame,
+  at: v.number(),
+  level: perfLevel,
+  minutes: v.number(),
+  lines: v.array(perfLine),
+});
+
+export const measureKey = v.union(
+  v.literal("kp"),
+  v.literal("goldShare"),
+  v.literal("dmgShare"),
+  v.literal("deaths10"),
+  v.literal("goldDiff"),
+  v.literal("csDiff"),
+  v.literal("gold10Diff"),
+  v.literal("xp10Diff"),
+  v.literal("lh10Diff"),
+);
+
+/** A player's performance over the last 12 months, without the window's days (`performance`). */
+export const performanceRow = v.object({
+  who: text,
+  game: perfGame,
+  role: v.number(),
+  level: perfLevel,
+  maps: v.number(),
+  total: v.number(),
+  pool: v.number(),
+  measures: v.array(
+    v.object({
+      key: measureKey,
+      value: v.number(),
+      maps: v.number(),
+      pct: v.number(),
+      low: v.number(),
+      high: v.number(),
+    }),
+  ),
+});
+
 /** Compiles only when the validator and the domain type describe the same thing. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 export const sameAsDomain: [
@@ -673,6 +737,9 @@ export const sameAsDomain: [
   Same<Infer<typeof mark>, Mark>,
   Same<Infer<typeof tenure>, Tenure>,
 ] = [true, true, true, true, true, true, true, true, true, true];
+
+/** The same, for a map of the performance statistics. */
+export const perfSameAsDomain: [Same<Infer<typeof perfMap>, PerfMap>] = [true];
 
 /** The same, for a player's career. */
 export const careerSameAsDomain: [
