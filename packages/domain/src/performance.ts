@@ -206,11 +206,11 @@ export const ROLES: Record<PerfGame, readonly { name: string; many: string }[]> 
  * What a level is called. League has two: tiers S–A and tier B. Dota 2 has one: OpenDota rates
  * too few of the year's leagues "premium" to make a top level of its own (147 of some 7,100 maps
  * from 2025-12 to 2026-11), so its "premium" and "professional" leagues, and Kiming's tiers S–B,
- * are one level, "professional leagues".
+ * are one level, "professional events".
  */
 export const LEVELS: Record<PerfGame, Partial<Record<PerfLevel, string>>> = {
   lol: { 1: "Tier S–A events", 2: "Tier B events" },
-  dota2: { 1: "professional leagues" },
+  dota2: { 1: "professional events" },
 };
 
 /** The competition level of an event's tier; tiers C and D are not compared. */

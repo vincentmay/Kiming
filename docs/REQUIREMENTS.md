@@ -303,7 +303,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   minutes; against the opponent in the same role, gold and CS a minute, Dota 2 net worth and last
   hits a minute and gold, experience and last hits at 10 minutes) as the player's own figure and
   a band of percentiles ("52nd–89th") among the players of the same role at the same level (League:
-  Tier S–A or Tier B events; Dota 2: professional leagues) with 30 maps or more over the last 12
+  Tier S–A or Tier B events; Dota 2: professional events) with 30 maps or more over the last 12
   months. The band is the percentile give or take how far players typically move in a year. Shown
   from 30 maps in the role and level, with the count of maps; below that only the count. A line
   under it says that statistics carry their team; the source (Leaguepedia, OpenDota) is named.

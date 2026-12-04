@@ -663,7 +663,7 @@ Measures shown: League kill participation, gold and damage shares, deaths per 10
 and CS a minute against the opponent; Dota 2 the same with net worth for gold and last hits for
 CS, plus gold, experience and last hits at minute 10. Not shown for lack of data: League's
 minute-15 differences (no timeline in the stored lines) and Dota 2's gold per minute (the store
-keeps net worth). Levels: League Tier S–A and Tier B; Dota 2 one level, "professional leagues",
+keeps net worth). Levels: League Tier S–A and Tier B; Dota 2 one level, "professional events",
 because OpenDota rates too few 2026 leagues "premium" (147 of 7,114 maps in the last 12 months).
 The store keeps each map once in `perfMaps` (written with the lines by `leaguepedia.apply` and
 `opendota.apply`, which now also keeps each Dota 2 player's lane and minute-10 values from the

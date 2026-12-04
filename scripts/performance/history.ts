@@ -25,7 +25,7 @@
  *   holds 32,767 characters): some 500 runs for 13 months of both games, a write per new map and
  *   an index read per map. A map already kept is skipped, so a load can be run again.
  *
- * Levels: Dota 2 has one ("professional leagues": OpenDota's "premium" and "professional", which
+ * Levels: Dota 2 has one ("professional events": OpenDota's "premium" and "professional", which
  * rates few 2026 leagues "premium"); Leaguepedia's major-region "Primary" events are League's level
  * 1 (Tier S–A). Professionals stand by name (`h:<name>`, OpenDota's list of notable players,
  * Leaguepedia's page) until the daily recompute ties them to the store's players by the lines
