@@ -3,7 +3,8 @@
  * result Kiming holds. "As known now": at every month's end, a two-sided smoother (the shipped
  * strengths with players, half-life 180 days, results before AND after the date weighted by
  * their distance, ±730 days; `strength-x.ts` `twoSided`). Placed: deviation < 75 and a series in
- * the 90 days up to the date.
+ * the 90 days up to the date. Each team is read with its line-up as of the date (its own part
+ * only before line-ups are known), never its latest one.
  *
  * Per team-month in the top 10: dominance = the mean chance to win a map against the other nine
  * of that month's top 10 (a probability, comparable across months and games). Peak = the best
@@ -16,7 +17,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DATA, type Game } from "../data.ts";
 import { SCALE } from "../../../../packages/domain/src/predict/forecast.ts";
-import { ALL_GAMES, DAY, GAME_NAME, lineupAt, ofGame } from "./common.ts";
+import { ALL_GAMES, DAY, GAME_NAME, lineupAsOf, lineupAt, ofGame } from "./common.ts";
 import { regionOf } from "./regions.ts";
 import { Strengths } from "./strength-x.ts";
 
@@ -69,7 +70,7 @@ export function erasOf(game: Game): { months: Month[]; names: Map<string, string
       m.fit(day * DAY);
       const active = (t: string) => (played.get(t) ?? []).some((d) => d <= day && d > day - 90);
       const top = m
-        .strengths()
+        .strengths((t) => lineupAsOf(t, day))
         .filter((s) => s.deviation < 75 && active(s.team))
         .sort((a, b) => b.rating - a.rating)
         .slice(0, 20)

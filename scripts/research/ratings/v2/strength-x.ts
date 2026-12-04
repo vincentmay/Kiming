@@ -727,7 +727,7 @@ export class Strengths {
   }
 
   /** A side's strength and how unsure it is, on the logistic scale. */
-  private side(team: string, lineup?: readonly string[], tier?: string, now?: number) {
+  private side(team: string, lineup?: readonly string[] | null, tier?: string, now?: number) {
     const o = this.options;
     let t = this.teams.get(team);
     let drift = 0;
@@ -761,12 +761,17 @@ export class Strengths {
                 ? 1 / this.hRegion[this.homeRegion[t]!]!
                 : 0),
           };
+    // Round 2: `null` = the team's own part only (no line-up known that day); undefined = its
+    // last line-up added, which is production's reading and right only when results are added
+    // in order (a fit over all years would rate a 2018 team with its 2026 players).
     const players =
-      lineup?.length && o.playerSd > 0
-        ? lineup.map((p) => this.players.get(p))
-        : t !== undefined
-          ? [...(this.lastLineup[t] ?? [])]
-          : [];
+      lineup === null
+        ? []
+        : lineup?.length && o.playerSd > 0
+          ? lineup.map((p) => this.players.get(p))
+          : t !== undefined
+            ? [...(this.lastLineup[t] ?? [])]
+            : [];
     if (!players.length || o.playerSd <= 0) return base;
     let mean = 0;
     let variance = 0;
@@ -780,10 +785,10 @@ export class Strengths {
   }
 
   /** A team's strength as last fitted; undefined for a team never seen. */
-  strength(team: string): Strength | undefined {
+  strength(team: string, lineup?: readonly string[] | null): Strength | undefined {
     const t = this.teams.get(team);
     if (t === undefined || this.fittedAt === undefined) return undefined;
-    const s = this.side(team);
+    const s = this.side(team, lineup);
     return {
       team,
       rating: 1500 + SCALE * s.mean,
@@ -794,8 +799,9 @@ export class Strengths {
     };
   }
 
-  strengths(): Strength[] {
-    return this.teamIds.flatMap((id) => this.strength(id) ?? []);
+  /** `lineupOf`: round 2, each team's line-up as of the fit's day (null: team part only). */
+  strengths(lineupOf?: (team: string) => readonly string[] | null): Strength[] {
+    return this.teamIds.flatMap((id) => this.strength(id, lineupOf?.(id)) ?? []);
   }
 
   /** Every player's part, as last fitted (§4.7); empty when players are left out. */

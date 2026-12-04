@@ -134,6 +134,16 @@ export function lineupAt(team: string, day: number): string[] | undefined {
   return best?.who;
 }
 
+/**
+ * Round 2: the line-up a team fielded last on or before a day (its latest event span that began
+ * by then), or null if none is known: for reading a fit over all years "as of" a past day.
+ */
+export function lineupAsOf(team: string, day: number): string[] | null {
+  let best: Span | undefined;
+  for (const s of loadSpans().get(team) ?? []) if (s.from <= day && (!best || s.from > best.from)) best = s;
+  return best?.who ?? null;
+}
+
 /** Production's reach: a fit reads the last 730 days only. */
 export const REACH_DAYS = 730;
 
