@@ -609,6 +609,32 @@ export const fideFound = v.object({
   blitz: v.optional(v.number()),
 });
 
+/** One player's Kiming live rating in one time control (`LiveList` in the domain). */
+export const liveList = v.object({
+  base: v.number(),
+  delta: v.number(),
+  games: v.number(),
+  last: v.optional(v.number()),
+  listed: v.optional(v.number()),
+});
+
+/** One player's Kiming live ratings, a list per control (`LiveState` in the domain). */
+export const liveState = v.object({
+  standard: v.optional(liveList),
+  rapid: v.optional(liveList),
+  blitz: v.optional(liveList),
+});
+
+/** A place in one of Kiming's live tables (`LivePlace` in the domain). */
+export const livePlace = v.object({
+  id: text,
+  rank: v.number(),
+  rating: v.number(),
+  fide: v.optional(v.number()),
+  games: v.optional(v.number()),
+  change: v.optional(v.number()),
+});
+
 export const follow = v.object({
   kind: v.union(
     v.literal("team"),

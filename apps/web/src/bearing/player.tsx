@@ -28,6 +28,7 @@ import { useCareer } from "../lib/rosters";
 import { didWin, scoreLine } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
 import { CompareLink } from "./compare";
+import { ChessRatings } from "./chess-ratings";
 import { ChessHistory } from "./history";
 import { Back, Go, useVisit } from "./links";
 import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "./model";
@@ -366,6 +367,7 @@ function Listed({ id }: { id: string }) {
           </div>
         </>
       ) : null}
+      <ChessRatings id={id} now={Date.now()} />
       {history.state === "none" ? (
         <p className="bx-quiet">
           {card?.died
@@ -1362,6 +1364,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
           {/* On a phone, what is coming stands before the run and the results. */}
           {!team && !wide ? coming : null}
           {team ? null : <Run board={board} player={player} own={own} />}
+          {player.discipline === "chess" ? <ChessRatings id={player.id} now={now} /> : null}
           {team ? coming : null}
           {done.length ? (
             <>

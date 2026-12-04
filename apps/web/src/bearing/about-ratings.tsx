@@ -100,15 +100,18 @@ function Chess() {
     <>
       <h3>Chance of a result</h3>
       <p>
-        From the two players' FIDE ratings, with White's small edge (about 40 points). What a rating
-        gap does not say is how likely a draw is: stronger players draw more often, and faster games
-        less often, so the draw gets its own share by the players' level and the time control.
+        From the two players' Kiming live ratings, with White's small edge (about 33 points). A live
+        rating is the player's FIDE rating for the time control with every rated round since, after
+        each round; in rapid and blitz it is half that list and half the standard one. Online events
+        do not count. What a rating gap does not say is how likely a draw is: stronger players draw
+        more often, and faster games less often, so the draw gets its own share by the players'
+        level and the time control.
       </p>
       <h3>How good is it?</h3>
       <p>
-        Fitted to the first half of the games Kiming followed in October and November 2026 and
-        tested on the second half, before each was played: the most likely result was the one that
-        happened in 56% of games, against 48% for FIDE's own table with one draw rate for all.
+        Set on the Lichess broadcasts of 2024 and tested on 430,713 games from January 2025 to
+        November 2026, before each was played: it forecast better than FIDE's own lists in every
+        time control, most of all in rapid and blitz.
       </p>
     </>
   );

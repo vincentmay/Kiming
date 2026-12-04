@@ -1,5 +1,7 @@
 import { type Atlas, type DisciplineId, type Match, winnerOf } from "@bearing/domain";
 import { useMemo } from "react";
+import type { LiveView } from "@bearing/domain/predict";
+import { type ChessLiveTop, useChessLiveTop } from "../lib/live-rating";
 import { type FideTop, useFideTop } from "../lib/fide";
 import { withheldOf } from "../lib/later";
 import { type Rated } from "@bearing/domain/rating";
@@ -25,9 +27,26 @@ import type { Board } from "./board";
  * Kiming's own, or the one the game's makers or governing body keep. Chess has three that FIDE
  * keeps: standard (as `official`), rapid and blitz.
  */
-export type SystemId = "kiming" | "official" | "rapid" | "blitz";
+export type SystemId =
+  | "kiming"
+  | "official"
+  | "rapid"
+  | "blitz"
+  | "live"
+  | "live-rapid"
+  | "live-blitz"
+  | "overall";
 
-const SYSTEM_IDS: readonly SystemId[] = ["kiming", "official", "rapid", "blitz"];
+const SYSTEM_IDS: readonly SystemId[] = [
+  "kiming",
+  "official",
+  "rapid",
+  "blitz",
+  "live",
+  "live-rapid",
+  "live-blitz",
+  "overall",
+];
 
 /** Whether a value from an address names a system. */
 export function isSystemId(value: unknown): value is SystemId {
@@ -62,6 +81,9 @@ export interface Place {
   leagueName?: string;
   /** Kiming's: the rating week by week over the last half year, oldest first. */
   trend?: number[];
+  /** Kiming's live chess rating: FIDE's rating it rests on, and Kiming's change since. */
+  fide?: number;
+  delta?: number;
 }
 
 export interface System {
@@ -72,6 +94,11 @@ export interface System {
   title: string;
   /** Who keeps it, where the tab does not say: "FIDE" for its lists, whose tabs are the speeds. */
   keeper?: string;
+  /**
+   * Chess: the time control the table is of, or Kiming's overall view. Tables of a control are
+   * chosen by control first, then by who keeps them (FIDE, or Kiming live).
+   */
+  speed?: LiveView;
   /** What it is, in a line, where its name does not say. */
   about?: string;
   /** The day the system was last updated, where it says (YYYY-MM-DD). */
@@ -137,8 +164,86 @@ export function fideSystems(top: FideTop): System[] {
         tab,
         title: `FIDE ${tab} rating`,
         keeper: "FIDE",
+        speed: list,
         about: fideAbout(speed, few),
         day: top.day,
+        unit: "rating" as const,
+        moves: false,
+        places,
+      },
+    ];
+  });
+}
+
+/** Kiming's live tables, as the tabs show them, beside FIDE's: a control each, then overall. */
+const LIVE_TABLES = [
+  {
+    view: "standard",
+    id: "live",
+    tab: "Standard",
+    title: "Kiming live standard rating",
+    about: "FIDE's standard rating with every rated round since",
+  },
+  {
+    view: "rapid",
+    id: "live-rapid",
+    tab: "Rapid",
+    title: "Kiming live rapid rating",
+    about: "FIDE's rapid and standard ratings, half each, with every rated round since",
+  },
+  {
+    view: "blitz",
+    id: "live-blitz",
+    tab: "Blitz",
+    title: "Kiming live blitz rating",
+    about: "FIDE's blitz and standard ratings, half each, with every rated round since",
+  },
+  {
+    view: "overall",
+    id: "overall",
+    tab: "Overall",
+    title: "Kiming overall",
+    about: "Classical 4/7, rapid 2/7, blitz 1/7, of the time controls each player is active in",
+  },
+] as const satisfies readonly {
+  view: LiveView;
+  id: SystemId;
+  tab: string;
+  title: string;
+  about: string;
+}[];
+
+/** What a live table is called on a tab that picks who keeps it. */
+export const KIMING_LIVE = "Kiming live";
+
+/** Kiming's live chess tables, a system each (RATINGS-V2.md §8.3, §8.6). */
+export function liveSystems(top: ChessLiveTop): System[] {
+  const players = new Map(top.players.map((p) => [p.id, p]));
+  return LIVE_TABLES.flatMap(({ view, id, tab, title, about }) => {
+    const places = top[view].map((p): Place => {
+      const who = players.get(p.id);
+      return {
+        id: p.id,
+        name: who?.name ?? "",
+        rank: p.rank,
+        value: p.rating,
+        note: who?.title,
+        kind: "player",
+        image: who?.image,
+        country: who?.country,
+        fide: p.fide,
+        delta: p.change,
+      };
+    });
+    if (!places.length) return [];
+    return [
+      {
+        id,
+        tab,
+        title,
+        keeper: "Kiming",
+        speed: view,
+        about,
         unit: "rating" as const,
         moves: false,
         places,
@@ -179,6 +284,8 @@ export function hasRanking(atlas: Atlas, game: string): boolean {
 
 /** Who keeps a game's rankings, in a word each, Kiming first: "Kiming, Valve". */
 export function keepersOf(atlas: Atlas, game: string): string {
+  // Chess: Kiming's live ratings beside FIDE's lists (the world's chess list is FIDE's).
+  if (game === "chess") return "Kiming, FIDE";
   const theirs = atlas.world.rankings.find((r) => r.discipline === game && r.entries.length);
   return [
     isRated(game) ? "Kiming" : undefined,
@@ -222,6 +329,7 @@ export function useSystems(
   const trends = useStrengthHistories(ids, own.now);
   const names = useLeagueNames(game);
   const fideTop = useFideTop(game === "chess");
+  const liveTop = useChessLiveTop(game === "chess");
   const atlas = archived.atlas;
   const board = useMemo(() => ({ ...own, atlas }), [own, atlas]);
   const systems = useMemo(() => {
@@ -251,10 +359,13 @@ export function useSystems(
     const theirs = atlas.world.rankings.find((r) => r.discipline === game && r.entries.length);
     if (theirs && !(game === "chess" && fideTop)) {
       const title = theirs.title.replace(DAY_AT_END, "");
+      // The sample's chess list stands for FIDE's standard list, beside the live tables.
+      const chess = game === "chess" && liveTop;
       out.push({
         id: "official",
-        tab: title.replace(/\s*world\s*/i, " "),
+        tab: chess ? "Standard" : title.replace(/\s*world\s*/i, " "),
         title,
+        ...(chess && { keeper: "FIDE", speed: "standard" as const }),
         day: DAY_AT_END.exec(theirs.title)?.[1],
         unit: "points",
         moves: theirs.entries.some((e) => e.change),
@@ -282,12 +393,14 @@ export function useSystems(
           places: fide,
         });
     }
+    // Kiming's live tables beside FIDE's, never in their place.
+    if (game === "chess" && liveTop) out.push(...liveSystems(liveTop));
     return out;
-  }, [top, atlas, game, trends, names, fideTop]);
+  }, [top, atlas, game, trends, names, fideTop, liveTop]);
   return {
     systems,
     board,
-    waiting: (isRated(game) && top === undefined) || fideTop === undefined,
+    waiting: (isRated(game) && top === undefined) || fideTop === undefined || liveTop === undefined,
   };
 }
 

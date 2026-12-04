@@ -14,6 +14,7 @@ import type * as backfill from "../backfill.js";
 import type * as ballchasing from "../ballchasing.js";
 import type * as calibration from "../calibration.js";
 import type * as calendars from "../calendars.js";
+import type * as chessLive from "../chessLive.js";
 import type * as clerk from "../clerk.js";
 import type * as clientErrors from "../clientErrors.js";
 import type * as crons from "../crons.js";
@@ -76,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   ballchasing: typeof ballchasing;
   calibration: typeof calibration;
   calendars: typeof calendars;
+  chessLive: typeof chessLive;
   clerk: typeof clerk;
   clientErrors: typeof clientErrors;
   crons: typeof crons;

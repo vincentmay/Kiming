@@ -14,6 +14,8 @@ import {
   follow,
   game,
   lineupFields,
+  livePlace,
+  liveState,
   mark,
   match,
   organization,
@@ -558,7 +560,8 @@ export default defineSchema({
     firm: v.boolean(),
     /**
      * What it was worked out from, side by side: a team's strength and deviation (a team
-     * stood in for by its tier's middle is marked `newcomer`), or a player's FIDE rating.
+     * stood in for by its tier's middle is marked `newcomer`), or a chess player's rating: their
+     * Kiming live rating (`kiming-live-davidson-…`), or FIDE's for chances kept before it.
      */
     inputs: v.array(
       v.object({
@@ -671,6 +674,41 @@ export default defineSchema({
       }),
     ),
   ).index("by_kind", ["kind"]),
+  /**
+   * Kiming's live chess rating (RATINGS-V2.md §8, `chessLive.ts`): one row per FIDE player, their
+   * state per time control (`lists`), and each live rating there is beside it for the indexes the
+   * daily tables are read from. Written when a rated game the store reads is over.
+   */
+  chessLive: defineTable({
+    player: v.string(),
+    lists: liveState,
+    standard: v.optional(v.number()),
+    rapid: v.optional(v.number()),
+    blitz: v.optional(v.number()),
+    overall: v.optional(v.number()),
+    /** When the row last changed. */
+    at: v.number(),
+  })
+    .index("by_player", ["player"])
+    .index("by_standard", ["standard"])
+    .index("by_rapid", ["rapid"])
+    .index("by_blitz", ["blitz"])
+    .index("by_overall", ["overall"]),
+  /**
+   * The live tables the Rankings show (`chessLive.top`): one row. Put together once a day, and
+   * moved after every read of rounds in which a player of them played.
+   */
+  chessLiveTop: defineTable({
+    at: v.number(),
+    /** The day of FIDE's top lists last taken in (`fide` `top`). */
+    fideDay: v.optional(v.string()),
+    standard: v.array(livePlace),
+    rapid: v.array(livePlace),
+    blitz: v.array(livePlace),
+    overall: v.array(livePlace),
+    /** Everyone on any of the tables, once. */
+    players: v.array(fidePlayer),
+  }),
   /**
    * What a signed-in viewer follows. With the account's calendar address and its alerts (the
    * tables below) this is all an account holds.

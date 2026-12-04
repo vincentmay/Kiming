@@ -75,6 +75,11 @@ crons.interval("chess faces", { hours: 6 }, internal.lichess.faces, {});
 // (`fide.ts`). On the third, once Lichess has read the lists FIDE publishes on the first.
 crons.cron("fide top", "0 6 3 * *", internal.fide.refresh, {});
 
+// Kiming's live chess tables put together afresh (`chessLive.rebuild`): whoever went inactive
+// leaves them, FIDE's new lists start the controls Kiming has no list in. About 1,050 reads and
+// one write; the ratings themselves move as games end, not here.
+crons.cron("chess live tables", "40 4 * * *", internal.chessLive.rebuild, {});
+
 // Rounds of chess events that the hourly look missed, or that the store has lost, are read again.
 crons.interval("chess backfill", { hours: 6 }, internal.lichess.backfill, {});
 

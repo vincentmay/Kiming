@@ -8,6 +8,7 @@
 
 import { type Rated, confident } from "../rating.ts";
 import { type Speed, CHESS_MODEL, chessOutcome } from "./chess.ts";
+import { CHESS_LIVE_MODEL, LIVE } from "./chess-live.ts";
 import { PLAYER_ELO, eloMap } from "./elo.ts";
 import { FIRM, type Forecast, RECENT, SCALE, UNKNOWN, forecastOf } from "./forecast.ts";
 import { type Outcome, seriesOutcome } from "./series.ts";
@@ -135,18 +136,21 @@ export function teamChance(
 }
 
 /**
- * The chances of a game of chess for the first side, from both players' FIDE ratings: with
- * White's edge where it is known who has White (`white`, the side's index), and either way
- * round as likely where it is not.
+ * The chances of a game of chess for the first side, from both players' ratings: with White's
+ * edge where it is known who has White (`white`, the side's index), and either way round as
+ * likely where it is not. A match's page and the kept chance give it the two Kiming live
+ * ratings and `CHESS_LIVE_MODEL` (RATINGS-V2.md §8.2: they forecast better than FIDE's lists in
+ * every time control); `CHESS_MODEL` is for FIDE's ratings as they stand.
  */
 export function chessChance(
   first: number,
   second: number,
   speed: Speed,
   white: number | undefined,
+  model = CHESS_MODEL,
 ): Outcome {
-  const one = chessOutcome(first, second, speed);
-  const other = chessOutcome(second, first, speed);
+  const one = chessOutcome(first, second, speed, model);
+  const other = chessOutcome(second, first, speed, model);
   if (white === 0) return { win: one.win, draw: one.draw, loss: one.loss };
   if (white === 1) return { win: other.loss, draw: other.draw, loss: other.win };
   const win = (one.win + other.loss) / 2;
@@ -198,3 +202,10 @@ export function teamModelOf(strength: boolean, options: Partial<StrengthOptions>
 }
 
 export const CHESS_MODEL_NAME = `fide-davidson-${fingerprintOf(CHESS_MODEL)}`;
+
+/**
+ * The chess chances kept since the live rating (RATINGS-V2.md §8.3): the live rating's settings
+ * and its own Davidson numbers in the fingerprint, so that its record is never mixed with the
+ * chances from FIDE's ratings kept before.
+ */
+export const CHESS_LIVE_MODEL_NAME = `kiming-live-davidson-${fingerprintOf({ LIVE, CHESS_LIVE_MODEL })}`;

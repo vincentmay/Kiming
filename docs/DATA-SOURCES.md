@@ -490,6 +490,35 @@ three ratings at once, one request a second, in the turns the chess jobs share.
   store's chess players read by the discipline index, a page of 1,000 at a time; on the first
   run only, the whole of `finds` (about 42,600 rows), a page of 1,000 at a time.
 
+### Kiming live chess ratings (built 2026-12-04, not deployed yet)
+
+Kiming's own chess rating per time control (`convex/chessLive.ts`; the model is
+`packages/domain/src/predict/chess-live.ts`, tested in `docs/research/RATINGS-V2.md` §8). No new
+source: FIDE's ratings come from Lichess as above (the top lists, and each game's own FIDE
+ratings in the broadcast), the results from the Lichess broadcasts the store already reads.
+
+- **What counts.** A game over between two players with a FIDE id, with at least one FIDE rating
+  in the game, not in an online event (event name with "online", "chess.com", "Titled Tuesday"
+  or "Lichess Titled": FIDE does not rate those), and read within two weeks of being played.
+  The name rule is the only test of "online"; Lichess has no field for it.
+- **Rule.** K = 45, halved from 2400; FIDE's rating of the game's list is the base, and the
+  change since resets when the base changes; rapid and blitz are half their own list and half
+  the standard one, plus their own change. Active in a control: a game in it within 365 days, or
+  on FIDE's current top list (above) within 45 days. Overall: standard 4/7, rapid 2/7, blitz 1/7
+  of the active controls only.
+- **Kept.** `chessLive`: one row per player (the three lists, the shown ratings for the
+  indexes). `chessLiveTop`: one row with the four tables (top 120 kept, 100 shown) and their
+  players' names.
+- **When and what it costs.** A game over: two reads and two writes, plus one read and write of
+  the tables per round read when a player of the tables played (about 1,200 of each on a day of
+  the big events). Daily at 04:40 UTC (cron "chess live tables"): about 1,050 reads and one
+  write, and about 170 reads and writes more on the day after FIDE's lists are new. The screens
+  read the one row of tables, or one or two player rows.
+- **FIDE's monthly archive** (ratings.fide.com/download, checked once on 2026-12-04: the standard
+  list 12.9 MB as text, the three lists together 43–49 MB): not read. FIDE's terms forbid
+  storing the lists without written permission, asked for below. Until then the live rating
+  starts from the ratings Lichess gives.
+
 ## Lichess's broadcast archive: chess history (since 2026-11-30)
 
 [database.lichess.org/#broadcasts](https://database.lichess.org/#broadcasts): every broadcast

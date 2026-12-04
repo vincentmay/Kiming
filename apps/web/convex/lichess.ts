@@ -22,6 +22,8 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import type { LiveGame } from "@bearing/domain/predict";
+import { fedOf, noteLive, ratingsOf } from "./chessLive";
 import { noteMatch } from "./forecasts";
 import { CHECKED_EVERY, fingerprint, keepPicture, putTerms, unread, withPicture } from "./ingest";
 import { seasonPart } from "./seasons";
@@ -772,6 +774,14 @@ export const store = internalMutation({
     }
 
     const event = doc;
+    // The games over since the last read, for Kiming's live rating (`chessLive.ts`).
+    const ratings = ratingsOf(args.competitors);
+    const now = Date.now();
+    const fed: LiveGame[] = [];
+    const feed = (before: Infer<typeof match> | undefined, after: Infer<typeof match>) => {
+      const game = fedOf(before, after, event, ratings, now);
+      if (game) fed.push(game);
+    };
     for (const m of args.matches) {
       const row = await ctx.db
         .query("matches")
@@ -783,6 +793,7 @@ export const store = internalMutation({
         await ctx.db.insert("matches", { key: m.id, live, at, minor, doc: m });
         // A game first seen being played has its chance kept (`forecasts.ts`).
         await noteMatch(ctx, undefined, m, event);
+        feed(undefined, m);
         continue;
       }
       if (row.minor !== minor) await ctx.db.patch("matches", row._id, { minor });
@@ -838,7 +849,9 @@ export const store = internalMutation({
       await ctx.db.patch("matches", row._id, { live, at, doc });
       // The chance shown before the game is kept as it begins, and scored once it is over.
       await noteMatch(ctx, row.doc, doc, event);
+      feed(row.doc, doc);
     }
+    await noteLive(ctx, fed, args.competitors);
 
     // Organisers now and then set a round's games up anew, under new names, or a round anew
     // under a new name; the old names then answer nothing. Their games are in no round any
