@@ -19,6 +19,8 @@ import {
   mark,
   match,
   organization,
+  perfMap,
+  performanceRow,
   personOfNote,
   ranking,
   squadMember,
@@ -664,6 +666,22 @@ export default defineSchema({
     low: v.number(),
     high: v.number(),
   }).index("by_game", ["game"]),
+  /**
+   * Every League and Dota 2 map with its ten lines as the performance statistics read them
+   * (`performance.ts`, PLAYER-RATINGS.md §7.2): written with the lines by `leaguepedia.apply` and
+   * `opendota.apply`, and by the history loader (`scripts/performance`), once per map. `seen` is
+   * when it was written: the daily recompute reads only what is newer than its last run.
+   */
+  perfMaps: defineTable({ ...perfMap.fields, seen: v.number() })
+    .index("by_key", ["key"])
+    .index("by_seen", ["seen"])
+    .index("by_at", ["at"]),
+  /**
+   * Each player's "How they played" over the last 12 months, worked out once a day from
+   * `perfMaps` (`performanceNode.recompute`). One row per player (or per name no roster matched);
+   * a row is written only when it changed. Read by the player's page alone.
+   */
+  performance: defineTable(performanceRow).index("by_who_and_game", ["who", "game"]),
   ratingMeta: defineTable({
     key: v.string(),
     at: v.number(),

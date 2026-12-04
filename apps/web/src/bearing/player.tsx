@@ -22,6 +22,7 @@ import type { PersonCard } from "@bearing/domain/chess-history";
 import { useFidePlayer } from "../lib/fide";
 import { shownName, usePerson, usePlayerHistory } from "../lib/history";
 import { withheldOf } from "../lib/later";
+import { usePerformance } from "../lib/performance";
 import { useChampionPool } from "../lib/pool";
 import { type LeagueCareer, useLeagueCareer } from "../lib/careers";
 import { useCareer } from "../lib/rosters";
@@ -42,6 +43,7 @@ import {
   teamSide as namedSide,
   wikiPage,
 } from "./roster";
+import { PerformanceBlock } from "./performance";
 import { MatchRow } from "./rows";
 import { ClubChip } from "./season";
 import { CardSky, light } from "./sky";
@@ -1093,6 +1095,8 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   const career = useCareer(atlas, player?.id);
   // A League player's whole career, where the store has it from Leaguepedia.
   const league = useLeagueCareer(atlas, player?.id, player?.discipline).career;
+  // League and Dota 2: how they played over the last 12 months, by role (PLAYER-RATINGS.md §7.2).
+  const perf = usePerformance(atlas, player);
   useVisit("player", playerId, !!player);
   // One from before the weeks the screens read at once arrives a moment after the page.
   if (!player && board.loading) return <Waiting inner at="player" />;
@@ -1399,6 +1403,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
               </div>
             </>
           ) : null}
+          {perf ? <PerformanceBlock perf={perf} /> : null}
           {league ? (
             <CareerSeasons career={league} kept={kept} />
           ) : (

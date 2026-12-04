@@ -6,14 +6,17 @@ import {
   heroesOf,
   heroesUrl,
   matchUrl,
+  perfPlayersOf,
   proMatchesUrl,
   readMatch,
 } from "@bearing/domain/opendota";
+import { type PerfMap, dotaPerfMap, levelOf } from "@bearing/domain/performance";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { game } from "./validators";
+import { keepPerfMaps } from "./performance";
+import { game, perfMap } from "./validators";
 
 /**
  * What happened in each finished Dota 2 game of the top tiers, from OpenDota
@@ -29,6 +32,9 @@ import { game } from "./validators";
  * apart; a refusal ends the run, and what is left waits for the next.
  *
  * `npx convex run opendota:enrich '{"days":30}'` fills in further back.
+ *
+ * The same answer gives the performance statistics their map (`perfMaps`, `performance.ts`): each
+ * player's lane and minute-10 values, which the match itself does not keep. No request of its own.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -62,6 +68,8 @@ export const targets = internalQuery({
         }),
       ),
       winners: v.array(v.union(v.number(), v.null())),
+      /** The event's tier, for the performance statistics' level. */
+      tier: v.optional(v.string()),
     }),
   ),
   handler: async (ctx, { from, to }) => {
@@ -118,10 +126,19 @@ export const targets = internalQuery({
         stints.map((s) => s.doc.playerId),
       );
     }
+    const tiers = new Map<string, string>();
+    for (const id of new Set(wanted.map((row) => row.doc.tournamentId))) {
+      const event = await ctx.db
+        .query("tournaments")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      if (event) tiers.set(id, event.doc.tier);
+    }
     return wanted.map((row) => ({
       key: row.key,
       at: row.at,
       scheduledAt: row.doc.scheduledAt,
+      ...(tiers.has(row.doc.tournamentId) && { tier: tiers.get(row.doc.tournamentId) }),
       sides: row.doc.sides.map((side) => {
         const team = byId.get(side.competitorId!);
         return {
@@ -146,6 +163,7 @@ type Target = {
   scheduledAt: string;
   sides: { name: string; short: string; players: { id: string; handle: string }[] }[];
   winners: (number | null)[];
+  tier?: string;
 };
 
 /**
@@ -167,6 +185,8 @@ export const apply = internalMutation({
         ref: v.optional(v.string()),
       }),
     ),
+    /** The maps for the performance statistics, where OpenDota parsed them (`dotaPerfMap`). */
+    perf: v.optional(v.array(perfMap)),
   },
   returns: v.boolean(),
   handler: async (ctx, args) => {
@@ -195,6 +215,7 @@ export const apply = internalMutation({
     if (!changed) return false;
     const also = row.doc.also?.includes(SOURCE) ? row.doc.also : [...(row.doc.also ?? []), SOURCE];
     await ctx.db.patch("matches", row._id, { doc: { ...row.doc, games, also } });
+    if (args.perf?.length) await keepPerfMaps(ctx, args.perf);
     return true;
   },
 });
@@ -251,12 +272,24 @@ export const enrich = internalAction({
         const maps = findMaps(pro, target.sides, target.scheduledAt, winners);
         if (!maps) continue;
         const rosters = target.sides.map((s) => s.players);
+        // Only the tiers the job follows anyway (S to B) are compared; Dota 2 has one level.
+        const compared = !!levelOf(target.tier);
         const games = [];
+        const perf: PerfMap[] = [];
         for (const { map, radiant } of maps) {
           const detail = await ask<OdMatch>(matchUrl(map.match_id));
           // A map not yet parsed, or a run out of requests: the series waits for the next run.
           if (!detail?.players?.length) break;
           const read = readMatch(detail, radiant, heroes, rosters);
+          const one =
+            compared &&
+            dotaPerfMap({
+              matchId: detail.match_id,
+              at: detail.start_time * 1000,
+              seconds: detail.duration ?? undefined,
+              players: perfPlayersOf(detail, read.lines ?? []),
+            });
+          if (one) perf.push(one);
           games.push({
             firstSide: read.firstSide ?? radiant,
             ...(read.scores && { scores: read.scores }),
@@ -268,7 +301,8 @@ export const enrich = internalAction({
           });
         }
         if (games.length !== maps.length) continue;
-        if (await ctx.runMutation(internal.opendota.apply, { key: target.key, games })) filled++;
+        if (await ctx.runMutation(internal.opendota.apply, { key: target.key, games, perf }))
+          filled++;
       }
     } catch (error) {
       if (!(error instanceof Refused)) throw error;

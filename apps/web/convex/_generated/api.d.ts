@@ -34,6 +34,8 @@ import type * as meetings from "../meetings.js";
 import type * as nadeo from "../nadeo.js";
 import type * as opendota from "../opendota.js";
 import type * as pandascore from "../pandascore.js";
+import type * as performance from "../performance.js";
+import type * as performanceNode from "../performanceNode.js";
 import type * as photoColours from "../photoColours.js";
 import type * as photoColoursRead from "../photoColoursRead.js";
 import type * as ratings from "../ratings.js";
@@ -97,6 +99,8 @@ declare const fullApi: ApiFromModules<{
   nadeo: typeof nadeo;
   opendota: typeof opendota;
   pandascore: typeof pandascore;
+  performance: typeof performance;
+  performanceNode: typeof performanceNode;
   photoColours: typeof photoColours;
   photoColoursRead: typeof photoColoursRead;
   ratings: typeof ratings;

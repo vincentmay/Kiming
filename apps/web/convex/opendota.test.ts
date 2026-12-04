@@ -177,6 +177,62 @@ describe("OpenDota", () => {
     expect(asked).toHaveLength(0);
   });
 
+  test("keeps each parsed map for the performance statistics, at its event's level", async () => {
+    const t = await store();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("tournaments", {
+        key: "ps-serie-1",
+        doc: {
+          id: "ps-serie-1",
+          discipline: "dota2",
+          name: "BLAST Slam IX",
+          short: "BLAST Slam",
+          tier: "S",
+          organizer: "",
+          location: null,
+          start: "2026-11-20",
+          end: "2026-11-29",
+          participantIds: [],
+          stages: [],
+          provenance: { source: "test", checkedAt: "2026-11-30T00:00:00Z" },
+        },
+      });
+    });
+    // As a parsed map has them: each player's lane and the values of every minute.
+    const parsed = (matches as unknown as OdMatch[]).map((m) => ({
+      ...m,
+      players: m.players!.map((p, i) => ({
+        ...p,
+        lane_role: [1, 2, 3, 1, 3][i % 5],
+        gold_t: Array.from({ length: 12 }, (_, k) => k * 400 + i),
+        xp_t: Array.from({ length: 12 }, (_, k) => k * 500),
+        lh_t: Array.from({ length: 12 }, (_, k) => k * 6),
+      })),
+    }));
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/proMatches")) return Response.json(url.includes("less_than") ? [] : PRO);
+      if (url.endsWith("/heroes")) return Response.json(heroes);
+      const id = Number(url.split("/").at(-1));
+      const m = parsed.find((x) => x.match_id === id);
+      return m ? Response.json(m) : new Response("not found", { status: 404 });
+    });
+    await settle(t.action(internal.opendota.enrich, {}));
+    const kept = await t.run((ctx) => ctx.db.query("perfMaps").collect());
+    expect(kept.map((m) => m.key).sort()).toEqual(["od-9110755125", "od-9111239590"]);
+    const map = kept.find((m) => m.key === "od-9110755125")!;
+    expect(map).toMatchObject({ game: "dota2", level: 1 });
+    expect(map.lines).toHaveLength(10);
+    expect(map.lines.every((l) => l.g10 !== undefined && l.role >= 0 && l.role <= 4)).toBe(true);
+    // Each side has its five positions.
+    for (const side of [0, 1])
+      expect(
+        map.lines
+          .filter((l) => l.side === side)
+          .map((l) => l.role)
+          .sort((a, b) => a - b),
+      ).toEqual([0, 1, 2, 3, 4]);
+  });
+
   test("the next write from PandaScore keeps what OpenDota gave", async () => {
     const t = await store();
     opendota();

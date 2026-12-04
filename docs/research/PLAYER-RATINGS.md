@@ -652,7 +652,28 @@ may then be shown as a rating, with its interval.
 3. **Performance block** (§7.2) for Dota 2 and League: percentiles per role and competition
    level, 30-map minimum, drift-aware band; nightly recompute from the stored lines.
 4. **Valorant statistics** when GRID is switched on (round 2's inventory), same pipeline.
-5. **Yearly re-test** of the battery; a rating only if something passes.
+
+**Build (2026-12-04, phases 2 and 3).** The domain module `packages/domain/src/performance.ts`
+measures per-map lines as `perf.ts` does (shares as the study's, differences to the same-role
+opponent; Dota 2 positions by `dotaPositions`, settled to the position played most over the
+window), takes each player's mean in the role and level with the most maps over 12 months, and
+gives a percentile among the players of that role and level with 30+ maps (at least 10 of them),
+with a band of ± the median year-to-year change (`spread.ts`: League 15–25 points, Dota 2 9–18).
+Measures shown: League kill participation, gold and damage shares, deaths per 10 minutes, gold
+and CS a minute against the opponent; Dota 2 the same with net worth for gold and last hits for
+CS, plus gold, experience and last hits at minute 10. Not shown for lack of data: League's
+minute-15 differences (no timeline in the stored lines) and Dota 2's gold per minute (the store
+keeps net worth). Levels: League Tier S–A and Tier B; Dota 2 one level, "professional events",
+because OpenDota rates too few 2026 leagues "premium" (147 of 7,114 maps in the last 12 months).
+The store keeps each map once in `perfMaps` (written with the lines by `leaguepedia.apply` and
+`opendota.apply`, which now also keeps each Dota 2 player's lane and minute-10 values from the
+same answer); `performanceNode.recompute` runs daily, reads only the new maps and a gzipped copy
+in file storage, and writes only the rows that changed. The history is loaded by
+`scripts/performance/history.ts` (`pull`, `build`, `load --deployment <name>`): 27 OpenDota and
+about 70 Leaguepedia requests for 13 months, none for months already on disk (the study's copy
+covers 2021-01 to 2026-11: 9,746 maps for 2025-12 to 2026-11, 578 load batches). On the study's
+data, 223 League and 443 Dota 2 players reach 30 maps in a role over the last 12 months; pools of
+41–46 League and 82–94 Dota 2 players per role. 5. **Yearly re-test** of the battery; a rating only if something passes.
 
 ### 8.2 Decisions for the owner
 
