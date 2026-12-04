@@ -78,75 +78,59 @@ export function filterModel(o: FilterOptions): Model {
     const who = lineupAt(team, day);
     return who?.length ? who : [team];
   };
+  /**
+   * A side: its players (or its team id), each counted with weight a = 1/n, so a side is the mean
+   * of its players (TrueSkill with partial play, Herbrich et al. 2006 §3). A sum would make a
+   * line-up of ten (main and academy listed together) twice as strong as one of five.
+   */
   const team = (ids: string[], day: number) => {
     const bs = ids.map((i) => get(i, day));
-    return { bs, mu: bs.reduce((s, b) => s + b.mu, 0), v: bs.reduce((s, b) => s + b.v, 0), n: bs.length };
+    const a = 1 / bs.length;
+    return { bs, a, mu: a * bs.reduce((s, b) => s + b.mu, 0), v: a * a * bs.reduce((s, b) => s + b.v, 0) };
   };
-  const pMap = (a: ReturnType<typeof team>, b: ReturnType<typeof team>) => {
-    if (o.kind === "trueskill") {
-      const c = Math.sqrt(a.v + b.v + (a.n + b.n) * o.beta ** 2);
-      return Phi((a.mu - b.mu) / c);
-    }
-    if (o.kind === "wenglin") {
-      const c = Math.sqrt(a.v + b.v + 2 * o.beta ** 2);
-      return 1 / (1 + Math.exp(-(a.mu - b.mu) / c));
-    }
+  type Side = ReturnType<typeof team>;
+  const pMap = (a: Side, b: Side) => {
+    if (o.kind === "trueskill") return Phi((a.mu - b.mu) / Math.sqrt(a.v + b.v + 2 * o.beta ** 2));
+    if (o.kind === "wenglin") return 1 / (1 + Math.exp(-(a.mu - b.mu) / Math.sqrt(a.v + b.v + 2 * o.beta ** 2)));
     // Kalman: the predictive chance, the variance damping the slope (as Glicko's g(φ)).
     const s = o.scale ?? 1;
     const g = 1 / Math.sqrt(1 + (3 * (a.v + b.v)) / (Math.PI ** 2 * s * s));
     return 1 / (1 + Math.exp(-(g * (a.mu - b.mu)) / s));
   };
-  /** One map won by `w` against `l`. */
-  const update = (w: ReturnType<typeof team>, l: ReturnType<typeof team>) => {
+  /** One map won by `w` against `l`. Each player moves by its weight a and its own variance. */
+  const update = (w: Side, l: Side) => {
+    const move = (side: Side, sign: 1 | -1, dMu: number, dV: number, floor: number) => {
+      for (const b of side.bs) {
+        b.mu += sign * side.a * b.v * dMu;
+        b.v *= Math.max(1 - side.a * side.a * b.v * dV, floor);
+      }
+    };
     if (o.kind === "trueskill") {
-      const c2 = w.v + l.v + (w.n + l.n) * o.beta ** 2;
+      const c2 = w.v + l.v + 2 * o.beta ** 2;
       const c = Math.sqrt(c2);
       const t = (w.mu - l.mu) / c;
       const v = phi(t) / Math.max(Phi(t), 1e-12);
       const ww = v * (v + t);
-      for (const b of w.bs) {
-        b.mu += (b.v / c) * v;
-        b.v *= Math.max(1 - (b.v / c2) * ww, 1e-4);
-      }
-      for (const b of l.bs) {
-        b.mu -= (b.v / c) * v;
-        b.v *= Math.max(1 - (b.v / c2) * ww, 1e-4);
-      }
+      // μ_i ± a σ_i²/c · v;  σ_i² × (1 − a² σ_i²/c² · w)
+      move(w, 1, v / c, ww / c2, 1e-4);
+      move(l, -1, v / c, ww / c2, 1e-4);
     } else if (o.kind === "wenglin") {
       const c2 = w.v + l.v + 2 * o.beta ** 2;
       const c = Math.sqrt(c2);
       const p = 1 / (1 + Math.exp(-(w.mu - l.mu) / c));
       const kappa = o.kappa ?? 1e-4;
-      // Ω = σ²/c · (s − p_side): the winner gains σ²/c · (1 − p), the loser loses σ²/c · (1 − p).
-      // δ = γ · σ²/c² · p(1 − p) with γ = σ_side / c; a player's share of both is σ_i² / σ_side².
-      for (const [side, sign] of [
-        [w, 1],
-        [l, -1],
-      ] as const) {
-        const omega = sign * (side.v / c) * (1 - p);
-        const delta = (Math.sqrt(side.v) / c) * (side.v / c2) * p * (1 - p);
-        for (const b of side.bs) {
-          const share = b.v / side.v;
-          b.mu += share * omega;
-          b.v *= Math.max(1 - share * delta, kappa);
-        }
-      }
+      // Ω = σ²/c · (s − p) and δ = γ σ²/c² p(1 − p), γ = σ_side/c (Weng & Lin 2011, Alg. 1).
+      move(w, 1, (1 - p) / c, ((Math.sqrt(w.v) / c) * p * (1 - p)) / c2, kappa);
+      move(l, -1, (1 - p) / c, ((Math.sqrt(l.v) / c) * p * (1 - p)) / c2, kappa);
     } else {
       const s = o.scale ?? 1;
-      const vs = w.v + l.v;
       const p = 1 / (1 + Math.exp(-(w.mu - l.mu) / s));
-      // vSKF (Szczecinski & Tihon 2023, eq. for the logistic model): gradient step scaled by the
-      // variance, variance shrunk by the Fisher information.
+      // vSKF (Szczecinski & Tihon 2023): a gradient step scaled by the variance; the variance
+      // shrunk by the Fisher information.
       const info = (p * (1 - p)) / (s * s);
-      const denom = 1 + vs * info;
-      for (const b of w.bs) {
-        b.mu += ((b.v / s) * (1 - p)) / denom;
-        b.v = b.v * (1 - (b.v * info) / denom);
-      }
-      for (const b of l.bs) {
-        b.mu -= ((b.v / s) * (1 - p)) / denom;
-        b.v = b.v * (1 - (b.v * info) / denom);
-      }
+      const denom = 1 + (w.v + l.v) * info;
+      move(w, 1, (1 - p) / s / denom, info / denom, 1e-6);
+      move(l, -1, (1 - p) / s / denom, info / denom, 1e-6);
     }
   };
   return {
