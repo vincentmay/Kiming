@@ -682,16 +682,27 @@ async function positionsPrune(source: PositionSource): Promise<void> {
   const pack = openPack(dir);
   const uploaded = positionsUploaded(source);
   const up = pack.objects.every((o) => uploaded.has(o.key, o.sha256));
-  const keep = new Set(pack.objects.map((o) => o.key));
   pack.close();
   if (!up)
     throw new Error(`The latest ${source} index is not wholly up yet: run \`positions-upload\`.`);
-  const gone = await prune(writerOf(), uploaded, keep, log);
-  log(`${gone} files of earlier indexes taken away.`);
+  // The index before stays a month, as builds do: a page open since reads its shards.
   const home = positionsHome(source);
-  for (const id of fs.readdirSync(home))
-    if (id !== path.basename(dir) && fs.existsSync(path.join(home, id, "index.ndjson")))
-      fs.rmSync(path.join(home, id), { recursive: true, force: true });
+  const ids = fs
+    .readdirSync(home)
+    .filter((id) => fs.existsSync(path.join(home, id, "index.ndjson")))
+    .sort();
+  const at = ids.indexOf(path.basename(dir));
+  const kept = ids.slice(Math.max(0, at - 1), at + 1);
+  const keep = new Set<string>();
+  for (const id of kept) {
+    const p = openPack(path.join(home, id));
+    for (const o of p.objects) keep.add(o.key);
+    p.close();
+  }
+  const gone = await prune(writerOf(), uploaded, keep, log);
+  log(`${gone} files of earlier indexes taken away; kept: ${kept.join(", ")}.`);
+  for (const id of ids.slice(0, Math.max(0, at - 1)))
+    fs.rmSync(path.join(home, id), { recursive: true, force: true });
 }
 
 /**

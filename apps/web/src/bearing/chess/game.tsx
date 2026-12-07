@@ -12,7 +12,7 @@ import {
   replayChess,
 } from "@bearing/domain";
 import type { HistorySource } from "@bearing/domain/chess-history";
-import { dayOrdinal, gameKeys, positionKeyOfFen } from "@bearing/domain/positions";
+import { dayOrdinal, gameKeys, positionKeyOfFen, trustedDay } from "@bearing/domain/positions";
 import {
   ArrowUpDown,
   Check,
@@ -37,7 +37,7 @@ import {
   useState,
 } from "react";
 import { useGameJudgements, useJudgement } from "../../lib/engine";
-import { depthOf, useIndexes, useNovelty, useSelfRef } from "../../lib/positions";
+import { type Key, depthOf, useIndexes, useNovelty, useSelfRef } from "../../lib/positions";
 import { BOARDS, PIECES, setPrefs, usePrefs } from "../../lib/prefs";
 import type { SideView } from "../model";
 import { Disc, Flag, Meta, Ping, fact } from "../ui";
@@ -61,7 +61,11 @@ export interface ArchiveSelf {
   day: string;
   /** "1-0", "0-1", "1/2-1/2", or "*". */
   result: string;
+  /** In the position index: a set position is not. */
+  indexed: boolean;
 }
+
+const NO_KEYS: Key[] = [];
 
 /** A line of the viewer's own, leaving the game after so many of its moves. */
 interface Own {
@@ -201,25 +205,31 @@ export function ChessGame({
   const depth = depthOf(indexes);
   const known = useMemo(() => gameKeys(moves, depth || 60), [moves, depth]);
   const selfRef = useSelfRef(archive?.source, archive?.id);
+  const start = archive ? dayOrdinal(trustedDay(archive.source, archive.day), false) : 0;
   const selfGame = useMemo(
     () =>
-      archive && typeof selfRef === "number"
-        ? {
-            source: archive.source,
-            ref: selfRef,
-            result: archive.result,
-            start: dayOrdinal(archive.day, false),
-          }
+      archive?.indexed && typeof selfRef === "number"
+        ? { source: archive.source, ref: selfRef, result: archive.result, start }
         : undefined,
     // The page makes its `archive` afresh each time: what it says is what counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [archive?.source, archive?.id, archive?.day, archive?.result, selfRef],
+    [archive?.source, archive?.id, archive?.indexed, archive?.result, start, selfRef],
   );
-  // A game of the archive is judged only once its own place is known: else it would meet itself.
-  const novelty = useNovelty(known.keys, selfGame, !!archive && !selfGame);
+  // A game of the archive is judged as of its day: one without a day, or a set position, is not.
+  const datable = !archive || (archive.indexed && start > 0);
+  // ...and only once its own place is known: else it would meet itself.
+  const novelty = useNovelty(
+    datable ? known.keys : NO_KEYS,
+    selfGame,
+    !!archive?.indexed && !selfGame,
+  );
   const ownKey = useMemo(() => (own ? positionKeyOfFen(fen) : undefined), [own, fen]);
   const hereKey = played > depth ? undefined : own ? ownKey : known.keys[at];
-  const hereNext = own ? undefined : known.next[at];
+  // The index keeps a game's move from a position the first time it stood there.
+  const firstAt = hereKey
+    ? known.keys.findIndex((k) => k[0] === hereKey[0] && k[1] === hereKey[1])
+    : -1;
+  const hereNext = own || firstAt < 0 ? undefined : known.next[firstAt];
   const hereSelf = useMemo(
     () => (selfGame && !own ? { ...selfGame, next: hereNext } : undefined),
     [selfGame, own, hereNext],
@@ -845,6 +855,7 @@ export function ChessGame({
           fen={fen}
           at={hereKey}
           self={hereSelf}
+          game={selfGame}
           novelty={novelty.novelty}
           keys={known.keys}
           sans={sanList}

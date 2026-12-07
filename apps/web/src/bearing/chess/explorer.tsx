@@ -114,11 +114,14 @@ function GamesOf({ view }: { view: PositionView }) {
   }, [view]);
   const best = useRefGames(top);
   const marks = useRefGames([...(view.first ? [view.first] : []), ...view.latest]);
+  if (best.failed) return null;
   if (!best.games) return <i className="bx-ex-wait" style={{ height: 96 }} />;
   const games = bestOf(best.games, 4);
-  const first = view.first ? marks.games?.[0] : undefined;
+  const isFirst = (g: RefGame) =>
+    !!view.first && g.source === view.first.source && g.ref === view.first.ref;
+  const first = marks.games?.find(isFirst);
   const latest = (marks.games ?? [])
-    .slice(view.first ? 1 : 0)
+    .filter((g) => !isFirst(g))
     .sort((a, b) => (a.header[0] < b.header[0] ? 1 : -1))[0];
   const shown = new Set(games.map((g) => g.id));
   const line = (label: string, g: RefGame | undefined) =>
@@ -191,7 +194,7 @@ function NoveltyNote({
   novelty,
   keys,
   sans,
-  self,
+  game,
   day,
   plies,
   onGo,
@@ -199,22 +202,23 @@ function NoveltyNote({
   novelty: Novelty;
   keys: Key[];
   sans: string[];
-  self?: SelfGame;
+  /** The game of the archive judged as of its day; none for a game being played. */
+  game?: SelfGame;
   day?: string;
   plies: number;
   onGo: (ply: number) => void;
 }) {
   const at = novelty.novelty;
   // How many games reached the position before the novelty, and the one after it later.
-  const before = usePosition(at ? keys[at - 1] : undefined, self && { ...self });
-  const after = usePosition(at && self ? keys[at] : undefined, self);
+  const before = usePosition(at ? keys[at - 1] : undefined, game);
+  const after = usePosition(at && game ? keys[at] : undefined, game);
   const written = (ply: number) =>
     `${Math.ceil(ply / 2)}${ply % 2 ? "." : "…"} ${sans[ply - 1] ?? ""}`;
   if (!at) {
     if (novelty.known >= plies)
       return (
         <p className="bx-ex-novelty" data-k="known">
-          {self
+          {game
             ? "Every move had been played before."
             : "Every move so far has been played before."}
         </p>
@@ -234,21 +238,21 @@ function NoveltyNote({
     <div className="bx-ex-novelty">
       <button type="button" onClick={() => onGo(at)} title="Go to the move">
         <Sparkles size={14} aria-hidden />
-        {self ? "New at the time" : "Novelty"}
+        {game ? "New at the time" : "Novelty"}
         <b>{written(at)}</b>
       </button>
       <span>
-        {self
+        {game
           ? `No game before ${day ? longDay(day) : "it"} had reached the position after it.`
           : "No game in the archive had reached the position after it."}
-        {self
+        {game
           ? since
             ? ` The position before it had been reached since ${since}.`
             : ""
           : games
             ? ` The position before it was known from ${count.format(games)} game${games === 1 ? "" : "s"}.`
             : ""}
-        {self && followers
+        {game && followers
           ? ` ${count.format(followers)} later game${followers === 1 ? "" : "s"} reached it too.`
           : ""}
       </span>
@@ -265,6 +269,7 @@ export function Explorer({
   fen,
   at,
   self,
+  game,
   novelty,
   keys,
   sans,
@@ -279,6 +284,8 @@ export function Explorer({
   at: Key | undefined;
   /** The game looked at, where the position is on its line: it comes off the numbers. */
   self?: SelfGame & { next?: string };
+  /** The game of the archive, wherever the board stands: its novelty is judged as of its day. */
+  game?: SelfGame;
   novelty?: Novelty;
   keys: Key[];
   sans: string[];
@@ -314,7 +321,7 @@ export function Explorer({
             novelty={novelty}
             keys={keys}
             sans={sans}
-            self={self}
+            game={game}
             day={day}
             plies={plies}
             onGo={onGo}

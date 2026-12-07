@@ -111,7 +111,7 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
     result === "1/2-1/2" ? "½–½" : result === "1-0" ? "1–0" : result === "0-1" ? "0–1" : "–";
   const round = roundName ? `Round ${roundName.replace(/^0+(?=\d)/, "")}` : "";
   const moves = g.game?.[4] ? g.game[4].split(" ") : [];
-  const archive = { source: g.source, id: gameId, day, result };
+  const archive = { source: g.source, id: gameId, day, result, indexed: mark !== "s" };
   const url = g.round?.url ? `${g.round.url}/${gameId}` : undefined;
   const said =
     mark === "s"

@@ -21,6 +21,7 @@ import {
   lastKnownPly,
   positionsKeys,
   splitKey,
+  trustedDay,
   withoutSelf,
 } from "@bearing/domain/positions";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,6 +58,14 @@ function usePositionsManifest(root: string) {
   });
 }
 
+/** Each games manifest's digest, worked out once: every render of a game page asks. */
+const digests = new WeakMap<HistoryManifest, string>();
+function digestOf(games: HistoryManifest): string {
+  let digest = digests.get(games);
+  if (digest === undefined) digests.set(games, (digest = blocksDigest(games.hashes)));
+  return digest;
+}
+
 /** The indexes that can be read now: up, and built against the games their source serves. */
 export function useIndexes(): { settled: boolean; indexes: SourceIndex[] } {
   const roots = SOURCES.map(historyRoot);
@@ -71,7 +80,7 @@ export function useIndexes(): { settled: boolean; indexes: SourceIndex[] } {
   const all = [broadcasts, lumbra];
   const indexes: SourceIndex[] = [];
   all.forEach(({ positions, games }, i) => {
-    if (positions.data && games.data && positions.data.blocks === blocksDigest(games.data.hashes))
+    if (positions.data && games.data && positions.data.blocks === digestOf(games.data))
       indexes.push({
         source: SOURCES[i]!,
         root: roots[i]!,
@@ -374,7 +383,7 @@ export function useNovelty(
             if (w.first && self.start && w.first < self.start) return true;
           } else if (f.cold !== undefined && self.start) {
             const game = await gameOf(qc, idx, f.cold);
-            const day = game ? dayOrdinal(game.header[0], true) : 0;
+            const day = game ? dayOrdinal(trustedDay(idx.source, game.header[0]), true) : 0;
             if (day && day < self.start) return true;
           }
         }
@@ -386,7 +395,8 @@ export function useNovelty(
     enabled: !kept && !hold && indexes.length > 0 && keys.length > 1,
     ...FOREVER,
   });
-  if (settled && !indexes.length) return { state: "off" };
+  // No moves to judge, or (`keys` left empty) a game that cannot be: nothing to say.
+  if ((settled && !indexes.length) || keys.length < 2) return { state: "off" };
   const novelty = kept ?? query.data;
   if (novelty && (!prior || prior.novelty !== novelty)) before.current = { keys, novelty };
   return novelty ? { state: "ready", novelty } : { state: "waiting" };

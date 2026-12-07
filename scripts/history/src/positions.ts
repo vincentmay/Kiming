@@ -34,6 +34,7 @@ import {
   blocksDigest,
   dayOrdinal,
   positionsKeys,
+  trustedDay,
 } from "@bearing/domain/positions";
 import { IMMUTABLE, PackWriter, SHORT, contentHash, json, openPack } from "./store.ts";
 
@@ -95,15 +96,6 @@ export function codeUci(code: number): string {
 export function rankElo(mean: number, speed: string): number {
   if (mean > 2900) return 0;
   return speed === "r" || speed === "b" ? Math.max(0, mean - 300) : mean;
-}
-
-/**
- * A day the index may compare: a broadcast's games were played in 2020 or later, so an earlier
- * day is a slip of the board's software (1899-12-30, the spreadsheets' day nought), not a day.
- */
-export function trustedDay(source: HistorySource, day: string): string {
-  if (day.startsWith("1899-12-30")) return "";
-  return source === "lichess-broadcast" && day < "2019" ? "" : day;
 }
 
 const gunzipJson = <T>(buf: Buffer): T => JSON.parse(zlib.gunzipSync(buf).toString("utf8")) as T;

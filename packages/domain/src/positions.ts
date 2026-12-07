@@ -2,7 +2,7 @@ import { Chess } from "chessops/chess";
 import { parseFen } from "chessops/fen";
 import { parseSan } from "chessops/san";
 import { makeUci } from "chessops/util";
-import { fnv1a } from "./chess-history.ts";
+import { type HistorySource, fnv1a } from "./chess-history.ts";
 
 /**
  * "Games that reached this position": the position index of the chess history, as files. What
@@ -227,6 +227,15 @@ export function splitKey(
  * The index keeps the end of each game's day, so that a game counts as earlier than another
  * only where it certainly was.
  */
+/**
+ * A day the index may compare: a broadcast's games were played in 2020 or later, so an earlier
+ * day is a slip of the board's software (1899-12-30, the spreadsheets' day nought), not a day.
+ */
+export function trustedDay(source: HistorySource, day: string): string {
+  if (day.startsWith("1899-12-30")) return "";
+  return source === "lichess-broadcast" && day < "2019" ? "" : day;
+}
+
 export function dayOrdinal(day: string, end: boolean): number {
   const year = Number(day.slice(0, 4));
   if (!day || !Number.isFinite(year) || year <= 0) return 0;

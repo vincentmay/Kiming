@@ -1,6 +1,7 @@
 import "./explorer.css";
 
-import { type HistoryGame, dayPrecision } from "@bearing/domain/chess-history";
+import type { HistoryGame } from "@bearing/domain/chess-history";
+import { dayOrdinal } from "@bearing/domain/positions";
 import { Link } from "@tanstack/react-router";
 import { hintGame, shownName, usePlayerHistory } from "../../lib/history";
 import { eventName, longDay } from "../history";
@@ -30,14 +31,15 @@ export function Meetings({
   const wanted = !!white && !!black && white !== black && !white.startsWith("name-");
   const history = usePlayerHistory(wanted ? white : "");
   if (!wanted || history.state !== "ready" || !history.games) return null;
-  const precise = before && dayPrecision(before) === "day";
+  // A game of the archive: its own start, against the end of each other game's day or year.
+  const start = before ? dayOrdinal(before, false) : 0;
   const games = history.games.filter(
     (g) =>
       g.opponent?.id === black &&
       g.id !== except &&
       !g.mark &&
       // A game of the archive: what came after it does not count; an undated one cannot tell.
-      (!before || (g.day && (precise ? g.day < before : g.day.slice(0, 4) < before.slice(0, 4)))),
+      (!before || (!!g.day && dayOrdinal(g.day, true) < start)),
   );
   if (!games.length) return null;
   const won = games.filter((g) => g.result === "w").length;
