@@ -98,49 +98,158 @@
   background: color-mix(in srgb, var(--sunk) 60%, transparent);
 }
 
-/* The filters: rows of chips, each with how many games it would leave. */
-.bx-hx-filters {
-  margin: 18px 0 0;
-  display: grid;
+/* The filters: colour, speed and result as capsules, over everything they narrow. */
+.bx-hx-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+  margin: 0 0 14px;
 }
-.bx .bx-hx-picks > button {
-  min-width: 0;
+.bx .bx-hx-ctl .bx-seg {
+  margin: 0;
   height: 40px;
-  padding: 0 14px;
-  border-radius: 20px;
+  width: calc(var(--n) * 92px);
+  max-width: 100%;
+}
+.bx .bx-hx-ctl .bx-seg button {
+  font-size: 13px;
+  font-weight: 750;
+}
+.bx .bx-hx-clear {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 14px;
+  gap: 4px;
+  height: 40px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
   font-weight: 750;
-  white-space: nowrap;
+  color: var(--accent);
 }
-.bx-hx-picks > button small {
-  font-size: 12px;
-  font-weight: 700;
-  opacity: 0.6;
-  font-variant-numeric: tabular-nums;
+
+/* Openings, opponents and years: each line its score, a press narrows everything to it. */
+.bx-hx-bds {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
 }
-.bx .bx-hx-picks > button:disabled {
-  opacity: 0.4;
-  cursor: default;
+.bx-hx-bd {
+  padding: 14px 10px 10px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.bx-hx-bd > header,
+.bx .bx-hx-bd-rows > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px 40px 36px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+}
+.bx-hx-bd > header {
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.bx-hx-bd > header > span {
+  grid-column: span 2;
+  text-align: right;
+}
+.bx-hx-bd > header > span:last-child {
+  grid-column: auto;
+}
+.bx-hx-bd h3 {
+  margin: 0;
+  font: inherit;
+  color: var(--ink2);
+}
+.bx-hx-bd .bx-hx-find {
+  width: auto;
+  height: 36px;
+  margin: 4px 0;
+}
+.bx-hx-bd-rows {
+  display: grid;
+}
+.bx-hx-bd-rows[data-all] {
+  max-height: 420px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.bx .bx-hx-bd-rows > button {
+  height: 38px;
+  border-radius: 12px;
+  font: inherit;
+  text-align: left;
+  transition:
+    background 0.16s,
+    transform 0.16s var(--out);
+}
+.bx .bx-hx-bd-rows > button:active {
+  transform: scale(0.985);
 }
 @media (hover: hover) {
-  .bx .bx-hx-picks > button:not([aria-pressed="true"]):not(:disabled):hover {
-    background: color-mix(in srgb, var(--ink) 9%, var(--sunk));
+  .bx .bx-hx-bd-rows > button:not([aria-pressed="true"]):hover {
+    background: var(--hover);
   }
 }
-.bx-hx-picks[data-wrap] {
-  flex-wrap: wrap;
+.bx .bx-hx-bd-rows > button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
 }
-.bx-hx-gap {
-  flex: none;
-  width: 1px;
-  margin: 8px 4px;
-  background: var(--hair);
+.bx-hx-bd-rows > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
 }
-.bx .bx-hx-more {
+.bx-hx-bd-rows .bx-hx-bar {
+  height: 6px;
+}
+.bx-hx-bd-rows > button > b,
+.bx-hx-bd-rows > button > small {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bx-hx-bd-rows > button > b {
+  font-size: 14px;
+  font-weight: 800;
+}
+.bx-hx-bd-rows > button > small {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-hx-bd-rows > button[aria-pressed="true"] > small {
+  color: inherit;
+  opacity: 0.7;
+}
+.bx-hx-bd-none {
+  margin: 6px 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx .bx-hx-bd > .bx-hx-more {
+  justify-self: start;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
   background: transparent;
   color: var(--ink2);
 }
@@ -150,22 +259,10 @@
 .bx-hx-more svg[data-open] {
   transform: rotate(180deg);
 }
-.bx-hx-opps {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.bx-hx-opps > .bx-picks {
-  flex: 1;
-  min-width: 0;
-}
 .bx-hx-find {
-  flex: none;
   height: 40px;
-  width: 168px;
-  padding: 0 14px;
-  border-radius: 20px;
+  padding: 0 12px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -186,13 +283,6 @@
   font-size: 14px;
   font-weight: 650;
   color: var(--ink);
-}
-.bx .bx-hx-clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font: inherit;
-  color: var(--accent);
 }
 
 /* Head to head: both players, the score between them, the bar of how it went. */
@@ -474,11 +564,10 @@ a.bx-hx-row:active {
     gap: 2px 10px;
     font-size: 12.5px;
   }
-  .bx-hx-opps {
-    display: grid;
+  .bx-hx-bds {
     grid-template-columns: minmax(0, 1fr);
   }
-  .bx-hx-find {
+  .bx .bx-hx-ctl .bx-seg {
     width: 100%;
   }
   .bx-hx-list {
