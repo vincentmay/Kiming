@@ -13,6 +13,7 @@ import {
   fidePlayer,
   follow,
   game,
+  hostedEvent,
   lineupFields,
   livePlace,
   liveState,
@@ -427,6 +428,19 @@ export default defineSchema({
    * outside the events say of it: who is listed at an international event, and the standings
    * a Major invited its teams from. Written once a day; read a row at a time by a season's page.
    */
+  /**
+   * One row per event and organiser (`organizers.ts`): the event made small, for the
+   * organiser's page, which reads its rows alone and none of the events. Written with the
+   * event, only when the small copy changed (`hosted.ts`).
+   */
+  hosted: defineTable({
+    organizer: v.string(),
+    key: v.string(),
+    end: v.string(),
+    event: hostedEvent,
+  })
+    .index("by_organizer_and_end", ["organizer", "end"])
+    .index("by_key", ["key"]),
   seasons: defineTable({
     key: v.string(),
     checkedAt: v.number(),

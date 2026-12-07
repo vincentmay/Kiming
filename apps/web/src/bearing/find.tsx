@@ -10,10 +10,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { ORGANIZERS } from "@bearing/domain/organizers";
 import { useFideSearch } from "../lib/fide";
 import { useRecents } from "../lib/recents";
 import { notableOf, useFollow, useFound } from "../lib/world";
 import { type Board, useBoard } from "./board";
+import { standIn } from "./model";
 import { GROUPS, type Target, defined, everything, fideSide, standing, target } from "./lists";
 import { isRated } from "../lib/ratings";
 import { KIMING_RATING, rankingTitle } from "./ranking";
@@ -195,6 +197,36 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
           follow: { kind: "player", id: p.id },
         }));
       if (others.length) out.push({ label: "Chess players", entries: others });
+      // Who runs events: Kiming's own list (`organizers.ts`), by brand and company name.
+      const ranked = ORGANIZERS.map((o) => ({
+        o,
+        rank: Math.min(rankOf(fold(o.name), typed), rankOf(fold(o.full ?? ""), typed)),
+      }))
+        .filter((x) => x.rank < 4)
+        .sort((a, b) => a.rank - b.rank);
+      const hosts = ranked.slice(0, 5).map(({ o }): Entry => ({
+        key: `organizer:${o.id}`,
+        href: `/organizer/${o.id}`,
+        disc: (
+          <Disc
+            size={32}
+            side={standIn({
+              name: o.name,
+              short: o.name.length <= 4 ? o.name.toUpperCase() : o.name.slice(0, 2).toUpperCase(),
+              image: undefined,
+              person: false,
+            })}
+          />
+        ),
+        name: o.name,
+        line: [fact.tag("Organiser"), o.country],
+      }));
+      // An organiser whose name is what was typed ("pgl") comes first, before its events.
+      if (hosts.length)
+        out[ranked[0]!.rank === 0 && fold(ranked[0]!.o.name) === typed ? "unshift" : "push"]({
+          label: "Organisers",
+          entries: hosts,
+        });
       return out;
     }
     const of = (list: Follow[]) =>

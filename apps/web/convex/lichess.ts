@@ -26,6 +26,8 @@ import type { LiveGame } from "@bearing/domain/predict";
 import { fedOf, noteLive, ratingsOf } from "./chessLive";
 import { noteMatch } from "./forecasts";
 import { CHECKED_EVERY, fingerprint, keepPicture, putTerms, unread, withPicture } from "./ingest";
+import { hostsPart } from "@bearing/domain/organizers";
+import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
 
@@ -729,6 +731,8 @@ export const store = internalMutation({
       ...timeControlKept(args.tournament.timeControl, before?.doc.timeControl),
       // The step of a season the event is, or the one it was given before (`seasons.ts`).
       ...seasonPart(args.tournament, before?.doc),
+      // Who runs it: Kiming's own rules (`organizers.ts`).
+      ...hostsPart(args.tournament),
       participantIds: [
         ...new Set([...(before?.doc.participantIds ?? []), ...args.tournament.participantIds]),
       ],
@@ -757,6 +761,7 @@ export const store = internalMutation({
     if (!before) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor, doc });
     else if (!(settled && recent) || before.end !== doc.end || before.minor !== minor)
       await ctx.db.patch("tournaments", before._id, { end: doc.end, minor, doc });
+    if (!settled) await putHosted(ctx, doc);
 
     // An event read game by game until it turned out to be played as matches (`mapBroadcast`)
     // has its games written twice: alone, and inside the matches. The ones alone belong to a

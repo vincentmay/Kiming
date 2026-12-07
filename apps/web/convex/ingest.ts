@@ -6,6 +6,8 @@ import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
 import { readWatch } from "@bearing/domain/startgg";
 import { check } from "./alerts";
 import { noteMatch } from "./forecasts";
+import { hostsPart } from "@bearing/domain/organizers";
+import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
 import { competitor, lineup, match, stint, tournament } from "./validators";
 
@@ -297,6 +299,11 @@ export const put = internalMutation({
         .first();
       // The step of a season the event is, or the one it was given before (`seasons.ts`).
       Object.assign(doc, seasonPart(doc, row?.doc));
+      // Who runs it: Kiming's own rules (`organizers.ts`).
+      const hosts = hostsPart(doc);
+      doc.organizer = hosts.organizer;
+      if (hosts.hosts) doc.hosts = hosts.hosts;
+      else delete doc.hosts;
       // Places and prize money that another source filled in more fully are kept.
       const old = row?.doc.placements;
       const fuller =
@@ -322,6 +329,7 @@ export const put = internalMutation({
         await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor: small, doc });
       else if (!unchanged || stale || row.end !== doc.end || row.minor !== small)
         await ctx.db.patch("tournaments", row._id, { end: doc.end, minor: small, doc });
+      if (!row || !unchanged) await putHosted(ctx, doc);
     }
   },
 });
