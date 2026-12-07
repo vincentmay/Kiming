@@ -152,16 +152,19 @@ interface Line<K> {
 const SHORT = 6;
 /** From this many lines on, the sheet has a search over them. */
 const SEARCHED = 15;
+/** Lines a sheet draws before a search: a long career has met thousands. */
+const LISTED = 200;
 
 /**
  * The games split one way (by opening, opponent or year): each line with its score and how
- * many games, the most played first. Pressing a line narrows everything else to it; pressing it
+ * many games, in the order `order` names. Pressing a line narrows everything else to it; pressing it
  * again lets go. The page shows the first few, so that the three stand level whatever their
  * length; the whole list, with a search where it is long, opens in a sheet.
  */
 function Breakdown<K>({
   title,
   many,
+  order,
   lines,
   on,
   onPick,
@@ -169,6 +172,8 @@ function Breakdown<K>({
   title: string;
   /** What the lines are, for the sheet: "openings". */
   many: string;
+  /** How the lines come: "most played first". */
+  order: string;
   lines: Line<K>[];
   on: K | undefined;
   onPick: (k: K) => void;
@@ -188,6 +193,7 @@ function Breakdown<K>({
   const shown = picked && !short.includes(picked) ? [picked, ...short.slice(0, SHORT - 1)] : short;
   const q = typed.trim().toLowerCase();
   const found = q ? lines.filter((l) => l.label.toLowerCase().includes(q)) : lines;
+  const listed = q ? found : found.slice(0, LISTED);
   const searched = lines.length >= SEARCHED;
   const close = () => {
     setOpen(false);
@@ -226,7 +232,13 @@ function Breakdown<K>({
         {!shown.length ? <p className="bx-hx-bd-none">None</p> : null}
       </div>
       {lines.length > SHORT ? (
-        <button type="button" className="bx-hx-more" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          className="bx-hx-more"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
           {searched ? <SearchIcon size={14} aria-hidden /> : null}
           <span>{searched ? `Search all ${lines.length}` : `All ${lines.length}`}</span>
           {searched ? null : <ChevronRight size={15} aria-hidden />}
@@ -236,7 +248,7 @@ function Breakdown<K>({
         open={open}
         onClose={close}
         title={title}
-        line={`${lines.length} ${many}, most played first`}
+        line={`${lines.length} ${many}, ${order}`}
         className="bx-hx-sheet"
       >
         {searched ? (
@@ -256,8 +268,14 @@ function Breakdown<K>({
         ) : null}
         {head}
         <div className="bx-hx-bd-rows">
-          {rows(found)}
+          {open ? rows(listed) : null}
           {!found.length ? <p className="bx-hx-bd-none">No {many} by that name</p> : null}
+          {listed.length < found.length ? (
+            <p className="bx-hx-bd-none">
+              The {LISTED} {order.replace(/ first$/, "")}: search for the other{" "}
+              {found.length - LISTED}
+            </p>
+          ) : null}
         </div>
       </Sheet>
     </section>
@@ -510,7 +528,10 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
   const [shown, setShown] = useState(PAGE);
   const games = history.games;
   const who = history.player?.name ?? name ?? "";
-  const me = useMemo(() => history.player ?? { id: pid, name: who }, [history.player, pid, who]);
+  // Kept by its id and name: the files' player is a new object at every read, and each new one
+  // would count the whole record over again.
+  const meId = history.player?.id ?? pid;
+  const me = useMemo(() => ({ id: meId, name: who }), [meId, who]);
   /** Presses a choice, or lets it go when it is the one already pressed. */
   const set = (key: Key, value: HistoryFilter[Key]) => {
     setFilter((f) => ({ ...f, [key]: f[key] === value ? undefined : value }));
@@ -529,26 +550,43 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
     const rest = (key: Key) => statsOf(me, filterGames(games, { ...filter, [key]: undefined }));
     return {
       now: statsOf(me, left),
+      speeds: rest("speed").speeds,
       years: rest("year").years,
       openings: rest("family").openings,
       opponents: rest("opponent").opponents,
     };
   }, [games, filter, left, me]);
+  // The whole record, where no stats file tells it: its peak is the player's, whatever is picked.
+  const whole = useMemo(
+    () => (games && !history.stats ? statsOf(me, games) : undefined),
+    [games, history.stats, me],
+  );
 
   if (history.state === "none" || history.state === "failed") return null;
   const filtered = Object.values(filter).some((v) => v !== undefined);
   // Until the games are in, the stats file tells the whole record.
-  const stats = (filtered ? split?.now : undefined) ?? history.stats ?? split?.now;
+  const all = history.stats ?? whole;
+  const narrowed = filtered ? split?.now : undefined;
+  // What is picked is counted on its own; the peak stays the career's.
+  const stats = narrowed ? { ...narrowed, peak: all?.peak } : all;
   const years = split?.years ?? stats?.years ?? [];
   const openings = split?.openings ?? stats?.openings ?? [];
   const opponents = split?.opponents ?? stats?.opponents ?? [];
-  const speeds = (history.stats?.speeds ?? split?.now.speeds ?? [])
-    .map((s) => s[0])
-    .filter((s) => s);
+  // Every speed there is with the other choices, so that picking one leaves the others to pick.
+  const speeds = (history.stats?.speeds ?? split?.speeds ?? []).map((s) => s[0]).filter((s) => s);
+  // The opponent picked, from the games themselves: the stats file keeps only the most met.
   const picked = filter.opponent
-    ? (history.stats?.opponents ?? opponents).find((o) => o[0] === filter.opponent)
+    ? games?.find((g) => g.opponent?.id === filter.opponent)?.opponent
     : undefined;
   const tallyOf = (r: (string | number)[]): Tally => r.slice(-4) as Tally;
+  /**
+   * A line picked stays in its table, at nought, when another choice leaves none of its games:
+   * it can still be let go where it was picked.
+   */
+  const keep = <K,>(lines: Line<K>[], on: K | undefined, label: string): Line<K>[] =>
+    on === undefined || lines.some((l) => l.k === on)
+      ? lines
+      : [{ k: on, label, t: [0, 0, 0, 0] }, ...lines];
   const reset = () => {
     setFilter({});
     setShown(PAGE);
@@ -604,31 +642,51 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
         ) : null}
       </div>
 
-      {stats ? <Summary stats={stats} games={stats.all[0]} /> : <i className="bx-hx-wait" />}
+      {/* Nothing left to sum up says itself, under the list's own words. */}
+      {stats && !(filtered && !stats.all[0]) ? (
+        <Summary stats={stats} games={stats.all[0]} />
+      ) : stats ? null : (
+        <i className="bx-hx-wait" />
+      )}
 
       {stats ? (
         <div className="bx-hx-bds">
           <Breakdown
             title="Openings"
             many="openings"
-            lines={openings.map((o) => ({ k: o[0], label: o[0], t: tallyOf(o) }))}
+            order="most played first"
+            lines={keep(
+              openings.map((o) => ({ k: o[0], label: o[0], t: tallyOf(o) })),
+              filter.family,
+              filter.family ?? "",
+            )}
             on={filter.family}
             onPick={(k) => set("family", k)}
           />
           <Breakdown
             title="Opponents"
             many="opponents"
-            lines={opponents.map((o) => {
-              const n = shownName(o[1]);
-              return { k: o[0], label: n.name, title: n.name, t: tallyOf(o) };
-            })}
+            order="most met first"
+            lines={keep(
+              opponents.map((o) => {
+                const n = shownName(o[1]);
+                return { k: o[0], label: n.name, title: n.name, t: tallyOf(o) };
+              }),
+              filter.opponent,
+              picked ? shownName(picked.name).name : "",
+            )}
             on={filter.opponent}
             onPick={(k) => set("opponent", k)}
           />
           <Breakdown
             title="Years"
             many="years"
-            lines={years.map((y) => ({ k: y[0], label: yearName(y[0]), t: tallyOf(y) }))}
+            order="newest first"
+            lines={keep(
+              years.map((y) => ({ k: y[0], label: yearName(y[0]), t: tallyOf(y) })),
+              filter.year,
+              filter.year === undefined ? "" : yearName(filter.year),
+            )}
             on={filter.year}
             onPick={(k) => set("year", k)}
           />
@@ -639,14 +697,11 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
         <HeadToHead
           me={{ id: pid, name: who, picture: person.picture }}
           them={{
-            id: picked[0],
-            name: picked[1],
-            picture: (() => {
-              const p = games.find((g) => g.opponent?.id === picked[0])?.opponent?.picture;
-              return p && commonsPicture(p);
-            })(),
+            id: picked.id,
+            name: picked.name,
+            picture: picked.picture && commonsPicture(picked.picture),
           }}
-          games={filterGames(games, { opponent: picked[0] })}
+          games={filterGames(games, { opponent: picked.id })}
         />
       ) : null}
 
