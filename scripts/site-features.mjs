@@ -79,7 +79,7 @@ await step("the offer stays closed after a reload", async () => {
 });
 await step("live shows a match in front and lists", async () => {
   expect((await page.locator("main .bx-stage").count()) === 1, "no match in front");
-  expect((await page.locator("main .bx-rows").count()) >= 2, "fewer than two lists");
+  expect((await page.locator("main .lv-list").count()) >= 2, "fewer than two lists");
 });
 await step("live: another live match comes to the front when tapped", async () => {
   const card = page.locator("main .bx-chan button.bx-ch:has(.bx-disc)").first();
@@ -119,7 +119,7 @@ await step("schedule: choose another day, and what I follow", async () => {
   await page.locator(".bx-scope button", { hasText: "Following" }).click();
   await page.waitForTimeout(200);
   expect(
-    /Nothing you follow is on this day|of yours/.test(await text()),
+    /Nothing you follow is on this day|of yours|follow no one yet/.test(await text()),
     "no answer for what I follow",
   );
   await page.locator(".bx-scope button", { hasText: "Everything" }).click();
@@ -153,14 +153,14 @@ let team = "fnatic";
 await step("team: follow it", async () => {
   if (!page.url().includes("/team/")) {
     await open("/ranking/cs2");
-    await page.locator("a.bx-rkl-row").first().click();
+    await page.locator("a.bx-rr-row").first().click();
     await page.waitForTimeout(700);
   }
   team = await page.locator("main h1").innerText();
-  await page.locator(".bx-pp-follow").click();
+  await page.locator(".bx-pp-follow[aria-pressed]").click();
   await page.waitForTimeout(300);
   expect(
-    (await page.locator(".bx-pp-follow").getAttribute("aria-pressed")) === "true",
+    (await page.locator(".bx-pp-follow[aria-pressed]").getAttribute("aria-pressed")) === "true",
     "the follow did not take",
   );
   return team;
@@ -182,9 +182,12 @@ await step("a follow survives a reload", async () => {
   expect(await text().then((t) => t.includes(team)), "the follow was lost on reload");
 });
 await step("unfollow from the list", async () => {
-  await page.locator("main .bx-star[aria-pressed=true]").first().click();
+  // The first tap asks, the second lets go.
+  await page.locator("main .bx-unf").first().click();
+  await page.waitForTimeout(300);
+  await page.locator("main .bx-unf", { hasText: "Unfollow" }).first().click();
   await page.waitForTimeout(400);
-  expect(/Tap the star/i.test(await text()), "still following after the star was pressed");
+  expect(/tap the star/i.test(await text()), "still following after Unfollow");
 });
 
 await step("search: a chess player in no event", async () => {
@@ -216,17 +219,20 @@ await step("ranking: all sixty, and a row leads to its team", async () => {
   expect((await way.count()) > 0, "search offers no ranking");
   await way.click();
   await page.waitForTimeout(800);
-  const rows = (await page.locator(".bx-pc").count()) + (await page.locator(".bx-rkl-row").count());
+  const all = page.locator("main button", { hasText: /^Show all/ });
+  if (await all.count()) await all.first().click();
+  await page.waitForTimeout(400);
+  const rows = await page.locator(".bx-rr-row").count();
   expect(rows >= 50, `only ${rows} rows`);
-  await page.locator("a.bx-rkl-row").first().click();
+  await page.locator("a.bx-rr-row").first().click();
   await page.waitForTimeout(700);
   expect(page.url().includes("/team/"), "the row did not lead to a team");
   return `${rows} rows`;
 });
 await step("back leads to where one came from, by name", async () => {
-  const label = await page.locator(".bx-back").innerText();
+  const label = await page.locator(".bx-back:visible").innerText();
   expect(/ranking/i.test(label), `back says "${label}"`);
-  await page.locator(".bx-back").click();
+  await page.locator(".bx-back:visible").click();
   await page.waitForTimeout(600);
   expect(page.url().includes("/ranking/"), "back did not return to the ranking");
 });
@@ -259,22 +265,27 @@ await step(
   },
 );
 await step("event: a team is picked and followed through every stage", async () => {
-  await page.locator(".bx-rg-box .bx-rg-chip").first().click();
+  const chip = page.locator(".bx-rg-box .bx-rg-chip").first();
+  const who = await chip.getAttribute("aria-label");
+  await chip.click();
   await page.waitForSelector(".bx-way");
-  const legs = await page.locator(".bx-way-legs button").count();
+  await page.waitForTimeout(300);
+  const picked = await page
+    .locator(".bx-way-pick button[aria-pressed=true]")
+    .first()
+    .getAttribute("aria-label");
+  expect(picked === who, `the way shows ${picked}, not ${who}`);
+  const legs = await page.locator(".bx-way-leg").count();
   expect(legs >= 1, "no stages in the way");
-  expect((await page.locator(".bx-way-games li").count()) > 0, "no results in the way");
-  await page.locator(".bx-way-x").click();
-  await page.waitForTimeout(200);
-  expect((await page.locator(".bx-way").count()) === 0, "the way did not close");
-  return `${legs} stages`;
+  expect((await page.locator(".bx-way-list li").count()) > 0, "no results in the way");
+  return `${who}, ${legs} stages`;
 });
 await step("event: pointing at a team traces it through the bracket", async () => {
   await stages.last().click();
   await page.waitForTimeout(400);
-  await page.locator(".bx-bk-side:not([data-open])").first().hover();
+  await page.locator(".bx-br-side").first().hover();
   await page.waitForTimeout(250);
-  expect((await page.locator(".bx-bk[data-tracing]").count()) > 0, "nothing was traced");
+  expect((await page.locator(".bx-br-canvas[data-tracing]").count()) > 0, "nothing was traced");
 });
 
 await open("/match/lichess-Y0JqfYP6");

@@ -331,6 +331,10 @@ export const page = httpAction(async (ctx, request) => {
   }
 
   const { kind, id } = partsOf(path);
+  // A game of the chess archive is a page the app reads from the history files (R2), not from
+  // the store: nothing is written out for it, and nothing says it is not there.
+  if (kind === "game" && /^[A-Za-z0-9_-]{8,16}$/.test(id ?? "") && path.split("/").length === 3)
+    return json({ page: null, share: null }, 200, 86_400);
   // Only a kind of page there is: not whatever else an object answers to by name.
   const query = Object.hasOwn(QUERIES, kind) ? QUERIES[kind as keyof typeof QUERIES] : undefined;
   if (!query || !id || path.split("/").length !== 3) return json({ missing: true }, 404, 3600);

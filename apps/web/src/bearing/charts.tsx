@@ -25,9 +25,12 @@ function initials(name: string): string {
 
 /** A place's name as the screens write it: Kiming's own where it knows the team. */
 export function nameOfPlace(board: Board, place: Place): string {
-  return place.id && board.atlas.competitor(place.id)
-    ? plainName(board.atlas, place.id)
-    : place.name;
+  const known = place.id ? board.atlas.competitor(place.id) : undefined;
+  // A chess list names everyone in full, as FIDE does: a player Kiming knows from an event
+  // goes by the surname there, which would stand among full names.
+  if (known?.kind === "player" && known.discipline === "chess")
+    return place.name || known.name || known.handle;
+  return known ? plainName(board.atlas, known.id) : place.name;
 }
 
 /** A team's or player's mark, or a plain disc for someone Kiming does not know. */

@@ -3,7 +3,7 @@ import { eventsSince, matchesSince, recentWindow } from "@bearing/domain/freshne
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { type WorldSnapshot, shareOut } from "./edge";
+import { type WorldSnapshot, boardless, shareOut } from "./edge";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -155,6 +155,50 @@ describe("the snapshot the edge keeps", () => {
     expect(snapshot.frame.tournaments.length).toBeGreaterThan(5);
     expect(snapshot.settled.length).toBeGreaterThan(50);
     expect(snapshot.settled.every((m) => m.status !== "live")).toBe(true);
+  });
+});
+
+describe("finished games of chess in the snapshot", () => {
+  type Settled = WorldSnapshot["settled"];
+  const game = (id: string, discipline: string, at: number, status = "finished") =>
+    ({
+      id,
+      tournamentId: discipline,
+      scheduledAt: new Date(at).toISOString(),
+      status,
+      stream: { label: "Lichess", url: `https://lichess.org/${id}` },
+      games: [
+        {
+          status,
+          label: "Board 1",
+          detail: "B90 Sicilian · 40 moves",
+          chess: { fen: "8/8/8/8/8/8/8/8 w - - 0 1", move: 40 },
+        },
+      ],
+    }) as unknown as Settled[number];
+  const events = [
+    { id: "chess", discipline: "chess" },
+    { id: "cs2", discipline: "cs2" },
+  ];
+
+  test("lose their last position and their board's broadcast once two days are past", () => {
+    const [old, fresh, live, team] = boardless(
+      [
+        game("old", "chess", NOW - 3 * DAY),
+        game("fresh", "chess", NOW - DAY),
+        game("live", "chess", NOW - 3 * DAY, "live"),
+        game("team", "cs2", NOW - 3 * DAY),
+      ],
+      events,
+      NOW,
+    );
+    expect(old!.stream).toBeUndefined();
+    expect(old!.games[0]!.chess).toBeUndefined();
+    expect(old!.games[0]!.detail).toBe("B90 Sicilian · 40 moves");
+    for (const kept of [fresh, live, team]) {
+      expect(kept!.stream).toBeDefined();
+      expect(kept!.games[0]!.chess).toBeDefined();
+    }
   });
 });
 

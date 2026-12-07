@@ -294,6 +294,8 @@ describe("what the site is told over HTTP", () => {
       "/__proto__/x",
       "/toString/x",
       "/team/a/b",
+      "/game/x",
+      "/game/OIeaGbed/more",
     ]) {
       const { answer, body } = await ask(t, `path=${path}`);
       expect(answer.status, path).toBe(404);
@@ -304,7 +306,13 @@ describe("what the site is told over HTTP", () => {
 
   test("a page the app makes up itself is left to the app", async () => {
     const t = await sampleStore();
-    for (const path of ["/player/fide-999999999", "/org/no-such-club"]) {
+    for (const path of [
+      "/player/fide-999999999",
+      "/org/no-such-club",
+      // A game of the chess archive: a Lichess broadcast game and a Lumbra one.
+      "/game/OIeaGbed",
+      "/game/LMXJb330nxuj",
+    ]) {
       const { answer, body } = await ask(t, `path=${path}`);
       expect(answer.status, path).toBe(200);
       expect(body.page, path).toBeNull();

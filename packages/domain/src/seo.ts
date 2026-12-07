@@ -527,6 +527,13 @@ function placed(data: Record<string, unknown>[]): Record<string, unknown>[] {
   return data.filter((d) => d["@type"] !== "SportsEvent" || !!d.location);
 }
 
+/**
+ * The picture a page is shared with (`/og/<kind>/<id>.jpg`, drawn by the backend): the image
+ * search engines ask an event for when its source has none.
+ */
+const sharePicture = (origin: string, kind: "match" | "tournament", id: string) =>
+  `${origin}/og/${kind}/${encodeURIComponent(id)}.jpg`;
+
 // ---- Pages ----
 
 export interface MatchData {
@@ -662,15 +669,23 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
     startDate: match.scheduledAt,
     eventStatus: status,
     sport: d?.name,
+    image: sharePicture(origin, "match", match.id),
     ...eventPlace(event),
     ...(event.organizer ? { organizer: { "@type": "Organization", name: event.organizer } } : {}),
     competitor: sides.flatMap((c) => (c ? [sportsTeam(origin, c)] : [])),
+    // The event the match is part of is an event of its own to a search engine, and is asked
+    // for the same fields: its place (the match's, as it is only described with one), status,
+    // picture and words.
     superEvent: {
       "@type": "SportsEvent",
       name: event.name,
+      description: `${event.name}${d?.name ? `, ${d.name}` : ""}.`,
       url: `${origin}${href("tournament", event.id)}`,
       startDate: event.start,
       endDate: event.end,
+      eventStatus: "https://schema.org/EventScheduled",
+      image: event.image ?? sharePicture(origin, "tournament", event.id),
+      ...eventPlace(event),
     },
   };
   return {
@@ -1031,7 +1046,7 @@ export function eventPage(origin: string, data: EventData): SeoPage {
         endDate: event.end,
         eventStatus: "https://schema.org/EventScheduled",
         sport: d?.name,
-        ...(event.image ? { image: event.image } : {}),
+        image: event.image ?? sharePicture(origin, "tournament", event.id),
         ...eventPlace(event),
         ...(event.organizer
           ? { organizer: { "@type": "Organization", name: event.organizer } }

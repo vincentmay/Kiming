@@ -1381,10 +1381,11 @@ export function MatchPage({ matchId }: { matchId: string }) {
   ];
   // With nothing of its own on the left (a game of chess, under its board), the event leads it.
   const own = (started && !chess) || view.discipline.competitor === "team";
-  // Before a team's match begins the left holds only its line-ups, often not out yet: the event
-  // goes there too, so that neither column stands empty.
+  // Before a team's match begins the left holds only its line-ups, often not out yet; once it is
+  // over with only who won each game known, only that one row. The event goes there too, so that
+  // neither column stands (nearly) empty.
   const [one, two] = own
-    ? scheduled
+    ? scheduled || bare
       ? [[...left, road], around]
       : [left, [road, ...around]]
     : [

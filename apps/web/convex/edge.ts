@@ -73,8 +73,40 @@ export async function worldSnapshot(ctx: ActionCtx, now: number): Promise<WorldS
       competitors: once(people.flatMap((p) => p.competitors)),
       stints: once(people.flatMap((p) => p.stints)),
     },
-    settled: once(spans.flat()),
+    settled: boardless(once(spans.flat()), tournaments, now),
   };
+}
+
+/** What `boardless` reads of a match (typed apart from the store's API, which includes this file). */
+type Boarded = {
+  tournamentId: string;
+  status: string;
+  scheduledAt: string;
+  stream?: unknown;
+  games: { chess?: unknown }[];
+};
+
+/** How long a game of chess that is over keeps its last position and its board's broadcast. */
+const BOARD_KEPT = 2 * DAY;
+
+/**
+ * The games of chess that ended days ago, without their last position and their board's own
+ * broadcast: thousands of boards a month, most of the snapshot's weight, and wanted only by the
+ * page of the game, which reads the whole match (`world.detail`). A list shows such a game by
+ * its result and opening; the event's broadcast is still on its newer boards.
+ */
+export function boardless<M extends Boarded>(
+  matches: M[],
+  tournaments: { id: string; discipline: string }[],
+  now: number,
+): M[] {
+  const chess = new Set(tournaments.filter((t) => t.discipline === "chess").map((t) => t.id));
+  return matches.map((m) => {
+    if (!chess.has(m.tournamentId) || m.status !== "finished") return m;
+    if (!(Date.parse(m.scheduledAt) < now - BOARD_KEPT)) return m;
+    const { stream: _, ...rest } = m;
+    return { ...rest, games: m.games.map(({ chess: __, ...g }) => g) } as M;
+  });
 }
 
 /**
