@@ -71,13 +71,13 @@ describe("organisers' pages", () => {
       });
     });
     await t.mutation(internal.hosted.backfill, {});
-    expect((await t.query(api.hosted.get, { id: "pgl" })).events[0].winners).toBeUndefined();
+    expect((await t.query(api.hosted.get, { id: "pgl" })).events[0]?.winners).toBeUndefined();
     await t.mutation(internal.leaguepedia.setPlaces, {
       key: "e1",
       placements: [{ place: "1st", rank: 1, competitorIds: ["t1"] }],
     });
     const page = await t.query(api.hosted.get, { id: "pgl" });
-    expect(page.events[0].winners).toEqual(["t1"]);
+    expect(page.events[0]?.winners).toEqual(["t1"]);
     expect(page.competitors.map((c) => c.id)).toEqual(["t1"]);
   });
 });
