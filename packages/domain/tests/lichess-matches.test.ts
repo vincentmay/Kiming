@@ -63,6 +63,20 @@ describe("a broadcast played as matches", () => {
     expect(mapBroadcast(rounds, NOW).matches).toHaveLength(4);
   });
 
+  it("keeps the teams its players sat for, in the order of the match's sides", () => {
+    const on = (p: object, team: string) => ({ ...p, team });
+    const teams: LichessBroadcast = {
+      ...matchPlay,
+      games: {
+        r1: [game("g1", on(A, "North"), on(B, "South"), "1-0")],
+        // B has White here: the teams still follow the sides, A's first.
+        r2: [game("g3", on(B, "South"), on(A, "North"), "½-½")],
+      },
+    };
+    const [match] = mapBroadcast(teams, NOW, "fixed").matches;
+    expect(match!.teams).toEqual(["North", "South"]);
+  });
+
   it("becomes one match for each two players, with their games in it", () => {
     const mapped = mapBroadcast(matchPlay, NOW);
     expect(mapped.play).toBe("fixed");
