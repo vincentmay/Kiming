@@ -41,8 +41,9 @@ import {
  * and keeps those over and not yet kept; then it goes on back through Nadeo's list from where
  * the last run stopped, until the list ends. A cup costs four requests (its rounds, Division 1,
  * Division 1's results, the qualifier's fastest) and a page of the list one, at one request a
- * second like every Nadeo job here, at most `BUDGET` a run: some 2,900 a day while the history
- * is read (about ten days for the ~7,000 cups, the latest years first), then a few a day.
+ * second like every Nadeo job here, at most `BUDGET` a run (five minutes of each hour, half of
+ * the two a second Nadeo allows): some 7,200 a day while the history
+ * is read (about four days for the ~7,000 cups, the latest years first), then a few a day.
  *
  * The cups' own pages are not written: the store keeps only the latest cups whole (`nadeo.ts`).
  *
@@ -50,8 +51,8 @@ import {
  * Watch: `npx convex run nadeoHistory:status --prod`.
  */
 
-/** Requests a run at most: two minutes at one a second. */
-const BUDGET = 120;
+/** Requests a run at most: five minutes at one a second. */
+const BUDGET = 300;
 /** One page of Nadeo's list: six cups, each listed once per platform before the crossplay one. */
 const PAGE = 6 * PLATFORMS;
 /** What a cup costs. */

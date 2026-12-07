@@ -139,7 +139,7 @@ describe("Trackmania's cups since 2020, for the rating", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const asked: string[] = [];
-    vi.stubGlobal("fetch", nadeo(80, asked));
+    vi.stubGlobal("fetch", nadeo(200, asked));
     const t = await live();
     await settle(t.action(internal.nadeoHistory.step, {}));
     expect(asked).toEqual([]);
@@ -148,7 +148,7 @@ describe("Trackmania's cups since 2020, for the rating", () => {
   test("every cup that is over is kept once, within the budget of each run, back to the list's end", async () => {
     account();
     const asked: string[] = [];
-    vi.stubGlobal("fetch", nadeo(80, asked));
+    vi.stubGlobal("fetch", nadeo(200, asked));
     const t = await live();
     const counts: number[] = [];
     for (let run = 0; run < 6; run++) {
@@ -156,15 +156,15 @@ describe("Trackmania's cups since 2020, for the rating", () => {
       await settle(t.action(internal.nadeoHistory.step, {}));
       counts.push(asked.length - before);
     }
-    // At most 120 requests a run, the sign-in included; then only the latest pages.
-    expect(Math.max(...counts)).toBeLessThanOrEqual(120);
+    // At most 300 requests a run, the sign-in included; then only the latest pages.
+    expect(Math.max(...counts)).toBeLessThanOrEqual(300);
     expect(counts.at(-1)).toBeLessThanOrEqual(3);
 
     const rows = await races(t);
     const keys = rows.map((r) => r.key).sort();
-    // Cups 1 to 79; cup 0 is being raced.
-    expect(keys).toHaveLength(79);
-    expect(new Set(keys).size).toBe(79);
+    // Cups 1 to 199; cup 0 is being raced.
+    expect(keys).toHaveLength(199);
+    expect(new Set(keys).size).toBe(199);
     expect(keys).not.toContain("nadeo-50000");
     const one = rows.find((r) => r.key === "nadeo-50001")!;
     expect(one).toMatchObject({ type: "cotd", edition: 1, entrants: 900 });
@@ -176,7 +176,7 @@ describe("Trackmania's cups since 2020, for the rating", () => {
     expect(rows.find((r) => r.key === "nadeo-50003")!.field).toBe("");
 
     const status = await t.query(internal.nadeoHistory.status, {});
-    expect(status).toMatchObject({ cotd: "done", cotw: "done", stored: 79 });
+    expect(status).toMatchObject({ cotd: "done", cotw: "done", stored: 199 });
     // No cup was read twice.
     const reads = asked.filter((u) => u.includes("/rounds"));
     expect(reads.length).toBe(new Set(reads).size);
@@ -200,7 +200,7 @@ describe("Trackmania's cups since 2020, for the rating", () => {
     account();
     vi.stubEnv("KIMING_TM_HISTORY", "off");
     const asked: string[] = [];
-    vi.stubGlobal("fetch", nadeo(80, asked));
+    vi.stubGlobal("fetch", nadeo(200, asked));
     const t = await live();
     await settle(t.action(internal.nadeoHistory.step, {}));
     expect(asked).toEqual([]);
