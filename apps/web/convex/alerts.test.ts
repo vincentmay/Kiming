@@ -288,7 +288,11 @@ async function account(
   const who = t.withIdentity({ subject: name, issuer: "https://clerk.test" });
   for (const f of follows) await who.mutation(api.follows.toggle, { follow: f });
   const device = phone ? await browser(`https://web.push.apple.com/${name}-phone-0123`) : null;
-  if (device) await who.mutation(api.alerts.subscribe, device.target);
+  if (device) {
+    await who.mutation(api.alerts.subscribe, device.target);
+    // The device has said it shows scores, as the app does once it is open (`HideScoresSync`).
+    await who.mutation(api.alerts.setHide, { hide: false });
+  }
   return { who, device };
 }
 
@@ -620,6 +624,54 @@ describe("alerts", () => {
     ).rejects.toThrow();
   });
 
+  test("an account whose devices have not said whether they hide scores hears no result", async () => {
+    const t = await setup();
+    const who = t.withIdentity({ subject: "old", issuer: "https://clerk.test" });
+    await who.mutation(api.follows.toggle, { follow: { kind: "team", id: "cs2-vitality" } });
+    const phone = await browser("https://web.push.apple.com/old-phone-0123");
+    await who.mutation(api.alerts.subscribe, phone.target);
+    // Defaults saved before teams and events had their own: "starts soon" off and "live" on hold.
+    await t.run((ctx) =>
+      ctx.db.insert("alertDefaults", {
+        user: "https://clerk.test|old",
+        soon: false,
+        live: true,
+        result: false,
+      }),
+    );
+    expect((await who.query(api.alerts.setup, {}))?.defaults).toEqual({
+      people: { soon: false, live: true, result: true, moves: true },
+      events: { soon: false, live: true, result: false, moves: false },
+      hide: null,
+    });
+    const m = game("cs2-h1", cologne, NOW - MINUTE, ["cs2-vitality", "cs2-faze"], "live");
+    await put(t, m);
+    await tick(t);
+    expect(sent).toHaveLength(1);
+    vi.setSystemTime(NOW + 60 * MINUTE);
+    await put(t, {
+      ...m,
+      status: "finished",
+      games: [{ label: "Mirage", status: "finished", winner: 0 }],
+    });
+    await tick(t);
+    expect(sent).toEqual([]);
+  });
+
+  test("an ask for a match put back by days is kept until it is played", async () => {
+    const t = await setup();
+    const ada = await account(t, "ada", []);
+    const m = game("cs2-late", cologne, NOW + 60 * MINUTE, ["cs2-vitality", "cs2-faze"]);
+    await put(t, m);
+    await ada.who.mutation(api.alerts.setNotify, { match: m.id, on: true });
+    // Put back by four days; three days on, its old time is long past.
+    const later = { ...m, scheduledAt: iso(NOW + 4 * 24 * 60 * MINUTE) };
+    await put(t, later);
+    vi.setSystemTime(NOW + 3 * 24 * 60 * MINUTE);
+    await tick(t);
+    expect((await ada.who.query(api.alerts.setup, {}))?.matches).toEqual([m.id]);
+  });
+
   test("a match asked for after its start still gets its result", async () => {
     const t = await setup();
     const ada = await account(t, "ada", []);
@@ -638,6 +690,26 @@ describe("alerts", () => {
     });
     await tick(t);
     expect(sent.map((s) => s.url)).toEqual([ada.device!.target.endpoint]);
+  });
+
+  test("a match asked for while live, that the job never looked at, still gets its result", async () => {
+    const t = await setup();
+    const ada = await account(t, "ada", []);
+    // Live, and half an hour past its time: outside the window of the minute's job.
+    const m = game("cs2-n3", cologne, NOW - 30 * MINUTE, ["cs2-vitality", "cs2-faze"], "live");
+    await put(t, m);
+    await ada.who.mutation(api.alerts.setNotify, { match: m.id, on: true });
+    await tick(t);
+    // That it is live is not said: it was asked for on its live page.
+    expect(sent).toEqual([]);
+    vi.setSystemTime(NOW + 30 * MINUTE);
+    await put(t, {
+      ...m,
+      status: "finished",
+      games: [{ label: "Mirage", status: "finished", winner: 0 }],
+    });
+    await tick(t);
+    expect(sent.map((x) => x.url)).toEqual([ada.device!.target.endpoint]);
   });
 
   test("nothing is sent to an account without a device", async () => {

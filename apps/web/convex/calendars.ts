@@ -289,10 +289,10 @@ async function scopeOf(
           )
           .order("desc")
           .take(GAME_EVENTS);
-        // The same rule as Live and the alerts (`takesIn`), unless the calendar takes in every
-        // match of the games it follows.
+        // Its big events (`takesIn`), or every match where the calendar says so. A game's own
+        // "every tier" is no longer offered, so one saved before is not read.
         const all = options.games === "all";
-        for (const t of rows) if (all || takesIn(f, t.doc.tier)) tournaments.add(t.key);
+        for (const t of rows) if (all || takesIn({}, t.doc.tier)) tournaments.add(t.key);
         break;
       }
     }

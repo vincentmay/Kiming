@@ -93,11 +93,15 @@ function vapidKeys(): VapidKeys | null {
   return { publicKey, privateKey, subject };
 }
 
-/** An account's defaults: for teams, players and organisations; for events; and hiding scores. */
+/**
+ * An account's defaults: for teams, players and organisations; for events; and whether it hides
+ * scores. `hide` is null until one of its devices has said: Hide scores is chosen on a device,
+ * and a result is held back until the account's choice is known.
+ */
 interface Defaults {
   people: Switches;
   events: Switches;
-  hide: boolean;
+  hide: boolean | null;
 }
 
 const switchesOf = (s: Switches): Switches => ({
@@ -116,12 +120,17 @@ async function defaultsRow(ctx: QueryCtx | MutationCtx, user: string) {
 
 async function defaultsOf(ctx: QueryCtx | MutationCtx, user: string): Promise<Defaults> {
   const row = await defaultsRow(ctx, user);
-  // Switches saved before teams and events had defaults of their own meant something else.
-  const current = row?.v === VERSION;
+  if (!row) return { people: PEOPLE, events: EVENTS, hide: null };
+  if (row.v !== VERSION) {
+    // Saved before teams and events had defaults of their own: one set for every follow. Its
+    // "starts soon" and "live" were chosen and still hold; result and moves are the new ones.
+    const kept = { soon: row.soon, live: row.live };
+    return { people: { ...PEOPLE, ...kept }, events: { ...EVENTS, ...kept }, hide: null };
+  }
   return {
-    people: row && current ? switchesOf(row) : PEOPLE,
-    events: row?.events && current ? { ...switchesOf(row.events), moves: false } : EVENTS,
-    hide: row?.hide ?? false,
+    people: switchesOf(row),
+    events: row.events ? { ...switchesOf(row.events), moves: false } : EVENTS,
+    hide: row.hide ?? null,
   };
 }
 
@@ -134,7 +143,7 @@ async function saveDefaults(ctx: MutationCtx, user: string, d: Defaults): Promis
   const fields = {
     ...switchesOf(d.people),
     events: switchesOf(d.events),
-    hide: d.hide,
+    hide: d.hide ?? undefined,
     v: VERSION,
   };
   const row = await defaultsRow(ctx, user);
@@ -168,7 +177,11 @@ export const setup = query({
     v.null(),
     v.object({
       publicKey: v.string(),
-      defaults: v.object({ people: alertSwitches, events: alertSwitches, hide: v.boolean() }),
+      defaults: v.object({
+        people: alertSwitches,
+        events: alertSwitches,
+        hide: v.union(v.boolean(), v.null()),
+      }),
       follows: v.array(own),
       matches: v.array(v.string()),
     }),
@@ -309,18 +322,34 @@ export const setNotify = mutation({
       .first();
     if (!row) throw new ConvexError("This match could not be found.");
     if (row.doc.status === "finished") throw new ConvexError("This match is over.");
-    // The oldest ask goes when there are too many: long over by then.
-    const sorted = [...mine].sort((a, b) => a.at - b.at);
-    for (const r of sorted.slice(0, Math.max(0, mine.length - ASK_LIMIT + 1)))
+    const now = Date.now();
+    // Too many: the asks for matches whose time has passed go first, then the oldest asks
+    // (the index keeps them in the order they were made).
+    const order = [...mine].sort((a, b) => Number(a.at >= now) - Number(b.at >= now));
+    for (const r of order.slice(0, Math.max(0, mine.length - ASK_LIMIT + 1)))
       await ctx.db.delete("matchNotify", r._id);
     await ctx.db.insert("matchNotify", { user, key: match, at: row.at });
-    // A match the job has already dealt with is looked at again, for what is still to come.
+    // A match already under way, or late, is outside the job's window: it is looked at again
+    // from now on, for what is still to come. One that has not begun is found by its time.
     const mark = await ctx.db
       .query("alertMatches")
       .withIndex("by_key", (q) => q.eq("key", match))
       .first();
-    if (mark && mark.next === undefined && !mark.result)
-      await ctx.db.patch("alertMatches", mark._id, { next: Date.now() });
+    if (mark) {
+      if (mark.next === undefined && !mark.result)
+        await ctx.db.patch("alertMatches", mark._id, { next: now });
+    } else if (row.doc.status === "live" || row.at < now) {
+      const live = row.doc.status === "live";
+      // Asked on its page while it is live: that it is live is known; its result is to come.
+      await ctx.db.insert("alertMatches", {
+        key: match,
+        at: row.at,
+        soon: true,
+        live,
+        result: false,
+        next: now,
+      });
+    }
     return null;
   },
 });
@@ -500,9 +529,11 @@ class Reader {
       if (player) l.players.add(player);
       out.set(user, l);
     }
-    // An account that hides scores hears no result, whatever asked for one.
+    // An account that hides scores hears no result, whatever asked for one; nor one whose
+    // choice is not known yet.
     for (const [user, l] of out)
-      if (l.switches.result && (await this.defaults(user)).hide) l.switches.result = false;
+      if (l.switches.result && (await this.defaults(user)).hide !== false)
+        l.switches.result = false;
     return out;
   }
 }
@@ -746,11 +777,19 @@ export async function check(ctx: MutationCtx): Promise<null> {
     .withIndex("by_at", (q) => q.lt("at", now - KEEP_MARKS))
     .take(100))
     await ctx.db.delete("alertMatches", row._id);
+  // An ask is forgotten once its match is over or gone; a match put back keeps its ask.
   for (const row of await ctx.db
     .query("matchNotify")
     .withIndex("by_at", (q) => q.lt("at", now - KEEP_MARKS))
-    .take(100))
-    await ctx.db.delete("matchNotify", row._id);
+    .take(100)) {
+    const match = await ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.eq("key", row.key))
+      .first();
+    if (match && match.doc.status !== "finished" && match.at >= now - KEEP_MARKS)
+      await ctx.db.patch("matchNotify", row._id, { at: match.at });
+    else await ctx.db.delete("matchNotify", row._id);
+  }
   return null;
 }
 

@@ -182,7 +182,7 @@ function YourAlerts({ alerts }: { alerts: Alerts }) {
             <div className="bx-cap">{name}</div>
             <div className="bx-panel">
               {kindsFor(kind).map(({ key, label, line }) => {
-                const held = key === "result" && alerts.hide;
+                const held = key === "result" && alerts.hide === true;
                 return (
                   <Row key={key} name={label} line={held ? "Off while you hide scores" : line}>
                     <Switch

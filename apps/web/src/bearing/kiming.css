@@ -398,8 +398,8 @@ html:has(.bx[data-theme="dark"]) {
   width: 44px;
   padding: 0;
 }
-/* Following is Sunrise's: a filled star. */
-.bx .bx-btn[aria-pressed="true"] svg,
+/* Following is Sunrise's: a filled star. Only a star is filled: a check (My games) stays a line. */
+.bx .bx-btn[aria-pressed="true"] svg.lucide-star,
 .bx-starred {
   fill: var(--amber, var(--sunrise));
   color: var(--amber, var(--sunrise));
@@ -1251,7 +1251,7 @@ html:has(.bx[data-theme="dark"]) {
   border-color: transparent;
   color: var(--sunrise);
 }
-.bx .bx-fol[aria-pressed="true"] svg {
+.bx .bx-fol[aria-pressed="true"] svg.lucide-star {
   fill: currentColor;
 }
 .bx-pal-none {

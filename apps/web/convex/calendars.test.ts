@@ -293,13 +293,11 @@ describe("an account's calendar, as it chose", () => {
     expect(await reach()).toEqual([]);
     await a.mutation(api.calendars.configure, { options: { ...options, games: "big" } });
     expect(await reach()).toEqual(["league", "major"]);
-    // The game's every tier, asked for that game: the same as Live and the alerts.
-    await a.mutation(api.follows.setMinor, { id: "cs2", minor: true });
-    expect(await a.query(api.follows.list, {})).toEqual([
-      { kind: "discipline", id: "cs2", minor: true },
-    ]);
-    expect(await reach()).toEqual(["cup", "league", "major", "qualifier"]);
-    await a.mutation(api.follows.setMinor, { id: "cs2", minor: false });
+    // A game's own "every tier", saved before it stopped being offered, is not read.
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("follows").first();
+      await ctx.db.patch("follows", row!._id, { minor: true });
+    });
     expect(await reach()).toEqual(["league", "major"]);
     // All matches of every game followed, for the calendar alone.
     await a.mutation(api.calendars.configure, { options: { ...options, games: "all" } });

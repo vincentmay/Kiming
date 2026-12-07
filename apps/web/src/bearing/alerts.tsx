@@ -104,7 +104,7 @@ export function FollowAlerts({ follow, name }: { follow: Follow; name: string })
   usePlaced(shown, button, menu);
   const s = alerts?.of(follow);
   if (!alerts || !direct || !s) return null;
-  const any = s.soon || s.live || (s.result && !alerts.hide) || !!s.moves;
+  const any = s.soon || s.live || (s.result && alerts.hide === false) || !!s.moves;
   return (
     <>
       <button
@@ -139,7 +139,7 @@ export function FollowAlerts({ follow, name }: { follow: Follow; name: string })
               </div>
               {kindsFor(follow.kind).map(({ key, label, Icon }) => {
                 // Scores are hidden: no result is sent, and the switch says why.
-                const held = key === "result" && alerts.hide;
+                const held = key === "result" && alerts.hide === true;
                 return (
                   <Switch
                     key={key}
@@ -188,13 +188,16 @@ function Notify({ alerts, matchId }: { alerts: Alerts; matchId: string }) {
   const device = useDevice(alerts.publicKey);
   const on = alerts.asked(matchId);
   const kind = device.state.kind;
+  const [failed, setFailed] = useState(false);
   // Asked on a device that does not take alerts yet: switched on in the same press.
   const toggle = () => {
-    alerts.setAsked(matchId, !on);
+    setFailed(false);
+    alerts.setAsked(matchId, !on).catch(() => setFailed(true));
     if (!on && kind === "off") device.turnOn();
   };
-  const line =
-    on && kind === "home-screen"
+  const line = failed
+    ? "That did not work. The match may be over."
+    : on && kind === "home-screen"
       ? "Add Kiming to your Home Screen to get it"
       : on && (kind === "denied" || kind === "unsupported")
         ? "This browser does not show alerts"
@@ -211,39 +214,67 @@ function Notify({ alerts, matchId }: { alerts: Alerts; matchId: string }) {
       onClick={toggle}
     >
       {on ? <BellRing size={16} aria-hidden /> : <Bell size={16} aria-hidden />}
-      {on ? "Notifying you" : "Notify me"}
+      {failed ? "Try again" : on ? "Notifying you" : "Notify me"}
     </button>
   );
 }
 
 const HIDE_SENT = "kiming.alerts.hide";
 
+function readSent(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSent(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Not remembered: the next look sends it again, which is still right.
+  }
+}
+
 /**
  * Hide scores is chosen on a device; the alerts are sent from the server, which has to know it
- * to hold results back. What this device chose is sent once, and again whenever it changes here;
- * a choice made on another device since is not overwritten by opening this one.
+ * to hold results back. Kept per account on each device:
+ * - the account has not said yet: this device says what it has;
+ * - this device has not said for this account: it says only that it hides scores, so that a new
+ *   browser with nothing chosen does not undo a choice made on another device;
+ * - after that, whatever changes here is said.
+ * What was said is remembered only once the server has it, so a failure is tried again.
  */
 export function HideScoresSync() {
   const alerts = useAlerts();
+  const account = useAccount();
   const { scores } = usePrefs();
   const hide = scores !== "off";
-  const ready = alerts !== null;
-  const setHide = alerts?.setHide;
+  const known = alerts ? alerts.hide : undefined;
+  // A new function on every draw: kept aside, so that only what it says starts the effect.
+  const setHide = useRef(alerts?.setHide);
+  setHide.current = alerts?.setHide;
+  const who = account.state === "in" ? (account.email ?? account.name ?? "in") : null;
   useEffect(() => {
-    if (!ready || !setHide) return;
-    let sent: string | null = null;
-    try {
-      sent = localStorage.getItem(HIDE_SENT);
-    } catch {
-      // Not remembered: sent every time, which is still right.
-    }
+    const send = setHide.current;
+    if (!send || known === undefined || !who) return;
+    const key = `${HIDE_SENT}:${who}`;
+    const sent = readSent(key);
     if (sent === String(hide)) return;
-    setHide(hide);
-    try {
-      localStorage.setItem(HIDE_SENT, String(hide));
-    } catch {
-      // As above.
-    }
-  }, [ready, hide, setHide]);
+    const say = known === null || sent !== null || hide;
+    if (!say) return writeSent(key, hide);
+    let live = true;
+    send(hide)
+      .then(() => {
+        if (live) writeSent(key, hide);
+      })
+      .catch(() => {
+        // Not said: tried again the next time this is drawn.
+      });
+    return () => {
+      live = false;
+    };
+  }, [known, hide, who]);
   return null;
 }

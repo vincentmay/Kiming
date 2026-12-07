@@ -2,8 +2,8 @@ import { useSyncExternalStore } from "react";
 
 /**
  * What the viewer has chosen for this device: appearance, how times are written, and which
- * scores to hide. It stays in this browser and is never sent anywhere; an account holds follows
- * and the matches revealed, nothing else.
+ * scores to hide. It stays in this browser. Only whether scores are hidden is told to the
+ * account, so that alerts hold results back (`HideScoresSync`).
  */
 export interface Prefs {
   theme: "system" | "light" | "dark";

@@ -76,27 +76,6 @@ function minorOf(f: Follow): { minor?: true } {
 }
 
 /**
- * A followed game with its events of tiers C and D as well as its big ones, or without them
- * again (`takesIn` in the domain). Live, the alerts and the calendar all read it.
- */
-export const setMinor = mutation({
-  args: { id: v.string(), minor: v.boolean() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const user = await signedIn(ctx);
-    const row = await ctx.db
-      .query("follows")
-      .withIndex("by_user_and_kind_and_target", (q) =>
-        q.eq("user", user).eq("kind", "discipline").eq("target", args.id),
-      )
-      .first();
-    if (!row) throw new ConvexError("Follow the game first.");
-    await ctx.db.patch("follows", row._id, { minor: args.minor || undefined });
-    return null;
-  },
-});
-
-/**
  * Carry follows made on a device into the account. Called once after signing in: what the
  * device had is added to what the account has, and nothing is taken away.
  */

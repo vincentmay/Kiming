@@ -31,16 +31,20 @@ export interface Alerts {
   publicKey: string;
   /** What a follow sends until it is given switches of its own, by kind. */
   defaults: Record<Group, Switches>;
-  /** The account hides scores: no result is sent, whatever the switches say. */
-  hide: boolean;
+  /**
+   * The account hides scores: no result is sent, whatever the switches say. Null until one of
+   * its devices has said (`HideScoresSync`); results are held back until then.
+   */
+  hide: boolean | null;
   /** A follow's switches; null for a game. */
   of: (f: Follow) => Switches | null;
   setDefaults: (group: Group, s: Switches) => void;
   setFollow: (f: Follow, s: Switches) => void;
-  setHide: (hide: boolean) => void;
+  setHide: (hide: boolean) => Promise<void>;
   /** Whether the account asked for this one match ("Notify me"). */
   asked: (matchId: string) => boolean;
-  setAsked: (matchId: string, on: boolean) => void;
+  /** Rejects when the server refuses: the match is over, or not known to it. */
+  setAsked: (matchId: string, on: boolean) => Promise<void>;
 }
 
 function useSignedInAlerts(): Alerts | null {
@@ -98,11 +102,13 @@ function useSignedInAlerts(): Alerts | null {
     },
     setDefaults: (group, switches) => void setDefaults({ group, switches }),
     setFollow: (follow, switches) => void setFollow({ follow, switches }),
-    setHide: (next) => {
-      if (next !== hide) void setHide({ hide: next });
+    setHide: async (next) => {
+      if (next !== hide) await setHide({ hide: next });
     },
     asked: (id) => setup.matches.includes(id),
-    setAsked: (match, on) => void setNotify({ match, on }),
+    setAsked: async (match, on) => {
+      await setNotify({ match, on });
+    },
   };
 }
 
