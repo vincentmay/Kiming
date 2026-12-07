@@ -127,18 +127,20 @@ type Known = Candidate;
 
 /**
  * The lineup files of a ranking's teams that the store has, half a second apart: every match
- * that counted for each, with its day and the five who played.
+ * that counted for each, with its day and the five who played. An older ranking's names are
+ * matched as they are (`bestTeam`): a team that plays today need not be the one that played then.
  */
 async function readLineups(
   date: string,
   rows: ValveStanding[],
   teams: Known[],
+  pick: (name: string, teams: Known[]) => Known | undefined = rankedTeam,
 ): Promise<{ teamId: string; matches: ValveLineupMatch[] }[]> {
   const year = Number(date.slice(0, 4));
   const out: { teamId: string; matches: ValveLineupMatch[] }[] = [];
   for (const row of rows.slice(0, DEPTH)) {
     // The one team the file means: "Falcons" is not Falcons Force.
-    const team = rankedTeam(row.team, teams);
+    const team = pick(row.team, teams);
     if (!team || !row.details) continue;
     await new Promise((done) => setTimeout(done, 500));
     const text = await fetch(detailsUrl(year, row.details), { headers: AGENT })
@@ -200,7 +202,7 @@ async function pastLineups(ctx: ActionCtx) {
     const { teams } = await ctx.runQuery(internal.valve.state, {
       names: rows.slice(0, DEPTH).map((row) => row.team),
     });
-    await putDays(ctx, await readLineups(date, rows, teams));
+    await putDays(ctx, await readLineups(date, rows, teams, bestTeam));
   }
   await ctx.runMutation(internal.ingest.put, {
     digest: { key: `valve:past:${date}`, hash: rows.length ? "read" : "missing" },
