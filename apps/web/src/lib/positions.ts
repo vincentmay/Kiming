@@ -242,8 +242,11 @@ export interface PositionView {
   next: NextView[];
   /** The best games, as each index ranks them; to be ranked again once read. */
   top: { source: HistorySource; ref: number }[];
-  /** The first game known to have reached it, by day. */
-  first?: { source: HistorySource; ref: number; day: number };
+  /**
+   * The earliest day a game reached it, and that game where the index names it (it does not
+   * when the earliest was the game looked at: the next day is known, not its game).
+   */
+  first?: { source: HistorySource; ref?: number; day: number };
   /** The latest of each source. */
   latest: { source: HistorySource; ref: number }[];
 }
@@ -305,8 +308,12 @@ function merge(found: Found[], self?: SelfGame & { next?: string }): PositionVie
         });
       }
       view.top.push(...w.top.map((ref) => ({ source: f.source, ref })));
-      if (w.first && w.firstRef >= 0 && (!view.first || w.first < view.first.day))
-        view.first = { source: f.source, ref: w.firstRef, day: w.first };
+      if (w.first && (!view.first || w.first < view.first.day))
+        view.first = {
+          source: f.source,
+          ...(w.firstRef >= 0 && { ref: w.firstRef }),
+          day: w.first,
+        };
       if (w.lastRef >= 0) view.latest.push({ source: f.source, ref: w.lastRef });
     } else if (f.cold !== undefined && !(mine && f.cold === self.ref)) {
       // One game alone: its result is in its header, not here.

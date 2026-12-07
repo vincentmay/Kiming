@@ -1,6 +1,7 @@
 import "./explorer.css";
 
 import { chessLine } from "@bearing/domain";
+import { dayOrdinal, trustedDay } from "@bearing/domain/positions";
 import { Link } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -113,16 +114,18 @@ function GamesOf({ view }: { view: PositionView }) {
     });
   }, [view]);
   const best = useRefGames(top);
-  const marks = useRefGames([...(view.first ? [view.first] : []), ...view.latest]);
+  const named = view.first?.ref !== undefined ? [{ ...view.first, ref: view.first.ref }] : [];
+  const marks = useRefGames([...named, ...view.latest]);
   if (best.failed) return null;
   if (!best.games) return <i className="bx-ex-wait" style={{ height: 96 }} />;
   const games = bestOf(best.games, 4);
-  const isFirst = (g: RefGame) =>
-    !!view.first && g.source === view.first.source && g.ref === view.first.ref;
-  const first = marks.games?.find(isFirst);
-  const latest = (marks.games ?? [])
-    .filter((g) => !isFirst(g))
-    .sort((a, b) => (a.header[0] < b.header[0] ? 1 : -1))[0];
+  // The first: the earliest game read here, unless a day before it is known without its game
+  // (a lone game's day is in its header alone, so the latest of each source counts too).
+  const dayOf = (g: RefGame) => dayOrdinal(trustedDay(g.source, g.header[0]), true);
+  const dated = (marks.games ?? []).filter((g) => dayOf(g)).sort((a, b) => dayOf(a) - dayOf(b));
+  const first =
+    dated[0] && (!view.first || dayOf(dated[0]) <= view.first.day) ? dated[0] : undefined;
+  const latest = dated.filter((g) => g !== first).at(-1);
   const shown = new Set(games.map((g) => g.id));
   const line = (label: string, g: RefGame | undefined) =>
     g && !shown.has(g.id) ? (
