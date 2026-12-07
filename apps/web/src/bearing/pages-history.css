@@ -134,23 +134,24 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
-  align-items: start;
 }
+/* The three stand level: a short one keeps its lines at the top and its "all" at the foot. */
 .bx-hx-bd {
   padding: 14px 10px 10px;
   display: grid;
+  grid-template-rows: auto 1fr auto;
   gap: 4px;
   min-width: 0;
 }
-.bx-hx-bd > header,
+.bx-hx-bd-head,
 .bx .bx-hx-bd-rows > button {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px 40px 36px;
+  grid-template-columns: minmax(0, 1fr) 56px 40px 42px;
   align-items: center;
   gap: 10px;
   padding: 0 8px;
 }
-.bx-hx-bd > header {
+.bx-hx-bd-head {
   margin-bottom: 2px;
   font-size: 11px;
   font-weight: 800;
@@ -158,30 +159,21 @@
   text-transform: uppercase;
   color: var(--ink3);
 }
-.bx-hx-bd > header > span {
+.bx-hx-bd-head > span {
   grid-column: span 2;
   text-align: right;
 }
-.bx-hx-bd > header > span:last-child {
+.bx-hx-bd-head > span:last-child {
   grid-column: auto;
 }
-.bx-hx-bd h3 {
+.bx-hx-bd-head h3 {
   margin: 0;
   font: inherit;
   color: var(--ink2);
 }
-.bx-hx-bd .bx-hx-find {
-  width: auto;
-  height: 36px;
-  margin: 4px 0;
-}
 .bx-hx-bd-rows {
   display: grid;
-}
-.bx-hx-bd-rows[data-all] {
-  max-height: 420px;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  align-content: start;
 }
 .bx .bx-hx-bd-rows > button {
   height: 38px;
@@ -240,6 +232,7 @@
   color: var(--ink3);
 }
 .bx .bx-hx-bd > .bx-hx-more {
+  align-self: end;
   justify-self: start;
   height: 32px;
   padding: 0 8px;
@@ -252,12 +245,6 @@
   font-weight: 750;
   background: transparent;
   color: var(--ink2);
-}
-.bx-hx-more svg {
-  transition: transform 0.25s var(--out);
-}
-.bx-hx-more svg[data-open] {
-  transform: rotate(180deg);
 }
 .bx-hx-find {
   height: 40px;
@@ -823,4 +810,26 @@ a.bx-pp-bm {
 }
 .bx-ag-mark {
   margin-top: 16px;
+}
+
+/* A breakdown's whole list: the search stays at the top while the lines scroll under it. */
+.bx-hx-sheet .bx-hx-find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 0 12px;
+  box-shadow: 0 0 0 8px var(--surface);
+}
+.bx-hx-sheet .bx-hx-find:focus-within {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 0 0 8px var(--surface);
+}
+.bx-hx-sheet .bx-hx-bd-head,
+.bx .bx-hx-sheet .bx-hx-bd-rows > button {
+  padding: 0 6px;
+}
+.bx .bx-hx-find input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }

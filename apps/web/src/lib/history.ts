@@ -77,7 +77,11 @@ export function historyName(id: string): string | undefined {
 export function shownName(raw: string): { name: string; family: string } {
   const [family = "", ...rest] = raw.split(",").map((s) => s.trim());
   const given = rest.join(" ").trim();
-  return given ? { name: `${given} ${family}`, family } : { name: raw, family: raw };
+  if (!given) return { name: raw, family: raw };
+  // Where the record files the name under an initial ("D, Gukesh"), the player goes by the
+  // given name: "Gukesh", not "D".
+  const short = family.replace(/\./g, "").length <= 1 ? given : family;
+  return { name: `${given} ${family}`, family: short };
 }
 
 type Body = Omit<PlayerList, "v" | "attribution">;

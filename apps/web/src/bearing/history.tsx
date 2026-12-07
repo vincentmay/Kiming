@@ -16,10 +16,11 @@ import {
   statsOf,
 } from "@bearing/domain/chess-history";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, Search as SearchIcon, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronRight, Search as SearchIcon, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { hintGame, shownName, usePerson, usePlayerHistory } from "../lib/history";
 import { fideSide } from "./lists";
+import { Sheet } from "./sheet";
 import { Disc, Segmented } from "./ui";
 
 /** Games shown at first, and added by each press of "more". */
@@ -147,87 +148,118 @@ interface Line<K> {
   t: Tally;
 }
 
-/** Lines a breakdown shows before "all". */
+/** Lines a breakdown shows on the page; the rest are in its sheet. */
 const SHORT = 6;
+/** From this many lines on, the sheet has a search over them. */
+const SEARCHED = 15;
 
 /**
  * The games split one way (by opening, opponent or year): each line with its score and how
- * many games, the best known first. Pressing a line narrows everything else to it; pressing it
- * again lets go.
+ * many games, the most played first. Pressing a line narrows everything else to it; pressing it
+ * again lets go. The page shows the first few, so that the three stand level whatever their
+ * length; the whole list, with a search where it is long, opens in a sheet.
  */
 function Breakdown<K>({
   title,
+  many,
   lines,
   on,
   onPick,
-  find,
-  empty,
 }: {
   title: string;
+  /** What the lines are, for the sheet: "openings". */
+  many: string;
   lines: Line<K>[];
   on: K | undefined;
   onPick: (k: K) => void;
-  find?: { value: string; onChange: (v: string) => void; label: string };
-  empty?: string;
 }) {
-  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  // The sheet opens to search: the field takes the keys once the sheet has taken the focus.
+  useEffect(() => {
+    if (!open) return;
+    const t = requestAnimationFrame(() => field.current?.focus());
+    return () => cancelAnimationFrame(t);
+  }, [open]);
   const picked = on === undefined ? undefined : lines.find((l) => l.k === on);
   const short = lines.slice(0, SHORT);
   // The line picked stays in sight, at the top, when it is not among the first.
-  const shown = all
-    ? lines
-    : picked && !short.includes(picked)
-      ? [picked, ...short.slice(0, SHORT - 1)]
-      : short;
+  const shown = picked && !short.includes(picked) ? [picked, ...short.slice(0, SHORT - 1)] : short;
+  const q = typed.trim().toLowerCase();
+  const found = q ? lines.filter((l) => l.label.toLowerCase().includes(q)) : lines;
+  const searched = lines.length >= SEARCHED;
+  const close = () => {
+    setOpen(false);
+    setTyped("");
+  };
+  const rows = (of: Line<K>[]) =>
+    of.map((l) => (
+      <button
+        key={String(l.k)}
+        type="button"
+        aria-pressed={l.k === on}
+        title={l.title}
+        onClick={() => {
+          onPick(l.k);
+          close();
+        }}
+      >
+        <span>{l.label}</span>
+        <Bar t={l.t} />
+        <b>{percent(l.t)}</b>
+        <small>{l.t[0]}</small>
+      </button>
+    ));
+  const head = (
+    <div className="bx-hx-bd-head">
+      <h3>{title}</h3>
+      <span aria-hidden>Score</span>
+      <span aria-hidden>Games</span>
+    </div>
+  );
   return (
     <section className="bx-panel bx-hx-bd" aria-label={title}>
-      <header>
-        <h3>{title}</h3>
-        <span aria-hidden>Score</span>
-        <span aria-hidden>Games</span>
-      </header>
-      {find ? (
-        <label className="bx-hx-find">
-          <SearchIcon size={15} aria-hidden />
-          <span className="bx-only">{find.label}</span>
-          <input
-            type="search"
-            placeholder={find.label}
-            value={find.value}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => find.onChange(e.target.value)}
-          />
-        </label>
-      ) : null}
-      <div className="bx-hx-bd-rows" data-all={all ? "" : undefined}>
-        {shown.map((l) => (
-          <button
-            key={String(l.k)}
-            type="button"
-            aria-pressed={l.k === on}
-            title={l.title}
-            onClick={() => onPick(l.k)}
-          >
-            <span>{l.label}</span>
-            <Bar t={l.t} />
-            <b>{percent(l.t)}</b>
-            <small>{l.t[0]}</small>
-          </button>
-        ))}
-        {!shown.length ? <p className="bx-hx-bd-none">{empty ?? "None"}</p> : null}
+      {head}
+      <div className="bx-hx-bd-rows">
+        {rows(shown)}
+        {!shown.length ? <p className="bx-hx-bd-none">None</p> : null}
       </div>
       {lines.length > SHORT ? (
-        <button
-          type="button"
-          className="bx-hx-more"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-        >
-          <span>{all ? "Fewer" : `All ${lines.length}`}</span>
-          <ChevronDown size={15} aria-hidden data-open={all ? "" : undefined} />
+        <button type="button" className="bx-hx-more" onClick={() => setOpen(true)}>
+          {searched ? <SearchIcon size={14} aria-hidden /> : null}
+          <span>{searched ? `Search all ${lines.length}` : `All ${lines.length}`}</span>
+          {searched ? null : <ChevronRight size={15} aria-hidden />}
         </button>
       ) : null}
+      <Sheet
+        open={open}
+        onClose={close}
+        title={title}
+        line={`${lines.length} ${many}, most played first`}
+        className="bx-hx-sheet"
+      >
+        {searched ? (
+          <label className="bx-hx-find">
+            <SearchIcon size={15} aria-hidden />
+            <span className="bx-only">Find</span>
+            <input
+              type="search"
+              placeholder={`Find ${many.replace(/s$/, "")}`}
+              value={typed}
+              autoComplete="off"
+              spellCheck={false}
+              ref={field}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          </label>
+        ) : null}
+        {head}
+        <div className="bx-hx-bd-rows">
+          {rows(found)}
+          {!found.length ? <p className="bx-hx-bd-none">No {many} by that name</p> : null}
+        </div>
+      </Sheet>
     </section>
   );
 }
@@ -476,7 +508,6 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
   const person = usePerson(pid);
   const [filter, setFilter] = useState<HistoryFilter>({});
   const [shown, setShown] = useState(PAGE);
-  const [typed, setTyped] = useState("");
   const games = history.games;
   const who = history.player?.name ?? name ?? "";
   const me = useMemo(() => history.player ?? { id: pid, name: who }, [history.player, pid, who]);
@@ -514,14 +545,12 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
   const speeds = (history.stats?.speeds ?? split?.now.speeds ?? [])
     .map((s) => s[0])
     .filter((s) => s);
-  const q = typed.trim().toLowerCase();
   const picked = filter.opponent
     ? (history.stats?.opponents ?? opponents).find((o) => o[0] === filter.opponent)
     : undefined;
   const tallyOf = (r: (string | number)[]): Tally => r.slice(-4) as Tally;
   const reset = () => {
     setFilter({});
-    setTyped("");
     setShown(PAGE);
   };
 
@@ -581,25 +610,24 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
         <div className="bx-hx-bds">
           <Breakdown
             title="Openings"
+            many="openings"
             lines={openings.map((o) => ({ k: o[0], label: o[0], t: tallyOf(o) }))}
             on={filter.family}
             onPick={(k) => set("family", k)}
           />
           <Breakdown
             title="Opponents"
-            lines={opponents
-              .filter((o) => !q || o[1].toLowerCase().includes(q) || o[0] === filter.opponent)
-              .map((o) => {
-                const n = shownName(o[1]);
-                return { k: o[0], label: n.name, title: n.name, t: tallyOf(o) };
-              })}
+            many="opponents"
+            lines={opponents.map((o) => {
+              const n = shownName(o[1]);
+              return { k: o[0], label: n.name, title: n.name, t: tallyOf(o) };
+            })}
             on={filter.opponent}
             onPick={(k) => set("opponent", k)}
-            find={{ value: typed, onChange: setTyped, label: "Find an opponent" }}
-            empty="No opponent by that name"
           />
           <Breakdown
             title="Years"
+            many="years"
             lines={years.map((y) => ({ k: y[0], label: yearName(y[0]), t: tallyOf(y) }))}
             on={filter.year}
             onPick={(k) => set("year", k)}
