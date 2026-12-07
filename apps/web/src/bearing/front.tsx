@@ -387,7 +387,7 @@ export function Front({
             aria-label={`${view.tournament.name}, ${view.where}`}
           />
         )}
-        <div className="bx-stage-in">
+        <div className="bx-stage-in" key={match.id}>
           <div className="bx-hrow">
             <StateTag view={view} now={board.now} />
             <Meta facts={[{ k: "lead", v: named }, where ? part : null]} />
@@ -432,7 +432,7 @@ export function Front({
             aria-label={`${a.name} v ${b.name}`}
           />
         )}
-        <div className="bx-stage-in">
+        <div className="bx-stage-in" key={match.id}>
           <div className="bx-cl">
             <StateTag view={view} now={board.now} />
             {page ? (
@@ -522,7 +522,9 @@ export function Front({
           aria-label={`${a.name} v ${b.name}`}
         />
       )}
-      <div className="bx-stage-in">
+      {/* Keyed by the match: where another takes the card's place (Live), the card and its sky
+          stay, and only what is on it comes in anew. */}
+      <div className="bx-stage-in" key={match.id}>
         <div className="bx-hrow">
           <StateTag view={view} now={board.now} />
           <Meta

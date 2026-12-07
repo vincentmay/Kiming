@@ -1,20 +1,15 @@
-import {
-  Atlas,
-  type Match,
-  type Tournament,
-  isTopEvent,
-  matchProminence,
-  prominence,
-  winnerOf,
-} from "@bearing/domain";
+import { type Atlas, type Match, type Tournament, prominence, winnerOf } from "@bearing/domain";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, LayoutGrid, RotateCcw, Trophy, X } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, LayoutGrid, Rows3, Trophy, X } from "lucide-react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
-  boardOf,
+  type Listed,
+  type LiveOne,
+  bundle,
+  forYou,
   gamesOf,
-  gather,
   leadMatch,
+  liveTiles,
   scoreLine,
   soonWeight,
   type Upcoming,
@@ -24,21 +19,29 @@ import { type Board, useBoard, useWide } from "./board";
 import { Front, useRoom } from "./front";
 import { conditionOf } from "./rows";
 import { GameFollows, GamePicks, onlyGame, useGame } from "./games";
+import type { MatchView } from "./model";
 import { plainName } from "./model";
 import "./pages-live.css";
 import "./pages-rank.css";
 import { Moment } from "./sky";
 import { hasRanking } from "./systems";
 import { until } from "./time";
-import { Disc, EventFace, Later, Ping, Tick, factsOf, revealed } from "./ui";
+import { Disc, EventFace, Later, Meta, Ping, Tick, factsOf, revealed } from "./ui";
 import { putWelcomeAside, welcomed } from "./welcome";
+
+/*
+ * Live answers three questions, in this order: what is on now, what is next, and what just
+ * happened. On top, one match on the sky card; under it every other match being played, as a
+ * row of tiles that put their match on the card. Then the matches still to come, a day at a
+ * time, and the latest results, with the events under way beside them.
+ */
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 
 /**
- * The match that leads the page. When it ends it stays a moment, saying so, before the next one
- * takes its place.
+ * The match the page puts on top by itself. When it ends it stays a moment, saying so, before
+ * the next one takes its place.
  */
 function useLead(atlas: Atlas, pick: Match | undefined): Match | undefined {
   const [shown, setShown] = useState(pick?.id);
@@ -67,32 +70,6 @@ function reason(atlas: Atlas, match: Match): { why?: string; mine: boolean } {
   return { why: "Next big match", mine: false };
 }
 
-/** A game of one against one (chess): its rounds are many boards, and only the top few are shown. */
-function single(atlas: Atlas, match: Match): boolean {
-  return atlas.discipline(atlas.tournamentOf(match).discipline).competitor !== "team";
-}
-
-/**
- * The few matches of a group to show. Teams' matches stay in the order they came (the most
- * interesting first). Of a round of boards or divisions, the viewer's own come first and then the
- * top boards, as a chess site lists them; of a finished event only its latest round counts.
- */
-function pick(atlas: Atlas, matches: Match[], n: number, latest = false): Match[] {
-  const first = matches[0];
-  if (!first) return [];
-  if (!single(atlas, first) && first.sides.length <= 2) return matches.slice(0, n);
-  const pool = latest
-    ? matches.filter((m) => m.roundId === first.roundId || atlas.isFollowed(m))
-    : matches;
-  return [...pool]
-    .sort(
-      (a, b) =>
-        Number(atlas.isFollowed(b)) - Number(atlas.isFollowed(a)) ||
-        boardOf(atlas, a) - boardOf(atlas, b),
-    )
-    .slice(0, n);
-}
-
 /** Names that say nothing beside the event's own: "Matches", "Rounds", "Round robin". */
 function plain(name: string | undefined, t: Tournament): boolean {
   return (
@@ -110,67 +87,76 @@ function familyOf(t: Tournament): string {
   return t.series ?? t.name.split(": ")[0] ?? t.name;
 }
 
-/** Where in its event a group of matches is: "Round 9", "Stage 2", "Playoffs". */
-function partOf(atlas: Atlas, matches: Match[]): string | undefined {
-  const first = matches[0];
-  if (!first) return undefined;
-  const t = atlas.tournamentOf(first);
-  const stage = atlas.stageOf(first);
-  const round = atlas.roundOf(first);
-  const rounds = new Set(matches.map((m) => m.roundId));
-  const stages = new Set(matches.map((m) => m.stageId));
+/** Where in its event a match is: "Round 9", "Stage 2, Round 3", "Playoffs". */
+function partOf(atlas: Atlas, match: Match): string | undefined {
+  const t = atlas.tournamentOf(match);
+  const stage = atlas.stageOf(match);
+  const round = atlas.roundOf(match);
   const stageName = plain(stage.name, t) ? undefined : stage.name;
-  if (rounds.size === 1 && round && !plain(round.name, t)) {
+  if (round && !plain(round.name, t)) {
     // "Round 3" alone does not say which part of a Major it is in.
     if (stageName && t.stages.length > 1 && /^round\b/i.test(round.name))
       return `${stageName}, ${round.name}`;
     return round.name;
   }
-  return stages.size === 1 ? stageName : undefined;
+  return stageName;
 }
 
-/** The round of a match in a few letters, where one group holds several rounds. */
-function roundShort(atlas: Atlas, match: Match): string | undefined {
-  const round = atlas.roundOf(match);
-  const t = atlas.tournamentOf(match);
-  if (!round || plain(round.name, t)) return undefined;
-  return round.short || round.name;
+/**
+ * Where an event stands: the part it is at ("Quarterfinals", "Round 5"), its day of all its
+ * days (a season of months in weeks).
+ */
+function progressOf(board: Board, t: Tournament, at?: Match) {
+  const { atlas, times, now } = board;
+  const start = Date.parse(t.start);
+  const end = Date.parse(t.end);
+  const days = Math.max(1, Math.round((end - start) / DAY) + 1);
+  const day = Math.min(days, Math.max(1, Math.floor((now - start) / DAY) + 1));
+  const weeks = Math.ceil(days / 7);
+  const week = Math.min(weeks, Math.ceil(day / 7));
+  const where = at ? partOf(atlas, at) : undefined;
+  const stage =
+    t.stages.find((s) => Date.parse(s.start) <= now && now <= Date.parse(s.end) + DAY) ??
+    t.stages.find((s) => Date.parse(s.start) > now);
+  const said = where ?? (stage && !plain(stage.name, t) ? stage.name : undefined);
+  const count =
+    now < start
+      ? `Begins ${times.date(t.start)}`
+      : days > 31
+        ? `Week ${week} of ${weeks}`
+        : days > 1
+          ? `Day ${day} of ${days}`
+          : "Today";
+  return { said, count };
 }
 
-/** An event's mark, or its game's sign where it has none. */
-function Face({ t, size = 32 }: { t: Tournament; size?: number }) {
-  return <EventFace image={t.image} game={t.discipline} size={size} />;
+/** What is happening in a match being played, in the fewest words: "Map 2", "move 34", "Break". */
+function nowIn(view: MatchView): string {
+  if (view.discipline.id === "cs2" && view.game?.label) return view.game.label;
+  if (view.game || view.solo) return factsOf(view.status.replace(/^Live(?: · )?/, "")).at(-1) ?? "";
+  // Between two games there is no room for who took the last one: the score says.
+  return "Break";
 }
 
 /** When a match is, on the left of its row: live and what is being played, its time, or its day. */
-function When({ board, match, part }: { board: Board; match: Match; part?: string }) {
+function When({ board, match }: { board: Board; match: Match }) {
   const { times, now } = board;
-  if (match.status === "live") {
-    const view = board.view(match);
-    const what =
-      view.discipline.id === "cs2" && view.game?.label
-        ? view.game.label
-        : view.game || view.solo
-          ? // The narrow column holds one fact: the latest ("12:34", "move 23").
-            factsOf(view.status.replace(/^Live(?: · )?/, "")).at(-1)
-          : // Between two games there is no room for who took the last one: the row's score says.
-            "Break";
+  if (match.status === "live")
     return (
       <span className="lv-when" data-s="live">
         <b>
           <Ping />
           Live
         </b>
-        <small>{what || part}</small>
+        <small>{nowIn(board.view(match))}</small>
       </span>
     );
-  }
   if (match.status === "scheduled") {
     const left = Date.parse(match.scheduledAt) - now;
     return (
       <span className="lv-when" data-s={left < HOUR ? "soon" : "next"}>
         <b>{times.clock(match.scheduledAt)}</b>
-        <small>{left > 0 && left < 12 * HOUR ? until(match.scheduledAt, now, true) : part}</small>
+        <small>{left > 0 && left < 12 * HOUR ? until(match.scheduledAt, now, true) : ""}</small>
       </span>
     );
   }
@@ -182,69 +168,52 @@ function When({ board, match, part }: { board: Board; match: Match; part?: strin
           ? times.clock(match.scheduledAt)
           : `${times.weekday(match.scheduledAt)} ${times.dayOfMonth(match.scheduledAt)}`}
       </b>
-      <small>{part}</small>
+      <small>{today ? "" : times.clock(match.scheduledAt)}</small>
     </span>
   );
 }
 
-/** Putting a match on top of the page. */
-type OnPick = (match: Match) => void;
-
-interface RowProps {
-  board: Board;
-  match: Match;
-  note?: string;
-  part?: string;
-  /** This match is the one on top of the page. */
-  on: boolean;
-  onPick: OnPick;
-}
-
 /**
- * A match in a card. A press on it puts it on top of the page, where it is told in full; the
- * arrow at its end opens its own page. Both are buttons of their own, so a keyboard reaches each.
+ * The two sides of a match, one above the other, each with its score on the right, as a
+ * football app lists a match. The winner keeps the full weight; the loser greys. A single chess
+ * game marks who has White. A field of more than two is said by its name and who leads it.
  */
-function RowShell({
-  match,
-  label,
-  on,
-  onPick,
-  children,
-}: Pick<RowProps, "match" | "on" | "onPick"> & { label: string; children: ReactNode }) {
-  return (
-    <div className="lv-row" data-on={on ? "" : undefined}>
-      <button
-        type="button"
-        className="lv-pick"
-        aria-pressed={on}
-        aria-label={`Show ${label} on top`}
-        onClick={() => onPick(match)}
-      />
-      {children}
-      <span className="lv-end">
-        <Link
-          to="/match/$matchId"
-          params={{ matchId: match.id }}
-          className="lv-go"
-          aria-label={`Open ${label}`}
-        >
-          <ChevronRight size={18} aria-hidden />
-        </Link>
-      </span>
-    </div>
-  );
-}
-
-/**
- * Two sides, one above the other, each with its score on the right, as a football app lists a
- * match. The winner keeps the full weight; the loser greys. A chess game marks who has White.
- */
-function PairRow({ board, match, note, part, on, onPick }: RowProps) {
+function Sides({ board, match, size = 22 }: { board: Board; match: Match; size?: number }) {
   const view = board.view(match);
-  const [a, b] = view.sides;
   const live = match.status === "live";
   const done = match.status === "finished";
   const begun = match.status !== "scheduled" || view.resumes;
+  if (view.solo || match.sides.length > 2) {
+    const top = view.standings.slice(0, 3);
+    return (
+      <span className="lv-field">
+        <b>{view.where}</b>
+        {view.veiled && begun ? (
+          <Later id={match.id} />
+        ) : done && top.length ? (
+          <span className="lv-podium">
+            {top.map((s, i) => (
+              <span key={s.side.id ?? i} data-k={i === 0 ? "won" : undefined}>
+                {i === 0 ? <Trophy size={13} strokeWidth={2.4} aria-hidden /> : <i>{i + 1}</i>}
+                {s.side.name}
+              </span>
+            ))}
+          </span>
+        ) : live && top[0] ? (
+          <small>{`${top[0].side.name} leads`}</small>
+        ) : (
+          <small>
+            {view.sides
+              .filter((s) => s.id)
+              .slice(0, 4)
+              .map((s) => s.name)
+              .join(", ")}
+          </small>
+        )}
+      </span>
+    );
+  }
+  const [a, b] = view.sides;
   const chess = view.discipline.id === "chess";
   // A series is told by its games won; a single game while it is played by its own score (a
   // chess game being played has none until it ends).
@@ -260,378 +229,434 @@ function PairRow({ board, match, note, part, on, onPick }: RowProps) {
   const state = (i: number) =>
     typeof won === "number" ? (won === i ? "won" : "lost") : won === "draw" ? "draw" : undefined;
   return (
-    <RowShell
-      match={match}
-      on={on}
-      onPick={onPick}
-      label={`${a?.name ?? ""} against ${b?.name ?? ""}`}
-    >
-      <When board={board} match={match} part={part} />
-      <span className="lv-pair">
-        {[a, b].map((side, i) =>
-          side ? (
-            <span className="lv-side" data-k={state(i)} key={side.id ?? i}>
-              <Disc side={side} size={22} />
-              {chess && match.bestOf === 1 ? (
-                <i className="lv-colour" data-c={i === 0 ? "white" : "black"} aria-hidden />
-              ) : null}
-              <span>{side.name}</span>
-              {marks ? (
-                <b {...revealed(match.id)}>
-                  {live ? <Tick>{marks[i] ?? ""}</Tick> : (marks[i] ?? "")}
-                </b>
-              ) : null}
-            </span>
-          ) : null,
-        )}
-        {view.veiled && begun ? (
-          <span className="lv-veil">
-            <Later id={match.id} />
+    <span className="lv-pair">
+      {[a, b].map((side, i) =>
+        side ? (
+          <span className="lv-side" data-k={state(i)} key={side.id ?? i}>
+            <Disc side={side} size={size} />
+            {chess && match.bestOf === 1 ? (
+              <i className="lv-colour" data-c={i === 0 ? "white" : "black"} aria-hidden />
+            ) : null}
+            <span>{side.name}</span>
+            {marks ? (
+              <b {...revealed(match.id)}>
+                {live ? <Tick>{marks[i] ?? ""}</Tick> : (marks[i] ?? "")}
+              </b>
+            ) : null}
           </span>
-        ) : null}
-        {note ? <span className="lv-if">{note}</span> : null}
-      </span>
-    </RowShell>
-  );
-}
-
-/** A field of many (a Trackmania division): its name, and who leads it or won it. */
-function FieldRow({ board, match, part, on, onPick }: RowProps) {
-  const view = board.view(match);
-  const done = match.status === "finished";
-  const live = match.status === "live";
-  const top = view.standings.slice(0, 3);
-  return (
-    <RowShell match={match} on={on} onPick={onPick} label={view.where}>
-      <When board={board} match={match} part={part} />
-      <span className="lv-field">
-        <b>{view.where}</b>
-        {view.veiled && (live || done) ? (
+        ) : null,
+      )}
+      {view.veiled && begun ? (
+        <span className="lv-veil">
           <Later id={match.id} />
-        ) : done && top.length ? (
-          <span className="lv-podium">
-            {top.map((s, i) => (
-              <span key={s.side.id ?? i} data-k={i === 0 ? "won" : undefined}>
-                {i === 0 ? <Trophy size={13} strokeWidth={2.4} aria-hidden /> : <i>{i + 1}</i>}
-                {s.side.name}
-              </span>
-            ))}
-          </span>
-        ) : (
-          <small>
-            {view.sides
-              .filter((s) => s.id)
-              .slice(0, 4)
-              .map((s) => s.name)
-              .join(", ")}
-          </small>
-        )}
-      </span>
-    </RowShell>
+        </span>
+      ) : null}
+    </span>
   );
 }
 
-function Row(props: RowProps) {
-  return props.match.sides.length > 2 ? <FieldRow {...props} /> : <PairRow {...props} />;
+/** The event a row belongs to, small under it: its mark, its name and the part it is at. */
+function EventOf({ atlas, match }: { atlas: Atlas; match: Match }) {
+  const t = atlas.tournamentOf(match);
+  return (
+    <span className="lv-ev">
+      <EventFace image={t.image} game={t.discipline} size={16} />
+      <Meta facts={[{ k: "lead", v: t.name }, partOf(atlas, match)]} />
+    </span>
+  );
+}
+
+/** A plain disc with a sign in it, where a row stands for no one side: a whole round. */
+function Sign({ children }: { children: ReactNode }) {
+  return (
+    <span className="bx-disc bx-disc-plain" style={{ "--s": "22px" } as CSSProperties} aria-hidden>
+      {children}
+    </span>
+  );
 }
 
 /**
- * Cards of unequal height in columns, in the order they matter: each in turn goes to the column
- * that is shorter so far, so the first stands top left, the second top right, and the eye reads
- * them down the page in about their order, with no hole beside a tall card.
+ * A match in a list, or a whole round of an event folded into one row. The whole row leads to the
+ * match (a round to its event); a hidden score keeps its own button.
  */
-function inColumns<T>(items: T[], weigh: (item: T) => number, n: number): T[][] {
-  const cols = Array.from({ length: Math.max(1, Math.min(n, items.length)) }, () => ({
-    weight: 0,
-    items: [] as T[],
-  }));
-  for (const item of items) {
-    const to = cols.reduce((least, c) => (c.weight < least.weight ? c : least));
-    to.items.push(item);
-    to.weight += weigh(item);
+function Row({ board, item, note }: { board: Board; item: Listed; note?: string }) {
+  const { atlas } = board;
+  if (item.kind === "round") {
+    const first = item.matches[0]!;
+    const t = atlas.tournamentOf(first);
+    const done = item.matches.filter((m) => m.status === "finished").length;
+    const games = `${item.matches.length} games`;
+    const played = done === item.matches.length;
+    // A round its source calls only "Matches" is said by its stage, or else by its games alone.
+    const part = partOf(atlas, first);
+    const round = part ?? games;
+    const said = part ? (played ? `${games} played` : games) : played ? "All played" : "";
+    return (
+      <div className="lv-row">
+        <Link
+          to="/tournament/$tournamentId"
+          params={{ tournamentId: t.id }}
+          className="lv-pick"
+          aria-label={`${t.name}, ${round}`}
+        />
+        <When board={board} match={first} />
+        <span className="lv-main">
+          <span className="lv-round">
+            <Sign>
+              <Rows3 size={12} strokeWidth={2.4} />
+            </Sign>
+            <b>{round}</b>
+            <small>{said}</small>
+          </span>
+          <span className="lv-ev">
+            <EventFace image={t.image} game={t.discipline} size={16} />
+            <Meta facts={[{ k: "lead", v: t.name }]} />
+          </span>
+        </span>
+        <ChevronRight className="lv-end" size={18} aria-hidden />
+      </div>
+    );
   }
-  return cols.map((c) => c.items);
+  const { match } = item;
+  const view = board.view(match);
+  const [a, b] = view.sides;
+  return (
+    <div className="lv-row" data-mine={atlas.isFollowed(match) || undefined}>
+      <Link
+        to="/match/$matchId"
+        params={{ matchId: match.id }}
+        className="lv-pick"
+        aria-label={
+          view.solo || !a || !b
+            ? `${view.where}, ${view.tournament.name}`
+            : `${a.name} against ${b.name}, ${view.tournament.name}`
+        }
+      />
+      <When board={board} match={match} />
+      <span className="lv-main">
+        <Sides board={board} match={match} />
+        {note ? <span className="lv-if">{note}</span> : null}
+        <EventOf atlas={atlas} match={match} />
+      </span>
+      <ChevronRight className="lv-end" size={18} aria-hidden />
+    </div>
+  );
 }
 
 /**
- * Where an event stands: the part it is at ("Quarterfinals", "Round 5"), its day of all its
- * days (a season of months in weeks).
+ * A match being played, as a tile under the card on top: its event and what is happening in it,
+ * then the two sides and the score. Pressed, it puts its match on the card.
  */
-function progressOf(board: Board, t: Tournament, at?: Match) {
-  const { atlas, times, now } = board;
-  const start = Date.parse(t.start);
-  const end = Date.parse(t.end);
-  const days = Math.max(1, Math.round((end - start) / DAY) + 1);
-  const day = Math.min(days, Math.max(1, Math.floor((now - start) / DAY) + 1));
-  const long = days > 31;
-  const weeks = Math.ceil(days / 7);
-  const week = Math.min(weeks, Math.ceil(day / 7));
-  const where = at ? partOf(atlas, [at]) : undefined;
-  const stage =
-    t.stages.find((s) => Date.parse(s.start) <= now && now <= Date.parse(s.end) + DAY) ??
-    t.stages.find((s) => Date.parse(s.start) > now);
-  const said = where ?? (stage && !plain(stage.name, t) ? stage.name : undefined);
-  const count =
-    now < start
-      ? `Begins ${times.date(t.start)}`
-      : long
-        ? `Week ${week} of ${weeks}`
-        : days > 1
-          ? `Day ${day} of ${days}`
-          : "Today";
-  return { said, count };
-}
-
-/** One event on Live: what of it is live, what comes next and what has just ended. */
-interface Card {
-  t: Tournament;
-  live: Match[];
-  next: Match[];
-  done: Match[];
-  weight: number;
-}
-
-const cardSize = (c: Card) => c.live.length + c.next.length + c.done.length;
-
-/**
- * An event, once, with all of its matches around now: the live ones, those still to come day by
- * day, and the latest results. A chess round of forty boards shows its top boards (the viewer's
- * own first) until the card is opened in full.
- */
-function EventCard({
+function Tile({
   board,
-  card,
-  focus,
+  one,
+  on,
   onPick,
-  notes,
-  onFold,
 }: {
   board: Board;
-  card: Card;
-  focus?: string;
-  onPick: OnPick;
-  notes: Map<string, string>;
-  /** Folds the card back into its line, where it was opened from one. */
-  onFold?: () => void;
+  one: LiveOne;
+  on: boolean;
+  onPick: (match: Match) => void;
 }) {
-  const [all, setAll] = useState(false);
-  const { atlas, times, now } = board;
-  const { t } = card;
-  const first = card.live[0] ?? card.next[0] ?? card.done[0]!;
-  const boards = single(atlas, first) || first.sides.length > 2;
-  const few = (list: Match[], n: number, latest = false) =>
-    all ? list : boards ? pick(atlas, list, n, latest) : list.slice(0, n);
-  const live = few(card.live, boards ? 3 : 4);
-  const next = few(card.next, live.length ? 2 : 3);
-  const done = few(card.done, live.length || next.length ? 2 : 3, true);
-  const shown = live.length + next.length + done.length;
-  const total = cardSize(card);
-  const progress = progressOf(board, t, card.live[0] ?? card.done[0]);
-  // The matches still to come, a day at a time: a time alone does not say which day.
-  const days = gather(next, (m) => times.dayKey(m.scheduledAt));
-  const segments: { key: string; label: string; matches: Match[] }[] = [
-    { key: "live", label: "Live", matches: live },
-    ...days.map((d) => ({
-      key: d.key,
-      label: times.day(d.matches[0]!.scheduledAt, now),
-      matches: d.matches,
-    })),
-    { key: "done", label: "Results", matches: done },
-  ].filter((s) => s.matches.length);
-  const labelled = segments.length > 1;
-  const rows = (list: Match[]) => {
-    const rounds = new Set(list.map((m) => m.roundId)).size > 1;
-    return list.map((m) => (
-      <Row
-        key={`${m.id}${notes.get(m.id) ?? ""}`}
-        board={board}
-        match={m}
-        note={notes.get(m.id)}
-        part={rounds ? roundShort(atlas, m) : undefined}
-        on={m.id === focus}
-        onPick={onPick}
-      />
-    ));
-  };
+  const { match, more } = one;
+  const view = board.view(match);
+  const t = view.tournament;
+  const live = match.status === "live";
+  const [a, b] = view.sides;
+  const said = live
+    ? nowIn(view)
+    : // Still to come (the viewer's own, on the card before anything of theirs is live).
+      `${board.times.day(match.scheduledAt, board.now)} ${board.times.clock(match.scheduledAt)}`;
+  // A field's divisions, a chess round's boards.
+  const kind = match.sides.length > 2 ? "division" : "board";
   return (
-    <section
-      className="lv-card"
-      data-live={card.live.length ? "" : undefined}
-      data-mine={
-        [...card.live, ...card.next, ...card.done].some((m) => atlas.isFollowed(m)) ? "" : undefined
-      }
-    >
-      <Link to="/tournament/$tournamentId" params={{ tournamentId: t.id }} className="lv-head">
-        <Face t={t} />
-        <span className="lv-name">
-          <b>{t.name}</b>
-          <small>{[progress.said, progress.count].filter(Boolean).join(" · ")}</small>
-        </span>
-        <span className="lv-aside" data-live={card.live.length ? "" : undefined}>
-          {card.live.length ? (
-            <>
-              <Ping />
-              {card.live.length} live
-            </>
-          ) : null}
-          <ChevronRight size={16} aria-hidden />
-        </span>
-      </Link>
-      {segments.map((s) => (
-        <div className="lv-seg" key={s.key}>
-          {labelled ? (
-            <h3 className="lv-seg-h" data-k={s.key === "live" ? "live" : undefined}>
-              {s.label}
-            </h3>
-          ) : null}
-          <div className="lv-list">{rows(s.matches)}</div>
-        </div>
-      ))}
-      {total > shown || all ? (
-        <button type="button" className="lv-all" onClick={() => setAll(!all)} aria-expanded={all}>
-          {all ? "Show fewer" : `Show all ${total} ${boards ? "games" : "matches"}`}
-          <ChevronDown size={16} aria-hidden data-open={all ? "" : undefined} />
-        </button>
+    // The press is a button laid over the tile, not the tile itself: a hidden score on it is a
+    // control of its own, which may not stand inside a button.
+    <div className="lv-tile" data-on={on || undefined} data-live={live || undefined}>
+      <button
+        type="button"
+        className="lv-pick"
+        aria-pressed={on}
+        onClick={() => onPick(match)}
+        aria-label={
+          view.solo || !a || !b
+            ? `${t.name}, ${view.where}`
+            : `${a.name} against ${b.name}, ${t.name}`
+        }
+      />
+      <span className="lv-tile-top">
+        <EventFace image={t.image} game={t.discipline} size={18} />
+        <b>{t.name}</b>
+        <small>
+          {live ? <Ping /> : null}
+          {said}
+        </small>
+      </span>
+      <Sides board={board} match={match} size={20} />
+      {more ? (
+        <span className="lv-tile-more">{`and ${more} more ${kind}${more === 1 ? "" : "s"}`}</span>
       ) : null}
-      {onFold ? (
-        <button type="button" className="lv-all" onClick={onFold}>
-          Fold away
-          <ChevronDown size={16} aria-hidden data-open="" />
+    </div>
+  );
+}
+
+/** How many tiles stand before "Show all": two or three rows, as wide as the page is. */
+const TILES = 8;
+
+/**
+ * The matches being played, a tile each, the one on the card marked. The viewer's own and their
+ * games' come first. Where the card holds a match still to come (the viewer's, before anything
+ * of theirs is live), it is the first tile, so that the way back to it is always there.
+ */
+function LiveRow({
+  board,
+  lead,
+  auto,
+  onPick,
+}: {
+  board: Board;
+  lead: Match | undefined;
+  auto: Match | undefined;
+  onPick: (match: Match) => void;
+}) {
+  const { atlas } = board;
+  const [all, setAll] = useState(false);
+  // On a phone the tiles are a row to swipe, all of them; with room, two rows and the rest
+  // behind a press.
+  const wide = useWide();
+  const ones = useMemo(() => liveTiles(atlas, auto), [atlas, auto]);
+  const live = ones.filter((o) => o.match.status === "live").length;
+  // One match alone is the one on the card: a tile would say it twice.
+  if (ones.length < 2) return null;
+  const fold = wide && ones.length > TILES;
+  const shown = fold && !all ? ones.slice(0, TILES) : ones;
+  return (
+    <section className="lv-now" aria-labelledby="lv-now">
+      <h2 className="bx-h2" id="lv-now">
+        <span>
+          Live now
+          <small>{live}</small>
+        </span>
+        {atlas.live().length > 1 ? (
+          <Link to="/watch">
+            <LayoutGrid size={15} aria-hidden />
+            Multi-view
+          </Link>
+        ) : null}
+      </h2>
+      <div className="lv-tiles">
+        {shown.map((o) => (
+          <Tile
+            key={o.match.id}
+            board={board}
+            one={o}
+            on={o.match.id === lead?.id}
+            onPick={onPick}
+          />
+        ))}
+      </div>
+      {fold ? (
+        <button
+          type="button"
+          className="lv-tiles-all"
+          onClick={() => setAll(!all)}
+          aria-expanded={all}
+        >
+          {all ? "Show fewer" : `Show all ${ones.length}`}
+          <ChevronDown size={16} aria-hidden data-open={all ? "" : undefined} />
         </button>
       ) : null}
     </section>
   );
 }
 
-/** "Ended today", "Ended yesterday", "Ended on Sat 5 Dec". */
-function endedOn(day: string): string {
-  return /^(Today|Yesterday)$/.test(day) ? `Ended ${day.toLowerCase()}` : `Ended on ${day}`;
+/** The few that matter most of a list, by `weigh`, then in the order `order` puts them. */
+function topOf<T>(
+  items: T[],
+  n: number,
+  weigh: (item: T) => number,
+  order: (a: T, b: T) => number,
+) {
+  return [...items]
+    .sort((a, b) => weigh(b) - weigh(a))
+    .slice(0, n)
+    .sort(order);
 }
 
-/** An event further down, in one line: tapped, it opens into its card in place. */
-function EventLine({
-  board,
-  card,
-  focus,
-  onPick,
-  notes,
-}: {
-  board: Board;
-  card: Card;
-  focus?: string;
-  onPick: OnPick;
-  notes: Map<string, string>;
-}) {
-  const [open, setOpen] = useState(false);
-  const { times, now } = board;
-  const { t } = card;
-  const soon = card.next[0];
-  const said = card.live.length
-    ? `${card.live.length} live`
-    : soon
-      ? `${times.day(soon.scheduledAt, now)} ${times.clock(soon.scheduledAt)}`
-      : card.done[0]
-        ? endedOn(times.day(card.done[0].scheduledAt, now))
-        : "";
-  return open ? (
-    <EventCard
-      board={board}
-      card={card}
-      focus={focus}
-      onPick={onPick}
-      notes={notes}
-      onFold={() => setOpen(false)}
-    />
-  ) : (
-    <button type="button" className="lv-line" aria-expanded={false} onClick={() => setOpen(true)}>
-      <Face t={t} size={28} />
-      <b>{t.name}</b>
-      <span data-live={card.live.length ? "" : undefined}>
-        {card.live.length ? <Ping /> : null}
-        {said}
-      </span>
-      <ChevronDown size={16} aria-hidden />
-    </button>
-  );
-}
+const matchesOf = (item: Listed): Match[] => (item.kind === "match" ? [item.match] : item.matches);
+const timeOf = (item: Listed): string => matchesOf(item)[0]!.scheduledAt;
 
 /**
- * The events on Live, each once, with its matches from a day and a half back to a day and a half
- * ahead (an event with nothing in that time shows its next match day within the week). The
- * viewer's own come first; then what is worth the most now: an event live, at the top of its
- * game and late in it before one that only begins on Thursday. The viewer's own results stay for
- * a week, and on a quiet stretch with nothing in that time the latest results stand in.
+ * The matches still to come: the next day and a half, the viewer's own within the week, the ones
+ * that matter most where there are many (a round of forty boards as one row). With nothing in the
+ * day and a half, the next day that has something.
  */
-function cardsOf(board: Pick<Board, "atlas" | "now" | "times">, mine: Upcoming[]): Card[] {
-  const { atlas, now, times } = board;
-  const ahead = now + 36 * HOUR;
-  const week = now + 7 * DAY;
-  const since = now - 36 * HOUR;
+function nextOf(
+  board: Pick<Board, "atlas" | "now" | "times">,
+  mine: Upcoming[],
+  skip: string | undefined,
+  n: number,
+): Listed[] {
+  const { atlas, now } = board;
+  const games = gamesOf(atlas);
   const iffy = new Set(mine.filter((u) => u.conditional).map((u) => u.match.id));
   const known = (m: Match) =>
     m.sides.every((s) => s.competitorId) || atlas.isFollowed(m) || iffy.has(m.id);
-  const by = new Map<string, Card>();
-  const cardOf = (m: Match) => {
-    let c = by.get(m.tournamentId);
-    if (!c) {
-      const t = atlas.tournament(m.tournamentId);
-      if (!t) return undefined;
-      by.set(m.tournamentId, (c = { t, live: [], next: [], done: [], weight: -Infinity }));
-    }
-    return c;
-  };
-  const later: Match[] = [];
-  for (const m of atlas.world.matches) {
+  const coming = atlas.world.matches.filter((m) => m.status === "scheduled" && m.id !== skip);
+  let near = coming.filter((m) => {
     const at = Date.parse(m.scheduledAt);
-    if (m.status === "live") cardOf(m)?.live.push(m);
-    else if (m.status === "scheduled" && known(m)) {
-      // A match a little late to begin is still next, not gone.
-      if (at >= now - 3 * HOUR && at <= ahead) cardOf(m)?.next.push(m);
-      else if (at > ahead && at <= week) later.push(m);
-    } else if (
-      m.status === "finished" &&
-      at <= now &&
-      (at >= since || (at >= now - 7 * DAY && atlas.isFollowed(m)))
-    )
-      cardOf(m)?.done.push(m);
+    if (at < now - 3 * HOUR) return false;
+    if (at <= now + 36 * HOUR) return known(m);
+    return at <= now + 7 * DAY && (atlas.isFollowed(m) || iffy.has(m.id));
+  });
+  if (!near.some((m) => Date.parse(m.scheduledAt) <= now + 36 * HOUR)) {
+    const later = coming
+      .filter((m) => Date.parse(m.scheduledAt) > now && known(m))
+      .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+    const day = later[0] ? board.times.dayKey(later[0].scheduledAt) : undefined;
+    near = [...near, ...later.filter((m) => board.times.dayKey(m.scheduledAt) === day)];
   }
-  // Nothing in the day and a half at all: the latest results, so the page is not bare.
-  if (!by.size)
-    for (const m of atlas.recent(new Date(now).toISOString()).slice(0, 24)) cardOf(m)?.done.push(m);
-  // An event with nothing to come within the day and a half: its next match day of the week.
-  const firstDay = new Map<string, string>();
-  for (const m of later.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))) {
-    const had = by.get(m.tournamentId);
-    if (had?.next.length && !firstDay.has(m.tournamentId)) continue;
-    const day = times.dayKey(m.scheduledAt);
-    const first = firstDay.get(m.tournamentId) ?? day;
-    if (first !== day) continue;
-    firstDay.set(m.tournamentId, day);
-    cardOf(m)?.next.push(m);
-  }
-  const games = gamesOf(atlas);
-  const cards = [...by.values()];
-  for (const c of cards) {
-    c.live.sort((a, b) => boardOf(atlas, a) - boardOf(atlas, b) || byTime(a, b));
-    c.next.sort(byTime);
-    c.done.sort((a, b) => byTime(b, a));
-    const hoursAgo = (m: Match) => (now - Date.parse(m.scheduledAt)) / HOUR;
-    const w = Math.max(
-      ...c.live.map((m) => matchProminence(atlas, m) + 200),
-      ...c.next.map((m) => soonWeight(atlas, m, now)),
-      ...c.done.map((m) => matchProminence(atlas, m) - 150 - 4 * hoursAgo(m)),
+  near = [...new Set(near)].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+  const weigh = (item: Listed) =>
+    Math.max(
+      ...matchesOf(item).map(
+        (m) =>
+          soonWeight(atlas, m, now) +
+          (atlas.isFollowed(m) || iffy.has(m.id) ? 100_000 : 0) -
+          (forYou(atlas, m, games) ? 0 : 50_000),
+      ),
     );
-    // The viewer's own leads while it is on or just over; a result of days ago stays, lower.
-    const recent = c.done.filter((m) => Date.parse(m.scheduledAt) >= since);
-    const own = [...c.live, ...c.next, ...recent].some((m) => atlas.isFollowed(m));
-    const theirs = !games.size || games.has(c.t.discipline);
-    c.weight = w + (own ? 100_000 : 0) - (theirs ? 0 : 50_000);
-  }
-  return cards.sort((a, b) => b.weight - a.weight);
+  return topOf(bundle(atlas, near), n, weigh, (a, b) => timeOf(a).localeCompare(timeOf(b)));
 }
 
-function byTime(a: Match, b: Match): number {
-  return a.scheduledAt.localeCompare(b.scheduledAt);
+/**
+ * The latest results: the last day and a half, the viewer's own of the week; on a quiet stretch
+ * the latest there are. The viewer's own and those that mattered most, newest first.
+ */
+function resultsOf(
+  board: Pick<Board, "atlas" | "now">,
+  skip: string | undefined,
+  n: number,
+): Listed[] {
+  const { atlas, now } = board;
+  const games = gamesOf(atlas);
+  let done = atlas.world.matches.filter((m) => {
+    if (m.status !== "finished" || m.id === skip) return false;
+    const at = Date.parse(m.scheduledAt);
+    return at <= now && (at >= now - 36 * HOUR || (at >= now - 7 * DAY && atlas.isFollowed(m)));
+  });
+  if (!done.length)
+    done = atlas
+      .recent(new Date(now).toISOString())
+      .filter((m) => m.id !== skip)
+      .slice(0, 24);
+  done.sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
+  const weigh = (item: Listed) =>
+    Math.max(
+      ...matchesOf(item).map(
+        (m) =>
+          prominence(atlas, atlas.tournamentOf(m)) -
+          4 * ((now - Date.parse(m.scheduledAt)) / HOUR) +
+          (atlas.isFollowed(m) ? 100_000 : 0) -
+          (forYou(atlas, m, games) ? 0 : 50_000),
+      ),
+    );
+  return topOf(bundle(atlas, done), n, weigh, (a, b) => timeOf(b).localeCompare(timeOf(a)));
+}
+
+/** An event under way, in one row: where it stands, and what of it is on now or next. */
+interface Running {
+  t: Tournament;
+  live: number;
+  next?: Match;
+  at?: Match;
+  weight: number;
+}
+
+/**
+ * The events of now: those being played, those with something in the next day and a half,
+ * those running between match days, and those beginning within three days. The viewer's own
+ * first, then live, then by how much they matter; at most two of one festival.
+ */
+function eventsOf(board: Pick<Board, "atlas" | "now" | "times">, n: number): Running[] {
+  const { atlas, now, times } = board;
+  const games = gamesOf(atlas);
+  const today = times.dayKey(now);
+  const soon = times.dayKey(now + 3 * DAY);
+  const by = new Map<string, Running>();
+  const runningOf = (t: Tournament) => {
+    let r = by.get(t.id);
+    if (!r) by.set(t.id, (r = { t, live: 0, weight: 0 }));
+    return r;
+  };
+  for (const m of atlas.world.matches) {
+    const at = Date.parse(m.scheduledAt);
+    const t = atlas.tournament(m.tournamentId);
+    if (!t) continue;
+    if (m.status === "live") {
+      const r = runningOf(t);
+      r.live++;
+      r.at ??= m;
+    } else if (m.status === "scheduled" && at >= now - 3 * HOUR && at <= now + 36 * HOUR) {
+      const r = runningOf(t);
+      if (!r.next || m.scheduledAt < r.next.scheduledAt) r.next = m;
+    }
+  }
+  for (const t of atlas.world.tournaments)
+    if (t.start <= soon && today <= t.end && !by.has(t.id)) runningOf(t);
+  const list = [...by.values()];
+  for (const r of list) {
+    const own = atlas.world.follows.some((f) => f.kind === "tournament" && f.id === r.t.id);
+    const theirs = !games.size || games.has(r.t.discipline);
+    const begun = Date.parse(r.t.start) <= now;
+    r.weight =
+      prominence(atlas, r.t) +
+      (r.live ? 1000 : r.next ? 500 : begun ? 0 : -200) +
+      (own || (r.at && atlas.isFollowed(r.at)) || (r.next && atlas.isFollowed(r.next))
+        ? 100_000
+        : 0) -
+      (theirs ? 0 : 50_000);
+  }
+  list.sort((a, b) => b.weight - a.weight);
+  const seen = new Map<string, number>();
+  const out: Running[] = [];
+  for (const r of list) {
+    const k = familyOf(r.t);
+    const had = seen.get(k) ?? 0;
+    if (had >= 2) continue;
+    seen.set(k, had + 1);
+    out.push(r);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+/** One event under way: its mark and name, where it stands, and what of it is on now or next. */
+function EventRow({ board, r }: { board: Board; r: Running }) {
+  const { times, now } = board;
+  const { said, count } = progressOf(board, r.t, r.at);
+  return (
+    <Link to="/tournament/$tournamentId" params={{ tournamentId: r.t.id }} className="lv-event">
+      <EventFace image={r.t.image} game={r.t.discipline} size={34} />
+      <span className="lv-name">
+        <b>{r.t.name}</b>
+        <Meta facts={[said, count]} />
+      </span>
+      <span className="lv-aside" data-live={r.live ? "" : undefined}>
+        {r.live ? (
+          <>
+            <Ping />
+            {r.live} live
+          </>
+        ) : r.next ? (
+          <span>
+            <small>{times.day(r.next.scheduledAt, now)}</small>
+            {times.clock(r.next.scheduledAt)}
+          </span>
+        ) : null}
+      </span>
+    </Link>
+  );
 }
 
 export function Today({ focus }: { focus?: string }) {
@@ -660,29 +685,43 @@ export function Today({ focus }: { focus?: string }) {
   const navigate = useNavigate();
   const stage = useRef<HTMLDivElement>(null);
   const following = atlas.world.follows.length > 0;
-  // While nothing is followed, a card under the hero offers to make Live the viewer's own. It
-  // stays put while they follow from it (so a tap does not pull it away) and goes once closed.
+  // While nothing is followed, a card under the live matches offers to make Live the viewer's
+  // own. It stays put while they follow from it (so a tap does not pull it away) and goes once
+  // closed.
   const [offering, setOffering] = useState(() => !following && !welcomed());
 
-  // On top: the match the viewer put there, or the one that matters most now.
+  // On top: the match the viewer put there from the tiles, or the one that matters most now.
   const mine = useMemo(() => upcomingForYou(atlas), [atlas]);
   const auto = useLead(atlas, leadMatch(atlas, mine, now));
-  const picked = focus ? atlas.match(focus) : undefined;
+  const asked = focus ? atlas.match(focus) : undefined;
+  const picked = asked && asked.id !== auto?.id ? asked : undefined;
   const lead = picked ?? auto;
+  // The card changes softly from the first press on; the page's first match simply stands.
+  const [swapped, setSwapped] = useState(false);
   const setFocus = (m: Match | undefined) =>
     void navigate({ to: "/", search: m ? { m: m.id } : {}, replace: true, resetScroll: false });
-  const onPick: OnPick = (m) => {
-    // The match on top pressed again goes back to the page's own choice; the page's own choice
-    // pressed stays as it is.
-    if (picked && m.id === picked.id) return setFocus(undefined);
-    if (!picked && m.id === lead?.id) return;
-    setFocus(m);
+  const onPick = (m: Match) => {
+    if (m.id === lead?.id) return;
+    setSwapped(true);
+    // The page's own choice pressed again is no choice of the viewer's: the address stays clean.
+    setFocus(m.id === auto?.id ? undefined : m);
     const top = stage.current?.getBoundingClientRect().top ?? 0;
     if (top < 0) {
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       stage.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
     }
   };
+  // A match the viewer put on top that has ended stays a moment, saying so, then the page's own
+  // choice comes back.
+  const ended = picked?.status === "finished";
+  useEffect(() => {
+    if (!ended) return;
+    const timer = setTimeout(() => {
+      setSwapped(true);
+      void navigate({ to: "/", search: {}, replace: true, resetScroll: false });
+    }, 3600);
+    return () => clearTimeout(timer);
+  }, [ended, navigate]);
 
   // Notes for the matches the viewer's side only reaches by winning another.
   const notes = new Map<string, string>();
@@ -692,44 +731,47 @@ export function Today({ focus }: { focus?: string }) {
   }
 
   const { times } = board;
-  const cards = useMemo(() => cardsOf({ atlas, now, times }, mine), [atlas, now, times, mine]);
-  // In full: the viewer's own, and the first of the rest, at most two of one festival; an event
-  // that is over only where it stands at the top of its game. Every other event is one line
-  // that opens in place.
-  const room4 = wide ? 8 : 5;
-  const seen = new Map<string, number>();
-  const full: Card[] = [];
-  const lines: Card[] = [];
-  for (const c of cards) {
-    const k = familyOf(c.t);
-    const n = seen.get(k) ?? 0;
-    const own = c.weight >= 50_000;
-    const over = !c.live.length && !c.next.length && !isTopEvent(atlas, c.t);
-    if (own || (full.length < room4 && n < 2 && !over)) {
-      full.push(c);
-      seen.set(k, n + 1);
-    } else lines.push(c);
+  // What is on the card is not listed again under it.
+  const skip = lead?.id;
+  const next = useMemo(
+    () => nextOf({ atlas, now, times }, mine, skip, wide ? 10 : 7),
+    [atlas, now, times, mine, skip, wide],
+  );
+  const results = useMemo(
+    () => resultsOf({ atlas, now }, skip, wide ? 8 : 6),
+    [atlas, now, skip, wide],
+  );
+  const events = useMemo(
+    () => eventsOf({ atlas, now, times }, wide ? 10 : 6),
+    [atlas, now, times, wide],
+  );
+  // The matches to come, a day at a time: a time alone does not say which day.
+  const days: { key: string; label: string; items: Listed[] }[] = [];
+  for (const item of next) {
+    const key = times.dayKey(timeOf(item));
+    const last = days.at(-1);
+    if (last?.key === key) last.items.push(item);
+    else days.push({ key, label: times.day(timeOf(item), now), items: [item] });
   }
-  const columns = inColumns(full, (c) => 2 + Math.min(cardSize(c), 7), wide ? 2 : 1);
-  // Events running with nothing known near (a league between match days, a round not yet
-  // paired): a line each, to their page, the viewer's games and the biggest first.
-  const resting = useMemo(() => {
-    const today = times.dayKey(now);
-    const carded = new Set(cards.map((c) => c.t.id));
-    const games = gamesOf(atlas);
-    const theirs = (t: Tournament) => (!games.size || games.has(t.discipline) ? 0 : 1);
-    return atlas.world.tournaments
-      .filter((t) => !carded.has(t.id) && t.start <= today && today <= t.end)
-      .sort((a, b) => theirs(a) - theirs(b) || prominence(atlas, b) - prominence(atlas, a));
-  }, [atlas, now, times, cards]);
 
-  // Every live game at once, on a page of its own (Multi-view), where there is more than one.
-  const liveAll = atlas.live().length;
   const { why, mine: own } = picked
-    ? { why: "Your pick", mine: reason(atlas, picked).mine }
+    ? // The viewer's own pick needs no reason beyond theirs, unless it is one they follow.
+      reason(atlas, picked).mine
+      ? reason(atlas, picked)
+      : { why: undefined, mine: false }
     : lead
       ? reason(atlas, lead)
       : { why: undefined, mine: false };
+
+  const rows = (items: Listed[]) =>
+    items.map((item) => (
+      <Row
+        key={item.kind === "match" ? item.match.id : item.key}
+        board={board}
+        item={item}
+        note={item.kind === "match" ? notes.get(item.match.id) : undefined}
+      />
+    ));
 
   return (
     <>
@@ -746,17 +788,15 @@ export function Today({ focus }: { focus?: string }) {
           ) : null}
         </GamePicks>
       ) : null}
-      <div className="lv-stage" ref={stage}>
+      <div className="lv-stage" ref={stage} data-swapped={swapped ? "" : undefined}>
         {lead ? (
-          <div className="lv-stage-in" key={lead.id}>
-            <Front
-              view={board.view(lead)}
-              board={board}
-              size={room ? "stage" : "row"}
-              why={why}
-              mine={own}
-            />
-          </div>
+          <Front
+            view={board.view(lead)}
+            board={board}
+            size={room ? "stage" : "row"}
+            why={why}
+            mine={own}
+          />
         ) : (
           <Moment
             title="Clear horizon."
@@ -769,23 +809,8 @@ export function Today({ focus }: { focus?: string }) {
             Nothing is live and nothing is scheduled.
           </Moment>
         )}
-        {picked || liveAll > 1 ? (
-          <div className="lv-tools">
-            {liveAll > 1 ? (
-              <Link to="/watch" className="lv-multi">
-                <LayoutGrid size={14} aria-hidden />
-                Multi-view
-              </Link>
-            ) : null}
-            {picked ? (
-              <button type="button" className="lv-unpick" onClick={() => setFocus(undefined)}>
-                <RotateCcw size={14} aria-hidden />
-                Back to the top match
-              </button>
-            ) : null}
-          </div>
-        ) : null}
       </div>
+      <LiveRow board={board} lead={lead} auto={auto} onPick={onPick} />
       {offering ? (
         <section className="lv-yours" aria-labelledby="lv-yours">
           <h2 id="lv-yours">Make Live yours</h2>
@@ -809,67 +834,57 @@ export function Today({ focus }: { focus?: string }) {
         </section>
       ) : null}
 
-      {full.length ? (
-        <div className="lv-board">
-          {columns.map((col, i) => (
-            <div className="lv-col" key={i}>
-              {col.map((c) => (
-                <EventCard
-                  key={c.t.id}
-                  board={board}
-                  card={c}
-                  focus={lead?.id}
-                  onPick={onPick}
-                  notes={notes}
-                />
+      <div className="lv-board">
+        <div className="lv-main-col">
+          <section aria-labelledby="lv-next">
+            <h2 className="bx-h2" id="lv-next">
+              Up next
+              <Link to="/schedule">
+                Schedule
+                <ChevronRight size={15} aria-hidden />
+              </Link>
+            </h2>
+            {days.length ? (
+              days.map((d) => (
+                <div className="lv-day" key={d.key}>
+                  <h3 className="lv-day-h">{d.label}</h3>
+                  <div className="lv-list">{rows(d.items)}</div>
+                </div>
+              ))
+            ) : (
+              <p className="bx-quiet lv-none">
+                {following
+                  ? "Nothing more is scheduled for what you follow."
+                  : "Nothing more is scheduled."}
+              </p>
+            )}
+          </section>
+          {results.length ? (
+            <section aria-labelledby="lv-results">
+              <h2 className="bx-h2" id="lv-results">
+                Results
+              </h2>
+              <div className="lv-list">{rows(results)}</div>
+            </section>
+          ) : null}
+        </div>
+        {events.length ? (
+          <section className="lv-side-col" aria-labelledby="lv-events">
+            <h2 className="bx-h2" id="lv-events">
+              Events
+              <Link to="/schedule">
+                All
+                <ChevronRight size={15} aria-hidden />
+              </Link>
+            </h2>
+            <div className="lv-list">
+              {events.map((r) => (
+                <EventRow key={r.t.id} board={board} r={r} />
               ))}
             </div>
-          ))}
-        </div>
-      ) : (
-        <p className="bx-quiet lv-none">
-          {following ? "Nothing more is on for what you follow." : "Nothing else is on."}
-        </p>
-      )}
-      {lines.length || resting.length ? (
-        <section className="lv-more" aria-labelledby="lv-more">
-          <h2 className="bx-h2" id="lv-more">
-            More events
-            <Link to="/schedule">
-              Schedule
-              <ChevronRight size={15} aria-hidden />
-            </Link>
-          </h2>
-          <div className="lv-lines">
-            {lines.map((c) => (
-              <EventLine
-                key={c.t.id}
-                board={board}
-                card={c}
-                focus={lead?.id}
-                onPick={onPick}
-                notes={notes}
-              />
-            ))}
-            {resting.slice(0, 6).map((t) => {
-              const { said, count } = progressOf(board, t);
-              return (
-                <Link
-                  key={t.id}
-                  to="/tournament/$tournamentId"
-                  params={{ tournamentId: t.id }}
-                  className="lv-line"
-                >
-                  <Face t={t} size={28} />
-                  <b>{t.name}</b>
-                  <span>{said ? `${said} · ${count}` : count}</span>
-                  <ChevronRight size={16} aria-hidden />
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
+          </section>
+        ) : null}
+      </div>
     </>
   );
 }
