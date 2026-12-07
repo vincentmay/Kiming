@@ -1,5 +1,5 @@
-import type { Atlas, Match, Tournament } from "@bearing/domain";
-import { isTopEvent, matchProminence, prominence, seriesScore, winnerOf } from "@bearing/domain";
+import type { Atlas, Match } from "@bearing/domain";
+import { isTopEvent, matchProminence, seriesScore, winnerOf } from "@bearing/domain";
 
 export interface Upcoming {
   match: Match;
@@ -53,20 +53,6 @@ export function gamesOf(atlas: Atlas): Set<string> {
 }
 
 /**
- * Of two matches, the one of a game the viewer follows comes first, as their own leagues come
- * first in a football app; then the better of the two (`byWeight`).
- */
-export function byInterest(atlas: Atlas) {
-  const games = gamesOf(atlas);
-  const weight = byWeight(atlas);
-  const theirs = (m: Match) => (!games.size || games.has(atlas.tournamentOf(m).discipline) ? 0 : 1);
-  return (a: Match, b: Match) =>
-    Number(atlas.isFollowed(b)) - Number(atlas.isFollowed(a)) ||
-    theirs(a) - theirs(b) ||
-    weight(a, b);
-}
-
-/**
  * The match to look at first:
  * 1. something the viewer follows that is live;
  * 2. a live match at the very top of one of their games (My games, and the games of what they
@@ -77,7 +63,11 @@ export function byInterest(atlas: Atlas) {
  * 5. the next thing they follow, however far off;
  * 6. a live match at the top of any game; then whatever else is live or coming.
  */
-export function leadMatch(atlas: Atlas, mine: Upcoming[]): Match | undefined {
+export function leadMatch(
+  atlas: Atlas,
+  mine: Upcoming[],
+  now = Date.parse(atlas.world.now),
+): Match | undefined {
   const live = atlas.live();
   const followed = live.filter((m) => atlas.isFollowed(m)).sort(byWeight(atlas))[0];
   if (followed) return followed;
@@ -87,7 +77,7 @@ export function leadMatch(atlas: Atlas, mine: Upcoming[]): Match | undefined {
   const tops = live.filter(top).sort(byWeight(atlas));
   const ours = tops.find(ourGame);
   if (ours) return ours;
-  const soon = Date.parse(atlas.world.now) + 12 * 60 * 60 * 1000;
+  const soon = now + 12 * 60 * 60 * 1000;
   const next = mine.find((u) => !u.conditional)?.match;
   if (next && Date.parse(next.scheduledAt) <= soon) return next;
   const big = atlas
@@ -176,37 +166,9 @@ export function boardOf(atlas: Atlas, match: Match): number {
  * the first twelve hours, each hour costs 4, so a Major's quarterfinal in three days still
  * comes before a group-stage series today, and a league in a month does not crowd out the week.
  */
-export function soonWeight(atlas: Atlas, m: Match): number {
-  const hours = (Date.parse(m.scheduledAt) - Date.parse(atlas.world.now)) / 3_600_000;
+export function soonWeight(atlas: Atlas, m: Match, now = Date.parse(atlas.world.now)): number {
+  const hours = (Date.parse(m.scheduledAt) - now) / 3_600_000;
   return matchProminence(atlas, m) - 4 * Math.max(0, hours - 12);
-}
-
-/**
- * What is coming up that the viewer does not follow: of the viewer's own games first, the
- * matches that are worth the most now (`soonWeight`), listed by time.
- */
-export function elsewhere(atlas: Atlas, skip: Set<string>, limit: number): Match[] {
-  const games = gamesOf(atlas);
-  const theirs = (m: Match) => (!games.size || games.has(atlas.tournamentOf(m).discipline) ? 0 : 1);
-  const weight = new Map<string, number>();
-  const w = (m: Match) => {
-    let n = weight.get(m.id);
-    if (n === undefined) weight.set(m.id, (n = soonWeight(atlas, m)));
-    return n;
-  };
-  return atlas
-    .upcoming()
-    .filter((m) => !skip.has(m.id) && !atlas.isFollowed(m) && m.sides.every((s) => s.competitorId))
-    .sort(
-      (a, b) => theirs(a) - theirs(b) || w(b) - w(a) || a.scheduledAt.localeCompare(b.scheduledAt),
-    )
-    .slice(0, limit * 6)
-    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
-}
-
-/** Of two events, the one that matters more first (`prominence`). */
-export function byProminence(atlas: Atlas) {
-  return (a: Tournament, b: Tournament) => prominence(atlas, b) - prominence(atlas, a);
 }
 
 /** Matches whose winner feeds into `match`. */
@@ -232,14 +194,6 @@ export function upcomingForYou(atlas: Atlas): Upcoming[] {
     }
   }
   return out;
-}
-
-/** Results for followed things, newest first. */
-export function recentForYou(atlas: Atlas, limit = 6): Match[] {
-  return atlas
-    .recent()
-    .filter((m) => atlas.isFollowed(m))
-    .slice(0, limit);
 }
 
 export function scoreLine(match: Match): string {

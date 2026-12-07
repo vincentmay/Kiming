@@ -356,6 +356,8 @@ export function Schedule({
   const games = followedGames(atlas);
   const theirs = (t: Tournament) => !games.size || games.has(t.discipline);
   const tier = (t: Tournament) => (theirs(t) ? 0 : 100_000) - prominence(atlas, t);
+  // Events of a size: a few points of field or prize do not put a finished event above a live one.
+  const size = (t: Tournament) => Math.round(tier(t) / 100);
 
   // The day's matches, event by event, the way a sports app lists its leagues: what the viewer
   // follows, then the biggest events, and among events of a size what is live, then what is
@@ -377,8 +379,9 @@ export function Schedule({
     .sort(
       (x, y) =>
         Number(y.own) - Number(x.own) ||
-        tier(x.t) - tier(y.t) ||
+        size(x.t) - size(y.t) ||
         x.state - y.state ||
+        tier(x.t) - tier(y.t) ||
         x.list[0]!.scheduledAt.localeCompare(y.list[0]!.scheduledAt),
     );
   // What leads the day in full: what the viewer follows and the top events, and on a day without

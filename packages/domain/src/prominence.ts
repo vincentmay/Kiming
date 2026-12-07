@@ -17,7 +17,11 @@ import type { Match, Tournament } from "./model.ts";
  */
 const BASE: Record<Tournament["tier"], number> = { S: 1000, A: 800, B: 600, C: 400, D: 200 };
 
-/** Where an event counts among the top of its game: an S event that is neither show nor qualifier. */
+/**
+ * Where an event counts among the top of its game: what an S event scores by its tier alone. A show
+ * or a qualifier falls below it, and so does an S chess event with a weak field; an A event with a
+ * flagship name, a strong field or a large prize can climb to it.
+ */
 export const TOP = 1000;
 
 /** Parts of a name that say the event is not the open, senior one the title is about. */
@@ -87,10 +91,37 @@ function field(atlas: Atlas, t: Tournament): number {
   return Math.max(-200, Math.min(200, mean - 2600));
 }
 
-/** A prize pool of 50,000 adds nothing; ten times that adds 60, a hundred times 120. */
+/** Roughly what one unit of a currency is worth in US dollars: enough to weigh a prize pool. */
+const IN_USD: Record<string, number> = {
+  USD: 1,
+  EUR: 1.1,
+  GBP: 1.3,
+  CHF: 1.1,
+  CAD: 0.73,
+  AUD: 0.65,
+  SGD: 0.75,
+  CNY: 0.14,
+  JPY: 0.0067,
+  KRW: 0.00072,
+  INR: 0.012,
+  BRL: 0.18,
+  RUB: 0.011,
+  PLN: 0.25,
+  SEK: 0.095,
+  NOK: 0.09,
+  DKK: 0.15,
+  TRY: 0.03,
+  UAH: 0.024,
+};
+
+/**
+ * A prize pool of $50,000 adds nothing; ten times that adds 60, a hundred times 120. A pool in a
+ * currency not known here adds nothing rather than counting as dollars.
+ */
 function prize(t: Tournament): number {
-  const amount = t.prize?.amount;
-  if (!amount || amount <= 50_000) return 0;
+  const rate = t.prize ? IN_USD[t.prize.currency.toUpperCase()] : undefined;
+  const amount = t.prize && rate ? t.prize.amount * rate : 0;
+  if (amount <= 50_000) return 0;
   return Math.min(180, 60 * Math.log10(amount / 50_000));
 }
 
@@ -120,7 +151,7 @@ function lateness(atlas: Atlas, m: Match): number {
   const stage = atlas.stageOf(m);
   const round = stage.rounds.find((r) => r.id === m.roundId);
   const words = `${stage.name} ${round?.name ?? ""}`;
-  if (/\bgrand final\b/i.test(words)) return 160;
+  if (/\bgrand[- ]?finals?\b/i.test(words)) return 160;
   if (/\b(semi-?finals?|semis)\b/i.test(words)) return 90;
   if (/\bquarter-?finals?\b/i.test(words)) return 50;
   if (/\bfinals?\b/i.test(words)) return 140;

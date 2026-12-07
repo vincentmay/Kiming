@@ -4,6 +4,7 @@ import {
   type Tournament,
   isTopEvent,
   matchProminence,
+  prominence,
   winnerOf,
 } from "@bearing/domain";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -16,6 +17,7 @@ import {
   leadMatch,
   scoreLine,
   soonWeight,
+  type Upcoming,
   upcomingForYou,
 } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
@@ -557,18 +559,15 @@ function EventLine({
  * The events on Live, each once, with its matches from a day and a half back to a day and a half
  * ahead (an event with nothing in that time shows its next match day within the week). The
  * viewer's own come first; then what is worth the most now: an event live, at the top of its
- * game and late in it before one that only begins on Thursday.
+ * game and late in it before one that only begins on Thursday. The viewer's own results stay for
+ * a week, and on a quiet stretch with nothing in that time the latest results stand in.
  */
-function cardsOf(board: Board): Card[] {
+function cardsOf(board: Pick<Board, "atlas" | "now" | "times">, mine: Upcoming[]): Card[] {
   const { atlas, now, times } = board;
   const ahead = now + 36 * HOUR;
   const week = now + 7 * DAY;
   const since = now - 36 * HOUR;
-  const iffy = new Set(
-    upcomingForYou(atlas)
-      .filter((u) => u.conditional)
-      .map((u) => u.match.id),
-  );
+  const iffy = new Set(mine.filter((u) => u.conditional).map((u) => u.match.id));
   const known = (m: Match) =>
     m.sides.every((s) => s.competitorId) || atlas.isFollowed(m) || iffy.has(m.id);
   const by = new Map<string, Card>();
@@ -589,8 +588,16 @@ function cardsOf(board: Board): Card[] {
       // A match a little late to begin is still next, not gone.
       if (at >= now - 3 * HOUR && at <= ahead) cardOf(m)?.next.push(m);
       else if (at > ahead && at <= week) later.push(m);
-    } else if (m.status === "finished" && at >= since && at <= now) cardOf(m)?.done.push(m);
+    } else if (
+      m.status === "finished" &&
+      at <= now &&
+      (at >= since || (at >= now - 7 * DAY && atlas.isFollowed(m)))
+    )
+      cardOf(m)?.done.push(m);
   }
+  // Nothing in the day and a half at all: the latest results, so the page is not bare.
+  if (!by.size)
+    for (const m of atlas.recent(new Date(now).toISOString()).slice(0, 24)) cardOf(m)?.done.push(m);
   // An event with nothing to come within the day and a half: its next match day of the week.
   const firstDay = new Map<string, string>();
   for (const m of later.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))) {
@@ -611,11 +618,12 @@ function cardsOf(board: Board): Card[] {
     const hoursAgo = (m: Match) => (now - Date.parse(m.scheduledAt)) / HOUR;
     const w = Math.max(
       ...c.live.map((m) => matchProminence(atlas, m) + 200),
-      ...c.next.map((m) => soonWeight(atlas, m)),
+      ...c.next.map((m) => soonWeight(atlas, m, now)),
       ...c.done.map((m) => matchProminence(atlas, m) - 150 - 4 * hoursAgo(m)),
     );
-    const all = [...c.live, ...c.next, ...c.done];
-    const own = all.some((m) => atlas.isFollowed(m));
+    // The viewer's own leads while it is on or just over; a result of days ago stays, lower.
+    const recent = c.done.filter((m) => Date.parse(m.scheduledAt) >= since);
+    const own = [...c.live, ...c.next, ...recent].some((m) => atlas.isFollowed(m));
     const theirs = !games.size || games.has(c.t.discipline);
     c.weight = w + (own ? 100_000 : 0) - (theirs ? 0 : 50_000);
   }
@@ -657,15 +665,17 @@ export function Today({ focus }: { focus?: string }) {
   const [offering, setOffering] = useState(() => !following && !welcomed());
 
   // On top: the match the viewer put there, or the one that matters most now.
-  const mine = upcomingForYou(atlas);
-  const auto = useLead(atlas, leadMatch(atlas, mine));
+  const mine = useMemo(() => upcomingForYou(atlas), [atlas]);
+  const auto = useLead(atlas, leadMatch(atlas, mine, now));
   const picked = focus ? atlas.match(focus) : undefined;
   const lead = picked ?? auto;
   const setFocus = (m: Match | undefined) =>
     void navigate({ to: "/", search: m ? { m: m.id } : {}, replace: true, resetScroll: false });
   const onPick: OnPick = (m) => {
-    // The match on top pressed again goes back to the page's own choice.
+    // The match on top pressed again goes back to the page's own choice; the page's own choice
+    // pressed stays as it is.
     if (picked && m.id === picked.id) return setFocus(undefined);
+    if (!picked && m.id === lead?.id) return;
     setFocus(m);
     const top = stage.current?.getBoundingClientRect().top ?? 0;
     if (top < 0) {
@@ -681,7 +691,8 @@ export function Today({ focus }: { focus?: string }) {
     if (note) notes.set(u.match.id, note);
   }
 
-  const cards = useMemo(() => cardsOf(board), [atlas, now]);
+  const { times } = board;
+  const cards = useMemo(() => cardsOf({ atlas, now, times }, mine), [atlas, now, times, mine]);
   // In full: the viewer's own, and the first of the rest, at most two of one festival; an event
   // that is over only where it stands at the top of its game. Every other event is one line
   // that opens in place.
@@ -700,9 +711,20 @@ export function Today({ focus }: { focus?: string }) {
     } else lines.push(c);
   }
   const columns = inColumns(full, (c) => 2 + Math.min(cardSize(c), 7), wide ? 2 : 1);
+  // Events running with nothing known near (a league between match days, a round not yet
+  // paired): a line each, to their page, the viewer's games and the biggest first.
+  const resting = useMemo(() => {
+    const today = times.dayKey(now);
+    const carded = new Set(cards.map((c) => c.t.id));
+    const games = gamesOf(atlas);
+    const theirs = (t: Tournament) => (!games.size || games.has(t.discipline) ? 0 : 1);
+    return atlas.world.tournaments
+      .filter((t) => !carded.has(t.id) && t.start <= today && today <= t.end)
+      .sort((a, b) => theirs(a) - theirs(b) || prominence(atlas, b) - prominence(atlas, a));
+  }, [atlas, now, times, cards]);
 
   const { why, mine: own } = picked
-    ? { why: "Your pick", mine: false }
+    ? { why: "Your pick", mine: reason(atlas, picked).mine }
     : lead
       ? reason(atlas, lead)
       : { why: undefined, mine: false };
@@ -797,7 +819,7 @@ export function Today({ focus }: { focus?: string }) {
           {following ? "Nothing more is on for what you follow." : "Nothing else is on."}
         </p>
       )}
-      {lines.length ? (
+      {lines.length || resting.length ? (
         <section className="lv-more" aria-labelledby="lv-more">
           <h2 className="bx-h2" id="lv-more">
             More events
@@ -817,6 +839,22 @@ export function Today({ focus }: { focus?: string }) {
                 notes={notes}
               />
             ))}
+            {resting.slice(0, 6).map((t) => {
+              const { said, count } = progressOf(board, t);
+              return (
+                <Link
+                  key={t.id}
+                  to="/tournament/$tournamentId"
+                  params={{ tournamentId: t.id }}
+                  className="lv-line"
+                >
+                  <Face t={t} size={28} />
+                  <b>{t.name}</b>
+                  <span>{said ? `${said} · ${count}` : count}</span>
+                  <ChevronRight size={16} aria-hidden />
+                </Link>
+              );
+            })}
           </div>
         </section>
       ) : null}

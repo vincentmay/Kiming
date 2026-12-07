@@ -1,5 +1,13 @@
 import { describe, expect, test } from "vite-plus/test";
-import { Atlas, type Player, type Tournament, isTopEvent, prominence } from "../src/index.ts";
+import {
+  Atlas,
+  type Match,
+  type Player,
+  type Tournament,
+  isTopEvent,
+  matchProminence,
+  prominence,
+} from "../src/index.ts";
 import { buildSampleWorld } from "../src/sample/index.ts";
 
 /**
@@ -65,11 +73,53 @@ const events = [
   { ...event("dl", "DreamLeague Season 30 2026", "S"), discipline: "dota2" as const },
   { ...event("qual", "PGL Cluj-Napoca: Closed Qualifier 2027", "B"), discipline: "cs2" as const },
   { ...event("rb", "Red Bull League of Its Own 2026", "C"), discipline: "lol" as const },
+  {
+    ...event("krw", "LCK Cup 2026", "A"),
+    discipline: "lol" as const,
+    prize: { amount: 300_000_000, currency: "KRW" },
+  },
+  { ...event("plain", "Some Cup 2026", "A"), discipline: "lol" as const },
+  {
+    ...event("usd", "Some Big Cup 2026", "A"),
+    discipline: "lol" as const,
+    prize: { amount: 300_000, currency: "USD" },
+  },
+  {
+    ...event("bracket", "Some Playoffs 2026", "A"),
+    discipline: "dota2" as const,
+    stages: [
+      {
+        id: "po",
+        name: "Playoffs",
+        format: "double-elim" as const,
+        start: "2026-12-01",
+        end: "2026-12-07",
+        explainer: "",
+        rounds: [
+          { id: "ubf", name: "Upper Bracket Final", short: "UBF", matchIds: ["m-ubf"] },
+          { id: "gf", name: "Grand Finals", short: "GF", matchIds: ["m-gf"] },
+        ],
+      },
+    ],
+  },
 ];
+
+const bracketMatch = (id: string, roundId: string): Match => ({
+  id,
+  tournamentId: "bracket",
+  stageId: "po",
+  roundId,
+  scheduledAt: "2026-12-07T12:00:00Z",
+  bestOf: 5,
+  status: "scheduled",
+  sides: [],
+  games: [],
+});
 
 const atlas = new Atlas({
   ...base,
   tournaments: [...base.tournaments, ...events],
+  matches: [...base.matches, bracketMatch("m-ubf", "ubf"), bracketMatch("m-gf", "gf")],
   competitors: [
     ...base.competitors,
     player("gukesh", 2752),
@@ -104,6 +154,17 @@ describe("prominence", () => {
     expect(p("major")).toBeGreaterThan(p("dl"));
     expect(p("qual")).toBeLessThan(p("league"));
     expect(p("rb")).toBeLessThan(400);
+  });
+
+  test("a prize pool counts in dollars, not in the units of its currency", () => {
+    // 300 million won is about $220,000: a little above a plain event, well below $300,000.
+    expect(p("krw")).toBeGreaterThan(p("plain"));
+    expect(p("krw")).toBeLessThan(p("usd"));
+  });
+
+  test("Grand Finals count for more than the upper bracket final", () => {
+    const m = (id: string) => matchProminence(atlas, atlas.match(id)!);
+    expect(m("m-gf")).toBeGreaterThan(m("m-ubf"));
   });
 
   test("the world title match is worth more than a team game's group stage of the top tier", () => {
