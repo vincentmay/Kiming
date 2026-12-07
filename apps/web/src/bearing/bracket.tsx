@@ -250,13 +250,27 @@ function feedsOf(all: Placed[], tree: TreeRead, thirdId: string | undefined) {
       );
       claim(f, byTeam >= 0 ? byTeam : played);
     }
+    // A row can be filled from a match only while it is open, or holds one who played there: a
+    // team already set (seeded past the round) did not come that way.
+    const fits = (f: Feed, row: number) => {
+      const c = sides[row]?.competitorId;
+      return !taken.has(row) && (!c || f.from.match.sides.some((o) => o.competitorId === c));
+    };
+    const above = (f: Feed) => (f.from.y + TILE / 2 <= to.y + TILE / 2 ? 0 : 1);
     for (const f of feeds)
-      if (f.row < 0 && f.drawn) claim(f, f.from.y + TILE / 2 <= to.y + TILE / 2 ? 0 : 1);
+      if (f.row < 0 && f.drawn) {
+        const want = above(f);
+        claim(f, fits(f, want) ? want : fits(f, 1 - want) ? 1 - want : -1);
+      }
+    for (const f of feeds) if (f.row < 0) claim(f, fits(f, 0) ? 0 : fits(f, 1) ? 1 : -1);
+    // Where the source is unclear about who came which way, the rows still left are shared out.
     for (const f of feeds) if (f.row < 0) claim(f, taken.has(0) ? 1 : 0);
-    // Lines never cross: whoever came in from above is drawn in the upper row. Where the
-    // source lists the two the other way round, the plate shows them turned over.
-    const line = feeds.find((f) => f.drawn && f.row >= 0);
-    if (line && line.row !== (line.from.y + TILE / 2 <= to.y + TILE / 2 ? 0 : 1)) flipped.add(id);
+    // Lines never cross: of two lines in, the one from above is drawn in the upper row. Where
+    // the source lists the two the other way round, the plate shows them turned over. A single
+    // line crosses nothing, so it goes to its own row and the plate keeps the source's order.
+    const lines = feeds.filter((f) => f.drawn && f.row >= 0);
+    const line = lines[0];
+    if (lines.length > 1 && line && line.row !== above(line)) flipped.add(id);
   }
   return { into, flipped };
 }
