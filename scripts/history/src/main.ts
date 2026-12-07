@@ -661,6 +661,19 @@ const positionsUploaded = (source: PositionSource) =>
 async function positionsUpload(source: PositionSource): Promise<boolean> {
   const dir = latestPositions(source);
   if (!dir) throw new Error(`No position index of ${source} yet: run \`history positions\`.`);
+  // An index names games by their place in its build: it goes up only once that build is up.
+  const from = fs.readFileSync(path.join(dir, "from.txt"), "utf8").trim();
+  const lumbra = source === "lumbra";
+  const games = openPack(path.join(lumbra ? lumbraState().served : dirs.served, from));
+  const live = new Uploaded(
+    path.join(dirs.state, lumbra ? `uploaded-${PUBLIC}-lumbra.txt` : `uploaded-${PUBLIC}.txt`),
+  );
+  const servedUp = games.objects.every((o) => live.has(o.key, o.sha256));
+  games.close();
+  if (!servedUp)
+    throw new Error(
+      `The ${source} build ${from} the index was made from is not wholly up yet: send it first.`,
+    );
   const pack = openPack(dir);
   const uploaded = positionsUploaded(source);
   log(

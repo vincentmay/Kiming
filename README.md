@@ -140,7 +140,7 @@ production deployment, accounts on a Clerk production instance, the web app on C
 ```sh
 cd apps/web && npx convex deploy    # the backend
 vp run -r build                     # the app, with apps/web/.env.production.local
-cd apps/web && pnpm dlx wrangler pages deploy dist --project-name bearing --branch master
+cd apps/web && pnpm dlx wrangler pages deploy dist --project-name kiming --branch master
 ```
 
 `apps/web/.env.production.local` (not in the repository) holds the production values of the
