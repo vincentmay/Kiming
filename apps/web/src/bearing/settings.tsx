@@ -22,7 +22,7 @@ import {
   usePrefs,
 } from "../lib/prefs";
 import { pinned, useMinute } from "../lib/world";
-import { KINDS, Switch } from "./alerts";
+import { Switch, kindsFor } from "./alerts";
 import { DeleteAccountRow } from "./delete";
 import { HomeScreenSteps } from "./invite";
 import { SCORES } from "./later";
@@ -136,13 +136,18 @@ function deviceLine(state: DeviceState, failed: boolean): ReactNode {
   }
 }
 
+/** What each kind of follow sends by default. A game in My games sends nothing, so has no row. */
+const GROUPS = [
+  { group: "people", name: "Teams, players and organisations", kind: "team" },
+  { group: "events", name: "Events", kind: "tournament" },
+] as const;
+
 /**
- * Alerts: this device on or off, and what every follow sends until it is given switches of its
- * own on the Following page.
+ * Alerts: this device on or off, and what each kind of follow sends until it is given switches
+ * of its own on the Following page.
  */
 function YourAlerts({ alerts }: { alerts: Alerts }) {
   const device = useDevice(alerts.publicKey);
-  const d = alerts.defaults;
   const can = device.state.kind === "on" || device.state.kind === "off";
   const [showing, setShowing] = useState(false);
   return (
@@ -169,16 +174,30 @@ function YourAlerts({ alerts }: { alerts: Alerts }) {
             </button>
           ) : null}
         </Row>
-        {KINDS.map(({ key, label, line }) => (
-          <Row key={key} name={label} line={line}>
-            <Switch
-              on={!!d[key]}
-              label={label}
-              onClick={() => alerts.setDefaults({ ...d, [key]: !d[key] })}
-            />
-          </Row>
-        ))}
       </div>
+      {GROUPS.map(({ group, name, kind }) => {
+        const d = alerts.defaults[group];
+        return (
+          <div key={group}>
+            <div className="bx-cap">{name}</div>
+            <div className="bx-panel">
+              {kindsFor(kind).map(({ key, label, line }) => {
+                const held = key === "result" && alerts.hide;
+                return (
+                  <Row key={key} name={label} line={held ? "Off while you hide scores" : line}>
+                    <Switch
+                      on={!!d[key] && !held}
+                      label={`${label}, ${name}`}
+                      disabled={held}
+                      onClick={() => alerts.setDefaults(group, { ...d, [key]: !d[key] })}
+                    />
+                  </Row>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
       <Sheet
         open={showing}
         onClose={() => setShowing(false)}
@@ -202,7 +221,7 @@ function AlertsSignedOut() {
       <div className="bx-panel">
         <Row
           name="Alerts come with an account"
-          line="A message on this device when what you follow is about to start, or goes live."
+          line="A message on this device when a team or player you follow goes live, with the result."
         >
           <Link
             to="/sign-in"
@@ -218,7 +237,7 @@ function AlertsSignedOut() {
           <Row name="Alerts on this device">
             <Switch on={false} label="Alerts on this device" onClick={() => invite("alerts")} />
           </Row>
-          {KINDS.map(({ key, label, line }) => (
+          {kindsFor("team").map(({ key, label, line }) => (
             <Row key={key} name={label} line={line}>
               <Switch on={false} label={label} onClick={() => invite("alerts")} />
             </Row>

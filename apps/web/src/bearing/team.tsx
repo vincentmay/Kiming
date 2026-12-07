@@ -78,10 +78,7 @@ export function points(matches: Match[], id: string): string {
 export function FollowButton({ follow, name }: { follow: Follow; name: string }) {
   const atlas = useAtlas();
   const [direct, toggle] = useFollow(follow);
-  const inherited =
-    !direct &&
-    (follow.kind === "team" || follow.kind === "player") &&
-    atlas.followsCompetitor(follow.id);
+  const inherited = !direct && follow.kind === "team" && atlas.followsOrgOf(follow.id);
   const on = direct || inherited;
   const says = inherited
     ? `${name} is followed through its organisation`

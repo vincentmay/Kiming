@@ -1,21 +1,24 @@
 import type { Follow } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Bell, BellOff, BellRing, Clock3, Radio, Trophy } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Alerts, type Switches, useAlerts, useDevice } from "../lib/alerts";
+import { useAccount } from "../lib/account";
+import { type Alerts, type Switches, useAlerts, useAlertsOffered, useDevice } from "../lib/alerts";
+import { invite } from "../lib/invite";
+import { usePrefs } from "../lib/prefs";
 import { useFollow } from "../lib/world";
 import { usePlaced } from "./calendar";
 import { useDismiss } from "./ui";
 
 /**
- * The alerts a follow can send, in the order they come. Roster moves are for teams and players
- * only (`teams`), and come once a day.
+ * The alerts a follow can send, in the order they come. Roster moves are for teams, players and
+ * organisations only (`teams`), and come once a day.
  */
 export const KINDS = [
-  { key: "soon", label: "Starts soon", line: "15 minutes before", Icon: Clock3 },
+  { key: "soon", label: "Starts soon", line: "15 minutes before, a second alert", Icon: Clock3 },
   { key: "live", label: "Live now", line: "As it begins", Icon: Radio },
-  { key: "result", label: "Result", line: "Gives the score away", Icon: Trophy },
+  { key: "result", label: "Result", line: "Not while you hide scores", Icon: Trophy },
   {
     key: "moves",
     label: "Roster moves",
@@ -76,10 +79,17 @@ function ThisDevice({ alerts, close }: { alerts: Alerts; close: () => void }) {
   );
 }
 
+/** The switches a follow of this kind has: roster moves only where there is a roster. */
+export function kindsFor(kind: Follow["kind"]) {
+  return KINDS.filter(
+    (k) => !("teams" in k) || kind === "team" || kind === "player" || kind === "organization",
+  );
+}
+
 /**
- * A bell beside a followed thing's star, which opens its three switches in the same pane of
- * glass as the calendar's. Shown only for what the account itself follows, while it is signed
- * in and the deployment sends alerts.
+ * A bell beside a followed thing's star, which opens its switches in the same pane of glass as
+ * the calendar's. Shown only for what the account itself follows, while it is signed in and the
+ * deployment sends alerts; never for a game in My games, which sends nothing.
  */
 export function FollowAlerts({ follow, name }: { follow: Follow; name: string }) {
   const alerts = useAlerts();
@@ -92,9 +102,9 @@ export function FollowAlerts({ follow, name }: { follow: Follow; name: string })
   useDismiss(open, close, [button, menu]);
   const shown = open && alerts !== null && direct;
   usePlaced(shown, button, menu);
-  if (!alerts || !direct) return null;
-  const s = alerts.of(follow);
-  const any = s.soon || s.live || s.result || !!s.moves;
+  const s = alerts?.of(follow);
+  if (!alerts || !direct || !s) return null;
+  const any = s.soon || s.live || (s.result && !alerts.hide) || !!s.moves;
   return (
     <>
       <button
@@ -127,19 +137,25 @@ export function FollowAlerts({ follow, name }: { follow: Follow; name: string })
                   <span className="bx-sub">Alerts</span>
                 </span>
               </div>
-              {KINDS.filter(
-                (k) => !("teams" in k) || follow.kind === "team" || follow.kind === "player",
-              ).map(({ key, label, Icon }) => (
-                <Switch
-                  key={key}
-                  role="menuitemcheckbox"
-                  on={!!s[key]}
-                  onClick={() => alerts.setFollow(follow, { ...s, [key]: !s[key] })}
-                >
-                  <Icon size={16} aria-hidden />
-                  {label}
-                </Switch>
-              ))}
+              {kindsFor(follow.kind).map(({ key, label, Icon }) => {
+                // Scores are hidden: no result is sent, and the switch says why.
+                const held = key === "result" && alerts.hide;
+                return (
+                  <Switch
+                    key={key}
+                    role="menuitemcheckbox"
+                    on={!!s[key] && !held}
+                    disabled={held}
+                    onClick={() => alerts.setFollow(follow, { ...s, [key]: !s[key] })}
+                  >
+                    <Icon size={16} aria-hidden />
+                    <span className="bx-menu-two">
+                      {label}
+                      {held ? <small>Off while you hide scores</small> : null}
+                    </span>
+                  </Switch>
+                );
+              })}
               <ThisDevice alerts={alerts} close={close} />
             </div>,
             root,
@@ -147,4 +163,87 @@ export function FollowAlerts({ follow, name }: { follow: Follow; name: string })
         : null}
     </>
   );
+}
+
+/**
+ * "Notify me" on a match's page: one match to hear about, as it begins and once it is over,
+ * whatever the account follows. Following a game is interest and sends nothing, so this is
+ * the way to hear about the one final of it that matters. Signed out, it asks for the account.
+ */
+export function MatchNotify({ matchId }: { matchId: string }) {
+  const alerts = useAlerts();
+  const account = useAccount();
+  const offered = useAlertsOffered(account.state === "out");
+  if (alerts) return <Notify alerts={alerts} matchId={matchId} />;
+  if (account.state !== "out" || !offered) return null;
+  return (
+    <button type="button" className="bx-btn" data-k="quiet" onClick={() => invite("alerts")}>
+      <Bell size={16} aria-hidden />
+      Notify me
+    </button>
+  );
+}
+
+function Notify({ alerts, matchId }: { alerts: Alerts; matchId: string }) {
+  const device = useDevice(alerts.publicKey);
+  const on = alerts.asked(matchId);
+  const kind = device.state.kind;
+  // Asked on a device that does not take alerts yet: switched on in the same press.
+  const toggle = () => {
+    alerts.setAsked(matchId, !on);
+    if (!on && kind === "off") device.turnOn();
+  };
+  const line =
+    on && kind === "home-screen"
+      ? "Add Kiming to your Home Screen to get it"
+      : on && (kind === "denied" || kind === "unsupported")
+        ? "This browser does not show alerts"
+        : on
+          ? "As it begins, and its result"
+          : undefined;
+  return (
+    <button
+      type="button"
+      className="bx-btn"
+      data-k="quiet"
+      aria-pressed={on}
+      title={line}
+      onClick={toggle}
+    >
+      {on ? <BellRing size={16} aria-hidden /> : <Bell size={16} aria-hidden />}
+      {on ? "Notifying you" : "Notify me"}
+    </button>
+  );
+}
+
+const HIDE_SENT = "kiming.alerts.hide";
+
+/**
+ * Hide scores is chosen on a device; the alerts are sent from the server, which has to know it
+ * to hold results back. What this device chose is sent once, and again whenever it changes here;
+ * a choice made on another device since is not overwritten by opening this one.
+ */
+export function HideScoresSync() {
+  const alerts = useAlerts();
+  const { scores } = usePrefs();
+  const hide = scores !== "off";
+  const ready = alerts !== null;
+  const setHide = alerts?.setHide;
+  useEffect(() => {
+    if (!ready || !setHide) return;
+    let sent: string | null = null;
+    try {
+      sent = localStorage.getItem(HIDE_SENT);
+    } catch {
+      // Not remembered: sent every time, which is still right.
+    }
+    if (sent === String(hide)) return;
+    setHide(hide);
+    try {
+      localStorage.setItem(HIDE_SENT, String(hide));
+    } catch {
+      // As above.
+    }
+  }, [ready, hide, setHide]);
+  return null;
 }

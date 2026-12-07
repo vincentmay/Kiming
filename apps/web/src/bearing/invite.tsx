@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { accounts } from "../lib/account";
 import { type Alerts, useAlerts, useDevice } from "../lib/alerts";
 import { type Reason, alertsOffered, dismiss, useAsked } from "../lib/invite";
+import { HideScoresSync } from "./alerts";
 import { Sheet } from "./sheet";
 
 /**
@@ -18,6 +19,7 @@ export function Invitations() {
     <>
       <Invitation reason={asked?.kind === "invite" ? asked.reason : null} />
       <AlertsOffer open={asked?.kind === "alerts"} />
+      <HideScoresSync />
     </>
   );
 }
@@ -29,7 +31,7 @@ const WORDS: Record<Reason, { title: string; line: string }> = {
   },
   alerts: {
     title: "Alerts when your matches start",
-    line: "A message on this device when what you follow is about to start. Alerts come with an account, which knows what you follow.",
+    line: "A message on this device when a team or player you follow goes live, with the result and their roster moves. Alerts come with an account, which knows what you follow.",
   },
   sync: {
     title: "Keep these on every device",
@@ -163,7 +165,7 @@ function Offer({ open, alerts }: { open: boolean; alerts: Alerts }) {
       line={
         home
           ? "An iPhone sends alerts to sites on its Home Screen. Three taps put Kiming there."
-          : "A message when what you follow is about to start. Choose what each follow sends on Following."
+          : "A message when a team or player you follow goes live, with the result. Choose what each follow sends on Following."
       }
       sky={<Notification />}
       className="bx-invite"

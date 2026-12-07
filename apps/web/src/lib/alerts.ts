@@ -14,18 +14,33 @@ export interface Switches {
   soon: boolean;
   live: boolean;
   result: boolean;
-  /** A player joining or leaving a team followed, or a player followed moving. Off unless asked for. */
+  /** A player joining or leaving a team followed, or a player followed moving. */
   moves?: boolean;
+}
+
+/** Which defaults a follow takes: teams, players and organisations, or events. */
+export type Group = "people" | "events";
+
+/** What a follow of a kind sends; null for a game, which is interest and sends nothing. */
+export function groupOf(kind: Follow["kind"]): Group | null {
+  return kind === "discipline" ? null : kind === "tournament" ? "events" : "people";
 }
 
 export interface Alerts {
   /** The key a device subscribes with. */
   publicKey: string;
-  /** What a follow sends until it is given switches of its own. */
-  defaults: Switches;
-  of: (f: Follow) => Switches;
-  setDefaults: (s: Switches) => void;
+  /** What a follow sends until it is given switches of its own, by kind. */
+  defaults: Record<Group, Switches>;
+  /** The account hides scores: no result is sent, whatever the switches say. */
+  hide: boolean;
+  /** A follow's switches; null for a game. */
+  of: (f: Follow) => Switches | null;
+  setDefaults: (group: Group, s: Switches) => void;
   setFollow: (f: Follow, s: Switches) => void;
+  setHide: (hide: boolean) => void;
+  /** Whether the account asked for this one match ("Notify me"). */
+  asked: (matchId: string) => boolean;
+  setAsked: (matchId: string, on: boolean) => void;
 }
 
 function useSignedInAlerts(): Alerts | null {
@@ -33,11 +48,20 @@ function useSignedInAlerts(): Alerts | null {
   const setup = useQuery(api.alerts.setup, isAuthenticated ? {} : "skip");
   // A switch answers at once; the server confirms a moment later.
   const setDefaults = useMutation(api.alerts.setDefaults).withOptimisticUpdate(
-    (store, { switches }) => {
+    (store, { group, switches }) => {
       const now = store.getQuery(api.alerts.setup, {});
-      if (now) store.setQuery(api.alerts.setup, {}, { ...now, defaults: switches });
+      if (now)
+        store.setQuery(
+          api.alerts.setup,
+          {},
+          { ...now, defaults: { ...now.defaults, [group]: switches } },
+        );
     },
   );
+  const setHide = useMutation(api.alerts.setHide).withOptimisticUpdate((store, { hide }) => {
+    const now = store.getQuery(api.alerts.setup, {});
+    if (now) store.setQuery(api.alerts.setup, {}, { ...now, defaults: { ...now.defaults, hide } });
+  });
   const setFollow = useMutation(api.alerts.setFollow).withOptimisticUpdate(
     (store, { follow, switches }) => {
       const now = store.getQuery(api.alerts.setup, {});
@@ -50,18 +74,35 @@ function useSignedInAlerts(): Alerts | null {
       );
     },
   );
+  const setNotify = useMutation(api.alerts.setNotify).withOptimisticUpdate(
+    (store, { match, on }) => {
+      const now = store.getQuery(api.alerts.setup, {});
+      if (!now) return;
+      const others = now.matches.filter((m) => m !== match);
+      store.setQuery(api.alerts.setup, {}, { ...now, matches: on ? [...others, match] : others });
+    },
+  );
   if (!isAuthenticated || !setup) return null;
+  const { people, events, hide } = setup.defaults;
   return {
     publicKey: setup.publicKey,
-    defaults: setup.defaults,
+    defaults: { people, events },
+    hide,
     of: (f) => {
+      const group = groupOf(f.kind);
+      if (!group) return null;
       const own = setup.follows.find((x) => x.kind === f.kind && x.id === f.id);
       return own
         ? { soon: own.soon, live: own.live, result: own.result, moves: own.moves ?? false }
-        : setup.defaults;
+        : setup.defaults[group];
     },
-    setDefaults: (switches) => void setDefaults({ switches }),
+    setDefaults: (group, switches) => void setDefaults({ group, switches }),
     setFollow: (follow, switches) => void setFollow({ follow, switches }),
+    setHide: (next) => {
+      if (next !== hide) void setHide({ hide: next });
+    },
+    asked: (id) => setup.matches.includes(id),
+    setAsked: (match, on) => void setNotify({ match, on }),
   };
 }
 

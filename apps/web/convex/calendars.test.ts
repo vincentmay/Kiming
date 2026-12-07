@@ -155,7 +155,7 @@ describe("an account's calendar, as it chose", () => {
     const token = await a.mutation(api.calendars.open, {});
     expect(await a.query(api.calendars.settings, {})).toEqual({
       token,
-      options: { competitors: true, events: true, games: "big", results: false, reminder: 15 },
+      options: { competitors: true, events: true, games: "off", results: false, reminder: 15 },
       added: false,
     });
     const read = async () => lines(await (await t.fetch(`/ics/me/${token}.ics`)).text());
@@ -250,7 +250,7 @@ describe("an account's calendar, as it chose", () => {
     vi.useRealTimers();
   });
 
-  test("a whole game: its big events, its every tier where asked, or nothing", async () => {
+  test("a game in My games: nothing until asked, then its big events or every tier", async () => {
     const t = convexTest(schema, modules);
     const a = t.withIdentity(ada);
     const event = (id: string, tier: "S" | "B" | "C" | "D") => ({
@@ -289,6 +289,9 @@ describe("an account's calendar, as it chose", () => {
       }))!.tournaments.sort();
     const options = { competitors: true, events: true, results: false, reminder: 15 } as const;
 
+    // A game is interest, not news: a new calendar leaves it out.
+    expect(await reach()).toEqual([]);
+    await a.mutation(api.calendars.configure, { options: { ...options, games: "big" } });
     expect(await reach()).toEqual(["league", "major"]);
     // The game's every tier, asked for that game: the same as Live and the alerts.
     await a.mutation(api.follows.setMinor, { id: "cs2", minor: true });

@@ -1,28 +1,20 @@
 import { describe, expect, test } from "vite-plus/test";
-import { Atlas, type Tournament, isMinor, keepsBack, takesIn } from "../src/index.ts";
+import { Atlas, isMinor, keepsBack, takesIn } from "../src/index.ts";
 import { buildSampleWorld } from "../src/sample/index.ts";
 
 /**
- * Following a whole game means one thing everywhere: its big events, tiers S to B, and its
- * tiers C and D only where the viewer asked for them for that game. Live reads it here
- * (`Atlas.touches`); the alerts and the calendar read the same `takesIn`.
+ * A game in My games is interest, not news: it puts the game first, and makes none of its
+ * matches the viewer's own (`Atlas.touches`). A team, a player or an event followed does.
+ * `takesIn` is what the calendar reads when asked for a game's big events.
  */
 
 const world = buildSampleWorld();
 
-/** The sample with one of a game's events moved to a lower tier. */
-function withTier(id: string, tier: Tournament["tier"]) {
-  return {
-    ...world,
-    tournaments: world.tournaments.map((t) => (t.id === id ? { ...t, tier } : t)),
-  };
-}
-
-describe("following a whole game", () => {
+describe("a game in My games", () => {
   const event = world.tournaments.find((t) => t.discipline === "cs2" && !isMinor(t.tier))!;
   const match = world.matches.find((m) => m.tournamentId === event.id)!;
 
-  test("takes in the big events, and the small ones only where asked", () => {
+  test("a game's big events are tiers S to B, its small ones only where asked", () => {
     for (const tier of ["S", "A", "B"] as const) expect(takesIn({}, tier)).toBe(true);
     for (const tier of ["C", "D"] as const) {
       expect(takesIn({}, tier)).toBe(false);
@@ -30,21 +22,27 @@ describe("following a whole game", () => {
     }
   });
 
-  test("puts a big event's match among the viewer's on Live", () => {
-    const atlas = new Atlas({ ...world, follows: [{ kind: "discipline", id: "cs2" }] });
-    expect(atlas.isFollowed(match)).toBe(true);
+  test("does not make its matches the viewer's own; a team or an event followed does", () => {
+    const game = new Atlas({ ...world, follows: [{ kind: "discipline", id: "cs2" }] });
+    expect(game.isFollowed(match)).toBe(false);
+    const side = match.sides[0]!.competitorId!;
+    expect(new Atlas({ ...world, follows: [{ kind: "team", id: side }] }).isFollowed(match)).toBe(
+      true,
+    );
+    expect(
+      new Atlas({ ...world, follows: [{ kind: "tournament", id: event.id }] }).isFollowed(match),
+    ).toBe(true);
   });
 
-  test("leaves a tier D match out, unless the game's every tier was asked for", () => {
-    const small = withTier(event.id, "D");
-    const big = new Atlas({ ...small, follows: [{ kind: "discipline", id: "cs2" }] });
-    expect(big.isFollowed(match)).toBe(false);
-    const all = new Atlas({ ...small, follows: [{ kind: "discipline", id: "cs2", minor: true }] });
-    expect(all.isFollowed(match)).toBe(true);
-    // A team followed in it is followed whatever the tier.
-    const side = match.sides[0]!.competitorId!;
-    const fan = new Atlas({ ...small, follows: [{ kind: "team", id: side }] });
-    expect(fan.isFollowed(match)).toBe(true);
+  test("a team is followed through its organisation, not through a player on it", () => {
+    const team = world.competitors.find((c) => c.kind === "team" && c.orgId)!;
+    const org = new Atlas({ ...world, follows: [{ kind: "organization", id: team.orgId! }] });
+    expect(org.followsOrgOf(team.id)).toBe(true);
+    const stint = world.stints.find((s) => s.teamId === team.id && !s.to);
+    if (stint) {
+      const fan = new Atlas({ ...world, follows: [{ kind: "player", id: stint.playerId }] });
+      expect(fan.followsOrgOf(team.id)).toBe(false);
+    }
   });
 });
 

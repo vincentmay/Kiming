@@ -34,7 +34,7 @@ import {
   upcomingForYou,
 } from "../lib/view";
 import { useMoves } from "../lib/rosters";
-import { useFollow, useGameReach } from "../lib/world";
+import { useFollow } from "../lib/world";
 import { Subscribe } from "./calendar";
 import { type Board, useBoard, useWide } from "./board";
 import { Go } from "./links";
@@ -56,7 +56,6 @@ import {
   type FactIn,
   Meta,
   Ping,
-  Segmented,
   Tick,
   TopCard,
   fact,
@@ -1438,32 +1437,10 @@ function ListedRow({ id }: { id: string }) {
   );
 }
 
-const REACH = [
-  { value: "big", label: "Big events" },
-  { value: "all", label: "All matches" },
-] as const;
-
-/**
- * What following a whole game takes in, for that game: its big events (tiers S to B), or all its
- * matches, tiers C and D too. The same choice counts on Live, in the alerts and in the calendar.
- */
-function GameReach({ id, name }: { id: string; name: string }) {
-  const [minor, setMinor] = useGameReach(id);
-  return (
-    <Segmented
-      options={REACH}
-      value={minor ? "all" : "big"}
-      onChange={(value) => setMinor(value === "all")}
-      label={`Which matches of ${name}`}
-    />
-  );
-}
-
-/** A followed organisation or whole game: no page of its own, so a row with what is next. */
+/** A followed organisation: no page of its own, so a row with what is next. */
 function WiderRow({ item, board }: { item: Target; board: Board }) {
-  const game = item.follow.kind === "discipline";
   return (
-    <div className="bx-prow" data-game={game ? "" : undefined}>
+    <div className="bx-prow">
       <span>
         {item.disc}
         <span>
@@ -1475,7 +1452,6 @@ function WiderRow({ item, board }: { item: Target; board: Board }) {
         <FollowAlerts follow={item.follow} name={item.name} />
         <StopFollowing follow={item.follow} name={item.name} />
       </span>
-      {game ? <GameReach id={item.follow.id} name={item.name} /> : null}
     </div>
   );
 }
@@ -1499,26 +1475,30 @@ export function Following() {
       .map((f) => target(atlas, f))
       .filter(defined);
   const events = of("tournament");
-  const wider = [...of("organization"), ...of("discipline")];
+  const wider = of("organization");
+  const myGames = follows.filter((f) => f.kind === "discipline").length;
   const listed = follows.filter(
     (f) => f.kind === "player" && f.id.startsWith("fide-") && !atlas.player(f.id),
   );
-  const nothing = !competitors.length && !events.length && !wider.length && !listed.length;
-  // Games not followed yet, a tap each: a whole game is the broadest thing to follow.
-  const unfollowedGames = atlas.world.disciplines.filter(
-    (d) => !follows.some((f) => f.kind === "discipline" && f.id === d.id),
-  );
+  const nothing =
+    !competitors.length && !events.length && !wider.length && !listed.length && !myGames;
 
   const people = competitors.map((item) => watch(board, item)).sort(byState);
   const happenings = events.map((item) => watch(board, item)).sort(byState);
   const broad = wider.map((item) => watch(board, item));
+  // My games: every game, a tap each. A game is interest, not news: no star, no bell.
+  const games = (
+    <>
+      <h2 className="bx-h2">My games</h2>
+      <GameFollows games={atlas.world.disciplines} />
+    </>
+  );
   const all = [...people, ...happenings, ...broad].sort(byState);
   const liveNow = all.filter((w) => w.state === "live").length;
 
   const teams = competitors.filter((c) => c.follow.kind === "team").length;
   const players = competitors.length - teams + listed.length;
-  const orgs = wider.filter((w) => w.follow.kind === "organization").length;
-  const games = wider.length - orgs;
+  const orgs = wider.length;
   const line = [
     teams && players
       ? `${teams + players} teams and players`
@@ -1529,7 +1509,7 @@ export function Following() {
           : "",
     events.length ? counted(events.length, "event", "events") : "",
     orgs ? counted(orgs, "organisation", "organisations") : "",
-    games ? counted(games, "game", "games") : "",
+    myGames ? counted(myGames, "game", "games") : "",
   ]
     .filter(Boolean)
     .join(", ");
@@ -1544,8 +1524,8 @@ export function Following() {
               <div>
                 <h1>Following</h1>
                 <p>
-                  Follow a game, or tap the star on a team, a player or an event. It shows up here
-                  and on Live, first.
+                  Star a team, a player or an event to hear when they play. Games in My games come
+                  first everywhere.
                 </p>
               </div>
               <div className="bx-eh-acts">
@@ -1557,8 +1537,7 @@ export function Following() {
             </div>
           </div>
         </TopCard>
-        <h2 className="bx-h2">Games</h2>
-        <GameFollows games={atlas.world.disciplines} />
+        {games}
       </>
     );
 
@@ -1568,18 +1547,12 @@ export function Following() {
     <>
       {wider.length ? (
         <>
-          <h2 className="bx-h2">Organisations and games</h2>
+          <h2 className="bx-h2">Organisations</h2>
           <div className="bx-panel">
             {wider.map((item) => (
               <WiderRow key={item.follow.id} item={item} board={board} />
             ))}
           </div>
-        </>
-      ) : null}
-      {unfollowedGames.length ? (
-        <>
-          <h2 className="bx-h2">More games</h2>
-          <GameFollows games={unfollowedGames} />
         </>
       ) : null}
       {listed.length ? (
@@ -1594,7 +1567,7 @@ export function Following() {
       ) : null}
     </>
   );
-  const side = cards && (wider.length > 0 || listed.length > 0 || unfollowedGames.length > 0);
+  const side = cards && (wider.length > 0 || listed.length > 0);
   return (
     <>
       <TopCard className="bx-stage bx-fhead">
@@ -1616,6 +1589,7 @@ export function Following() {
           </div>
         </div>
       </TopCard>
+      {games}
       <div className={side ? "bx-one" : undefined}>
         <div>
           {people.length ? (

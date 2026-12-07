@@ -22,13 +22,7 @@ import {
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../convex/_generated/api";
-import {
-  useAccountFollows,
-  useAccountMarks,
-  useMarkWriter,
-  useSetMinor,
-  useToggleFollow,
-} from "./account";
+import { useAccountFollows, useAccountMarks, useMarkWriter, useToggleFollow } from "./account";
 import { noteFollow } from "./invite";
 import { reader, siteUrl, storeName } from "./backend";
 import { askEdge, json } from "./edge";
@@ -594,22 +588,12 @@ export function useFollow(f: Follow): [boolean, () => void] {
     on,
     () => {
       toggle(f);
-      // A follow is a moment an account can be worth something (`invite.ts`).
-      if (!on) noteFollow(follows.length + 1, account !== null);
+      // A follow is a moment an account can be worth something (`invite.ts`). Signed in, the
+      // offer of alerts comes with a team, a player or an event, not with a game: that sends none.
+      if (!on && (account === null || f.kind !== "discipline"))
+        noteFollow(follows.length + 1, account !== null);
     },
   ];
-}
-
-/**
- * A followed game with its events of tiers C and D as well, or only its big events (`takesIn`):
- * in the account when signed in, on this device otherwise.
- */
-export function useGameReach(id: string): [boolean, (minor: boolean) => void] {
-  const world = useWorld();
-  const follows = useMine(world);
-  const set = useSetMinor();
-  const found = follows.find((x) => x.kind === "discipline" && x.id === id);
-  return [found?.minor === true, (minor) => set(id, minor)];
 }
 
 // ---- Clock ----

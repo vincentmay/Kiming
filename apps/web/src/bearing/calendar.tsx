@@ -239,12 +239,12 @@ function CalendarChoices({ calendar }: { calendar: OwnCalendar }) {
         />
         <Choice
           icon={<Gamepad2 size={18} aria-hidden />}
-          name="Games you follow"
+          name="My games"
           off={!games}
           control={
             <Switch
               on={games}
-              label="Games you follow"
+              label="My games"
               onClick={() => set({ games: games ? "off" : "big" })}
             />
           }
@@ -254,7 +254,7 @@ function CalendarChoices({ calendar }: { calendar: OwnCalendar }) {
               options={GAMES}
               value={o.games === "all" ? "all" : "big"}
               onChange={(value) => set({ games: value })}
-              label="Which matches of the games you follow"
+              label="Which matches of My games"
             />
           ) : null}
         </Choice>

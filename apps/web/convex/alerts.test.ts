@@ -344,12 +344,21 @@ describe("alerts", () => {
     expect(await t.run((ctx) => ctx.db.query("alertMatches").take(10))).toEqual([]);
   });
 
-  test("a followed team's match: starts soon, then live, each once, named by game and event", async () => {
+  test("a followed team's match, starting soon asked for: soon, then live, each once, named by game and event", async () => {
     const t = await setup();
     const { who, device } = await account(t, "ada", [{ kind: "team", id: "cs2-vitality" }]);
     expect(await who.query(api.alerts.setup, {})).toMatchObject({
-      defaults: { soon: true, live: true, result: false },
+      defaults: {
+        people: { soon: false, live: true, result: true, moves: true },
+        events: { soon: false, live: true, result: false, moves: false },
+        hide: false,
+      },
       follows: [],
+      matches: [],
+    });
+    await who.mutation(api.alerts.setDefaults, {
+      group: "people",
+      switches: { soon: true, live: true, result: false, moves: true },
     });
     const m = game("cs2-1", cologne, NOW + 15 * MINUTE, ["cs2-vitality", "cs2-faze"]);
     // Still more than a quarter of an hour away: nothing yet.
@@ -384,16 +393,53 @@ describe("alerts", () => {
     await tick(t);
     expect(sent).toEqual([]);
 
-    // The result is a spoiler, and off unless asked for.
+    // The result, switched off here, is not sent.
     vi.setSystemTime(NOW + 120 * MINUTE);
     await put(t, { ...m, status: "finished" });
     await tick(t);
     expect(sent).toEqual([]);
   });
 
+  test("by default a followed team is heard once as it begins, then its result, unless scores are hidden", async () => {
+    const t = await setup();
+    const ada = await account(t, "ada", [{ kind: "team", id: "cs2-vitality" }]);
+    const ben = await account(t, "ben", [{ kind: "player", id: "cs2-zywoo" }]);
+    await ben.who.mutation(api.alerts.setHide, { hide: true });
+    expect((await ben.who.query(api.alerts.setup, {}))?.defaults.hide).toBe(true);
+    const m = game("cs2-d1", cologne, NOW + 10 * MINUTE, ["cs2-vitality", "cs2-faze"]);
+    // No second alert for the same match: nothing before it begins.
+    await put(t, m);
+    await tick(t);
+    expect(sent).toEqual([]);
+
+    vi.setSystemTime(NOW + 11 * MINUTE);
+    await put(t, { ...m, status: "live" });
+    await tick(t);
+    expect(sent.map((s) => s.url).sort()).toEqual(
+      [ada, ben].map((a) => a.device!.target.endpoint).sort(),
+    );
+
+    vi.setSystemTime(NOW + 100 * MINUTE);
+    await put(t, {
+      ...m,
+      status: "finished",
+      games: [
+        { label: "Mirage", status: "finished", winner: 0 },
+        { label: "Nuke", status: "finished", winner: 0 },
+      ],
+    });
+    await tick(t);
+    expect(sent.map((s) => s.url)).toEqual([ada.device!.target.endpoint]);
+    expect((await read(ada.device)).body).toBe("Vitality vs FaZe ended 2–0");
+  });
+
   test("a match that begins late is still announced as it begins", async () => {
     const t = await setup();
-    const { device } = await account(t, "ada", [{ kind: "team", id: "cs2-faze" }]);
+    const { who, device } = await account(t, "ada", [{ kind: "team", id: "cs2-faze" }]);
+    await who.mutation(api.alerts.setDefaults, {
+      group: "people",
+      switches: { soon: true, live: true, result: false },
+    });
     const m = game("cs2-2", cologne, NOW + 5 * MINUTE, ["cs2-vitality", "cs2-faze"]);
     await put(t, m);
     await tick(t);
@@ -407,7 +453,7 @@ describe("alerts", () => {
     expect((await read(device)).body).toBe("Vitality vs FaZe is live");
   });
 
-  test("a result is sent only to whoever switched it on for that follow", async () => {
+  test("a result is sent only where it is on: an event says only that each match begins", async () => {
     const t = await setup();
     const ada = await account(t, "ada", [{ kind: "team", id: "cs2-vitality" }]);
     const ben = await account(t, "ben", [{ kind: "tournament", id: "cs2-cologne" }]);
@@ -421,7 +467,7 @@ describe("alerts", () => {
     const m = game("cs2-3", cologne, NOW + 10 * MINUTE, ["cs2-vitality", "cs2-faze"]);
     await put(t, m);
     await tick(t);
-    expect(sent.map((s) => s.url)).toEqual([ben.device!.target.endpoint]);
+    expect(sent).toEqual([]);
 
     vi.setSystemTime(NOW + 11 * MINUTE);
     await put(t, { ...m, status: "live" });
@@ -498,6 +544,7 @@ describe("alerts", () => {
     const t = await setup();
     const ada = await account(t, "ada", [{ kind: "tournament", id: "cs2-cologne" }]);
     await ada.who.mutation(api.alerts.setDefaults, {
+      group: "events",
       switches: { soon: false, live: false, result: true },
     });
     await ada.who.mutation(api.watchLater.set, {
@@ -516,45 +563,81 @@ describe("alerts", () => {
     expect(sent).toEqual([]);
   });
 
-  test("followers are found through the organisation, the player on the team and the game", async () => {
+  test("followers are found through the organisation and the player on the team, never the game", async () => {
     const t = await setup();
     const org = await account(t, "org", [{ kind: "organization", id: "vitality" }]);
     const fan = await account(t, "fan", [{ kind: "player", id: "cs2-zywoo" }]);
     const all = await account(t, "all", [{ kind: "discipline", id: "cs2" }]);
-    const none = await account(t, "none", [{ kind: "discipline", id: "chess" }]);
-    await put(t, game("cs2-4", cologne, NOW + 10 * MINUTE, ["cs2-vitality", "cs2-faze"]));
+    await put(t, game("cs2-4", cologne, NOW - MINUTE, ["cs2-vitality", "cs2-faze"], "live"));
     await tick(t);
     expect(sent.map((s) => s.url).sort()).toEqual(
-      [org, fan, all].map((a) => a.device!.target.endpoint).sort(),
+      [org, fan].map((a) => a.device!.target.endpoint).sort(),
     );
-    expect(sent.some((s) => s.url === none.device!.target.endpoint)).toBe(false);
+    expect(sent.some((s) => s.url === all.device!.target.endpoint)).toBe(false);
+    // A game is interest: it has no switches of its own.
+    await expect(
+      all.who.mutation(api.alerts.setFollow, {
+        follow: { kind: "discipline", id: "cs2" },
+        switches: { soon: true, live: true, result: true },
+      }),
+    ).rejects.toThrow();
   });
 
-  test("a followed game sends its big events, and its tiers C and D only where asked", async () => {
+  test("a match asked for on its page is heard as it begins and once it is over", async () => {
     const t = await setup();
-    const qualifier = { ...event("cs2-qual", "cs2", "Some Qualifier", "Qual"), tier: "D" as const };
-    await t.run((ctx) =>
-      ctx.db.insert("tournaments", {
-        key: qualifier.id,
-        end: qualifier.end,
-        minor: true,
-        doc: qualifier,
-      }),
-    );
-    const big = await account(t, "big", [{ kind: "discipline", id: "cs2" }]);
-    const every = await account(t, "every", [{ kind: "discipline", id: "cs2" }]);
-    await every.who.mutation(api.follows.setMinor, { id: "cs2", minor: true });
-    const fan = await account(t, "fan", [{ kind: "team", id: "cs2-faze" }]);
-    await put(t, game("cs2-q1", qualifier, NOW + 10 * MINUTE, ["cs2-vitality", "cs2-faze"]));
+    const ada = await account(t, "ada", [{ kind: "discipline", id: "cs2" }]);
+    const m = game("cs2-n1", cologne, NOW + 10 * MINUTE, ["cs2-vitality", "cs2-faze"]);
+    await put(t, m);
     await tick(t);
-    // The qualifier reaches whoever follows a side, and whoever asked for the game's every tier.
-    expect(sent.map((s) => s.url).sort()).toEqual(
-      [every, fan].map((a) => a.device!.target.endpoint).sort(),
-    );
-    // A big event reaches every follower of the game.
-    await put(t, game("cs2-b1", cologne, NOW + 11 * MINUTE, ["cs2-vitality", "cs2-faze"]));
+    expect(sent).toEqual([]);
+    await expect(t.mutation(api.alerts.setNotify, { match: m.id, on: true })).rejects.toThrow();
+    await ada.who.mutation(api.alerts.setNotify, { match: m.id, on: true });
+    expect((await ada.who.query(api.alerts.setup, {}))?.matches).toEqual([m.id]);
+
+    vi.setSystemTime(NOW + 11 * MINUTE);
+    await put(t, { ...m, status: "live" });
     await tick(t);
-    expect(sent.some((s) => s.url === big.device!.target.endpoint)).toBe(true);
+    expect(sent.map((s) => s.url)).toEqual([ada.device!.target.endpoint]);
+    expect((await read(ada.device)).body).toBe("Vitality vs FaZe is live");
+
+    vi.setSystemTime(NOW + 100 * MINUTE);
+    await put(t, {
+      ...m,
+      status: "finished",
+      games: [{ label: "Mirage", status: "finished", winner: 1 }],
+    });
+    await tick(t);
+    expect(sent.map((s) => s.url)).toEqual([ada.device!.target.endpoint]);
+
+    // Asked again for a match that is over: refused. Taken back: gone.
+    await expect(ada.who.mutation(api.alerts.setNotify, { match: m.id, on: true })).resolves.toBe(
+      null,
+    );
+    await ada.who.mutation(api.alerts.setNotify, { match: m.id, on: false });
+    expect((await ada.who.query(api.alerts.setup, {}))?.matches).toEqual([]);
+    await expect(
+      ada.who.mutation(api.alerts.setNotify, { match: m.id, on: true }),
+    ).rejects.toThrow();
+  });
+
+  test("a match asked for after its start still gets its result", async () => {
+    const t = await setup();
+    const ada = await account(t, "ada", []);
+    const m = game("cs2-n2", cologne, NOW - MINUTE, ["cs2-vitality", "cs2-faze"], "live");
+    await put(t, m);
+    await tick(t);
+    expect(sent).toEqual([]);
+    vi.setSystemTime(NOW + 30 * MINUTE);
+    await ada.who.mutation(api.alerts.setNotify, { match: m.id, on: true });
+    await tick(t);
+    vi.setSystemTime(NOW + 60 * MINUTE);
+    await put(t, {
+      ...m,
+      status: "finished",
+      games: [{ label: "Mirage", status: "finished", winner: 0 }],
+    });
+    await tick(t);
+    expect(sent.map((s) => s.url)).toEqual([ada.device!.target.endpoint]);
   });
 
   test("nothing is sent to an account without a device", async () => {
@@ -605,7 +688,7 @@ describe("alerts", () => {
     const { who, device } = await account(t, "ada", [{ kind: "team", id: "cs2-vitality" }]);
     expect(await who.query(api.alerts.device, { endpoint: device!.target.endpoint })).toBe(true);
     answer = 410;
-    await put(t, game("cs2-6", cologne, NOW + 10 * MINUTE, ["cs2-vitality", "cs2-faze"]));
+    await put(t, game("cs2-6", cologne, NOW - MINUTE, ["cs2-vitality", "cs2-faze"], "live"));
     await tick(t);
     expect(sent).toHaveLength(1);
     expect(await who.query(api.alerts.device, { endpoint: device!.target.endpoint })).toBe(false);
@@ -627,13 +710,16 @@ describe("alerts", () => {
       }),
     ).rejects.toThrow();
     await who.mutation(api.alerts.setDefaults, {
-      switches: { soon: false, live: true, result: true },
+      group: "people",
+      switches: { soon: false, live: true, result: false },
     });
-    expect((await who.query(api.alerts.setup, {}))?.defaults).toEqual({
+    expect((await who.query(api.alerts.setup, {}))?.defaults.people).toEqual({
       soon: false,
       live: true,
-      result: true,
+      result: false,
+      moves: false,
     });
+    await expect(t.mutation(api.alerts.setHide, { hide: true })).rejects.toThrow();
     // Another account taking over the same browser takes its device with it.
     await who.mutation(api.alerts.subscribe, phone.target);
     const ben = t.withIdentity({ subject: "ben", issuer: "https://clerk.test" });

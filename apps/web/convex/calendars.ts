@@ -186,13 +186,14 @@ export type Scope = Infer<typeof reach>;
 export type Options = Infer<typeof calendarOptions>;
 
 /**
- * What a new calendar holds: everything followed, a followed game's big events, no results
- * (who played, not who won), and a reminder a quarter of an hour before each match.
+ * What a new calendar holds: the teams, players and events followed, not the games in My games
+ * (those are interest, and would fill it), no results (who played, not who won), and a reminder
+ * a quarter of an hour before each match.
  */
 export const DEFAULT_OPTIONS: Options = {
   competitors: true,
   events: true,
-  games: "big",
+  games: "off",
   results: false,
   reminder: 15,
 };
@@ -201,7 +202,7 @@ export const DEFAULT_OPTIONS: Options = {
  * What a calendar made before there was a choice holds: the same, without the reminder nobody
  * asked for then, which would otherwise turn up on every match of a subscription overnight.
  */
-export const EARLIER: Options = { ...DEFAULT_OPTIONS, reminder: 0 };
+export const EARLIER: Options = { ...DEFAULT_OPTIONS, games: "big", reminder: 0 };
 
 /** More teams than an organisation fields, more events than a game holds in the store's weeks. */
 const ORG_TEAMS = 40;

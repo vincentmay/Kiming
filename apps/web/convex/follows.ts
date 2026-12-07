@@ -149,6 +149,11 @@ export const clear = mutation({
       .withIndex("by_user", (q) => q.eq("user", user))
       .take(10);
     for (const row of defaults) await ctx.db.delete("alertDefaults", row._id);
+    const asked = await ctx.db
+      .query("matchNotify")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .take(500);
+    for (const row of asked) await ctx.db.delete("matchNotify", row._id);
     const sent = await ctx.db
       .query("alerts")
       .withIndex("by_user_and_key", (q) => q.eq("user", user))

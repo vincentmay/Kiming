@@ -10,6 +10,7 @@ import { CardSky, light } from "./sky";
 import { until } from "./time";
 import { timeControlOf } from "./match";
 import { MatchCalendar } from "./calendar";
+import { MatchNotify } from "./alerts";
 import {
   Disc,
   EventMark,
@@ -263,9 +264,13 @@ export function Front({
   const first = !live && !over && followed.length ? 0.9 : 0;
   const stream = match.stream && match.stream.url !== "#" ? match.stream : undefined;
   // On its own page, before it begins: the match once in the viewer's calendar.
+  // And to hear about it, as it begins and once it is over, whatever the viewer follows.
   const calendar =
-    page && match.status === "scheduled" && !match.withdrawn ? (
-      <MatchCalendar atlas={board.atlas} match={match} />
+    page && match.status !== "finished" && !match.withdrawn ? (
+      <>
+        <MatchNotify matchId={match.id} />
+        {match.status === "scheduled" ? <MatchCalendar atlas={board.atlas} match={match} /> : null}
+      </>
     ) : null;
   const open = (children: ReactNode, k: "main" | "quiet") => (
     <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-btn" data-k={k}>

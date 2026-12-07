@@ -1,6 +1,6 @@
 import { type Follow, tournamentStatus } from "@bearing/domain";
 import { useRouter } from "@tanstack/react-router";
-import { ListOrdered, Search as SearchIcon, Star } from "lucide-react";
+import { Check, ListOrdered, Plus, Search as SearchIcon, Star } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -86,18 +86,39 @@ function Marked({ text, query }: { text: string; query: string }) {
   );
 }
 
+/**
+ * Follow or stop, beside a result: a star for a team, a player or an event; for a game, in My
+ * games or not, which is interest and not news, so a check and no star.
+ */
 function FollowChip({ follow, name }: { follow: Follow; name: string }) {
   const [on, toggle] = useFollow(follow);
+  const game = follow.kind === "discipline";
   return (
     <button
       type="button"
       className="bx-fol"
       aria-pressed={on}
-      aria-label={on ? `Stop following ${name}` : `Follow ${name}`}
+      aria-label={
+        game
+          ? on
+            ? `Remove ${name} from My games`
+            : `Add ${name} to My games`
+          : on
+            ? `Stop following ${name}`
+            : `Follow ${name}`
+      }
       onClick={toggle}
     >
-      <Star size={15} aria-hidden />
-      <span>{on ? "Following" : "Follow"}</span>
+      {game ? (
+        on ? (
+          <Check size={15} aria-hidden />
+        ) : (
+          <Plus size={15} aria-hidden />
+        )
+      ) : (
+        <Star size={15} aria-hidden />
+      )}
+      <span>{game ? "My games" : on ? "Following" : "Follow"}</span>
     </button>
   );
 }
@@ -238,13 +259,13 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
     if (recent.length) out.push({ label: "Recently looked at", entries: recent });
     const followed = of(atlas.world.follows).slice(0, 6);
     if (followed.length) out.push({ label: "Following", entries: followed });
-    // Every game not followed yet, its star right there: following a whole game is one tap.
+    // Every game not in My games yet, its chip right there: adding it is one tap.
     const games = of(
       atlas.world.disciplines
         .map((d) => ({ kind: "discipline", id: d.id }) satisfies Follow)
         .filter((f) => !atlas.world.follows.some((x) => x.kind === f.kind && x.id === f.id)),
     );
-    if (games.length) out.push({ label: "Games to follow", entries: games });
+    if (games.length) out.push({ label: "Add to My games", entries: games });
     const tier = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
     const events = of(
       atlas.world.tournaments
