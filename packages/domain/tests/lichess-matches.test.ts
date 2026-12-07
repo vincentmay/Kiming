@@ -124,6 +124,17 @@ describe("a broadcast played as matches", () => {
     expect(mapBroadcast(partial, NOW, "matches").play).toBe("matches");
   });
 
+  it("says of a game left without a result in a round that is over that it is not known", () => {
+    const rounds: LichessBroadcast = {
+      tour: { id: "tourR", name: "An Open", url: "https://lichess.org/broadcast/r" },
+      rounds: [round("r1", "Round 1", "2026-11-17T12:00:00Z", { finished: true })],
+      games: { r1: [game("g1", A, B, "1-0"), game("g2", C, D, "*")] },
+    };
+    const [played, unplayed] = mapBroadcast(rounds, NOW).matches;
+    expect(played!.lapsed).toBeUndefined();
+    expect(unplayed).toMatchObject({ status: "scheduled", lapsed: true });
+  });
+
   it("is still a match when only the round being played was looked at", () => {
     const one = { ...matchPlay, games: { r3: matchPlay.games.r3! } };
     const mapped = mapBroadcast(one, NOW, "fixed");

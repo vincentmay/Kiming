@@ -580,8 +580,11 @@ export const match = v.object({
   // Only on a viewer's own screen (`@bearing/domain` veil.ts); never stored.
   veiled: v.optional(v.boolean()),
   replay: v.optional(v.array(recording)),
-  // Only on a viewer's screen as well (`lapse` in the domain's freshness.ts); never stored.
+  // On a viewer's screen (`lapse` in the domain's freshness.ts), and stored for a chess game
+  // its round ended without a result for (`sources/lichess.ts`).
   lapsed: v.optional(v.boolean()),
+  // Stored: the teams the two players sat for, in a chess competition between teams.
+  teams: v.optional(v.array(text)),
   // Stored: the organiser took the game out of the event before it was over (`lichess.store`).
   withdrawn: v.optional(v.boolean()),
 });

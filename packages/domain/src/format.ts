@@ -766,6 +766,23 @@ function looksSwiss(unit: Unit): boolean {
   return open;
 }
 
+/**
+ * The rounds of a Swiss counted in wins, where nobody goes through or out early: everyone plays
+ * as many matches, far fewer than a round robin would take, and nearly every match is between
+ * two of the same record (DreamLeague's group stage: 24 teams, six rounds). Undefined otherwise.
+ */
+function swissRounds(unit: Unit): number | undefined {
+  if (!unit.matches.length || !unit.matches.every(paired)) return undefined;
+  const seen = walk(unit.matches, unit.field);
+  const played = new Map<string, number>();
+  for (const id of unit.matches.flatMap(sidesOf)) played.set(id, (played.get(id) ?? 0) + 1);
+  const counts = new Set(played.values());
+  const rounds = [...counts][0] ?? 0;
+  if (counts.size !== 1 || played.size !== unit.field.length || rounds < 3) return undefined;
+  if (rounds >= unit.field.length - 1) return undefined;
+  return seen.level >= 0.85 * seen.counted ? rounds : undefined;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Standings
 
@@ -1013,6 +1030,8 @@ function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
     const through = stage.rules?.advancePerMatch ?? 1;
     const race = stage.rules?.race;
     const field = Math.max(0, ...matches.map((m) => m.sides.length));
+    // The event's last stage, one match: whoever wins it wins the event, and nobody goes on.
+    const final = matches.length === 1 && unit.tournament.stages.at(-1)?.id === stage.id;
     return [
       {
         ...pool,
@@ -1023,7 +1042,11 @@ function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
             ? `the ${count(through)} fastest go through`
             : race === "knockout"
               ? `${count(field)} ${who}, the slowest out after each round`
-              : `the top ${count(through)} of each match go through`,
+              : final
+                ? `${count(field)} ${who}, the winner takes the event`
+                : through === 1
+                  ? "the winner of each match goes through"
+                  : `the top ${count(through)} of each match go through`,
       },
     ];
   }
@@ -1068,7 +1091,13 @@ function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
   }
   // A chess event played by teams is known here only by its boards: who sat at them is not
   // who was competing, so nothing is counted from them.
-  const boards = !team && (TEAM_WORD.test(stage.explainer) || TEAM_WORD.test(unit.tournament.name));
+  // Its teams' table or its boards' teams say so; its name only where it does not say "individual".
+  const named = `${stage.explainer} ${unit.tournament.name}`;
+  const boards =
+    !team &&
+    (!!unit.tournament.teams?.length ||
+      matches.some((m) => m.teams?.length) ||
+      (TEAM_WORD.test(named) && !/\bindividual\b/i.test(named)));
   if (boards) pool.opaque = true;
   // Matches of several games each, with nothing to link them: a knockout, if they read as one.
   const series = stage.id === "matches" || (team && stage.format === "rounds");
@@ -1092,6 +1121,14 @@ function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
       const records = recordsOf(unit, like?.records);
       if (records) return [swiss(records)];
     }
+    const rounds = swissRounds(unit);
+    if (rounds)
+      return [
+        {
+          ...asTable(pool, "swiss", 1, team),
+          how: `${unit.field.length} ${who}, ${rounds} rounds`,
+        },
+      ];
     return [asTable(pool, "league", 1, team)];
   }
   // Players, a game a round. A round robin has a round fewer than players (or twice that);

@@ -488,6 +488,11 @@ export interface Match {
   /** Where winner and loser go next, by match id. */
   next?: { winner?: string; loser?: string };
   /**
+   * A board of a match between teams (a chess league, an olympiad): the teams the two sides
+   * sat for, by their names in the source, in the order of `sides`.
+   */
+  teams?: string[];
+  /**
    * Cup matches: side indices in finishing order. In a knockout being raced it lists only those
    * already out, the best of them first; whoever is not in it is still racing.
    */

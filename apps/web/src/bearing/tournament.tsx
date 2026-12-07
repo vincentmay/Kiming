@@ -632,7 +632,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     .filter((m) => m.status === "live" && !over)
     .sort((x, y) => Number(atlas.isFollowed(y)) - Number(atlas.isFollowed(x)));
   const next = matches
-    .filter((m) => m.status === "scheduled" && !m.withdrawn && !over)
+    .filter((m) => m.status === "scheduled" && !m.withdrawn && !m.lapsed && !over)
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
     .slice(0, 4);
   // The stage to open on: the part that was asked for, or the one still being played.

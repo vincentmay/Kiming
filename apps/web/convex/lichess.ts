@@ -290,6 +290,9 @@ async function hand(
     return true;
   };
   if (mapped.play !== (play ?? "games")) fresh.push({ key: `${scope}:play`, hash: mapped.play });
+  // Found to be played otherwise than it was stored: its rounds are read whole again at the next
+  // hourly look (`sync`), whichever look found it out.
+  if (said.turned) fresh.push({ key: `series:${broadcast.tour.id}`, hash: "due" });
   // A match of several games is read by every list; the moves of its games are not for
   // lists. They are kept apart, each game's once it is over. While a game is being played
   // its moves are not kept at all: the page showing it listens to Lichess.
@@ -376,7 +379,8 @@ export const sync = internalAction({
           // are read once more, so that every match has all its games. Found to be played in
           // rounds after all (a round that began on the names of the round before): its rounds
           // are read once more, each as its own round again.
-          if (turned || (play !== "games" && !gathered[`series:${tour.id}`])) {
+          const gather = gathered[`series:${tour.id}`];
+          if (turned || gather === "due" || (play !== "games" && !gather)) {
             const all = await fetchBroadcast(tour.id, true);
             if (all) {
               await hand(ctx, all);
@@ -592,6 +596,37 @@ export const refresh = internalAction({
         }
       },
       25_000,
+    );
+  },
+});
+
+/**
+ * Read these broadcasts whole once more, by Lichess ids, and store them as they are read now:
+ * for events stored wrongly before a fix (a Swiss stored as matches), which Lichess no longer
+ * lists among its leading broadcasts and so no hourly look reaches. Run by hand:
+ * `npx convex run lichess:reread '{"ids":["1V1OT8Fs"]}'`. One request a round, under the turn
+ * every chess job shares.
+ */
+export const reread = internalAction({
+  args: { ids: v.array(v.string()) },
+  // False when another chess job had the turn: run it again a minute later.
+  returns: v.boolean(),
+  handler: async (ctx, { ids }) => {
+    return await politely(
+      ctx,
+      async () => {
+        for (const id of ids.slice(0, 10)) {
+          const broadcast = await fetchBroadcast(id, true);
+          if (!broadcast) continue;
+          await hand(ctx, broadcast);
+          await ctx.runMutation(internal.ingest.put, {
+            digest: { key: `series:${id}`, hash: "whole" },
+          });
+          if (broadcast.over.length)
+            await ctx.runMutation(internal.lichess.noteRounds, { ids: broadcast.over });
+        }
+      },
+      300_000,
     );
   },
 });

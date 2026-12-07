@@ -270,6 +270,52 @@ describe("events made from start.gg", () => {
   });
 });
 
+describe("the places of a finished event", () => {
+  const entrant = (id: number) => ({ id, name: ["Alpha", "Bravo", "Charlie", "Delta"][id - 1]! });
+  const played = (id: number, round: number, text: string, a: number, b: number, won: number) =>
+    ({
+      id,
+      state: 3,
+      round,
+      fullRoundText: text,
+      completedAt: 1_795_273_300 + id * 600,
+      winnerId: won,
+      phaseGroup: { id: 70, phase: { id: 11 } },
+      slots: [a, b].map((e) => ({
+        entrant: entrant(e),
+        standing: { stats: { score: { value: e === won ? 2 : 0 } } },
+      })),
+    }) satisfies SggSet;
+  const done: SggEvent = {
+    ...event,
+    state: "COMPLETED",
+    phases: [{ id: 11, name: "Bracket", phaseOrder: 1, bracketType: "SINGLE_ELIMINATION" }],
+  };
+  test("the final makes first and second, and a match for third after it third and fourth", () => {
+    const mapped = mapEvent(
+      done,
+      [
+        played(1, 1, "Semi-Final", 1, 2, 1),
+        played(2, 1, "Semi-Final", 3, 4, 3),
+        played(3, 2, "Final", 1, 3, 3),
+        played(4, 3, "3rd Place Tiebreak", 2, 4, 2),
+      ],
+      { rlcs: false },
+      [],
+      NOW,
+    )!;
+    expect(mapped.tournament.stages[0]!.rounds.map((r) => r.name).at(-1)).toBe(
+      "3rd Place Tiebreak",
+    );
+    expect(mapped.tournament.placements?.map((p) => [p.place, p.competitorIds[0]])).toEqual([
+      ["1st", "sgg-team-charlie"],
+      ["2nd", "sgg-team-alpha"],
+      ["3rd", "sgg-team-bravo"],
+      ["4th", "sgg-team-delta"],
+    ]);
+  });
+});
+
 describe("what is followed", () => {
   test("a watch is read back, and anything else is none", () => {
     const watch = { id: 1201, from: 1, until: 2, mode: "make", rlcs: true };

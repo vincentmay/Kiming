@@ -279,6 +279,8 @@ export interface LichessRound {
 
 export interface LichessPlayer {
   name?: string;
+  /** The team the player sits for, in a competition between teams. */
+  team?: string;
   title?: string;
   rating?: number;
   fideId?: number;
@@ -652,9 +654,21 @@ function toMatch(
     status: made.state.status,
     sides: [{ competitorId: made.white }, { competitorId: made.black }],
     games: [made.state],
+    ...(teamsOf(game) && { teams: teamsOf(game) }),
     // The game's own page: the board while it is played, and its record once it is over.
     stream: { label: "Lichess", url: gamePage(round, game) },
+    // A round over with no result for this game: never played to an end that was told (a
+    // forfeit, a result not entered). How it went is not known; it is not still to come.
+    ...(round.finished && made.state.status !== "finished" && { lapsed: true }),
   };
+}
+
+/** The teams the two players of a board sat for, where the broadcast names both. */
+function teamsOf(game: LichessGame): string[] | undefined {
+  const [white, black] = game.players ?? [];
+  const a = white?.team?.trim();
+  const b = black?.team?.trim();
+  return a && b && a !== b ? [a, b] : undefined;
 }
 
 /**

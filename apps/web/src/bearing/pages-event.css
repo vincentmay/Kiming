@@ -2608,3 +2608,118 @@ a.bx-st-cell:active,
 .bx-xt-row:active {
   background: var(--hover);
 }
+
+/* A round of a team event: its team matches, a line each, opened to the boards. */
+.bx-e-tms {
+  padding-bottom: 6px;
+}
+.bx-e-tm {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.bx button.bx-e-tmrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px 0 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+@media (hover: hover) {
+  .bx-e-tmrow:hover {
+    background: var(--hover);
+  }
+}
+.bx-e-tmrow:active {
+  background: var(--hover);
+}
+.bx-e-tmrow:focus-visible {
+  outline-offset: -2px;
+}
+.bx-e-tmrow > svg {
+  color: var(--ink3);
+  transition: transform 0.2s var(--out);
+}
+.bx-e-tm[data-open] .bx-e-tmrow > svg {
+  transform: rotate(90deg);
+}
+.bx-e-tside {
+  display: flex;
+  min-width: 0;
+}
+.bx-e-tside[data-mirror] {
+  justify-content: flex-end;
+}
+.bx-e-tside b {
+  font-size: 15px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-e-tside[data-lost] b {
+  font-weight: 550;
+  color: var(--ink2);
+}
+.bx-e-tmid {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bx-e-tmid[data-live] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  color: var(--accent);
+}
+.bx-e-tmid small {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx-e-tm[data-open] .bx-e-pairs {
+  background: var(--hover);
+}
+/* Who had White on a board of a team match: a small square of the colour. */
+.bx-e-pc {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--ink3);
+}
+.bx-e-pc[data-c="w"] {
+  background: #f4f4f5;
+}
+.bx-e-pc[data-c="b"] {
+  background: #18181b;
+}
+@media (max-width: 560px) {
+  .bx button.bx-e-tmrow {
+    grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) 14px;
+    padding: 8px 10px 8px 16px;
+  }
+  .bx-e-tside b {
+    font-size: 14px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.25;
+  }
+  .bx-e-tside[data-mirror] b {
+    text-align: right;
+  }
+}
