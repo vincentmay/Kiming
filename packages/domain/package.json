@@ -11,6 +11,7 @@
     "./rating": "./src/rating.ts",
     "./predict": "./src/predict/index.ts",
     "./seasons": "./src/seasons/index.ts",
+    "./organizers": "./src/organizers.ts",
     "./veil": "./src/veil.ts",
     "./seo": "./src/seo.ts",
     "./freshness": "./src/freshness.ts",

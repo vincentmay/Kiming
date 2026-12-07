@@ -13,6 +13,7 @@ import {
   fidePlayer,
   follow,
   game,
+  hostedEvent,
   lineupFields,
   livePlace,
   liveState,
@@ -421,6 +422,19 @@ export default defineSchema({
     lost: v.number(),
     drawn: v.number(),
   }).index("by_team_and_year", ["team", "year"]),
+  /**
+   * One row per event and organiser (`organizers.ts`): the event made small, for the
+   * organiser's page, which reads its rows alone and none of the events. Written with the
+   * event, only when the small copy changed (`hosted.ts`).
+   */
+  hosted: defineTable({
+    organizer: v.string(),
+    key: v.string(),
+    end: v.string(),
+    event: hostedEvent,
+  })
+    .index("by_organizer_and_end", ["organizer", "end"])
+    .index("by_key", ["key"]),
   /**
    * One row per season Kiming describes (`seasons.ts`): its events by step, so that a season's
    * page can ask for steps older than the weeks the screens read at once, and what sources

@@ -186,6 +186,11 @@ export interface Tournament {
    */
   tier: "S" | "A" | "B" | "C" | "D";
   organizer: string;
+  /**
+   * Who runs it, by organiser id (`organizers.ts`): Kiming's own rules, since no source names
+   * them. Absent where no rule covers the event; `organizer` then says what the source said.
+   */
+  hosts?: string[];
   location: { city: string; country: string; venue?: string } | null;
   start: string;
   end: string;

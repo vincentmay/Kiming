@@ -738,6 +738,24 @@ day it earns money (HISTORY-PLAN §8). Kiming is non-commercial today. The downl
 - **Run it**: `scripts/history/README.md`. `history continue` is the monthly run: the broadcasts'
   new month, then as much of Lumbra as the month's 900,000 writes allow.
 
+## Organisers of events (since 2026-12-07)
+
+No source Kiming reads names who runs an event: PandaScore and Lichess leave it out, and only
+Trackmania's own rules say it. So the organisers are Kiming's own list
+(`packages/domain/src/organizers.ts`): an event is tied to one or more of them by the series its
+source files it under, its game and its year. The rules were checked against Liquipedia's pages
+on 2026-12-07 (one page each, read by hand); those pages taught two things a guess would have got
+wrong: the LPL is run by TJ Sports, not Riot Games, and events often have two organisers (The
+International 2025: Valve and PGL; RLCS since 2024: Epic Games and BLAST; Esports World Cup 2025:
+the EWC Foundation and ESL). On 2026-12-07 the rules covered 43% of PandaScore's series (by count),
+every large organiser among them; the regional long tail has no organiser. The organiser's mark is
+the one its namesake series carries (PandaScore's "PGL" league), else its letters.
+
+The organisers are set on the event when a source writes it (`ingest.ts`, `lichess.ts`), and each
+event is kept small once per organiser in the `hosted` table (`hosted.ts`), written only when the
+small copy changes. An organiser's page reads its rows and the winners' teams, never the events.
+After the rules change, `npx convex run hosted:backfill` walks every event once (about 5,200).
+
 ## Organisations' marks and their teams (since 2026-11-29)
 
 No source says which teams an organisation fields: PandaScore's teams carry no organisation,

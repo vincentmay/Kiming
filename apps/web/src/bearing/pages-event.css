@@ -210,6 +210,23 @@
     background: var(--hover);
   }
 }
+/* An organiser's line leads to their page. */
+.bx-e-chev {
+  color: var(--ink3);
+}
+/* Who runs it, in the line of facts under the event's name: each a link to their page. */
+.bx-e-host {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.35);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.2s;
+}
+@media (hover: hover) {
+  .bx-e-host:hover {
+    text-decoration-color: currentColor;
+  }
+}
 .bx-e-lgo + .bx-e-lgo .bx-e-li,
 .bx-e-lgo + .bx-e-li,
 .bx-e-li + .bx-e-lgo .bx-e-li {

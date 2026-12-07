@@ -25,6 +25,7 @@ import type * as forecasts from "../forecasts.js";
 import type * as grid from "../grid.js";
 import type * as health from "../health.js";
 import type * as history from "../history.js";
+import type * as hosted from "../hosted.js";
 import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as leaguepedia from "../leaguepedia.js";
@@ -91,6 +92,7 @@ declare const fullApi: ApiFromModules<{
   grid: typeof grid;
   health: typeof health;
   history: typeof history;
+  hosted: typeof hosted;
   http: typeof http;
   ingest: typeof ingest;
   leaguepedia: typeof leaguepedia;

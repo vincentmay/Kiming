@@ -71,7 +71,7 @@ a fact.
 | Later    | Football and other sports, through the same data model                                                           | Agreed   |
 | Platform | A web app that works on a phone (also installed to the iPhone home screen) and on a wide screen, with equal care | Agreed   |
 | Tabs     | Live, Schedule, Rankings, Following (section 4.1)                                                                | Agreed   |
-| Pages    | Match, event, season, team, player, organisation, a game's ranking, Compare, Settings, "Follow more"             | Built    |
+| Pages    | Match, event, season, team, player, organisation, organiser, a game's ranking, Compare, Settings, "Follow more"  | Built    |
 | Language | English                                                                                                          | Proposed |
 | Accounts | Optional, through Clerk, with follows synced through Convex (section 8)                                          | Agreed   |
 | Audience | One private user first; nothing in the design may assume that                                                    | Agreed   |
@@ -300,6 +300,13 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 
 ### 4.8 Team, player and organisation
 
+- **O1 (Built 2026-12-07, owner: "whatever is best").** Organiser (PGL, ESL, BLAST, Riot Games…):
+  one page per brand, as Liquipedia keeps them, each naming its owner (ESL: ESL FACEIT Group). Every
+  event of theirs Kiming has, across games and years, live and next first; who won each; totals
+  (events, prize money in US dollars, first event); who won most often; where it is based, since
+  when, its site. An event may have several organisers (The International 2025: Valve and PGL).
+  No source names organisers, so the list is Kiming's own (`packages/domain/src/organizers.ts`),
+  each rule with where it was checked; an event no rule covers has none rather than a guess.
 - **T1.** Team: mark, name, game, region; its organisation and the organisation's other teams; what
   is live and next; results and form; its Kiming rating with its history back to its first
   series (as it stood then), its peak year, and its last ten series and season against what the
