@@ -12,10 +12,12 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { usePrefs } from "../lib/prefs";
+import { forYou, gamesOf, liveNow } from "../lib/view";
 import { useSamplePlayer } from "./live";
 import { useAtlas } from "../lib/world";
 import { PLACES, homeOf, moveOf, placeOf } from "./moves";
@@ -113,7 +115,10 @@ function Chrome({
 }: {
   active: number;
   inner: boolean;
-  /** How many matches are being played, said on the Live tab. */
+  /**
+   * How many of the viewer's own matches are being played (what they follow and their games; a
+   * round of many chess boards is one), said on the Live tab.
+   */
   live?: number;
   /** Search needs the world; while it is on its way the button waits. */
   find?: boolean;
@@ -164,7 +169,7 @@ function Chrome({
             >
               <tab.icon size={21} strokeWidth={2} aria-hidden />
               {tab.label}
-              {i === 0 && live ? <small aria-label={`${live} live`}>{live}</small> : null}
+              {i === 0 && live ? <small aria-label={`${live} live for you`}>{live}</small> : null}
             </Link>
           ))}
         </nav>
@@ -312,8 +317,12 @@ export function Shell() {
   const atlas = useAtlas();
   // So do the page's description and its one address, for whatever reads the page as drawn.
   useEffect(() => sayHead(atlas, shown), [atlas, shown]);
+  const live = useMemo(() => {
+    const games = gamesOf(atlas);
+    return liveNow(atlas).filter((one) => forYou(atlas, one.match, games)).length;
+  }, [atlas]);
   return (
-    <Chrome active={active} inner={inner} live={atlas.live().length}>
+    <Chrome active={active} inner={inner} live={live}>
       <Origin value={TABS[active] ?? TABS[0]}>
         <main id="main" key={pageOf(atlas, shown)} className={`bx-page ${move.how}`}>
           <Outlet />

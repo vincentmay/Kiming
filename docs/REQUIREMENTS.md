@@ -174,8 +174,16 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   biggest live match (event tier, then how far into the event), else the viewer's next match
   (`apps/web/src/lib/view.ts`, `bearing/today.tsx`, `bearing/front.tsx`). A few words say why it is
   in front. When it ends it stays a moment, saying so, before the next one takes its place.
-- **L2.** Below it, what else is live and what comes next, grouped by event. A round of many boards
-  (chess) or divisions shows the viewer's own and the top few, with how many there are.
+- **L2 (Reworked 2026-12-07).** Under the card, "Live now": every match being played as a tile
+  (a round of many chess boards or divisions is one tile, by its top board; the viewer's own and
+  their games first). A press on a tile puts its match on the card: the card and its sky stay,
+  only what is on it changes. Pressing the page's own choice again goes back to it; there is no
+  separate way back. Then "Up next" (the next day and a half, a day at a time, the viewer's own
+  of the week, the ones that matter most where there are many) and "Results", with the events
+  under way beside them on a wide screen. Every row leads to its match.
+- **L2b (2026-12-07).** The number on the Live tab counts only what is the viewer's own: what
+  they follow and matches of their games (everything, while nothing is followed), a round of
+  many boards as one.
 - **L3.** Matches that only happen for the viewer if something else goes their way are said in
   those words ("if Vitality beat Aurora").
 - **L4.** Live can be narrowed to one game; the choice is kept on the device.

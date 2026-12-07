@@ -1,234 +1,226 @@
 /*
- * Live: one match on top, told in full, and below it every event once, each a card with its
- * matches around now: live, still to come day by day, and its latest results. A press on a match
- * puts it on top; the arrow at its end opens its page.
+ * Live: one match on the sky card, every other match being played as a tile under it (a press
+ * puts it on the card), then what is next and the latest results, with the events under way
+ * beside them on a wide screen.
  */
 
-/* The match on top. A new one comes in softly; the way back to the page's own choice under it. */
+/* The match on top. The card and its sky stay; only what is on it changes, softly. */
 .lv-stage {
   position: relative;
   scroll-margin-top: 88px;
 }
-.lv-stage-in {
-  animation: lv-in 0.34s var(--out) both;
+.lv-stage[data-swapped] .bx-stage-in {
+  animation: lv-swap 0.36s var(--out) both;
 }
-@keyframes lv-in {
+@keyframes lv-swap {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.99);
+    transform: translateY(6px);
+    filter: blur(3px);
   }
 }
-/* Under the match on top: every live game at once, and the way back to the page's own pick. */
-.lv-tools {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-.bx .lv-unpick,
-.bx .lv-multi {
-  display: flex;
+
+/* Live now: a tile for each match being played. */
+.lv-now > .bx-h2 {
+  margin-top: 26px;
   align-items: center;
+}
+.lv-now > .bx-h2 > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.lv-now > .bx-h2 > a {
   gap: 7px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--sunk);
-  color: var(--ink2);
-  font-size: 13px;
-  font-weight: 750;
-  transition:
-    background 0.18s,
-    color 0.18s,
-    transform 0.16s var(--out);
+  color: var(--accent);
 }
-.bx .lv-unpick:active,
-.bx .lv-multi:active {
-  transform: scale(0.97);
-}
-
-/* The events: two columns of cards on a wide screen, one on a phone. */
-.lv-board {
+.lv-tiles {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-  margin-top: 28px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
 }
-.lv-col {
+.bx .lv-tile {
+  position: relative;
   display: grid;
-  gap: 16px;
+  gap: 10px;
+  align-content: start;
   min-width: 0;
-}
-.lv-none {
-  margin: 28px 4px 0;
-}
-
-/* One event: its name and where it stands; its matches below. */
-.lv-card {
-  border-radius: var(--r-row);
+  padding: 13px 16px 14px;
+  border-radius: 20px;
   background: var(--surface);
   border: 1px solid var(--hair);
-  overflow: hidden;
-  min-width: 0;
-}
-.lv-card[data-mine] {
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--hair));
-}
-.lv-head,
-.lv-row,
-.lv-line,
-.bx .lv-all {
+  color: var(--ink);
+  text-align: left;
   -webkit-tap-highlight-color: transparent;
   transition:
     background 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s,
     transform 0.16s var(--out);
 }
-.lv-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 14px 12px 16px;
-  color: var(--ink);
+.bx .lv-tile:active {
+  transform: scale(0.98);
 }
-.lv-name {
-  min-width: 0;
-  flex: 1;
+/* The one on the card. */
+.bx .lv-tile[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.lv-tile-top {
   display: grid;
-  gap: 2px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
-/* A festival's section is at the end of its name ("London Chess Classic 2026: Masters"): the
-   name takes a second line rather than lose it. */
-.lv-name b,
-.lv-line > b {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.lv-name b {
-  font-size: 15.5px;
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
-}
-.lv-name small {
+.lv-tile-top > b {
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: 750;
   color: var(--ink2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.lv-aside {
-  flex: none;
+.lv-tile-top > small {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--ink2);
   white-space: nowrap;
 }
-.lv-aside[data-live] {
+.lv-tile[data-live] .lv-tile-top > small {
   color: var(--accent);
 }
-.lv-aside svg {
+.lv-tile .lv-side {
+  font-size: 14.5px;
+}
+.lv-tile-more {
+  margin-top: -2px;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--ink3);
 }
+.bx .lv-tiles-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px auto 0;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--sunk);
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 750;
+}
+.lv-tiles-all svg {
+  transition: transform 0.24s var(--out);
+}
+.lv-tiles-all svg[data-open] {
+  transform: rotate(180deg);
+}
 
-/* A part of a card: live, a day still to come, the results. */
-.lv-seg-h {
-  margin: 0;
-  padding: 12px 16px 4px;
-  font-size: 11.5px;
+/* What is next and the results, with the events beside them where there is room. */
+.lv-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 0 28px;
+  align-items: start;
+}
+.lv-main-col {
+  min-width: 0;
+}
+.lv-side-col {
+  min-width: 0;
+  position: sticky;
+  top: 88px;
+}
+.lv-none {
+  margin: 0 4px;
+}
+
+/* A day of matches still to come: its name, then its matches in one card. */
+.lv-day + .lv-day {
+  margin-top: 18px;
+}
+.lv-day-h {
+  margin: 0 4px 8px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--ink3);
 }
-.lv-seg-h[data-k="live"] {
-  color: var(--accent);
-}
+
+/* A list: one card, its rows apart by a hairline. */
 .lv-list {
   display: grid;
+  border-radius: var(--r-row);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  overflow: hidden;
 }
 
-/* A match: when on the left, the two sides one above the other, the score on the right, the way
-   to its page at the end. The whole row is the button that puts it on top. */
+/* A match: when on the left, the two sides one above the other with the score on the right and
+   the event under them; the whole row leads to the match. */
 .lv-row {
   position: relative;
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  min-height: 60px;
-  padding: 9px 6px 9px 16px;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 12px 12px 18px;
   color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s;
 }
-.lv-row::before {
+.lv-row + .lv-row::before,
+.lv-event + .lv-event::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 16px;
+  left: 18px;
   right: 0;
   border-top: 1px solid var(--hair);
-}
-.lv-seg-h + .lv-list > .lv-row:first-child::before {
-  display: none;
 }
 .bx .lv-pick {
   position: absolute;
   inset: 0;
   z-index: 0;
-  width: 100%;
   border-radius: 0;
-  background: transparent;
-  cursor: pointer;
 }
 .lv-row > :not(.lv-pick) {
   position: relative;
   z-index: 1;
   pointer-events: none;
 }
-.lv-row .lv-end,
 .lv-row .lv-veil,
 .lv-row .bx-later {
   pointer-events: auto;
 }
-/* The match on top: tinted where it stands in its card. */
-.lv-row[data-on] {
-  background: var(--accent-soft);
-}
-.lv-end {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.lv-go {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+.lv-row > .lv-end {
   color: var(--ink3);
   transition:
-    background 0.18s,
     color 0.18s,
-    transform 0.16s var(--out);
+    transform 0.18s var(--out);
 }
-.lv-go:active {
-  transform: scale(0.92);
+.lv-main {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
 }
 
 .lv-when {
   min-width: 0;
   display: grid;
   gap: 2px;
+  align-self: start;
+  padding-top: 1px;
 }
 .lv-when b {
   display: flex;
@@ -238,6 +230,7 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .lv-when small {
   font-size: 11.5px;
@@ -251,7 +244,7 @@
   color: var(--accent);
 }
 .lv-when[data-s="soon"] small {
-  color: var(--sunrise);
+  color: var(--accent);
 }
 
 .lv-pair {
@@ -283,6 +276,7 @@
   text-align: right;
   font-size: 16px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 /* The winner stands; the loser steps back. */
 .lv-side[data-k="won"] {
@@ -320,14 +314,25 @@
 .lv-pair:has(> .lv-veil) > .lv-side {
   padding-right: 88px;
 }
-.lv-pair:has(.lv-if) .lv-veil {
-  top: 28px;
+
+/* The event a row belongs to, small under it. */
+.lv-ev {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--ink3);
 }
+.lv-ev > .bx-meta {
+  min-width: 0;
+  font-size: 12.5px;
+}
+
 /* A match the viewer's team only reaches by winning another. */
 .lv-if {
   justify-self: start;
   max-width: 100%;
-  margin-top: 1px;
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -339,7 +344,32 @@
   text-overflow: ellipsis;
 }
 
-/* A field of many: its name, then its podium. */
+/* A whole round of many boards, as one row. */
+.lv-round {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+.lv-round > .bx-disc {
+  align-self: center;
+}
+.lv-round > b {
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.lv-round > small {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A field of many: its name, then its podium or who leads it. */
 .lv-field {
   min-width: 0;
   display: grid;
@@ -401,155 +431,146 @@
   flex: none;
 }
 
-/* The rest of a card's matches, and folding it away. */
-.bx .lv-all {
+/* An event under way: its mark, its name and where it stands, what of it is on now or next. */
+.lv-event {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 46px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: 13.5px;
-  font-weight: 750;
-}
-.bx .lv-all::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 16px;
-  right: 16px;
-  border-top: 1px solid var(--hair);
-}
-.lv-all svg {
-  transition: transform 0.24s var(--out);
-}
-.lv-all svg[data-open] {
-  transform: rotate(180deg);
-}
-
-/* The events further down, one line each, opened in place into their card. */
-.lv-more > .bx-h2 {
-  margin-top: 36px;
-}
-.lv-lines {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 10px;
-  align-items: start;
-}
-.lv-lines > .lv-card {
-  grid-column: 1 / -1;
-}
-.bx .lv-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  min-height: 58px;
-  padding: 10px 12px 10px 14px;
-  border-radius: var(--r-row);
-  background: var(--surface);
-  border: 1px solid var(--hair);
+  min-height: 64px;
+  padding: 11px 16px 11px 18px;
   color: var(--ink);
-  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s;
 }
-.lv-line > b {
-  font-size: 14px;
-  font-weight: 750;
-  letter-spacing: -0.01em;
+.lv-name {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+/* A festival's section is at the end of its name ("London Chess Classic 2026: Masters"): the
+   name takes a second line rather than lose it. */
+.lv-name > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
   line-height: 1.25;
 }
-.lv-line > span {
+.lv-name > .bx-meta {
+  font-size: 12.5px;
+}
+.lv-aside {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 800;
   color: var(--ink2);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.lv-line > span[data-live] {
+.lv-aside[data-live] {
   color: var(--accent);
 }
-.lv-line > svg {
+.lv-aside > span {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+.lv-aside small {
+  font-size: 11.5px;
+  font-weight: 700;
   color: var(--ink3);
 }
 
 /* Pressed, pointed at, reached by keyboard. */
 @media (hover: hover) {
-  .lv-head:hover,
   .lv-row:has(> .lv-pick:hover),
-  .bx .lv-line:hover,
-  .bx .lv-all:hover {
+  .lv-event:hover {
     background: var(--hover);
   }
-  .lv-row[data-on]:has(> .lv-pick:hover) {
-    background: color-mix(in srgb, var(--accent-soft) 80%, var(--hover));
-  }
-  .lv-head:hover .lv-aside svg,
-  .lv-go:hover {
+  .lv-row:has(> .lv-pick:hover) > .lv-end {
     color: var(--ink);
+    transform: translateX(2px);
   }
-  .lv-go:hover {
-    background: var(--sunk);
+  .bx .lv-tile:hover {
+    border-color: color-mix(in srgb, var(--ink) 22%, transparent);
   }
-  .bx .lv-unpick:hover {
+  .bx .lv-tile[aria-pressed="true"]:hover {
+    border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .bx .lv-tiles-all:hover {
     color: var(--ink);
-  }
-  .bx .lv-multi:hover {
-    background: var(--hover);
   }
 }
-.lv-head:active,
 .lv-row:has(> .lv-pick:active),
-.bx .lv-line:active {
+.lv-event:active {
   background: var(--hover);
 }
-.lv-head:focus-visible,
 .bx .lv-pick:focus-visible,
-.bx .lv-all:focus-visible {
+.lv-event:focus-visible {
   outline-offset: -3px;
 }
-.lv-card:has(> .lv-head:focus-visible) {
+.lv-list:has(:focus-visible) {
   overflow: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv-stage-in {
+  .lv-stage[data-swapped] .bx-stage-in {
     animation: none;
   }
 }
 
-@media (max-width: 899.98px) {
+/* Narrower: the events go under the lists. */
+@media (max-width: 1099.98px) {
   .lv-board {
-    margin-top: 20px;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .lv-col {
-    gap: 12px;
-  }
-  .lv-row {
-    grid-template-columns: 58px minmax(0, 1fr) auto;
-    padding: 9px 4px 9px 14px;
-    gap: 8px;
-  }
-  .lv-row::before {
-    left: 14px;
-  }
-  .lv-head {
-    padding: 12px 10px 11px 14px;
-  }
-  .lv-seg-h {
-    padding: 11px 14px 3px;
-  }
-  .lv-more > .bx-h2 {
-    margin-top: 28px;
+  .lv-side-col {
+    position: static;
   }
 }
-.bx .lv-multi {
-  color: var(--accent);
+
+/* A phone: the tiles become a row to swipe, the rows a little tighter. */
+@media (max-width: 699.98px) {
+  .lv-now > .bx-h2 {
+    margin-top: 20px;
+  }
+  .lv-tiles {
+    display: flex;
+    gap: 10px;
+    margin: 0 -12px;
+    padding: 0 12px 4px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 12px;
+    scrollbar-width: none;
+  }
+  .lv-tiles::-webkit-scrollbar {
+    display: none;
+  }
+  .bx .lv-tile {
+    flex: 0 0 min(78vw, 280px);
+    scroll-snap-align: start;
+  }
+  .lv-row {
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 11px 8px 11px 14px;
+  }
+  .lv-row + .lv-row::before,
+  .lv-event + .lv-event::before {
+    left: 14px;
+  }
+  .lv-event {
+    padding: 10px 14px;
+  }
 }
