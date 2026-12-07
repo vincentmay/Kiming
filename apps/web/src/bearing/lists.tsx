@@ -9,6 +9,8 @@ import {
   dateRange,
   form,
   inkFor,
+  isTopEvent,
+  prominence,
   signatureOf,
   winnerOf,
 } from "@bearing/domain";
@@ -296,7 +298,7 @@ export function Schedule({
       facts.set(k, d);
     }
     // A festival's sections (Masters, Swiss, Juniors) are one thing on a calendar.
-    const families = new Map<string, EventSpan & { tier: number }>();
+    const families = new Map<string, EventSpan & { weight: number }>();
     for (const t of atlas.world.tournaments) {
       if (game && t.discipline !== game) continue;
       if (t.end < from || t.start > to) continue;
@@ -308,20 +310,20 @@ export function Schedule({
       // The year is the calendar's own.
       const name = nameParts(t).head.replace(/\s+20\d\d(?:[/-]\d{2,4})?$/, "");
       const k = `${t.discipline}|${name}`;
-      const tier = "SABCD".indexOf(t.tier);
+      const weight = prominence(atlas, t);
       const had = families.get(k);
-      if (!had) families.set(k, { t, name, start: t.start, end: t.end, own, tier });
+      if (!had) families.set(k, { t, name, start: t.start, end: t.end, own, weight });
       else {
         if (t.start < had.start) had.start = t.start;
         if (t.end > had.end) had.end = t.end;
-        if (tier < had.tier) Object.assign(had, { t, tier });
+        if (weight > had.weight) Object.assign(had, { t, weight });
         had.own ||= own;
       }
     }
     spans.push(
       ...[...families.values()].sort(
         (x, y) =>
-          Number(y.own) - Number(x.own) || x.tier - y.tier || x.start.localeCompare(y.start),
+          Number(y.own) - Number(x.own) || y.weight - x.weight || x.start.localeCompare(y.start),
       ),
     );
   }
@@ -349,10 +351,13 @@ export function Schedule({
     atlas.world.follows.filter((f) => f.kind === "tournament").map((f) => f.id),
   );
   // The viewer's own games come before the rest, as their own leagues do in a football app;
-  // within them, and then among the rest, the bigger events first.
+  // within them, and then among the rest, the bigger events first (`prominence`: the tier, the
+  // event's name, its field), so a World Championship stands above a small event of its tier.
   const games = followedGames(atlas);
-  const tier = (t: Tournament) =>
-    (games.size && !games.has(t.discipline) ? 5 : 0) + "SABCD".indexOf(t.tier);
+  const theirs = (t: Tournament) => !games.size || games.has(t.discipline);
+  const tier = (t: Tournament) => (theirs(t) ? 0 : 100_000) - prominence(atlas, t);
+  // Events of a size: a few points of field or prize do not put a finished event above a live one.
+  const size = (t: Tournament) => Math.round(tier(t) / 100);
 
   // The day's matches, event by event, the way a sports app lists its leagues: what the viewer
   // follows, then the biggest events, and among events of a size what is live, then what is
@@ -374,13 +379,14 @@ export function Schedule({
     .sort(
       (x, y) =>
         Number(y.own) - Number(x.own) ||
-        tier(x.t) - tier(y.t) ||
+        size(x.t) - size(y.t) ||
         x.state - y.state ||
+        tier(x.t) - tier(y.t) ||
         x.list[0]!.scheduledAt.localeCompare(y.list[0]!.scheduledAt),
     );
   // What leads the day in full: what the viewer follows and the top events, and on a day without
   // either the first two. Every other event is one line, opened in place.
-  const leads = blocks.filter((b, i) => b.own || tier(b.t) === 0 || i < 2);
+  const leads = blocks.filter((b, i) => b.own || (theirs(b.t) && isTopEvent(atlas, b.t)) || i < 2);
   const others = blocks.filter((b) => !leads.includes(b));
 
   // The events with nothing on this day, which no block leads to: those running, and those

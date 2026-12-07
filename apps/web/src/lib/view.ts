@@ -1,5 +1,5 @@
 import type { Atlas, Match } from "@bearing/domain";
-import { seriesScore, winnerOf } from "@bearing/domain";
+import { isTopEvent, matchProminence, seriesScore, winnerOf } from "@bearing/domain";
 
 export interface Upcoming {
   match: Match;
@@ -7,23 +7,26 @@ export interface Upcoming {
   conditional?: { competitorId: string; via: Match };
 }
 
-const TIER = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
-
-/** The better of two live matches to lead with: a team game before a single player, then the higher tier. */
-function byWeight(atlas: Atlas) {
+/**
+ * The better of two matches: the one that matters more (`matchProminence`: its event, and how
+ * late in it the match is), so a World Championship game comes before a group-stage series.
+ * Of two that matter alike, a team game before a single player's board, then the one further
+ * into its stage.
+ */
+export function byWeight(atlas: Atlas) {
   return (a: Match, b: Match) => {
-    const ta = atlas.tournamentOf(a);
-    const tb = atlas.tournamentOf(b);
-    const teamA = atlas.discipline(ta.discipline).competitor === "team" ? 0 : 1;
-    const teamB = atlas.discipline(tb.discipline).competitor === "team" ? 0 : 1;
-    // Of two matches of the same standing, the one further into its event counts for more:
-    // a final before a quarterfinal.
+    const team = (m: Match) =>
+      atlas.discipline(atlas.tournamentOf(m).discipline).competitor === "team" ? 0 : 1;
     const depth = (m: Match) => {
       const rounds = atlas.stageOf(m).rounds;
       const at = rounds.findIndex((r) => r.id === m.roundId);
       return at < 0 ? 0 : rounds.length - at;
     };
-    return teamA - teamB || TIER[ta.tier] - TIER[tb.tier] || depth(a) - depth(b);
+    return (
+      matchProminence(atlas, b) - matchProminence(atlas, a) ||
+      team(a) - team(b) ||
+      depth(a) - depth(b)
+    );
   };
 }
 
@@ -50,36 +53,46 @@ export function gamesOf(atlas: Atlas): Set<string> {
 }
 
 /**
- * Of two matches, the one of a game the viewer follows comes first, as their own leagues come
- * first in a football app; then the better of the two (`byWeight`).
+ * The match to look at first:
+ * 1. something the viewer follows that is live;
+ * 2. a live match at the very top of one of their games (My games, and the games of what they
+ *    follow);
+ * 3. the next thing they follow, where it begins within twelve hours;
+ * 4. a match at the very top of one of their games that begins within twelve hours: the World
+ *    Championship game this afternoon before a starred team's match on Friday;
+ * 5. the next thing they follow, however far off;
+ * 6. a live match at the top of any game; then whatever else is live or coming.
  */
-export function byInterest(atlas: Atlas) {
-  const games = gamesOf(atlas);
-  const weight = byWeight(atlas);
-  const theirs = (m: Match) => (!games.size || games.has(atlas.tournamentOf(m).discipline) ? 0 : 1);
-  return (a: Match, b: Match) =>
-    Number(atlas.isFollowed(b)) - Number(atlas.isFollowed(a)) ||
-    theirs(a) - theirs(b) ||
-    weight(a, b);
-}
-
-/**
- * The match to look at first. Something the viewer follows that is live; failing that, a live
- * match at the very top of a game they follow; failing that, the next thing the viewer follows;
- * then a live match at the top of any game; and only then whatever else is live or coming.
- */
-export function leadMatch(atlas: Atlas, mine: Upcoming[]): Match | undefined {
+export function leadMatch(
+  atlas: Atlas,
+  mine: Upcoming[],
+  now = Date.parse(atlas.world.now),
+): Match | undefined {
   const live = atlas.live();
   const followed = live.filter((m) => atlas.isFollowed(m)).sort(byWeight(atlas))[0];
   if (followed) return followed;
   const games = gamesOf(atlas);
-  const tops = live.filter((m) => atlas.tournamentOf(m).tier === "S").sort(byWeight(atlas));
-  const ours = tops.find((m) => !games.size || games.has(atlas.tournamentOf(m).discipline));
+  const ourGame = (m: Match) => !games.size || games.has(atlas.tournamentOf(m).discipline);
+  const top = (m: Match) => isTopEvent(atlas, atlas.tournamentOf(m));
+  const tops = live.filter(top).sort(byWeight(atlas));
+  const ours = tops.find(ourGame);
   if (ours) return ours;
+  const soon = now + 12 * 60 * 60 * 1000;
   const next = mine.find((u) => !u.conditional)?.match;
+  if (next && Date.parse(next.scheduledAt) <= soon) return next;
+  const big = atlas
+    .upcoming()
+    .filter(
+      (m) =>
+        Date.parse(m.scheduledAt) <= soon &&
+        m.sides.every((s) => s.competitorId) &&
+        top(m) &&
+        ourGame(m),
+    )
+    .sort(byWeight(atlas))[0];
+  if (big) return big;
   if (next) return next;
-  const top = tops[0];
-  if (top) return top;
+  if (tops[0]) return tops[0];
   if (live.length) return [...live].sort(byWeight(atlas))[0];
   // Nothing is on: of what begins within a day of the next match, the one that matters most.
   const coming = atlas.upcoming().filter((m) => m.sides.every((s) => s.competitorId));
@@ -148,22 +161,14 @@ export function boardOf(atlas: Atlas, match: Match): number {
   return at < 0 ? Number.MAX_SAFE_INTEGER : at;
 }
 
-/** What is coming up that the viewer does not follow: the top of each game first, then by time. */
-export function elsewhere(atlas: Atlas, skip: Set<string>, limit: number): Match[] {
-  // The viewer's own games first, then the top of every game.
-  const games = gamesOf(atlas);
-  const theirs = (m: Match) => (!games.size || games.has(atlas.tournamentOf(m).discipline) ? 0 : 1);
-  return atlas
-    .upcoming()
-    .filter((m) => !skip.has(m.id) && !atlas.isFollowed(m) && m.sides.every((s) => s.competitorId))
-    .sort(
-      (a, b) =>
-        theirs(a) - theirs(b) ||
-        TIER[atlas.tournamentOf(a).tier] - TIER[atlas.tournamentOf(b).tier] ||
-        a.scheduledAt.localeCompare(b.scheduledAt),
-    )
-    .slice(0, limit * 6)
-    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+/**
+ * What a match coming up is worth now: how much it matters, less the longer it is off. Past
+ * the first twelve hours, each hour costs 4, so a Major's quarterfinal in three days still
+ * comes before a group-stage series today, and a league in a month does not crowd out the week.
+ */
+export function soonWeight(atlas: Atlas, m: Match, now = Date.parse(atlas.world.now)): number {
+  const hours = (Date.parse(m.scheduledAt) - now) / 3_600_000;
+  return matchProminence(atlas, m) - 4 * Math.max(0, hours - 12);
 }
 
 /** Matches whose winner feeds into `match`. */
@@ -189,14 +194,6 @@ export function upcomingForYou(atlas: Atlas): Upcoming[] {
     }
   }
   return out;
-}
-
-/** Results for followed things, newest first. */
-export function recentForYou(atlas: Atlas, limit = 6): Match[] {
-  return atlas
-    .recent()
-    .filter((m) => atlas.isFollowed(m))
-    .slice(0, limit);
 }
 
 export function scoreLine(match: Match): string {
