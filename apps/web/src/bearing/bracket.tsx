@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowDownRight, ArrowRight } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "./board";
+import { type Placed, decided, feedsOf } from "./bracket-feeds";
 import { useWidth } from "./swiss";
 import { Disc, Later, Ping, Tick, revealed } from "./ui";
 import "./pages-bracket.css";
@@ -25,31 +26,6 @@ const HEAD = 30;
 /** How much of the next round shows at the edge, so that it is plain there is more that way. */
 const PEEK = 36;
 
-/** Where a match is drawn, and how it is called where another match points to it. */
-interface Placed {
-  match: Match;
-  part: number;
-  column: number;
-  x: number;
-  y: number;
-  /** Short, for a mark: "SF1", "LBR2·1". */
-  code: string;
-  /** In words, for a reader: "Semifinals 1". */
-  title: string;
-}
-
-/** How a side got into a match: from which match, as its winner or its loser. */
-interface Feed {
-  from: Placed;
-  kind: "won" | "lost";
-  /** The side's row in the match it went to; -1 while that is not known. */
-  row: number;
-  /** Who came this way, once the match it came from is decided. */
-  team?: string;
-  /** Drawn as a line from the match before; else said with a mark at the side. */
-  drawn: boolean;
-}
-
 interface Part {
   rounds: { round: Round; matches: Match[] }[];
   placed: Placed[];
@@ -57,8 +33,6 @@ interface Part {
   /** The match for third place, which stands under the final with no lines to it. */
   third?: Placed;
 }
-
-const decided = (m: Match) => m.status === "finished" && !m.veiled;
 
 /**
  * Lays one part of a bracket out. Each round is a column; a match sits level with the middle of
@@ -201,64 +175,6 @@ function nameAll(parts: Part[]): Map<string, string> {
       p.third.title = "Third place";
     }
   return named;
-}
-
-/**
- * Every way into every match, and the row each fills. A side whose team is known takes the way
- * that team came; a side still to be filled takes, in order, what is left. A line keeps the row
- * on its own side of the plate: from above to the upper row, from below to the lower.
- */
-function feedsOf(all: Placed[], tree: TreeRead, thirdId: string | undefined) {
-  const at = new Map(all.map((p) => [p.match.id, p]));
-  const into = new Map<string, Feed[]>();
-  const flipped = new Set<string>();
-  for (const from of all) {
-    const link = tree.links[from.match.id];
-    if (!link) continue;
-    for (const kind of ["won", "lost"] as const) {
-      const to = at.get((kind === "won" ? link.winner : link.loser) ?? "");
-      if (!to || to === from) continue;
-      const w = decided(from.match) ? treeWinner(tree, from.match) : undefined;
-      const team =
-        typeof w === "number"
-          ? from.match.sides[kind === "won" ? w : 1 - w]?.competitorId
-          : undefined;
-      const drawn =
-        kind === "won" &&
-        to.part === from.part &&
-        to.column === from.column + 1 &&
-        to.match.id !== thirdId;
-      const list = into.get(to.match.id) ?? [];
-      list.push({ from, kind, row: -1, team: team ?? undefined, drawn });
-      into.set(to.match.id, list);
-    }
-  }
-  for (const [id, feeds] of into) {
-    const to = at.get(id)!;
-    const sides = to.match.sides;
-    const taken = new Set<number>();
-    const claim = (f: Feed, row: number) => {
-      if (row < 0 || row > 1 || taken.has(row)) return;
-      f.row = row;
-      taken.add(row);
-    };
-    for (const f of feeds) {
-      const byTeam = f.team ? sides.findIndex((s) => s.competitorId === f.team) : -1;
-      const played = sides.findIndex(
-        (s) =>
-          !!s.competitorId && f.from.match.sides.some((o) => o.competitorId === s.competitorId),
-      );
-      claim(f, byTeam >= 0 ? byTeam : played);
-    }
-    for (const f of feeds)
-      if (f.row < 0 && f.drawn) claim(f, f.from.y + TILE / 2 <= to.y + TILE / 2 ? 0 : 1);
-    for (const f of feeds) if (f.row < 0) claim(f, taken.has(0) ? 1 : 0);
-    // Lines never cross: whoever came in from above is drawn in the upper row. Where the
-    // source lists the two the other way round, the plate shows them turned over.
-    const line = feeds.find((f) => f.drawn && f.row >= 0);
-    if (line && line.row !== (line.from.y + TILE / 2 <= to.y + TILE / 2 ? 0 : 1)) flipped.add(id);
-  }
-  return { into, flipped };
 }
 
 /**
