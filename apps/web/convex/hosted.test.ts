@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 
@@ -25,6 +25,27 @@ function event(id: string, name: string, series: string, start: string, end: str
 }
 
 describe("organisers' pages", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("the backfill works a hundred events a run and goes on by itself to the last", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 250; i++) {
+        const day = `2025-01-${String((i % 28) + 1).padStart(2, "0")}`;
+        const e = event(`e${i}`, `PGL Event ${i}`, "PGL", day, day);
+        await ctx.db.insert("tournaments", { key: e.id, end: e.end, doc: e });
+      }
+    });
+    await t.mutation(internal.hosted.backfill, {});
+    const rows = () => t.run((ctx) => ctx.db.query("hosted").collect());
+    expect(await rows()).toHaveLength(100);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await rows()).toHaveLength(250);
+  });
+
   test("the backfill finds each event's organisers and a page lists them, latest first", async () => {
     const t = convexTest(schema, modules);
     await t.run(async (ctx) => {
