@@ -1,0 +1,1011 @@
+/*
+ * The multi-view: many games on one screen. The tiles are drawn at the size the layout works
+ * out for them (`fit` in watch.tsx); everything inside a tile is measured against its own
+ * width, so that a board of 170 pixels and one of 600 read the same.
+ */
+
+/* The page may take more of a wide screen than the usual column. */
+.bx-page:has(> .wv-root) {
+  max-width: min(1720px, 100%);
+}
+
+.wv-root {
+  --wv-gap: 12px;
+}
+
+.wv-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin: 8px 4px 18px;
+}
+.wv-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.wv-head p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.wv-head p .bx-ping {
+  margin-right: 2px;
+}
+
+.wv-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bx .wv-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.16s var(--out);
+}
+@media (hover: hover) {
+  .bx .wv-chip:hover {
+    background: color-mix(in srgb, var(--sunk) 80%, var(--ink));
+  }
+}
+.bx .wv-chip:active {
+  transform: scale(0.96);
+}
+.bx .wv-chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+/* ---- Sections ---- */
+
+/*
+ * The wall: one grid of columns the size `fit` works out. Each event takes as many of them as
+ * it has games, so that events of one game or two stand side by side rather than each on a
+ * row of its own; its heading and its tiles keep to its columns.
+ */
+.wv-wall {
+  display: grid;
+  gap: 24px var(--wv-gap);
+  justify-content: center;
+  grid-auto-flow: row dense;
+}
+.wv-wall > .wv-sec {
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: var(--wv-gap);
+  align-content: start;
+  min-width: 0;
+}
+.wv-wall .wv-sh {
+  grid-column: 1 / -1;
+  margin-bottom: -2px;
+  min-width: 0;
+}
+.wv-cell {
+  display: grid;
+  min-width: 0;
+}
+/*
+ * An event in one column keeps its heading on one line, so that the tiles of a row start
+ * level; its name gives way first.
+ */
+.wv-sec[data-narrow] > .wv-sh {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.wv-sec[data-narrow] > .wv-sh > * {
+  flex: none;
+}
+.wv-sec[data-narrow] > .wv-sh > .wv-sh-name {
+  flex: 0 1 auto;
+}
+.wv-rail .wv-sec + .wv-sec {
+  margin-top: 18px;
+}
+.wv-sh {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-height: 32px;
+  margin: 0 4px 10px;
+  font-size: 14px;
+}
+.wv-sh[data-compact] {
+  font-size: 13px;
+  margin-bottom: 8px;
+  gap: 4px 10px;
+}
+.wv-sh-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  border-radius: 8px;
+  transition: opacity 0.2s;
+}
+.wv-sh-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wv-sh-name svg {
+  color: var(--ink3);
+  flex: none;
+}
+@media (hover: hover) {
+  .wv-sh-name:hover {
+    opacity: 0.7;
+  }
+}
+.wv-sh-round {
+  color: var(--ink2);
+  font-weight: 600;
+}
+.wv-sh-more {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.wv-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wv-round {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+/* How a round went: White's wins, the draws, Black's wins, in that order. */
+.wv-roundbar {
+  display: inline-flex;
+  width: 84px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.wv-roundbar i {
+  height: 100%;
+  transition: width 0.6s var(--out);
+}
+.wv-roundbar i[data-k="w"] {
+  background: #f4f4f6;
+}
+.wv-roundbar i[data-k="d"] {
+  background: #8b8e98;
+}
+.wv-roundbar i[data-k="b"] {
+  background: #2a2c33;
+}
+
+/* ---- The grid ---- */
+
+.wv-grid {
+  display: grid;
+  gap: var(--wv-gap);
+  justify-content: center;
+}
+.wv-grid[data-mini] {
+  justify-content: stretch;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+/* ---- A tile ---- */
+
+.wv-tile {
+  position: relative;
+  container-type: inline-size;
+  min-width: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow:
+    var(--sh),
+    inset 0 0 0 1px var(--hair);
+  animation: wv-in 0.38s var(--out) backwards;
+  transition:
+    box-shadow 0.25s var(--out),
+    transform 0.25s var(--out),
+    opacity 0.3s;
+  /* A tile scrolled far out of sight costs nothing to draw. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+@keyframes wv-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@media (hover: hover) {
+  .wv-tile:hover {
+    box-shadow:
+      var(--sh),
+      inset 0 0 0 1.5px var(--edge);
+    transform: translateY(-1px);
+  }
+}
+.wv-tile[data-on] {
+  box-shadow:
+    var(--sh),
+    inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.wv-tile[data-fresh] {
+  box-shadow:
+    var(--sh),
+    0 0 0 2px var(--accent),
+    0 0 28px -4px var(--accent);
+  animation: wv-fresh 1.2s var(--out) 2;
+}
+@keyframes wv-fresh {
+  40% {
+    box-shadow:
+      var(--sh),
+      0 0 0 3px var(--accent),
+      0 0 40px 0 var(--accent);
+  }
+}
+.wv-tile[data-done]:not([data-fresh]) {
+  opacity: 0.62;
+}
+@media (hover: hover) {
+  .wv-tile[data-done]:hover {
+    opacity: 1;
+  }
+}
+
+/* The whole tile is the press that puts it in focus; its tools stand above that. */
+.bx .wv-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  cursor: zoom-in;
+}
+.bx .wv-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wv-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s var(--out);
+}
+.wv-tile:hover .wv-tools,
+.wv-tile:focus-within .wv-tools {
+  opacity: 1;
+  transform: none;
+}
+/* Without a pointer that hovers, the tools are always there. */
+@media (hover: none) {
+  .wv-tools {
+    opacity: 1;
+    transform: none;
+  }
+}
+.bx .wv-tool {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  color: #fff;
+  background: rgb(10 12 20 / 0.62);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  transition:
+    background 0.18s,
+    transform 0.14s var(--out);
+}
+@media (hover: hover) {
+  .bx .wv-tool:hover {
+    background: rgb(10 12 20 / 0.85);
+  }
+}
+.bx .wv-tool:active {
+  transform: scale(0.92);
+}
+.bx .wv-tool[data-k="on"] {
+  background: var(--k-indigo-300);
+  color: var(--k-indigo-950);
+}
+.wv-tool svg[data-fill] {
+  fill: currentColor;
+}
+
+/* ---- A board of chess ---- */
+
+.wv-chess {
+  display: grid;
+  gap: 6px;
+  padding: 10px 10px 8px;
+}
+.wv-seat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+  font-size: clamp(11.5px, 4.6cqi, 14.5px);
+  white-space: nowrap;
+}
+.wv-seat .bx-flag {
+  margin-right: 0;
+}
+.wv-seat i {
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-style: normal;
+  font-size: 0.78em;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.wv-seat b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.wv-seat small {
+  flex: none;
+  color: var(--ink3);
+  font-size: 0.86em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.wv-clock {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 7px;
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--sunk);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.wv-clock[data-on] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.wv-clock[data-low] {
+  background: #e5484d;
+  color: #fff;
+}
+.wv-clock[data-low][data-on] {
+  animation: bx-low 1s ease-in-out infinite;
+}
+
+.wv-boardrow {
+  display: flex;
+  gap: 5px;
+}
+.wv-eval {
+  flex: none;
+  position: relative;
+  width: clamp(5px, 2.2cqi, 9px);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #26262c;
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.wv-eval i {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--w);
+  background: #f4f4f6;
+  transition: height 0.7s cubic-bezier(0.25, 1, 0.3, 1);
+}
+.wv-eval::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto 0;
+  height: 1px;
+  background: rgb(128 128 128 / 0.55);
+}
+.bx-chess.wv-cb {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+.wv-cb .bx-board {
+  border-radius: 8px;
+  pointer-events: none;
+}
+.wv-cb .bx-squares u {
+  display: none;
+}
+/* Forty boards are not forty layers: a piece is lifted only while it moves. */
+.wv-cb .bx-men img {
+  will-change: auto;
+}
+.wv-result {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 0.2em 0.6em;
+  border-radius: 999px;
+  font-size: clamp(14px, 8cqi, 30px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+  background: rgb(10 12 20 / 0.7);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+  animation: wv-pop 0.42s var(--spring) backwards;
+}
+@keyframes wv-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+.wv-veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgb(10 12 20 / 0.45);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.wv-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+  padding: 0 2px;
+  color: var(--ink3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.wv-foot .bx-ping {
+  transform: scale(0.85);
+}
+
+.wv-tile[data-mini] {
+  border-radius: 16px;
+}
+.wv-chess[data-mini] {
+  padding: 7px 7px 5px;
+  gap: 4px;
+}
+.wv-chess[data-mini] .wv-seat small,
+.wv-chess[data-mini] .wv-seat i {
+  display: none;
+}
+
+/* ---- A match of a team game ---- */
+
+.wv-match {
+  overflow: hidden;
+}
+.wv-screen {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(
+      70% 90% at 12% 100%,
+      color-mix(in srgb, var(--ca) 55%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      70% 90% at 88% 100%,
+      color-mix(in srgb, var(--cb) 55%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      90% 70% at 50% 0%,
+      color-mix(in srgb, var(--ev) 40%, transparent),
+      transparent 75%
+    ),
+    #05070f;
+}
+.wv-screen iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+.wv-duel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4cqi;
+  width: 100%;
+  padding: 0 5cqi;
+}
+.wv-side {
+  display: grid;
+  justify-items: center;
+  gap: 2.4cqi;
+  min-width: 0;
+  text-align: center;
+  transition: opacity 0.3s;
+}
+.wv-side b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(12px, 4.4cqi, 22px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.5);
+}
+.wv-side[data-lost] {
+  opacity: 0.5;
+}
+.wv-mid {
+  display: grid;
+  justify-items: center;
+  gap: 1.6cqi;
+}
+.wv-num {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.18em;
+  font-size: clamp(26px, 12cqi, 76px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.wv-num i {
+  font-style: normal;
+  opacity: 0.5;
+}
+.wv-time,
+.wv-words {
+  font-size: clamp(16px, 6cqi, 34px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.wv-mid small {
+  max-width: 34cqi;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(11px, 3.4cqi, 15px);
+  font-weight: 700;
+  color: rgb(255 255 255 / 0.78);
+}
+.wv-field {
+  display: grid;
+  gap: 1.4cqi;
+  width: min(86%, 420px);
+  font-size: clamp(12px, 4cqi, 18px);
+}
+.wv-field > div {
+  display: flex;
+  align-items: center;
+  gap: 2.4cqi;
+}
+.wv-field > div > span {
+  width: 1.4em;
+  text-align: right;
+  opacity: 0.6;
+  font-weight: 700;
+}
+.wv-field b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+}
+.wv-field em {
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.wv-field small {
+  text-align: center;
+  opacity: 0.75;
+  font-weight: 700;
+}
+
+.wv-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.wv-where {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.wv-where b,
+.wv-where small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wv-where b {
+  font-weight: 800;
+}
+.wv-where small {
+  color: var(--ink3);
+  font-weight: 600;
+  font-size: 12px;
+}
+.wv-mini-score {
+  margin-left: auto;
+  font-weight: 800;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.wv-maps {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.wv-maps span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--sunk);
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wv-maps span[data-k="now"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.wv-maps span[data-k="open"] {
+  opacity: 0.55;
+}
+.wv-maps i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.wv-maps b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.wv-match[data-mini] .wv-bar {
+  min-height: 0;
+  padding: 6px 10px;
+}
+/* On a match's screen the maps stand at its foot, as a broadcast's lower third. */
+.wv-screen > .wv-maps {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4cqi;
+  margin: 0;
+  justify-content: center;
+  padding: 0 10px;
+}
+.wv-screen > .wv-maps span {
+  background: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.8);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.wv-screen > .wv-maps span[data-k="now"] {
+  background: rgb(255 255 255 / 0.9);
+  color: var(--k-indigo-950);
+}
+.wv-screen > .wv-maps b {
+  color: inherit;
+}
+.wv-screen:has(> .wv-maps) > .wv-duel {
+  margin-bottom: 9cqi;
+}
+
+/* ---- One game in focus, the others beside it ---- */
+
+.wv-split {
+  display: grid;
+  gap: 20px;
+}
+.wv-split[data-wide] {
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  align-items: start;
+}
+.wv-focus {
+  min-width: 0;
+  animation: wv-in 0.4s var(--out) backwards;
+}
+/* A game alone on the screen is as large as the window lets it be, and no larger. */
+.wv-focus[data-alone] .wv-mfocus {
+  max-width: min(100%, calc((100dvh - 300px) * 16 / 9));
+  margin-inline: auto;
+}
+.wv-focus .bx-chess {
+  max-width: none;
+}
+.wv-rail {
+  min-width: 0;
+}
+.wv-split[data-wide] .wv-rail {
+  position: sticky;
+  top: 84px;
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+  padding: 2px 4px 12px;
+  margin: -2px -4px 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.wv-split:not([data-wide]) .wv-rail .wv-grid {
+  justify-content: start;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(150px, 42%);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 2px 2px 10px;
+  scrollbar-width: none;
+}
+.wv-split:not([data-wide]) .wv-rail .wv-tile {
+  scroll-snap-align: start;
+}
+
+.wv-mfocus {
+  display: grid;
+  gap: 14px;
+}
+.wv-mfocus .wv-maps {
+  margin: 0;
+  justify-content: center;
+}
+.wv-mfocus > .wv-duel {
+  color: var(--ink);
+  container-type: inline-size;
+}
+.wv-mfocus > .wv-duel .wv-side b {
+  text-shadow: none;
+}
+.wv-mfocus > .wv-duel .wv-mid small {
+  color: var(--ink2);
+}
+.wv-screen-big {
+  border-radius: var(--r-card);
+  container-type: inline-size;
+  box-shadow: var(--sh);
+}
+.wv-screen-big > .wv-duel {
+  margin-bottom: 6%;
+}
+.bx .wv-play {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px 0 16px;
+  border-radius: 22px;
+  color: var(--k-indigo-950);
+  background: #fff;
+  font-weight: 800;
+  font-size: 14.5px;
+  white-space: nowrap;
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.6);
+  transition: transform 0.16s var(--out);
+}
+.bx .wv-play:active {
+  transform: scale(0.97);
+}
+.wv-play svg[data-fill] {
+  fill: currentColor;
+}
+.wv-none {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink2);
+}
+
+/* ---- Nothing to show ---- */
+
+.wv-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 56px 16px 24px;
+  text-align: center;
+  color: var(--ink2);
+}
+.wv-empty h1 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+/* ---- Choosing the games ---- */
+
+.wv-pick-acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.wv-pick-sec + .wv-pick-sec {
+  margin-top: 16px;
+}
+.wv-pick-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.wv-pick-h b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wv-pick-h small {
+  color: var(--ink3);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bx .wv-pick-h button {
+  margin-left: auto;
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.wv-pick ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.bx .wv-pick li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 14px;
+  transition: background 0.16s;
+}
+@media (hover: hover) {
+  .bx .wv-pick li button:hover {
+    background: var(--hover);
+  }
+}
+.bx .wv-pick li button:disabled {
+  opacity: 0.6;
+}
+.wv-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  transition:
+    background 0.16s,
+    box-shadow 0.16s;
+}
+.wv-pick button[aria-pressed="true"] .wv-check {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+.wv-pick-names {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.wv-pick li small {
+  flex: none;
+  color: var(--ink3);
+  font-weight: 600;
+}
+.wv-pick li small[data-live] {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wv-tile,
+  .wv-focus,
+  .wv-result {
+    animation: none;
+  }
+  .wv-tile[data-fresh] {
+    animation: none;
+  }
+}
+
+/* A small board keeps the names: the title and the rating give way first. */
+@container (max-width: 230px) {
+  .wv-seat small,
+  .wv-seat i {
+    display: none;
+  }
+  .wv-seat {
+    gap: 5px;
+  }
+}
