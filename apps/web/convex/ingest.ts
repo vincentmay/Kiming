@@ -1,7 +1,12 @@
 import { GAMES, isMinor } from "@bearing/domain";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
+import {
+  type ActionCtx,
+  type MutationCtx,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
 import { readWatch } from "@bearing/domain/startgg";
 import { check } from "./alerts";
@@ -182,18 +187,32 @@ export const enabled = internalQuery({
   },
 });
 
-/** The fingerprints of what one event's source last handed over, by piece. */
-export const digests = internalQuery({
+/**
+ * The fingerprints of what one event's source last handed over, by piece, as a list. An event
+ * of many games holds more of them than Convex lets one object have (1024 fields): handed back
+ * as an object, a broadcast of 500 games could no longer be read at all, and stopped updating.
+ * Read through `readDigests`.
+ */
+export const digestList = internalQuery({
   args: { scope: v.string() },
-  returns: v.record(v.string(), v.string()),
+  returns: v.array(v.object({ key: v.string(), hash: v.string() })),
   handler: async (ctx, { scope }) => {
     const rows = await ctx.db
       .query("digests")
       .withIndex("by_key", (q) => q.gte("key", `${scope}:`).lt("key", `${scope}:\uffff`))
-      .take(4000);
-    return Object.fromEntries(rows.map((r) => [r.key, r.hash]));
+      .take(8000);
+    return rows.map((r) => ({ key: r.key, hash: r.hash }));
   },
 });
+
+/** The fingerprints of one scope, by key. */
+export async function readDigests(
+  ctx: Pick<ActionCtx, "runQuery">,
+  scope: string,
+): Promise<Record<string, string>> {
+  const rows = await ctx.runQuery(internal.ingest.digestList, { scope });
+  return Object.fromEntries(rows.map((r) => [r.key, r.hash]));
+}
 
 /** A fingerprint of a piece of data: equal pieces have equal ones, others all but never. */
 export function fingerprint(value: unknown): string {

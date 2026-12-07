@@ -21,6 +21,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { ranking } from "./validators";
+import { readDigests } from "./ingest";
 
 /**
  * Counter-Strike's world ranking, from the repository Valve publishes it to about once a month.
@@ -169,7 +170,7 @@ async function lineups(
   latest: { date: string; rows: ValveStanding[] },
   teams: Known[],
 ) {
-  const done = await ctx.runQuery(internal.ingest.digests, { scope: "valve" });
+  const done = await readDigests(ctx, "valve");
   // Once `valve:lineups`; named anew when the match days began to be kept, so that the month
   // in hand is read once more for them.
   if (done["valve:files"] === latest.date) return;
@@ -190,7 +191,7 @@ async function lineups(
  * matches they list. About sixty files, half a second apart; nothing once all are read.
  */
 async function pastLineups(ctx: ActionCtx) {
-  const done = await ctx.runQuery(internal.ingest.digests, { scope: "valve" });
+  const done = await readDigests(ctx, "valve");
   const date = PAST_STANDINGS.find((d) => !done[`valve:past:${d}`]);
   if (!date) return;
   const { year, file } = standingsOf(date);

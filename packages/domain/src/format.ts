@@ -902,8 +902,19 @@ function groupsOf(
 // ---------------------------------------------------------------------------------------------
 // One pool
 
+/** How long after its last day a stage still counts as being played, for games late to end. */
+const LATE = 2 * 86_400_000;
+
 function stateOf(matches: Match[], stage: Stage, now: number): Pool["state"] {
+  // Days after its last day a stage is over, whatever its source last said of a game: one still
+  // "being played" or "to come" then is one whose end the source never told.
+  // After its last day, a game still "to come" is one that was never played.
+  const ended = now > Date.parse(`${stage.end}T23:59:59Z`);
+  if (matches.length && ended && now > Date.parse(`${stage.end}T23:59:59Z`) + LATE) return "done";
   if (matches.some((m) => m.status === "live")) return "now";
+  // Unless its source moved a game past the stage's last day.
+  if (matches.length && ended && !matches.some((m) => Date.parse(m.scheduledAt) > now))
+    return "done";
   // Rounds that are listed with nothing in them yet are still to be played.
   const more =
     stage.rounds.some((r) => !r.matchIds.length) && now <= Date.parse(`${stage.end}T23:59:59Z`);

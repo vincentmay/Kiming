@@ -152,7 +152,9 @@ describe("the backfill", () => {
     expect(asked[0]).toContain(
       "/csgo/matches/past?filter[status]=finished&sort=-begin_at&per_page=100&page=1",
     );
-    const digests = await t.query(internal.ingest.digests, { scope: "results" });
+    const digests = Object.fromEntries(
+      (await t.query(internal.ingest.digestList, { scope: "results" })).map((d) => [d.key, d.hash]),
+    );
     expect(JSON.parse(digests["results:csgo"]!)).toEqual({ page: 1, mark: NOW - 2 * DAY, top: 0 });
 
     // A second run reads the same page again and writes nothing new.
@@ -185,7 +187,9 @@ describe("the backfill", () => {
     const t = await live();
     await settle(t.action(internal.ratings.backfill, { budget: 18 }));
     expect(calls).toBe(18);
-    const digests = await t.query(internal.ingest.digests, { scope: "results" });
+    const digests = Object.fromEntries(
+      (await t.query(internal.ingest.digestList, { scope: "results" })).map((d) => [d.key, d.hash]),
+    );
     // Three pages each, and the fourth is where each game carries on.
     expect(JSON.parse(digests["results:lol"]!).page).toBe(4);
 
@@ -199,7 +203,9 @@ describe("the backfill", () => {
     );
     await settle(t.action(internal.ratings.backfill, {}));
     expect(calls).toBe(1);
-    const after = await t.query(internal.ingest.digests, { scope: "results" });
+    const after = Object.fromEntries(
+      (await t.query(internal.ingest.digestList, { scope: "results" })).map((d) => [d.key, d.hash]),
+    );
     expect(after).toEqual(digests);
   }, 20_000);
 

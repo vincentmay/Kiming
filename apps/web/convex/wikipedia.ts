@@ -11,7 +11,7 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { fingerprint, numbered } from "./ingest";
+import { fingerprint, numbered, readDigests } from "./ingest";
 import { match } from "./validators";
 
 /**
@@ -258,9 +258,7 @@ export const sync = internalAction({
     const today = new Date(now).toISOString().slice(0, 10);
     const list: Event[] = await ctx.runQuery(internal.wikipedia.events, {});
     // What was found and handed over before, for every event at once.
-    const held: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-      scope: SCOPE,
-    });
+    const held: Record<string, string> = await readDigests(ctx, SCOPE);
     const note = (key: string, hash: string) =>
       ctx.runMutation(internal.ingest.put, { digest: { key, hash } });
 

@@ -1378,6 +1378,13 @@ a.bx-rg-tie:active {
   background: var(--ink3);
   opacity: 0.6;
 }
+.bx-st-cell i[data-k="none"] {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink3);
+  opacity: 0.5;
+}
 .bx-st-to {
   min-width: 0;
   display: inline-flex;

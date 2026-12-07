@@ -3,7 +3,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { lichessId, roundOf, useRoundGames, useWrittenGame, withLive } from "../lib/chess-live";
 import { rawOf } from "../lib/later";
 import { useOfficial } from "../lib/official";
-import { useArchived, useAtlas, useDetailed, useMinute, useVeiled } from "../lib/world";
+import { useArchived, useAtlas, useDetailed, useListed, useMinute, useVeiled } from "../lib/world";
 import { type MatchView, summarize } from "./model";
 import { type Times, useTimes } from "./time";
 
@@ -63,7 +63,7 @@ export function useBoard(
             ),
           )
         : [];
-      return own.length + sisters.length <= 200 ? [...own, ...sisters] : own;
+      return own.length + sisters.length <= 600 ? [...own, ...sisters] : own;
     }
     if (!side) return [];
     // A player's games are their team's: the lines of both are wanted.
@@ -74,7 +74,11 @@ export function useBoard(
       .sort((x, y) => y.scheduledAt.localeCompare(x.scheduledAt))
       .map((m) => m.id);
   }, [light, match, side, event]);
-  const detailed = useDetailed(light, ids);
+  // An event's page lists its matches; nothing on it needs the inside of a game, and an open
+  // has hundreds of them. A match's page and a team's or player's want theirs whole.
+  const inside = useDetailed(light, event ? [] : ids);
+  const listed = useListed(light, event ? ids : []);
+  const detailed = event ? listed : inside;
   // And what those matches name that the screens do not have: an old match's event and sides.
   const named2 = useMemo(() => {
     const asked = ids.flatMap((id) => {

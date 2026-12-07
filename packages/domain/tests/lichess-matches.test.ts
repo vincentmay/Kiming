@@ -89,6 +89,41 @@ describe("a broadcast played as matches", () => {
     });
   });
 
+  it("is a Swiss whose new round still carried the pairings of the one before", () => {
+    // Round 2 began on boards that still had round 1's names (London Chess Classic 2026).
+    const swiss: LichessBroadcast = {
+      tour: {
+        id: "tourS",
+        name: "An Open | Rapidplay",
+        url: "https://lichess.org/broadcast/s",
+        info: { format: "10-round Swiss" },
+      },
+      rounds: [
+        round("r1", "Round 1", "2026-11-17T12:00:00Z", { finished: true }),
+        round("r2", "Round 2", "2026-11-17T13:30:00Z", { ongoing: true }),
+      ],
+      games: {
+        r1: [game("g1", A, B, "1-0"), game("g2", C, D, "½-½")],
+        r2: [game("g3", B, A, "*"), game("g4", D, C, "*")],
+      },
+    };
+    expect(playOf(swiss)).toBe("fixed");
+    // Its own words say it is played in rounds: so it is, even after a look took it for matches.
+    expect(mapBroadcast(swiss, NOW).play).toBe("games");
+    expect(mapBroadcast(swiss, NOW, "matches").play).toBe("games");
+    expect(mapBroadcast(swiss, NOW, "matches").tournament.stages[0]!.id).toBe("rounds");
+    // Without those words, a look at every round begun undoes what a look at a few made of it.
+    const told = { ...swiss, tour: { ...swiss.tour, info: {} } };
+    const fixedNow = {
+      ...told,
+      games: { ...told.games, r2: [game("g3", A, C, "*"), game("g4", D, B, "*")] },
+    };
+    expect(mapBroadcast(fixedNow, NOW, "matches").play).toBe("games");
+    // A look at the round being played alone keeps what was found before.
+    const partial = { ...fixedNow, games: { r2: fixedNow.games.r2 } };
+    expect(mapBroadcast(partial, NOW, "matches").play).toBe("matches");
+  });
+
   it("is still a match when only the round being played was looked at", () => {
     const one = { ...matchPlay, games: { r3: matchPlay.games.r3! } };
     const mapped = mapBroadcast(one, NOW, "fixed");

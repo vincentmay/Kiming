@@ -797,17 +797,34 @@ export function mapBroadcast(
   const { tour, rounds } = source;
   const id = `lichess-${tour.id}`;
   const seen = playOf(source);
-  // Once matches, always matches; pairings that changed once are not fixed again.
-  const how: LichessPlay =
-    seen === undefined
+  // A Swiss or a round robin never pairs two players in two rounds running. Its boards can
+  // still say so for a while: a round begins with the names of the round before until the
+  // organiser puts the new pairings up. It is played in rounds, whatever such a look says.
+  // One that goes on to a knockout or to matches is left to what its boards say.
+  const told = tour.info?.format ?? "";
+  const inRounds =
+    /\bswiss\b|round.?robin/i.test(told) &&
+    !/knock.?out|\bmatch(es)?\b|play.?offs?|semi.?finals?|\bfinals?\b/i.test(told);
+  // A look at every round begun reads the broadcast whole, and what it finds stands, whatever
+  // an earlier look at a few rounds made of it.
+  const begun = rounds.filter(
+    (r) => r.ongoing || r.finished || (r.startsAt !== undefined && r.startsAt <= now),
+  );
+  const whole = begun.length > 1 && begun.every((r) => source.games[r.id]?.length);
+  // Otherwise: once matches, always matches; pairings that changed once are not fixed again.
+  const how: LichessPlay = inRounds
+    ? "games"
+    : seen === undefined
       ? (play ?? "games")
-      : seen === "games"
-        ? play && play !== "games"
-          ? "matches"
-          : "games"
-        : play === "matches"
-          ? "matches"
-          : seen;
+      : whole
+        ? seen
+        : seen === "games"
+          ? play && play !== "games"
+            ? "matches"
+            : "games"
+          : play === "matches"
+            ? "matches"
+            : seen;
   const competitors = new Map<string, Player>();
   const matches: Match[] = [];
   for (const round of rounds) {

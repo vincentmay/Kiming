@@ -16,6 +16,7 @@ import {
   type QueryClient,
   keepPreviousData,
   queryOptions,
+  useQueries,
   useQuery,
   useSuspenseQuery,
 } from "@tanstack/react-query";
@@ -505,6 +506,49 @@ export function useDetailed(seen: Atlas, ids: string[]): { atlas: Atlas; loading
     });
   }, [atlas, data]);
   return { atlas: useVeiled(detailed), loading: on && isPending };
+}
+
+/** How many matches one read of `listed` asks for, and how many an event page reads at most. */
+const LISTED = 500;
+const LISTED_MOST = 4000;
+
+/**
+ * Matches by name as a list needs them, the inside of their games left out: the matches of an
+ * event the screens do not have at hand. An open of hundreds of games is read in a few parts,
+ * each kept apart, so that a change to one game asks for its part alone again.
+ */
+export function useListed(seen: Atlas, ids: string[]): { atlas: Atlas; loading: boolean } {
+  const atlas = rawOf(seen);
+  const parts = useMemo(() => {
+    const wanted = [...new Set(ids)].sort().slice(0, LISTED_MOST);
+    return Array.from({ length: Math.ceil(wanted.length / LISTED) }, (_, i) =>
+      wanted.slice(i * LISTED, (i + 1) * LISTED),
+    );
+  }, [ids]);
+  const answers = useQueries({
+    queries: parts.map((part) => ({
+      ...convexQuery(api.world.listed, { ids: part }),
+      enabled: !!reader,
+    })),
+  });
+  // What changes when a part arrives: the list of answers itself is new every render.
+  const stamp = answers.map((a) => a.dataUpdatedAt).join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `stamp` stands for the parts' data
+  const listed = useMemo(() => {
+    const found = answers.flatMap((a) => a.data ?? []);
+    if (!found.length) return atlas;
+    const whole = new Map(found.map((m) => [m.id, m as Match]));
+    const had = new Set(atlas.world.matches.map((m) => m.id));
+    return new Atlas({
+      ...atlas.world,
+      matches: [
+        ...atlas.world.matches.map((m) => whole.get(m.id) ?? m),
+        ...[...whole.values()].filter((m) => !had.has(m.id)),
+      ],
+    });
+  }, [atlas, stamp]);
+  const loading = !!reader && answers.some((a) => a.isPending);
+  return { atlas: useVeiled(listed), loading };
 }
 
 /** What the viewer follows: their account's list when signed in, this device's otherwise. */

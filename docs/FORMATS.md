@@ -74,6 +74,16 @@ looked at; every drawing marks it while it is picked. An event's own colour, tak
   (rounds on one track, the slowest out after each). Both are heats; a knockout that is the
   event's last step gives every place, and while it runs its `ranking` holds only those already
   out. A heat of more than ten shows its first eight; the match's page has everyone.
+- **An open's table.** Where the organiser publishes one, its points and places stand; once the
+  event is over every place is the organiser's, and the list of players under the table is left
+  out, as it would say the same again. Lichess often broadcasts only the top boards: each result
+  stands in its own round, and a round with no game of a player on record is a dash.
+- **A stage after its last day** is over, whatever its source last said of a game: one still
+  "to come" was never played, and one still "being played" two days on is one whose end the
+  source never told.
+- **A Lichess broadcast in rounds or as matches** is told from who meets whom in rounds next to
+  each other. A broadcast that calls itself a Swiss or a round robin is played in rounds,
+  whatever its boards say while a round begins on the names of the round before.
 - **What a match decides** (`stakesOf`): "Round 3 of Stage 2, at 1–1", "Through to Stage 3",
   "Plays on at 1–2", "To the semifinal", "Plays for third place". Shown on the match's page.
 

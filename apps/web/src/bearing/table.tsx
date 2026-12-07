@@ -26,11 +26,20 @@ function Cell({
   result,
   who,
   board,
+  unseen,
 }: {
   result: TableResult | undefined;
   who: string;
   board: Board;
+  /** A round played with no game of this row on record: not broadcast, a bye, a late start. */
+  unseen?: boolean;
 }) {
+  if (unseen)
+    return (
+      <span className="bx-st-cell" title="No game on record">
+        <i data-k="none" />
+      </span>
+    );
   // A round still to be played, or one this row sat out.
   if (!result)
     return (
@@ -126,6 +135,35 @@ export function StandingsTable({
     .map((row, index) => ({ row, index }))
     .filter((x) => shown(x.row, x.index));
   const played = table.rows.some((r) => r.played > 0);
+  // A Swiss of an open, of whose boards only the top ones are broadcast: each result stands in
+  // its own round, and a round played whose game the source did not carry is marked so, rather
+  // than the next result moving up into its place.
+  const slot = new Map(
+    pool.stage.rounds.flatMap((round, i) => round.matchIds.map((id) => [id, i] as const)),
+  );
+  const byRound =
+    !team &&
+    pool.stage.rounds.length === table.rounds &&
+    table.rows.every((r) => r.results.every((x) => slot.has(x.matchId)));
+  const begun = new Set(
+    byRound
+      ? table.rows.flatMap((r) =>
+          r.results.filter((x) => x.result !== "next").map((x) => slot.get(x.matchId)!),
+        )
+      : [],
+  );
+  const stripOf = (row: TableRow): { result?: TableResult; unseen?: boolean }[] => {
+    if (!byRound) return row.results.slice(-cells).map((result) => ({ result }));
+    const out: { result?: TableResult; unseen?: boolean }[] = Array.from(
+      { length: table.rounds },
+      (_, i) => ({ unseen: begun.has(i) }),
+    );
+    for (const result of row.results) out[slot.get(result.matchId)!] = { result };
+    return out.slice(-cells);
+  };
+  // What the table counts of each row, where its games are all on hand: an organiser's points
+  // over games some of which were not broadcast are not so many won, drawn and lost.
+  const counted = (row: TableRow) => row.wins + row.draws + row.losses >= row.played;
 
   return (
     <div className="bx-st-wrap" ref={frame}>
@@ -167,7 +205,7 @@ export function StandingsTable({
             const c = atlas.competitor(id);
             const who = plainName(atlas, id);
             const gap = at > 0 && rows[at - 1]!.index !== index - 1;
-            const results = row.results.slice(-cells);
+            const strip = stripOf(row);
             return (
               <div
                 key={id}
@@ -203,11 +241,19 @@ export function StandingsTable({
                 <span className="bx-st-sub bx-st-wide bx-num">
                   {team
                     ? `${formatPoints(row.gamesFor)}–${formatPoints(row.gamesAgainst)}`
-                    : `+${row.wins} =${row.draws} −${row.losses}`}
+                    : counted(row)
+                      ? `+${row.wins} =${row.draws} −${row.losses}`
+                      : ""}
                 </span>
                 <span className="bx-st-strip">
                   {Array.from({ length: cells }, (_, i) => (
-                    <Cell key={i} result={results[i]} who={who} board={board} />
+                    <Cell
+                      key={i}
+                      result={strip[i]?.result}
+                      unseen={strip[i]?.unseen}
+                      who={who}
+                      board={board}
+                    />
                   ))}
                 </span>
                 <span className="bx-st-to" data-k={fate?.state === "out" ? "out" : undefined}>
