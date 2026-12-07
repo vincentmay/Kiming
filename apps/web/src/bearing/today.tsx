@@ -8,7 +8,7 @@ import {
   winnerOf,
 } from "@bearing/domain";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, RotateCcw, Trophy, X } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutGrid, RotateCcw, Trophy, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   boardOf,
@@ -723,6 +723,8 @@ export function Today({ focus }: { focus?: string }) {
       .sort((a, b) => theirs(a) - theirs(b) || prominence(atlas, b) - prominence(atlas, a));
   }, [atlas, now, times, cards]);
 
+  // Every live game at once, on a page of its own (Multi-view), where there is more than one.
+  const liveAll = atlas.live().length;
   const { why, mine: own } = picked
     ? { why: "Your pick", mine: reason(atlas, picked).mine }
     : lead
@@ -767,11 +769,21 @@ export function Today({ focus }: { focus?: string }) {
             Nothing is live and nothing is scheduled.
           </Moment>
         )}
-        {picked ? (
-          <button type="button" className="lv-unpick" onClick={() => setFocus(undefined)}>
-            <RotateCcw size={14} aria-hidden />
-            Back to the top match
-          </button>
+        {picked || liveAll > 1 ? (
+          <div className="lv-tools">
+            {liveAll > 1 ? (
+              <Link to="/watch" className="lv-multi">
+                <LayoutGrid size={14} aria-hidden />
+                Multi-view
+              </Link>
+            ) : null}
+            {picked ? (
+              <button type="button" className="lv-unpick" onClick={() => setFocus(undefined)}>
+                <RotateCcw size={14} aria-hidden />
+                Back to the top match
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
       {offering ? (

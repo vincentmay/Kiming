@@ -18,11 +18,19 @@
     transform: translateY(8px) scale(0.99);
   }
 }
-.bx .lv-unpick {
+/* Under the match on top: every live game at once, and the way back to the page's own pick. */
+.lv-tools {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.bx .lv-unpick,
+.bx .lv-multi {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 12px 0 0 auto;
   height: 34px;
   padding: 0 14px;
   border-radius: 999px;
@@ -35,7 +43,8 @@
     color 0.18s,
     transform 0.16s var(--out);
 }
-.bx .lv-unpick:active {
+.bx .lv-unpick:active,
+.bx .lv-multi:active {
   transform: scale(0.97);
 }
 
@@ -491,6 +500,9 @@
   .bx .lv-unpick:hover {
     color: var(--ink);
   }
+  .bx .lv-multi:hover {
+    background: var(--hover);
+  }
 }
 .lv-head:active,
 .lv-row:has(> .lv-pick:active),
@@ -538,12 +550,6 @@
     margin-top: 28px;
   }
 }
-
-/* Every live game at once, beside the way to all of them. */
-.bx-h2 .lv-multi {
-  gap: 6px;
+.bx .lv-multi {
   color: var(--accent);
-}
-.bx-h2 .lv-multi + a {
-  margin-left: 16px;
 }
