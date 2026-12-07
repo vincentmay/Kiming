@@ -732,7 +732,7 @@ function toSeries(
   const { rounds, tour } = source;
   const pairs = new Map<
     string,
-    { ids: [string, string]; games: GameResult[]; rounds: Set<string>; teams?: string[] }
+    { ids: [string, string]; games: GameResult[]; rounds: Set<string> }
   >();
   for (const round of rounds) {
     (source.games[round.id] ?? []).forEach((game, board) => {
@@ -745,9 +745,6 @@ function toSeries(
       pair.rounds.add(round.id);
       // The sides of the match stand in a fixed order; who has White changes from game to game.
       const first = made.white === ids[0] ? 0 : 1;
-      // The teams the two sat for, in the match's order of sides (a team final's boards).
-      const teams = teamsOf(game);
-      if (teams && !pair.teams) pair.teams = first === 0 ? teams : [teams[1]!, teams[0]!];
       const { state } = made;
       const winner =
         typeof state.winner === "number" ? (state.winner === 0 ? first : 1 - first) : state.winner;
@@ -795,7 +792,6 @@ function toSeries(
       status,
       sides: [{ competitorId: pair.ids[0] }, { competitorId: pair.ids[1] }],
       games: pair.games,
-      ...(pair.teams && { teams: pair.teams }),
       stream: { label: "Lichess", url: tour.url },
     });
   }
@@ -822,9 +818,14 @@ export function mapBroadcast(
   // organiser puts the new pairings up. It is played in rounds, whatever such a look says.
   // One that goes on to a knockout or to matches is left to what its boards say.
   const told = tour.info?.format ?? "";
+  // A competition between teams, as Lichess keeps its table, is played in rounds too, knockout
+  // or not: a team match is the boards of a round, and two players who meet in both its games
+  // are two boards, not a match. Club tags on the boards alone do not say so: a national
+  // championship's knockout carries them too.
   const inRounds =
-    /\bswiss\b|round.?robin/i.test(told) &&
-    !/knock.?out|\bmatch(es)?\b|play.?offs?|semi.?finals?|\bfinals?\b/i.test(told);
+    !!tour.teamTable ||
+    (/\bswiss\b|round.?robin/i.test(told) &&
+      !/knock.?out|\bmatch(es)?\b|play.?offs?|semi.?finals?|\bfinals?\b/i.test(told));
   // A look at every round begun reads the broadcast whole, and what it finds stands, whatever
   // an earlier look at a few rounds made of it.
   const begun = rounds.filter(
