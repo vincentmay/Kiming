@@ -1,7 +1,7 @@
 import type { GameResult, Match } from "@bearing/domain";
 import { type WrittenGame, gamesOfPgn } from "@bearing/domain/lichess";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
  * Chess as it is being played, straight from Lichess.
@@ -177,21 +177,6 @@ function open(key: string, id: string, live: boolean): Round {
   return round;
 }
 
-/** Listen to a round for one asker; the line is let go a moment after the last asker goes. */
-function attend(key: string, id: string, live: boolean, listener: () => void): () => void {
-  const round = rounds.get(key) ?? open(key, id, live);
-  rounds.set(key, round);
-  round.listeners.add(listener);
-  return () => {
-    round.listeners.delete(listener);
-    // Let go a moment later, so that moving from one game of a round to another keeps
-    // the line that is already open.
-    setTimeout(() => {
-      if (!round.listeners.size && rounds.get(key) === round) round.stop?.();
-    }, 4000);
-  };
-}
-
 /**
  * The games of a Lichess round by their Lichess ids: `live` listens for as long as something
  * on the page asks, `once` reads a round that is over. Several askers share one line.
@@ -199,41 +184,23 @@ function attend(key: string, id: string, live: boolean, listener: () => void): (
 export function useRoundGames(id: string | undefined, how: "live" | "once" | undefined): Games {
   const key = id && how ? `${how}:${id}` : undefined;
   return useSyncExternalStore(
-    (listener) => (key && id ? attend(key, id, how === "live", listener) : () => undefined),
+    (listener) => {
+      if (!key || !id) return () => undefined;
+      const round = rounds.get(key) ?? open(key, id, how === "live");
+      rounds.set(key, round);
+      round.listeners.add(listener);
+      return () => {
+        round.listeners.delete(listener);
+        // Let go a moment later, so that moving from one game of a round to another keeps
+        // the line that is already open.
+        setTimeout(() => {
+          if (!round.listeners.size && rounds.get(key) === round) round.stop?.();
+        }, 4000);
+      };
+    },
     () => (key ? (rounds.get(key)?.games ?? EMPTY) : EMPTY),
     () => EMPTY,
   );
-}
-
-/**
- * The games of several rounds being played, as one list by their Lichess ids: what a page that
- * shows boards of more than one round at once listens to. Each round is one line, shared with
- * any other asker of it.
- */
-export function useRoundsGames(ids: readonly string[]): Games {
-  const key = [...new Set(ids)].sort().join(",");
-  const kept = useRef<{ parts: Games[]; value: Games }>(undefined);
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      if (!key) return () => undefined;
-      const offs = key.split(",").map((id) => attend(`live:${id}`, id, true, listener));
-      return () => {
-        for (const off of offs) off();
-      };
-    },
-    [key],
-  );
-  const snapshot = () => {
-    if (!key) return EMPTY;
-    const parts = key.split(",").map((id) => rounds.get(`live:${id}`)?.games ?? EMPTY);
-    const was = kept.current;
-    if (was && was.parts.length === parts.length && was.parts.every((p, i) => p === parts[i]))
-      return was.value;
-    const value = parts.length === 1 ? parts[0]! : (Object.assign({}, ...parts) as Games);
-    kept.current = { parts, value };
-    return value;
-  };
-  return useSyncExternalStore(subscribe, snapshot, () => EMPTY);
 }
 
 /**

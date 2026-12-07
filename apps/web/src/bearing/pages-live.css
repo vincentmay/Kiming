@@ -449,12 +449,3 @@
     padding: 10px 10px 10px 14px;
   }
 }
-
-/* Every live game at once, beside the way to all of them. */
-.bx-h2 .lv-multi {
-  gap: 6px;
-  color: var(--accent);
-}
-.bx-h2 .lv-multi + a {
-  margin-left: 16px;
-}

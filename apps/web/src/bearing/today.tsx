@@ -1,6 +1,6 @@
 import { Atlas, type Match, type Tournament, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, LayoutGrid, Star, Trophy, X } from "lucide-react";
+import { ChevronRight, Star, Trophy, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   boardOf,
@@ -711,12 +711,6 @@ export function Today() {
             <section className="lv-sec" aria-labelledby="lv-live">
               <h2 className="bx-h2" id="lv-live">
                 Live now
-                {liveAll > 1 ? (
-                  <Link to="/watch" className="lv-multi">
-                    <LayoutGrid size={15} aria-hidden />
-                    Multi-view
-                  </Link>
-                ) : null}
                 {liveGroups.length > liveShown.length ? (
                   <Link to="/schedule">
                     All {liveAll} live

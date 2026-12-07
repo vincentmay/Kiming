@@ -79,11 +79,6 @@ export const STATIC_HEADS: Record<string, Head> = {
     description: "Two teams side by side: ratings, form, head-to-head record and chances to win.",
     noindex: true,
   },
-  "/watch": {
-    title: branded("Multi-view: every live game at once"),
-    description: `Every board of a chess round and every live match of ${GAMES}, side by side and live.`,
-    noindex: true,
-  },
   "/search": {
     title: branded("Search"),
     description: "Find a team, a player or an event.",

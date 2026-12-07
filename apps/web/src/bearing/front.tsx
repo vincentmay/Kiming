@@ -1,6 +1,6 @@
 import { seriesScore, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight, LayoutGrid, Rows3, Star, Zap } from "lucide-react";
+import { ArrowRight, ChevronRight, Rows3, Star, Zap } from "lucide-react";
 import { type PointerEvent, type ReactNode, useSyncExternalStore } from "react";
 import type { Board } from "./board";
 import { MainWatch, watch as play } from "./streams";
@@ -286,21 +286,6 @@ export function Front({
         "main",
       )
     );
-  // On its own page, while other games of its event are played too: all of them at once.
-  const multi =
-    page &&
-    live &&
-    board.atlas.matchesOf(view.tournament.id).filter((m) => m.status === "live").length > 1 ? (
-      <Link
-        to="/watch"
-        search={{ e: view.tournament.id, f: match.id }}
-        className="bx-btn"
-        data-k="quiet"
-      >
-        <LayoutGrid size={15} aria-hidden />
-        Multi-view
-      </Link>
-    ) : null;
   const way =
     page || !(live && stream)
       ? null
@@ -401,7 +386,6 @@ export function Front({
           <div className="bx-hfoot">
             {watch}
             {calendar}
-            {multi}
           </div>
         </div>
       </TopCard>
@@ -494,7 +478,6 @@ export function Front({
           <div className="bx-cr">
             {watch}
             {calendar}
-            {multi}
           </div>
         </div>
       </TopCard>
@@ -576,7 +559,6 @@ export function Front({
           {watch}
           {way}
           {calendar}
-          {multi}
           {/* On its own page the games are told under the card, as tabs. */}
           {page ? null : <Chips view={view} />}
         </div>
