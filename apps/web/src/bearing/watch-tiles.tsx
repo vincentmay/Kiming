@@ -318,6 +318,8 @@ export const ChessTile = memo(
     a.match === b.match &&
     a.mini === b.mini &&
     a.board.now === b.board.now &&
+    a.board.times === b.board.times &&
+    a.board.atlas.world.competitors === b.board.atlas.world.competitors &&
     !!a.onHide === !!b.onHide &&
     a.board.atlas.world.follows === b.board.atlas.world.follows,
 );
@@ -351,6 +353,13 @@ export function ChessFocus({ match, board }: { match: Match; board: Board }) {
         {view.veiled ? <Later id={match.id} /> : <p>No move has been made yet.</p>}
       </div>
     );
+  // Only the position is known, not the moves to it: the board as the store last had it.
+  if (!game.moves?.length && game.chess?.fen)
+    return (
+      <div className="wv-fenfocus">
+        <ChessTile match={match} board={board} onFocus={() => {}} />
+      </div>
+    );
   const won = game.status === "finished" && game.winner !== undefined ? game.winner : undefined;
   return (
     <ChessGame
@@ -379,8 +388,13 @@ function host(): string {
  * The player for a match's main broadcast at a width, muted or not, or undefined where it
  * cannot play in the page (no broadcast, a platform without a player, Twitch under 400 px).
  */
+/** The broadcast a match is watched on here: its main one, in the viewer language where it has one. */
+function streamItem(match: Match) {
+  return mainStream(match, typeof navigator === "undefined" ? "en" : navigator.language);
+}
+
 export function streamOf(match: Match, width: number, muted: boolean): string | undefined {
-  const item = mainStream(match, typeof navigator === "undefined" ? "en" : navigator.language);
+  const item = streamItem(match);
   if (!item) return undefined;
   const embed = embedOf(item, host());
   if (!embed || (embed.minWidth && width < embed.minWidth)) return undefined;
@@ -394,7 +408,7 @@ export function streamOf(match: Match, width: number, muted: boolean): string | 
 
 /** Whether a match has a broadcast at all, played here or not. */
 export function hasStream(match: Match): boolean {
-  return !!mainStream(match);
+  return !!streamItem(match);
 }
 
 /** The score of a match, as large as it is drawn: the series, or the field's leaders. */
@@ -594,7 +608,7 @@ export function MatchTile({
           ) : elsewhere ? (
             <a
               className="wv-tool"
-              href={mainStream(match)!.url}
+              href={streamItem(match)!.url}
               target="_blank"
               rel="noreferrer"
               aria-label="Watch the broadcast on its own site"
@@ -629,7 +643,7 @@ export function MatchFocus({
   const view = board.view(match);
   const src = playing ? streamOf(match, width, false) : undefined;
   const can = !!streamOf(match, width, false);
-  const item = mainStream(match);
+  const item = streamItem(match);
   return (
     <div className="wv-mfocus">
       <div className="wv-screen wv-screen-big" style={skyOf(view)}>

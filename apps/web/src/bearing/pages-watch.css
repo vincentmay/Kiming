@@ -1339,3 +1339,9 @@
     gap: 5px;
   }
 }
+
+/* A board in focus known only by its position: the tile, as large as the focus allows. */
+.wv-fenfocus {
+  max-width: min(560px, 100%);
+  margin-inline: auto;
+}

@@ -1,7 +1,7 @@
 import "./chess/chess.css";
 import "./pages-watch.css";
 import { Atlas, type Match, type Tournament } from "@bearing/domain";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   Check,
   ChevronRight,
@@ -61,8 +61,11 @@ function without(list: string[], id: string): string | undefined {
 
 /** In the view of everything being played, a round of chess shows its top boards only. */
 const TOP_BOARDS = 12;
-/** At most this many rounds of chess are listened to; Lichess asks for few lines at a time. */
-const ROUNDS = 4;
+/**
+ * At most this many rounds of chess are listened to: Lichess allows an address two lines at a
+ * time. The boards of other rounds show the position the store last had.
+ */
+const ROUNDS = 2;
 
 const TIERS = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
 
@@ -746,7 +749,7 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
     const ids = new Set(now.map((x) => x.id));
     const ended = [...seen.current].flatMap((id) => {
       const x = ids.has(id) ? undefined : first.match(id);
-      return x && x.status === "finished" ? [x] : [];
+      return x && x.status === "finished" && (!e || x.tournamentId === e) ? [x] : [];
     });
     for (const id of ids) seen.current.add(id);
     return [...now, ...ended];
@@ -800,13 +803,27 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
       },
       replace: true,
     });
+  const router = useRouter();
+  const stepped = useRef(false);
   const act = useRef({
     focus: (_id: string | undefined) => {},
     hide: (_id: string) => {},
   });
   act.current = {
-    // Focus changes the view, not the place: the way back still leads where the viewer came from.
-    focus: (id) => set({ f: id }),
+    // Focusing a game is a step the way back undoes: from the grid it is a new entry, and
+    // letting go of it goes back to that grid, where the step was taken here.
+    focus: (id) => {
+      if (id && !f) {
+        stepped.current = true;
+        void navigate({ to: "/watch", search: (s: WatchSearch) => ({ ...s, f: id }) });
+        return;
+      }
+      if (!id && f && stepped.current) {
+        stepped.current = false;
+        return router.history.back();
+      }
+      set({ f: id });
+    },
     // The address keeps what changed from what is shown by itself, so that it stays short.
     hide: (id) => {
       if (shownAll.length <= 1) return;
@@ -1072,6 +1089,19 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
                 {railList(others)}
               </aside>
             ) : null}
+          </div>
+        ) : !sections.length ? (
+          <div className="wv-empty">
+            <LayoutGrid size={28} aria-hidden />
+            <h1>Every game here is over</h1>
+            <button
+              type="button"
+              className="bx-btn"
+              data-k="quiet"
+              onClick={() => setHideDone(false)}
+            >
+              Show the finished games
+            </button>
           </div>
         ) : (
           <div
