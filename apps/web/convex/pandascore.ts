@@ -319,8 +319,10 @@ export const sync = internalAction({
     try {
       await followGame(ctx, key, game, entry.discipline, follow, allowance);
     } catch (error) {
-      // A paced game's share is spent: what it did not reach waits for the next hour.
-      if (!(error instanceof Spent)) throw error;
+      // A paced game's share is spent, or PandaScore's hour is: what it did not reach waits for
+      // the next hour. The editions it read before are stored already.
+      if (!(error instanceof Spent) && !(error instanceof Refused)) throw error;
+      if (error instanceof Refused) console.warn(`pandascore ${game}: ${error.message}`);
     }
     return null;
   },

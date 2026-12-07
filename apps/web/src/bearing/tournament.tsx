@@ -424,7 +424,12 @@ function Field({
         rating(y) - rating(x),
     );
   const placed = new Set(places.flatMap((p) => p.ids));
-  const rest = ids.filter((id) => !placed.has(id));
+  // Listed by the source, but in no match once the first step is over: a withdrawal or a team
+  // replaced, never still in.
+  const drawn = new Set(event?.steps.flatMap((s) => s.pools.flatMap((p) => p.field)));
+  const begun = drawn.size > 0 && event?.steps[0]?.state === "done";
+  const absent = begun ? ids.filter((id) => !placed.has(id) && !drawn.has(id)) : [];
+  const rest = ids.filter((id) => !placed.has(id) && !absent.includes(id));
   const out = rest.filter((id) => fates.get(id)?.state === "out");
   const still = over ? [] : rest.filter((id) => fates.get(id)?.state !== "out");
   const others = rest.filter((id) => !out.includes(id) && !still.includes(id));
@@ -454,6 +459,7 @@ function Field({
     ...(others.length
       ? [{ key: "rest", label: over ? "Also took part" : "Taking part", ids: sorted(others) }]
       : []),
+    ...(absent.length ? [{ key: "absent", label: "Did not play", ids: sorted(absent) }] : []),
   ];
   // A field of a hundred is a wall of names: the first few, and the rest at a press.
   const first = wide ? ENTRANTS_WIDE : ENTRANTS;

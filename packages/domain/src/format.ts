@@ -1028,8 +1028,11 @@ function asTable(
   };
 }
 
-/** One stage read into the shape it is played in; several pools where it is really groups. */
-function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
+/**
+ * One stage read into the shape it is played in; several pools where it is really groups.
+ * `last`: the stage is the last step of its competition, alone in it.
+ */
+function readUnit(unit: Unit, team: boolean, now: number, like?: Pool, last = false): Pool[] {
   const pool = basePool(unit, now);
   const { stage, matches } = unit;
   const who = team ? "teams" : "players";
@@ -1037,8 +1040,9 @@ function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
     const through = stage.rules?.advancePerMatch ?? 1;
     const race = stage.rules?.race;
     const field = Math.max(0, ...matches.map((m) => m.sides.length));
-    // The event's last stage, one match: whoever wins it wins the event, and nobody goes on.
-    const final = matches.length === 1 && unit.tournament.stages.at(-1)?.id === stage.id;
+    // The competition's last step, one match: whoever wins it wins the event, and nobody goes
+    // on. Not the last stage of one part of several: the part after it decides.
+    const final = matches.length === 1 && last;
     return [
       {
         ...pool,
@@ -1355,9 +1359,10 @@ export function readEvent(atlas: Atlas, tournamentId: string, now: number): Even
   // Read every step; two steps of one round each, the second played by the first's field, are
   // one knockout that its source keeps in two parts.
   let readSteps: { units: Unit[]; pools: Pool[] }[] = [];
-  for (const step of mine) {
+  for (const [i, step] of mine.entries()) {
     const like = readSteps.at(-1)?.pools[0];
-    readSteps.push({ units: step, pools: step.flatMap((u) => readUnit(u, team, now, like)) });
+    const last = i === mine.length - 1 && step.length === 1;
+    readSteps.push({ units: step, pools: step.flatMap((u) => readUnit(u, team, now, like, last)) });
   }
   const merged: typeof readSteps = [];
   for (const step of readSteps) {

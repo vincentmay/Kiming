@@ -615,3 +615,36 @@ describe("a lower bracket that begins before anyone drops into it", () => {
     expect(tree.lower.map((r) => r.name)).toEqual(["Round 1", "Round 2", "Quarterfinals"]);
   });
 });
+
+describe("a race kept in two parts, one heat each", () => {
+  const ids = teams(8, "D");
+  const heat = (tid: string, at: string, field: string[]): Match => ({
+    ...game(tid, "heat", at, null, null),
+    sides: field.map((competitorId) => ({ competitorId })),
+    games: [],
+  });
+  const qualifier = heat("q", "2026-06-10T10:00:00Z", ids);
+  const final = heat("f", "2026-06-11T10:00:00Z", ids.slice(0, 4));
+  const part = (id: string, name: string, m: Match) =>
+    event(id, `Cup: ${name}`, "trackmania", [stage("heat", "Heat", [m], { format: "cup" })], {
+      series: "Cup",
+    });
+  const atlas = new Atlas(
+    world(
+      {
+        matches: [qualifier, final],
+        tournaments: [part("q", "Qualifier", qualifier), part("f", "Final", final)],
+      },
+      ids,
+      "trackmania",
+    ),
+  );
+  const read = readEvent(atlas, "q", NOW)!;
+
+  test("only the last part's heat takes the event", () => {
+    expect(read.steps.map((s) => s.pools[0]!.how)).toEqual([
+      "the winner of each match goes through",
+      "four players, the winner takes the event",
+    ]);
+  });
+});

@@ -7,7 +7,10 @@ const crons = cronJobs();
 
 // Schedules are at most an hour old.
 crons.interval("lichess broadcasts", { hours: 1 }, internal.lichess.sync, {});
-crons.interval("pandascore", { hours: 1 }, internal.pandascore.syncAll, {});
+// PandaScore's allowance (1,000 requests) is counted per clock hour, and the games' schedules
+// come first: at two past, before the history (:35) and the live refresh have spent it. Run at
+// whatever minute the interval fell on, the League and Rocket League runs were refused every hour.
+crons.cron("pandascore", "2 * * * *", internal.pandascore.syncAll, {});
 
 // PandaScore's history, a few hundred requests an hour until all of it is in. First every
 // finished series of every year (`backfill.run`, HISTORY-PLAN.md phase 1, about eleven hours);

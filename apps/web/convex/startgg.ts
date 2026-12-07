@@ -778,6 +778,30 @@ export const daily = internalAction({
 });
 
 /**
+ * One event read whole again, over or not: after a change to how events are read, for those
+ * the daily run follows no more (`npx convex run startgg:reread '{"id": 1749372}'`). False
+ * where start.gg did not answer.
+ */
+export const reread = internalAction({
+  args: { id: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { id }) => {
+    const key = token();
+    if (!key || !(await ctx.runQuery(internal.ingest.enabled, {}))) return false;
+    const held: Record<string, string> = {
+      ...(await readDigests(ctx, "sgg")),
+      ...(await readDigests(ctx, "sgg-watch")),
+    };
+    const before = readWatch(held[`${WATCH}${id}`]);
+    const picked = { id, rlcs: before?.rlcs ?? false };
+    const watch = await follow(ctx, key, new Budget(), picked, held, knownReader(ctx), before);
+    if (!watch) return false;
+    await noteWatch(ctx, held, { ...watch, done: watch.done || watch.until < Date.now() });
+    return true;
+  },
+});
+
+/**
  * Between the daily runs, while an event made from start.gg is on (`ingest.tick`): the sets
  * changed in the last minutes, written into the matches the store has. An event not yet begun
  * is read whole once it has, as the daily run would.
