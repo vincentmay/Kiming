@@ -7,7 +7,7 @@ import {
   winnerOf,
 } from "@bearing/domain";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, RotateCcw, Star, Trophy, X } from "lucide-react";
+import { ChevronDown, ChevronRight, RotateCcw, Trophy, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   boardOf,
@@ -185,12 +185,6 @@ function When({ board, match, part }: { board: Board; match: Match; part?: strin
   );
 }
 
-function Mine({ match, atlas }: { match: Match; atlas: Atlas }) {
-  return atlas.isFollowed(match) ? (
-    <Star size={15} className="bx-starred lv-star" aria-label="You follow this" />
-  ) : null;
-}
-
 /** Putting a match on top of the page. */
 type OnPick = (match: Match) => void;
 
@@ -209,13 +203,12 @@ interface RowProps {
  * arrow at its end opens its own page. Both are buttons of their own, so a keyboard reaches each.
  */
 function RowShell({
-  board,
   match,
   label,
   on,
   onPick,
   children,
-}: Pick<RowProps, "board" | "match" | "on" | "onPick"> & { label: string; children: ReactNode }) {
+}: Pick<RowProps, "match" | "on" | "onPick"> & { label: string; children: ReactNode }) {
   return (
     <div className="lv-row" data-on={on ? "" : undefined}>
       <button
@@ -227,7 +220,6 @@ function RowShell({
       />
       {children}
       <span className="lv-end">
-        <Mine match={match} atlas={board.atlas} />
         <Link
           to="/match/$matchId"
           params={{ matchId: match.id }}
@@ -267,7 +259,6 @@ function PairRow({ board, match, note, part, on, onPick }: RowProps) {
     typeof won === "number" ? (won === i ? "won" : "lost") : won === "draw" ? "draw" : undefined;
   return (
     <RowShell
-      board={board}
       match={match}
       on={on}
       onPick={onPick}
@@ -309,7 +300,7 @@ function FieldRow({ board, match, part, on, onPick }: RowProps) {
   const live = match.status === "live";
   const top = view.standings.slice(0, 3);
   return (
-    <RowShell board={board} match={match} on={on} onPick={onPick} label={view.where}>
+    <RowShell match={match} on={on} onPick={onPick} label={view.where}>
       <When board={board} match={match} part={part} />
       <span className="lv-field">
         <b>{view.where}</b>
