@@ -1,4 +1,4 @@
-import { Atlas, type Match, type Tournament, winnerOf } from "@bearing/domain";
+import { Atlas, type Match, type Tournament, prominence, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, LayoutGrid, Star, Trophy, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -11,6 +11,7 @@ import {
   leadMatch,
   recentForYou,
   scoreLine,
+  soonWeight,
   upcomingForYou,
 } from "../lib/view";
 import { type Board, useBoard, useWide } from "./board";
@@ -28,7 +29,6 @@ import { putWelcomeAside, welcomed } from "./welcome";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
-const TIER = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
 
 /**
  * The match that leads the page. When it ends it stays a moment, saying so, before the next one
@@ -566,9 +566,17 @@ export function Today() {
     ownNext.map((u) => u.match),
     dayOf,
   ).slice(0, 3);
-  const nextBig = fewPerFamily(gather(elsewhere(atlas, skip, 8), dayOf), (g) =>
-    atlas.tournamentOf(g.matches[0]!),
-  ).slice(0, Math.max(2, (wide ? 5 : 3) - nextMine.length));
+  // The groups worth the most now (`soonWeight`), shown in the order they are played.
+  const groupWeight = (g: { matches: Match[] }) =>
+    Math.max(...g.matches.map((m) => soonWeight(atlas, m)));
+  const nextBig = fewPerFamily(
+    gather(elsewhere(atlas, skip, 8), dayOf)
+      .map((g) => ({ ...g, w: groupWeight(g) }))
+      .sort((x, y) => y.w - x.w),
+    (g) => atlas.tournamentOf(g.matches[0]!),
+  )
+    .slice(0, Math.max(2, (wide ? 5 : 3) - nextMine.length))
+    .sort((x, y) => x.matches[0]!.scheduledAt.localeCompare(y.matches[0]!.scheduledAt));
 
   // Results: the viewer's own, then the latest of the biggest events, a day and a half back.
   // A round of forty chess games is one line under its event, not forty.
@@ -588,7 +596,7 @@ export function Today() {
         (x, y) =>
           Number(theirs.size > 0 && !theirs.has(x.t.discipline)) -
             Number(theirs.size > 0 && !theirs.has(y.t.discipline)) ||
-          TIER[x.t.tier] - TIER[y.t.tier] ||
+          prominence(atlas, y.t) - prominence(atlas, x.t) ||
           y.matches[0]!.scheduledAt.localeCompare(x.matches[0]!.scheduledAt),
       ),
     (g) => g.t,
@@ -620,7 +628,7 @@ export function Today() {
           Number(y.mine) - Number(x.mine) ||
           Number(theirs.size > 0 && !theirs.has(x.t.discipline)) -
             Number(theirs.size > 0 && !theirs.has(y.t.discipline)) ||
-          TIER[x.t.tier] - TIER[y.t.tier] ||
+          prominence(atlas, y.t) - prominence(atlas, x.t) ||
           Number(y.live > 0) - Number(x.live > 0) ||
           x.t.end.localeCompare(y.t.end),
       );
