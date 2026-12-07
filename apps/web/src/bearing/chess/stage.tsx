@@ -7,6 +7,7 @@ import type { Board } from "../board";
 import type { MatchView, SideView } from "../model";
 import { useWrittenGame } from "../../lib/chess-live";
 import { ChessGame, type Seat } from "./game";
+import { Meetings } from "./meetings";
 import { SeriesTable } from "./series";
 import { Meta, fact } from "../ui";
 
@@ -136,6 +137,7 @@ export function ChessStage({
           </p>
         </>
       )}
+      <Meetings white={sides[first]?.id ?? undefined} black={sides[1 - first]?.id ?? undefined} />
     </section>
   );
 }

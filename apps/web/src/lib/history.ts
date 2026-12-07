@@ -40,18 +40,19 @@ import { useQuery } from "@tanstack/react-query";
 const HOST: string = import.meta.env.VITE_HISTORY_URL || HISTORY_HOST;
 const SOURCES: HistorySource[] = ["lichess-broadcast", "lumbra"];
 
-class Missing extends Error {}
+/** A file the bucket does not have (404): a source or an index not up yet. */
+export class Missing extends Error {}
 
-async function file<T>(key: string): Promise<T> {
+export async function file<T>(key: string): Promise<T> {
   const response = await fetch(`${HOST}/${key}`, { signal: AbortSignal.timeout(20_000) });
   if (response.status === 404) throw new Missing(key);
   if (!response.ok) throw new Error(`${key}: ${response.status}`);
   return (await response.json()) as T;
 }
 
-const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000, retry: 2 } as const;
+export const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000, retry: 2 } as const;
 
-function useManifest(root: string, kind: "players" | "games") {
+export function useManifest(root: string, kind: "players" | "games") {
   return useQuery({
     queryKey: ["history", root, kind],
     queryFn: () =>

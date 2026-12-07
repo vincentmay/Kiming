@@ -35,6 +35,7 @@
     "./startgg": "./src/sources/startgg.ts",
     "./ballchasing": "./src/sources/ballchasing.ts",
     "./chess-history": "./src/chess-history.ts",
+    "./positions": "./src/positions.ts",
     "./ratings-history": "./src/ratings-history.ts",
     "./performance": "./src/performance.ts"
   },

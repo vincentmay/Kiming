@@ -22,6 +22,13 @@
  *     pnpm --filter @bearing/history history lumbra-prune      # files no Lumbra build names any more, taken away
  *     pnpm --filter @bearing/history history continue          # the monthly run: Lichess's new month, then Lumbra's next share
  *
+ * The position index ("games that reached this position", `positions.ts`), a source at a time
+ * (--source lichess-broadcast, the default, or lumbra); the monthly commands keep it with its build:
+ *
+ *     pnpm --filter @bearing/history history positions          # the index, from the source's latest build
+ *     pnpm --filter @bearing/history history positions-upload   # its shards, then its manifest
+ *     pnpm --filter @bearing/history history positions-prune    # the shards of earlier indexes, away
+ *
  * Kiming's rating history of the team games (`ratings.ts`, README.md "Ratings"):
  *
  *     pnpm --filter @bearing/history history ratings-renames   # League's renames from Leaguepedia, into the ratings data
@@ -62,6 +69,7 @@ import { writeMonths } from "./month.ts";
 import { allRenamesUrl, type LpRename } from "@bearing/domain/leaguepedia-career";
 import { rowsOf } from "@bearing/domain/leaguepedia";
 import { RATED_GAMES, RENAMES_FILE, buildRatings, buildSampleRatings } from "./ratings.ts";
+import { buildPositions } from "./positions.ts";
 import { openPack } from "./store.ts";
 import { Uploaded, type Writer, prune, uploadArchive, uploadPack, wrangler } from "./upload.ts";
 import { fetchPeople, readPeople } from "./wikidata.ts";
@@ -564,6 +572,11 @@ async function serve(): Promise<void> {
   // The broadcasts' latest build, and Lumbra's where there is one: each under its own root.
   const packs = [openPack(latestBuild())];
   if (lumbraState().build) packs.push(openPack(lumbraBuildDir()));
+  // And each source's position index, where one is built.
+  for (const source of POSITION_SOURCES) {
+    const dir = latestPositions(source);
+    if (dir) packs.push(openPack(dir));
+  }
   const byKey = new Map(packs.flatMap((pack) => pack.objects.map((o) => [o.key, { o, pack }])));
   http
     .createServer((req, res) => {
@@ -583,6 +596,118 @@ async function serve(): Promise<void> {
         `Serving ${packs.map((p) => path.basename(p.dir)).join(" and ")} at http://localhost:5830`,
       ),
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The position index (`positions.ts`): "games that reached this position", a source at a time
+
+const POSITION_SOURCES = ["lichess-broadcast", "lumbra"] as const;
+type PositionSource = (typeof POSITION_SOURCES)[number];
+/** Shards per tier: about 40 KB a cold shard, whatever the size of the source. */
+const POSITION_SHARDS: Record<PositionSource, number> = {
+  "lichess-broadcast": 4096,
+  lumbra: 32768,
+};
+/** The index goes to move 30: past it, nearly every position is one game's alone. */
+const POSITION_PLIES = 60;
+
+function positionSource(): PositionSource {
+  const source = (opt.source ?? "lichess-broadcast") as PositionSource;
+  if (!POSITION_SOURCES.includes(source))
+    throw new Error(`--source: ${POSITION_SOURCES.join(" or ")}`);
+  return source;
+}
+
+/** Where a source's index builds go: Lumbra's beside its builds, on the roomier disk. */
+function positionsHome(source: PositionSource): string {
+  return source === "lumbra"
+    ? path.join(path.dirname(lumbraState().served), "served-positions-lumbra")
+    : path.join(data, "served-positions");
+}
+
+function latestPositions(source: PositionSource): string | undefined {
+  const file = path.join(positionsHome(source), "latest.txt");
+  if (!fs.existsSync(file)) return undefined;
+  return path.join(positionsHome(source), fs.readFileSync(file, "utf8").trim());
+}
+
+/** The index of a source, from the source's latest build. */
+async function positionsBuild(source: PositionSource): Promise<string> {
+  const from = source === "lumbra" ? lumbraBuildDir() : latestBuild();
+  const id = new Date().toISOString().replace(/[:.]/g, "-");
+  const home = positionsHome(source);
+  const out = path.join(home, id);
+  log(`Position index of ${source}, from ${path.basename(from)}, into ${out}`);
+  const summary = await buildPositions({
+    source,
+    buildDir: from,
+    out,
+    scratch: home,
+    threads: Number(opt.threads),
+    shards: POSITION_SHARDS[source],
+    maxPly: POSITION_PLIES,
+    log,
+  });
+  fs.writeFileSync(path.join(out, "from.txt"), path.basename(from));
+  fs.writeFileSync(path.join(home, "latest.txt"), id);
+  log(JSON.stringify(summary, null, 1));
+  return out;
+}
+
+const positionsUploaded = (source: PositionSource) =>
+  new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-positions-${source}.txt`));
+
+/** The latest index of a source to the public bucket: its shards, then its manifest. */
+async function positionsUpload(source: PositionSource): Promise<boolean> {
+  const dir = latestPositions(source);
+  if (!dir) throw new Error(`No position index of ${source} yet: run \`history positions\`.`);
+  const pack = openPack(dir);
+  const uploaded = positionsUploaded(source);
+  log(
+    `Uploading the ${source} index ${path.basename(dir)}: ${pack.objects.length} files; ${writesLeft} writes allowed.`,
+  );
+  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, undefined, (n) =>
+    addWrites(dirs.state, "positions", n),
+  );
+  pack.close();
+  writesLeft -= r.writes;
+  log(`${r.writes} writes; ${r.complete ? "the index is wholly up" : `${r.left} files left`}.`);
+  return r.complete;
+}
+
+/** Once the latest index of a source is wholly up: the shards of the indexes before it, away. */
+async function positionsPrune(source: PositionSource): Promise<void> {
+  const dir = latestPositions(source);
+  if (!dir) return;
+  const pack = openPack(dir);
+  const uploaded = positionsUploaded(source);
+  const up = pack.objects.every((o) => uploaded.has(o.key, o.sha256));
+  const keep = new Set(pack.objects.map((o) => o.key));
+  pack.close();
+  if (!up)
+    throw new Error(`The latest ${source} index is not wholly up yet: run \`positions-upload\`.`);
+  const gone = await prune(writerOf(), uploaded, keep, log);
+  log(`${gone} files of earlier indexes taken away.`);
+  const home = positionsHome(source);
+  for (const id of fs.readdirSync(home))
+    if (id !== path.basename(dir) && fs.existsSync(path.join(home, id, "index.ndjson")))
+      fs.rmSync(path.join(home, id), { recursive: true, force: true });
+}
+
+/**
+ * The broadcasts' index, kept with their build: built again when the build is newer than it,
+ * sent, and the old one taken away. Run by the monthly commands after the build is up.
+ */
+async function positionsFollow(source: PositionSource): Promise<void> {
+  const from = source === "lumbra" ? lumbraState().build : path.basename(latestBuild());
+  if (!from) return;
+  const dir = latestPositions(source);
+  const built =
+    dir && fs.existsSync(path.join(dir, "from.txt"))
+      ? fs.readFileSync(path.join(dir, "from.txt"), "utf8").trim()
+      : undefined;
+  if (built !== from) await positionsBuild(source);
+  if (await positionsUpload(source)) await positionsPrune(source);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -775,7 +900,11 @@ switch (command) {
     const before = latest ? fs.statSync(path.join(dirs.served, "latest.txt")).mtimeMs : 0;
     // A new build only when the archive has changed since the last one.
     if (!latest || fs.statSync(manifestFile).mtimeMs > before) await buildAll(manifest);
-    if (await uploadServed()) await pruneOld();
+    if (await uploadServed()) {
+      await pruneOld();
+      // The position index names the build's games: built again with it, sent after it.
+      await positionsFollow("lichess-broadcast");
+    }
     uploadPrivate(manifest);
     log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);
     break;
@@ -792,6 +921,15 @@ switch (command) {
   case "lumbra-prune":
     await lumbraPrune();
     break;
+  case "positions":
+    await positionsBuild(positionSource());
+    break;
+  case "positions-upload":
+    await positionsUpload(positionSource());
+    break;
+  case "positions-prune":
+    await positionsPrune(positionSource());
+    break;
   case "continue": {
     // The monthly run, unattended: the broadcasts' new month first (a few tens of thousands of
     // writes), then as much of Lumbra as the month has left. Safe to run again: what is up is
@@ -803,9 +941,15 @@ switch (command) {
     const latest = fs.existsSync(path.join(dirs.served, "latest.txt"));
     const before = latest ? fs.statSync(path.join(dirs.served, "latest.txt")).mtimeMs : 0;
     if (!latest || fs.statSync(manifestFile).mtimeMs > before) await buildAll(manifest);
-    if (await uploadServed()) await pruneOld();
+    if (await uploadServed()) {
+      await pruneOld();
+      await positionsFollow("lichess-broadcast");
+    }
     uploadPrivate(manifest);
-    if (lumbraState().build && (await lumbraUpload())) await lumbraPrune();
+    if (lumbraState().build && (await lumbraUpload())) {
+      await lumbraPrune();
+      await positionsFollow("lumbra");
+    }
     log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);
     break;
   }
