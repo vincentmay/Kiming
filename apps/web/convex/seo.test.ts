@@ -296,6 +296,8 @@ describe("what the site is told over HTTP", () => {
       "/team/a/b",
       "/game/x",
       "/game/OIeaGbed/more",
+      "/eras/no-such-game",
+      "/eras/cs2/more",
     ]) {
       const { answer, body } = await ask(t, `path=${path}`);
       expect(answer.status, path).toBe(404);
@@ -312,6 +314,9 @@ describe("what the site is told over HTTP", () => {
       // A game of the chess archive: a Lichess broadcast game and a Lumbra one.
       "/game/OIeaGbed",
       "/game/LMXJb330nxuj",
+      // A game's eras.
+      "/eras/cs2",
+      "/eras/chess",
     ]) {
       const { answer, body } = await ask(t, `path=${path}`);
       expect(answer.status, path).toBe(200);

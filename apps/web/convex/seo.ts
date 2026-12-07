@@ -409,6 +409,14 @@ export const ranking = internalQuery({
   },
 });
 
+/** Whether a game is one Kiming follows, for a page of it the app draws alone (its eras). */
+export const followed = internalQuery({
+  args,
+  returns: v.union(v.literal("loading"), v.boolean()),
+  handler: async (ctx, { id }) =>
+    (await usable(ctx)) ? (await games(ctx)).some((d) => d.id === id) : "loading",
+});
+
 export const rankings = internalQuery({
   args: {},
   returns: answer,

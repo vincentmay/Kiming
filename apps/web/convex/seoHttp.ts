@@ -335,6 +335,12 @@ export const page = httpAction(async (ctx, request) => {
   // the store: nothing is written out for it, and nothing says it is not there.
   if (kind === "game" && /^[A-Za-z0-9_-]{8,16}$/.test(id ?? "") && path.split("/").length === 3)
     return json({ page: null, share: null }, 200, 86_400);
+  // So is a game's eras, for a game Kiming follows.
+  if (kind === "eras" && id && path.split("/").length === 3) {
+    const known = await ctx.runQuery(internal.seo.followed, { id });
+    if (known === "loading") return later();
+    return known ? json({ page: null, share: null }, 200, 3600) : json({ missing: true }, 404, 600);
+  }
   // Only a kind of page there is: not whatever else an object answers to by name.
   const query = Object.hasOwn(QUERIES, kind) ? QUERIES[kind as keyof typeof QUERIES] : undefined;
   if (!query || !id || path.split("/").length !== 3) return json({ missing: true }, 404, 3600);

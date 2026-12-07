@@ -17,6 +17,8 @@
     "/ranking/*",
     "/org/*",
     "/season/*",
+    "/game/*",
+    "/eras/*",
     "/og/*",
     "/data/*",
     "/sitemap.xml",

@@ -57,7 +57,7 @@ const SHARED = /^\/(match|team|player|tournament|org|season|ranking)\/([^/]+)\/?
 const PICTURE = new RegExp(`^/og/(${KINDS})/([^/]+)\\.(jpg|png)$`);
 /** The app's own addresses (see `public/_redirects`). */
 const PAGE =
-  /^\/(?:|schedule|rankings|compare|search|settings|sign-in|following(?:\/add)?|(?:match|team|player|tournament|ranking|org|season)\/[^/]+)\/?$/;
+  /^\/(?:|schedule|rankings|compare|search|settings|sign-in|following(?:\/add)?|(?:match|team|player|tournament|ranking|org|season|game|eras)\/[^/]+)\/?$/;
 
 /** The page a shared address is, as the backend names it, and its address without the noise. */
 export interface ShareTarget {
