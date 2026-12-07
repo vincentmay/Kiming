@@ -146,6 +146,27 @@ describe("Trackmania's cups from Nadeo", () => {
     expect(asked.filter((a) => a.url.includes("/cups-of-the-day"))).toHaveLength(2);
   });
 
+  test("thousands of drivers' country notes do not stop the cups being read", async () => {
+    account();
+    const asked: Asked[] = [];
+    vi.stubGlobal("fetch", nadeo(asked));
+    const t = await live();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 1100; i++)
+        await ctx.db.insert("digests", { key: `nadeo:tmio:nadeo-driver-${i}`, hash: "-" });
+    });
+    await settle(t.action(internal.nadeo.sync, {}));
+    expect(cupRequests(asked)).toHaveLength(6);
+    const note = await t.run(
+      async (ctx) =>
+        await ctx.db
+          .query("digests")
+          .withIndex("by_key", (q) => q.eq("key", "nadeo:cup:41890"))
+          .unique(),
+    );
+    expect(JSON.parse(note!.hash)).toMatchObject({ done: true });
+  });
+
   test("a cup read again with nothing new writes nothing", async () => {
     account();
     const asked: Asked[] = [];

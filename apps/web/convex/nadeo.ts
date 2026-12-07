@@ -294,6 +294,30 @@ async function displayNames(run: Run, accounts: string[]): Promise<Record<string
   return out;
 }
 
+/**
+ * The notes of one kind (`nadeo:cup`, `nadeo:pro`, `nadeo:back`), as a list: all of Nadeo's
+ * notes together (a country look-up for every driver among them) are more than the 1,024 fields
+ * an answer may have as an object, which stopped every Nadeo job on 2026-12-07.
+ */
+export const notes = internalQuery({
+  args: { kind: v.string() },
+  returns: v.array(v.object({ key: v.string(), hash: v.string() })),
+  handler: async (ctx, { kind }) => {
+    const rows = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.gte("key", `nadeo:${kind}:`).lt("key", `nadeo:${kind}:￿`))
+      .take(4000);
+    return rows.map((r) => ({ key: r.key, hash: r.hash }));
+  },
+});
+
+async function notesOf(ctx: ActionCtx, ...kinds: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const kind of kinds)
+    for (const { key, hash } of await ctx.runQuery(internal.nadeo.notes, { kind })) out[key] = hash;
+  return out;
+}
+
 /** The names the store already has for these drivers, where they are real names. */
 export const named = internalQuery({
   args: { keys: v.array(v.string()) },
@@ -697,9 +721,7 @@ export const pros = internalAction({
     const account = credentials();
     if (!account || !(await ctx.runQuery(internal.ingest.enabled, {})))
       return { read: 0, requests: 0 };
-    const notes: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-      scope: "nadeo",
-    });
+    const notes = await notesOf(ctx, "pro");
     const run = await begin(ctx, account.login, account.password);
     let read = 0;
     try {
@@ -821,9 +843,7 @@ export const sync = internalAction({
     if (!account) return null;
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const run = await begin(ctx, account.login, account.password);
-    const notes: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-      scope: "nadeo",
-    });
+    const notes = await notesOf(ctx, "cup", "pro");
     const budget = { left: MOST };
     try {
       // Six Cups of the Day are the last two days; two Cups of the Week the last two weeks.
@@ -861,9 +881,7 @@ export const refresh = internalAction({
     const live: string[] = await ctx.runQuery(internal.ingest.liveKeys, { prefix: "nadeo-" });
     const keys = live.filter((k) => competitionOf(k) !== undefined && k.endsWith("-d1"));
     if (!keys.length) return null;
-    const notes: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-      scope: "nadeo",
-    });
+    const notes = await notesOf(ctx, "cup");
     const stored: Match[] = await ctx.runQuery(api.world.detail, { ids: keys });
     const run = await begin(ctx, account.login, account.password);
     let ended = false;
@@ -910,9 +928,7 @@ export const backfill = internalAction({
     if (!account || !(await ctx.runQuery(internal.ingest.enabled, {})))
       return { read: 0, offset: 0, requests: 0 };
     const wanted = Math.max(1, Math.min(20, Math.floor(args.cups ?? 5)));
-    const notes: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-      scope: "nadeo",
-    });
+    const notes = await notesOf(ctx, "cup", "back");
     const mark = `nadeo:back:${args.type}`;
     let offset = Number(notes[mark] ?? 0) || 0;
     const run = await begin(ctx, account.login, account.password);
