@@ -1,7 +1,7 @@
 import { Atlas, type Discipline } from "@bearing/domain";
 import { Check, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { useFollow } from "../lib/world";
+import { useAtlas, useFollow } from "../lib/world";
 import { GameIcon } from "./ui";
 
 /** The game the viewer narrowed Live and the schedule to, kept on this device. */
@@ -55,12 +55,16 @@ export function GamePicks({
   children?: ReactNode;
 }) {
   const picked = games.find((d) => d.id === game);
+  // My games come first, in the order they always have; then the rest.
+  const atlas = useAtlas();
+  const mine = new Set(atlas.world.follows.filter((f) => f.kind === "discipline").map((f) => f.id));
+  const ordered = [...games].sort((a, b) => Number(!mine.has(a.id)) - Number(!mine.has(b.id)));
   return (
     <div className="bx-picks bx-games" role="group" aria-label="Game">
       <button type="button" aria-pressed={!game} onClick={() => onPick(undefined)}>
         All games
       </button>
-      {games.map((d) => (
+      {ordered.map((d) => (
         <button
           type="button"
           key={d.id}
@@ -73,45 +77,61 @@ export function GamePicks({
         </button>
       ))}
       {children}
-      {/* One game picked: following it is one more tap, at the very end of the row. */}
+      {/* One game picked: adding it to My games is one more tap, at the very end of the row. */}
       {picked ? <FollowGame game={picked} /> : null}
     </div>
   );
 }
 
 /**
- * Follow a whole game, or stop: a chip that says which. `mark` puts the game's own mark in it,
- * where nothing else around it says which game this is.
+ * A game in My games, or not: a chip with a check or a plus. A game is interest, not news: its
+ * matches and events come first everywhere, and it sends no alerts (a team, a player or an
+ * event is followed with the star, and that is news). `named` writes the game's short name
+ * beside its mark, where nothing around the chip says which game it is; otherwise "My games".
  */
-export function FollowGame({ game, mark = false }: { game: Discipline; mark?: boolean }) {
+export function FollowGame({ game, named = false }: { game: Discipline; named?: boolean }) {
   const [on, toggle] = useFollow({ kind: "discipline", id: game.id });
   return (
     <button
       type="button"
       className="bx-games-follow"
       aria-pressed={on}
-      aria-label={on ? `Stop following ${game.name}` : `Follow ${game.name}`}
+      aria-label={on ? `Remove ${game.name} from My games` : `Add ${game.name} to My games`}
+      title={on ? "In My games: its matches come first" : "Add to My games"}
       onClick={toggle}
     >
-      {mark ? <GameIcon game={game.id} size={16} /> : null}
       {on ? <Check size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
-      {on
-        ? mark
-          ? game.short
-          : `Following ${game.short}`
-        : mark
-          ? game.short
-          : `Follow ${game.name}`}
+      <GameIcon game={game.id} size={16} />
+      {named ? game.short : "My games"}
     </button>
   );
 }
 
-/** Every game, each followed or not in one tap. */
+/** In My games or not, on a game's top card: drawn as the Follow button of a team's. */
+export function MyGamesButton({ game }: { game: Discipline }) {
+  const [on, toggle] = useFollow({ kind: "discipline", id: game.id });
+  return (
+    <button
+      type="button"
+      className="bx-btn bx-pp-follow"
+      data-k="quiet"
+      aria-pressed={on}
+      aria-label={on ? `Remove ${game.name} from My games` : `Add ${game.name} to My games`}
+      title={on ? "In My games: its matches come first" : "Add to My games"}
+      onClick={toggle}
+    >
+      {on ? <Check size={17} aria-hidden /> : <Plus size={17} aria-hidden />}
+      <span className="bx-pp-fl">My games</span>
+    </button>
+  );
+}
+
+/** Every game, each in My games or not in one tap. */
 export function GameFollows({ games }: { games: Discipline[] }) {
   return (
-    <div className="bx-picks bx-games bx-games-all" role="group" aria-label="Follow a game">
+    <div className="bx-picks bx-games bx-games-all" role="group" aria-label="My games">
       {games.map((d) => (
-        <FollowGame key={d.id} game={d} mark />
+        <FollowGame key={d.id} game={d} named />
       ))}
     </div>
   );

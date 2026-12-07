@@ -15,6 +15,7 @@ import {
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type CalendarOptions, type OwnCalendar, useAccount, useOwnCalendar } from "../lib/account";
+import { useAlerts } from "../lib/alerts";
 import { siteUrl } from "../lib/backend";
 import { invite } from "../lib/invite";
 import { Switch } from "./alerts";
@@ -172,6 +173,8 @@ function Choice({
 /** What the calendar holds, how it looks, and where to add it. The calendar is made when first opened. */
 function CalendarChoices({ calendar }: { calendar: OwnCalendar }) {
   const { settings } = calendar;
+  // The server holds results back while the account hides scores (as in its alerts).
+  const held = useAlerts()?.hide === true;
   const [copied, setCopied] = useState(false);
   const [renewed, setRenewed] = useState(false);
   const making = useRef(false);
@@ -215,12 +218,12 @@ function CalendarChoices({ calendar }: { calendar: OwnCalendar }) {
       <div className="bx-sheet-rows">
         <Choice
           icon={<Users size={18} aria-hidden />}
-          name="Teams and players you follow"
+          name="Teams, players and organisations"
           off={!o.competitors}
           control={
             <Switch
               on={o.competitors}
-              label="Teams and players you follow"
+              label="Teams, players and organisations you follow"
               onClick={() => set({ competitors: !o.competitors })}
             />
           }
@@ -239,12 +242,12 @@ function CalendarChoices({ calendar }: { calendar: OwnCalendar }) {
         />
         <Choice
           icon={<Gamepad2 size={18} aria-hidden />}
-          name="Games you follow"
+          name="My games"
           off={!games}
           control={
             <Switch
               on={games}
-              label="Games you follow"
+              label="My games"
               onClick={() => set({ games: games ? "off" : "big" })}
             />
           }
@@ -254,7 +257,7 @@ function CalendarChoices({ calendar }: { calendar: OwnCalendar }) {
               options={GAMES}
               value={o.games === "all" ? "all" : "big"}
               onChange={(value) => set({ games: value })}
-              label="Which matches of the games you follow"
+              label="Which matches of My games"
             />
           ) : null}
         </Choice>
@@ -265,10 +268,18 @@ function CalendarChoices({ calendar }: { calendar: OwnCalendar }) {
         <Choice
           icon={<Check size={18} aria-hidden />}
           name="Results in past matches"
-          line={o.results ? "Past matches say who won" : "Past matches say who played, not who won"}
+          off={held}
+          line={
+            held
+              ? "Off while you hide scores"
+              : o.results
+                ? "Past matches say who won"
+                : "Past matches say who played, not who won"
+          }
           control={
             <Switch
-              on={o.results}
+              on={o.results && !held}
+              disabled={held}
               label="Results in past matches"
               onClick={() => set({ results: !o.results })}
             />

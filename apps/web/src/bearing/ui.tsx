@@ -1055,10 +1055,7 @@ export function FollowStar({ follow, name }: { follow: Follow; name: string }) {
   const [direct, toggle] = useFollow(follow);
   const [taps, setTaps] = useState(0);
   // Followed through something wider, such as the organisation: shown as followed, changed there.
-  const inherited =
-    !direct &&
-    (follow.kind === "team" || follow.kind === "player") &&
-    atlas.followsCompetitor(follow.id);
+  const inherited = !direct && follow.kind === "team" && atlas.followsOrgOf(follow.id);
   const on = direct || inherited;
   return (
     <button

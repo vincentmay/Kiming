@@ -186,13 +186,14 @@ export type Scope = Infer<typeof reach>;
 export type Options = Infer<typeof calendarOptions>;
 
 /**
- * What a new calendar holds: everything followed, a followed game's big events, no results
- * (who played, not who won), and a reminder a quarter of an hour before each match.
+ * What a new calendar holds: the teams, players and events followed, not the games in My games
+ * (those are interest, and would fill it), no results (who played, not who won), and a reminder
+ * a quarter of an hour before each match.
  */
 export const DEFAULT_OPTIONS: Options = {
   competitors: true,
   events: true,
-  games: "big",
+  games: "off",
   results: false,
   reminder: 15,
 };
@@ -201,7 +202,7 @@ export const DEFAULT_OPTIONS: Options = {
  * What a calendar made before there was a choice holds: the same, without the reminder nobody
  * asked for then, which would otherwise turn up on every match of a subscription overnight.
  */
-export const EARLIER: Options = { ...DEFAULT_OPTIONS, reminder: 0 };
+export const EARLIER: Options = { ...DEFAULT_OPTIONS, games: "big", reminder: 0 };
 
 /** More teams than an organisation fields, more events than a game holds in the store's weeks. */
 const ORG_TEAMS = 40;
@@ -288,10 +289,10 @@ async function scopeOf(
           )
           .order("desc")
           .take(GAME_EVENTS);
-        // The same rule as Live and the alerts (`takesIn`), unless the calendar takes in every
-        // match of the games it follows.
+        // Its big events (`takesIn`), or every match where the calendar says so. A game's own
+        // "every tier" is no longer offered, so one saved before is not read.
         const all = options.games === "all";
-        for (const t of rows) if (all || takesIn(f, t.doc.tier)) tournaments.add(t.key);
+        for (const t of rows) if (all || takesIn({}, t.doc.tier)) tournaments.add(t.key);
         break;
       }
     }
@@ -321,12 +322,20 @@ export const scope = internalQuery({
         .unique();
       if (!row) return null;
       const options = row.options ?? EARLIER;
+      // An account that hides scores reads no result in its calendar either, as in its alerts.
+      const hide = (
+        await ctx.db
+          .query("alertDefaults")
+          .withIndex("by_user", (q) => q.eq("user", row.user))
+          .first()
+      )?.hide;
+      const results = options.results && hide !== true;
       const follows = await ctx.db
         .query("follows")
         .withIndex("by_user", (q) => q.eq("user", row.user))
         .take(FOLLOWS);
       // Results the account keeps to watch later stay out of its calendar too.
-      const marks: Mark[] = options.results ? (await marksOf(ctx, row.user)).map(markOf) : [];
+      const marks: Mark[] = results ? (await marksOf(ctx, row.user)).map(markOf) : [];
       return {
         name: "Kiming",
         description: "Every match of what you follow on Kiming.",
@@ -335,7 +344,7 @@ export const scope = internalQuery({
           follows.map((r) => ({ kind: r.kind, id: r.target, ...(r.minor ? { minor: true } : {}) })),
           options,
         )),
-        results: options.results,
+        results,
         reminder: options.reminder,
         ...(marks.length ? { marks } : {}),
       };

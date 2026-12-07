@@ -575,7 +575,11 @@ export function Today() {
   const ownDone = recentForYou(atlas, 6).filter((m) => m.id !== lead?.id);
   const doneMine = gather(ownDone, (m) => m.tournamentId).slice(0, 2);
   const since = now - 36 * HOUR;
-  const recent = atlas.recent().filter((m) => !atlas.isFollowed(m) && m.id !== lead?.id);
+  // An event already among the viewer's own is said once, there, not again for its other matches.
+  const ownEvents = new Set(doneMine.map((g) => g.key));
+  const recent = atlas
+    .recent()
+    .filter((m) => !atlas.isFollowed(m) && m.id !== lead?.id && !ownEvents.has(m.tournamentId));
   const fresh = recent.filter((m) => Date.parse(m.scheduledAt) >= since);
   const doneBig = fewPerFamily(
     gather(fresh.length ? fresh : recent.slice(0, 80), (m) => m.tournamentId)
@@ -685,7 +689,7 @@ export function Today() {
       {offering ? (
         <section className="lv-yours" aria-labelledby="lv-yours">
           <h2 id="lv-yours">Make Live yours</h2>
-          <p>Follow a game, a team or a player, and their matches come first here.</p>
+          <p>Add your games, and star a team or a player: their matches come first here.</p>
           <GameFollows games={whole.atlas.world.disciplines} />
           <Link to="/following/add" className="lv-yours-more">
             Pick teams and players

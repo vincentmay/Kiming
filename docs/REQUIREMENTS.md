@@ -247,6 +247,14 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   the card off the page.
 - **F4.** "Follow more" is a page of its own, with the well-known names first.
 - **F5.** Followed things feed alerts and the account's calendar (section 4.10).
+- **F6.** Two kinds of following (decided 2026-12-07). A team, a player or an organisation is
+  followed with the star, and that is news: by default an alert as each match begins, its result
+  (held back while Hide scores is on) and roster moves; "Starts soon" is a second alert for the
+  same match and is switched on per follow or in Settings. An event, also starred, alerts as each
+  of its matches begins. A game is added to **My games** (a check chip with the game's mark, no
+  star, no bell), and that is interest: its matches, events and results come first, its chip leads
+  the game rows, and it sends no alerts and is not in a new calendar. Any single match can be
+  asked for on its page with **Notify me** (as it begins, and its result).
 
 ### 4.6 Match
 
@@ -348,8 +356,8 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 
 ### 4.10 Settings
 
-- **SE1.** Alerts on this device (push, for what is followed: about to start, started, and the
-  result only where asked for, never one kept hidden), the look (system, light or dark), Hide scores, time (clock and time zone), the
+- **SE1.** Alerts on this device (push, for what is followed, with one set of defaults for teams,
+  players and organisations and one for events, as F6; never a result kept hidden), the look (system, light or dark), Hide scores, time (clock and time zone), the
   account's private calendar feed, the chess board and pieces, and where the data comes from.
   Calendar feeds also exist per team, player and event.
 

@@ -13,7 +13,7 @@ import {
 } from "react";
 import { api } from "../../convex/_generated/api";
 import { clerkKey, convex } from "./backend";
-import { forgetDeviceFollows, setGameMinor, storedFollows, toggleFollow } from "./follows";
+import { forgetDeviceFollows, storedFollows, toggleFollow } from "./follows";
 import {
   accountCopy,
   forgetDeviceMarks,
@@ -412,42 +412,6 @@ function useAccountToggle(): (f: Follow) => void {
 export const useToggleFollow: () => (f: Follow) => void = accounts
   ? useAccountToggle
   : () => toggleFollow;
-
-function useAccountSetMinor(): (id: string, minor: boolean) => void {
-  const { isAuthenticated } = useConvexAuth();
-  const setMinor = useMutation(api.follows.setMinor).withOptimisticUpdate(
-    (store, { id, minor }) => {
-      const list = store.getQuery(api.follows.list, {});
-      if (!list) return;
-      store.setQuery(
-        api.follows.list,
-        {},
-        list.map((x) =>
-          x.kind === "discipline" && x.id === id
-            ? minor
-              ? { ...x, minor: true }
-              : { kind: x.kind, id: x.id }
-            : x,
-        ),
-      );
-    },
-  );
-  return useCallback(
-    (id: string, minor: boolean) => {
-      if (isAuthenticated) void setMinor({ id, minor });
-      else setGameMinor(id, minor);
-    },
-    [isAuthenticated, setMinor],
-  );
-}
-
-/**
- * A followed game with its events of tiers C and D too, or only its big ones: in the account
- * when signed in, on this device otherwise.
- */
-export const useSetMinor: () => (id: string, minor: boolean) => void = accounts
-  ? useAccountSetMinor
-  : () => setGameMinor;
 
 function useSignedInMarks(): Mark[] | null {
   const { isAuthenticated, isLoading } = useConvexAuth();

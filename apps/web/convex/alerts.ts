@@ -1,4 +1,3 @@
-import { takesIn } from "@bearing/domain";
 import { hides } from "@bearing/domain/veil";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -18,10 +17,12 @@ import { markOf, marksOf } from "./watchLater";
 import { type VapidKeys, pushRequest } from "./webpush";
 
 /**
- * Alerts: a push message to the devices of whoever follows a match's team, player, event or
- * game, when the match is about to begin, as it begins, and (only when asked for) once it is
- * over. Each follow has its own three switches; without them the account's defaults count. A
- * result the account keeps to watch later (`watchLater.ts`) is never sent.
+ * Alerts: a push message to the devices of whoever follows a match's team, player or event, or
+ * asked for that one match on its page, when the match is about to begin, as it begins, and once
+ * it is over. Each follow has its own switches; without them the account's defaults for its
+ * kind count (`PEOPLE`, `EVENTS`). A game followed is interest, not news: it sends nothing. A
+ * result is never sent while the account hides scores, nor one it keeps to watch later
+ * (`watchLater.ts`).
  *
  * Once a minute `tick` looks at the matches about to begin or just begun, by the time they are
  * scheduled, and at the few that someone is waiting on. It asks who follows a match only once
@@ -34,8 +35,20 @@ type Switches = Infer<typeof alertSwitches>;
 type Kind = keyof Switches;
 type MatchRow = Doc<"matches">;
 
-/** What a follow sends until the account says otherwise. A result is a spoiler: it is asked for. */
-export const DEFAULTS: Switches = { soon: true, live: true, result: false };
+/**
+ * What following a team, a player or an organisation sends until the account says otherwise:
+ * everything about them, one alert as each match begins, its result, and who joins or leaves.
+ * "Starts soon" would be a second alert for the same match, so it is asked for.
+ */
+export const PEOPLE: Switches = { soon: false, live: true, result: true, moves: true };
+/** An event has many matches: each is said as it begins, and nothing more unless asked for. */
+export const EVENTS: Switches = { soon: false, live: true, result: false, moves: false };
+/** One match asked for on its page: as it begins, and once it is over. */
+const ASKED: Switches = { soon: false, live: true, result: true };
+/** The shape of `alertDefaults` rows this code writes; older rows are read as the defaults. */
+const VERSION = 2;
+/** The matches one account can ask for at a time, beside what it follows. */
+const ASK_LIMIT = 100;
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -80,12 +93,62 @@ function vapidKeys(): VapidKeys | null {
   return { publicKey, privateKey, subject };
 }
 
-async function defaultsOf(ctx: QueryCtx | MutationCtx, user: string): Promise<Switches> {
-  const row = await ctx.db
+/**
+ * An account's defaults: for teams, players and organisations; for events; and whether it hides
+ * scores. `hide` is null until one of its devices has said: Hide scores is chosen on a device,
+ * and a result is held back until the account's choice is known.
+ */
+interface Defaults {
+  people: Switches;
+  events: Switches;
+  hide: boolean | null;
+}
+
+const switchesOf = (s: Switches): Switches => ({
+  soon: s.soon,
+  live: s.live,
+  result: s.result,
+  moves: s.moves ?? false,
+});
+
+async function defaultsRow(ctx: QueryCtx | MutationCtx, user: string) {
+  return ctx.db
     .query("alertDefaults")
     .withIndex("by_user", (q) => q.eq("user", user))
     .first();
-  return row ? { soon: row.soon, live: row.live, result: row.result } : DEFAULTS;
+}
+
+async function defaultsOf(ctx: QueryCtx | MutationCtx, user: string): Promise<Defaults> {
+  const row = await defaultsRow(ctx, user);
+  if (!row) return { people: PEOPLE, events: EVENTS, hide: null };
+  if (row.v !== VERSION) {
+    // Saved before teams and events had defaults of their own: one set for every follow. Its
+    // "starts soon" and "live" were chosen and still hold; result and moves are the new ones.
+    const kept = { soon: row.soon, live: row.live };
+    return { people: { ...PEOPLE, ...kept }, events: { ...EVENTS, ...kept }, hide: null };
+  }
+  return {
+    people: switchesOf(row),
+    events: row.events ? { ...switchesOf(row.events), moves: false } : EVENTS,
+    hide: row.hide ?? null,
+  };
+}
+
+/** Which defaults a follow of this kind takes; none for a game, which sends nothing. */
+function groupOf(kind: Doc<"follows">["kind"]): "people" | "events" | null {
+  return kind === "discipline" ? null : kind === "tournament" ? "events" : "people";
+}
+
+async function saveDefaults(ctx: MutationCtx, user: string, d: Defaults): Promise<void> {
+  const fields = {
+    ...switchesOf(d.people),
+    events: switchesOf(d.events),
+    hide: d.hide ?? undefined,
+    v: VERSION,
+  };
+  const row = await defaultsRow(ctx, user);
+  if (row) await ctx.db.patch("alertDefaults", row._id, fields);
+  else await ctx.db.insert("alertDefaults", { user, ...fields });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -104,14 +167,24 @@ export const offered = query({
 });
 
 /**
- * What the screens need: the key a device subscribes with, the account's defaults, and the
- * follows that have switches of their own. Null when alerts are not set up or nobody is signed in.
+ * What the screens need: the key a device subscribes with, the account's defaults, the follows
+ * that have switches of their own, and the matches asked for one by one. Null when alerts are
+ * not set up or nobody is signed in.
  */
 export const setup = query({
   args: {},
   returns: v.union(
     v.null(),
-    v.object({ publicKey: v.string(), defaults: alertSwitches, follows: v.array(own) }),
+    v.object({
+      publicKey: v.string(),
+      defaults: v.object({
+        people: alertSwitches,
+        events: alertSwitches,
+        hide: v.union(v.boolean(), v.null()),
+      }),
+      follows: v.array(own),
+      matches: v.array(v.string()),
+    }),
   ),
   handler: async (ctx) => {
     const keys = vapidKeys();
@@ -121,10 +194,17 @@ export const setup = query({
       .query("follows")
       .withIndex("by_user", (q) => q.eq("user", user))
       .take(500);
+    const asked = await ctx.db
+      .query("matchNotify")
+      .withIndex("by_user", (q) => q.eq("user", user))
+      .take(ASK_LIMIT);
     return {
       publicKey: keys.publicKey,
       defaults: await defaultsOf(ctx, user),
-      follows: rows.flatMap((r) => (r.alerts ? [{ kind: r.kind, id: r.target, ...r.alerts }] : [])),
+      follows: rows.flatMap((r) =>
+        r.alerts && groupOf(r.kind) ? [{ kind: r.kind, id: r.target, ...r.alerts }] : [],
+      ),
+      matches: asked.map((r) => r.key),
     };
   },
 });
@@ -190,18 +270,86 @@ export const unsubscribe = mutation({
   },
 });
 
-/** The switches of every follow that has none of its own. */
+/**
+ * The switches of every follow of one kind that has none of its own: teams, players and
+ * organisations (`people`), or events.
+ */
 export const setDefaults = mutation({
-  args: { switches: alertSwitches },
+  args: { group: v.union(v.literal("people"), v.literal("events")), switches: alertSwitches },
   returns: v.null(),
-  handler: async (ctx, { switches }) => {
+  handler: async (ctx, { group, switches }) => {
     const user = await signedIn(ctx);
-    const row = await ctx.db
-      .query("alertDefaults")
+    const d = await defaultsOf(ctx, user);
+    await saveDefaults(ctx, user, { ...d, [group]: switches });
+    return null;
+  },
+});
+
+/** Whether the account hides scores: then no result is sent, whatever the switches say. */
+export const setHide = mutation({
+  args: { hide: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { hide }) => {
+    const user = await signedIn(ctx);
+    const d = await defaultsOf(ctx, user);
+    if (d.hide !== hide) await saveDefaults(ctx, user, { ...d, hide });
+    return null;
+  },
+});
+
+/**
+ * One match to hear about, or no longer: "Notify me" on its page, for a match of a game the
+ * account only takes an interest in. Said as it begins, and its result.
+ */
+export const setNotify = mutation({
+  args: { match: v.string(), on: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { match, on }) => {
+    const user = await signedIn(ctx);
+    const mine = await ctx.db
+      .query("matchNotify")
       .withIndex("by_user", (q) => q.eq("user", user))
+      .take(ASK_LIMIT + 5);
+    const had = mine.filter((r) => r.key === match);
+    if (!on) {
+      for (const r of had) await ctx.db.delete("matchNotify", r._id);
+      return null;
+    }
+    if (had.length) return null;
+    const row = await ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.eq("key", match))
       .first();
-    if (row) await ctx.db.patch("alertDefaults", row._id, switches);
-    else await ctx.db.insert("alertDefaults", { user, ...switches });
+    if (!row) throw new ConvexError("This match could not be found.");
+    if (row.doc.status === "finished") throw new ConvexError("This match is over.");
+    const now = Date.now();
+    // Too many: the asks for matches whose time has passed go first, then the oldest asks
+    // (the index keeps them in the order they were made).
+    const order = [...mine].sort((a, b) => Number(a.at >= now) - Number(b.at >= now));
+    for (const r of order.slice(0, Math.max(0, mine.length - ASK_LIMIT + 1)))
+      await ctx.db.delete("matchNotify", r._id);
+    await ctx.db.insert("matchNotify", { user, key: match, at: row.at });
+    // A match already under way, or late, is outside the job's window: it is looked at again
+    // from now on, for what is still to come. One that has not begun is found by its time.
+    const mark = await ctx.db
+      .query("alertMatches")
+      .withIndex("by_key", (q) => q.eq("key", match))
+      .first();
+    if (mark) {
+      if (mark.next === undefined && !mark.result)
+        await ctx.db.patch("alertMatches", mark._id, { next: now });
+    } else if (row.doc.status === "live" || row.at < now) {
+      const live = row.doc.status === "live";
+      // Asked on its page while it is live: that it is live is known; its result is to come.
+      await ctx.db.insert("alertMatches", {
+        key: match,
+        at: row.at,
+        soon: true,
+        live,
+        result: false,
+        next: now,
+      });
+    }
     return null;
   },
 });
@@ -219,6 +367,7 @@ export const setFollow = mutation({
       )
       .first();
     if (!row) throw new ConvexError("Follow it first, then choose its alerts.");
+    if (!groupOf(row.kind)) throw new ConvexError("A game sends no alerts.");
     await ctx.db.patch("follows", row._id, { alerts: args.switches });
     return null;
   },
@@ -298,6 +447,16 @@ class Reader {
     return this.once(`a:${user}`, () => defaultsOf(this.ctx, user));
   }
 
+  /** The accounts that asked for this one match. */
+  asked(key: string) {
+    return this.once(`n:${key}`, () =>
+      this.ctx.db
+        .query("matchNotify")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .take(FOLLOWERS),
+    );
+  }
+
   devices(user: string) {
     return this.once(`v:${user}`, () =>
       this.ctx.db
@@ -324,12 +483,20 @@ class Reader {
   /**
    * Every account with a device that follows what a match touches, the way the app reads a
    * follow (`Atlas.touches`): a side, the organisation of a team, a player on a team, the
-   * event, the game (its big events, `takesIn`).
+   * event; and every account that asked for this match. Not a game: that is interest only.
    */
   async listeners(row: MatchRow): Promise<Map<string, Listener>> {
-    const reached: { follow: Doc<"follows">; player?: string }[] = [];
+    const reached: { user: string; switches: () => Promise<Switches>; player?: string }[] = [];
     const add = (rows: Doc<"follows">[], player?: string) => {
-      for (const f of rows) reached.push({ follow: f, player });
+      for (const f of rows) {
+        const group = groupOf(f.kind);
+        if (!group) continue;
+        reached.push({
+          user: f.user,
+          switches: async () => f.alerts ?? (await this.defaults(f.user))[group],
+          player,
+        });
+      }
     };
     for (const side of row.doc.sides) {
       const id = side.competitorId;
@@ -342,21 +509,14 @@ class Reader {
       for (const player of await this.roster(id)) add(await this.followers("player", player));
     }
     add(await this.followers("tournament", row.doc.tournamentId));
-    const event = await this.tournament(row.doc.tournamentId);
-    // A whole game is its big events; its tiers C and D only for whoever asked for them, so
-    // that following a game never brings every qualifier it has (`takesIn`).
-    if (event)
-      add(
-        (await this.followers("discipline", event.discipline)).filter((f) =>
-          takesIn({ minor: f.minor }, event.tier),
-        ),
-      );
+    for (const r of await this.asked(row.key))
+      reached.push({ user: r.user, switches: async () => ASKED });
 
     const out = new Map<string, Listener>();
-    for (const { follow: f, player } of reached) {
-      if (!(await this.devices(f.user)).length) continue;
-      const s = f.alerts ?? (await this.defaults(f.user));
-      const was = out.get(f.user);
+    for (const { user, switches, player } of reached) {
+      if (!(await this.devices(user)).length) continue;
+      const s = await switches();
+      const was = out.get(user);
       const l: Listener = was ?? {
         switches: { soon: false, live: false, result: false },
         players: new Set(),
@@ -367,8 +527,13 @@ class Reader {
         result: l.switches.result || s.result,
       };
       if (player) l.players.add(player);
-      out.set(f.user, l);
+      out.set(user, l);
     }
+    // An account that hides scores hears no result, whatever asked for one; nor one whose
+    // choice is not known yet.
+    for (const [user, l] of out)
+      if (l.switches.result && (await this.defaults(user)).hide !== false)
+        l.switches.result = false;
     return out;
   }
 }
@@ -612,6 +777,19 @@ export async function check(ctx: MutationCtx): Promise<null> {
     .withIndex("by_at", (q) => q.lt("at", now - KEEP_MARKS))
     .take(100))
     await ctx.db.delete("alertMatches", row._id);
+  // An ask is forgotten once its match is over or gone; a match put back keeps its ask.
+  for (const row of await ctx.db
+    .query("matchNotify")
+    .withIndex("by_at", (q) => q.lt("at", now - KEEP_MARKS))
+    .take(100)) {
+    const match = await ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.eq("key", row.key))
+      .first();
+    if (match && match.doc.status !== "finished" && match.at >= now - KEEP_MARKS)
+      await ctx.db.patch("matchNotify", row._id, { at: match.at });
+    else await ctx.db.delete("matchNotify", row._id);
+  }
   return null;
 }
 
@@ -695,8 +873,8 @@ async function compose(
 
 /**
  * Roster moves, from the daily roster job (`rosters.derive`), never from the job of the minute:
- * "Faker joined T1" to whoever follows the team, its organisation or the player, and has
- * switched roster alerts on (they are off unless switched on). One alert per account per move.
+ * "Faker joined T1" to whoever follows the team, its organisation or the player, with roster
+ * alerts on (they are, unless switched off). One alert per account per move.
  */
 export async function alertMoves(
   ctx: MutationCtx,
@@ -718,7 +896,7 @@ export async function alertMoves(
     ];
     const users = new Set<string>();
     for (const f of reached) {
-      const switches = f.alerts ?? (await reader.defaults(f.user));
+      const switches = f.alerts ?? (await reader.defaults(f.user)).people;
       if (switches.moves) users.add(f.user);
     }
     const game = (await reader.disciplines()).get(team.discipline) ?? "";

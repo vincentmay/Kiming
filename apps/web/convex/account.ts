@@ -20,6 +20,7 @@ export const ACCOUNT_TABLES = [
   "calendars",
   "devices",
   "alertDefaults",
+  "matchNotify",
   "alerts",
 ] as const satisfies readonly TableNames[];
 
@@ -45,6 +46,7 @@ async function idsOf(
       case "calendars":
       case "devices":
       case "alertDefaults":
+      case "matchNotify":
         return ctx.db
           .query(table)
           .withIndex("by_user", (q) => q.eq("user", user))

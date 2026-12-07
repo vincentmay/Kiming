@@ -155,7 +155,7 @@ describe("an account's calendar, as it chose", () => {
     const token = await a.mutation(api.calendars.open, {});
     expect(await a.query(api.calendars.settings, {})).toEqual({
       token,
-      options: { competitors: true, events: true, games: "big", results: false, reminder: 15 },
+      options: { competitors: true, events: true, games: "off", results: false, reminder: 15 },
       added: false,
     });
     const read = async () => lines(await (await t.fetch(`/ics/me/${token}.ics`)).text());
@@ -217,6 +217,27 @@ describe("an account's calendar, as it chose", () => {
     vi.useRealTimers();
   });
 
+  test("says no result while the account hides scores, and its results once it shows them", async () => {
+    vi.useFakeTimers();
+    const t = await sampleStore();
+    const a = t.withIdentity(ada);
+    await a.mutation(api.follows.merge, { follows: [{ kind: "team", id: "cs2-vitality" }] });
+    const token = await a.mutation(api.calendars.open, {});
+    await a.mutation(api.calendars.configure, {
+      options: { competitors: true, events: true, games: "off", results: true, reminder: 0 },
+    });
+    const scored = async () =>
+      lines(await (await t.fetch(`/ics/me/${token}.ics`)).text()).some((l) =>
+        /^SUMMARY:.+ \d+½?–\d+½? .+/.test(l),
+      );
+    expect(await scored()).toBe(true);
+    await a.mutation(api.alerts.setHide, { hide: true });
+    expect(await scored()).toBe(false);
+    await a.mutation(api.alerts.setHide, { hide: false });
+    expect(await scored()).toBe(true);
+    vi.useRealTimers();
+  });
+
   test("is the account's own: the button reads Your calendar once it is added", async () => {
     const t = convexTest(schema, modules);
     const a = t.withIdentity(ada);
@@ -250,7 +271,7 @@ describe("an account's calendar, as it chose", () => {
     vi.useRealTimers();
   });
 
-  test("a whole game: its big events, its every tier where asked, or nothing", async () => {
+  test("a game in My games: nothing until asked, then its big events or every tier", async () => {
     const t = convexTest(schema, modules);
     const a = t.withIdentity(ada);
     const event = (id: string, tier: "S" | "B" | "C" | "D") => ({
@@ -289,14 +310,15 @@ describe("an account's calendar, as it chose", () => {
       }))!.tournaments.sort();
     const options = { competitors: true, events: true, results: false, reminder: 15 } as const;
 
+    // A game is interest, not news: a new calendar leaves it out.
+    expect(await reach()).toEqual([]);
+    await a.mutation(api.calendars.configure, { options: { ...options, games: "big" } });
     expect(await reach()).toEqual(["league", "major"]);
-    // The game's every tier, asked for that game: the same as Live and the alerts.
-    await a.mutation(api.follows.setMinor, { id: "cs2", minor: true });
-    expect(await a.query(api.follows.list, {})).toEqual([
-      { kind: "discipline", id: "cs2", minor: true },
-    ]);
-    expect(await reach()).toEqual(["cup", "league", "major", "qualifier"]);
-    await a.mutation(api.follows.setMinor, { id: "cs2", minor: false });
+    // A game's own "every tier", saved before it stopped being offered, is not read.
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("follows").first();
+      await ctx.db.patch("follows", row!._id, { minor: true });
+    });
     expect(await reach()).toEqual(["league", "major"]);
     // All matches of every game followed, for the calendar alone.
     await a.mutation(api.calendars.configure, { options: { ...options, games: "all" } });

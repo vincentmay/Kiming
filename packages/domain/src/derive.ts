@@ -13,7 +13,6 @@ import type {
   Tournament,
   World,
 } from "./model.ts";
-import { takesIn } from "./model.ts";
 import { lapse } from "./freshness.ts";
 import { signatureOf } from "./signature.ts";
 
@@ -127,16 +126,17 @@ export class Atlas {
     return this.world.follows.some((f) => this.touches(match, f));
   }
 
-  /** Whether a match belongs to one follow: its event, its game, or one of its competitors. */
+  /**
+   * Whether a match belongs to one follow: its event, or one of its competitors. Never a game in
+   * My games: that is interest, which puts the game's matches first (`gamesOf` in the app), not
+   * news, which makes every one of them the viewer's own.
+   */
   touches(match: Match, f: Follow): boolean {
     switch (f.kind) {
       case "tournament":
         return f.id === match.tournamentId;
-      case "discipline": {
-        // A game is its big events, and its small ones only where asked for (`takesIn`).
-        const t = this.tournamentOf(match);
-        return t.discipline === f.id && takesIn(f, t.tier);
-      }
+      case "discipline":
+        return false;
       case "team":
       case "player":
         return match.sides.some((s) => s.competitorId === f.id) || this.rosterTouches(match, f.id);
@@ -146,6 +146,16 @@ export class Atlas {
           return c?.kind === "team" && c.orgId === f.id;
         });
     }
+  }
+
+  /** True when the viewer follows this team's organisation, and so the team with it. */
+  followsOrgOf(id: string | null | undefined): boolean {
+    const c = id ? this.competitor(id) : undefined;
+    return (
+      c?.kind === "team" &&
+      !!c.orgId &&
+      this.world.follows.some((f) => f.kind === "organization" && f.id === c.orgId)
+    );
   }
 
   /** True when the viewer follows this competitor directly, through its organisation, or as a current roster member. */

@@ -73,20 +73,6 @@ export function toggleFollow(f: Follow) {
   );
 }
 
-/** A followed game with its events of tiers C and D too, or without them (`takesIn`). */
-export function setGameMinor(id: string, minor: boolean) {
-  const list = current ?? [];
-  set(
-    list.map((x) =>
-      x.kind === "discipline" && x.id === id
-        ? minor
-          ? { ...x, minor: true }
-          : { kind: x.kind, id: x.id }
-        : x,
-    ),
-  );
-}
-
 export function resetFollows(defaults: Follow[]) {
   set(defaults);
 }

@@ -891,10 +891,34 @@ export default defineSchema({
   })
     .index("by_user", ["user"])
     .index("by_endpoint", ["endpoint"]),
-  /** An account's own defaults for the alerts of what it follows, once it has changed them. */
-  alertDefaults: defineTable({ user: v.string(), ...alertSwitches.fields }).index("by_user", [
-    "user",
-  ]),
+  /**
+   * An account's own defaults for the alerts of what it follows, once it has changed them: the
+   * top-level switches for teams, players and organisations, `events` for events. A game sends
+   * no alerts. `hide` holds every result back: the account hides scores (`Hide scores`).
+   * A row without `v` was saved before teams and events had defaults of their own, and is read
+   * as the defaults (`alerts.ts`, `defaultsOf`).
+   */
+  alertDefaults: defineTable({
+    user: v.string(),
+    ...alertSwitches.fields,
+    events: v.optional(alertSwitches),
+    hide: v.optional(v.boolean()),
+    v: v.optional(v.number()),
+  }).index("by_user", ["user"]),
+  /**
+   * One match an account asked to hear about ("Notify me" on its page), whatever it follows:
+   * as it begins, and its result unless the account hides scores. Forgotten a day or two after.
+   */
+  matchNotify: defineTable({
+    user: v.string(),
+    /** The match's id, as `key` in `matches`. */
+    key: v.string(),
+    /** When the match is scheduled, as on its row in `matches`. */
+    at: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_user", ["user"])
+    .index("by_at", ["at"]),
   /**
    * Every alert sent, kept for a few days so that none is sent twice: to one account, about one
    * match (or one round of chess, whose boards begin together), of one kind.

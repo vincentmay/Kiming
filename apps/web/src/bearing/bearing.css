@@ -841,6 +841,16 @@ body {
 .bx-switch:disabled {
   opacity: 0.4;
 }
+/* A menu line with a reason under it: the switch is held off, and says why. */
+.bx-menu-two {
+  display: grid;
+  text-align: left;
+}
+.bx-menu-two small {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink2);
+}
 .bx-switch i {
   position: relative;
   flex: none;

@@ -23,7 +23,7 @@ import { LeaguePicks, Leagues } from "./leagues";
 import { Back, Go } from "./links";
 import { CardSky } from "./sky";
 import { RosterTag } from "./strength";
-import { FollowButton } from "./team";
+import { MyGamesButton } from "./games";
 import {
   KIMING_LIVE,
   KIMING_RATING,
@@ -321,7 +321,7 @@ export function RankingPage({
               {system.about ? <p className="bx-rr-about">{system.about}</p> : null}
             </div>
             <div className="bx-eh-acts">
-              <FollowButton follow={{ kind: "discipline", id: d.id }} name={d.name} />
+              <MyGamesButton game={d} />
             </div>
           </div>
           {games.length > 1 ? (
