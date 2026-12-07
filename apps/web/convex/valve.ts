@@ -36,32 +36,78 @@ const AGENT = { "User-Agent": "Bearing (esports schedule viewer)" };
 /** How far down the ranking is kept. */
 const DEPTH = 60;
 
-/** The Counter-Strike teams the store has, and the day of the ranking it holds. */
+/** How recently a team must have played a series to be the one a ranked name means. */
+const ACTIVE = 180 * 24 * 60 * 60 * 1000;
+
+/**
+ * The Counter-Strike teams the store has, and the day of the ranking it holds. A team is
+ * `active` where it played a series in the last half year: the store keeps old ids of the same
+ * name ("AURORA", "MongolZ", "Ninjas in Pyjamas Impact"), which have no mark and no recent
+ * matches, so the ranking would link to them and show no logo.
+ */
 export const state = internalQuery({
   args: { names: v.array(v.string()) },
   returns: v.object({
     title: v.optional(v.string()),
-    teams: v.array(v.object({ id: v.string(), name: v.string(), short: v.string() })),
+    teams: v.array(
+      v.object({ id: v.string(), name: v.string(), short: v.string(), active: v.boolean() }),
+    ),
   }),
   handler: async (ctx, { names }) => {
     const rankings = await ctx.db.query("rankings").take(100);
-    // The ranked teams, found by name: the store holds thousands of teams of every year.
+    const since = Date.now() - ACTIVE;
     const seen = new Set<string>();
-    const teams = [];
+    const teams: { id: string; name: string; short: string; active: boolean }[] = [];
+    const add = async (doc: { id: string; name: string; short: string }, active?: boolean) => {
+      if (seen.has(doc.id)) return;
+      seen.add(doc.id);
+      const played =
+        active ??
+        ((await ctx.db
+          .query("ratings")
+          .withIndex("by_team", (q) => q.eq("team", doc.id))
+          .first()
+          .then((r) => r?.lastPlayed)) ?? 0) >= since;
+      teams.push({ id: doc.id, name: doc.name, short: doc.short, active: played });
+    };
+    // The teams that have played lately, from the rating table: a name the search below does
+    // not find ("TheMongolz" for "The MongolZ", "NIP" for "Ninjas in Pyjamas") is among them.
+    const rated = await ctx.db
+      .query("ratings")
+      .withIndex("by_game_and_listed", (q) => q.eq("game", "cs2").gte("listed", 1))
+      .take(400);
+    for (const r of rated) {
+      if (r.lastPlayed < since) continue;
+      const row = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", r.team))
+        .unique();
+      if (row?.doc.kind === "team") await add(row.doc, true);
+    }
+    // The ranked teams, found by name: the store holds thousands of teams of every year.
     for (const name of names.slice(0, 100)) {
       const rows = await ctx.db
         .query("competitors")
         .withSearchIndex("search_doc_name", (q) => q.search("doc.name", name))
         .take(8);
       for (const row of rows)
-        if (row.doc.kind === "team" && row.doc.discipline === "cs2" && !seen.has(row.key)) {
-          seen.add(row.key);
-          teams.push({ id: row.doc.id, name: row.doc.name, short: row.doc.short });
-        }
+        if (row.doc.kind === "team" && row.doc.discipline === "cs2") await add(row.doc);
     }
     return { title: rankings.find((r) => r.doc.discipline === "cs2")?.doc.title, teams };
   },
 });
+
+type Candidate = { id: string; name: string; short: string; active: boolean };
+
+/** The team a ranked name means: one that plays now where there is one, else any of that name. */
+export function rankedTeam<T extends Candidate>(name: string, teams: readonly T[]): T | undefined {
+  return (
+    bestTeam(
+      name,
+      teams.filter((t) => t.active),
+    ) ?? bestTeam(name, teams)
+  );
+}
 
 export const put = internalMutation({
   args: { doc: ranking },
@@ -77,7 +123,7 @@ export const put = internalMutation({
   },
 });
 
-type Known = { id: string; name: string; short: string };
+type Known = Candidate;
 
 /**
  * The lineup files of a ranking's teams that the store has, half a second apart: every match
@@ -92,7 +138,7 @@ async function readLineups(
   const out: { teamId: string; matches: ValveLineupMatch[] }[] = [];
   for (const row of rows.slice(0, DEPTH)) {
     // The one team the file means: "Falcons" is not Falcons Force.
-    const team = bestTeam(row.team, teams);
+    const team = rankedTeam(row.team, teams);
     if (!team || !row.details) continue;
     await new Promise((done) => setTimeout(done, 500));
     const text = await fetch(detailsUrl(year, row.details), { headers: AGENT })
@@ -255,7 +301,7 @@ export const sync = internalAction({
         discipline: "cs2",
         title,
         entries: now.slice(0, DEPTH).map((row) => ({
-          competitorId: bestTeam(row.team, teams)?.id ?? "",
+          competitorId: rankedTeam(row.team, teams)?.id ?? "",
           name: row.team,
           rank: row.rank,
           points: row.points,

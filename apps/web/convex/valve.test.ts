@@ -2,6 +2,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vite-plus/test";
 import { internal } from "./_generated/api";
+import { rankedTeam } from "./valve";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -72,5 +73,47 @@ describe("forgetting Valve's days", () => {
       digests: (await ctx.db.query("digests").collect()).map((r) => r.key),
     }));
     expect(left).toEqual({ lineups: ["e|ev|ff"], digests: ["valve:other"] });
+  });
+});
+
+describe("the team a ranked name means", () => {
+  test("one that plays now, not an old id of the same name", async () => {
+    const t = convexTest(schema, modules);
+    const now = Date.now();
+    await t.run(async (ctx) => {
+      const teams = [
+        ["ps-team-old-aurora", "AURORA", "AUR"],
+        ["ps-team-aurora", "Aurora Gaming", "AUR"],
+        ["ps-team-old-mongolz", "MongolZ", "MNGLZ"],
+        ["ps-team-mongolz", "TheMongolz", "MGLZ"],
+        ["ps-team-nip-impact", "Ninjas in Pyjamas Impact", "NIP.I"],
+        ["ps-team-nip", "NIP", "NIP"],
+      ] as const;
+      for (const [id, name, short] of teams)
+        await ctx.db.insert("competitors", {
+          key: id,
+          doc: { kind: "team", id, discipline: "cs2", name, short, region: "" },
+        });
+      let listed = 1;
+      for (const id of ["ps-team-aurora", "ps-team-mongolz", "ps-team-nip"])
+        await ctx.db.insert("ratings", {
+          team: id,
+          game: "cs2",
+          name: id,
+          rating: 1500,
+          deviation: 60,
+          volatility: 0.06,
+          series: 20,
+          lastPlayed: now - 7 * 24 * 60 * 60 * 1000,
+          listed: listed++,
+        });
+    });
+    const names = ["Aurora", "The MongolZ", "Ninjas in Pyjamas"];
+    const { teams } = await t.query(internal.valve.state, { names });
+    expect(names.map((name) => rankedTeam(name, teams)?.id)).toEqual([
+      "ps-team-aurora",
+      "ps-team-mongolz",
+      "ps-team-nip",
+    ]);
   });
 });
