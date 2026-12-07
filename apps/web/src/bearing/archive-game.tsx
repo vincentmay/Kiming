@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { shownName, useArchivedGame, usePerson } from "../lib/history";
 import { ChessGame, type Seat } from "./chess/game";
+import { Meetings } from "./chess/meetings";
 import { HistoryCredit, MARKED, eventName, longDay } from "./history";
 import { fideSide } from "./lists";
 import { Back } from "./links";
@@ -110,6 +111,7 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
     result === "1/2-1/2" ? "½–½" : result === "1-0" ? "1–0" : result === "0-1" ? "0–1" : "–";
   const round = roundName ? `Round ${roundName.replace(/^0+(?=\d)/, "")}` : "";
   const moves = g.game?.[4] ? g.game[4].split(" ") : [];
+  const archive = { source: g.source, id: gameId, day, result, indexed: mark !== "s" };
   const url = g.round?.url ? `${g.round.url}/${gameId}` : undefined;
   const said =
     mark === "s"
@@ -152,11 +154,13 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
             white={seat(wp, wn, wt, we, white.picture)}
             black={seat(bp, bn, bt, be, black.picture)}
             opening={opening ? `${eco ? `${eco} ` : ""}${opening}` : undefined}
+            archive={archive}
           />
         ) : (
           <i className="bx-hx-wait" style={{ height: 420 }} />
         )}
       </section>
+      <Meetings white={wp} black={bp} before={day || "0"} except={gameId} />
       {marked ? (
         <div className="bx-panel bx-hx-none bx-ag-mark">
           <b>{mark === "s" ? "A set position, not a game" : "An exhibition game"}</b>

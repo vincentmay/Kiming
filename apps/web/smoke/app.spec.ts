@@ -218,6 +218,17 @@ function archive(path: string): unknown {
     moves,
     "s",
   ];
+  // Position indexes built against other games than these: the app reads neither.
+  const positions = {
+    v: 1,
+    kind: "positions",
+    build: "000000000000",
+    built: "2026-11-30T00:00:00Z",
+    shards: 4096,
+    maxPly: 60,
+    games: 2,
+    blocks: "stale",
+  };
   // Wikidata's people beside the games: Carlsen's card, with his picture.
   if (path.endsWith("/wikidata-people/v1/people.json"))
     return { ...manifest("people", 256), people: 1 };
@@ -252,6 +263,9 @@ function archive(path: string): unknown {
     };
     if (path.endsWith("/players.json"))
       return { ...manifest("players", 4096), source: "lumbra", attribution: lumbra };
+    if (path.endsWith("/games.json"))
+      return { ...manifest("games", 4096), source: "lumbra", attribution: lumbra };
+    if (path.endsWith("/positions.json")) return positions;
     if (path.includes("/d/"))
       return {
         v: 1,
@@ -274,6 +288,7 @@ function archive(path: string): unknown {
       };
     return undefined;
   }
+  if (path.endsWith("/positions.json")) return positions;
   if (path.endsWith("/players.json")) return manifest("players", 2048);
   if (path.endsWith("/games.json")) return manifest("games", 4096);
   if (path.includes("/d/"))

@@ -11,6 +11,8 @@ import {
   chessTurn,
   replayChess,
 } from "@bearing/domain";
+import type { HistorySource } from "@bearing/domain/chess-history";
+import { dayOrdinal, gameKeys, positionKeyOfFen, trustedDay } from "@bearing/domain/positions";
 import {
   ArrowUpDown,
   Check,
@@ -35,10 +37,12 @@ import {
   useState,
 } from "react";
 import { useGameJudgements, useJudgement } from "../../lib/engine";
+import { type Key, depthOf, useIndexes, useNovelty, useSelfRef } from "../../lib/positions";
 import { BOARDS, PIECES, setPrefs, usePrefs } from "../../lib/prefs";
 import type { SideView } from "../model";
 import { Disc, Flag, Meta, Ping, fact } from "../ui";
 import { Board, type Shape, type Verdict } from "./board";
+import { Explorer } from "./explorer";
 import { MARKS, chances, clock, markOf, said, written } from "./judge";
 import { follow, taken } from "./men";
 
@@ -49,6 +53,19 @@ export interface Seat {
   rating?: number;
   country?: string;
 }
+
+/** A game of the archive on the board: where its own numbers are, and its day. */
+export interface ArchiveSelf {
+  source: HistorySource;
+  id: string;
+  day: string;
+  /** "1-0", "0-1", "1/2-1/2", or "*". */
+  result: string;
+  /** In the position index: a set position is not. */
+  indexed: boolean;
+}
+
+const NO_KEYS: Key[] = [];
 
 /** A line of the viewer's own, leaving the game after so many of its moves. */
 interface Own {
@@ -110,7 +127,10 @@ export function ChessGame({
   opening,
   name,
   state,
+  archive,
 }: {
+  /** The game is one of the archive's: its novelty is judged as things stood on its day. */
+  archive?: ArchiveSelf;
   /** The line over the board: which game it is, and where it stands. */
   name?: string;
   state?: string;
@@ -128,6 +148,7 @@ export function ChessGame({
 }) {
   const prefs = usePrefs();
   const plies = useMemo(() => replayChess(moves), [moves]);
+  const sanList = useMemo(() => plies.map((p) => p.san), [plies]);
   const tracks = useMemo(() => follow(plies), [plies]);
   const [at, setAt] = useState(plies.length);
   const [following, setFollowing] = useState(true);
@@ -179,6 +200,42 @@ export function ChessGame({
   const atEnd = !own && at === plies.length;
   const over = !live && atEnd;
 
+  // ---- What the archive knows ----
+  const { indexes } = useIndexes();
+  const depth = depthOf(indexes);
+  const known = useMemo(() => gameKeys(moves, depth || 60), [moves, depth]);
+  const selfRef = useSelfRef(archive?.source, archive?.id);
+  const start = archive ? dayOrdinal(trustedDay(archive.source, archive.day), false) : 0;
+  const selfGame = useMemo(
+    () =>
+      archive?.indexed && typeof selfRef === "number"
+        ? { source: archive.source, ref: selfRef, result: archive.result, start }
+        : undefined,
+    // The page makes its `archive` afresh each time: what it says is what counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [archive?.source, archive?.id, archive?.indexed, archive?.result, start, selfRef],
+  );
+  // A game of the archive is judged as of its day: one without a day, or a set position, is not.
+  const datable = !archive || (archive.indexed && start > 0);
+  // ...and only once its own place is known: else it would meet itself.
+  const novelty = useNovelty(
+    datable ? known.keys : NO_KEYS,
+    selfGame,
+    !!archive?.indexed && !selfGame,
+  );
+  const ownKey = useMemo(() => (own ? positionKeyOfFen(fen) : undefined), [own, fen]);
+  const hereKey = played > depth ? undefined : own ? ownKey : known.keys[at];
+  // The index keeps a game's move from a position the first time it stood there.
+  const firstAt = hereKey
+    ? known.keys.findIndex((k) => k[0] === hereKey[0] && k[1] === hereKey[1])
+    : -1;
+  const hereNext = own || firstAt < 0 ? undefined : known.next[firstAt];
+  const hereSelf = useMemo(
+    () => (selfGame && !own ? { ...selfGame, next: hereNext } : undefined),
+    [selfGame, own, hereNext],
+  );
+  const noveltyPly = novelty.novelty?.novelty;
+
   // ---- Moving through it ----
   const go = (to: number) => {
     const next = Math.max(0, Math.min(plies.length, to));
@@ -208,6 +265,15 @@ export function ChessGame({
     const ply = chessMove(fen, from, to, promote);
     if (!ply) return;
     // The move the game itself made next is a step forward, not a line of one's own.
+    const next = own ? own.plies[own.at] : plies[at];
+    if (next?.san === ply.san) return step(1);
+    explore([ply]);
+  };
+
+  /** A move named by the archive (UCI), played on the board like one made by hand. */
+  const playUci = (uci: string) => {
+    const ply = chessLine(fen, [uci], 1)[0];
+    if (!ply) return;
     const next = own ? own.plies[own.at] : plies[at];
     if (next?.san === ply.san) return step(1);
     explore([ply]);
@@ -760,6 +826,18 @@ export function ChessGame({
                     onClick={() => go(index + 1)}
                   >
                     {ply.san}
+                    {noveltyPly === index + 1 ? (
+                      <sup
+                        className="bx-novelty"
+                        title={
+                          archive
+                            ? "New at the time: no game before it had reached this position"
+                            : "Novelty: no game of the archive had reached this position"
+                        }
+                      >
+                        N
+                      </sup>
+                    ) : null}
                     {mark ? (
                       <em data-mark={mark} title={MARKS[mark]}>
                         {mark}
@@ -773,6 +851,20 @@ export function ChessGame({
             </li>
           ))}
         </ol>
+        <Explorer
+          fen={fen}
+          at={hereKey}
+          self={hereSelf}
+          game={selfGame}
+          novelty={novelty.novelty}
+          keys={known.keys}
+          sans={sanList}
+          day={archive?.day}
+          plies={plies.length}
+          depth={depth}
+          onPlay={playUci}
+          onGo={go}
+        />
       </div>
     </div>
   );

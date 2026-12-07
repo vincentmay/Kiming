@@ -72,6 +72,30 @@ The download is by hand (the site asks for it): "OTB Complete" from
   uploads it. Game ids come from what a game is (day, round, result, family names, moves), so an
   unchanged game keeps its address.
 
+## The position index
+
+"Games that reached this position", the novelty of a game, and the moves played from a position
+on a game's page: an index per source under its own root (`<root>/positions.json`,
+`<root>/x/`), built from that source's latest build. The layout is the contract in
+`packages/domain/src/positions.ts`.
+
+    pnpm --filter @bearing/history history positions --source lichess-broadcast   # about 4 min
+    pnpm --filter @bearing/history history positions --source lumbra              # about 40 min, ~15 GB scratch on its disk
+    pnpm --filter @bearing/history history positions-upload --source <s>          # the shards, then the manifest
+    pnpm --filter @bearing/history history positions-prune --source <s>           # once it is wholly up: the indexes before
+
+- Every position of every game from the start to move 30 (`maxPly` 60), once per game; set
+  positions are left out. Positions two games or more reached are warm (counts, first and
+  latest game, the best by classical rating, the moves played next); those one game reached are
+  cold (the game alone). Broadcasts: 4,096 shards a tier (~21 KB warm, ~73 KB cold); Lumbra:
+  32,768.
+- A game is named by its place in its source's header blocks, so an index belongs to one build:
+  the manifest carries a digest of the games manifest, and the app reads an index only while
+  the two agree. The monthly commands keep the broadcasts' index with their build (built again,
+  sent after the build is up, the old one taken away), and Lumbra's after its build is up.
+- Writes: the broadcasts' index is about 8,200 files a month, Lumbra's about 65,600 once.
+- `history serve` serves the latest indexes beside the builds.
+
 ## Kiming's rating history
 
 The team ratings' years before the store's last half year (`docs/research/RATINGS-V2.md` §9),

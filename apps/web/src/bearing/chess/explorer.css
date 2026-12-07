@@ -1,0 +1,276 @@
+/*
+ * Beside a game, what the archive knows of the position on the board: how the games that
+ * reached it ended, the moves played from it, the best of them; and where the game itself left
+ * known ground. A panel like the engine's, under the moves.
+ */
+.bx-ex {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px 16px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  transition: opacity 0.2s var(--out);
+}
+.bx-ex[data-moving] {
+  opacity: 0.55;
+}
+.bx-ex-none {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.bx-ex-wait {
+  display: block;
+  height: 120px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+/* White's wins, the draws, Black's wins. */
+.bx-ex-bar {
+  display: flex;
+  height: 20px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--hair);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 20px;
+}
+.bx-ex-bar i {
+  min-width: 2px;
+  font-style: normal;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bx-ex-bar i[data-k="w"] {
+  background: #f4f4f6;
+  color: #26262c;
+}
+.bx-ex-bar i[data-k="d"] {
+  background: #9a9aa3;
+  color: #fff;
+}
+.bx-ex-bar i[data-k="b"] {
+  background: #26262c;
+  color: #f4f4f6;
+}
+
+/* The moves played from here: a press plays one. */
+.bx-ex-moves {
+  display: grid;
+  margin: 0 -8px;
+}
+.bx-chess .bx-ex-moves button {
+  display: grid;
+  grid-template-columns: 64px 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  text-align: left;
+  transition: background 0.14s var(--out);
+}
+.bx-ex-moves b {
+  font-size: 15px;
+  font-weight: 750;
+}
+.bx-ex-moves .bx-num {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+  text-align: right;
+}
+.bx-ex-share .bx-ex-bar {
+  height: 14px;
+  border-radius: 4px;
+  font-size: 0;
+}
+
+/* The best games, to open. */
+.bx-ex-games {
+  display: grid;
+  margin: 0 -8px;
+}
+.bx-ex-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 36px;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  transition: background 0.14s var(--out);
+}
+.bx-ex-game > span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.bx-ex-game b {
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 750;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bx-ex-game small {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bx-ex-game i {
+  font-size: 12.5px;
+  font-weight: 650;
+  font-style: normal;
+  color: var(--ink3);
+}
+.bx-ex-game em {
+  justify-self: end;
+  font-size: 14px;
+  font-weight: 800;
+  font-style: normal;
+}
+.bx-ex-mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.bx-ex-mark span {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.bx-ex-mark a {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+.bx-ex-mark small {
+  color: var(--ink3);
+  font-weight: 600;
+}
+
+/* Where the game left known ground. */
+.bx-ex-novelty {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.bx-ex-novelty[data-k="known"] {
+  display: block;
+}
+.bx-chess .bx-ex-novelty button {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 750;
+  transition: background 0.14s var(--out);
+}
+.bx-ex-novelty button b {
+  font-weight: 800;
+}
+
+/* The novelty in the moves. */
+.bx-novelty {
+  margin-left: 3px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 850;
+  vertical-align: 2px;
+}
+.bx-chess .bx-moves button[aria-current] .bx-novelty {
+  background: color-mix(in srgb, var(--on-accent) 22%, transparent);
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .bx-chess .bx-ex-moves button:hover,
+  .bx-ex-game:hover {
+    background: var(--hover);
+  }
+  .bx-chess .bx-ex-novelty button:hover {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+@media (max-width: 899.98px) {
+  .bx-chess .bx-ex-moves button {
+    grid-template-columns: 56px 56px minmax(0, 1fr);
+  }
+}
+
+/* The two players' games against each other. */
+.bx-meet {
+  margin-top: 26px;
+}
+.bx-meet-in {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+}
+.bx-meet-score {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-meet-score span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-meet-score b {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.bx-meet-list {
+  display: grid;
+  margin: 0 -8px;
+}
+.bx-meet-all {
+  justify-self: start;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+@media (hover: hover) {
+  .bx-meet-all:hover {
+    text-decoration-color: currentColor;
+  }
+}
