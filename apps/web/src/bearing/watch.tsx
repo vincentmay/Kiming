@@ -2,7 +2,17 @@ import "./chess/chess.css";
 import "./pages-watch.css";
 import { Atlas, type Match, type Tournament } from "@bearing/domain";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Check, ChevronRight, LayoutGrid, ListChecks, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  LayoutGrid,
+  ListChecks,
+  Minus,
+  RotateCcw,
+  Search,
+  Star,
+  X,
+} from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -17,10 +27,10 @@ import { rawOf } from "../lib/later";
 import { useVeiled } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { Back } from "./links";
-import { summarize } from "./model";
+import { type MatchView, summarize } from "./model";
 import { MatchRow } from "./rows";
 import { Sheet } from "./sheet";
-import { EventMark, Ping, Waiting } from "./ui";
+import { Disc, EventMark, Flag, GameIcon, Ping, Waiting } from "./ui";
 import { ChessFocus, ChessTile, MatchFocus, MatchTile, chessResult, gameOf } from "./watch-tiles";
 
 /**
@@ -318,13 +328,26 @@ function SectionHead({
   );
 }
 
-/** Choosing the games on the screen, by event, each a switch. */
+/** What the list of games is narrowed to: everything, what is live, what the viewer follows… */
+type Filter = "all" | "live" | "following" | "shown" | `game:${string}`;
+
+/** Text as a search compares it: no case, no accents ("Ding Liren" for "ding", "Gukesh" for "gukesh"). */
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+interface PickRow {
+  match: Match;
+  view: MatchView;
+  followed: boolean;
+  text: string;
+}
+
+/** Choosing the games on the screen: found by name, narrowed by kind, by event or one by one. */
 function Picker({
   open,
   onClose,
   sections,
   shown,
-  onToggle,
+  onChoose,
   onAll,
   onOnly,
   board,
@@ -333,7 +356,7 @@ function Picker({
   onClose: () => void;
   sections: Section[];
   shown: Set<string>;
-  onToggle: (id: string) => void;
+  onChoose: (ids: string[], on: boolean) => void;
   onAll: () => void;
   onOnly: (ids: string[]) => void;
   board: Board;
@@ -344,79 +367,364 @@ function Picker({
       open={open}
       onClose={onClose}
       title="Games on screen"
-      line={`${shown.size} of ${total} shown`}
-      className="wv-pick"
+      line={`${shown.size} of ${total} on screen. Pick the ones you want to watch.`}
+      className={total > 6 ? "wv-pick wv-pick-tall" : "wv-pick"}
     >
-      <div className="wv-pick-acts">
+      <PickerBody
+        sections={sections}
+        shown={shown}
+        onChoose={onChoose}
+        onAll={onAll}
+        onOnly={onOnly}
+        onDone={onClose}
+        board={board}
+      />
+    </Sheet>
+  );
+}
+
+function PickerBody({
+  sections,
+  shown,
+  onChoose,
+  onAll,
+  onOnly,
+  onDone,
+  board,
+}: {
+  sections: Section[];
+  shown: Set<string>;
+  onChoose: (ids: string[], on: boolean) => void;
+  onAll: () => void;
+  onOnly: (ids: string[]) => void;
+  onDone: () => void;
+  board: Board;
+}) {
+  const { atlas } = board;
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const groups = useMemo(
+    () =>
+      sections.map((s) => ({
+        s,
+        rows: s.matches.map((match): PickRow => {
+          const view = board.view(match);
+          const names = view.sides.flatMap((x) => [x.name, x.label, x.full ?? ""]);
+          return {
+            match,
+            view,
+            followed: atlas.isFollowed(match),
+            text: fold([s.t.name, s.round, view.where, ...names].join(" ")),
+          };
+        }),
+      })),
+    [sections, board, atlas],
+  );
+  const every = groups.flatMap((g) => g.rows);
+  const games = [...new Map(every.map((r) => [r.view.discipline.id, r.view.discipline])).values()];
+  const passes = (r: PickRow, k: Filter) =>
+    k === "all"
+      ? true
+      : k === "live"
+        ? r.view.live
+        : k === "following"
+          ? r.followed
+          : k === "shown"
+            ? shown.has(r.match.id)
+            : r.view.discipline.id === k.slice(5);
+  const count = (k: Filter) => every.filter((r) => passes(r, k)).length;
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const found = groups
+    .map((g) => ({
+      ...g,
+      rows: g.rows.filter((r) => passes(r, filter) && words.every((w) => r.text.includes(w))),
+    }))
+    .filter((g) => g.rows.length);
+  const followed = every.filter((r) => r.followed).map((r) => r.match.id);
+  const filters: { k: Filter; label: ReactNode; title?: string }[] = [
+    { k: "all", label: "All" },
+    { k: "live", label: "Live" },
+    ...(followed.length ? [{ k: "following" as const, label: "Following" }] : []),
+    { k: "shown", label: "On screen" },
+    ...(games.length > 1
+      ? games.map((d) => ({
+          k: `game:${d.id}` as const,
+          label: (
+            <>
+              <GameIcon game={d.id} size={14} />
+              {d.short}
+            </>
+          ),
+          title: d.name,
+        }))
+      : []),
+  ];
+
+  return (
+    <>
+      <div className="wv-pick-bar">
+        <label className="wv-pick-find">
+          <Search size={16} aria-hidden />
+          <span className="bx-only">Find a game</span>
+          <input
+            type="search"
+            placeholder="Player, team or event"
+            value={query}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {query ? (
+            <button type="button" aria-label="Clear the search" onClick={() => setQuery("")}>
+              <X size={14} aria-hidden />
+            </button>
+          ) : null}
+        </label>
+        <div className="wv-pick-filters" role="group" aria-label="Show">
+          {filters.map(({ k, label, title }) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={filter === k}
+              title={title}
+              onClick={() => setFilter(filter === k && k !== "all" ? "all" : k)}
+            >
+              {label}
+              <small>{count(k)}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="wv-pick-list">
+        {found.map(({ s, rows }) => {
+          const ids = rows.map((r) => r.match.id);
+          const on = ids.filter((id) => shown.has(id)).length;
+          const all = on === ids.length;
+          // Taking every game of the section off the screen is refused if it would leave it empty.
+          const stuck = all && shown.size <= on;
+          const t = s.t;
+          return (
+            <section key={s.key} className="wv-pick-sec">
+              <div className="wv-pick-h" data-one={ids.length === 1 ? "" : undefined}>
+                {ids.length > 1 ? (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={all ? true : on ? "mixed" : false}
+                    aria-label={`All games of ${t.name}${s.round ? `, ${s.round}` : ""}`}
+                    className="wv-pick-every"
+                    disabled={stuck}
+                    onClick={() => onChoose(ids, !all)}
+                  >
+                    <span className="wv-check">
+                      {all ? (
+                        <Check size={13} strokeWidth={3} aria-hidden />
+                      ) : on ? (
+                        <Minus size={13} strokeWidth={3} aria-hidden />
+                      ) : null}
+                    </span>
+                  </button>
+                ) : null}
+                <span className="wv-pick-mark">
+                  {t.image ? (
+                    <EventMark image={t.image} size={28} game={t.discipline} />
+                  ) : (
+                    <GameIcon game={t.discipline} size={16} />
+                  )}
+                </span>
+                <span className="wv-pick-ht">
+                  <b>{t.name}</b>
+                  <small>
+                    {ids.length > 1
+                      ? [s.round, `${on} of ${ids.length} shown`].filter(Boolean).join(" · ")
+                      : (rows[0]?.view.discipline.name ?? "")}
+                  </small>
+                </span>
+                {ids.length > 1 ? (
+                  <button
+                    type="button"
+                    className="wv-pick-only"
+                    onClick={() => {
+                      onOnly(ids);
+                      onDone();
+                    }}
+                  >
+                    Only these
+                  </button>
+                ) : null}
+              </div>
+              <ul>
+                {rows.map((r) => (
+                  <PickLine
+                    key={r.match.id}
+                    row={r}
+                    board={board}
+                    on={shown.has(r.match.id)}
+                    last={shown.size === 1}
+                    onPress={() => onChoose([r.match.id], !shown.has(r.match.id))}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+        {found.length ? null : (
+          <div className="wv-pick-none">
+            <Search size={22} aria-hidden />
+            <b>{query ? `Nothing found for “${query.trim()}”` : "No games here"}</b>
+            <button
+              type="button"
+              className="bx-btn"
+              data-k="quiet"
+              onClick={() => {
+                setQuery("");
+                setFilter("all");
+              }}
+            >
+              Show every game
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="wv-pick-foot">
         <button type="button" className="bx-btn" data-k="quiet" onClick={onAll}>
-          Show all
+          <RotateCcw size={15} aria-hidden />
+          Start over
         </button>
-        <button
-          type="button"
-          className="bx-btn"
-          data-k="quiet"
-          onClick={() =>
-            onOnly(
-              sections
-                .flatMap((s) => s.matches)
-                .filter((m) => board.atlas.isFollowed(m))
-                .map((m) => m.id),
-            )
-          }
-        >
-          Only what I follow
+        {followed.length ? (
+          <button
+            type="button"
+            className="bx-btn"
+            data-k="quiet"
+            onClick={() => {
+              onOnly(followed);
+              onDone();
+            }}
+          >
+            <Star size={15} aria-hidden />
+            Only mine
+          </button>
+        ) : null}
+        <button type="button" className="bx-btn" data-k="main" onClick={onDone}>
+          Done
         </button>
       </div>
-      {sections.map((s) => {
-        const ids = s.matches.map((m) => m.id);
-        return (
-          <section key={s.key} className="wv-pick-sec">
-            <div className="wv-pick-h">
-              {s.t.image ? <EventMark image={s.t.image} size={20} game={s.t.discipline} /> : null}
-              <b>{s.t.name}</b>
-              {s.round ? <small>{s.round}</small> : null}
-              {ids.length > 1 ? (
-                <button type="button" onClick={() => onOnly(ids)}>
-                  Only these
-                </button>
-              ) : null}
-            </div>
-            <ul>
-              {s.matches.map((m) => {
-                const view = board.view(m);
-                const [a, b] = view.sides;
-                const state = view.live
-                  ? view.discipline.id === "chess"
-                    ? `move ${gameOf(m).game?.chess?.move ?? 1}`
-                    : "live"
-                  : m.veiled
-                    ? "result hidden"
-                    : view.discipline.id === "chess"
-                      ? (chessResult(gameOf(m).game) ?? "")
-                      : view.headline.join(":");
-                const pressed = shown.has(m.id);
-                return (
-                  <li key={m.id}>
-                    <button
-                      type="button"
-                      aria-pressed={pressed}
-                      onClick={() => onToggle(m.id)}
-                      disabled={pressed && shown.size === 1}
-                    >
-                      <span className="wv-check">{pressed ? <Check size={14} /> : null}</span>
-                      <span className="wv-pick-names">
-                        {view.solo || !a || !b ? view.where : `${a.name} – ${b.name}`}
-                      </span>
-                      <small data-live={view.live ? "" : undefined}>{state}</small>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-    </Sheet>
+    </>
+  );
+}
+
+/** A side's points in a game of chess that is over: 1, ½ or 0. */
+function pointsOf(match: Match, seat: number): string | undefined {
+  const { game } = gameOf(match);
+  if (!game || game.status !== "finished" || game.winner === undefined) return undefined;
+  if (game.winner === "draw") return "½";
+  return game.winner === seat ? "1" : "0";
+}
+
+/** One game in the picker: both sides on their own lines, the score beside each, and how it stands. */
+function PickLine({
+  row,
+  board,
+  on,
+  last,
+  onPress,
+}: {
+  row: PickRow;
+  board: Board;
+  on: boolean;
+  last: boolean;
+  onPress: () => void;
+}) {
+  const { match, view, followed } = row;
+  const chess = view.discipline.id === "chess";
+  const hidden = !!(match.veiled || view.veiled);
+  const { game, index } = gameOf(match);
+  const first = chess ? (game?.firstSide ?? 0) : 0;
+  const seats = chess ? [first, 1 - first] : view.sides.map((_, i) => i);
+  const scores = seats.map((i) =>
+    hidden
+      ? undefined
+      : chess
+        ? pointsOf(match, i)
+        : view.headline.length === view.sides.length
+          ? view.headline[i]
+          : undefined,
+  );
+  const numbers = scores.map((x) => (x === "½" ? 0.5 : Number(x)));
+  const best = Math.max(...numbers.filter((x) => !Number.isNaN(x)));
+  const decided = !view.live && scores.every((x) => x !== undefined);
+  const unit = view.discipline.unit.one;
+  const state = hidden
+    ? "Hidden"
+    : view.live
+      ? chess
+        ? `Move ${game?.chess?.move ?? 1}`
+        : match.games.length > 1
+          ? `${unit[0]!.toUpperCase()}${unit.slice(1)} ${index + 1}`
+          : "Live"
+      : match.status === "finished"
+        ? "Final"
+        : "";
+  const at = chess ? boardOf(board.atlas, match) : 999;
+  const name = view.solo ? view.where : view.sides.map((x) => x.name).join(" v ");
+  return (
+    <li>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={on}
+        aria-label={name}
+        className="wv-pl"
+        data-done={match.status === "finished" ? "" : undefined}
+        disabled={on && last}
+        onClick={onPress}
+      >
+        <span className="wv-check">
+          {on ? <Check size={13} strokeWidth={3} aria-hidden /> : null}
+        </span>
+        {chess && at < 999 ? <span className="wv-pl-no">{at + 1}</span> : null}
+        <span className="wv-pl-sides">
+          {view.solo || view.sides.length < 2 ? (
+            <span className="wv-pl-side">
+              <b>{view.where || view.tournament.name}</b>
+            </span>
+          ) : (
+            seats.map((i, n) => {
+              const side = view.sides[i];
+              if (!side) return null;
+              const player = chess && side.id ? board.atlas.player(side.id) : undefined;
+              return (
+                <span
+                  key={i}
+                  className="wv-pl-side"
+                  data-won={decided && numbers[n] === best ? "" : undefined}
+                >
+                  {chess ? (
+                    <>
+                      <span className={n === 0 ? "wv-pl-pawn" : "wv-pl-pawn wv-pl-dark"} />
+                      <Flag country={player?.country} keep />
+                      {player?.title ? <i>{player.title}</i> : null}
+                    </>
+                  ) : (
+                    <Disc side={side} size={20} />
+                  )}
+                  <b>{side.name}</b>
+                  {player?.rating ? <small>{player.rating.value}</small> : null}
+                  {scores[n] !== undefined ? <em>{scores[n]}</em> : null}
+                </span>
+              );
+            })
+          )}
+        </span>
+        <span className="wv-pl-state" data-live={view.live && !hidden ? "" : undefined}>
+          {followed ? <Star size={12} className="wv-pl-star" aria-label="Followed" /> : null}
+          {view.live && !hidden ? <Ping /> : null}
+          {state}
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -444,14 +752,15 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
     return [...now, ...ended];
   }, [first, e]);
   const chosen = !!(m || a || hidden);
+  const defaults = useMemo(() => defaultsOf(first, candidates, e), [first, candidates, e]);
   const shownFirst = useMemo(() => {
     if (m) return listOf(m).flatMap((id) => first.match(id) ?? []);
     const out = new Set(listOf(hidden));
     const added = listOf(a).flatMap((id) => first.match(id) ?? []);
-    return [...defaultsOf(first, candidates, e), ...added].filter(
+    return [...defaults, ...added].filter(
       (x, i, list) => !out.has(x.id) && list.findIndex((y) => y.id === x.id) === i,
     );
-  }, [m, a, hidden, first, candidates, e]);
+  }, [m, a, hidden, first, defaults]);
   const board = useHeardBoard(base, shownFirst, f);
   const { atlas } = board;
 
@@ -507,11 +816,23 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
       set({ x: [...listOf(hidden), id].join(","), f: out });
     },
   };
-  const toggle = (id: string) => {
-    if (shownIds.has(id)) return act.current.hide(id);
-    if (m) return set({ m: [...listOf(m), id].join(",") });
-    if (listOf(hidden).includes(id)) return set({ x: without(listOf(hidden), id) });
-    set({ a: [...listOf(a), id].join(",") });
+  // Games put on or taken off the screen. The address keeps only what differs from what is shown
+  // by itself, unless the viewer chose an exact list.
+  const choose = (ids: string[], on: boolean) => {
+    const next = new Set(shownIds);
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    if (!next.size) return;
+    const out = f && !next.has(f) ? undefined : f;
+    if (m) return set({ m: [...next].join(","), f: out });
+    const usual = new Set(defaults.map((x) => x.id));
+    set({
+      a: [...next].filter((id) => !usual.has(id)).join(",") || undefined,
+      x: [...usual].filter((id) => !next.has(id)).join(",") || undefined,
+      f: out,
+    });
   };
   const only = (ids: string[]) => {
     if (!ids.length) return;
@@ -790,7 +1111,7 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
         onClose={() => setPicking(false)}
         sections={pickable}
         shown={shownIds}
-        onToggle={toggle}
+        onChoose={choose}
         onAll={reset}
         onOnly={only}
         board={board}

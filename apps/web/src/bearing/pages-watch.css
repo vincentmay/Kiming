@@ -893,40 +893,209 @@
 
 /* ---- Choosing the games ---- */
 
-.wv-pick-acts {
+@media (min-width: 720px) {
+  .bx-sheet.wv-pick {
+    max-width: 540px;
+  }
+}
+/* A long list keeps one height while it is searched and narrowed, so that nothing jumps. */
+.bx-sheet.wv-pick-tall {
+  height: min(92dvh, 820px);
+}
+.wv-pick-tall .bx-sheet-in {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+  flex-direction: column;
+  min-height: 100%;
+}
+.wv-pick-tall .wv-pick-list {
+  flex: 1;
+}
+
+/* The search and the filters stay at the top while the list scrolls under them. */
+.wv-pick-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  gap: 10px;
+  margin: 0 -20px;
+  padding: 12px 20px 12px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--hair);
+}
+.wv-pick-find {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 8px 0 14px;
+  border-radius: 21px;
+  background: var(--sunk);
+  color: var(--ink3);
+  transition: box-shadow 0.2s;
+}
+.wv-pick-find:focus-within {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.wv-pick-find input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* The field shows its focus as a whole; the box inside it draws none of its own. */
+.bx .wv-pick-find input:focus,
+.bx .wv-pick-find input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.wv-pick-find input::placeholder {
+  color: var(--ink3);
+}
+.wv-pick-find input::-webkit-search-cancel-button {
+  display: none;
+}
+.bx .wv-pick-find button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink3) 22%, transparent);
+  color: var(--ink2);
+}
+.wv-pick-filters {
+  /* The row scrolls sideways: its far end fades, to say there is more. */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px;
+  margin: -4px;
+}
+.bx .wv-pick-filters button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--sunk);
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background 0.18s,
+    color 0.18s,
+    transform 0.18s var(--spring);
+}
+.bx .wv-pick-filters button:active {
+  transform: scale(0.95);
+}
+.wv-pick-filters small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx .wv-pick-filters [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.wv-pick-filters [aria-pressed="true"] small {
+  color: inherit;
+  opacity: 0.7;
+}
+@media (hover: hover) {
+  .bx .wv-pick-filters button[aria-pressed="false"]:hover {
+    color: var(--ink);
+  }
+}
+
+.wv-pick-list {
+  padding: 8px 0 6px;
+}
+
+/* An event: a box to take all its games at once, its mark and name, how many are on. */
+.wv-pick-sec {
+  padding-top: 10px;
 }
 .wv-pick-sec + .wv-pick-sec {
-  margin-top: 16px;
+  margin-top: 8px;
+  border-top: 1px solid var(--hair);
 }
 .wv-pick-h {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-  font-size: 14px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px 4px 0;
 }
-.wv-pick-h b {
+.bx .wv-pick-every {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: -6px;
+  border-radius: 12px;
+}
+.wv-pick-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--ink2);
+}
+.wv-pick-h[data-one] .wv-pick-mark {
+  width: 40px;
+  margin-right: -6px;
+}
+.wv-pick-ht {
+  flex: 1;
   min-width: 0;
+  display: grid;
+  line-height: 1.2;
+}
+.wv-pick-ht b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
-.wv-pick-h small {
-  color: var(--ink3);
-  font-weight: 600;
+.wv-pick-ht small {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink3);
 }
-.bx .wv-pick-h button {
-  margin-left: auto;
+.bx .wv-pick-only {
   flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  background: var(--accent-soft);
   color: var(--accent);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 750;
+  transition: transform 0.18s var(--spring);
 }
+.bx .wv-pick-only:active {
+  transform: scale(0.95);
+}
+
 .wv-pick ul {
   display: grid;
   gap: 2px;
@@ -934,58 +1103,219 @@
   padding: 0;
   margin: 0;
 }
-.bx .wv-pick li button {
+.bx .wv-pl {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 40px;
-  padding: 6px 10px;
-  border-radius: 12px;
+  min-height: 56px;
+  padding: 7px 10px;
+  border-radius: 14px;
   text-align: left;
-  font-size: 14px;
-  transition: background 0.16s;
+  transition:
+    background 0.16s,
+    opacity 0.16s;
+}
+.bx .wv-pl[aria-checked="false"] {
+  opacity: 0.72;
 }
 @media (hover: hover) {
-  .bx .wv-pick li button:hover {
+  .bx .wv-pl:hover,
+  .bx .wv-pick-every:hover {
     background: var(--hover);
   }
+  .bx .wv-pl:hover {
+    opacity: 1;
+  }
 }
-.bx .wv-pick li button:disabled {
-  opacity: 0.6;
+.bx .wv-pl:active {
+  background: var(--sunk);
 }
+.bx .wv-pl:disabled,
+.bx .wv-pick-every:disabled {
+  cursor: default;
+}
+
 .wv-check {
   flex: none;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1.75px var(--edge);
   transition:
     background 0.16s,
-    box-shadow 0.16s;
+    box-shadow 0.16s,
+    transform 0.22s var(--spring);
 }
-.wv-pick button[aria-pressed="true"] .wv-check {
+.wv-pick [aria-checked="true"] > .wv-check,
+.wv-pick [aria-checked="mixed"] > .wv-check {
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: none;
 }
-.wv-pick-names {
+.wv-pick :active > .wv-check {
+  transform: scale(0.88);
+}
+.wv-pick :disabled > .wv-check {
+  opacity: 0.55;
+}
+
+/* A board's number in its round, in chess. */
+.wv-pl-no {
+  flex: none;
+  min-width: 22px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--ink3);
+}
+.wv-pl-sides {
   flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.wv-pl-side {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--ink2);
+}
+.wv-pl-side .bx-flag {
+  margin: 0;
+}
+.wv-pl-side i {
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.wv-pl-side b {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: 650;
 }
-.wv-pick li small {
+.wv-pl-side small {
   flex: none;
-  color: var(--ink3);
+  font-size: 12px;
   font-weight: 600;
+  color: var(--ink3);
 }
-.wv-pick li small[data-live] {
+.wv-pl-side em {
+  flex: none;
+  min-width: 18px;
+  margin-left: auto;
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 750;
+  text-align: right;
+  color: var(--ink3);
+}
+.wv-pl-side[data-won],
+.wv-pl:not([data-done]) .wv-pl-side {
+  color: var(--ink);
+}
+.wv-pl-side[data-won] b,
+.wv-pl-side[data-won] em {
+  font-weight: 800;
+  color: var(--ink);
+}
+/* The colour a player has, as a small square: White above, Black below. */
+.wv-pl-pawn {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2.5px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.wv-pl-pawn.wv-pl-dark {
+  background: #1d1f26;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 18%, transparent);
+}
+
+.wv-pl-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 62px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.wv-pl-state[data-live] {
   color: var(--accent);
+}
+.wv-pl-star {
+  color: var(--accent);
+  fill: currentColor;
+}
+
+.wv-pick-none {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 12px;
+  text-align: center;
+  color: var(--ink3);
+}
+.wv-pick-none b {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink2);
+  text-wrap: balance;
+}
+
+/* What the whole list takes at once, and the way out: at the bottom while it scrolls. */
+.wv-pick-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px -20px calc(-22px - env(safe-area-inset-bottom));
+  padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  box-shadow: 0 -1px 0 var(--hair);
+}
+.bx .wv-pick-foot .bx-btn {
+  gap: 7px;
+}
+.bx .wv-pick-foot .bx-btn[data-k="main"] {
+  margin-left: auto;
+  min-width: 96px;
+}
+@media (max-width: 480px) {
+  .bx .wv-pick-foot .bx-btn[data-k="quiet"] {
+    padding-inline: 12px;
+  }
+  /* On a phone the names have the room: no titles or ratings beside them. */
+  .wv-pl-side i,
+  .wv-pl-side small {
+    display: none;
+  }
+  .wv-pl-state {
+    min-width: 0;
+  }
+  .bx .wv-pl {
+    gap: 8px;
+    padding-inline: 8px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
