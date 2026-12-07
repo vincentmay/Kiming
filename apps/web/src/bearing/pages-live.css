@@ -57,7 +57,7 @@
   margin: 28px 4px 0;
 }
 
-/* One event: its name, where it stands and how far through it is; its matches below. */
+/* One event: its name and where it stands; its matches below. */
 .lv-card {
   border-radius: var(--r-row);
   background: var(--surface);
@@ -79,10 +79,8 @@
 }
 .lv-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  column-gap: 12px;
-  row-gap: 10px;
+  gap: 12px;
   padding: 14px 14px 12px 16px;
   color: var(--ink);
 }
@@ -133,20 +131,6 @@
 .lv-aside svg {
   color: var(--ink3);
 }
-.lv-bar {
-  display: block;
-  flex: 1 0 100%;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--sunk);
-  overflow: hidden;
-}
-.lv-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-}
 
 /* A part of a card: live, a day still to come, the results. */
 .lv-seg-h {
@@ -160,9 +144,6 @@
 }
 .lv-seg-h[data-k="live"] {
   color: var(--accent);
-}
-.lv-head + .lv-seg > .lv-list > .lv-row:first-child::before {
-  display: none;
 }
 .lv-list {
   display: grid;
@@ -210,19 +191,9 @@
 .lv-row .bx-later {
   pointer-events: auto;
 }
-/* The match on top: marked where it stands in its card. */
+/* The match on top: tinted where it stands in its card. */
 .lv-row[data-on] {
   background: var(--accent-soft);
-}
-.lv-row[data-on]::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
 }
 .lv-end {
   display: flex;

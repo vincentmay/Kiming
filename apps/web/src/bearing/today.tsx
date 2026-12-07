@@ -362,7 +362,7 @@ function inColumns<T>(items: T[], weigh: (item: T) => number, n: number): T[][] 
 
 /**
  * Where an event stands: the part it is at ("Quarterfinals", "Round 5"), its day of all its
- * days (a season of months in weeks), and how much of it is behind.
+ * days (a season of months in weeks).
  */
 function progressOf(board: Board, t: Tournament, at?: Match) {
   const { atlas, times, now } = board;
@@ -386,7 +386,7 @@ function progressOf(board: Board, t: Tournament, at?: Match) {
         : days > 1
           ? `Day ${day} of ${days}`
           : "Today";
-  return { said, count, share: now < start ? 0 : day / days };
+  return { said, count };
 }
 
 /** One event on Live: what of it is live, what comes next and what has just ended. */
@@ -482,9 +482,6 @@ function EventCard({
             </>
           ) : null}
           <ChevronRight size={16} aria-hidden />
-        </span>
-        <span className="lv-bar" aria-hidden>
-          <i style={{ width: `${Math.max(3, progress.share * 100)}%` }} />
         </span>
       </Link>
       {segments.map((s) => (
