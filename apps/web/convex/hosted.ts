@@ -62,9 +62,10 @@ export const backfill = internalMutation({
   returns: v.null(),
   handler: async (ctx, { after }) => {
     // Events differ in size by a thousandfold (a chess broadcast with all its rounds), so the
-    // run reads them one by one and stops while the transaction has room left, going on from
-    // the last event it finished in a run of its own.
+    // run reads them one by one and stops after a hundred, or sooner while the transaction still
+    // has room, going on from the last event it finished in a run of its own.
     let last: number | undefined;
+    let done = 0;
     let room = true;
     const rows = ctx.db
       .query("tournaments")
@@ -80,8 +81,10 @@ export const backfill = internalMutation({
       if (!sameShape(doc, row.doc)) await ctx.db.patch("tournaments", row._id, { doc });
       await putHosted(ctx, doc);
       last = row._creationTime;
+      done += 1;
       const m = await ctx.meta.getTransactionMetrics();
       if (
+        done >= EVENTS ||
         m.bytesRead.remaining < RESERVE ||
         m.bytesWritten.remaining < RESERVE ||
         m.documentsRead.remaining < 200 ||
@@ -96,6 +99,9 @@ export const backfill = internalMutation({
     return null;
   },
 });
+
+/** How many events one run of the backfill works out at most: a mutation may run for one second. */
+const EVENTS = 100;
 
 /** What a run of the backfill leaves unused of a transaction's reads and writes: two of the
  * largest events. */
