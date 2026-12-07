@@ -732,7 +732,7 @@ function toSeries(
   const { rounds, tour } = source;
   const pairs = new Map<
     string,
-    { ids: [string, string]; games: GameResult[]; rounds: Set<string> }
+    { ids: [string, string]; games: GameResult[]; rounds: Set<string>; teams?: string[] }
   >();
   for (const round of rounds) {
     (source.games[round.id] ?? []).forEach((game, board) => {
@@ -745,6 +745,9 @@ function toSeries(
       pair.rounds.add(round.id);
       // The sides of the match stand in a fixed order; who has White changes from game to game.
       const first = made.white === ids[0] ? 0 : 1;
+      // The teams the two sat for, in the match's order of sides (a team final's boards).
+      const teams = teamsOf(game);
+      if (teams && !pair.teams) pair.teams = first === 0 ? teams : [teams[1]!, teams[0]!];
       const { state } = made;
       const winner =
         typeof state.winner === "number" ? (state.winner === 0 ? first : 1 - first) : state.winner;
@@ -792,6 +795,7 @@ function toSeries(
       status,
       sides: [{ competitorId: pair.ids[0] }, { competitorId: pair.ids[1] }],
       games: pair.games,
+      ...(pair.teams && { teams: pair.teams }),
       stream: { label: "Lichess", url: tour.url },
     });
   }
