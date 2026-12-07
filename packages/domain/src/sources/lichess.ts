@@ -807,7 +807,9 @@ export function mapBroadcast(
   source: LichessBroadcast,
   now: number,
   play?: LichessPlay,
-): Mapped & { play: LichessPlay } {
+  /** `play` was found by a look at every round begun: a look at a few does not undo it. */
+  settled = false,
+): Mapped & { play: LichessPlay; whole: boolean } {
   const { tour, rounds } = source;
   const id = `lichess-${tour.id}`;
   const seen = playOf(source);
@@ -832,13 +834,15 @@ export function mapBroadcast(
       ? (play ?? "games")
       : whole
         ? seen
-        : seen === "games"
-          ? play && play !== "games"
-            ? "matches"
-            : "games"
-          : play === "matches"
-            ? "matches"
-            : seen;
+        : settled && play
+          ? play
+          : seen === "games"
+            ? play && play !== "games"
+              ? "matches"
+              : "games"
+            : play === "matches"
+              ? "matches"
+              : seen;
   const competitors = new Map<string, Player>();
   const matches: Match[] = [];
   for (const round of rounds) {
@@ -932,7 +936,7 @@ export function mapBroadcast(
     regulations: web(tour.info?.regulations),
   };
   if (links.website || links.standings || links.regulations) tournament.links = links;
-  return { tournament, competitors: [...competitors.values()], matches, play: how };
+  return { tournament, competitors: [...competitors.values()], matches, play: how, whole };
 }
 
 /** An address worth linking to: a web page, and nothing else a field may hold. */

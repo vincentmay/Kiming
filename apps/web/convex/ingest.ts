@@ -201,6 +201,8 @@ export const digestList = internalQuery({
       .query("digests")
       .withIndex("by_key", (q) => q.gte("key", `${scope}:`).lt("key", `${scope}:\uffff`))
       .take(8000);
+    // Notes past the cap read as never written: what they stand for is fetched again.
+    if (rows.length === 8000) console.warn(`digests: ${scope} holds 8000 notes or more`);
     return rows.map((r) => ({ key: r.key, hash: r.hash }));
   },
 });

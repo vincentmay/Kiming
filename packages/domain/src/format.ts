@@ -921,16 +921,23 @@ function groupsOf(
 
 /** How long after its last day a stage still counts as being played, for games late to end. */
 const LATE = 2 * 86_400_000;
+const HALF_DAY = 43_200_000;
 
 function stateOf(matches: Match[], stage: Stage, now: number): Pool["state"] {
   // Days after its last day a stage is over, whatever its source last said of a game: one still
   // "being played" or "to come" then is one whose end the source never told.
   // After its last day, a game still "to come" is one that was never played.
-  const ended = now > Date.parse(`${stage.end}T23:59:59Z`);
-  if (matches.length && ended && now > Date.parse(`${stage.end}T23:59:59Z`) + LATE) return "done";
+  const end = Date.parse(`${stage.end}T23:59:59Z`);
+  // Unless its source moved a game past the stage's last day: the stage then goes on with it.
+  const moved = matches.some((m) => Date.parse(m.scheduledAt) > end);
+  if (matches.length && !moved && now > end + LATE) return "done";
   if (matches.some((m) => m.status === "live")) return "now";
-  // Unless its source moved a game past the stage's last day.
-  if (matches.length && ended && !matches.some((m) => Date.parse(m.scheduledAt) > now))
+  // Half a day after it, a game late to begin would have begun.
+  if (
+    matches.length &&
+    now > end + HALF_DAY &&
+    !matches.some((m) => Date.parse(m.scheduledAt) > now)
+  )
     return "done";
   // Rounds that are listed with nothing in them yet are still to be played.
   const more =
@@ -1091,13 +1098,15 @@ function readUnit(unit: Unit, team: boolean, now: number, like?: Pool): Pool[] {
   }
   // A chess event played by teams is known here only by its boards: who sat at them is not
   // who was competing, so nothing is counted from them.
-  // Its teams' table or its boards' teams say so; its name only where it does not say "individual".
+  // Its teams' table, most of its boards' teams, or its name say so; never one that says
+  // "individual" (club tags on the boards of a national championship make no team match).
   const named = `${stage.explainer} ${unit.tournament.name}`;
   const boards =
     !team &&
+    !/\bindividual\b/i.test(named) &&
     (!!unit.tournament.teams?.length ||
-      matches.some((m) => m.teams?.length) ||
-      (TEAM_WORD.test(named) && !/\bindividual\b/i.test(named)));
+      matches.filter((m) => m.teams?.length).length * 2 > matches.length ||
+      TEAM_WORD.test(named));
   if (boards) pool.opaque = true;
   // Matches of several games each, with nothing to link them: a knockout, if they read as one.
   const series = stage.id === "matches" || (team && stage.format === "rounds");

@@ -626,8 +626,9 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
         ? "upcoming"
         : "live";
   // An event that is over has nothing on now or next: a game its source still calls "being
-  // played" or "to come" then is one whose end it never told.
-  const over = status === "completed";
+  // played" or "to come" then is one whose end it never told. Its stages say so, as they know
+  // of a game moved past the last day; its days only where it has no stage read.
+  const over = steps.length ? steps.every((s) => s.state === "done") : status === "completed";
   const live = matches
     .filter((m) => m.status === "live" && !over)
     .sort((x, y) => Number(atlas.isFollowed(y)) - Number(atlas.isFollowed(x)));

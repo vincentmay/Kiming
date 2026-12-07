@@ -124,6 +124,26 @@ describe("a broadcast played as matches", () => {
     expect(mapBroadcast(partial, NOW, "matches").play).toBe("matches");
   });
 
+  it("keeps what a look at every round found when a look at the latest two says otherwise", () => {
+    // Round 3 began on round 2's names; round 1 was read before and is not fetched again.
+    const latest: LichessBroadcast = {
+      tour: { id: "tourT", name: "An Open", url: "https://lichess.org/broadcast/t" },
+      rounds: [
+        round("r1", "Round 1", "2026-11-17T10:00:00Z", { finished: true }),
+        round("r2", "Round 2", "2026-11-17T12:00:00Z", { finished: true }),
+        round("r3", "Round 3", "2026-11-17T14:00:00Z", { ongoing: true }),
+      ],
+      games: {
+        r2: [game("g3", A, C, "1-0"), game("g4", B, D, "½-½")],
+        r3: [game("g5", C, A, "*"), game("g6", D, B, "*")],
+      },
+    };
+    const look = mapBroadcast(latest, NOW, "games", true);
+    expect([look.play, look.whole]).toEqual(["games", false]);
+    // Without a whole look behind it, the latest two rounds are all there is to go by.
+    expect(mapBroadcast(latest, NOW, "games").play).not.toBe("games");
+  });
+
   it("says of a game left without a result in a round that is over that it is not known", () => {
     const rounds: LichessBroadcast = {
       tour: { id: "tourR", name: "An Open", url: "https://lichess.org/broadcast/r" },

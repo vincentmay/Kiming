@@ -85,6 +85,9 @@ describe("a stage after its last day", () => {
       )!.steps[0]!.pools[0]!.state;
     expect(read({})).toBe("done");
     expect(read({ status: "live" })).toBe("done");
+    // A board its source moved past the last day keeps the stage going, to come or being played.
+    expect(read({ scheduledAt: "2026-07-01T10:00:00Z" })).toBe("now");
+    expect(read({ scheduledAt: "2026-06-30T10:00:00Z", status: "live" })).toBe("now");
   });
 });
 

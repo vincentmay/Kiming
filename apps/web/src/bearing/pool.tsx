@@ -89,6 +89,8 @@ function PairRow({ match, board, left }: { match: Match; board: Board; left?: nu
           )
         ) : match.status === "finished" ? (
           result
+        ) : match.lapsed ? (
+          <span title="No result on record">–</span>
         ) : (
           board.times.clock(match.scheduledAt)
         )}
@@ -164,6 +166,14 @@ function teamsOf(
   return (m, side) => m.teams?.[side] ?? by.get(m.sides[side]?.competitorId ?? "");
 }
 
+/** A team event's teams, where most of its boards are known to be between two of them. */
+function teamsIn(pool: Pool): ((m: Match, side: number) => string | undefined) | undefined {
+  if (!pool.opaque) return undefined;
+  const teamOf = teamsOf(pool.tournament, pool.matches);
+  const known = pool.matches.filter((m) => teamOf(m, 0) && teamOf(m, 1)).length;
+  return known >= pool.matches.length * 0.8 ? teamOf : undefined;
+}
+
 /** What a board brought each side: a point for a win, half each for a draw; undefined while open. */
 function boardPoints(match: Match): [number, number] | undefined {
   if (match.status !== "finished") return undefined;
@@ -179,7 +189,10 @@ interface TeamMatch {
   teams: [string, string];
   boards: Match[];
   score: [number, number];
+  /** Boards still to be played or being played. */
   open: number;
+  /** Boards with a result. The rest ended without one: forfeits, results never entered. */
+  scored: number;
   live: number;
 }
 
@@ -204,6 +217,7 @@ function teamMatchesOf(
       boards: [],
       score: [0, 0],
       open: 0,
+      scored: 0,
       live: 0,
     };
     const flip = tm.teams[0] !== a;
@@ -211,7 +225,8 @@ function teamMatchesOf(
     if (pts) {
       tm.score[0] += pts[flip ? 1 : 0];
       tm.score[1] += pts[flip ? 0 : 1];
-    } else tm.open += 1;
+      tm.scored += 1;
+    } else if (m.status !== "finished" && !m.lapsed && !m.withdrawn) tm.open += 1;
     if (m.status === "live") tm.live += 1;
     tm.boards.push(m);
     found.set(key, tm);
@@ -231,10 +246,11 @@ function TeamMatchRow({
 }) {
   const [open, setOpen] = useState(false);
   const [a, b] = tm.score;
-  const done = tm.open === 0;
+  // Level is a draw only where every board has its result.
+  const whole = tm.scored === tm.boards.length;
   const half = tm.boards.length / 2;
   // Who has it: more than half the boards' points can no longer be caught.
-  const won = a > half ? 0 : b > half ? 1 : done && a === b ? "draw" : undefined;
+  const won = a > half ? 0 : b > half ? 1 : whole && a === b ? "draw" : undefined;
   const veiled = tm.boards.some((m) => board.view(m).veiled && m.status !== "scheduled");
   const side = (i: 0 | 1) => (
     <span
@@ -260,6 +276,8 @@ function TeamMatchRow({
             <Later size="s" />
           ) : tm.open === tm.boards.length && !tm.live ? (
             board.times.clock(tm.boards[0]!.scheduledAt)
+          ) : !tm.scored && !tm.open ? (
+            "–"
           ) : (
             `${formatPoints(a)}–${formatPoints(b)}`
           )}
@@ -302,6 +320,17 @@ function TeamBoards({
       {read.loose.length ? <Boards matches={read.loose} board={board} /> : null}
     </div>
   );
+}
+
+/**
+ * The rounds of a stage that is over: a board its source still calls "being played" or "to
+ * come" is one whose end it never told, and is drawn as one without a result.
+ */
+function settled(pool: Pool, rounds: Listed[]): Listed[] {
+  if (pool.state !== "done") return rounds;
+  const lapse = (m: Match): Match =>
+    m.status === "finished" ? m : { ...m, status: "scheduled", lapsed: true };
+  return rounds.map((r) => ({ ...r, matches: r.matches.map(lapse) }));
 }
 
 /**
@@ -389,20 +418,19 @@ function RoundFolds({
  */
 export function Rounds({ pool, board }: { pool: Pool; board: Board }) {
   const { stage } = pool;
-  const rounds: Listed[] = stage.rounds
-    .map((round) => ({
-      id: round.id,
-      name: round.name,
-      matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
-    }))
-    .filter((r) => r.matches.length);
+  const rounds: Listed[] = settled(
+    pool,
+    stage.rounds
+      .map((round) => ({
+        id: round.id,
+        name: round.name,
+        matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
+      }))
+      .filter((r) => r.matches.length),
+  );
   const long = rounds.some((r) => r.matches.length > 6);
-  if (pool.opaque) {
-    const teamOf = teamsOf(pool.tournament, pool.matches);
-    const known = pool.matches.filter((m) => teamOf(m, 0) && teamOf(m, 1)).length;
-    if (known >= pool.matches.length * 0.8)
-      return <RoundFolds rounds={rounds} board={board} pairs teamOf={teamOf} />;
-  }
+  const teamOf = teamsIn(pool);
+  if (teamOf) return <RoundFolds rounds={rounds} board={board} pairs teamOf={teamOf} />;
   if (long || rounds.length > OPEN_ROUNDS)
     return <RoundFolds rounds={rounds} board={board} pairs={long} />;
   return (
@@ -575,7 +603,10 @@ export function PoolDrawing({
   // An event played as matches: each written the way chess writes one.
   if (stage.id === "matches") {
     const games = roundsOfGames(matches);
-    if (games) return <RoundFolds rounds={games} board={board} pairs />;
+    if (games)
+      return (
+        <RoundFolds rounds={settled(pool, games)} board={board} pairs teamOf={teamsIn(pool)} />
+      );
     return <SeriesList matches={matches} board={board} />;
   }
   if (pool.shape === "duel") {

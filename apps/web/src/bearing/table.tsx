@@ -152,6 +152,9 @@ export function StandingsTable({
         )
       : [],
   );
+  const reached = byRound
+    ? Math.max(-1, ...table.rows.flatMap((r) => r.results.map((x) => slot.get(x.matchId)!)))
+    : -1;
   const stripOf = (row: TableRow): { result?: TableResult; unseen?: boolean }[] => {
     if (!byRound) return row.results.slice(-cells).map((result) => ({ result }));
     const out: { result?: TableResult; unseen?: boolean }[] = Array.from(
@@ -159,7 +162,8 @@ export function StandingsTable({
       (_, i) => ({ unseen: begun.has(i) }),
     );
     for (const result of row.results) out[slot.get(result.matchId)!] = { result };
-    return out.slice(-cells);
+    // The latest rounds paired, not rounds still to be: the same for every row, as columns.
+    return out.slice(0, reached + 1).slice(-cells);
   };
   // What the table counts of each row, where its games are all on hand: an organiser's points
   // over games some of which were not broadcast are not so many won, drawn and lost.

@@ -278,7 +278,11 @@ async function hand(
   // How the broadcast is played (in rounds, or as matches) is found out once two rounds have
   // been seen side by side, and remembered: a look at one round alone cannot tell.
   const play = held[`${scope}:play`] as LichessPlay | undefined;
-  const mapped = plain(mapBroadcast(broadcast, Date.now(), play));
+  // What a look at every round begun found stands until another such look: a look at the
+  // latest rounds alone, one of them begun on the names of the round before, would turn it
+  // back and forth every hour, each turn reading the broadcast whole again.
+  const settled = held[`${scope}:play-whole`] === "1";
+  const mapped = plain(mapBroadcast(broadcast, Date.now(), play, settled));
   // Found to be played otherwise than was thought: the rounds read before are read again.
   const said = { play: mapped.play, turned: play !== undefined && play !== mapped.play };
   if (tier) mapped.tournament.tier = tier;
@@ -290,6 +294,7 @@ async function hand(
     return true;
   };
   if (mapped.play !== (play ?? "games")) fresh.push({ key: `${scope}:play`, hash: mapped.play });
+  if (mapped.whole && !settled) fresh.push({ key: `${scope}:play-whole`, hash: "1" });
   // Found to be played otherwise than it was stored: its rounds are read whole again at the next
   // hourly look (`sync`), whichever look found it out.
   if (said.turned) fresh.push({ key: `series:${broadcast.tour.id}`, hash: "due" });
