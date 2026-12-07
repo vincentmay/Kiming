@@ -67,22 +67,42 @@ export function byInterest(atlas: Atlas) {
 }
 
 /**
- * The match to look at first. Something the viewer follows that is live; failing that, a live
- * match at the very top of a game they follow; failing that, the next thing the viewer follows;
- * then a live match at the top of any game; and only then whatever else is live or coming.
+ * The match to look at first:
+ * 1. something the viewer follows that is live;
+ * 2. a live match at the very top of one of their games (My games, and the games of what they
+ *    follow);
+ * 3. the next thing they follow, where it begins within twelve hours;
+ * 4. a match at the very top of one of their games that begins within twelve hours: the World
+ *    Championship game this afternoon before a starred team's match on Friday;
+ * 5. the next thing they follow, however far off;
+ * 6. a live match at the top of any game; then whatever else is live or coming.
  */
 export function leadMatch(atlas: Atlas, mine: Upcoming[]): Match | undefined {
   const live = atlas.live();
   const followed = live.filter((m) => atlas.isFollowed(m)).sort(byWeight(atlas))[0];
   if (followed) return followed;
   const games = gamesOf(atlas);
-  const tops = live.filter((m) => isTopEvent(atlas, atlas.tournamentOf(m))).sort(byWeight(atlas));
-  const ours = tops.find((m) => !games.size || games.has(atlas.tournamentOf(m).discipline));
+  const ourGame = (m: Match) => !games.size || games.has(atlas.tournamentOf(m).discipline);
+  const top = (m: Match) => isTopEvent(atlas, atlas.tournamentOf(m));
+  const tops = live.filter(top).sort(byWeight(atlas));
+  const ours = tops.find(ourGame);
   if (ours) return ours;
+  const soon = Date.parse(atlas.world.now) + 12 * 60 * 60 * 1000;
   const next = mine.find((u) => !u.conditional)?.match;
+  if (next && Date.parse(next.scheduledAt) <= soon) return next;
+  const big = atlas
+    .upcoming()
+    .filter(
+      (m) =>
+        Date.parse(m.scheduledAt) <= soon &&
+        m.sides.every((s) => s.competitorId) &&
+        top(m) &&
+        ourGame(m),
+    )
+    .sort(byWeight(atlas))[0];
+  if (big) return big;
   if (next) return next;
-  const top = tops[0];
-  if (top) return top;
+  if (tops[0]) return tops[0];
   if (live.length) return [...live].sort(byWeight(atlas))[0];
   // Nothing is on: of what begins within a day of the next match, the one that matters most.
   const coming = atlas.upcoming().filter((m) => m.sides.every((s) => s.competitorId));
