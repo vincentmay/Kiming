@@ -58,6 +58,7 @@ const TABS: Record<string, string> = {
   "/following/add": "Follow more",
   "/search": "Search",
   "/settings": "Settings",
+  "/watch": "Multi-view",
   "/sign-in": "Sign in",
   "/privacy": "Privacy policy",
   "/imprint": "Imprint",
