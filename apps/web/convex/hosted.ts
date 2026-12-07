@@ -58,13 +58,18 @@ export async function putHosted(ctx: MutationCtx, doc: Doc) {
  * by itself, a hundred events at a time.
  */
 export const backfill = internalMutation({
-  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  args: { after: v.optional(v.number()) },
   returns: v.null(),
-  handler: async (ctx, { cursor }) => {
-    const page = await ctx.db
+  handler: async (ctx, { after }) => {
+    // Events differ in size by a thousandfold (a chess broadcast with all its rounds), so the
+    // run reads them one by one and stops while the transaction has room left, going on from
+    // the last event it finished in a run of its own.
+    let last: number | undefined;
+    let room = true;
+    const rows = ctx.db
       .query("tournaments")
-      .paginate({ numItems: 100, cursor: cursor ?? null });
-    for (const row of page.page) {
+      .withIndex("by_creation_time", (q) => (after ? q.gt("_creationTime", after) : q));
+    for await (const row of rows) {
       const part = hostsPart(row.doc);
       const { hosts: _old, ...rest } = row.doc;
       const doc: Doc = {
@@ -74,12 +79,27 @@ export const backfill = internalMutation({
       };
       if (!sameShape(doc, row.doc)) await ctx.db.patch("tournaments", row._id, { doc });
       await putHosted(ctx, doc);
+      last = row._creationTime;
+      const m = await ctx.meta.getTransactionMetrics();
+      if (
+        m.bytesRead.remaining < RESERVE ||
+        m.bytesWritten.remaining < RESERVE ||
+        m.documentsRead.remaining < 200 ||
+        m.documentsWritten.remaining < 200
+      ) {
+        room = false;
+        break;
+      }
     }
-    if (!page.isDone)
-      await ctx.scheduler.runAfter(0, internal.hosted.backfill, { cursor: page.continueCursor });
+    if (!room && last !== undefined)
+      await ctx.scheduler.runAfter(0, internal.hosted.backfill, { after: last });
     return null;
   },
 });
+
+/** What a run of the backfill leaves unused of a transaction's reads and writes: two of the
+ * largest events. */
+const RESERVE = 3 * 1024 * 1024;
 
 /** How many rows one page reads at most: ESL, the largest, has some 1,200 events. */
 const MOST = 3000;

@@ -5,6 +5,6 @@ import { OrganizerPage } from "../bearing/organizer";
 export const Route = createFileRoute("/_app/organizer/$organizerId")({
   component: function OrganizerRoute() {
     const { organizerId } = Route.useParams();
-    return <OrganizerPage organizerId={organizerId} />;
+    return <OrganizerPage key={organizerId} organizerId={organizerId} />;
   },
 });

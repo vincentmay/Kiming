@@ -3,7 +3,12 @@ import "./pages-people.css";
 import "./pages-org.css";
 import "./pages-organizer.css";
 import { type Atlas, countryName, dateRange, money } from "@bearing/domain";
-import { type HostedEvent, type Organizer, organizerById } from "@bearing/domain/organizers";
+import {
+  type HostedEvent,
+  type Organizer,
+  lettersOf,
+  organizerById,
+} from "@bearing/domain/organizers";
 import { Building2, CalendarDays, ExternalLink, Globe, Trophy } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useOrganizerEvents } from "../lib/organizers";
@@ -29,15 +34,9 @@ function markOf(org: Organizer, events: HostedEvent[]) {
     ? events.find((e) => e.image && e.series?.toLowerCase() === org.markSeries!.toLowerCase())
         ?.image
     : undefined;
-  const short = org.name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 3)
-    .toUpperCase();
   return standIn({
     name: org.name,
-    short: org.name.length <= 4 ? org.name.toUpperCase() : short,
+    short: lettersOf(org),
     image,
     person: false,
   });
@@ -263,7 +262,9 @@ export function OrganizerPage({ organizerId }: { organizerId: string }) {
   const past = listed.filter((e) => e.end < day);
   const usd = events.filter((e) => e.prize?.currency === "USD");
   const prize = usd.reduce((n, e) => n + e.prize!.amount, 0);
-  const first = events.at(-1)?.start.slice(0, 4);
+  const first = events
+    .reduce<string | undefined>((min, e) => (!min || e.start < min ? e.start : min), undefined)
+    ?.slice(0, 4);
   const figs = [
     ...(events.length ? [{ value: events.length.toLocaleString("en"), label: "Events" }] : []),
     ...(prize ? [{ value: money(prize, "USD"), label: "Prize money" }] : []),

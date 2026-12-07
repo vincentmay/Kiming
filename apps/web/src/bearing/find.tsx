@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ORGANIZERS } from "@bearing/domain/organizers";
+import { ORGANIZERS, lettersOf } from "@bearing/domain/organizers";
 import { useFideSearch } from "../lib/fide";
 import { useRecents } from "../lib/recents";
 import { notableOf, useFollow, useFound } from "../lib/world";
@@ -212,7 +212,7 @@ export function Finder({ onClose, page = false }: { onClose?: () => void; page?:
             size={32}
             side={standIn({
               name: o.name,
-              short: o.name.length <= 4 ? o.name.toUpperCase() : o.name.slice(0, 2).toUpperCase(),
+              short: lettersOf(o),
               image: undefined,
               person: false,
             })}

@@ -176,7 +176,6 @@ function NowStrip({ view, others }: { view: MatchView; others: number }) {
   );
 }
 
-/** One line of a panel: an icon or a mark, two lines of words, and something at the end. */
 /** The event's organisers, by Kiming's rules; worked out here too for an event written before them. */
 function hostIds(t: Tournament): string[] {
   return t.hosts ?? hostsOf(t);
@@ -200,6 +199,7 @@ function Hosts({ t }: { t: Tournament }) {
   );
 }
 
+/** One line of a panel: an icon or a mark, two lines of words, and something at the end. */
 function Line({
   icon,
   title,

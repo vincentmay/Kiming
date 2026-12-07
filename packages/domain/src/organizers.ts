@@ -334,6 +334,17 @@ export const HOST_RULES: HostRule[] = [
   { hosts: ["lichess"], game: "chess", pattern: /\bLichess\b/i, source: "the event's own name" },
 ];
 
+/** The organiser's letters, where no mark of its own is shown: "PGL", "EWC" for the EWC Foundation. */
+export function lettersOf(o: Pick<Organizer, "name">): string {
+  if (o.name.length <= 4) return o.name.toUpperCase();
+  return o.name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 3)
+    .toUpperCase();
+}
+
 const BY_ID = new Map(ORGANIZERS.map((o) => [o.id, o]));
 
 export function organizerById(id: string): Organizer | undefined {
