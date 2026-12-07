@@ -32,6 +32,7 @@ import type * as lichess from "../lichess.js";
 import type * as lolesports from "../lolesports.js";
 import type * as meetings from "../meetings.js";
 import type * as nadeo from "../nadeo.js";
+import type * as nadeoHistory from "../nadeoHistory.js";
 import type * as opendota from "../opendota.js";
 import type * as pandascore from "../pandascore.js";
 import type * as performance from "../performance.js";
@@ -97,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   lolesports: typeof lolesports;
   meetings: typeof meetings;
   nadeo: typeof nadeo;
+  nadeoHistory: typeof nadeoHistory;
   opendota: typeof opendota;
   pandascore: typeof pandascore;
   performance: typeof performance;

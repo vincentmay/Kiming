@@ -215,6 +215,23 @@ export default defineSchema({
    */
   digests: defineTable({ key: v.string(), hash: v.string() }).index("by_key", ["key"]),
   /**
+   * Every Trackmania cup since 2020 as its rating reads it (`nadeoHistory.ts`, `Race` in the
+   * domain): the qualifier's fastest with their times and Division 1's places, packed into one
+   * short text (`packField`), about 2 KB a cup. Read only by jobs, never by a screen.
+   */
+  races: defineTable({
+    /** `nadeo-<competition>`, as the cup's own id. */
+    key: v.string(),
+    type: v.union(v.literal("cotd"), v.literal("cotw")),
+    edition: v.number(),
+    /** When Division 1 began, in milliseconds. */
+    at: v.number(),
+    entrants: v.number(),
+    field: v.string(),
+  })
+    .index("by_key", ["key"])
+    .index("by_at", ["at"]),
+  /**
    * What each source says of each team's players, as it came (`rosters.ts`): one row per event
    * and team from PandaScore's line-ups, one per team from Valve's match files and from
    * Leaguepedia. Read only by the daily job that works out the history from it, never by a

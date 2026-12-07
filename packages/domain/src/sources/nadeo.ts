@@ -725,3 +725,107 @@ export function mapCompetition(read: ProRead, now: number): CupMapped {
   };
   return { tournament, matches, players };
 }
+
+/**
+ * One cup as Trackmania's rating reads it (RATINGS-V2.md §10.1): the qualifier's fastest with
+ * their times, and where each finished in Division 1. Kept for every cup since 2020, a small
+ * row each (`races` in the store), where the cup's own pages keep only the latest cups whole.
+ */
+export interface Race {
+  /** The cup's id in Kiming (`cupId`). */
+  key: string;
+  type: CupType;
+  edition: number;
+  /** When Division 1 began, in milliseconds since 1970. */
+  at: number;
+  /** How many set a time in the qualifier. */
+  entrants: number;
+  /** The qualifier's fastest first, then any driver of Division 1 not among them. */
+  field: RaceEntry[];
+}
+
+export interface RaceEntry {
+  /** Nadeo's account id. */
+  driver: string;
+  /** The qualifier's time in milliseconds; -1 for none among the fastest kept. */
+  time: number;
+  /** The place in Division 1 (1 won); 0 raced but not placed; null not in Division 1. */
+  place: number | null;
+}
+
+/** The record of a cup over, from its qualifier and its Division 1. */
+export function raceOf(
+  type: CupType,
+  cup: NadeoCup,
+  qualifier: NadeoLeaderboard | null | undefined,
+  division: NadeoMatchResults | null | undefined,
+): Race {
+  const field: RaceEntry[] = [];
+  const at = new Map<string, RaceEntry>();
+  for (const r of [...(qualifier?.results ?? [])].sort((a, b) => a.rank - b.rank)) {
+    if (at.has(r.player)) continue;
+    const entry: RaceEntry = { driver: r.player, time: r.score > 0 ? r.score : -1, place: null };
+    at.set(r.player, entry);
+    field.push(entry);
+  }
+  for (const r of division?.results ?? []) {
+    let entry = at.get(r.participant);
+    if (!entry) {
+      entry = { driver: r.participant, time: -1, place: null };
+      at.set(r.participant, entry);
+      field.push(entry);
+    }
+    entry.place = r.rank && r.rank > 0 ? r.rank : 0;
+  }
+  return {
+    key: cupId(cup.competition.id),
+    type,
+    edition: cup.edition,
+    at: cup.competition.startDate * 1000,
+    entrants: Math.max(qualifier?.cardinal ?? 0, field.length),
+    field,
+  };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** An account id in 22 characters (its 16 bytes in base64url); any other id as it is, after "!". */
+function packDriver(id: string): string {
+  if (!UUID.test(id)) return `!${id}`;
+  const hex = id.replace(/-/g, "");
+  let bytes = "";
+  for (let i = 0; i < 32; i += 2) bytes += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+  return btoa(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function unpackDriver(text: string): string {
+  if (text.startsWith("!")) return text.slice(1);
+  const bytes = atob(text.replace(/-/g, "+").replace(/_/g, "/").padEnd(24, "="));
+  const hex = [...bytes].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * A race's field as one short text, about 2 KB a cup: "driver:time:place" for each, comma
+ * between, numbers in base 36; an empty place is not in Division 1.
+ */
+export function packField(field: RaceEntry[]): string {
+  return field
+    .map(
+      (e) =>
+        `${packDriver(e.driver)}:${e.time < 0 ? "" : e.time.toString(36)}:${e.place === null ? "" : e.place.toString(36)}`,
+    )
+    .join(",");
+}
+
+export function unpackField(text: string): RaceEntry[] {
+  if (!text) return [];
+  return text.split(",").map((part) => {
+    const [driver = "", time = "", place = ""] = part.split(":");
+    return {
+      driver: unpackDriver(driver),
+      time: time ? parseInt(time, 36) : -1,
+      place: place ? parseInt(place, 36) : null,
+    };
+  });
+}

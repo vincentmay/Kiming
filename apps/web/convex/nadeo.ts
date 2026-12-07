@@ -57,7 +57,7 @@ import { fingerprint } from "./ingest";
 
 const AGENT = "Kiming esports schedule / https://kiming.vincentmay.com";
 const CORE = "https://prod.trackmania.core.nadeo.online";
-const MEET = "https://meet.trackmania.nadeo.club";
+export const MEET = "https://meet.trackmania.nadeo.club";
 const LIVE = "https://live-services.trackmania.nadeo.live";
 const OAUTH = "https://api.trackmania.com";
 
@@ -90,10 +90,10 @@ interface CupNote {
   done?: boolean;
 }
 
-class Refused extends Error {}
+export class Refused extends Error {}
 
 /** One run's way of asking: the session, and when the last request went out. */
-interface Run {
+export interface Run {
   login: string;
   password: string;
   session?: Session;
@@ -110,7 +110,7 @@ interface Run {
 /** The session kept while the backend's process lives, so that a run need not read it. */
 let held: Session | undefined;
 
-function credentials() {
+export function credentials() {
   const login = process.env.NADEO_LOGIN;
   const password = process.env.NADEO_PASSWORD;
   return login && password ? { login, password } : undefined;
@@ -199,7 +199,7 @@ async function ready(run: Run, force = false): Promise<string> {
 }
 
 /** A GET with the session. Null for nothing there (204, 404) or an answer that is not usable. */
-async function get<T>(run: Run, url: string): Promise<T | null> {
+export async function get<T>(run: Run, url: string): Promise<T | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await ready(run, attempt > 0);
     const response = await send(run, url, { headers: { Authorization: `nadeo_v1 t=${token}` } });
@@ -228,7 +228,7 @@ export const session = internalQuery({
   },
 });
 
-async function begin(ctx: ActionCtx, login: string, password: string): Promise<Run> {
+export async function begin(ctx: ActionCtx, login: string, password: string): Promise<Run> {
   const run: Run = { login, password, requests: 0, last: 0 };
   if (!held) {
     const kept: string | null = await ctx.runQuery(internal.nadeo.session, {});
@@ -244,7 +244,7 @@ async function begin(ctx: ActionCtx, login: string, password: string): Promise<R
 }
 
 /** The session is kept for the next run if it changed. */
-async function finish(ctx: ActionCtx, run: Run, what: string) {
+export async function finish(ctx: ActionCtx, run: Run, what: string) {
   const now = run.session && JSON.stringify(run.session);
   if (now && now !== run.kept)
     await ctx.runMutation(internal.ingest.put, { digest: { key: SESSION, hash: now } });
@@ -457,7 +457,7 @@ export function placedAll(match: Match | undefined): boolean {
 }
 
 /** The cups listed, the latest first. */
-async function listed(run: Run, type: CupType, length: number, offset = 0) {
+export async function listed(run: Run, type: CupType, length: number, offset = 0) {
   const list = await get<{ COTDs?: NadeoCup[] }>(
     run,
     `${MEET}/api/cups-of-the-day?type=${type}&length=${length}&offset=${offset}`,
@@ -469,7 +469,7 @@ async function listed(run: Run, type: CupType, length: number, offset = 0) {
  * Nadeo lists each cup once per platform (Luna, Xbox, PlayStation, PC) before the one played
  * across them all, which is the one Kiming reads; a list of N cups is five times as long.
  */
-const PLATFORMS = 5;
+export const PLATFORMS = 5;
 
 /** Each cup worth reading now, read; at most `MOST` in a run. */
 async function readListed(

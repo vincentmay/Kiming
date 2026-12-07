@@ -20,6 +20,10 @@ crons.cron("pandascore history", "35 * * * *", internal.backfill.run, {});
 // services, at twenty past, when the evening cup's knockout has just begun (`nadeo.ts`).
 crons.cron("trackmania cups", "20 * * * *", internal.nadeo.sync, {});
 
+// Every cup since 2020 for the drivers' rating, the latest first: at most 120 Nadeo requests a
+// run while the history is read (about ten days), then a few a day (`nadeoHistory.ts`).
+crons.cron("trackmania history", "45 * * * *", internal.nadeoHistory.step, {});
+
 // Chess events the hourly look does not follow: the broadcasts of the last weeks and those
 // under way, a few each hour, and only while no round is being played (`lichess.breadth`).
 crons.cron("chess breadth", "50 * * * *", internal.lichess.breadth, {});
