@@ -30,6 +30,7 @@ import {
   Tv,
   Users,
   Gauge,
+  LayoutGrid,
 } from "lucide-react";
 import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import { hostsOf, organizerById } from "@bearing/domain/organizers";
@@ -863,6 +864,12 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
               </p>
             </div>
             <div className="bx-eh-acts" {...light(colour, 420, 0.6)}>
+              {live.length > 1 ? (
+                <Link to="/watch" search={{ e: t.id }} className="bx-btn" data-k="quiet">
+                  <LayoutGrid size={15} aria-hidden />
+                  Multi-view
+                </Link>
+              ) : null}
               <FollowEvent id={t.id} name={name} />
             </div>
           </div>
