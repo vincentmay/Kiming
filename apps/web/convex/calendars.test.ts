@@ -217,6 +217,27 @@ describe("an account's calendar, as it chose", () => {
     vi.useRealTimers();
   });
 
+  test("says no result while the account hides scores, and its results once it shows them", async () => {
+    vi.useFakeTimers();
+    const t = await sampleStore();
+    const a = t.withIdentity(ada);
+    await a.mutation(api.follows.merge, { follows: [{ kind: "team", id: "cs2-vitality" }] });
+    const token = await a.mutation(api.calendars.open, {});
+    await a.mutation(api.calendars.configure, {
+      options: { competitors: true, events: true, games: "off", results: true, reminder: 0 },
+    });
+    const scored = async () =>
+      lines(await (await t.fetch(`/ics/me/${token}.ics`)).text()).some((l) =>
+        /^SUMMARY:.+ \d+½?–\d+½? .+/.test(l),
+      );
+    expect(await scored()).toBe(true);
+    await a.mutation(api.alerts.setHide, { hide: true });
+    expect(await scored()).toBe(false);
+    await a.mutation(api.alerts.setHide, { hide: false });
+    expect(await scored()).toBe(true);
+    vi.useRealTimers();
+  });
+
   test("is the account's own: the button reads Your calendar once it is added", async () => {
     const t = convexTest(schema, modules);
     const a = t.withIdentity(ada);

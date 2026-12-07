@@ -322,12 +322,20 @@ export const scope = internalQuery({
         .unique();
       if (!row) return null;
       const options = row.options ?? EARLIER;
+      // An account that hides scores reads no result in its calendar either, as in its alerts.
+      const hide = (
+        await ctx.db
+          .query("alertDefaults")
+          .withIndex("by_user", (q) => q.eq("user", row.user))
+          .first()
+      )?.hide;
+      const results = options.results && hide !== true;
       const follows = await ctx.db
         .query("follows")
         .withIndex("by_user", (q) => q.eq("user", row.user))
         .take(FOLLOWS);
       // Results the account keeps to watch later stay out of its calendar too.
-      const marks: Mark[] = options.results ? (await marksOf(ctx, row.user)).map(markOf) : [];
+      const marks: Mark[] = results ? (await marksOf(ctx, row.user)).map(markOf) : [];
       return {
         name: "Kiming",
         description: "Every match of what you follow on Kiming.",
@@ -336,7 +344,7 @@ export const scope = internalQuery({
           follows.map((r) => ({ kind: r.kind, id: r.target, ...(r.minor ? { minor: true } : {}) })),
           options,
         )),
-        results: options.results,
+        results,
         reminder: options.reminder,
         ...(marks.length ? { marks } : {}),
       };
