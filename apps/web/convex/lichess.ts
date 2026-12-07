@@ -388,7 +388,9 @@ export const sync = internalAction({
           if (turned || gather === "due" || (play !== "games" && !gather)) {
             const all = await fetchBroadcast(tour.id, true);
             if (all) {
-              await hand(ctx, all);
+              // Every match handed over again: one laid out anew (rounds to matches, or back) lost
+              // the matches of the old layout, which the notes still count as handed over.
+              await hand(ctx, all, true);
               await ctx.runMutation(internal.ingest.put, {
                 digest: { key: `series:${tour.id}`, hash: "whole" },
               });
@@ -623,7 +625,8 @@ export const reread = internalAction({
         for (const id of ids.slice(0, 10)) {
           const broadcast = await fetchBroadcast(id, true);
           if (!broadcast) continue;
-          await hand(ctx, broadcast);
+          // Every match handed over again, as the read whole in `sync` does.
+          await hand(ctx, broadcast, true);
           await ctx.runMutation(internal.ingest.put, {
             digest: { key: `series:${id}`, hash: "whole" },
           });
