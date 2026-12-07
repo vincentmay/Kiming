@@ -104,6 +104,32 @@ export function liveNow(atlas: Atlas): LiveOne[] {
 }
 
 /**
+ * The tiles under Live's card: what is being played (`liveNow`), the viewer's own and their
+ * games' first. The page's own match (`auto`) always has a tile, the way back to it: being
+ * played, it stands for its round where the round is folded into one tile; still to come, it
+ * goes first.
+ */
+export function liveTiles(atlas: Atlas, auto: Match | undefined): LiveOne[] {
+  const games = gamesOf(atlas);
+  const list = liveNow(atlas);
+  const out = [
+    ...list.filter((o) => forYou(atlas, o.match, games)),
+    ...list.filter((o) => !forYou(atlas, o.match, games)),
+  ];
+  if (auto && !out.some((o) => o.match.id === auto.id)) {
+    const at =
+      auto.status === "live"
+        ? out.findIndex(
+            (o) => o.match.tournamentId === auto.tournamentId && o.match.roundId === auto.roundId,
+          )
+        : -1;
+    if (at >= 0) out[at] = { ...out[at]!, match: auto };
+    else if (auto.status === "scheduled") out.unshift({ match: auto, more: 0 });
+  }
+  return out;
+}
+
+/**
  * The match to look at first:
  * 1. something the viewer follows that is live;
  * 2. a live match at the very top of one of their games (My games, and the games of what they

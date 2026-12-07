@@ -9,7 +9,7 @@ import {
   forYou,
   gamesOf,
   leadMatch,
-  liveNow,
+  liveTiles,
   scoreLine,
   soonWeight,
   type Upcoming,
@@ -284,13 +284,15 @@ function Row({ board, item, note }: { board: Board; item: Listed; note?: string 
   if (item.kind === "round") {
     const first = item.matches[0]!;
     const t = atlas.tournamentOf(first);
-    const round = atlas.roundOf(first)?.name ?? atlas.stageOf(first).name;
     const done = item.matches.filter((m) => m.status === "finished").length;
+    const games = `${item.matches.length} games`;
+    const played = done === item.matches.length;
+    // A round its source calls only "Matches" is said by its stage, or else by its games alone.
+    const part = partOf(atlas, first);
+    const round = part ?? games;
+    const said = part ? (played ? `${games} played` : games) : played ? "All played" : "";
     return (
-      <div
-        className="lv-row"
-        data-mine={item.matches.some((m) => atlas.isFollowed(m)) || undefined}
-      >
+      <div className="lv-row">
         <Link
           to="/tournament/$tournamentId"
           params={{ tournamentId: t.id }}
@@ -304,11 +306,7 @@ function Row({ board, item, note }: { board: Board; item: Listed; note?: string 
               <Rows3 size={12} strokeWidth={2.4} />
             </Sign>
             <b>{round}</b>
-            <small>
-              {done === item.matches.length
-                ? `${item.matches.length} games played`
-                : `${item.matches.length} games`}
-            </small>
+            <small>{said}</small>
           </span>
           <span className="lv-ev">
             <EventFace image={t.image} game={t.discipline} size={16} />
@@ -369,19 +367,23 @@ function Tile({
     ? nowIn(view)
     : // Still to come (the viewer's own, on the card before anything of theirs is live).
       `${board.times.day(match.scheduledAt, board.now)} ${board.times.clock(match.scheduledAt)}`;
+  // A field's divisions, a chess round's boards.
+  const kind = match.sides.length > 2 ? "division" : "board";
   return (
-    <button
-      type="button"
-      className="lv-tile"
-      aria-pressed={on}
-      data-live={live || undefined}
-      onClick={() => onPick(match)}
-      aria-label={
-        view.solo || !a || !b
-          ? `${t.name}, ${view.where}`
-          : `${a.name} against ${b.name}, ${t.name}`
-      }
-    >
+    // The press is a button laid over the tile, not the tile itself: a hidden score on it is a
+    // control of its own, which may not stand inside a button.
+    <div className="lv-tile" data-on={on || undefined} data-live={live || undefined}>
+      <button
+        type="button"
+        className="lv-pick"
+        aria-pressed={on}
+        onClick={() => onPick(match)}
+        aria-label={
+          view.solo || !a || !b
+            ? `${t.name}, ${view.where}`
+            : `${a.name} against ${b.name}, ${t.name}`
+        }
+      />
       <span className="lv-tile-top">
         <EventFace image={t.image} game={t.discipline} size={18} />
         <b>{t.name}</b>
@@ -392,13 +394,13 @@ function Tile({
       </span>
       <Sides board={board} match={match} size={20} />
       {more ? (
-        <span className="lv-tile-more">{`and ${more} more ${more === 1 ? "board" : "boards"}`}</span>
+        <span className="lv-tile-more">{`and ${more} more ${kind}${more === 1 ? "" : "s"}`}</span>
       ) : null}
-    </button>
+    </div>
   );
 }
 
-/** How many tiles stand before "Show all": two rows on a wide screen. */
+/** How many tiles stand before "Show all": two or three rows, as wide as the page is. */
 const TILES = 8;
 
 /**
@@ -422,16 +424,7 @@ function LiveRow({
   // On a phone the tiles are a row to swipe, all of them; with room, two rows and the rest
   // behind a press.
   const wide = useWide();
-  const ones = useMemo(() => {
-    const games = gamesOf(atlas);
-    const list = liveNow(atlas);
-    const own = list.filter((o) => forYou(atlas, o.match, games));
-    const rest = list.filter((o) => !forYou(atlas, o.match, games));
-    const out = [...own, ...rest];
-    if (auto && auto.status !== "live" && !out.some((o) => o.match.id === auto.id))
-      out.unshift({ match: auto, more: 0 });
-    return out;
-  }, [atlas, auto]);
+  const ones = useMemo(() => liveTiles(atlas, auto), [atlas, auto]);
   const live = ones.filter((o) => o.match.status === "live").length;
   // One match alone is the one on the card: a tile would say it twice.
   if (ones.length < 2) return null;

@@ -58,14 +58,26 @@
     box-shadow 0.18s,
     transform 0.16s var(--out);
 }
-.bx .lv-tile:active {
+.lv-tile:has(> .lv-pick:active) {
   transform: scale(0.98);
 }
 /* The one on the card. */
-.bx .lv-tile[aria-pressed="true"] {
+.bx .lv-tile[data-on] {
   border-color: color-mix(in srgb, var(--accent) 70%, transparent);
   background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.lv-tile > .lv-pick {
+  border-radius: inherit;
+}
+/* What is on the tile lets the press through to the button under it; a hidden score keeps its own. */
+.lv-tile > :not(.lv-pick) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.lv-tile .bx-later {
+  pointer-events: auto;
 }
 .lv-tile-top {
   display: grid;
@@ -501,10 +513,10 @@
     color: var(--ink);
     transform: translateX(2px);
   }
-  .bx .lv-tile:hover {
+  .bx .lv-tile:has(> .lv-pick:hover) {
     border-color: color-mix(in srgb, var(--ink) 22%, transparent);
   }
-  .bx .lv-tile[aria-pressed="true"]:hover {
+  .bx .lv-tile[data-on]:has(> .lv-pick:hover) {
     border-color: color-mix(in srgb, var(--accent) 70%, transparent);
   }
   .bx .lv-tiles-all:hover {
@@ -539,8 +551,8 @@
   }
 }
 
-/* A phone: the tiles become a row to swipe, the rows a little tighter. */
-@media (max-width: 699.98px) {
+/* Without room for two rows of tiles, the tiles become a row to swipe. */
+@media (max-width: 899.98px) {
   .lv-now > .bx-h2 {
     margin-top: 20px;
   }
@@ -561,6 +573,10 @@
     flex: 0 0 min(78vw, 280px);
     scroll-snap-align: start;
   }
+}
+
+/* A phone: the rows a little tighter. */
+@media (max-width: 699.98px) {
   .lv-row {
     grid-template-columns: 54px minmax(0, 1fr) auto;
     gap: 10px;
