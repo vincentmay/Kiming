@@ -16,11 +16,12 @@ import {
   statsOf,
 } from "@bearing/domain/chess-history";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, Search as SearchIcon, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronRight, Search as SearchIcon, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { hintGame, shownName, usePerson, usePlayerHistory } from "../lib/history";
 import { fideSide } from "./lists";
-import { Disc } from "./ui";
+import { Sheet } from "./sheet";
+import { Disc, Segmented } from "./ui";
 
 /** Games shown at first, and added by each press of "more". */
 const PAGE = 40;
@@ -137,50 +138,148 @@ function Wdl({ t }: { t: Tally }) {
   );
 }
 
-/** One choice of a filter: its name, how many games it leaves, pressed or not. */
-function Pick({
-  on,
-  label,
-  count,
-  onPress,
-  title,
-}: {
-  on: boolean;
-  label: string;
-  count?: number;
-  onPress: () => void;
-  title?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      title={title}
-      disabled={!on && count === 0}
-      onClick={onPress}
-    >
-      <span>{label}</span>
-      {count !== undefined ? <small>{count}</small> : null}
-    </button>
-  );
-}
-
 type Key = keyof HistoryFilter;
 
-/** Of each choice, how many games the other filters leave with it. */
-function countsBy<V>(
-  games: HistoryGame[],
-  filter: HistoryFilter,
-  key: Key,
-  of: (g: HistoryGame) => V,
-): Map<V, number> {
-  const rest = { ...filter, [key]: undefined };
-  const out = new Map<V, number>();
-  for (const g of filterGames(games, rest)) {
-    const v = of(g);
-    out.set(v, (out.get(v) ?? 0) + 1);
-  }
-  return out;
+/** One line of a breakdown: what it is, and how the games of it went. */
+interface Line<K> {
+  k: K;
+  label: string;
+  title?: string;
+  t: Tally;
+}
+
+/** Lines a breakdown shows on the page; the rest are in its sheet. */
+const SHORT = 6;
+/** From this many lines on, the sheet has a search over them. */
+const SEARCHED = 15;
+/** Lines a sheet draws before a search: a long career has met thousands. */
+const LISTED = 200;
+
+/**
+ * The games split one way (by opening, opponent or year): each line with its score and how
+ * many games, in the order `order` names. Pressing a line narrows everything else to it; pressing it
+ * again lets go. The page shows the first few, so that the three stand level whatever their
+ * length; the whole list, with a search where it is long, opens in a sheet.
+ */
+function Breakdown<K>({
+  title,
+  many,
+  order,
+  lines,
+  on,
+  onPick,
+}: {
+  title: string;
+  /** What the lines are, for the sheet: "openings". */
+  many: string;
+  /** How the lines come: "most played first". */
+  order: string;
+  lines: Line<K>[];
+  on: K | undefined;
+  onPick: (k: K) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  // The sheet opens to search: the field takes the keys once the sheet has taken the focus.
+  useEffect(() => {
+    if (!open) return;
+    const t = requestAnimationFrame(() => field.current?.focus());
+    return () => cancelAnimationFrame(t);
+  }, [open]);
+  const picked = on === undefined ? undefined : lines.find((l) => l.k === on);
+  const short = lines.slice(0, SHORT);
+  // The line picked stays in sight, at the top, when it is not among the first.
+  const shown = picked && !short.includes(picked) ? [picked, ...short.slice(0, SHORT - 1)] : short;
+  const q = typed.trim().toLowerCase();
+  const found = q ? lines.filter((l) => l.label.toLowerCase().includes(q)) : lines;
+  const listed = q ? found : found.slice(0, LISTED);
+  const searched = lines.length >= SEARCHED;
+  const close = () => {
+    setOpen(false);
+    setTyped("");
+  };
+  const rows = (of: Line<K>[]) =>
+    of.map((l) => (
+      <button
+        key={String(l.k)}
+        type="button"
+        aria-pressed={l.k === on}
+        title={l.title}
+        onClick={() => {
+          onPick(l.k);
+          close();
+        }}
+      >
+        <span>{l.label}</span>
+        <Bar t={l.t} />
+        <b>{percent(l.t)}</b>
+        <small>{l.t[0]}</small>
+      </button>
+    ));
+  const head = (
+    <div className="bx-hx-bd-head">
+      <h3>{title}</h3>
+      <span aria-hidden>Score</span>
+      <span aria-hidden>Games</span>
+    </div>
+  );
+  return (
+    <section className="bx-panel bx-hx-bd" aria-label={title}>
+      {head}
+      <div className="bx-hx-bd-rows">
+        {rows(shown)}
+        {!shown.length ? <p className="bx-hx-bd-none">None</p> : null}
+      </div>
+      {lines.length > SHORT ? (
+        <button
+          type="button"
+          className="bx-hx-more"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          {searched ? <SearchIcon size={14} aria-hidden /> : null}
+          <span>{searched ? `Search all ${lines.length}` : `All ${lines.length}`}</span>
+          {searched ? null : <ChevronRight size={15} aria-hidden />}
+        </button>
+      ) : null}
+      <Sheet
+        open={open}
+        onClose={close}
+        title={title}
+        line={`${lines.length} ${many}, ${order}`}
+        className="bx-hx-sheet"
+      >
+        {searched ? (
+          <label className="bx-hx-find">
+            <SearchIcon size={15} aria-hidden />
+            <span className="bx-only">Find</span>
+            <input
+              type="search"
+              placeholder={`Find ${many.replace(/s$/, "")}`}
+              value={typed}
+              autoComplete="off"
+              spellCheck={false}
+              ref={field}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          </label>
+        ) : null}
+        {head}
+        <div className="bx-hx-bd-rows">
+          {open ? rows(listed) : null}
+          {!found.length ? <p className="bx-hx-bd-none">No {many} by that name</p> : null}
+          {listed.length < found.length ? (
+            <p className="bx-hx-bd-none">
+              The {LISTED} {order.replace(/ first$/, "")}: search for the other{" "}
+              {found.length - LISTED}
+            </p>
+          ) : null}
+        </div>
+      </Sheet>
+    </section>
+  );
 }
 
 /** What the page shows of a player's numbers: the stats file first, then the games' own. */
@@ -220,14 +319,15 @@ function Summary({ stats, games }: { stats: PlayerStats; games: number }) {
             <small>Peak classical, {monthOf(stats.peak[1])}</small>
           </span>
         ) : null}
-        <span>
-          <b>{percent(stats.colours[0])}</b>
-          <small>With White</small>
-        </span>
-        <span>
-          <b>{percent(stats.colours[1])}</b>
-          <small>With Black</small>
-        </span>
+        {/* A colour with no games (the list narrowed to the other) says nothing. */}
+        {(["White", "Black"] as const).map((c, i) =>
+          stats.colours[i]![0] ? (
+            <span key={c}>
+              <b>{percent(stats.colours[i]!)}</b>
+              <small>With {c}</small>
+            </span>
+          ) : null,
+        )}
         <span>
           <b>{span}</b>
           <small>On record</small>
@@ -416,57 +516,81 @@ function fromWhere(sources: HistorySource[]): string {
 const yearName = (y: number) => (y ? String(y) : "Undated");
 
 /**
- * A chess player's games on record, from the archive's files: what they add up to, filters that
- * show at once how many games each choice leaves, a head-to-head once an opponent is picked,
- * and the games themselves, newest first, each opening on the board.
+ * A chess player's games on record, from the archive's files: what they add up to, split by
+ * opening, opponent and year with the score of each, any of which narrows the rest when
+ * pressed; a head-to-head once an opponent is picked, and the games themselves, newest first,
+ * each opening on the board.
  */
 export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
   const history = usePlayerHistory(pid);
   const person = usePerson(pid);
   const [filter, setFilter] = useState<HistoryFilter>({});
   const [shown, setShown] = useState(PAGE);
-  const [openings, setOpenings] = useState(false);
-  const [typed, setTyped] = useState("");
   const games = history.games;
+  const who = history.player?.name ?? name ?? "";
+  // Kept by its id and name: the files' player is a new object at every read, and each new one
+  // would count the whole record over again.
+  const meId = history.player?.id ?? pid;
+  const me = useMemo(() => ({ id: meId, name: who }), [meId, who]);
+  /** Presses a choice, or lets it go when it is the one already pressed. */
   const set = (key: Key, value: HistoryFilter[Key]) => {
     setFilter((f) => ({ ...f, [key]: f[key] === value ? undefined : value }));
     setShown(PAGE);
   };
-  const facets = useMemo(() => {
-    if (!games) return undefined;
-    return {
-      year: countsBy(games, filter, "year", (g) => g.year),
-      colour: countsBy(games, filter, "colour", (g) => g.colour),
-      result: countsBy(games, filter, "result", (g) => g.result),
-      speed: countsBy(games, filter, "speed", (g) => g.speed),
-      family: countsBy(games, filter, "family", (g) => g.family),
-      opponent: countsBy(games, filter, "opponent", (g) => g.opponent?.id ?? ""),
-    };
-  }, [games, filter]);
+  /** Sets a choice of a control that always has one (All, White, Black). */
+  const put = (key: Key, value: HistoryFilter[Key]) => {
+    setFilter((f) => ({ ...f, [key]: value }));
+    setShown(PAGE);
+  };
   const left = useMemo(() => (games ? filterGames(games, filter) : []), [games, filter]);
-  const own = useMemo(
-    () =>
-      history.player && games
-        ? statsOf(history.player, games, { openings: 40, opponents: 400 })
-        : undefined,
-    [history.player, games],
+  // Each split counts the games every other choice leaves: picking an opening leaves the years
+  // of that opening, and the openings still all there to switch between.
+  const split = useMemo(() => {
+    if (!games) return undefined;
+    const rest = (key: Key) => statsOf(me, filterGames(games, { ...filter, [key]: undefined }));
+    return {
+      now: statsOf(me, left),
+      speeds: rest("speed").speeds,
+      years: rest("year").years,
+      openings: rest("family").openings,
+      opponents: rest("opponent").opponents,
+    };
+  }, [games, filter, left, me]);
+  // The whole record, where no stats file tells it: its peak is the player's, whatever is picked.
+  const whole = useMemo(
+    () => (games && !history.stats ? statsOf(me, games) : undefined),
+    [games, history.stats, me],
   );
 
   if (history.state === "none" || history.state === "failed") return null;
-  const stats = history.stats ?? own;
-  const who = history.player?.name ?? name ?? "";
   const filtered = Object.values(filter).some((v) => v !== undefined);
-  const years = stats?.years.map((y) => y[0]) ?? [];
-  const speeds = (stats?.speeds ?? []).map((s) => s[0]).filter((s) => s);
-  const families = (own?.openings ?? stats?.openings ?? []).map((o) => o[0]);
-  const opponents = own?.opponents ?? stats?.opponents ?? [];
-  const q = typed.trim().toLowerCase();
-  const people = (
-    q ? opponents.filter((o) => o[1].toLowerCase().includes(q)) : opponents.slice(0, 12)
-  ).slice(0, 12);
-  const picked = filter.opponent ? opponents.find((o) => o[0] === filter.opponent) : undefined;
-  const count = (map: Map<unknown, number> | undefined, key: unknown) =>
-    map ? (map.get(key) ?? 0) : undefined;
+  // Until the games are in, the stats file tells the whole record.
+  const all = history.stats ?? whole;
+  const narrowed = filtered ? split?.now : undefined;
+  // What is picked is counted on its own; the peak stays the career's.
+  const stats = narrowed ? { ...narrowed, peak: all?.peak } : all;
+  const years = split?.years ?? stats?.years ?? [];
+  const openings = split?.openings ?? stats?.openings ?? [];
+  const opponents = split?.opponents ?? stats?.opponents ?? [];
+  // Every speed there is with the other choices, so that picking one leaves the others to pick.
+  const speeds = (history.stats?.speeds ?? split?.speeds ?? []).map((s) => s[0]).filter((s) => s);
+  // The opponent picked, from the games themselves: the stats file keeps only the most met.
+  const picked = filter.opponent
+    ? games?.find((g) => g.opponent?.id === filter.opponent)?.opponent
+    : undefined;
+  const tallyOf = (r: (string | number)[]): Tally => r.slice(-4) as Tally;
+  /**
+   * A line picked stays in its table, at nought, when another choice leaves none of its games:
+   * it can still be let go where it was picked.
+   */
+  const keep = <K,>(lines: Line<K>[], on: K | undefined, label: string): Line<K>[] =>
+    on === undefined || lines.some((l) => l.k === on)
+      ? lines
+      : [{ k: on, label, t: [0, 0, 0, 0] }, ...lines];
+  const reset = () => {
+    setFilter({});
+    setShown(PAGE);
+  };
 
   return (
     <section className="bx-hx" aria-label="Games on record">
@@ -478,140 +602,106 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
             : fromWhere(history.sources)}
         </small>
       </h2>
-      {stats ? <Summary stats={stats} games={stats.all[0]} /> : <i className="bx-hx-wait" />}
 
-      <div className="bx-hx-filters">
-        {years.length > 1 ? (
-          <div className="bx-picks bx-hx-picks" role="group" aria-label="Year">
-            <Pick
-              on={filter.year === undefined}
-              label="All years"
-              count={games ? filterGames(games, { ...filter, year: undefined }).length : undefined}
-              onPress={() => set("year", undefined)}
-            />
-            {years.map((y) => (
-              <Pick
-                key={y}
-                on={filter.year === y}
-                label={yearName(y)}
-                count={count(facets?.year, y)}
-                onPress={() => set("year", y)}
-              />
-            ))}
-          </div>
+      <div className="bx-hx-ctl">
+        <Segmented
+          label="Colour"
+          value={filter.colour === undefined ? "all" : String(filter.colour)}
+          options={[
+            { value: "all", label: "Both colours" },
+            { value: "0", label: "White" },
+            { value: "1", label: "Black" },
+          ]}
+          onChange={(v) => put("colour", v === "all" ? undefined : (Number(v) as 0 | 1))}
+        />
+        {speeds.length > 1 ? (
+          <Segmented
+            label="Time control"
+            value={filter.speed ?? "all"}
+            options={[
+              { value: "all", label: "Any speed" },
+              ...speeds.map((s) => ({ value: s, label: SPEEDS[s] })),
+            ]}
+            onChange={(v) => put("speed", v === "all" ? undefined : (v as HistorySpeed))}
+          />
         ) : null}
-        <div className="bx-picks bx-hx-picks" role="group" aria-label="Colour, result and speed">
-          {(["White", "Black"] as const).map((c, i) => (
-            <Pick
-              key={c}
-              on={filter.colour === i}
-              label={c}
-              count={count(facets?.colour, i)}
-              onPress={() => set("colour", i as 0 | 1)}
-            />
-          ))}
-          <i className="bx-hx-gap" aria-hidden />
-          {RESULTS.map((r) => (
-            <Pick
-              key={r.k}
-              on={filter.result === r.k}
-              label={r.label}
-              count={count(facets?.result, r.k)}
-              onPress={() => set("result", r.k)}
-            />
-          ))}
-          {speeds.length > 1 ? <i className="bx-hx-gap" aria-hidden /> : null}
-          {speeds.length > 1
-            ? speeds.map((s) => (
-                <Pick
-                  key={s}
-                  on={filter.speed === s}
-                  label={SPEEDS[s]}
-                  count={count(facets?.speed, s)}
-                  onPress={() => set("speed", s)}
-                />
-              ))
-            : null}
-        </div>
-        {families.length ? (
-          <div
-            className="bx-picks bx-hx-picks"
-            data-wrap={openings ? "" : undefined}
-            role="group"
-            aria-label="Opening"
-          >
-            {(openings ? families : families.slice(0, 8)).map((f) => (
-              <Pick
-                key={f}
-                on={filter.family === f}
-                label={f}
-                count={count(facets?.family, f)}
-                onPress={() => set("family", f)}
-              />
-            ))}
-            {families.length > 8 ? (
-              <button
-                type="button"
-                className="bx-hx-more"
-                aria-expanded={openings}
-                onClick={() => setOpenings(!openings)}
-              >
-                <span>{openings ? "Fewer" : `All ${families.length} openings`}</span>
-                <ChevronDown size={15} aria-hidden data-open={openings ? "" : undefined} />
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        {opponents.length ? (
-          <div className="bx-hx-opps">
-            <label className="bx-hx-find">
-              <SearchIcon size={16} aria-hidden />
-              <span className="bx-only">Find an opponent</span>
-              <input
-                type="search"
-                placeholder="Opponent"
-                value={typed}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => setTyped(e.target.value)}
-              />
-            </label>
-            <div className="bx-picks bx-hx-picks" role="group" aria-label="Opponent">
-              {picked && !people.some((p) => p[0] === picked[0]) ? (
-                <Pick
-                  on
-                  label={shownName(picked[1]).family}
-                  count={count(facets?.opponent, picked[0])}
-                  onPress={() => set("opponent", picked[0])}
-                />
-              ) : null}
-              {people.map((o) => (
-                <Pick
-                  key={o[0]}
-                  on={filter.opponent === o[0]}
-                  label={shownName(o[1]).family}
-                  title={shownName(o[1]).name}
-                  count={count(facets?.opponent, o[0])}
-                  onPress={() => set("opponent", o[0])}
-                />
-              ))}
-            </div>
-          </div>
+        <Segmented
+          label="Result"
+          value={filter.result ?? "all"}
+          options={[
+            { value: "all", label: "Any result" },
+            ...RESULTS.map((r) => ({ value: r.k, label: r.label })),
+          ]}
+          onChange={(v) => put("result", v === "all" ? undefined : (v as HistoryResult))}
+        />
+        {filtered ? (
+          <button type="button" className="bx-hx-clear" onClick={reset}>
+            <X size={14} aria-hidden />
+            Clear all
+          </button>
         ) : null}
       </div>
+
+      {/* Nothing left to sum up says itself, under the list's own words. */}
+      {stats && !(filtered && !stats.all[0]) ? (
+        <Summary stats={stats} games={stats.all[0]} />
+      ) : stats ? null : (
+        <i className="bx-hx-wait" />
+      )}
+
+      {stats ? (
+        <div className="bx-hx-bds">
+          <Breakdown
+            title="Openings"
+            many="openings"
+            order="most played first"
+            lines={keep(
+              openings.map((o) => ({ k: o[0], label: o[0], t: tallyOf(o) })),
+              filter.family,
+              filter.family ?? "",
+            )}
+            on={filter.family}
+            onPick={(k) => set("family", k)}
+          />
+          <Breakdown
+            title="Opponents"
+            many="opponents"
+            order="most met first"
+            lines={keep(
+              opponents.map((o) => {
+                const n = shownName(o[1]);
+                return { k: o[0], label: n.name, title: n.name, t: tallyOf(o) };
+              }),
+              filter.opponent,
+              picked ? shownName(picked.name).name : "",
+            )}
+            on={filter.opponent}
+            onPick={(k) => set("opponent", k)}
+          />
+          <Breakdown
+            title="Years"
+            many="years"
+            order="newest first"
+            lines={keep(
+              years.map((y) => ({ k: y[0], label: yearName(y[0]), t: tallyOf(y) })),
+              filter.year,
+              filter.year === undefined ? "" : yearName(filter.year),
+            )}
+            on={filter.year}
+            onPick={(k) => set("year", k)}
+          />
+        </div>
+      ) : null}
 
       {picked && games ? (
         <HeadToHead
           me={{ id: pid, name: who, picture: person.picture }}
           them={{
-            id: picked[0],
-            name: picked[1],
-            picture: (() => {
-              const p = games.find((g) => g.opponent?.id === picked[0])?.opponent?.picture;
-              return p && commonsPicture(p);
-            })(),
+            id: picked.id,
+            name: picked.name,
+            picture: picked.picture && commonsPicture(picked.picture),
           }}
-          games={filterGames(games, { opponent: picked[0] })}
+          games={filterGames(games, { opponent: picked.id })}
         />
       ) : null}
 
@@ -621,22 +711,7 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
             <span>
               {filtered ? `${left.length} of ${games.length} games` : `${games.length} games`}
             </span>
-            {filtered ? (
-              <button
-                type="button"
-                className="bx-hx-clear"
-                onClick={() => {
-                  setFilter({});
-                  setTyped("");
-                  setShown(PAGE);
-                }}
-              >
-                <X size={14} aria-hidden />
-                Clear
-              </button>
-            ) : (
-              <span>Newest first</span>
-            )}
+            <span>Newest first</span>
           </div>
           {left.length ? (
             <div className="bx-panel bx-hx-list">
