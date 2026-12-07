@@ -44,6 +44,53 @@ function world(made: Made, ids: string[], discipline: DisciplineId): World {
   };
 }
 
+describe("a stage after its last day", () => {
+  test("is over, whatever its source last said of a game it never finished", () => {
+    const ids = ["a", "b", "c", "d"];
+    const stage: Stage = {
+      id: "rounds",
+      name: "Rounds",
+      format: "rounds",
+      start: "2026-06-20",
+      end: "2026-06-21",
+      explainer: "",
+      rounds: [
+        { id: "r1", name: "Round 1", short: "R1", matchIds: ["s1", "s2"] },
+        { id: "r2", name: "Round 2", short: "R2", matchIds: ["s3", "s4"] },
+      ],
+    };
+    const t = event("old-open", "An Open", "chess", [stage], { participantIds: ids });
+    const matches = [
+      { ...game(t.id, "rounds", "2026-06-20T10:00:00Z", "a", "b"), id: "s1", roundId: "r1" },
+      { ...game(t.id, "rounds", "2026-06-20T10:00:00Z", "c", "d"), id: "s2", roundId: "r1" },
+      { ...game(t.id, "rounds", "2026-06-21T10:00:00Z", "a", "c"), id: "s3", roundId: "r2" },
+      // A board its source left "to come" and another "being played".
+      {
+        ...game(t.id, "rounds", "2026-06-21T10:00:00Z", "b", "d", "later"),
+        id: "s4",
+        roundId: "r2",
+      },
+    ];
+    const read = (extra: Partial<Match>) =>
+      readEvent(
+        new Atlas(
+          world(
+            { matches: [...matches.slice(0, 3), { ...matches[3]!, ...extra }], tournaments: [t] },
+            ids,
+            "chess",
+          ),
+        ),
+        t.id,
+        NOW,
+      )!.steps[0]!.pools[0]!.state;
+    expect(read({})).toBe("done");
+    expect(read({ status: "live" })).toBe("done");
+    // A board its source moved past the last day keeps the stage going, to come or being played.
+    expect(read({ scheduledAt: "2026-07-01T10:00:00Z" })).toBe("now");
+    expect(read({ scheduledAt: "2026-06-30T10:00:00Z", status: "live" })).toBe("now");
+  });
+});
+
 /** A finished match of one game won by the first side named, or drawn. */
 function game(
   tournamentId: string,

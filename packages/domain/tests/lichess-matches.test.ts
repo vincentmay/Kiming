@@ -89,6 +89,72 @@ describe("a broadcast played as matches", () => {
     });
   });
 
+  it("is a Swiss whose new round still carried the pairings of the one before", () => {
+    // Round 2 began on boards that still had round 1's names (London Chess Classic 2026).
+    const swiss: LichessBroadcast = {
+      tour: {
+        id: "tourS",
+        name: "An Open | Rapidplay",
+        url: "https://lichess.org/broadcast/s",
+        info: { format: "10-round Swiss" },
+      },
+      rounds: [
+        round("r1", "Round 1", "2026-11-17T12:00:00Z", { finished: true }),
+        round("r2", "Round 2", "2026-11-17T13:30:00Z", { ongoing: true }),
+      ],
+      games: {
+        r1: [game("g1", A, B, "1-0"), game("g2", C, D, "½-½")],
+        r2: [game("g3", B, A, "*"), game("g4", D, C, "*")],
+      },
+    };
+    expect(playOf(swiss)).toBe("fixed");
+    // Its own words say it is played in rounds: so it is, even after a look took it for matches.
+    expect(mapBroadcast(swiss, NOW).play).toBe("games");
+    expect(mapBroadcast(swiss, NOW, "matches").play).toBe("games");
+    expect(mapBroadcast(swiss, NOW, "matches").tournament.stages[0]!.id).toBe("rounds");
+    // Without those words, a look at every round begun undoes what a look at a few made of it.
+    const told = { ...swiss, tour: { ...swiss.tour, info: {} } };
+    const fixedNow = {
+      ...told,
+      games: { ...told.games, r2: [game("g3", A, C, "*"), game("g4", D, B, "*")] },
+    };
+    expect(mapBroadcast(fixedNow, NOW, "matches").play).toBe("games");
+    // A look at the round being played alone keeps what was found before.
+    const partial = { ...fixedNow, games: { r2: fixedNow.games.r2 } };
+    expect(mapBroadcast(partial, NOW, "matches").play).toBe("matches");
+  });
+
+  it("keeps what a look at every round found when a look at the latest two says otherwise", () => {
+    // Round 3 began on round 2's names; round 1 was read before and is not fetched again.
+    const latest: LichessBroadcast = {
+      tour: { id: "tourT", name: "An Open", url: "https://lichess.org/broadcast/t" },
+      rounds: [
+        round("r1", "Round 1", "2026-11-17T10:00:00Z", { finished: true }),
+        round("r2", "Round 2", "2026-11-17T12:00:00Z", { finished: true }),
+        round("r3", "Round 3", "2026-11-17T14:00:00Z", { ongoing: true }),
+      ],
+      games: {
+        r2: [game("g3", A, C, "1-0"), game("g4", B, D, "½-½")],
+        r3: [game("g5", C, A, "*"), game("g6", D, B, "*")],
+      },
+    };
+    const look = mapBroadcast(latest, NOW, "games", true);
+    expect([look.play, look.whole]).toEqual(["games", false]);
+    // Without a whole look behind it, the latest two rounds are all there is to go by.
+    expect(mapBroadcast(latest, NOW, "games").play).not.toBe("games");
+  });
+
+  it("says of a game left without a result in a round that is over that it is not known", () => {
+    const rounds: LichessBroadcast = {
+      tour: { id: "tourR", name: "An Open", url: "https://lichess.org/broadcast/r" },
+      rounds: [round("r1", "Round 1", "2026-11-17T12:00:00Z", { finished: true })],
+      games: { r1: [game("g1", A, B, "1-0"), game("g2", C, D, "*")] },
+    };
+    const [played, unplayed] = mapBroadcast(rounds, NOW).matches;
+    expect(played!.lapsed).toBeUndefined();
+    expect(unplayed).toMatchObject({ status: "scheduled", lapsed: true });
+  });
+
   it("is still a match when only the round being played was looked at", () => {
     const one = { ...matchPlay, games: { r3: matchPlay.games.r3! } };
     const mapped = mapBroadcast(one, NOW, "fixed");

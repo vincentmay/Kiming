@@ -127,7 +127,12 @@ describe("the maps of a Major, from Wikipedia", () => {
       ["Cache", [9, 13]],
     ]);
     expect(doc.also).toEqual(["Wikipedia"]);
-    const digests = await t.query(internal.ingest.digests, { scope: "wikipedia" });
+    const digests = Object.fromEntries(
+      (await t.query(internal.ingest.digestList, { scope: "wikipedia" })).map((d) => [
+        d.key,
+        d.hash,
+      ]),
+    );
     expect(digests).toEqual({ "wikipedia:ps-serie-1:plan": "a" });
   });
 

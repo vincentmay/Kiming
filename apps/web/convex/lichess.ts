@@ -25,7 +25,15 @@ import {
 import type { LiveGame } from "@bearing/domain/predict";
 import { fedOf, noteLive, ratingsOf } from "./chessLive";
 import { noteMatch } from "./forecasts";
-import { CHECKED_EVERY, fingerprint, keepPicture, putTerms, unread, withPicture } from "./ingest";
+import {
+  CHECKED_EVERY,
+  fingerprint,
+  keepPicture,
+  putTerms,
+  unread,
+  withPicture,
+  readDigests,
+} from "./ingest";
 import { hostsPart } from "@bearing/domain/organizers";
 import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
@@ -264,13 +272,19 @@ async function hand(
   force = false,
   /** The event's tier where it is not Lichess's own: the breadth's events are of tier C. */
   tier?: Tournament["tier"],
-): Promise<LichessPlay> {
+): Promise<{ play: LichessPlay; turned: boolean }> {
   const scope = `lichess-${broadcast.tour.id}`;
-  const held: Record<string, string> = await ctx.runQuery(internal.ingest.digests, { scope });
+  const held: Record<string, string> = await readDigests(ctx, scope);
   // How the broadcast is played (in rounds, or as matches) is found out once two rounds have
   // been seen side by side, and remembered: a look at one round alone cannot tell.
   const play = held[`${scope}:play`] as LichessPlay | undefined;
-  const mapped = plain(mapBroadcast(broadcast, Date.now(), play));
+  // What a look at every round begun found stands until another such look: a look at the
+  // latest rounds alone, one of them begun on the names of the round before, would turn it
+  // back and forth every hour, each turn reading the broadcast whole again.
+  const settled = held[`${scope}:play-whole`] === "1";
+  const mapped = plain(mapBroadcast(broadcast, Date.now(), play, settled));
+  // Found to be played otherwise than was thought: the rounds read before are read again.
+  const said = { play: mapped.play, turned: play !== undefined && play !== mapped.play };
   if (tier) mapped.tournament.tier = tier;
   const fresh: { key: string; hash: string }[] = [];
   const changed = (key: string, value: unknown) => {
@@ -280,6 +294,10 @@ async function hand(
     return true;
   };
   if (mapped.play !== (play ?? "games")) fresh.push({ key: `${scope}:play`, hash: mapped.play });
+  if (mapped.whole && !settled) fresh.push({ key: `${scope}:play-whole`, hash: "1" });
+  // Found to be played otherwise than it was stored: its rounds are read whole again at the next
+  // hourly look (`sync`), whichever look found it out.
+  if (said.turned) fresh.push({ key: `series:${broadcast.tour.id}`, hash: "due" });
   // A match of several games is read by every list; the moves of its games are not for
   // lists. They are kept apart, each game's once it is over. While a game is being played
   // its moves are not kept at all: the page showing it listens to Lichess.
@@ -308,13 +326,13 @@ async function hand(
   // The time of checking alone is written at most every six hours (`CHECKED_EVERY`).
   const sixHours = String(Math.floor(Date.now() / CHECKED_EVERY));
   if (!matches.length && !people && !event && !table && !records.length) {
-    if (held[`${scope}:seen`] === sixHours) return mapped.play;
+    if (held[`${scope}:seen`] === sixHours) return said;
     await ctx.runMutation(internal.lichess.checked, {
       key: mapped.tournament.id,
       at: mapped.tournament.provenance.checkedAt,
       note: { key: `${scope}:seen`, hash: sixHours },
     });
-    return mapped.play;
+    return said;
   }
   fresh.push({ key: `${scope}:seen`, hash: sixHours });
   await ctx.runMutation(internal.lichess.store, {
@@ -324,7 +342,7 @@ async function hand(
     records,
     notes: fresh,
   });
-  return mapped.play;
+  return said;
 }
 
 /**
@@ -354,23 +372,20 @@ export const sync = internalAction({
           .sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0))
           .slice(0, TOURS);
         const parts = new Map<string, string>();
-        const have: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-          scope: "round2",
-        });
-        const watched: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-          scope: "watch",
-        });
-        const gathered: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-          scope: "series",
-        });
+        const have: Record<string, string> = await readDigests(ctx, "round2");
+        const watched: Record<string, string> = await readDigests(ctx, "watch");
+        const gathered: Record<string, string> = await readDigests(ctx, "series");
         for (const tour of tours) {
           const broadcast = await fetchBroadcast(tour.id, false, have);
           if (!broadcast) continue;
-          const play = await hand(ctx, broadcast);
+          const { play, turned } = await hand(ctx, broadcast);
           await noteNext(ctx, broadcast, watched);
           // Found to be played as matches: its earlier rounds, read before that was known,
-          // are read once more, so that every match has all its games.
-          if (play !== "games" && !gathered[`series:${tour.id}`]) {
+          // are read once more, so that every match has all its games. Found to be played in
+          // rounds after all (a round that began on the names of the round before): its rounds
+          // are read once more, each as its own round again.
+          const gather = gathered[`series:${tour.id}`];
+          if (turned || gather === "due" || (play !== "games" && !gather)) {
             const all = await fetchBroadcast(tour.id, true);
             if (all) {
               await hand(ctx, all);
@@ -387,9 +402,7 @@ export const sync = internalAction({
         // parts that are not among the leading broadcasts are read whole, a few a run, and one
         // that is over is read once.
         const chosen = new Set(tours.map((tour) => tour.id));
-        const known: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-          scope: "tour",
-        });
+        const known: Record<string, string> = await readDigests(ctx, "tour");
         let read = 0;
         for (const id of parts.keys()) {
           if (chosen.has(id) || known[`tour:${id}`] === "whole" || read >= PARTS_PER_RUN) continue;
@@ -501,9 +514,7 @@ export const backfill = internalAction({
           asMatches: boolean;
           rounds: { id: string; whole: boolean }[];
         }[] = await ctx.runQuery(internal.lichess.gaps, { since });
-        const tabled: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-          scope: "table",
-        });
+        const tabled: Record<string, string> = await readDigests(ctx, "table");
         const today = new Date().toISOString().slice(0, 10);
         let looked = 0;
         let tables = 0;
@@ -581,9 +592,7 @@ export const refresh = internalAction({
           internal.lichess.liveTours,
           {},
         );
-        const watched: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-          scope: "watch",
-        });
+        const watched: Record<string, string> = await readDigests(ctx, "watch");
         for (const { tour, rounds } of tours) {
           const broadcast = await fetchBroadcast(tour, false, undefined, rounds);
           if (!broadcast) continue;
@@ -592,6 +601,37 @@ export const refresh = internalAction({
         }
       },
       25_000,
+    );
+  },
+});
+
+/**
+ * Read these broadcasts whole once more, by Lichess ids, and store them as they are read now:
+ * for events stored wrongly before a fix (a Swiss stored as matches), which Lichess no longer
+ * lists among its leading broadcasts and so no hourly look reaches. Run by hand:
+ * `npx convex run lichess:reread '{"ids":["1V1OT8Fs"]}'`. One request a round, under the turn
+ * every chess job shares.
+ */
+export const reread = internalAction({
+  args: { ids: v.array(v.string()) },
+  // False when another chess job had the turn: run it again a minute later.
+  returns: v.boolean(),
+  handler: async (ctx, { ids }) => {
+    return await politely(
+      ctx,
+      async () => {
+        for (const id of ids.slice(0, 10)) {
+          const broadcast = await fetchBroadcast(id, true);
+          if (!broadcast) continue;
+          await hand(ctx, broadcast);
+          await ctx.runMutation(internal.ingest.put, {
+            digest: { key: `series:${id}`, hash: "whole" },
+          });
+          if (broadcast.over.length)
+            await ctx.runMutation(internal.lichess.noteRounds, { ids: broadcast.over });
+        }
+      },
+      300_000,
     );
   },
 });
@@ -1475,9 +1515,7 @@ export const minor = internalAction({
       ctx,
       async () => {
         const now = Date.now();
-        const notes: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-          scope: "minor",
-        });
+        const notes: Record<string, string> = await readDigests(ctx, "minor");
         if (now - Number(notes["minor:listed"] ?? 0) > MINOR_LIST) {
           const listing = await get<Listing>("/top?page=1");
           if (listing) {
@@ -1502,9 +1540,7 @@ export const minor = internalAction({
           .sort((a, b) => Number(a[1]) - Number(b[1]))
           .slice(0, MINOR_EVENTS)
           .map(([key]) => key.slice("minor:".length));
-        const overNotes: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-          scope: "round2",
-        });
+        const overNotes: Record<string, string> = await readDigests(ctx, "round2");
         for (const id of due) {
           await pause(MINOR_BREATH);
           const detail = await get<{

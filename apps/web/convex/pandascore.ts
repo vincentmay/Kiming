@@ -19,7 +19,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { fingerprint } from "./ingest";
+import { fingerprint, readDigests } from "./ingest";
 
 /**
  * Counter-Strike 2, League of Legends, Rocket League, Valorant, Dota 2 and Rainbow Six Siege
@@ -202,9 +202,7 @@ async function store(
     played: [{ from: start, to: end, who: l.who, roles: l.roles }],
     ...(minor && { minor }),
   }));
-  const known: Record<string, string> = past
-    ? {}
-    : await ctx.runQuery(internal.ingest.digests, { scope });
+  const known: Record<string, string> = past ? {} : await readDigests(ctx, scope);
   const pieces = <T>(
     kind: "competitors" | "stints" | "matches" | "lineups",
     all: T[],
@@ -356,9 +354,7 @@ async function followGame(
     : [];
   // What is followed here is not read again by the history.
   const followed = [...top, ...low].sort((a, b) => a - b).join(",");
-  const held: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-    scope: "followed",
-  });
+  const held: Record<string, string> = await readDigests(ctx, "followed");
   if (held[`followed:${game}`] !== followed)
     await ctx.runMutation(internal.ingest.put, {
       digest: { key: `followed:${game}`, hash: followed },

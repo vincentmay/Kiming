@@ -1,5 +1,6 @@
 import { broadcastOf, platformOf, videoStartOf } from "../broadcasts.ts";
 import type { Broadcast, GameResult, Match, Recording, Stage, Team, Tournament } from "../model.ts";
+import { winnerOf } from "../derive.ts";
 import { teamColors } from "./colors.ts";
 import { isTeam } from "./leaguepedia.ts";
 
@@ -670,18 +671,27 @@ export function mapEvent(
 
   const participants = new Set(kept.flatMap((m) => m.sides.flatMap((s) => s.competitorId ?? [])));
   const last = stages.at(-1);
-  const final = last?.rounds.at(-1)?.matchIds.map((mid) => byKey.get(mid)!);
+  // The final is the last stage's last round that is not its match for third place.
+  const third = (name: string) => /\b(3rd|third)\b/i.test(name);
+  const finalRound = last?.rounds.findLast((r) => !third(r.name));
+  const thirdRound = last?.rounds.find((r) => third(r.name));
   const placements: Tournament["placements"] = [];
-  const decided = final?.length === 1 && final[0]!.status === "finished" ? final[0] : undefined;
-  if (decided && event.state === "COMPLETED") {
-    const score = decided.games.reduce(
-      (s, g) => (typeof g.winner === "number" ? (s[g.winner]!++, s) : s),
-      [0, 0],
-    );
-    const first = score[0]! > score[1]! ? 0 : 1;
-    const [a, b] = [decided.sides[first]?.competitorId, decided.sides[1 - first]?.competitorId];
+  const decided = (ids: string[] | undefined) => {
+    const ms = ids?.map((mid) => byKey.get(mid)!);
+    const m = ms?.length === 1 && ms[0]!.status === "finished" ? ms[0] : undefined;
+    const won = m ? winnerOf(m) : undefined;
+    return m && typeof won === "number"
+      ? [m.sides[won]?.competitorId, m.sides[1 - won]?.competitorId]
+      : undefined;
+  };
+  const top = decided(finalRound?.matchIds);
+  if (top && event.state === "COMPLETED") {
+    const [a, b] = top;
     if (a) placements.push({ place: "1st", rank: 1, competitorIds: [a] });
     if (b) placements.push({ place: "2nd", rank: 2, competitorIds: [b] });
+    const [c, d] = decided(thirdRound?.matchIds) ?? [];
+    if (c) placements.push({ place: "3rd", rank: 3, competitorIds: [c] });
+    if (d) placements.push({ place: "4th", rank: 4, competitorIds: [d] });
   }
 
   return {

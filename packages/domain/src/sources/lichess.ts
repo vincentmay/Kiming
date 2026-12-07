@@ -279,6 +279,8 @@ export interface LichessRound {
 
 export interface LichessPlayer {
   name?: string;
+  /** The team the player sits for, in a competition between teams. */
+  team?: string;
   title?: string;
   rating?: number;
   fideId?: number;
@@ -652,9 +654,21 @@ function toMatch(
     status: made.state.status,
     sides: [{ competitorId: made.white }, { competitorId: made.black }],
     games: [made.state],
+    ...(teamsOf(game) && { teams: teamsOf(game) }),
     // The game's own page: the board while it is played, and its record once it is over.
     stream: { label: "Lichess", url: gamePage(round, game) },
+    // A round over with no result for this game: never played to an end that was told (a
+    // forfeit, a result not entered). How it went is not known; it is not still to come.
+    ...(round.finished && made.state.status !== "finished" && { lapsed: true }),
   };
+}
+
+/** The teams the two players of a board sat for, where the broadcast names both. */
+function teamsOf(game: LichessGame): string[] | undefined {
+  const [white, black] = game.players ?? [];
+  const a = white?.team?.trim();
+  const b = black?.team?.trim();
+  return a && b && a !== b ? [a, b] : undefined;
 }
 
 /**
@@ -793,21 +807,42 @@ export function mapBroadcast(
   source: LichessBroadcast,
   now: number,
   play?: LichessPlay,
-): Mapped & { play: LichessPlay } {
+  /** `play` was found by a look at every round begun: a look at a few does not undo it. */
+  settled = false,
+): Mapped & { play: LichessPlay; whole: boolean } {
   const { tour, rounds } = source;
   const id = `lichess-${tour.id}`;
   const seen = playOf(source);
-  // Once matches, always matches; pairings that changed once are not fixed again.
-  const how: LichessPlay =
-    seen === undefined
+  // A Swiss or a round robin never pairs two players in two rounds running. Its boards can
+  // still say so for a while: a round begins with the names of the round before until the
+  // organiser puts the new pairings up. It is played in rounds, whatever such a look says.
+  // One that goes on to a knockout or to matches is left to what its boards say.
+  const told = tour.info?.format ?? "";
+  const inRounds =
+    /\bswiss\b|round.?robin/i.test(told) &&
+    !/knock.?out|\bmatch(es)?\b|play.?offs?|semi.?finals?|\bfinals?\b/i.test(told);
+  // A look at every round begun reads the broadcast whole, and what it finds stands, whatever
+  // an earlier look at a few rounds made of it.
+  const begun = rounds.filter(
+    (r) => r.ongoing || r.finished || (r.startsAt !== undefined && r.startsAt <= now),
+  );
+  const whole = begun.length > 1 && begun.every((r) => source.games[r.id]?.length);
+  // Otherwise: once matches, always matches; pairings that changed once are not fixed again.
+  const how: LichessPlay = inRounds
+    ? "games"
+    : seen === undefined
       ? (play ?? "games")
-      : seen === "games"
-        ? play && play !== "games"
-          ? "matches"
-          : "games"
-        : play === "matches"
-          ? "matches"
-          : seen;
+      : whole
+        ? seen
+        : settled && play
+          ? play
+          : seen === "games"
+            ? play && play !== "games"
+              ? "matches"
+              : "games"
+            : play === "matches"
+              ? "matches"
+              : seen;
   const competitors = new Map<string, Player>();
   const matches: Match[] = [];
   for (const round of rounds) {
@@ -901,7 +936,7 @@ export function mapBroadcast(
     regulations: web(tour.info?.regulations),
   };
   if (links.website || links.standings || links.regulations) tournament.links = links;
-  return { tournament, competitors: [...competitors.values()], matches, play: how };
+  return { tournament, competitors: [...competitors.values()], matches, play: how, whole };
 }
 
 /** An address worth linking to: a web page, and nothing else a field may hold. */

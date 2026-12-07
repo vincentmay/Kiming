@@ -37,7 +37,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { fingerprint } from "./ingest";
+import { fingerprint, readDigests } from "./ingest";
 import { dropResult, result, writeResult } from "./results";
 import { recording } from "./validators";
 
@@ -534,7 +534,7 @@ async function readSets(
 async function make(ctx: ActionCtx, mapped: NonNullable<ReturnType<typeof mapEvent>>) {
   const scope = mapped.tournament.id;
   const minor = isMinor(mapped.tournament.tier);
-  const known: Record<string, string> = await ctx.runQuery(internal.ingest.digests, { scope });
+  const known: Record<string, string> = await readDigests(ctx, scope);
   const pieces = <T>(kind: string, all: T[], size: number) =>
     Array.from({ length: Math.ceil(all.length / size) }, (_, i) => {
       const piece = all.slice(i * size, (i + 1) * size);
@@ -732,8 +732,8 @@ export const daily = internalAction({
     const now = Date.now();
     const budget = new Budget();
     const held: Record<string, string> = {
-      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg" })),
-      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg-watch" })),
+      ...(await readDigests(ctx, "sgg")),
+      ...(await readDigests(ctx, "sgg-watch")),
     };
     try {
       // The tournaments of the last two days and the next, and the RLCS's of the same days.
@@ -791,8 +791,8 @@ export const live = internalAction({
     const now = Date.now();
     const budget = new Budget(40);
     const held: Record<string, string> = {
-      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg" })),
-      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg-watch" })),
+      ...(await readDigests(ctx, "sgg")),
+      ...(await readDigests(ctx, "sgg-watch")),
     };
     const on = Object.entries(held)
       .filter(([k]) => k.startsWith(WATCH))
@@ -848,8 +848,8 @@ export const fill = internalAction({
     const now = Date.now();
     const budget = new Budget(80);
     const held: Record<string, string> = {
-      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg" })),
-      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg-watch" })),
+      ...(await readDigests(ctx, "sgg")),
+      ...(await readDigests(ctx, "sgg-watch")),
     };
     const on = Object.entries(held)
       .filter(([k]) => k.startsWith(WATCH))
@@ -891,8 +891,8 @@ export const history = internalAction({
     if (!key || !(await ctx.runQuery(internal.ingest.enabled, {}))) return 0;
     const budget = new Budget();
     const held: Record<string, string> = {
-      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg" })),
-      ...(await ctx.runQuery(internal.ingest.digests, { scope: "sgg-history" })),
+      ...(await readDigests(ctx, "sgg")),
+      ...(await readDigests(ctx, "sgg-history")),
     };
     const knownOf = knownReader(ctx);
     let looked = 0;

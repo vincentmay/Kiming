@@ -32,7 +32,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { fingerprint } from "./ingest";
+import { fingerprint, readDigests } from "./ingest";
 
 /**
  * Trackmania's official cups, from Nadeo's web services: Cup of the Day, Cup of the Week and the
@@ -345,7 +345,7 @@ const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  */
 async function store(ctx: ActionCtx, mapped: CupMapped, minor: boolean) {
   const scope = mapped.tournament.id;
-  const known: Record<string, string> = await ctx.runQuery(internal.ingest.digests, { scope });
+  const known: Record<string, string> = await readDigests(ctx, scope);
   const hand = async (
     key: string,
     value: unknown,

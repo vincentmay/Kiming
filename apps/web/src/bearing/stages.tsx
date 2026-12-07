@@ -176,6 +176,8 @@ export function Heat({
   const race = board.atlas.stageOf(match).rules?.race;
   const times = match.games[0]?.times;
   const out = match.ranking ?? [];
+  // A finished heat where nobody has a point: the source gave its places only.
+  const scored = match.status !== "finished" || view.standings.some((s) => s.points > 0);
   // In a knockout being raced, the ranking holds only those already out.
   const left = match.sides.length - out.length;
   // Where everyone goes on, nobody is marked as through.
@@ -189,6 +191,12 @@ export function Heat({
     if (race === "knockout") {
       const at = out.indexOf(index);
       return at < 0 ? "" : ordinal(left + at + 1);
+    }
+    // A heat whose points the source does not give is told by its places, not by noughts.
+    // Its ranking may leave out whoever is still ahead, as a knockout's does: they are counted first.
+    if (!scored) {
+      const at = out.indexOf(index);
+      return at < 0 ? (left === 1 ? ordinal(1) : "") : ordinal(left + at + 1);
     }
     return formatPoints(points);
   };

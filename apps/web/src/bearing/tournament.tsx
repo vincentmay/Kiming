@@ -8,6 +8,7 @@ import {
   countryName,
   dateRange,
   money,
+  ordinal,
   readEvent,
   routeOf,
   tournamentStatus,
@@ -335,6 +336,16 @@ function placesOf(t: Tournament, event: EventRead | undefined): Place[] {
       withheld: p.withheld,
     });
   const last = event?.steps.at(-1);
+  // An open over, whose organiser published its final table: every place is the organiser's.
+  const final = last?.pools.length === 1 ? last.pools[0] : undefined;
+  if (final?.table?.official && final.state === "done" && !t.placements?.length) {
+    for (const row of final.table.rows) {
+      const place = rows.get(row.rank) ?? { place: ordinal(row.rank), rank: row.rank, ids: [] };
+      place.ids.push(row.competitorId);
+      rows.set(row.rank, place);
+    }
+    return [...rows.values()].sort((x, y) => x.rank - y.rank);
+  }
   for (const pool of last?.pools ?? []) {
     for (const [id, fate] of Object.entries(pool.fates)) {
       if (!fate.place) continue;
@@ -614,11 +625,15 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
       : steps.every((s) => s.state === "later")
         ? "upcoming"
         : "live";
+  // An event that is over has nothing on now or next: a game its source still calls "being
+  // played" or "to come" then is one whose end it never told. Its stages say so, as they know
+  // of a game moved past the last day; its days only where it has no stage read.
+  const over = steps.length ? steps.every((s) => s.state === "done") : status === "completed";
   const live = matches
-    .filter((m) => m.status === "live")
+    .filter((m) => m.status === "live" && !over)
     .sort((x, y) => Number(atlas.isFollowed(y)) - Number(atlas.isFollowed(x)));
   const next = matches
-    .filter((m) => m.status === "scheduled")
+    .filter((m) => m.status === "scheduled" && !m.withdrawn && !m.lapsed && !over)
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
     .slice(0, 4);
   // The stage to open on: the part that was asked for, or the one still being played.
@@ -746,6 +761,11 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
     </nav>
   ) : null;
 
+  // An event that is one table of everyone (an open, a round robin) lists its players there,
+  // place by place: a list of them under it would only say the same again.
+  const only = steps.length === 1 && steps[0]!.pools.length === 1 ? steps[0]!.pools[0] : undefined;
+  const tabled =
+    only?.shape === "table" && !t.prize && (only.table?.rows.length ?? 0) >= entrants.length;
   const soon = [...live, ...next];
   // A round of many boards is one line here; its pairings are in the drawing above.
   const rounds = new Map<string, Match[]>();
@@ -926,7 +946,7 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
               </div>
             </>
           ) : null}
-          {entrants.length || places.some((p) => p.ids.length || p.prize) ? (
+          {!tabled && (entrants.length || places.some((p) => p.ids.length || p.prize)) ? (
             <>
               <h2 className="bx-h2">
                 {team ? "Teams" : "Players"}

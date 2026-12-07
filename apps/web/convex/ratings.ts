@@ -21,6 +21,7 @@ import { settleResult } from "./forecasts";
 import { patchResult, result, writeResult } from "./results";
 import { disciplineId } from "./validators";
 import { HISTORY_WEEKS, REACH } from "./ratingsWalk";
+import { readDigests } from "./ingest";
 
 /**
  * Kiming's own team ratings, from every finished series PandaScore lists for the rated games
@@ -185,9 +186,7 @@ export const backfill = internalAction({
   handler: async (ctx, args) => {
     const token = process.env.PANDASCORE_TOKEN;
     if (!token || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
-    const kept: Record<string, string> = await ctx.runQuery(internal.ingest.digests, {
-      scope: "results",
-    });
+    const kept: Record<string, string> = await readDigests(ctx, "results");
     let left = Math.min(args.budget ?? BUDGET, BUDGET);
     for (const [i, game] of PANDA_GAMES.entries()) {
       const key = `results:${game.slug}`;

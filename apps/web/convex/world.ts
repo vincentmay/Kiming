@@ -647,6 +647,31 @@ function light(doc: Doc): Doc {
   };
 }
 
+/** How many matches one `listed` read returns at most. */
+export const LISTED = 500;
+
+/**
+ * Matches by name, as a list needs them (`light`): the matches of an event from before the
+ * weeks the screens read at once, or of a lower tier, which those screens leave out. A chess
+ * open has hundreds of games; the page asks for them a few hundred at a time.
+ */
+export const listed = query({
+  args: { ids: v.array(v.string()) },
+  returns: v.array(match),
+  handler: async (ctx, { ids }) => {
+    if (!(await usable(ctx))) return [];
+    const out: Doc[] = [];
+    for (const id of ids.slice(0, LISTED)) {
+      const row = await ctx.db
+        .query("matches")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      if (row) out.push(light(row.doc));
+    }
+    return out;
+  },
+});
+
 /** Matches whole, with everything known of the inside of their games. At most two hundred at once. */
 export const detail = query({
   args: { ids: v.array(v.string()) },
