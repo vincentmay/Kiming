@@ -106,6 +106,11 @@ interface Verdict {
   dim: boolean;
   pale: boolean;
   flat: boolean;
+  /**
+   * Whether it fills its whole frame, as a photograph or a banner does, where a mark has
+   * clear ground around it. Not known where the picture may not be read.
+   */
+  solid?: boolean;
 }
 
 /** The pictures that have arrived during this visit, by address, with what was found out about each mark. */
@@ -128,7 +133,9 @@ function judge(img: HTMLImageElement): Verdict {
       let seen = 0;
       let dark = 0;
       let light = 0;
+      let opaque = 0;
       for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3]! >= 250) opaque++;
         if (data[i + 3]! < 96) continue;
         seen++;
         const lum = 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!;
@@ -142,6 +149,7 @@ function judge(img: HTMLImageElement): Verdict {
         pale: seen > 0 && light / seen > 0.62,
         // Nearly nothing but the dark: a shape in one ink, with at most a soft edge.
         flat: seen > 0 && dark / seen > 0.88,
+        solid: opaque / (data.length / 4) > 0.97,
       };
     }
   } catch {
@@ -245,13 +253,14 @@ function DiscOf({
   const wanted = image && !whole && size <= 64 ? small(image) : image;
   const picture = image && state !== "failed" ? wanted : undefined;
   const arrived = (img: HTMLImageElement) => {
+    const found = side.person ? undefined : judge(img);
     // A banner (Lichess gives events one) is no mark: at this size it is a sliver. Where the
-    // disc has something plain to show instead, it shows that.
-    if (plain && img.naturalWidth > img.naturalHeight * 1.6) {
+    // disc has something plain to show instead, it shows that. A wide mark on clear ground
+    // (PGL's, the LEC's, most event wordmarks) is a mark all the same, and is shown whole.
+    if (plain && img.naturalWidth > img.naturalHeight * 1.6 && found?.solid !== false) {
       setState("failed");
       return;
     }
-    const found = side.person ? undefined : judge(img);
     setVerdict(found);
     if (wanted) arrivedBefore.set(wanted, found);
     setState("shown");
