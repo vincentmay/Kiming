@@ -16,6 +16,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import {
   Building2,
   CalendarDays,
+  ChevronRight,
   Clock3,
   Flag as Flag2,
   Globe,
@@ -30,7 +31,8 @@ import {
   Users,
   Gauge,
 } from "lucide-react";
-import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from "react";
+import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef, useState } from "react";
+import { hostsOf, organizerById } from "@bearing/domain/organizers";
 import { scoreLine } from "../lib/view";
 import { useDetailed, useFollow } from "../lib/world";
 import { type Board, useBoard, useWide } from "./board";
@@ -171,6 +173,29 @@ function NowStrip({ view, others }: { view: MatchView; others: number }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The event's organisers, by Kiming's rules; worked out here too for an event written before them. */
+function hostIds(t: Tournament): string[] {
+  return t.hosts ?? hostsOf(t);
+}
+
+/** Who runs the event, each a link to their page; what the source said where no rule knows. */
+function Hosts({ t }: { t: Tournament }) {
+  const ids = hostIds(t);
+  if (!ids.length) return <>{t.organizer}</>;
+  return (
+    <>
+      {ids.map((id, i) => (
+        <Fragment key={id}>
+          {i ? ", " : ""}
+          <Link to="/organizer/$organizerId" params={{ organizerId: id }} className="bx-e-host">
+            {organizerById(id)?.name ?? id}
+          </Link>
+        </Fragment>
+      ))}
+    </>
   );
 }
 
@@ -674,10 +699,10 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
         {place}
       </span>
     ) : null,
-    t.organizer ? (
+    t.organizer || hostIds(t).length ? (
       <>
         <Building2 size={14} aria-hidden />
-        {t.organizer}
+        <Hosts t={t} />
       </>
     ) : null,
     t.prize ? (
@@ -1017,7 +1042,27 @@ export function TournamentPage({ tournamentId }: { tournamentId: string }) {
                 sub="Prize money"
               />
             ) : null}
-            {t.organizer ? (
+            {hostIds(t).length ? (
+              hostIds(t).map((id) => (
+                <Link
+                  key={id}
+                  to="/organizer/$organizerId"
+                  params={{ organizerId: id }}
+                  className="bx-e-lgo"
+                >
+                  <Line
+                    icon={
+                      <span className="bx-e-ico">
+                        <Building2 size={15} aria-hidden />
+                      </span>
+                    }
+                    title={organizerById(id)?.name ?? id}
+                    sub="Organiser"
+                    end={<ChevronRight size={16} aria-hidden className="bx-e-chev" />}
+                  />
+                </Link>
+              ))
+            ) : t.organizer ? (
               <Line
                 icon={
                   <span className="bx-e-ico">

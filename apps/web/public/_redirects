@@ -19,6 +19,7 @@
 /tournament/* / 200
 /season/* / 200
 /org/* / 200
+/organizer/* / 200
 /ranking/* / 200
 /game/* / 200
 /eras/* / 200

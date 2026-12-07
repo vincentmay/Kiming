@@ -19,6 +19,7 @@ import {
 import { type LpRename, allRenamesUrl } from "@bearing/domain/leaguepedia-career";
 import { levelOf, lolPerfMap } from "@bearing/domain/performance";
 import { v } from "convex/values";
+import { putHosted } from "./hosted";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
@@ -492,10 +493,12 @@ export const setPlaces = internalMutation({
       .query("tournaments")
       .withIndex("by_key", (q) => q.eq("key", key))
       .first();
-    if (row && placements)
-      await ctx.db.patch("tournaments", row._id, {
-        doc: { ...row.doc, placements, prize: row.doc.prize ?? prize },
-      });
+    if (row && placements) {
+      const doc = { ...row.doc, placements, prize: row.doc.prize ?? prize };
+      await ctx.db.patch("tournaments", row._id, { doc });
+      // The winner shows on the organisers' pages too.
+      await putHosted(ctx, doc);
+    }
     return null;
   },
 });

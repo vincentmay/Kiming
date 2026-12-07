@@ -317,6 +317,23 @@ const stage = v.object({
   ),
 });
 
+/** One event as an organiser's page lists it (`HostedEvent` in `organizers.ts`). */
+export const hostedEvent = v.object({
+  id: text,
+  name: text,
+  discipline: disciplineId,
+  series: maybeText,
+  tier: v.union(v.literal("S"), v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
+  start: text,
+  end: text,
+  country: maybeText,
+  city: maybeText,
+  prize: v.optional(v.object({ amount: v.number(), currency: text })),
+  image: maybeText,
+  winners: v.optional(v.array(text)),
+  field: v.number(),
+});
+
 export const tournament = v.object({
   image: maybeText,
   timeControl: v.optional(
@@ -333,6 +350,7 @@ export const tournament = v.object({
   series: maybeText,
   tier: v.union(v.literal("S"), v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
   organizer: text,
+  hosts: v.optional(v.array(text)),
   location: v.union(v.null(), v.object({ city: text, country: text, venue: maybeText })),
   start: text,
   end: text,
