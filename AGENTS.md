@@ -11,8 +11,10 @@ These are hard rules: break one only with the user's explicit word.
 
 1. **Touching production.** The Convex production deployment, the Clerk production instance and
    the Cloudflare Pages project serve real visitors. Deploys (`npx convex deploy`,
-   `wrangler pages deploy`) and `npx convex run sample:useLive` / `sample:reset` run only by hand,
-   when asked. Read-only looks at production (logs, the public site) are fine.
+   `wrangler pages deploy`) and anything run against production (`npx convex run --prod …`, such
+   as `sample:useLive` or `sample:reset`) happen only by hand, when asked. On your own dev
+   deployment those commands are fine. Read-only looks at production (logs, the public site) are
+   fine too.
 2. **Secrets.** Source tokens and keys (`PANDASCORE_TOKEN`, `GRID_API_KEY`, `NADEO_*`, Clerk and
    Convex keys, `.env.local`, `.env.production.local`) are never printed, logged or committed.
 3. **Sources' terms.** Each source is used under its own terms (`docs/DATA-SOURCES.md`), several
@@ -51,15 +53,17 @@ Before calling a feature done, say which of these applied:
 | ------------------------- | ---------------------------------------------------------- |
 | Set up                    | `vp install`                                               |
 | Dev server                | `vp run @bearing/web#dev` (http://localhost:5810)          |
-| What CI runs              | `pnpm ready` (`vp check`, `vp run -r test`, `vp run -r build`) |
-| Every screen, both themes | `node scripts/app-shots.mjs` (against the dev server)      |
+| Checks, tests, build      | `pnpm ready` (`vp check`, `vp run -r test`, `vp run -r build`) |
+| Smoke test (CI's 2nd job) | `pnpm --filter @bearing/web run smoke` (Playwright, built app) |
+| Every screen, both themes | `node scripts/app-shots.mjs <folder>` (against the dev server) |
 | Live behaviour, states    | `node scripts/app-motion.mjs`, `node scripts/app-states.mjs` |
 
 The README lists the rest (backend, account and public-site checks, makers).
 
 ## Verify
 
-- Run `pnpm ready` before you push and report the result honestly, failures included.
+- Before you push, run what CI runs: `pnpm ready`, and the smoke test when the change touches the
+  app. Report the results honestly, failures included.
 - Look at UI changes in the running app on the sample world.
 - Proof of a fix is not automatically a permanent test. Commit a new test only when it guards a
   realistic regression that types, lint and existing tests would miss. Zero new tests is fine;
@@ -76,19 +80,24 @@ The README lists the rest (backend, account and public-site checks, makers).
 - Push and open PRs only when asked. Branch from `origin/master` and open PRs against `master`.
 - Titles follow the history: `Area: what changed, in plain words`, e.g.
   `Brackets: lines point to the open slot, not to a team already set`. PRs are squash-merged.
-- Body: the problem in a sentence or two, then how you fixed it. A **Verification** section lists
-  your proof (commands and results, repro output, captures). `Tests kept: none` is normal when no
-  test clears the bar above. End with the model and harness that did the work.
+- The body follows `.github/pull_request_template.md`: **Problem** (a sentence or two), **Change**
+  (how you fixed it), **Verification** (your proof: commands and results, repro output, captures;
+  `Tests kept: none` is normal when no test clears the bar above). End with the model and harness
+  that did the work. `gh pr create --body`/`--body-file` and agent PR tools don't apply the
+  template, so use its headings yourself.
 - **UI changes need before/after screenshots** (a short video when motion or timing matters):
   - Take "before" from the base branch before you change anything, with the same viewport,
     theme and world as "after". Show the screens the change touches, at phone and wide size when
     both look different.
-  - Save the PNGs outside the repo (`preview_snapshot` with `save=true` in T3 Code, Playwright, or
-    `node scripts/app-shots.mjs`).
-  - Upload them with gh: `gh pr create --attach './before.png#Live, before'` or
-    `gh pr edit <n> --attach './after.png#Live, after'`. gh puts them in the PR body as GitHub
-    attachments. T3 Code's `pull_request_create` tool can't attach files, so use gh for this.
+  - Save the PNGs to a folder outside the repo: your harness's browser screenshot (in T3 Code,
+    `preview_snapshot` with `save=true`), Playwright, or `node scripts/app-shots.mjs <folder>`.
+  - Upload them with gh, which works from any harness:
+    `gh pr create --attach '<folder>/before.png#Live, before'` or
+    `gh pr edit <n> --attach '<folder>/after.png#Live, after'` (gh 2.105 or newer). gh puts them in
+    the PR body as GitHub attachments. Agent PR tools such as T3 Code's `pull_request_create`
+    can't attach files.
   - Never commit PR-only screenshots, and don't use the old `pr-assets` branch for new PRs.
 - One request is one PR. Split only when asked.
-- When babysitting: call `watch_pull_request` and end your turn; don't poll or sleep. Verify each
-  bot finding against the source, fix real ones, dismiss false positives with a written reason.
+- When babysitting, wait on CI and reviews with your harness's PR watcher (`watch_pull_request`
+  in T3 Code) rather than polling or sleeping. Verify each bot finding against the source, fix
+  real ones, dismiss false positives with a written reason.
