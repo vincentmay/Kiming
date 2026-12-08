@@ -211,8 +211,11 @@ async function load(client: QueryClient): Promise<void> {
   }
   const backend = reader;
   // The sample is loaded into the store, and kept moving, by asking for it. Nothing waits for
-  // the answer: on real data it does nothing.
-  void backend.mutation(api.sample.wake, {}).catch(() => undefined);
+  // the answer. A store on real data is not asked at all: it would do nothing, and every call
+  // counts against the plan. A visit once a second (a scraper did so all day) made it a third
+  // of all the store's calls. So it is asked only once the store is known to hold the sample,
+  // or to hold nothing yet.
+  const wake = () => void backend.mutation(api.sample.wake, {}).catch(() => undefined);
   followBuckets(client);
   // What is being played, and the matches around now, are asked for first, before anything is
   // waited for: every visit needs them, and the connection is open by now (see early.ts). The
@@ -223,6 +226,9 @@ async function load(client: QueryClient): Promise<void> {
   const recent = client.prefetchQuery(recentQuery(Date.now()));
   const kept = await restore(client);
   if (kept) {
+    // What was kept says whose world it is; the screens' own wake (`useSamplePlayer`) follows
+    // the store if that has changed since.
+    if (pinned()) wake();
     // What was kept is drawn at once. If it is the snapshot of these five minutes, it is the
     // one the edge would give again: it is not read twice. Otherwise the snapshot of now
     // follows, a moment after the page stands: reading it in (some megabytes) and drawing every
@@ -239,6 +245,7 @@ async function load(client: QueryClient): Promise<void> {
 
   const ready = (async () => {
     let [snapshot] = await Promise.all([client.fetchQuery(snapshotQuery), live, recent]);
+    if (!snapshot.frame.ready || snapshot.frame.clock) wake();
     // A store that is being loaded for the first time, or afresh, takes a few seconds.
     while (!snapshot.frame.ready) {
       await new Promise((done) => setTimeout(done, 400));
