@@ -272,7 +272,14 @@ export async function onRequest(context: Context): Promise<Response> {
   // A game of the chess archive is drawn from the history files, and the backend writes nothing
   // out for it (`convex/seoHttp.ts`): it is not asked. Millions of such pages, read by search
   // engines one by one, were each a call to the backend that changed nothing.
-  if (ARCHIVED.test(url.pathname)) return next();
+  if (ARCHIVED.test(url.pathname)) {
+    const response = await next();
+    if (url.origin === SITE) return response;
+    // A copy of the site (see below) is not to be found beside the real one.
+    const headers = new Headers(response.headers);
+    headers.set("X-Robots-Tag", "noindex");
+    return new Response(response.body, { status: response.status, headers });
+  }
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
   const target = shareTarget(url);
 

@@ -119,6 +119,8 @@ async function fromEdge(bucket: number): Promise<WorldSnapshot | null> {
 
 /** How often at most the app tells the store itself that someone is looking. */
 const TELL_AGAIN = 4 * 60_000;
+/** What programs that run pages call themselves (as the edge's `READER` in `functions/_edge.ts`). */
+const PROGRAM = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
 let toldAt = -Infinity;
 
 /**
@@ -129,9 +131,12 @@ let toldAt = -Infinity;
  */
 function tellLooking() {
   if (!siteUrl || Date.now() - toldAt < TELL_AGAIN) return;
+  // A program that runs the app (a search engine drawing the page, a test) is nobody looking.
+  const browser = globalThis.navigator;
+  if (!browser || browser.webdriver || PROGRAM.test(browser.userAgent)) return;
   toldAt = Date.now();
   try {
-    globalThis.navigator?.sendBeacon?.(`${siteUrl}/here`);
+    browser.sendBeacon?.(`${siteUrl}/here`);
   } catch {
     // A browser that refuses it only leaves the sources at their resting pace.
   }

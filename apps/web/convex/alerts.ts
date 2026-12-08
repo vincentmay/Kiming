@@ -670,6 +670,22 @@ export const tick = internalMutation({
 });
 
 /**
+ * Whether an alert waits on a match beginning or ending, for which the live sources keep their
+ * quick pace (`ingest.tick`). Only while alerts can be sent at all, and only for a mark that
+ * `check` could still act on: one left behind once alerts were switched off (no device, no keys),
+ * which nothing tends any more, would otherwise keep the sources quick for good.
+ */
+export async function alertAwaited(ctx: MutationCtx, now: number): Promise<boolean> {
+  if (!vapidKeys()) return false;
+  if (!(await ctx.db.query("devices").first())) return false;
+  const mark = await ctx.db
+    .query("alertMatches")
+    .withIndex("by_next", (q) => q.gte("next", now - GIVE_UP - SOON))
+    .first();
+  return mark !== null;
+}
+
+/**
  * Which matches are about to begin, have begun or are over, and who wants to hear it. When no
  * device has alerts switched on this is one read of one row; when nothing is about to begin and
  * nobody waits on anything, a few empty ranges of indexes more.

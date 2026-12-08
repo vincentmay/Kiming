@@ -211,6 +211,7 @@ http.route({
       return new Response("Kiming is being updated. Ask again in a moment.", {
         status: 503,
         headers: {
+          "Access-Control-Allow-Origin": "*",
           "Retry-After": "5",
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "no-store",

@@ -19,6 +19,7 @@ const BEGIN = FIFTH - 10 * 60_000;
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 const series: Match = {
@@ -82,8 +83,10 @@ describe("the live sources' pace", () => {
     expect(await looks(t, FIFTH + 60_000)).toEqual([]);
   });
 
-  test("while an alert waits on a match, every half minute", async () => {
-    const t = await underWay();
+  /** A match an alert waits on, as `alerts.check` marks it, and whether a phone can be told. */
+  async function awaited(t: Awaited<ReturnType<typeof underWay>>, next: number, phone: boolean) {
+    vi.stubEnv("KIMING_VAPID_PUBLIC_KEY", "public");
+    vi.stubEnv("KIMING_VAPID_PRIVATE_KEY", "private");
     await t.run(async (ctx) => {
       await ctx.db.insert("alertMatches", {
         key: series.id,
@@ -91,10 +94,34 @@ describe("the live sources' pace", () => {
         soon: true,
         live: true,
         result: false,
-        next: FIFTH,
+        next,
       });
+      if (phone)
+        await ctx.db.insert("devices", {
+          user: "ada",
+          endpoint: "https://push.example/ada",
+          p256dh: "key",
+          auth: "auth",
+          createdAt: 0,
+        });
     });
+  }
+
+  test("while an alert waits on a match, every half minute", async () => {
+    const t = await underWay();
+    await awaited(t, BEGIN, true);
     expect(await looks(t, OTHER)).toEqual([0, 30_000]);
+  });
+
+  test("not for a mark nothing tends any more", async () => {
+    // No phone to tell: alerts.check leaves the mark as it is.
+    const t = await underWay();
+    await awaited(t, BEGIN, false);
+    expect(await looks(t, OTHER)).toEqual([]);
+    // A phone, but a mark long past the time any alert would still be sent.
+    const old = await underWay();
+    await awaited(old, BEGIN - 13 * 60 * 60_000, true);
+    expect(await looks(old, OTHER)).toEqual([]);
   });
 });
 

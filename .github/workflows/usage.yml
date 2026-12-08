@@ -2,7 +2,8 @@
 # (scripts/usage-watch.mjs). A run fails, and GitHub mails about it, when a month at this pace
 # would go past one of Convex's allowances or a day came near Cloudflare's.
 #
-# Secrets: CONVEX_USAGE_KEY (a production deploy key of the Convex project) and
+# Secrets: CONVEX_USAGE_KEY (a production deploy key of the Convex project: Convex has no key that
+# only reads, so the job runs on a schedule only, on master, and pins what it runs) and
 # CLOUDFLARE_API_TOKEN (Account Analytics Read). Variable: CLOUDFLARE_ACCOUNT_ID. A half whose
 # secret is missing is skipped. The repository is public, so the run costs no Actions minutes.
 name: usage
@@ -20,11 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      # Pinned by commit, as this job holds a key to production.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           sparse-checkout: scripts/usage-watch.mjs
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
       - run: node scripts/usage-watch.mjs

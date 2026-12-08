@@ -193,6 +193,11 @@ describe("a page", () => {
     expect(answer.status).toBe(200);
     expect(urls).toEqual([]);
     expect(done.appended).toEqual({});
+    expect(answer.headers.has("X-Robots-Tag")).toBe(false);
+    // A copy of the site is still kept out of search engines.
+    const copy = await open("https://bearing-1ev.pages.dev/game/6YHujJlJ");
+    expect(copy.headers.get("X-Robots-Tag")).toBe("noindex");
+    expect(urls).toEqual([]);
     // An address no game has is still the backend's to judge.
     await open(`${HOME}/game/x`);
     expect(urls).toHaveLength(1);

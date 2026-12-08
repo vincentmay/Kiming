@@ -9,7 +9,7 @@ import {
 } from "./_generated/server";
 import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
 import { readWatch } from "@bearing/domain/startgg";
-import { check } from "./alerts";
+import { alertAwaited, check } from "./alerts";
 import { watched } from "./viewers";
 import { noteMatch } from "./forecasts";
 import { hostsPart } from "@bearing/domain/organizers";
@@ -447,12 +447,7 @@ export const RESTING = 5;
  * an alert waits on a match beginning or ending (`alerts.check` marks those).
  */
 async function quickPace(ctx: MutationCtx, now: number): Promise<boolean> {
-  if (await watched(ctx, now)) return true;
-  const waiting = await ctx.db
-    .query("alertMatches")
-    .withIndex("by_next", (q) => q.gte("next", 0))
-    .first();
-  return waiting !== null;
+  return (await watched(ctx, now)) || (await alertAwaited(ctx, now));
 }
 
 /**
@@ -473,7 +468,12 @@ export const tick = internalMutation({
     if (source?.kind !== "live" || source.loading) return;
     const now = Date.now();
     const quick = await quickPace(ctx, now);
-    if (!quick && Math.floor(now / MINUTE) % RESTING !== 0) return;
+    // The alerts keep their minute, resting or not: an alert about to be due is what sets the
+    // quick pace going (`alerts.check` marks the match).
+    if (!quick && Math.floor(now / MINUTE) % RESTING !== 0) {
+      await check(ctx);
+      return;
+    }
     const esports = await underWay(ctx, "ps-");
     // Chess of the tiers followed half-minutely; the lower tiers are looked at on their own
     // (`lichess.minor`), so a game of theirs under way does not wake the half-minutely look.

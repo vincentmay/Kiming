@@ -47,7 +47,7 @@ async function convex() {
     failed = true;
     return;
   }
-  const { metrics } = await response.json();
+  const metrics = (await response.json().catch(() => null))?.metrics ?? {};
   const now = new Date();
   const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
   // The month so far, in days, never less than one: the first morning says little.
@@ -62,7 +62,12 @@ async function convex() {
   for (const [key, name, limit, unit] of CONVEX) {
     const used = metrics[key]?.usage?.current_month;
     const today = metrics[key]?.usage?.current_day ?? 0;
-    if (typeof used !== "number") continue;
+    // A figure missing is a failure: a report without it would pass for one that is fine.
+    if (typeof used !== "number") {
+      say(`| ${name} | | | | ${num(limit, unit)} | not read |`);
+      failed = true;
+      continue;
+    }
     const month = (used / elapsed) * days;
     const over = month > limit;
     if (over) failed = true;
