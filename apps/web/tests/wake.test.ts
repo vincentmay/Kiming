@@ -11,6 +11,8 @@ const SITE = "https://store.example.convex.site";
 const mutation = vi.fn(async () => null);
 let clock: { pinned: string; since: number } | null = null;
 let kept: unknown = null;
+/** For how many readings the store reads as empty, as while it is being loaded. */
+let empty = 0;
 
 vi.mock("../src/lib/backend.js", () => ({
   reader: { mutation },
@@ -25,7 +27,7 @@ vi.mock("../src/lib/edge.js", () => ({
   askEdge: async () => new Response("{}", { headers: { "X-Store": SITE, "X-Age": "0" } }),
   json: async () => ({
     frame: {
-      ready: true,
+      ready: empty-- <= 0,
       clock,
       disciplines: [],
       organizations: [],
@@ -66,6 +68,7 @@ beforeEach(() => {
   mutation.mockClear();
   clock = null;
   kept = null;
+  empty = 0;
   const events = { addEventListener: () => undefined, removeEventListener: () => undefined };
   vi.stubGlobal("document", { ...events, hidden: false });
   vi.stubGlobal("window", events);
@@ -79,6 +82,13 @@ describe("a page load", () => {
   test("on real data does not wake the sample", async () => {
     await loadOnce();
     expect(woke()).toBe(0);
+  });
+
+  test("on real data that is being loaded asks the store to go on, once", async () => {
+    // A load that got stuck is begun again by the wake, whatever the store is loading.
+    empty = 3;
+    await loadOnce();
+    expect(woke()).toBe(1);
   });
 
   test("on the sample wakes it", async () => {

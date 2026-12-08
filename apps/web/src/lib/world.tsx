@@ -86,8 +86,12 @@ const snapshotQuery = queryOptions({
   queryFn: async (): Promise<WorldSnapshot> => {
     const bucket = bucketOf(Date.now());
     const snapshot = (await fromEdge(bucket)) ?? (await fromStore());
-    // While the store is being reloaded it reads as empty; a world on screen stays there.
-    if (!snapshot.frame.ready) return lastReady ?? snapshot;
+    // While the store is being reloaded it reads as empty; a world on screen stays there. It is
+    // asked to go on: a load that got stuck is begun again (`sample.wake`).
+    if (!snapshot.frame.ready) {
+      wakeStore();
+      return lastReady ?? snapshot;
+    }
     shownBucket = bucket;
     lastReady = { ...snapshot, bucket };
     return lastReady;
@@ -204,18 +208,27 @@ export function loadWorld(client: QueryClient): Promise<void> {
 
 let loaded: Promise<void> | undefined;
 
+/** How long after one wake the store is asked again at the soonest. */
+const WAKE_AGAIN = 30_000;
+let wokeAt = -Infinity;
+
+/**
+ * Ask the store to load the sample or keep it moving, or to begin again a load that got stuck.
+ * Nothing waits for the answer. A store on real data that stands is not asked: there the call
+ * does nothing, and every call counts against the plan. Asked on every visit, a scraper loading
+ * a page a second made it a third of all the store's calls (8 December 2026).
+ */
+function wakeStore() {
+  if (!reader || Date.now() - wokeAt < WAKE_AGAIN) return;
+  wokeAt = Date.now();
+  void reader.mutation(api.sample.wake, {}).catch(() => undefined);
+}
+
 async function load(client: QueryClient): Promise<void> {
   if (!reader) {
     await client.ensureQueryData(worldQuery);
     return;
   }
-  const backend = reader;
-  // The sample is loaded into the store, and kept moving, by asking for it. Nothing waits for
-  // the answer. A store on real data is not asked at all: it would do nothing, and every call
-  // counts against the plan. A visit once a second (a scraper did so all day) made it a third
-  // of all the store's calls. So it is asked only once the store is known to hold the sample,
-  // or to hold nothing yet.
-  const wake = () => void backend.mutation(api.sample.wake, {}).catch(() => undefined);
   followBuckets(client);
   // What is being played, and the matches around now, are asked for first, before anything is
   // waited for: every visit needs them, and the connection is open by now (see early.ts). The
@@ -226,9 +239,10 @@ async function load(client: QueryClient): Promise<void> {
   const recent = client.prefetchQuery(recentQuery(Date.now()));
   const kept = await restore(client);
   if (kept) {
-    // What was kept says whose world it is; the screens' own wake (`useSamplePlayer`) follows
-    // the store if that has changed since.
-    if (pinned()) wake();
+    // What was kept says whose world it is. A store that has gone over to the sample since is
+    // woken by the screens (`useSamplePlayer`) once a snapshot says so: at the latest when the
+    // next five minutes begin.
+    if (pinned()) wakeStore();
     // What was kept is drawn at once. If it is the snapshot of these five minutes, it is the
     // one the edge would give again: it is not read twice. Otherwise the snapshot of now
     // follows, a moment after the page stands: reading it in (some megabytes) and drawing every
@@ -245,7 +259,8 @@ async function load(client: QueryClient): Promise<void> {
 
   const ready = (async () => {
     let [snapshot] = await Promise.all([client.fetchQuery(snapshotQuery), live, recent]);
-    if (!snapshot.frame.ready || snapshot.frame.clock) wake();
+    // A store that reads as empty was asked to go on as it was read (`snapshotQuery`).
+    if (snapshot.frame.clock) wakeStore();
     // A store that is being loaded for the first time, or afresh, takes a few seconds.
     while (!snapshot.frame.ready) {
       await new Promise((done) => setTimeout(done, 400));

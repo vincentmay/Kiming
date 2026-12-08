@@ -658,7 +658,7 @@ export const reread = internalAction({
 export const liveTours = internalQuery({
   args: {},
   returns: v.array(v.object({ tour: v.string(), rounds: v.array(v.string()) })),
-  handler: async (ctx) => (await toursToLook(ctx)).tours,
+  handler: async (ctx) => await toursToLook(ctx),
 });
 
 /**
@@ -678,12 +678,20 @@ export const refreshPlan = internalQuery({
   handler: async (ctx) => {
     const source = await ctx.db.query("source").first();
     if (source?.kind !== "live" || source.loading) return null;
-    return await toursToLook(ctx);
+    const tours = await toursToLook(ctx);
+    // Each event's own note, by its key: the notes of events long over stay in the store.
+    const watched = [];
+    for (const { tour } of tours) {
+      const key = `watch:lichess-${tour}`;
+      const row = await ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      if (row) watched.push({ key, hash: row.hash });
+    }
+    return { tours, watched };
   },
 });
-
-/** How many events' `watch:` notes are read at most. */
-const WATCHED = 200;
 
 async function toursToLook(ctx: QueryCtx) {
   // The lower tiers' games are left to their own gentle look (`minor`): asking Lichess
@@ -706,16 +714,13 @@ async function toursToLook(ctx: QueryCtx) {
   const watched = await ctx.db
     .query("digests")
     .withIndex("by_key", (q) => q.gte("key", "watch:lichess-").lt("key", "watch:lichess-\uffff"))
-    .take(WATCHED);
+    .take(200);
   for (const row of watched) {
     const at = Number(row.hash);
     const tour = row.key.slice("watch:lichess-".length);
     if (at > 0 && at <= now + 30_000 && !tours.has(tour)) tours.set(tour, new Set());
   }
-  return {
-    tours: [...tours].map(([tour, rounds]) => ({ tour, rounds: [...rounds] })),
-    watched: watched.map((row) => ({ key: row.key, hash: row.hash })),
-  };
+  return [...tours].map(([tour, rounds]) => ({ tour, rounds: [...rounds] }));
 }
 
 /** Drop `undefined` fields, which the database has no word for. */

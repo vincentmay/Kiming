@@ -295,11 +295,27 @@ describe("the half-minutely look's plan", () => {
       { tour: "tour", rounds: ["r1"] },
       { tour: "next", rounds: [] },
     ]);
-    expect(plan?.watched).toEqual([
-      { key: "watch:lichess-later", hash: later },
-      { key: "watch:lichess-next", hash: due },
-    ]);
+    // The notes of the events looked at, and only those.
+    expect(plan?.watched).toEqual([{ key: "watch:lichess-next", hash: due }]);
     expect(await t.query(internal.lichess.liveTours, {})).toEqual(plan?.tours);
+  });
+
+  test("finds an event's note however many notes of events long over there are", async () => {
+    const t = await live();
+    const due = String(Date.now() - 60_000);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 250; i++)
+        await ctx.db.insert("digests", {
+          key: `watch:lichess-a${String(i).padStart(3, "0")}`,
+          hash: "0",
+        });
+      const m = { ...game("g1", "fide-1", "fide-2", "live"), tournamentId: "lichess-zz" };
+      await ctx.db.insert("matches", { key: m.id, live: true, at: START, doc: m });
+      await ctx.db.insert("digests", { key: "watch:lichess-zz", hash: due });
+    });
+    const plan = await t.query(internal.lichess.refreshPlan, {});
+    expect(plan?.tours).toEqual([{ tour: "zz", rounds: ["r1"] }]);
+    expect(plan?.watched).toEqual([{ key: "watch:lichess-zz", hash: due }]);
   });
 });
 
