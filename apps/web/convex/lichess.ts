@@ -602,7 +602,10 @@ export const refresh = internalAction({
       ctx,
       async () => {
         // Whether to look at all, at what, and when each event is due: one call, not three.
-        const plan = await ctx.runQuery(internal.lichess.refreshPlan, {});
+        const plan: {
+          tours: { tour: string; rounds: string[] }[];
+          watched: { key: string; hash: string }[];
+        } | null = await ctx.runQuery(internal.lichess.refreshPlan, {});
         if (!plan) return;
         const watched: Record<string, string> = Object.fromEntries(
           plan.watched.map((row) => [row.key, row.hash]),

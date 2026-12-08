@@ -91,6 +91,13 @@ describe("a page load", () => {
     expect(woke()).toBe(1);
   });
 
+  test("on a sample being loaded asks it to go on, and sets it going once it stands", async () => {
+    empty = 3;
+    clock = { pinned: "2026-11-15T18:40:00Z", since: Date.now() };
+    await loadOnce();
+    expect(woke()).toBe(2);
+  });
+
   test("on the sample wakes it", async () => {
     clock = { pinned: "2026-11-15T18:40:00Z", since: Date.now() };
     await loadOnce();

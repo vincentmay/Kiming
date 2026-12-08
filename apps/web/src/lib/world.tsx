@@ -218,8 +218,8 @@ let wokeAt = -Infinity;
  * does nothing, and every call counts against the plan. Asked on every visit, a scraper loading
  * a page a second made it a third of all the store's calls (8 December 2026).
  */
-function wakeStore() {
-  if (!reader || Date.now() - wokeAt < WAKE_AGAIN) return;
+function wakeStore(now = false) {
+  if (!reader || (!now && Date.now() - wokeAt < WAKE_AGAIN)) return;
   wokeAt = Date.now();
   void reader.mutation(api.sample.wake, {}).catch(() => undefined);
 }
@@ -240,8 +240,8 @@ async function load(client: QueryClient): Promise<void> {
   const kept = await restore(client);
   if (kept) {
     // What was kept says whose world it is. A store that has gone over to the sample since is
-    // woken by the screens (`useSamplePlayer`) once a snapshot says so: at the latest when the
-    // next five minutes begin.
+    // woken by the screens (`useSamplePlayer`) once a snapshot says so, and one whose load got
+    // stuck by the next reading of the snapshot: at the latest when the next five minutes begin.
     if (pinned()) wakeStore();
     // What was kept is drawn at once. If it is the snapshot of these five minutes, it is the
     // one the edge would give again: it is not read twice. Otherwise the snapshot of now
@@ -259,13 +259,14 @@ async function load(client: QueryClient): Promise<void> {
 
   const ready = (async () => {
     let [snapshot] = await Promise.all([client.fetchQuery(snapshotQuery), live, recent]);
-    // A store that reads as empty was asked to go on as it was read (`snapshotQuery`).
-    if (snapshot.frame.clock) wakeStore();
-    // A store that is being loaded for the first time, or afresh, takes a few seconds.
+    // A store that is being loaded for the first time, or afresh, takes a few seconds. While it
+    // reads as empty it is asked to go on (`snapshotQuery`).
     while (!snapshot.frame.ready) {
       await new Promise((done) => setTimeout(done, 400));
       snapshot = await client.fetchQuery({ ...snapshotQuery, staleTime: 0 });
     }
+    // A sample is set going once it stands: a wake while it was being loaded did not do that.
+    if (snapshot.frame.clock) wakeStore(true);
     // The clock is set here, and not by whichever page first reads the world: a page that
     // reads none of it (the settings) would otherwise tell the sample's time on real data.
     setClock(snapshot.frame.clock);
