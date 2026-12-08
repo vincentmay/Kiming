@@ -117,10 +117,46 @@ async function fromEdge(bucket: number): Promise<WorldSnapshot | null> {
   return { frame: body.frame, settled: body.settled, asOf: Date.now() - age };
 }
 
+/** How often at most the app tells the store itself that someone is looking. */
+const TELL_AGAIN = 4 * 60_000;
+/** What programs that run pages call themselves (as the edge's `READER` in `functions/_edge.ts`). */
+const PROGRAM = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
+let toldAt = -Infinity;
+
+/**
+ * Tell the store that a person is looking, which keeps the live sources at their quick pace
+ * (`convex/viewers.ts`). The edge says so for everyone it answers; this is for when there is no
+ * edge to ask (the development server, or a day whose allowance at Cloudflare is spent). A
+ * beacon: nothing waits for it, and its answer is not read.
+ */
+function tellLooking() {
+  if (!siteUrl || Date.now() - toldAt < TELL_AGAIN) return;
+  // A program that runs the app (a search engine drawing the page, a test) is nobody looking.
+  const browser = globalThis.navigator;
+  if (!browser || browser.webdriver || PROGRAM.test(browser.userAgent)) return;
+  toldAt = Date.now();
+  try {
+    browser.sendBeacon?.(`${siteUrl}/here`);
+  } catch {
+    // A browser that refuses it only leaves the sources at their resting pace.
+  }
+}
+
 /** The same, asked of the store itself, once: when there is no edge to ask. */
 async function fromStore(): Promise<WorldSnapshot> {
-  const backend = reader!;
+  tellLooking();
   const asked = Date.now();
+  // The snapshot the edge would have kept, put together by the store in parts (`convex/edge.ts`):
+  // real data is more than one query may read at once. A store being loaded says so (503), and
+  // is then asked as below, which says it is not ready.
+  if (siteUrl) {
+    const response = await fetch(`${siteUrl}/world.json`, {
+      signal: AbortSignal.timeout(TIMEOUT),
+    }).catch(() => null);
+    const body = await json<{ frame: Frame; settled: Match[] }>(response);
+    if (body) return { frame: body.frame, settled: body.settled, asOf: asked };
+  }
+  const backend = reader!;
   const frame = await backend.query(api.world.frame, { since: eventsSince(asked) });
   // Which matches count as settled depends on the world's clock, which only the sample has.
   const settled = frame.ready

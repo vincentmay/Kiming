@@ -50,10 +50,12 @@ crons.interval("league lines", { hours: 6 }, internal.leaguepedia.enrich, {});
 // over, from OpenDota: ten to forty requests a run, of its 3,000 a day (`opendota.ts`).
 crons.cron("dota lines", "25 */3 * * *", internal.opendota.enrich, {});
 
-// A live match is at most thirty seconds behind: once a minute, if anything is on or due, the
-// sources are asked now and again half a minute later. The same minute sends the alerts to the
-// phones of whoever follows a match about to begin, begun or over (`alerts.check`).
-crons.interval("live", { minutes: 1 }, internal.ingest.tick, {});
+// A live match is at most thirty seconds behind while someone is looking: once a minute, if
+// anything is on or due, the sources are asked now and again half a minute later; while nobody
+// is, every fifth minute (`ingest.tick`, `viewers.ts`). At the turn of each minute, not at an
+// interval that drifts, so that no fifth minute is missed. The same minute sends the alerts to
+// the phones of whoever follows a match about to begin, begun or over (`alerts.check`).
+crons.cron("live", "* * * * *", internal.ingest.tick, {});
 
 // League events that are over get their final places and what each paid, once each.
 crons.interval("league places", { hours: 24 }, internal.leaguepedia.places, {});

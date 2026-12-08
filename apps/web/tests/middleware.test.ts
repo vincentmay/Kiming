@@ -183,6 +183,26 @@ describe("a page", () => {
     expect(answer.headers.has("X-Robots-Tag")).toBe(false);
   });
 
+  test("of a game in the chess archive is left as it is, and the backend is not asked", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(url);
+      return backend(written);
+    });
+    const answer = await open(`${HOME}/game/6YHujJlJ`);
+    expect(answer.status).toBe(200);
+    expect(urls).toEqual([]);
+    expect(done.appended).toEqual({});
+    expect(answer.headers.has("X-Robots-Tag")).toBe(false);
+    // A copy of the site is still kept out of search engines.
+    const copy = await open("https://bearing-1ev.pages.dev/game/6YHujJlJ");
+    expect(copy.headers.get("X-Robots-Tag")).toBe("noindex");
+    expect(urls).toEqual([]);
+    // An address no game has is still the backend's to judge.
+    await open(`${HOME}/game/x`);
+    expect(urls).toHaveLength(1);
+  });
+
   test("that names nothing the store has is not found", async () => {
     vi.stubGlobal("fetch", async () => backend({ missing: true }, 404));
     const answer = await open(`${HOME}/team/nobody`);

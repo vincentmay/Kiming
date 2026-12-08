@@ -25,7 +25,8 @@ Bearing's own store.
 Team colours come from no source. The well-known ones are kept by hand in
 `packages/domain/src/sources/colors.ts`; a team that is not listed is drawn in ink.
 
-How often: schedules every hour; anything live or due every thirty seconds, and only then;
+How often: schedules every hour; anything live or due every thirty seconds while someone has
+Kiming open, every five minutes while nobody has, and only then;
 League games that are over and still lack their detail every half hour, three games a run. Which
 events: Lichess broadcasts of tier 4 and 5 (up to five at once, the top tier first); PandaScore
 tiers S, A and B (up to ten editions per game; five for Valorant, Dota 2 and Siege, whose tiers C

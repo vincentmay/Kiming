@@ -129,7 +129,8 @@ npx convex env set PANDASCORE_TOKEN <token>
 npx convex env set LOLESPORTS_KEY <the key lolesports.com sends with its own requests>
 ```
 
-Schedules are read every hour; anything live or due every thirty seconds. What each source gives
+Schedules are read every hour; anything live or due every thirty seconds while someone has Kiming
+open, and every five minutes while nobody has (`convex/viewers.ts`). What each source gives
 and lacks, and what paid plans would add, is in [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md).
 
 ## Deploy
@@ -147,6 +148,12 @@ cd apps/web && pnpm dlx wrangler pages deploy dist --project-name kiming --branc
 `VITE_` variables: the address of the production deployment and the publishable key of Clerk's
 production instance. The Pages upload runs from `apps/web` so that its `functions/` (the shared
 snapshot and link previews) go with it. Wrangler asks for a sign-in to Cloudflare the first time.
+
+Kiming is meant to stay within the free plans of Convex and Cloudflare. Once a day
+`.github/workflows/usage.yml` (`scripts/usage-watch.mjs`) compares the usage with them and fails,
+so that GitHub sends a mail, when a month at that pace would go past one of Convex's allowances or
+a day came near Cloudflare's. It needs the secrets `CONVEX_USAGE_KEY` (a production deploy key)
+and `CLOUDFLARE_API_TOKEN` (Account Analytics Read), and the variable `CLOUDFLARE_ACCOUNT_ID`.
 
 ## Licence
 

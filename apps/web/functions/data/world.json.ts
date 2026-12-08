@@ -16,17 +16,31 @@
 // snapshot's address is never answered with anything else that would be kept.
 
 import { BUCKET, bucketOf } from "@bearing/domain/freshness";
-import { type Context, kept, storeOf } from "../_edge.js";
+import { type Context, byPerson, kept, noteViewer, storeOf } from "../_edge.js";
 
 const SECONDS = BUCKET / 1000;
+/** How old a snapshot a program (a search engine drawing a page) may be given: an hour. */
+const FOR_PROGRAMS = 3600;
 
+// A person asking is a sign that someone is looking, which keeps the live sources at their
+// quick pace (`convex/viewers.ts`). A program is given the last snapshot this location holds,
+// up to an hour old, if it holds one: a search engine drawing pages day and night would
+// otherwise have the backend put a snapshot together every five minutes, for nobody.
 export function onRequestGet(context: Context): Promise<Response> {
   const store = storeOf(context.env);
   const origin = new URL(context.request.url).origin;
+  const bucket = bucketOf(Date.now());
+  const person = byPerson(context.request);
+  if (person) noteViewer(context, origin, bucket);
+  const last = `${origin}/data/world.json?last`;
   return kept(
     context,
-    `${origin}/data/world.json?b=${bucketOf(Date.now())}`,
-    { keep: SECONDS },
+    `${origin}/data/world.json?b=${bucket}`,
+    {
+      keep: SECONDS,
+      also: { key: last, keep: FOR_PROGRAMS },
+      ...(person ? {} : { first: last }),
+    },
     () => fetch(`${store}/world.json`, { signal: AbortSignal.timeout(20_000) }),
     (answer) => ({
       "Cache-Control": `public, max-age=${SECONDS}`,

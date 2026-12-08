@@ -1,0 +1,37 @@
+# Once a day: how Kiming stands against the free plans of Convex and Cloudflare
+# (scripts/usage-watch.mjs). A run fails, and GitHub mails about it, when a month at this pace
+# would go past one of Convex's allowances or a day came near Cloudflare's.
+#
+# Secrets: CONVEX_USAGE_KEY (a production deploy key of the Convex project: Convex has no key that
+# only reads, so the job runs on a schedule only, on master, and pins what it runs) and
+# CLOUDFLARE_API_TOKEN (Account Analytics Read). Variable: CLOUDFLARE_ACCOUNT_ID. A half whose
+# secret is missing is skipped. The repository is public, so the run costs no Actions minutes.
+name: usage
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pinned by commit, as this job holds a key to production.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: scripts/usage-watch.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: node scripts/usage-watch.mjs
+        env:
+          CONVEX_URL: https://gallant-raccoon-896.convex.cloud
+          CONVEX_USAGE_KEY: ${{ secrets.CONVEX_USAGE_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

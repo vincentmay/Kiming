@@ -450,8 +450,10 @@ All **Agreed**. Timings are in `docs/BRAND.md`.
   data out: no new per-minute jobs, unchanged work skipped by fingerprint, only what changed
   written, sources asked one request at a time with backoff. Every new job states its calls,
   reads and requests a day against the limits.
-- **D6.** Freshness: a live match is at most 30 seconds behind its source; schedules at most an
-  hour. Every match and event shows when its source was last checked, and says so in words when
+- **D6.** Freshness: a live match is at most 30 seconds behind its source while anyone has Kiming
+  open (from a minute after the first of them opens it) or an alert waits on it, and at most five
+  minutes while nobody does: asked every half minute around the clock, the live sources alone read
+  more than Convex's free plan allows in a month (8 December 2026). Schedules at most an hour. Every match and event shows when its source was last checked, and says so in words when
   a match still open has gone three hours without its source answering. A daily health report
   lists what is stuck, late, missing, or where two sources disagree.
 - **D7 (Agreed).** Licensing decides what can go public. Most sources in use are free only for

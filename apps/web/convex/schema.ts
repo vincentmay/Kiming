@@ -57,6 +57,11 @@ export default defineSchema({
     until: v.number(),
     running: v.boolean(),
   }),
+  /**
+   * One row: when a person last had Kiming open (`viewers.ts`). The live sources are asked every
+   * half minute only while someone has looked lately; otherwise every few minutes.
+   */
+  viewers: defineTable({ at: v.number() }),
   disciplines: defineTable({ doc: discipline }),
   organizations: defineTable({ doc: organization }),
   rankings: defineTable({ doc: ranking }),
