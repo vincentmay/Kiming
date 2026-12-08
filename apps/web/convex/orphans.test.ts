@@ -4,7 +4,7 @@ import type { Match, Tournament } from "@bearing/domain";
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vite-plus/test";
 import { internal } from "./_generated/api";
-import { droppedGames, minorNext, minorPicks, minorRounds } from "./lichess";
+import { droppedGames, minorNext, minorPicks, minorRounds, nextChanged } from "./lichess";
 import schema from "./schema";
 
 /**
@@ -300,5 +300,27 @@ describe("the half-minutely look's plan", () => {
       { key: "watch:lichess-next", hash: due },
     ]);
     expect(await t.query(internal.lichess.liveTours, {})).toEqual(plan?.tours);
+  });
+});
+
+describe("the note of when an event is next due", () => {
+  const now = Date.parse("2026-12-08T18:00:00Z");
+  const at = (ms: number) => String(ms);
+
+  test("is not written again while a round is being played", () => {
+    // The look a minute ago said "now"; this one says "now" again, a minute later.
+    expect(nextChanged(at(now - 60_000), at(now), now)).toBe(false);
+  });
+
+  test("is written when the event becomes due, moves to a later round, or is over", () => {
+    expect(nextChanged(undefined, at(now), now)).toBe(true);
+    expect(nextChanged(at(now + 3_600_000), at(now), now)).toBe(true);
+    expect(nextChanged(at(now - 60_000), at(now + 3_600_000), now)).toBe(true);
+    expect(nextChanged(at(now - 60_000), "0", now)).toBe(true);
+  });
+
+  test("is left as it is when nothing changed", () => {
+    expect(nextChanged(at(now + 3_600_000), at(now + 3_600_000), now)).toBe(false);
+    expect(nextChanged(undefined, "0", now)).toBe(false);
   });
 });

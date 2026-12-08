@@ -354,13 +354,18 @@ async function noteNext(ctx: ActionCtx, broadcast: LichessBroadcast, held: Recor
   const key = `watch:lichess-${broadcast.tour.id}`;
   const now = Date.now();
   const next = String(nextLook(broadcast.rounds, now));
-  if (held[key] === next || (next === "0" && held[key] === undefined)) return;
+  if (!nextChanged(held[key], next, now)) return;
+  await ctx.runMutation(internal.ingest.put, { digest: { key, hash: next } });
+}
+
+/** Whether the note of when an event is next due (`was`) has to be written anew as `next`. */
+export function nextChanged(was: string | undefined, next: string, now: number): boolean {
+  if (was === next || (next === "0" && was === undefined)) return false;
   // While a round is being played the next look is "now", a new instant every minute. A note
   // that says "due" already says all the half-minutely look asks of it (`liveTours`, `tick`):
   // writing it again every minute cost a call a minute for each event under way.
-  const was = Number(held[key]);
-  if (was > 0 && was <= now && Number(next) > 0 && Number(next) <= now) return;
-  await ctx.runMutation(internal.ingest.put, { digest: { key, hash: next } });
+  const due = (at: number) => at > 0 && at <= now;
+  return !(due(Number(was)) && due(Number(next)));
 }
 
 /** Every hour: the leading broadcasts, their rounds and the games of the rounds that matter now. */
