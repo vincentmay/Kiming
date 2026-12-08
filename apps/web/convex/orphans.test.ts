@@ -4,7 +4,7 @@ import type { Match, Tournament } from "@bearing/domain";
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vite-plus/test";
 import { internal } from "./_generated/api";
-import { droppedGames, minorNext, minorPicks, minorRounds } from "./lichess";
+import { droppedGames, minorNext, minorPicks, minorRounds, nextChanged } from "./lichess";
 import schema from "./schema";
 
 /**
@@ -262,5 +262,81 @@ describe("the lower tiers while they are played", () => {
       ),
     );
     expect(refreshes).toEqual([]);
+  });
+});
+
+describe("the half-minutely look's plan", () => {
+  test("is nothing while the store is not on real data", async () => {
+    const t = convexTest(schema, modules);
+    expect(await t.query(internal.lichess.refreshPlan, {})).toBeNull();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("source", {
+        kind: "sample",
+        loadedAt: START,
+        generation: 1,
+        loading: false,
+      });
+    });
+    expect(await t.query(internal.lichess.refreshPlan, {})).toBeNull();
+  });
+
+  test("names the events under way and due, and hands back their notes", async () => {
+    const t = await live();
+    const due = String(Date.now() - 60_000);
+    const later = String(Date.now() + 3_600_000);
+    await t.run(async (ctx) => {
+      const m = game("g1", "fide-1", "fide-2", "live");
+      await ctx.db.insert("matches", { key: m.id, live: true, at: START, doc: m });
+      await ctx.db.insert("digests", { key: "watch:lichess-next", hash: due });
+      await ctx.db.insert("digests", { key: "watch:lichess-later", hash: later });
+    });
+    const plan = await t.query(internal.lichess.refreshPlan, {});
+    expect(plan?.tours).toEqual([
+      { tour: "tour", rounds: ["r1"] },
+      { tour: "next", rounds: [] },
+    ]);
+    // The notes of the events looked at, and only those.
+    expect(plan?.watched).toEqual([{ key: "watch:lichess-next", hash: due }]);
+    expect(await t.query(internal.lichess.liveTours, {})).toEqual(plan?.tours);
+  });
+
+  test("finds an event's note however many notes of events long over there are", async () => {
+    const t = await live();
+    const due = String(Date.now() - 60_000);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 250; i++)
+        await ctx.db.insert("digests", {
+          key: `watch:lichess-a${String(i).padStart(3, "0")}`,
+          hash: "0",
+        });
+      const m = { ...game("g1", "fide-1", "fide-2", "live"), tournamentId: "lichess-zz" };
+      await ctx.db.insert("matches", { key: m.id, live: true, at: START, doc: m });
+      await ctx.db.insert("digests", { key: "watch:lichess-zz", hash: due });
+    });
+    const plan = await t.query(internal.lichess.refreshPlan, {});
+    expect(plan?.tours).toEqual([{ tour: "zz", rounds: ["r1"] }]);
+    expect(plan?.watched).toEqual([{ key: "watch:lichess-zz", hash: due }]);
+  });
+});
+
+describe("the note of when an event is next due", () => {
+  const now = Date.parse("2026-12-08T18:00:00Z");
+  const at = (ms: number) => String(ms);
+
+  test("is not written again while a round is being played", () => {
+    // The look a minute ago said "now"; this one says "now" again, a minute later.
+    expect(nextChanged(at(now - 60_000), at(now), now)).toBe(false);
+  });
+
+  test("is written when the event becomes due, moves to a later round, or is over", () => {
+    expect(nextChanged(undefined, at(now), now)).toBe(true);
+    expect(nextChanged(at(now + 3_600_000), at(now), now)).toBe(true);
+    expect(nextChanged(at(now - 60_000), at(now + 3_600_000), now)).toBe(true);
+    expect(nextChanged(at(now - 60_000), "0", now)).toBe(true);
+  });
+
+  test("is left as it is when nothing changed", () => {
+    expect(nextChanged(at(now + 3_600_000), at(now + 3_600_000), now)).toBe(false);
+    expect(nextChanged(undefined, "0", now)).toBe(false);
   });
 });

@@ -18,6 +18,7 @@ import { internal } from "./_generated/api";
 import {
   type ActionCtx,
   type MutationCtx,
+  type QueryCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -351,9 +352,20 @@ async function hand(
  */
 async function noteNext(ctx: ActionCtx, broadcast: LichessBroadcast, held: Record<string, string>) {
   const key = `watch:lichess-${broadcast.tour.id}`;
-  const next = String(nextLook(broadcast.rounds, Date.now()));
-  if (held[key] === next || (next === "0" && held[key] === undefined)) return;
+  const now = Date.now();
+  const next = String(nextLook(broadcast.rounds, now));
+  if (!nextChanged(held[key], next, now)) return;
   await ctx.runMutation(internal.ingest.put, { digest: { key, hash: next } });
+}
+
+/** Whether the note of when an event is next due (`was`) has to be written anew as `next`. */
+export function nextChanged(was: string | undefined, next: string, now: number): boolean {
+  if (was === next || (next === "0" && was === undefined)) return false;
+  // While a round is being played the next look is "now", a new instant every minute. A note
+  // that says "due" already says all the half-minutely look asks of it (`liveTours`, `tick`):
+  // writing it again every minute cost a call a minute for each event under way.
+  const due = (at: number) => at > 0 && at <= now;
+  return !(due(Number(was)) && due(Number(next)));
 }
 
 /** Every hour: the leading broadcasts, their rounds and the games of the rounds that matter now. */
@@ -589,13 +601,16 @@ export const refresh = internalAction({
     await politely(
       ctx,
       async () => {
-        if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return;
-        const tours: { tour: string; rounds: string[] }[] = await ctx.runQuery(
-          internal.lichess.liveTours,
-          {},
+        // Whether to look at all, at what, and when each event is due: one call, not three.
+        const plan: {
+          tours: { tour: string; rounds: string[] }[];
+          watched: { key: string; hash: string }[];
+        } | null = await ctx.runQuery(internal.lichess.refreshPlan, {});
+        if (!plan) return;
+        const watched: Record<string, string> = Object.fromEntries(
+          plan.watched.map((row) => [row.key, row.hash]),
         );
-        const watched: Record<string, string> = await readDigests(ctx, "watch");
-        for (const { tour, rounds } of tours) {
+        for (const { tour, rounds } of plan.tours) {
           const broadcast = await fetchBroadcast(tour, false, undefined, rounds);
           if (!broadcast) continue;
           await hand(ctx, broadcast);
@@ -646,36 +661,70 @@ export const reread = internalAction({
 export const liveTours = internalQuery({
   args: {},
   returns: v.array(v.object({ tour: v.string(), rounds: v.array(v.string()) })),
+  handler: async (ctx) => await toursToLook(ctx),
+});
+
+/**
+ * What the half-minutely look (`refresh`) needs before it asks Lichess anything, in one call:
+ * nothing when the store is not on real data, else the broadcasts to look at (`liveTours`) and
+ * when each followed event is next due (its `watch:` notes). It was three calls a minute.
+ */
+export const refreshPlan = internalQuery({
+  args: {},
+  returns: v.union(
+    v.null(),
+    v.object({
+      tours: v.array(v.object({ tour: v.string(), rounds: v.array(v.string()) })),
+      watched: v.array(v.object({ key: v.string(), hash: v.string() })),
+    }),
+  ),
   handler: async (ctx) => {
-    // The lower tiers' games are left to their own gentle look (`minor`): asking Lichess
-    // about them every half minute is not what they are kept for.
-    const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_minor_and_live_and_key", (q) =>
-        q.eq("minor", undefined).eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
-      )
-      .take(500);
-    const tours = new Map<string, Set<string>>();
-    for (const { doc } of rows) {
-      if (!doc.tournamentId.startsWith("lichess-")) continue;
-      const tour = doc.tournamentId.slice("lichess-".length);
-      const rounds = tours.get(tour) ?? new Set<string>();
-      if (doc.roundId?.startsWith("lichess-")) rounds.add(doc.roundId.slice("lichess-".length));
-      tours.set(tour, rounds);
+    const source = await ctx.db.query("source").first();
+    if (source?.kind !== "live" || source.loading) return null;
+    const tours = await toursToLook(ctx);
+    // Each event's own note, by its key: the notes of events long over stay in the store.
+    const watched = [];
+    for (const { tour } of tours) {
+      const key = `watch:lichess-${tour}`;
+      const row = await ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      if (row) watched.push({ key, hash: row.hash });
     }
-    const now = Date.now();
-    const watched = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "watch:lichess-").lt("key", "watch:lichess-\uffff"))
-      .take(200);
-    for (const row of watched) {
-      const at = Number(row.hash);
-      const tour = row.key.slice("watch:lichess-".length);
-      if (at > 0 && at <= now + 30_000 && !tours.has(tour)) tours.set(tour, new Set());
-    }
-    return [...tours].map(([tour, rounds]) => ({ tour, rounds: [...rounds] }));
+    return { tours, watched };
   },
 });
+
+async function toursToLook(ctx: QueryCtx) {
+  // The lower tiers' games are left to their own gentle look (`minor`): asking Lichess
+  // about them every half minute is not what they are kept for.
+  const rows = await ctx.db
+    .query("matches")
+    .withIndex("by_minor_and_live_and_key", (q) =>
+      q.eq("minor", undefined).eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
+    )
+    .take(500);
+  const tours = new Map<string, Set<string>>();
+  for (const { doc } of rows) {
+    if (!doc.tournamentId.startsWith("lichess-")) continue;
+    const tour = doc.tournamentId.slice("lichess-".length);
+    const rounds = tours.get(tour) ?? new Set<string>();
+    if (doc.roundId?.startsWith("lichess-")) rounds.add(doc.roundId.slice("lichess-".length));
+    tours.set(tour, rounds);
+  }
+  const now = Date.now();
+  const watched = await ctx.db
+    .query("digests")
+    .withIndex("by_key", (q) => q.gte("key", "watch:lichess-").lt("key", "watch:lichess-\uffff"))
+    .take(200);
+  for (const row of watched) {
+    const at = Number(row.hash);
+    const tour = row.key.slice("watch:lichess-".length);
+    if (at > 0 && at <= now + 30_000 && !tours.has(tour)) tours.set(tour, new Set());
+  }
+  return [...tours].map(([tour, rounds]) => ({ tour, rounds: [...rounds] }));
+}
 
 /** Drop `undefined` fields, which the database has no word for. */
 function plain<T>(value: T): T {
