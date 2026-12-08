@@ -264,3 +264,41 @@ describe("the lower tiers while they are played", () => {
     expect(refreshes).toEqual([]);
   });
 });
+
+describe("the half-minutely look's plan", () => {
+  test("is nothing while the store is not on real data", async () => {
+    const t = convexTest(schema, modules);
+    expect(await t.query(internal.lichess.refreshPlan, {})).toBeNull();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("source", {
+        kind: "sample",
+        loadedAt: START,
+        generation: 1,
+        loading: false,
+      });
+    });
+    expect(await t.query(internal.lichess.refreshPlan, {})).toBeNull();
+  });
+
+  test("names the events under way and due, and hands back their notes", async () => {
+    const t = await live();
+    const due = String(Date.now() - 60_000);
+    const later = String(Date.now() + 3_600_000);
+    await t.run(async (ctx) => {
+      const m = game("g1", "fide-1", "fide-2", "live");
+      await ctx.db.insert("matches", { key: m.id, live: true, at: START, doc: m });
+      await ctx.db.insert("digests", { key: "watch:lichess-next", hash: due });
+      await ctx.db.insert("digests", { key: "watch:lichess-later", hash: later });
+    });
+    const plan = await t.query(internal.lichess.refreshPlan, {});
+    expect(plan?.tours).toEqual([
+      { tour: "tour", rounds: ["r1"] },
+      { tour: "next", rounds: [] },
+    ]);
+    expect(plan?.watched).toEqual([
+      { key: "watch:lichess-later", hash: later },
+      { key: "watch:lichess-next", hash: due },
+    ]);
+    expect(await t.query(internal.lichess.liveTours, {})).toEqual(plan?.tours);
+  });
+});
