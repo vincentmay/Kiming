@@ -10,6 +10,7 @@ import {
 import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
 import { readWatch } from "@bearing/domain/startgg";
 import { check } from "./alerts";
+import { watched } from "./viewers";
 import { noteMatch } from "./forecasts";
 import { hostsPart } from "@bearing/domain/organizers";
 import { putHosted } from "./hosted";
@@ -436,9 +437,31 @@ async function underWay(ctx: MutationCtx, prefix: string) {
 }
 
 /**
+ * How many minutes apart the live sources are asked while nobody is looking and no alert waits
+ * on a match: the record and the next visitor are then at most this far behind.
+ */
+export const RESTING = 5;
+
+/**
+ * Whether the live sources keep their quick pace: a person has looked lately (`viewers.ts`), or
+ * an alert waits on a match beginning or ending (`alerts.check` marks those).
+ */
+async function quickPace(ctx: MutationCtx, now: number): Promise<boolean> {
+  if (await watched(ctx, now)) return true;
+  const waiting = await ctx.db
+    .query("alertMatches")
+    .withIndex("by_next", (q) => q.gte("next", 0))
+    .first();
+  return waiting !== null;
+}
+
+/**
  * Once a minute: is anything being played, or about to be? Only then are the sources asked
- * again, now and half a minute from now, so a live match is never more than thirty seconds
- * behind; and only the source that has it. When nothing is on this is a few reads of one row.
+ * again, and only the source that has it. When nothing is on this is a few reads of one row.
+ *
+ * How often depends on whether anyone is looking. While someone is, or an alert waits on a match,
+ * the sources are asked now and half a minute from now, so a live match is never more than
+ * thirty seconds behind. Otherwise everything here waits for every fifth minute and asks once.
  *
  * The alerts ride on the same minute (`alerts.check`), so that one job wakes once a minute
  * and not two.
@@ -449,6 +472,8 @@ export const tick = internalMutation({
     const source = await ctx.db.query("source").first();
     if (source?.kind !== "live" || source.loading) return;
     const now = Date.now();
+    const quick = await quickPace(ctx, now);
+    if (!quick && Math.floor(now / MINUTE) % RESTING !== 0) return;
     const esports = await underWay(ctx, "ps-");
     // Chess of the tiers followed half-minutely; the lower tiers are looked at on their own
     // (`lichess.minor`), so a game of theirs under way does not wake the half-minutely look.
@@ -503,7 +528,7 @@ export const tick = internalMutation({
       chess ||
       round ||
       due.some((r) => r.key.startsWith("lichess-") && !r.minor && !r.doc.withdrawn);
-    for (const delay of [0, 30_000]) {
+    for (const delay of quick ? [0, 30_000] : [0]) {
       if (panda) await ctx.scheduler.runAfter(delay, internal.pandascore.refresh, {});
       // Chess once a minute: a game's own page follows Lichess's stream move by move, and the
       // lists need only where each game stands. It halves what is asked of Lichess and Convex.

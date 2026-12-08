@@ -253,6 +253,8 @@ describe("the lower tiers while they are played", () => {
         minor: true,
         doc: { ...m, tournamentId: "lichess-open" },
       });
+      // Someone is looking, so the minute's job does not rest.
+      await ctx.db.insert("viewers", { at: Date.now() });
     });
     expect(await t.query(internal.lichess.liveTours, {})).toEqual([]);
     await t.mutation(internal.ingest.tick, {});

@@ -25,7 +25,7 @@
 // milliseconds of CPU for each request, and the pictures are drawn by the backend.
 
 import { SITE } from "@bearing/domain/seo";
-import { type Context as Edge, storeOf } from "./_edge.js";
+import { BROWSER, type Context as Edge, READER, storeOf } from "./_edge.js";
 
 /** What is given here. Without `env` and `waitUntil` nothing is kept, and the backend is asked each time. */
 interface Context {
@@ -58,6 +58,9 @@ const PICTURE = new RegExp(`^/og/(${KINDS})/([^/]+)\\.(jpg|png)$`);
 /** The app's own addresses (see `public/_redirects`). */
 const PAGE =
   /^\/(?:|schedule|rankings|compare|search|settings|sign-in|following(?:\/add)?|(?:match|team|player|tournament|ranking|org|season|game|eras)\/[^/]+)\/?$/;
+
+/** A game of the chess archive, by the id the history files give it (as `convex/seoHttp.ts`). */
+const ARCHIVED = /^\/game\/[A-Za-z0-9_-]{8,16}\/?$/;
 
 /** The page a shared address is, as the backend names it, and its address without the noise. */
 export interface ShareTarget {
@@ -145,17 +148,6 @@ function attr(value: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
-
-/**
- * Programs that read pages, by what they call themselves: search engines, previews, tools.
- * No name of a company is in it on its own: the Bing, Yandex, Baidu and DuckDuckGo apps are
- * browsers that people open pages in, and their crawlers all call themselves a bot or a spider.
- */
-const READER =
-  /bot|crawl|spider|slurp|preview|fetch|scrap|monitor|lighthouse|headless|facebookexternalhit|whatsapp|embedly|google-|-google|googleother|googleproducer|curl|wget|python|node|okhttp|java\b/i;
-
-/** What a browser calls itself, as far as that goes. */
-const BROWSER = /^Mozilla\/5\.0 \(.*(AppleWebKit|Gecko)\//;
 
 /**
  * Whether the request is someone opening the app in a browser: it does not name itself a
@@ -277,6 +269,10 @@ export async function onRequest(context: Context): Promise<Response> {
 
   const head = request.method === "HEAD";
   if (!PAGE.test(url.pathname) || (request.method !== "GET" && !head)) return next();
+  // A game of the chess archive is drawn from the history files, and the backend writes nothing
+  // out for it (`convex/seoHttp.ts`): it is not asked. Millions of such pages, read by search
+  // engines one by one, were each a call to the backend that changed nothing.
+  if (ARCHIVED.test(url.pathname)) return next();
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
   const target = shareTarget(url);
 

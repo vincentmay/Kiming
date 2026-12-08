@@ -198,7 +198,8 @@ http.route({
 /**
  * GET /world.json: the snapshot of the world every screen starts from (`edge.ts`). Asked for by
  * the app's own server at Cloudflare (`functions/data/world.json.ts`), which keeps the answer for
- * everyone for a few minutes; nothing else should keep it, hence `no-store` here.
+ * everyone for a few minutes, and by the app itself only when that server cannot answer; nothing
+ * else should keep it, hence `no-store` here.
  */
 http.route({
   path: "/world.json",
@@ -220,8 +221,28 @@ http.route({
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
+        // The app asks here itself when there is no edge (`src/lib/world.tsx`, `fromStore`).
+        "Access-Control-Allow-Origin": "*",
         "X-Generated-At": String(snapshot.generatedAt),
       },
+    });
+  }),
+});
+
+// ---- Whether anyone is looking ----
+
+/**
+ * POST /here: a person has Kiming open (`viewers.ts`). Sent by the edge when a person asks it for
+ * the world, and by the app itself where there is no edge (a beacon, which reads no answer).
+ */
+http.route({
+  path: "/here",
+  method: "POST",
+  handler: httpAction(async (ctx) => {
+    await ctx.runMutation(internal.viewers.seen, {});
+    return new Response(null, {
+      status: 204,
+      headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" },
     });
   }),
 });

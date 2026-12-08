@@ -62,6 +62,7 @@ import type * as squads from "../squads.js";
 import type * as startgg from "../startgg.js";
 import type * as validators from "../validators.js";
 import type * as valve from "../valve.js";
+import type * as viewers from "../viewers.js";
 import type * as watchLater from "../watchLater.js";
 import type * as webpush from "../webpush.js";
 import type * as wikidata from "../wikidata.js";
@@ -129,6 +130,7 @@ declare const fullApi: ApiFromModules<{
   startgg: typeof startgg;
   validators: typeof validators;
   valve: typeof valve;
+  viewers: typeof viewers;
   watchLater: typeof watchLater;
   webpush: typeof webpush;
   wikidata: typeof wikidata;

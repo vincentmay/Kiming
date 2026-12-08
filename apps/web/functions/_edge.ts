@@ -29,6 +29,46 @@ export interface Context {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+/**
+ * Programs that read pages, by what they call themselves: search engines, previews, tools.
+ * No name of a company is in it on its own: the Bing, Yandex, Baidu and DuckDuckGo apps are
+ * browsers that people open pages in, and their crawlers all call themselves a bot or a spider.
+ */
+export const READER =
+  /bot|crawl|spider|slurp|preview|fetch|scrap|monitor|lighthouse|headless|facebookexternalhit|whatsapp|embedly|google-|-google|googleother|googleproducer|curl|wget|python|node|okhttp|java\b/i;
+
+/** What a browser calls itself, as far as that goes. */
+export const BROWSER = /^Mozilla\/5\.0 \(.*(AppleWebKit|Gecko)\//;
+
+/** Whether a request comes from a browser a person uses, as far as what it calls itself goes. */
+export function byPerson(request: Request): boolean {
+  const agent = request.headers.get("User-Agent") ?? "";
+  return !READER.test(agent) && BROWSER.test(agent);
+}
+
+/**
+ * Tell the backend that a person is looking (`/here`, `convex/viewers.ts`), which keeps the live
+ * sources at their quick pace: at most once in five minutes from this location, however many
+ * people it answers. Nobody waits for it.
+ */
+export function noteViewer(context: Context, origin: string, bucket: number): void {
+  const cache = edgeCache();
+  const key = new Request(`${origin}/__here?b=${bucket}`);
+  context.waitUntil(
+    (async () => {
+      if (await cache.match(key)) return;
+      await cache.put(
+        key,
+        new Response("1", { headers: { "Cache-Control": "public, max-age=300" } }),
+      );
+      await fetch(`${storeOf(context.env)}/here`, {
+        method: "POST",
+        signal: AbortSignal.timeout(10_000),
+      });
+    })().catch(() => undefined),
+  );
+}
+
 /** Cloudflare's cache at this location; it is shared by everyone this location answers. */
 function edgeCache(): Cache {
   return (caches as unknown as { default: Cache }).default;
@@ -42,17 +82,25 @@ export function storeOf(env: Context["env"] | undefined): string {
  * The answer kept under `key`, or else the one `ask` gets, kept for `keep` seconds. Only a good
  * answer is kept, and, where the source's "there is none" holds for good (`missing`), that one
  * too. `headers` are what the browser is told, whichever it was.
+ *
+ * `also` keeps a fresh answer under a second key, for longer; `first` is a key whose answer is
+ * given, while it holds one, before `key` is even looked at.
  */
 export async function kept(
   context: Context,
   key: string,
-  { keep, missing = false }: { keep: number; missing?: boolean },
+  {
+    keep,
+    missing = false,
+    also,
+    first,
+  }: { keep: number; missing?: boolean; also?: { key: string; keep: number }; first?: string },
   ask: () => Promise<Response>,
   headers: (answer: Response) => Record<string, string>,
 ): Promise<Response> {
   const cache = edgeCache();
   const request = new Request(key);
-  let answer = await cache.match(request);
+  let answer = (first && (await cache.match(new Request(first)))) || (await cache.match(request));
   if (!answer) {
     let fresh: Response;
     try {
@@ -71,6 +119,17 @@ export async function kept(
       },
     });
     context.waitUntil(cache.put(request, answer.clone()));
+    if (also) {
+      const copy = answer.clone();
+      const held = new Headers(copy.headers);
+      held.set("Cache-Control", `public, max-age=${also.keep}`);
+      context.waitUntil(
+        cache.put(
+          new Request(also.key),
+          new Response(copy.body, { status: copy.status, headers: held }),
+        ),
+      );
+    }
   }
   const out = new Headers(answer.headers);
   for (const [name, value] of Object.entries(headers(answer))) out.set(name, value);
