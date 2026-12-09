@@ -80,22 +80,34 @@ The README lists the rest (backend, account and public-site checks, makers).
 - Push and open PRs only when asked. Branch from `origin/master` and open PRs against `master`.
 - Titles follow the history: `Area: what changed, in plain words`, e.g.
   `Brackets: lines point to the open slot, not to a team already set`. PRs are squash-merged.
-- The body follows `.github/pull_request_template.md`: **Problem** (a sentence or two), **Change**
-  (how you fixed it), **Verification** (your proof: commands and results, repro output, captures;
-  `Tests kept: none` is normal when no test clears the bar above). End with the model and harness
-  that did the work. `gh pr create --body`/`--body-file` and agent PR tools don't apply the
-  template, so use its headings yourself.
-- **UI changes need before/after screenshots** (a short video when motion or timing matters):
-  - Take "before" from the base branch before you change anything, with the same viewport,
-    theme and world as "after". Show the screens the change touches, at phone and wide size when
-    both look different.
-  - Save the PNGs to a folder outside the repo: your harness's browser screenshot (in T3 Code,
+- The body follows `.github/pull_request_template.md`, like T3 Code's, and stays short enough to
+  read in two minutes:
+  - **Problem**: a sentence or two for the owner, what happened and what should happen. Not a list
+    of files.
+  - **Change**: how you fixed it, a short paragraph or a few bullets. Choices you made without
+    asking go in a short **Decisions:** list at its end, then one **Surfaces:** line saying which of
+    "Hit every surface" applied.
+  - **Verification**: your proof (commands and results, repro output, captures; `Tests kept: none`
+    is normal when no test clears the bar above), what you could not check, and the screenshots.
+  - The last line names the model and harness that did the work. No other headings, nothing after
+    that line. Detail belongs in the code, docs or commits, not in the PR.
+  - `gh pr create --body`/`--body-file` and agent PR tools don't apply the template, so write its
+    headings yourself.
+- **UI changes need before/after screenshots**, and a short video (Playwright `recordVideo`) when
+  motion, gestures, keyboard flows or timing matter:
+  - Take "before" from the base branch before you change anything, with the same viewport, theme and
+    world as "after". Every "after" has its "before" (write "new" for a screen that did not exist).
+    Show the screens the change touches, at phone and wide size when both look different.
+  - Save the files to a folder outside the repo: your harness's browser screenshot (in T3 Code,
     `preview_snapshot` with `save=true`), Playwright, or `node scripts/app-shots.mjs <folder>`.
-  - Upload them with gh, which works from any harness:
-    `gh pr create --attach '<folder>/before.png#Live, before'` or
-    `gh pr edit <n> --attach '<folder>/after.png#Live, after'` (gh 2.105 or newer). gh puts them in
-    the PR body as GitHub attachments. Agent PR tools such as T3 Code's `pull_request_create`
-    can't attach files.
+  - Write the body to `<folder>/body.md` with a before/after table that names the local files, in
+    Verification:
+    `| ![Live, 1440 light, before](before-live.png) | ![Live, 1440 light, after](after-live.png) |`
+  - Upload with gh, which works from any harness (gh 2.105 or newer):
+    `gh pr create --body-file <folder>/body.md --attach <folder>/before-live.png --attach <folder>/after-live.png`,
+    or `gh pr edit <n> --body-file … --attach …` later. gh uploads each file and swaps the link into
+    the table. A file the body does not name is appended after your last line, so name every file.
+    Agent PR tools such as T3 Code's `pull_request_create` can't attach files.
   - Never commit PR-only screenshots, and don't use the old `pr-assets` branch for new PRs.
 - One request is one PR. Split only when asked.
 - When babysitting, wait on CI and reviews with your harness's PR watcher (`watch_pull_request`
