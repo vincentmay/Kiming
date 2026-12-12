@@ -7,8 +7,8 @@
 //   CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… node scripts/usage-watch.mjs
 //
 // The key is a production deploy key of the Convex project; the token needs Account Analytics
-// Read only. Either half is skipped, and says so, when its key or token is missing. On 8 December
-// 2026 a crawler spent both plans in a day, and the first sign was Convex switching Kiming off.
+// Read only. A key or token that is missing is a failure too: for its first days this job had none,
+// passed every morning, and said nothing while a crawler spent both plans (8 to 12 December 2026).
 
 import { appendFileSync } from "node:fs";
 
@@ -35,7 +35,8 @@ const num = (n, unit = "") =>
 async function convex() {
   say("## Convex");
   if (!env.CONVEX_URL || !env.CONVEX_USAGE_KEY) {
-    say("Skipped: `CONVEX_URL` or `CONVEX_USAGE_KEY` is not set.");
+    say("Not checked: `CONVEX_URL` or `CONVEX_USAGE_KEY` is not set.");
+    failed = true;
     return;
   }
   const response = await fetch(`${env.CONVEX_URL.replace(/\/+$/, "")}/api/v1/get_current_usage`, {
@@ -80,7 +81,8 @@ async function convex() {
 async function cloudflare() {
   say("## Cloudflare Workers and Pages Functions");
   if (!env.CLOUDFLARE_ACCOUNT_ID || !env.CLOUDFLARE_API_TOKEN) {
-    say("Skipped: `CLOUDFLARE_ACCOUNT_ID` or `CLOUDFLARE_API_TOKEN` is not set.");
+    say("Not checked: `CLOUDFLARE_ACCOUNT_ID` or `CLOUDFLARE_API_TOKEN` is not set.");
+    failed = true;
     return;
   }
   const today = new Date(new Date().toISOString().slice(0, 10));
@@ -139,6 +141,6 @@ const report = lines.join("\n");
 console.log(report);
 if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${report}\n`);
 if (failed) {
-  console.error("\nA free plan's allowance is at risk: see above.");
+  console.error("\nA free plan's allowance is at risk, or could not be checked: see above.");
   process.exit(1);
 }

@@ -147,7 +147,9 @@ cd apps/web && pnpm dlx wrangler pages deploy dist --project-name kiming --branc
 `apps/web/.env.production.local` (not in the repository) holds the production values of the
 `VITE_` variables: the address of the production deployment and the publishable key of Clerk's
 production instance. The Pages upload runs from `apps/web` so that its `functions/` (the shared
-snapshot and link previews) go with it. Wrangler asks for a sign-in to Cloudflare the first time.
+snapshot and link previews) go with it. The Pages project has the R2 bucket `kiming-history` bound
+as `SHARED` (Settings → Bindings), where the functions keep the one copy of the snapshot that all
+Cloudflare locations share; without the binding each location asks the backend itself. Wrangler asks for a sign-in to Cloudflare the first time.
 
 Kiming is meant to stay within the free plans of Convex and Cloudflare. Once a day
 `.github/workflows/usage.yml` (`scripts/usage-watch.mjs`) compares the usage with them and fails,

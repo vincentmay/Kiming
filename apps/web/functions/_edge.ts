@@ -22,9 +22,25 @@ export const AGENT = "Kiming/1.0 (https://kiming.vincentmay.com; non-commercial)
  */
 const EDGE = "X-Kiming-Edge";
 
+/** As much of an R2 bucket's binding as is used here. */
+export interface Bucket {
+  get(
+    key: string,
+  ): Promise<{ body: ReadableStream; customMetadata?: Record<string, string> } | null>;
+  put(
+    key: string,
+    value: ArrayBuffer,
+    options: {
+      httpMetadata: { contentType: string; cacheControl: string };
+      customMetadata: Record<string, string>;
+    },
+  ): Promise<unknown>;
+}
+
 export interface Context {
   request: Request;
-  env: { CONVEX_SITE_URL?: string };
+  /** `SHARED` is the bucket `kiming-history`, bound in the Pages project's settings. */
+  env: { CONVEX_SITE_URL?: string; SHARED?: Bucket };
   params: Record<string, string | string[]>;
   waitUntil(promise: Promise<unknown>): void;
 }

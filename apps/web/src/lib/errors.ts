@@ -77,6 +77,12 @@ function partsOf(thrown: unknown): { message: string; frame: string } {
   }
 }
 
+/**
+ * The store saying that it failed itself. Its own log has that, and the report would go to the
+ * very store that is failing: while it was switched off, every page opened sent it three.
+ */
+const STORE_FAILED = /^\w*Error: \[CONVEX [^\]]*\][^\n]*Server Error/;
+
 const sent = new Set<string>();
 
 /** Whether this device may send another today; counted as it says yes. */
@@ -99,7 +105,7 @@ export function reportError(thrown: unknown, kind: ErrorKind): void {
   try {
     const { message, frame } = partsOf(thrown);
     // An error in another site's script says only this, and nothing to act on.
-    if (!message || message === "Script error.") return;
+    if (!message || message === "Script error." || STORE_FAILED.test(message)) return;
     const id = `${message}\n${frame}`;
     if (sent.has(id) || sent.size >= PER_PAGE) return;
     sent.add(id);
