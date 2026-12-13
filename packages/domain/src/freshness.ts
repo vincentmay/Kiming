@@ -34,6 +34,14 @@ export function bucketOf(now: number): number {
   return Math.floor(now / BUCKET);
 }
 
+/**
+ * Where the one copy of the snapshot that every Cloudflare location shares is kept, in the bucket
+ * behind `HISTORY_HOST`: by the store it is from, so that no copy of the app takes another's.
+ */
+export function snapshotKey(store: string): string {
+  return `live/${new URL(store).host}/world.json`;
+}
+
 /** When the snapshot current at `now` gives way to the next. */
 export function nextBucketAt(now: number): number {
   return (bucketOf(now) + 1) * BUCKET;

@@ -1,6 +1,8 @@
 import { Atlas, type Follow, type Mark, type Match, type World } from "@bearing/domain";
 import { SAMPLE_FOLLOWS, SAMPLE_NOW } from "@bearing/domain/sample/follows";
+import { HISTORY_HOST } from "@bearing/domain/chess-history";
 import {
+  DAY,
   type Seen,
   SLOT,
   bucketOf,
@@ -9,6 +11,7 @@ import {
   mergeMatches,
   nextBucketAt,
   recentWindow,
+  snapshotKey,
   stillShown,
 } from "@bearing/domain/freshness";
 import { convexQuery } from "@convex-dev/react-query";
@@ -85,7 +88,7 @@ const snapshotQuery = queryOptions({
   queryKey: ["world", "snapshot", storeName],
   queryFn: async (): Promise<WorldSnapshot> => {
     const bucket = bucketOf(Date.now());
-    const snapshot = (await fromEdge(bucket)) ?? (await fromStore());
+    const snapshot = (await fromEdge(bucket)) ?? (await fromCopy()) ?? (await fromStore());
     // While the store is being reloaded it reads as empty; a world on screen stays there. It is
     // asked to go on: a load that got stuck is begun again (`sample.wake`).
     if (!snapshot.frame.ready) {
@@ -115,6 +118,28 @@ async function fromEdge(bucket: number): Promise<WorldSnapshot | null> {
   // How old it is was said by the edge's clock, which this device's need not agree with.
   const age = Number(response.headers.get("X-Age")) || 0;
   return { frame: body.frame, settled: body.settled, asOf: Date.now() - age };
+}
+
+/**
+ * The copy all of Cloudflare's locations share, as a plain file, for when the edge is not there:
+ * reading it costs neither Cloudflare's allowance nor the store's. On a day whose allowance was
+ * spent, every page opened had the store put the whole world together afresh instead, which then
+ * spent the store's as well (8 to 12 December 2026). The allowance is back within a day, so a
+ * copy up to a day old will do; what has happened around now comes live from the store anyway.
+ */
+async function fromCopy(): Promise<WorldSnapshot | null> {
+  if (!siteUrl || !import.meta.env.PROD) return null;
+  const response = await fetch(`${HISTORY_HOST}/${snapshotKey(siteUrl)}`, {
+    signal: AbortSignal.timeout(TIMEOUT),
+  }).catch(() => null);
+  const body = await json<{ generatedAt: number; frame: Frame; settled: Match[] }>(response);
+  if (!body || Date.now() - body.generatedAt > DAY) return null;
+  tellLooking();
+  return {
+    frame: body.frame,
+    settled: body.settled,
+    asOf: Math.min(Date.now(), body.generatedAt),
+  };
 }
 
 /** How often at most the app tells the store itself that someone is looking. */

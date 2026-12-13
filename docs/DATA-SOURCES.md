@@ -918,7 +918,7 @@ for November when this was written.
 
 Since 2026-11-28 the shared data (the last sixty days and what is settled) is one snapshot,
 `/data/world.json`, built from cached Convex queries and kept at Cloudflare's edge in five-minute
-buckets, so that visitors do not each read the store; only the live overlay and account data are
+buckets, with one copy in R2 that every location shares, so that visitors do not each read the store; only the live overlay and account data are
 Convex subscriptions. Reads fell from 7.6 GB on 2026-11-28 to about 1.3 GB a day after it. The
 account is on Convex's pay-as-you-go plan.
 

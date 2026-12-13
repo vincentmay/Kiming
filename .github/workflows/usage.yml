@@ -4,8 +4,8 @@
 #
 # Secrets: CONVEX_USAGE_KEY (a production deploy key of the Convex project: Convex has no key that
 # only reads, so the job runs on a schedule only, on master, and pins what it runs) and
-# CLOUDFLARE_API_TOKEN (Account Analytics Read). Variable: CLOUDFLARE_ACCOUNT_ID. A half whose
-# secret is missing is skipped. The repository is public, so the run costs no Actions minutes.
+# CLOUDFLARE_API_TOKEN (Account Analytics Read). Variable: CLOUDFLARE_ACCOUNT_ID. A missing one
+# fails the run. The repository is public, so the run costs no Actions minutes.
 name: usage
 
 on:

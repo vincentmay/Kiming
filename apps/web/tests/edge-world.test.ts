@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import type { Bucket } from "../functions/_edge.js";
 import { onRequestGet } from "../functions/data/world.json.js";
 
 /**
  * The edge's snapshot (`functions/data/world.json.ts`): a person asking tells the backend that
  * someone is looking, once in five minutes from each location; a program is given the last
  * snapshot the location holds, and never has the backend put one together while there is one.
+ * All locations share one copy in R2, which also stands in for a backend that fails.
  */
 
 const STORE = "https://gallant-raccoon-896.convex.site";
@@ -15,6 +17,22 @@ const SEARCH =
 
 let asked: string[] = [];
 let pending: Promise<unknown>[] = [];
+/** What the backend answers with when asked for the world. */
+let status = 200;
+
+/** The bucket every location shares, as far as it is used here. */
+function bucket(): Bucket {
+  const held = new Map<string, { body: ArrayBuffer; customMetadata: Record<string, string> }>();
+  return {
+    async get(key) {
+      const found = held.get(key);
+      return found ? { ...found, body: new Response(found.body).body! } : null;
+    },
+    async put(key, body, { customMetadata }) {
+      held.set(key, { body, customMetadata });
+    },
+  };
+}
 
 /** Cloudflare's cache at one location, as far as it is used here. */
 function location() {
@@ -29,12 +47,12 @@ function location() {
   };
 }
 
-async function ask(agent: string) {
+async function ask(agent: string, SHARED?: Bucket) {
   const response = await onRequestGet({
     request: new Request("https://kiming.vincentmay.com/data/world.json?b=1", {
       headers: { "User-Agent": agent },
     }),
-    env: {},
+    env: { SHARED },
     params: {},
     waitUntil: (promise) => pending.push(promise),
   });
@@ -45,6 +63,7 @@ async function ask(agent: string) {
 
 beforeEach(() => {
   asked = [];
+  status = 200;
   vi.useFakeTimers();
   vi.setSystemTime(Date.parse("2026-12-08T20:01:00Z"));
   vi.stubGlobal("caches", { default: location() });
@@ -52,6 +71,7 @@ beforeEach(() => {
     asked.push(url.replace(STORE, ""));
     if (url.endsWith("/here")) return new Response(null, { status: 204 });
     return new Response(JSON.stringify({ frame: {}, settled: [] }), {
+      status,
       headers: { "X-Generated-At": String(Date.now()) },
     });
   });
@@ -82,5 +102,36 @@ describe("the edge's snapshot", () => {
     // A person in the same minutes is given the snapshot of now.
     await ask(PERSON);
     expect(asked).toEqual(["/world.json", "/world.json", "/here"]);
+  });
+
+  test("the backend is asked once for all locations", async () => {
+    const shared = bucket();
+    await ask(PERSON, shared);
+    vi.stubGlobal("caches", { default: location() });
+    expect((await ask(PERSON, shared)).status).toBe(200);
+    expect(asked.filter((path) => path === "/world.json")).toHaveLength(1);
+    vi.setSystemTime(Date.parse("2026-12-08T20:06:00Z"));
+    await ask(PERSON, shared);
+    expect(asked.filter((path) => path === "/world.json")).toHaveLength(2);
+  });
+
+  test("a backend that fails leaves the shared copy standing for a day, and says its age", async () => {
+    const shared = bucket();
+    await ask(PERSON, shared);
+    status = 500;
+    vi.setSystemTime(Date.parse("2026-12-09T08:01:00Z"));
+    const old = await ask(PERSON, shared);
+    expect(old.status).toBe(200);
+    expect(Number(old.headers.get("X-Age"))).toBe(12 * 3_600_000);
+    vi.setSystemTime(Date.parse("2026-12-09T20:02:00Z"));
+    expect((await ask(PERSON, shared)).status).toBe(502);
+  });
+
+  test("a backend being loaded is believed", async () => {
+    const shared = bucket();
+    await ask(PERSON, shared);
+    status = 503;
+    vi.setSystemTime(Date.parse("2026-12-08T20:06:00Z"));
+    expect((await ask(PERSON, shared)).status).toBe(503);
   });
 });
