@@ -92,6 +92,11 @@ export function rosterMarksOf(
   const teams = new Map<string, TeamRoster>();
   /** Each player's latest series: when, and for whom. */
   const latest = new Map<string, { at: number; team: string }>();
+  /**
+   * When each player left each team they played for: their first series for another team after
+   * their last for it. Playing for the team again takes the entry out.
+   */
+  const left = new Map<string, Map<string, number>>();
   for (const r of sorted) {
     r.teams.forEach((team, i) => {
       const state = teams.get(team) ?? { lastAt: r.at };
@@ -107,24 +112,34 @@ export function rosterMarksOf(
         state.last = current;
       }
       if (state.sinceRebuild !== undefined) state.sinceRebuild++;
-      for (const p of lineup ?? []) latest.set(p, { at: r.at, team });
+      for (const p of lineup ?? []) {
+        const was = latest.get(p);
+        const moves = left.get(p) ?? new Map<string, number>();
+        left.set(p, moves);
+        moves.delete(team);
+        if (was && was.team !== team) moves.set(was.team, r.at);
+        latest.set(p, { at: r.at, team });
+      }
     });
   }
   const out = new Map<string, RosterMark>();
   for (const [team, state] of teams) {
     const mark: RosterMark = {};
-    // The players of its last line-up seen since for another team, by that team.
+    // The players of its last line-up who left it after its last series, by the team each plays
+    // for now. A team that played on after they left (with players Kiming was not told of) has
+    // not lost them since: its last line-up is only the last one known.
     const gone = new Map<string, { count: number; at: number }>();
     for (const p of state.last ?? []) {
+      const at = left.get(p)?.get(team);
       const seen = latest.get(p);
-      if (!seen || seen.team === team || seen.at <= state.lastAt) continue;
+      if (at === undefined || at <= state.lastAt || !seen || seen.team === team) continue;
       const g = gone.get(seen.team) ?? { count: 0, at: 0 };
       g.count++;
       g.at = Math.max(g.at, seen.at);
       gone.set(seen.team, g);
     }
-    const left = [...gone.values()].reduce((sum, g) => sum + g.count, 0);
-    if (left >= core) {
+    const count = [...gone.values()].reduce((sum, g) => sum + g.count, 0);
+    if (count >= core) {
       // Where most of them went; between equals, where one played last.
       mark.left = [...gone.entries()].sort(
         ([x, a], [y, b]) => b.count - a.count || b.at - a.at || x.localeCompare(y),

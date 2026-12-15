@@ -138,6 +138,23 @@ describe("strengths (§4.5)", () => {
       for (let j = i + 3; j < truth.length; j++) expect(fitted[j]!).toBeGreaterThan(fitted[i]!);
   });
 
+  test("a team that keeps its players is as sure with their parts as without (RATINGS-V2.md §4.12)", () => {
+    // The same maps inform the team's part and its players': they count once for the side.
+    const { results, end } = league(9);
+    const lineup = (team: string) => [1, 2, 3, 4, 5].map((i) => `${team}-p${i}`);
+    const withPlayers = results.map((r) => ({
+      ...r,
+      lineups: [lineup(r.teams[0]), lineup(r.teams[1])] as const,
+    }));
+    const on = strengthsOf(withPlayers, end);
+    const off = strengthsOf(results, end, { playerSd: 0 });
+    for (const x of off.strengths()) {
+      const ratio = on.strength(x.team)!.deviation / x.deviation;
+      expect(ratio).toBeGreaterThan(0.9);
+      expect(ratio).toBeLessThan(1.1);
+    }
+  });
+
   test("results after the moment fitted for are not used", () => {
     const { results, end } = league(5);
     const half = results[Math.floor(results.length / 2)]!.at;

@@ -237,6 +237,12 @@ export function SystemTabs({
 const FIRST = 20;
 
 /**
+ * Kiming's places looked up while a table is closed (`useSystems`): its first rows, and the
+ * charts beside it, which reach further down to find a team another ranking places high.
+ */
+export const LOOKED_UP = 50;
+
+/**
  * A game's whole table in one of its systems, as far down as the system is kept, with what can
  * be drawn from it beside. Without a choice it opens on the table somebody else keeps, where
  * there is one: a team's figure of that ranking leads here.
@@ -252,10 +258,13 @@ export function RankingPage({
   league?: string;
 }) {
   const own = useBoard();
-  const { systems, board, waiting } = useSystems(own, discipline, league);
+  const [open, setOpen] = useState(false);
+  const { systems, board, waiting } = useSystems(own, discipline, {
+    league,
+    shown: open ? Infinity : LOOKED_UP,
+  });
   const names = useLeagueNames(discipline);
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const { atlas } = board;
   if (!systems.length) {
     if (waiting) return <Waiting inner at="ranking" />;

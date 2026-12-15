@@ -120,7 +120,7 @@ describe("writing results", () => {
     const t = convexTest(schema, modules);
     await t.run(async (ctx) => {
       await writeResult(ctx, series("ps-match-1", 0), 1);
-      await ctx.db.insert("ratingMeta", { key: "results:cs2", at: 500 });
+      await ctx.db.insert("ratingMeta", { key: "history:cs2", at: 500 });
       const row = await ctx.db.query("results").first();
       await dropResult(ctx, row!);
     });

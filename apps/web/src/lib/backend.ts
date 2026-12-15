@@ -111,3 +111,15 @@ export const siteUrl = siteOf(on);
 /** Clerk's publishable key. Accounts are on only when there is a backend to keep follows in. */
 const key: string | undefined = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 export const clerkKey = convex && key ? key : null;
+
+/**
+ * A list of ids cut into parts of at most `size`, duplicates dropped and the order kept: for a
+ * query that takes only so many at once, asked once per part. The first parts stay the same as
+ * the list grows at its end, so that their answers are reused.
+ */
+export function inParts(ids: readonly string[], size: number): string[][] {
+  const unique = [...new Set(ids)];
+  const out: string[][] = [];
+  for (let i = 0; i < unique.length; i += size) out.push(unique.slice(i, i + size).sort());
+  return out;
+}

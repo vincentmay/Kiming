@@ -213,7 +213,7 @@ export async function dropResult(ctx: MutationCtx, row: Stored) {
   if (row.seen !== undefined) await removeSides(ctx, freshOf(row));
   const meta = await ctx.db
     .query("ratingMeta")
-    .withIndex("by_key", (q) => q.eq("key", `results:${row.game}`))
+    .withIndex("by_key", (q) => q.eq("key", `history:${row.game}`))
     .first();
   if (meta) await ctx.db.patch("ratingMeta", meta._id, { at: 0 });
 }

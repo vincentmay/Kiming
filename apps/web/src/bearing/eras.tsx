@@ -8,7 +8,7 @@ import type { RatingsEras } from "@bearing/domain/ratings-history";
 import { Link } from "@tanstack/react-router";
 import { type CSSProperties, type ReactNode, useMemo } from "react";
 import { useEras } from "../lib/rating-history";
-import { isRated, useTopRatings } from "../lib/ratings";
+import { FIRST, isRated, useTopRatings } from "../lib/ratings";
 import { useArchived } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { Mark, nameOfPlace } from "./charts";
@@ -275,7 +275,9 @@ export function ErasPage({ discipline }: { discipline: string }) {
 
 /** One game's #1 against its #2: the chance per map, never their points side by side. */
 function TopTwoRow({ game, board: own }: { game: DisciplineId; board: Board }) {
-  const top = useTopRatings(game);
+  const listed = useTopRatings(game, FIRST);
+  // The first two with a number: a greyed team, idle for a while, is listed but not placed.
+  const top = useMemo(() => listed?.filter((r) => !r.idle), [listed]);
   // The two teams' marks and names as the tables show them: Kiming rates teams the screens
   // have not read, which are looked up as the tables look them up (`useSystems`).
   const ids = useMemo(() => top?.slice(0, 2).map((r) => r.team) ?? NONE, [top]);

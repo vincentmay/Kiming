@@ -568,7 +568,7 @@ export default defineSchema({
     /** A team's two parts: the strengths' own rating and the player Elo's (v2 rows). */
     smoother: v.optional(v.number()),
     elo: v.optional(v.number()),
-    /** The model it came from (`teamModelOf`); absent on the rows written before v2's history. */
+    /** The model it came from (`historyModelOf`); absent on the rows written before v2's history. */
     model: v.optional(v.string()),
   }).index("by_key_and_at", ["key", "at"]),
   /**
@@ -724,7 +724,7 @@ export default defineSchema({
     week: v.optional(v.number()),
     file: v.optional(v.id("_storage")),
     mark: v.optional(v.number()),
-    /** A game's row: the model its kept history is of (`teamModelOf`); a new one rebuilds it. */
+    /** A game's row: the model its kept history is of (`historyModelOf`); a new one rebuilds it. */
     model: v.optional(v.string()),
   }).index("by_key", ["key"]),
   /**

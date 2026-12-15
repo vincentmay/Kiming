@@ -11,7 +11,8 @@ import { TopTwo } from "./eras";
 import { Leagues } from "./leagues";
 import { Go } from "./links";
 import { orgById, orgIdOfName, orgSide } from "./orgs";
-import { PlaceRows, SystemTabs, dayOf } from "./ranking";
+import { FIRST } from "../lib/ratings";
+import { LOOKED_UP, PlaceRows, SystemTabs, dayOf } from "./ranking";
 import { CardSky } from "./sky";
 import { type SystemId, formLeaders, placedOnly, rankedGames, useSystems } from "./systems";
 import { Disc, GameIcon, TopCard } from "./ui";
@@ -32,7 +33,7 @@ const MONEY = new Intl.NumberFormat("en", {
  * chosen. On its own (`one`) it shows ten and what can be drawn from them; among all games, five.
  */
 function GameRankings({ own, game, one }: { own: Board; game: DisciplineId; one: boolean }) {
-  const { systems, board, waiting } = useSystems(own, game);
+  const { systems, board, waiting } = useSystems(own, game, { shown: LOOKED_UP, limit: FIRST });
   const [chosen, setChosen] = useState<SystemId | undefined>(undefined);
   const forms = useMemo(
     () => (one ? formLeaders(own.atlas, game, own.now - FORM_DAYS * DAY) : []),
@@ -56,7 +57,10 @@ function GameRankings({ own, game, one }: { own: Board; game: DisciplineId; one:
       ) : null}
       {system && !one ? (
         <Link to="/ranking/$discipline" params={{ discipline: game }} search={{ by: system.id }}>
-          All {system.places.length}
+          {/* Kiming's table is read only as far as `FIRST`: its length is the ranking page's. */}
+          {system.id === "kiming" && system.places.length >= FIRST
+            ? "All"
+            : `All ${system.places.length}`}
           <ChevronRight size={15} aria-hidden />
         </Link>
       ) : null}

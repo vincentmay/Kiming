@@ -10,7 +10,7 @@ import { type Rated, confident } from "../rating.ts";
 import { type Speed, CHESS_MODEL, chessOutcome } from "./chess.ts";
 import { CHESS_LIVE_MODEL, LIVE } from "./chess-live.ts";
 import { PLAYER_ELO, eloMap } from "./elo.ts";
-import { FIRM, type Forecast, RECENT, SCALE, UNKNOWN, forecastOf } from "./forecast.ts";
+import { DRIFT, FIRM, type Forecast, RECENT, SCALE, UNKNOWN, forecastOf } from "./forecast.ts";
 import { type Outcome, seriesOutcome } from "./series.ts";
 import { STRENGTH_MODEL, type StrengthOptions } from "./strength.ts";
 
@@ -63,13 +63,14 @@ export function isStrength(r: Pick<Rated, "volatility">): boolean {
  */
 export function chanceOf(a: Rated, b: Rated, bestOf: number, now: number): Forecast {
   if (isStrength(a) && isStrength(b)) {
-    // The strengths' own chance, from their own ratings (the shown rating is a blend).
+    // The strengths' own chance, from their own ratings (the shown rating is a blend), each
+    // side's drift since its maps added to its deviation (RATINGS-V2.md §4.12).
     const own = (r: Rated) => ({ rating: r.smoother ?? r.rating, deviation: r.deviation });
     const f = forecastOf(
       own(a),
       own(b),
       bestOf,
-      {},
+      { spread: Math.hypot(a.deviation, b.deviation, DRIFT * Math.SQRT2) },
       { a: now - a.lastPlayed, b: now - b.lastPlayed },
     );
     if (a.elo === undefined || b.elo === undefined) return f;
@@ -191,14 +192,29 @@ function fingerprintOf(value: unknown): string {
 }
 
 /**
+ * How a chance's spread is worked out (RATINGS-V2.md §4.12): both sides' parts as one block, and
+ * each side's drift. Since 2026-12-15; a chance's model, not the history's.
+ */
+const SPREAD = { block: true, DRIFT };
+
+/**
  * The name of the model a chance came from, with a fingerprint of its settings: a chance kept
  * for scoring says which model said it, so that a change of settings shows in the record
  * instead of being mixed in unnoticed. `options` are the game's own (`strengthOptionsFor`).
  */
 export function teamModelOf(strength: boolean, options: Partial<StrengthOptions> = {}): string {
   return strength
-    ? `strengths-elo-${fingerprintOf({ ...STRENGTH_MODEL, ...options, FIRM, UNKNOWN, RECENT, BLEND, PLAYER_ELO })}`
+    ? `strengths-elo-${fingerprintOf({ ...STRENGTH_MODEL, ...options, FIRM, UNKNOWN, RECENT, BLEND, PLAYER_ELO, SPREAD })}`
     : "glicko2-series";
+}
+
+/**
+ * The version of a game's kept history (`ratingHistory`, RATINGS-V2.md §9.3): a new one walks
+ * half a year afresh. The ratings' own settings only: a change of how unsure a chance is
+ * (`SPREAD`) leaves the ratings as they were, and is not worth that walk (§4.12).
+ */
+export function historyModelOf(options: Partial<StrengthOptions> = {}): string {
+  return `strengths-elo-${fingerprintOf({ ...STRENGTH_MODEL, ...options, FIRM, UNKNOWN, RECENT, BLEND, PLAYER_ELO })}`;
 }
 
 export const CHESS_MODEL_NAME = `fide-davidson-${fingerprintOf(CHESS_MODEL)}`;

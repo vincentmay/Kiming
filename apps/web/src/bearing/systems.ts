@@ -331,16 +331,29 @@ export function rankedGames(atlas: Atlas): DisciplineId[] {
  * A game's systems, Kiming's first, and the board to draw them with: Kiming rates teams the
  * screens have not read, whose marks and pages are looked up here. `waiting` while Kiming's
  * ratings are on their way. With `league`, Kiming's table is that group's teams alone.
+ * `shown`: how many of Kiming's places the page draws; only those, and the teams the viewer
+ * follows, are looked up (their marks, pages and trends), however long the table. `limit`:
+ * how much of Kiming's table is read at all (`useTopRatings`); all of it where not given.
  */
 export function useSystems(
   own: Board,
   game: string,
-  league?: string,
+  { league, shown, limit }: { league?: string; shown: number; limit?: number },
 ): { systems: System[]; board: Board; waiting: boolean } {
-  const best = useTopRatings(game);
+  const best = useTopRatings(game, limit);
   const group = useGroupRatings(game, league);
   const top: Rated[] | undefined = league ? group : best;
-  const ids = useMemo(() => top?.map((r) => r.team) ?? NONE, [top]);
+  const { atlas: seen } = own;
+  const ids = useMemo(
+    () =>
+      top
+        ? [
+            ...top.slice(0, shown).map((r) => r.team),
+            ...top.slice(shown).flatMap((r) => (seen.followsCompetitor(r.team) ? [r.team] : [])),
+          ]
+        : NONE,
+    [top, shown, seen],
+  );
   const archived = useArchived(own.atlas, NONE, ids);
   const trends = useStrengthHistories(ids, own.now);
   const names = useLeagueNames(game);
