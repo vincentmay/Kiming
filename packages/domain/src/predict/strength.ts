@@ -771,7 +771,8 @@ export class Strengths {
    * players), inverted as one block, with every other part held where the fit put it, so that a
    * map informs the side's sum once however it is split among the parts. Adding each part's own
    * variance instead counts the maps of a team that keeps its players twice, once for the team
-   * and once for the players, and puts the deviation about √2 too high (RATINGS-V2.md §4.12).
+   * and once for the players, and puts the deviation about √2 too high; for a new line-up it
+   * puts it too low (RATINGS-V2.md §4.12).
    */
   private side(team: string, lineup?: readonly string[] | null, tier?: string) {
     const { mean, unseen, parts } = this.sideParts(team, lineup, tier);
