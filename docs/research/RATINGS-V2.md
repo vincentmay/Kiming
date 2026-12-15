@@ -1056,10 +1056,13 @@ other part held where the fit put it (a slight underestimate of the full cᵀH�
 A map informs the side's sum once, however the fit splits it among the parts.
 
 **The defect.** Before 2026-12-15 each part's own curvature was inverted alone and the variances
-were added: H was taken as diagonal. A team that keeps its players lends the same maps to its own
-part and, a share each, to its players' parts; their parts are strongly tied (large curvature
+were added: H was taken as diagonal, each part's variance the one it has with all the others
+known (1/H_ii), not its own ((H⁻¹)_ii). A team that keeps its players lends the same maps to its
+own part and, a share each, to its players' parts; their parts are strongly tied (large curvature
 between them), and dropping that tie counted the maps twice, so the deviation came out about √2
-too high. On simulated two-year records (30 teams in three regions and two tiers, weekly
+too high. Where players come and go the error is smaller, and for a line-up that is new it ran
+the other way: the few maps its players have played barely tell their parts from the team's, which
+the sum of 1/H_ii hid, so the deviation came out too low. On simulated two-year records (30 teams in three regions and two tiers, weekly
 transfers, rebuilt rosters), against each side's gap to the field's average from the full H⁻¹:
 
 | Deviation shown ÷ exact | Stable rosters | With transfers and rebuilds |
@@ -1099,15 +1102,18 @@ alone is a little better overall but makes Rocket League's chances too sure (tun
 **The gates.** By spread, the chances stay honest up to 280 and the favourite wins less often than
 said beyond it (test, all games, block: 57.2% said, 52.9% won), as v1 §5.1 found: `UNKNOWN` and
 `FIRM` stay. The share of firm chances is about as before (CS2 83% → 82%, League 70% → 68%,
-Valorant 63% → 65%, Siege 58% → 61%). The table's gate (deviation under 75, v1 §5.2) was chosen on
-the doubled deviations and left out teams with a hundred series and more (T1 at ±75 with 146
-series, Karmine Corp in Rocket League at ±82 with 116). The sides the block alone brings under
+Valorant 63% → 65%, Siege 58% → 61%). The table's gate (deviation under 75, v1 §5.2) stays. The sides the block alone brings under
 75 are known as well as the rest: between two sides under 75 on the test window, where one is under
 it only by the block, the chances are as calibrated (slope 1.04 [0.92, 1.17] in CS2 on 1,410
 series, 1.01 in League, 1.00 in Rocket League) as where both were under it before (0.83, 0.89, 0.80);
-those sides had played a median 26 series before (CS2; League 112, Rocket League 11). On the
-production ratings of 2026-12-15 the table grows about as follows: CS2 204 → ~298, League 44 →
-~155, Valorant 41 → ~168, Dota 2 52 → ~77, Siege 8 → ~43, Rocket League 13 → ~21.
+those sides had played a median 26 series before (CS2; League 112, Rocket League 11). Production,
+rated afresh with the block on 2026-12-15 (Rocket League also with start.gg's sets, RATINGS.md
+§15.6, which moved no deviation by more than 2 points), places CS2 204 → 224 teams, League
+44 → 80, Valorant 41 → 61, Dota 2 52 → 54, Siege 8 → 8 and Rocket League 13 → 16. Teams with a new
+line-up now stay out longer: Karmine Corp in Rocket League (116 series, ±82 → ±93) and
+Spacestation (±74 → ±81) each fielded a player in their first event on 2026-12-09. An earlier
+estimate here, which divided the old deviations by √2, promised more (Rocket League ~21) and was
+wrong.
 
 **Left as it is.** Chances worked out from two kept rows (`chanceOf`: compare, seasons) add the two
 deviations and the drift, which counts a region both carry twice; with the internationals that
