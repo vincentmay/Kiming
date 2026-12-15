@@ -539,7 +539,7 @@ const point = v.object({
 const KEPT = (HISTORY_WEEKS + 1) * 7 * DAY;
 
 /**
- * Points, oldest first, of one model (`teamModelOf`). A point is written only after the key's
+ * Points, oldest first, of one model (`historyModelOf`). A point is written only after the key's
  * last one, and only where it would not say the same: a gap in the history means the figure did
  * not move. Points of the key older than the half year kept go as a new one comes (the years
  * before are files on R2). Reads per point: the key's last row and the few that age out.
@@ -571,15 +571,23 @@ export const putHistory = internalMutation({
 
 /**
  * A model's change (RATINGS-V2.md §9.3): the kept history of the teams and groups named goes,
- * so that the walk of the new model writes it afresh. A page of keys at a time; returns whether
- * a key had more rows than one call takes.
+ * so that the walk of the new model writes it afresh, and with `season` their row of that
+ * season, which the walk counts again from its first week (`putSeasons` would add the new count
+ * to the old). A page of keys at a time; returns whether a key had more rows than one call takes.
  */
 export const dropHistory = internalMutation({
-  args: { keys: v.array(v.string()) },
+  args: { keys: v.array(v.string()), season: v.optional(v.string()) },
   returns: v.boolean(),
-  handler: async (ctx, { keys }) => {
+  handler: async (ctx, { keys, season }) => {
     let more = false;
     for (const key of keys) {
+      if (season) {
+        const row = await ctx.db
+          .query("ratingSeasons")
+          .withIndex("by_team_and_season", (q) => q.eq("team", key).eq("season", season))
+          .first();
+        if (row) await ctx.db.delete("ratingSeasons", row._id);
+      }
       const rows = await ctx.db
         .query("ratingHistory")
         .withIndex("by_key_and_at", (q) => q.eq("key", key))
@@ -862,28 +870,37 @@ export const of = query({
 });
 
 /**
+ * Rows a table returns at most: every listed team of the largest table (CS2's, about 300) with
+ * room to spare. A row is about 300 bytes; the pages ask for the logos and trends of only the
+ * rows they show (`useSystems`).
+ */
+const TABLE = 600;
+
+/**
  * A game's table as listed (RATINGS-V2.md §11.3), in rating order: the placed teams with their
- * number and, among them, the greyed ones without (`idle`), fifty rows at most. Until the rows
- * have been written with the table's rules (`listed`), the placed teams alone, as before.
+ * number and, among them, the greyed ones without (`idle`), `TABLE` rows at most, or its
+ * first `limit` (the Rankings tab's cards, which show a few). Until the rows have been written
+ * with the table's rules (`listed`), the placed teams alone, as before.
  */
 export const top = query({
-  args: { game: disciplineId },
+  args: { game: disciplineId, limit: v.optional(v.number()) },
   returns: v.array(rated),
-  handler: async (ctx, { game }) => {
+  handler: async (ctx, { game, limit }) => {
+    const n = Math.max(1, Math.min(TABLE, Math.floor(limit ?? TABLE)));
     let rows = await ctx.db
       .query("ratings")
       .withIndex("by_game_and_listed", (q) => q.eq("game", game).gte("listed", 1))
-      .take(50);
+      .take(n);
     if (!rows.length)
       rows = await ctx.db
         .query("ratings")
         .withIndex("by_game_and_rank", (q) => q.eq("game", game).gte("rank", 1))
-        .take(50);
+        .take(n);
     return rows.map(({ _id, _creationTime, ...doc }) => doc);
   },
 });
 
-/** The placed teams of one group of a game (`tier:a`), best first, a hundred at most. */
+/** The placed teams of one group of a game (`tier:a`), best first, `TABLE` at most. */
 export const group = query({
   args: { game: disciplineId, league: v.string() },
   returns: v.array(rated),
@@ -893,7 +910,7 @@ export const group = query({
       .withIndex("by_game_and_league_and_rank", (q) =>
         q.eq("game", game).eq("league", league).gte("rank", 1),
       )
-      .take(100);
+      .take(TABLE);
     return rows.map(({ _id, _creationTime, ...doc }) => doc);
   },
 });

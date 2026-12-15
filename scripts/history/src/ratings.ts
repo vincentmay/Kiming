@@ -36,7 +36,7 @@ import {
   regionOf,
   strengthOptionsFor,
   successorsOf,
-  teamModelOf,
+  historyModelOf,
   walkDays,
 } from "@bearing/domain/predict";
 import { buildRatingFiles } from "@bearing/domain/ratings-history";
@@ -368,7 +368,7 @@ export async function buildRatings({
         if (!t) teams.set(team, { name: names.get(team) ?? "", first: r.at, last: r.at });
         else t.last = r.at;
       }
-    const model = teamModelOf(true, strengthOptionsFor(g.game));
+    const model = historyModelOf(strengthOptionsFor(g.game));
     const built = buildRatingFiles({
       game: g.game,
       model,

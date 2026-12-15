@@ -9,6 +9,7 @@ import {
   coinChance,
   emptySums,
   fideChance,
+  DRIFT,
   forecastOf,
   pointsOf,
   scoreOf,
@@ -40,7 +41,9 @@ describe("the chance a page shows", () => {
     const a = team("a", 1600);
     const b = team("b", 1500);
     const c = teamChance(a, b, ["a", "b"], "cs2", undefined, 3, NOW)!;
-    expect(c.forecast).toEqual(forecastOf(a, b, 3, {}, { a: DAY, b: DAY }));
+    // Each side's drift since its maps is added to the two deviations (RATINGS-V2.md §4.12).
+    const spread = Math.hypot(a.deviation, b.deviation, DRIFT * Math.SQRT2);
+    expect(c.forecast).toEqual(forecastOf(a, b, 3, { spread }, { a: DAY, b: DAY }));
     expect(c.newcomer).toEqual([false, false]);
   });
 

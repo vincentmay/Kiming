@@ -15,7 +15,7 @@ import {
   strengthsOf,
   successorRows,
   successorsOf,
-  teamModelOf,
+  historyModelOf,
 } from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { v } from "convex/values";
@@ -210,9 +210,14 @@ async function renamesOf(ctx: ActionCtx, game: string, metas: Meta[]): Promise<T
  * afresh, key by key (its rated teams, its tiers and its leagues). Runs once per change of the
  * model: it reads the game's ratings rows and its history rows once.
  */
-async function dropHistoryOf(ctx: ActionCtx, game: string, groups: string[]): Promise<void> {
-  const drop = async (keys: string[]) => {
-    while (await ctx.runMutation(internal.ratings.dropHistory, { keys })) {
+async function dropHistoryOf(
+  ctx: ActionCtx,
+  game: string,
+  groups: string[],
+  season: string,
+): Promise<void> {
+  const drop = async (keys: string[], season?: string) => {
+    while (await ctx.runMutation(internal.ratings.dropHistory, { keys, season })) {
       // A key with more rows than one call takes: again.
     }
   };
@@ -226,7 +231,7 @@ async function dropHistoryOf(ctx: ActionCtx, game: string, groups: string[]): Pr
         paginationOpts: { numItems: 100, cursor },
       },
     );
-    await drop(found.teams);
+    await drop(found.teams, season);
     cursor = found.isDone ? null : found.continueCursor;
   } while (cursor);
 }
@@ -253,7 +258,7 @@ async function inBatches<T>(list: T[], size: number, write: (part: T[]) => Promi
  * played (a few hundred), one for each team and group seen lately on the Monday (a few thousand,
  * as before), the rows older than 27 weeks of each key written to taken out, and one
  * `ratingRecent` row read and rewritten for each team that played. A walk runs once a week,
- * after its Monday; the other days only fit. A new model version (`teamModelOf`) takes a game's
+ * after its Monday; the other days only fit. A new model version (`historyModelOf`) takes a game's
  * kept history out once and walks its half year again.
  */
 export const recompute = internalAction({
@@ -442,14 +447,21 @@ export const rate = internalAction({
 
       // Once a week, the history of the week's days and the week's series. A new model's history
       // is walked afresh, the old one's taken out first (RATINGS-V2.md §9.3).
-      const model = teamModelOf(true, strengthOptionsFor(game));
+      const model = historyModelOf(strengthOptionsFor(game));
       const stale = !walking && kept?.week !== undefined && kept.model !== model;
       if (stale) {
         const groups = await ctx.runQuery(api.ratings.groups, { game });
-        await dropHistoryOf(ctx, game, [
-          ...TIERS.map((t) => `group:${game}:tier:${t}`),
-          ...groups.map((g) => `group:${game}:${g.key}`),
-        ]);
+        // The walk below counts this year's season again from its start (`walkWeeks` counts the
+        // whole years from its first Monday on, which is this one).
+        await dropHistoryOf(
+          ctx,
+          game,
+          [
+            ...TIERS.map((t) => `group:${game}:tier:${t}`),
+            ...groups.map((g) => `group:${game}:${g.key}`),
+          ],
+          String(new Date(monday).getUTCFullYear()),
+        );
       }
       if (kept?.week !== monday || stale) {
         const first = kept?.week === undefined || stale;
@@ -478,11 +490,12 @@ export const rate = internalAction({
         await inBatches(recent, WRITE, (recent) =>
           ctx.runMutation(internal.ratings.putRecent, { game, recent }),
         );
+        // The line-ups' file is left as it is: the daily job may have written a newer one since
+        // this run read it, which writing this one back would delete.
         await ctx.runMutation(internal.ratings.putMeta, {
           key: game,
           at: now,
           week: walked.through,
-          file,
           model,
         });
         if (walked.through < monday)

@@ -1,10 +1,11 @@
 import type { StrengthPoint } from "@bearing/domain/predict";
 import { RATED, type Rated } from "@bearing/domain/rating";
 import { convexQuery } from "@convex-dev/react-query";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { FunctionReturnType } from "convex/server";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
-import { reader } from "./backend";
+import { inParts, reader } from "./backend";
 import { withheldOf } from "./later";
 import { useAtlas } from "./world";
 
@@ -37,22 +38,32 @@ function useWithheld(): Set<string> {
 }
 
 /**
- * A game's table as listed, in rating order (RATINGS-V2.md §11.3): the placed teams with their
- * number and, among them, the greyed ones without (`idle`); undefined while on its way.
+ * The rows of a game's table a page that shows only its first few reads (the Rankings tab's
+ * cards, the top two): a whole table is hundreds of rows, sent again whenever it changes.
  */
-export function useTopRatings(game: string): Rated[] | undefined {
+export const FIRST = 50;
+
+/**
+ * A game's table as listed, in rating order (RATINGS-V2.md §11.3): the placed teams with their
+ * number and, among them, the greyed ones without (`idle`); undefined while on its way. With
+ * `limit`, its first rows only (`FIRST` for a page that shows a few).
+ */
+export function useTopRatings(game: string, limit?: number): Rated[] | undefined {
   const withheld = useWithheld();
-  const top = useTopRated(game);
+  const top = useTopRated(game, limit);
   return useMemo(
     () => (top && withheld.size ? top.filter((r) => !withheld.has(r.team)) : top),
     [top, withheld],
   );
 }
 
-function useTopRated(game: string): Rated[] | undefined {
+function useTopRated(game: string, limit?: number): Rated[] | undefined {
   const rated = isRated(game);
   const stored = useQuery({
-    ...convexQuery(api.ratings.top, { game: rated ? (game as Rated["game"]) : "cs2" }),
+    ...convexQuery(api.ratings.top, {
+      game: rated ? (game as Rated["game"]) : "cs2",
+      ...(limit !== undefined && { limit }),
+    }),
     enabled: !!reader && rated,
   });
   const sample = useQuery({ ...sampleQuery, enabled: !reader && rated });
@@ -60,7 +71,8 @@ function useTopRated(game: string): Rated[] | undefined {
   if (reader) return stored.data;
   return sample.data
     ?.filter((r) => r.game === game && r.listed)
-    .sort((x, y) => x.listed! - y.listed!);
+    .sort((x, y) => x.listed! - y.listed!)
+    .slice(0, limit);
 }
 
 /** The ratings of the teams named, by team; those without one are left out. */
@@ -132,18 +144,29 @@ export function weekly(
   return out;
 }
 
+/** Keys one read of `ratings.history` takes (it takes sixty). */
+const HISTORY_KEYS = 50;
+
+type Histories = FunctionReturnType<typeof api.ratings.history>;
+
+function allHistories(results: { data?: Histories }[]): Histories {
+  return results.flatMap((r) => r.data ?? []);
+}
+
 /**
  * The weekly history of each key named (team ids, or `groupHistoryKey`s), filled week by week
  * up to this week; empty where the store keeps none, as before a deployment that writes them.
  */
 export function useStrengthHistories(keys: string[], now: number): Map<string, StrengthPoint[]> {
-  const wanted = useMemo(() => [...new Set(keys)].sort(), [keys]);
-  const stored = useQuery({
-    ...convexQuery(api.ratings.history, { keys: wanted }),
-    enabled: !!reader && wanted.length > 0,
-    retry: false,
+  const parts = useMemo(() => inParts(keys, HISTORY_KEYS), [keys]);
+  const data = useQueries({
+    queries: parts.map((part) => ({
+      ...convexQuery(api.ratings.history, { keys: part }),
+      enabled: !!reader,
+      retry: false,
+    })),
+    combine: allHistories,
   });
-  const data = stored.data;
   const week = mondayOf(now);
   // A strength moves with every result: not for a team with a result kept to watch later.
   const withheld = useWithheld();

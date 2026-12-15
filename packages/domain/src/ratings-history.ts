@@ -13,7 +13,7 @@
  *     ratings/v1/<game>/y/<year>-<shard>.<hash>.json   those teams' points of one year, both histories
  *     ratings/v1/<game>/eras.<hash>.json         the game's eras: spans, runs at #1, leads
  *
- * A team is in shard `fnv1a(team) % shards`. Each build is of one model (`teamModelOf`); a
+ * A team is in shard `fnv1a(team) % shards`. Each build is of one model (`historyModelOf`); a
  * change of model is a new build whose files sit beside the old ones until its manifest goes up
  * last, so readers switch to it whole. `v1` changes only when old readers could not read a file.
  *
@@ -55,7 +55,7 @@ export function ratingShardOf(team: string, shards: number): number {
 export interface RatingsManifest {
   v: 1;
   game: string;
-  /** The model the files were built with (`teamModelOf`). */
+  /** The model the files were built with (`historyModelOf`). */
   model: string;
   /** When it was built, ISO. */
   built: string;

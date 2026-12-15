@@ -345,9 +345,9 @@ event made from start.gg (2026-11-28) was a Heatseeker cup played one against on
 `results` (`source: "start.gg"`), with each entrant's players read once (one request per fifty
 entrants): an entrant counts as a PandaScore team only by the same name and two of that team's
 players, else by its own players; an event PandaScore has gives only the phases PandaScore has
-none of. The ratings count them only once `STARTGG_RATINGS=on` is set, which waits on a backtest
-with start.gg's own data (docs/research/RATINGS.md §15); `startgg:history` reads the RLCS events
-of a stretch of the past for it, once, by hand.
+none of. The ratings count them since 2026-12-15 (`STARTGG_RATINGS=on`), after a backtest with
+start.gg's own data (docs/research/RATINGS.md §15.6); `startgg:history` reads the RLCS events of
+a stretch of the past, once, by hand.
 
 ## ballchasing.com (Rocket League)
 

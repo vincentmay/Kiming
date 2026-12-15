@@ -19,7 +19,7 @@ const RULES: [string, RegExp][] = [
     /\b(cis|eastern europe|east europe|russia|russian|ukrain|lcl|epic league|pushka|eeu|kazakh|belarus|baltic)\b/,
   ],
   ["mena", /\b(mena|arabian|saudi|middle east|egypt|uae|qatar|kuwait|north africa|superdome)\b/],
-  ["tr", /\b(turkey|turkish|tcl|türkiye)\b/],
+  ["tr", /\b(turkey|turkish|tcl|turkiye)\b/],
   [
     "oce",
     /\b(oceania|oce|oc|anz|australia|australian|new zealand|lco|opl|mel premiership|oceanic)\b/,
@@ -51,7 +51,12 @@ const RULES: [string, RegExp][] = [
 /** The region a series' event names, or undefined (international, unclear, or two regions). */
 export function regionOf(label: string | undefined): string | undefined {
   if (!label) return undefined;
-  const s = label.toLowerCase().replace(/[^a-z0-9.\s&/-]+/g, " ");
+  // Accents folded first ("Türkiye", "México"), then whatever is not a letter is a space.
+  const s = label
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9.\s&/-]+/g, " ");
   // "EU LCS" before "LCS"; "Europe/CIS" names two and stays untagged.
   const hits = new Set<string>();
   for (const [r, re] of RULES) if (re.test(s)) hits.add(r);

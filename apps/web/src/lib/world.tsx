@@ -28,7 +28,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { api } from "../../convex/_generated/api";
 import { useAccountFollows, useAccountMarks, useMarkWriter, useToggleFollow } from "./account";
 import { noteFollow } from "./invite";
-import { reader, siteUrl, storeName } from "./backend";
+import { inParts, reader, siteUrl, storeName } from "./backend";
 import { askEdge, json } from "./edge";
 import { readSnapshot, writeSnapshot } from "./snapshot";
 import { isFollowing, useFollows } from "./follows";
@@ -482,7 +482,8 @@ export function useArchived(
   const wanted = useMemo(
     () => ({
       tournaments: [...new Set(tournaments)].filter((id) => !atlas.tournament(id)).sort(),
-      competitors: [...new Set(competitors)].filter((id) => !atlas.competitor(id)).sort(),
+      // In the order asked, so that a list that grows at its end keeps its first parts.
+      competitors: [...new Set(competitors)].filter((id) => !atlas.competitor(id)),
       organizations: [...new Set(organizations)].sort(),
     }),
     [atlas, tournaments, competitors, organizations],
@@ -490,15 +491,55 @@ export function useArchived(
   const on =
     !!reader &&
     wanted.tournaments.length + wanted.competitors.length + wanted.organizations.length > 0;
-  const { data, isPending } = useQuery({
-    ...convexQuery(api.world.archive, wanted),
-    enabled: on,
+  // The teams and players in parts: one read takes ARCHIVE_IDS of them (with their stints), the
+  // events and organisations go with the first.
+  const parts = useMemo(() => {
+    const teams = inParts(wanted.competitors, ARCHIVE_IDS);
+    return (teams.length ? teams : [[]]).map((competitors, i) => ({
+      tournaments: i ? NONE : wanted.tournaments,
+      competitors,
+      organizations: i ? NONE : wanted.organizations,
+    }));
+  }, [wanted]);
+  const { data, isPending } = useQueries({
+    queries: parts.map((part) => ({ ...convexQuery(api.world.archive, part), enabled: on })),
+    combine: allArchived,
   });
   const merged = useMemo(() => {
     if (!on || !data) return atlas;
     return withRead(atlas, data);
   }, [atlas, data, on]);
   return { atlas: useVeiled(merged), loading: on && isPending };
+}
+
+/** Teams and players one read of `world.archive` is asked for (it takes 200, stints and all). */
+const ARCHIVE_IDS = 50;
+
+type Archived = FunctionReturnType<typeof api.world.archive>;
+
+/**
+ * The parts' answers as one, as far as they have come: a part still on its way adds nothing yet,
+ * so that what was shown stays while a longer list is read. A team or player that two parts
+ * read is kept once.
+ */
+function allArchived(results: { data?: Archived; isPending: boolean }[]): {
+  data: Archived | undefined;
+  isPending: boolean;
+} {
+  const isPending = results.some((r) => r.isPending);
+  const answered = results.flatMap((r) => (r.data ? [r.data] : []));
+  if (!answered.length) return { data: undefined, isPending };
+  const once = <T extends { id: string }>(list: T[]) => [
+    ...new Map(list.map((x) => [x.id, x])).values(),
+  ];
+  return {
+    data: {
+      tournaments: once(answered.flatMap((d) => d.tournaments)),
+      competitors: once(answered.flatMap((d) => d.competitors)),
+      stints: once(answered.flatMap((d) => d.stints ?? [])),
+    },
+    isPending,
+  };
 }
 
 const NONE: string[] = [];

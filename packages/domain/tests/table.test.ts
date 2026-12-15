@@ -167,6 +167,22 @@ describe("the roster core (§5.7)", () => {
     expect(marks.get("a")?.left).toBeUndefined();
   });
 
+  test("the core left, the team played on, and the core's new team played last: not left", () => {
+    // Whether a team lost its core turns on when the players left, not on whether their new
+    // team happened to play after it last did.
+    const marks = rosterMarksOf(
+      "cs2",
+      [
+        played(50, "a", "x", five("a"), five("x")),
+        played(20, "b", "y", [...squad("a", 1, 2, 3), ...squad("b", 4, 5)], five("y")),
+        played(10, "a", "x", undefined, five("x")),
+        played(5, "b", "y", [...squad("a", 1, 2, 3), ...squad("b", 4, 5)], five("y")),
+      ],
+      NOW,
+    );
+    expect(marks.get("a")?.left).toBeUndefined();
+  });
+
   test("a core split over two teams: to where most of them went", () => {
     const marks = rosterMarksOf(
       "cs2",

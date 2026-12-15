@@ -8,6 +8,7 @@ import {
   blendedRating,
   chanceOf,
   eloMap,
+  DRIFT,
   forecastOf,
   playerEloOf,
   ratedOf,
@@ -133,6 +134,24 @@ describe("the player Elo (RATINGS-V2.md §4.10.3)", () => {
     expect(elo.seriesSide("c")).toBeLessThan(1500);
     expect(elo.teamRating("d")).toBeGreaterThan(1500);
   });
+
+  test("a series without its line-up counts for the team's last known one", () => {
+    const won = Array.from({ length: 20 }, (_, i) => ({
+      at: NOW + i * DAY,
+      teams: ["a", "b"] as const,
+      score: [2, 0],
+      winner: 0,
+      lineups,
+    }));
+    const elo = playerEloOf(won);
+    const before = elo.teamRating("a")!;
+    elo.add({ at: NOW + 30 * DAY, teams: ["a", "c"], score: [2, 0], winner: 0 });
+    // The win moves the last line-up's players, and they stay the team's side: not the team
+    // id's own Elo, which has seen only this one series.
+    expect(elo.teamRating("a")).toBeGreaterThan(before);
+    expect(elo.sideOf("a")).toBeCloseTo(elo.teamRating("a")!, 10);
+    expect(elo.teamRating("a")).toBeCloseTo(elo.sideOf("a", lineups[0]), 10);
+  });
 });
 
 describe("the blend (RATINGS-V2.md §4.10.4, §11.1)", () => {
@@ -179,7 +198,7 @@ describe("the blend (RATINGS-V2.md §4.10.4, §11.1)", () => {
       { rating: 1900, deviation: 40 },
       { rating: 1700, deviation: 40 },
       3,
-      {},
+      { spread: Math.hypot(40, 40, DRIFT * Math.SQRT2) },
       { a: DAY, b: DAY },
     );
     const elo = seriesOutcome(eloMap(1600 - 1650), 3);

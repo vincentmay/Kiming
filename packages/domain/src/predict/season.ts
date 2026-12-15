@@ -20,7 +20,7 @@ export interface SeasonSeries {
   at: number;
   /** Whether the team won; absent for a draw, which counts half. */
   won?: boolean;
-  /** The team's chance to win, as forecast before the series. */
+  /** What the team was expected to score, as forecast before the series: its chance to win and half its chance of a draw, as a draw counts half in `won`. */
   chance: number;
   /** The opponent's strength before the series, on the familiar scale. */
   opponent: number;

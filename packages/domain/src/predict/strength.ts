@@ -26,6 +26,7 @@
  */
 
 import {
+  DRIFT,
   FIRM,
   type Forecast,
   RECENT,
@@ -51,7 +52,7 @@ export interface StrengthOptions {
   tierPrior: boolean;
   /** §4.3: how much a map of each tier counts; 1 where not said. */
   tierWeight: Partial<Record<Tier, number>>;
-  /** §5: below which spread, both deviations together on the familiar scale, a chance is firm. */
+  /** §5: below which spread (`Forecast.spread`, in points) a chance is firm. */
   firm: number;
   /** §5: a team not seen for this long gets no firm chance. */
   recent: number;
@@ -178,6 +179,36 @@ interface Rec {
   region: number;
 }
 
+/** One of a side's parts in the fit (a team's, a region's or a player's) and its share of it. */
+interface Part {
+  kind: "team" | "region" | "player";
+  at: number;
+  share: number;
+}
+
+/**
+ * The maps one fit read, kept for how sure a side is (`Strengths.side`): each map's curvature at
+ * the fit, and for each team and each player the maps it played (`at` from `start[i]` up to
+ * `start[i + 1]`).
+ */
+interface FittedMaps {
+  recs: readonly Rec[];
+  curv: Float64Array;
+  homeRegion: Int32Array;
+  teamStart: Int32Array;
+  teamAt: Int32Array;
+  playerStart: Int32Array;
+  playerAt: Int32Array;
+  /** Which block last took each map in (`blockVariance`), so that a map counts once a block. */
+  seen: Int32Array;
+  /** Each team's, region's and player's place in the block being worked out, plus one; else 0. */
+  teamSlot: Int32Array;
+  regionSlot: Int32Array;
+  playerSlot: Int32Array;
+  /** The blocks worked out so far, by their parts and shares: a side is asked for many times. */
+  done: Map<string, number>;
+}
+
 /** What one fit knew of each league, and how to ask how sure a contrast of its parts is. */
 interface LeagueFit {
   /** Where the leagues' parts begin in the fit's vector, and the tiers'. */
@@ -207,6 +238,13 @@ export class Strengths {
   private beta = new Float64Array(0);
   private hGamma = new Float64Array(0);
   private hBeta = new Float64Array(0);
+  /** Each player part's own curvature at the fit (the exact diagonal), for `side`. */
+  private hPlayer = new Float64Array(0);
+  /** The maps of the last fit with their curvatures, and each team's and player's maps among them. */
+  private fitted: FittedMaps | undefined;
+  private indexMaps: () => FittedMaps | undefined = () => undefined;
+  /** Blocks worked out since the fit (`FittedMaps.seen`). */
+  private blocks = 0;
   private wTeam = new Float64Array(0);
   private wPlayer = new Float64Array(0);
   private home = new Int8Array(0);
@@ -275,7 +313,8 @@ export class Strengths {
 
   private lineup(ids: readonly string[] | undefined): Int32Array {
     if (!ids?.length || this.options.playerSd <= 0) return new Int32Array(0);
-    return Int32Array.from(ids, (p) => this.player(p));
+    // A player listed twice is one player: each listing would count as a share of its own.
+    return Int32Array.from(new Set(ids), (p) => this.player(p));
   }
 
   add(s: SeriesPlayed): void {
@@ -711,6 +750,12 @@ export class Strengths {
     // (each gets h/n of a map of curvature h), not the h/n² of the exact diagonal, which would
     // count teammates who always play together as if nothing at all were known of each.
     this.hBeta = mm;
+    this.hPlayer = dg.slice(n, n + m);
+    this.blocks = 0;
+    // The maps indexed by team and player only once a side's deviation is asked for.
+    this.fitted = undefined;
+    this.indexMaps = () =>
+      (this.fitted ??= fittedMaps(recs, curv, NR ? homeRegion : new Int32Array(n).fill(-1), n, m));
     this.wTeam = wTeam;
     this.wPlayer = wPlayer;
     this.home = home;
@@ -721,43 +766,147 @@ export class Strengths {
    * A side's strength and how unsure it is, on the logistic scale: its team's part, its home
    * region's, and its players'. `lineup` null means the team's part alone (no line-up known);
    * undefined means its last line-up, which is right only for a fit as of the latest results.
+   *
+   * How unsure: the curvature of the fit restricted to the side's own parts (team, region,
+   * players), inverted as one block, with every other part held where the fit put it, so that a
+   * map informs the side's sum once however it is split among the parts. Adding each part's own
+   * variance instead counts the maps of a team that keeps its players twice, once for the team
+   * and once for the players, and puts the deviation about √2 too high (RATINGS-V2.md §4.12).
    */
   private side(team: string, lineup?: readonly string[] | null, tier?: string) {
-    const t = this.teams.get(team);
-    const o = this.options;
-    const fresh = () => {
-      const k = TIERS.indexOf(tierOf(tier) ?? "d");
-      return { mean: o.tierPrior ? this.middle[k]! : 0, variance: o.teamSd * o.teamSd };
-    };
-    const base =
-      t === undefined || t >= this.hGamma.length
-        ? fresh()
-        : this.withRegion(t, { mean: this.gamma[t]!, variance: 1 / this.hGamma[t]! });
-    const players =
-      lineup === null
-        ? []
-        : lineup?.length && o.playerSd > 0
-          ? lineup.map((p) => this.players.get(p))
-          : t !== undefined
-            ? [...(this.lastLineup[t] ?? [])]
-            : [];
-    if (!players.length || o.playerSd <= 0) return base;
-    let mean = 0;
-    let variance = 0;
-    for (const q of players) {
-      const known = q !== undefined && q < this.hBeta.length && this.hBeta[q]! > 0;
-      mean += known ? this.beta[q]! : 0;
-      variance += known ? 1 / this.hBeta[q]! : o.playerSd * o.playerSd;
-    }
-    const n = players.length;
-    return { mean: base.mean + mean / n, variance: base.variance + variance / (n * n) };
+    const { mean, unseen, parts } = this.sideParts(team, lineup, tier);
+    return { mean, variance: unseen + this.blockVariance(parts) };
   }
 
-  /** A team's part with its home region's added (RATINGS-V2.md §4.8). */
-  private withRegion(t: number, s: { mean: number; variance: number }) {
-    const g = this.homeRegion[t] ?? -1;
-    if (g < 0 || g >= this.regionMid.length) return s;
-    return { mean: s.mean + this.regionMid[g]!, variance: s.variance + 1 / this.hRegion[g]! };
+  /**
+   * A side's mean on the logistic scale, the variance of the parts the fit has not seen (a team
+   * or players never met: their priors), and the parts it has, each with its share of the side.
+   */
+  private sideParts(team: string, lineup?: readonly string[] | null, tier?: string) {
+    const t = this.teams.get(team);
+    const o = this.options;
+    const known = t !== undefined && t < this.hGamma.length;
+    const players =
+      lineup === null || o.playerSd <= 0
+        ? []
+        : lineup?.length
+          ? [...new Set(lineup)].map((p) => this.players.get(p))
+          : known
+            ? [...(this.lastLineup[t] ?? [])]
+            : [];
+    // The side's parts, each with its share of the side: the team's or a never-seen team's
+    // middle, its home region, and each player at 1/n.
+    let mean: number;
+    let unseen = 0;
+    const parts: Part[] = [];
+    if (known) {
+      mean = this.gamma[t]!;
+      parts.push({ kind: "team", at: t, share: 1 });
+      const g = this.homeRegion[t] ?? -1;
+      if (g >= 0 && g < this.regionMid.length) {
+        mean += this.regionMid[g]!;
+        parts.push({ kind: "region", at: g, share: 1 });
+      }
+    } else {
+      const k = TIERS.indexOf(tierOf(tier) ?? "d");
+      mean = o.tierPrior ? this.middle[k]! : 0;
+      unseen += o.teamSd * o.teamSd;
+    }
+    const n = players.length;
+    for (const q of players) {
+      if (q === undefined || q >= this.hPlayer.length) {
+        unseen += (o.playerSd * o.playerSd) / (n * n);
+        continue;
+      }
+      mean += this.beta[q]! / n;
+      const same = parts.find((p) => p.kind === "player" && p.at === q);
+      if (same) same.share += 1 / n;
+      else parts.push({ kind: "player", at: q, share: 1 / n });
+    }
+    return { mean, unseen, parts };
+  }
+
+  /**
+   * cᵀH⁻¹c for the parts named, H being the fit's curvature among those parts alone: each part's
+   * own (the exact diagonal) and, between two of them, every map both are in, at the product of
+   * their shares of it (− for opposite sides).
+   */
+  private blockVariance(parts: readonly Part[]): number {
+    const size = parts.length;
+    const fitted = size ? this.indexMaps() : undefined;
+    if (!fitted) return 0;
+    const key = parts.map((p) => `${p.kind[0]}${p.at}:${p.share}`).join(",");
+    const known = fitted.done.get(key);
+    if (known !== undefined) return known;
+    const h = new Float64Array(size * size);
+    const kinds = new Int8Array(size);
+    const ats = new Int32Array(size);
+    for (let i = 0; i < size; i++) {
+      const p = parts[i]!;
+      kinds[i] = p.kind === "team" ? 0 : p.kind === "region" ? 1 : 2;
+      ats[i] = p.at;
+      h[i * size + i] =
+        kinds[i] === 0
+          ? this.hGamma[p.at]!
+          : kinds[i] === 1
+            ? this.hRegion[p.at]!
+            : this.hPlayer[p.at]!;
+    }
+    if (size > 1) {
+      // The maps of the side's team and players, each once. Two regions in one block (a chance
+      // between sides of two regions) are also tied by the maps of their other teams, left out
+      // here: the regions' own curvatures dwarf them (0.03% of the deviation in a test).
+      const block = ++this.blocks;
+      const { recs, curv, homeRegion, seen, teamSlot, regionSlot, playerSlot } = fitted;
+      const slots = [teamSlot, regionSlot, playerSlot];
+      for (let i = 0; i < size; i++) slots[kinds[i]!]![ats[i]!] = i + 1;
+      // A map's shares of the block's parts, the parts it touches listed in `touched`.
+      const share = new Float64Array(size);
+      const touched = new Int32Array(size);
+      let count = 0;
+      const touch = (slot: number, by: number) => {
+        if (!slot) return;
+        if (!share[slot - 1]) touched[count++] = slot - 1;
+        share[slot - 1]! += by;
+      };
+      for (let q = 0; q < size; q++) {
+        if (kinds[q] === 1) continue;
+        const start: Int32Array = kinds[q] === 0 ? fitted.teamStart : fitted.playerStart;
+        const at: Int32Array = kinds[q] === 0 ? fitted.teamAt : fitted.playerAt;
+        const end: number = start[ats[q]! + 1]!;
+        for (let j: number = start[ats[q]!]!; j < end; j++) {
+          const k: number = at[j]!;
+          if (seen[k] === block) continue;
+          seen[k] = block;
+          const r = recs[k]!;
+          count = 0;
+          touch(teamSlot[r.a]!, 1);
+          touch(teamSlot[r.b]!, -1);
+          if (homeRegion[r.a]! >= 0) touch(regionSlot[homeRegion[r.a]!]!, 1);
+          if (homeRegion[r.b]! >= 0) touch(regionSlot[homeRegion[r.b]!]!, -1);
+          for (const p of r.la) touch(playerSlot[p]!, 1 / r.la.length);
+          for (const p of r.lb) touch(playerSlot[p]!, -1 / r.lb.length);
+          const c = curv[k]!;
+          for (let x = 0; x < count; x++) {
+            const i = touched[x]!;
+            for (let y = x + 1; y < count; y++) {
+              const j2 = touched[y]!;
+              const add = c * share[i]! * share[j2]!;
+              h[i * size + j2]! += add;
+              h[j2 * size + i]! += add;
+            }
+          }
+          for (let x = 0; x < count; x++) share[touched[x]!] = 0;
+        }
+      }
+      for (let i = 0; i < size; i++) slots[kinds[i]!]![ats[i]!] = 0;
+    }
+    const out = quadInverse(
+      h,
+      Float64Array.from(parts, (p) => p.share),
+    );
+    fitted.done.set(key, out);
+    return out;
   }
 
   /** The region a team plays most of its tagged maps in, as of the last fit. */
@@ -910,6 +1059,21 @@ export class Strengths {
       deviation: SCALE * Math.sqrt(s.variance),
       volatility: 0,
     });
+    // How unsure the gap is: both sides' parts as one block, the second's shares taken away, so
+    // that a part both carry (their region, a player on both) cancels and their maps against
+    // each other count once; and each side's drift since its maps (`DRIFT`).
+    const pa = this.sideParts(a, lineups?.[0], tier);
+    const pb = this.sideParts(b, lineups?.[1], tier);
+    const parts = pa.parts.map((p) => ({ ...p }));
+    for (const p of pb.parts) {
+      const same = parts.find((x) => x.kind === p.kind && x.at === p.at);
+      if (same) same.share -= p.share;
+      else parts.push({ ...p, share: -p.share });
+    }
+    const spread = Math.hypot(
+      SCALE * Math.sqrt(pa.unseen + pb.unseen + this.blockVariance(parts)),
+      DRIFT * Math.SQRT2,
+    );
     const away = (team: string) => {
       const t = this.teams.get(team);
       return t === undefined ? Infinity : now - this.lastPlayed[t]!;
@@ -918,10 +1082,78 @@ export class Strengths {
       g(sa),
       g(sb),
       bestOf,
-      { unit: "map", firm: this.options.firm, recent: this.options.recent },
+      { unit: "map", firm: this.options.firm, recent: this.options.recent, spread },
       { a: away(a), b: away(b) },
     );
   }
+}
+
+/** The maps of a fit, indexed by team and by player (`FittedMaps`). */
+function fittedMaps(
+  recs: readonly Rec[],
+  curv: Float64Array,
+  homeRegion: Int32Array,
+  n: number,
+  m: number,
+): FittedMaps {
+  const index = (count: number, each: (r: Rec, add: (i: number) => void) => void) => {
+    const start = new Int32Array(count + 1);
+    recs.forEach((r) => each(r, (i) => start[i + 1]!++));
+    for (let i = 0; i < count; i++) start[i + 1]! += start[i]!;
+    const fill = start.slice(0, count);
+    const at = new Int32Array(start[count]!);
+    recs.forEach((r, k) => each(r, (i) => (at[fill[i]!++] = k)));
+    return { start, at };
+  };
+  const teams = index(n, (r, add) => {
+    add(r.a);
+    add(r.b);
+  });
+  const players = index(m, (r, add) => {
+    // A side's line-up holds each player once (`lineup`); one on both sides is indexed once.
+    for (const q of r.la) add(q);
+    for (const q of r.lb) if (!r.la.includes(q)) add(q);
+  });
+  return {
+    recs,
+    curv,
+    homeRegion,
+    teamStart: teams.start,
+    teamAt: teams.at,
+    playerStart: players.start,
+    playerAt: players.at,
+    seen: new Int32Array(recs.length),
+    done: new Map(),
+    teamSlot: new Int32Array(n),
+    regionSlot: new Int32Array(homeRegion.reduce((most, g) => Math.max(most, g), -1) + 1),
+    playerSlot: new Int32Array(m),
+  };
+}
+
+/**
+ * cᵀH⁻¹c for a small symmetric positive-definite H (row-major), by Cholesky: H = LLᵀ, then
+ * cᵀH⁻¹c = |L⁻¹c|².
+ */
+function quadInverse(h: Float64Array, c: Float64Array): number {
+  const size = c.length;
+  const l = new Float64Array(size * size);
+  for (let i = 0; i < size; i++) {
+    for (let j = 0; j <= i; j++) {
+      let sum = h[i * size + j]!;
+      for (let k = 0; k < j; k++) sum -= l[i * size + k]! * l[j * size + k]!;
+      if (i === j) l[i * size + i] = Math.sqrt(Math.max(sum, 1e-12));
+      else l[i * size + j] = sum / l[j * size + j]!;
+    }
+  }
+  let out = 0;
+  const y = new Float64Array(size);
+  for (let i = 0; i < size; i++) {
+    let sum = c[i]!;
+    for (let k = 0; k < i; k++) sum -= l[i * size + k]! * y[k]!;
+    y[i] = sum / l[i * size + i]!;
+    out += y[i]! * y[i]!;
+  }
+  return out;
 }
 
 /**

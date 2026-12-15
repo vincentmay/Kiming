@@ -28,7 +28,7 @@ export interface RatingLike {
   deviation: number;
 }
 
-/** §5: below this spread (both deviations together, in points) a chance is shown plainly. */
+/** §5: below this spread (`Forecast.spread`, in points) a chance is shown plainly. */
 export const FIRM = 160;
 /**
  * §5: from this spread on, the backtest found the chances no longer calibrated (the favourite
@@ -37,6 +37,14 @@ export const FIRM = 160;
 export const UNKNOWN = 280;
 /** §5: a side not seen for this long makes a chance rough, whatever its deviation. */
 export const RECENT = 180 * DAY;
+/**
+ * RATINGS-V2.md §4.12: how far a side may have moved since the maps its strength is read from,
+ * in points, a side. A deviation says how sure the fit is of a strength as the maps show it; the
+ * fit holds each strength still over them, so a chance adds what a strength drifts by before the
+ * series (the process noise of a state-space model: Glickman 1999's c, TrueSkill's τ). Chosen on
+ * 2022–2024 (`spread.ts drift`); not part of a strength's deviation.
+ */
+export const DRIFT = 50;
 
 /** A chance worked out before a series. */
 export interface Forecast {
@@ -47,7 +55,10 @@ export interface Forecast {
   draw: number;
   /** The first side's chance to win one map. */
   map: number;
-  /** Both deviations together, in points: the lower, the surer the chance. */
+  /**
+   * How unsure the gap between the two is, in points: both sides' deviations together and, from
+   * the strengths, each side's drift (`DRIFT`, RATINGS-V2.md §4.12). The lower, the surer.
+   */
   spread: number;
   /** Whether the chance is sure enough to show plainly; otherwise it is shown as rough. */
   firm: boolean;
@@ -79,9 +90,15 @@ const NODES = (() => {
  * difference of the ratings as its middle and both deviations in its spread. `f` takes the
  * chance to win one map at a given true difference.
  */
-export function overStrength(a: RatingLike, b: RatingLike, f: (pMap: number) => number): number {
+export function overStrength(
+  a: RatingLike,
+  b: RatingLike,
+  f: (pMap: number) => number,
+  /** How unsure the difference is, in points, where known; else both deviations together. */
+  gap = Math.hypot(a.deviation, b.deviation),
+): number {
   const mean = (a.rating - b.rating) / SCALE;
-  const spread = Math.hypot(a.deviation, b.deviation) / SCALE;
+  const spread = gap / SCALE;
   let out = 0;
   for (const { z, w } of NODES) out += w * f(1 / (1 + Math.exp(-(mean + spread * z))));
   return out;
@@ -101,14 +118,23 @@ export function forecastOf(
     unit = "map",
     firm = FIRM,
     recent = RECENT,
-  }: { unit?: "map" | "series"; firm?: number; recent?: number } = {},
+    spread = Math.hypot(a.deviation, b.deviation),
+  }: {
+    unit?: "map" | "series";
+    firm?: number;
+    recent?: number;
+    /**
+     * How unsure the difference between the two is, in points, where the caller knows it
+     * (`Strengths.forecast`: parts both sides carry cancel); else both deviations together.
+     */
+    spread?: number;
+  } = {},
   away?: { a: number; b: number },
 ): Forecast {
   const length = unit === "map" ? Math.max(1, Math.round(bestOf)) : 1;
-  const win = overStrength(a, b, (p) => seriesOutcome(p, length).win);
-  const draw = length % 2 ? 0 : overStrength(a, b, (p) => seriesOutcome(p, length).draw);
-  const map = overStrength(a, b, (p) => p);
-  const spread = Math.hypot(a.deviation, b.deviation);
+  const win = overStrength(a, b, (p) => seriesOutcome(p, length).win, spread);
+  const draw = length % 2 ? 0 : overStrength(a, b, (p) => seriesOutcome(p, length).draw, spread);
+  const map = overStrength(a, b, (p) => p, spread);
   const isRecent = !away || Math.max(away.a, away.b) <= recent;
   return {
     win,

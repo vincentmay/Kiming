@@ -6,6 +6,7 @@ import {
   chessChance,
   coinChance,
   fideChance,
+  DRIFT,
   forecastOf,
   teamChance,
 } from "@bearing/domain/predict";
@@ -472,11 +473,13 @@ describe("the scorecard", () => {
     expect(card.games[0]?.summary.n).toBe(1);
     expect(card.all.n).toBe(1);
     expect(card.all.accuracy.mean).toBe(0);
+    const one = rating("ps-team-1", 1620);
+    const two = rating("ps-team-2", 1500);
     const f = forecastOf(
-      rating("ps-team-1", 1620),
-      rating("ps-team-2", 1500),
+      one,
+      two,
       3,
-      {},
+      { spread: Math.hypot(one.deviation, two.deviation, DRIFT * Math.SQRT2) },
       {
         a: 2 * DAY,
         b: 2 * DAY,

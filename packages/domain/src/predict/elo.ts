@@ -34,11 +34,21 @@ export function eloMap(gap: number): number {
 export class PlayerElo {
   readonly options: EloOptions;
   private rating = new Map<string, number>();
-  /** Each team's last side (its line-up, or its own id), and when it played with it. */
-  private last = new Map<string, { at: number; ids: readonly string[] }>();
+  /**
+   * Each team's last side and when it played with it: its last known line-up, or its own id
+   * until one is known. A series without its line-up is taken as played by that line-up, as the
+   * strengths assume: it moves those players, and leaves them as the team's side.
+   */
+  private last = new Map<string, { at: number; ids: readonly string[]; known: boolean }>();
 
   constructor(options: Partial<EloOptions> = {}) {
     this.options = { ...PLAYER_ELO, ...options };
+  }
+
+  /** Who played for a team in a series: its line-up, else its last known one, else the team. */
+  private sideIn(team: string, lineup: readonly string[] | undefined): readonly string[] {
+    const was = this.last.get(team);
+    return !lineup?.length && was?.known ? was.ids : this.idsOf(team, lineup);
   }
 
   private idsOf(team: string, lineup: readonly string[] | undefined): readonly string[] {
@@ -85,8 +95,8 @@ export class PlayerElo {
       else if (s.winner === 1) y = 1;
       else return;
     }
-    const A = this.idsOf(ta, s.lineups?.[0]);
-    const B = this.idsOf(tb, s.lineups?.[1]);
+    const A = this.sideIn(ta, s.lineups?.[0]);
+    const B = this.sideIn(tb, s.lineups?.[1]);
     const k = this.options.k;
     while (x + y > 0) {
       const seq: (0 | 1)[] = [];
@@ -104,12 +114,15 @@ export class PlayerElo {
         for (const p of B) this.rating.set(p, (this.rating.get(p) ?? this.options.start) - move);
       }
     }
-    for (const [team, ids] of [
-      [ta, A],
-      [tb, B],
+    for (const [team, ids, lineup] of [
+      [ta, A, s.lineups?.[0]],
+      [tb, B, s.lineups?.[1]],
     ] as const) {
       const was = this.last.get(team);
-      if (!was || s.at >= was.at) this.last.set(team, { at: s.at, ids });
+      if (was && s.at < was.at) continue;
+      const known = !!lineup?.length;
+      if (!known && was?.known) was.at = s.at;
+      else this.last.set(team, { at: s.at, ids, known });
     }
   }
 }

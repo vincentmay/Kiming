@@ -1571,14 +1571,32 @@ backtest, `startgg.ts real`, on the same protocol once start.gg's rows are in `r
 
 ### 15.6 Decision
 
-**Not switched on.** The proxy finds no harm, but the data that matters has not been seen. The
-rows are kept from now on, and `startgg.history` reads the RLCS events of a stretch of the past
-once (§15.8). Switch on (`npx convex env set STARTGG_RATINGS on --prod`) when `startgg.ts real`
-finds the paired difference on PandaScore's series of the test window at or below 0 with its
-upper bound under +0.005, and when a sample of matched entrants checked by hand holds no wrong
-match. Until then the ratings and the table are exactly as before: 9 Rocket League teams placed,
-and switching on today would place no more, since no start.gg set of three against three is
-stored. More placed teams would come only from PandaScore teams found in start.gg's events.
+The rule set before any of start.gg's own data was seen: switch on when `real` finds the paired
+difference on PandaScore's series of the test window at or below 0 with its upper bound under
++0.005, and a sample of matched entrants checked by hand holds no wrong match.
+
+**The real backtest (2026-12-15).** `startgg.history` read 13 RLCS events of 2025-01 to 2026-12
+before it was stopped (below); with the daily run's five community events, 5,712 sets, 643 of
+them with one of 83 PandaScore teams on a side. `v2/startgg-real.ts` runs `real`'s protocol with
+the model production runs since v2 (the app's strengths with regions and players' parts, two
+years' reach, blended with the player Elo), on a copy read from production that day:
+
+| Window             | PandaScore series | Without start.gg | With   | Δ [95% CI]                 |
+| ------------------ | ----------------: | ---------------: | ------ | -------------------------- |
+| 2025-06 to 2026-02 |               380 |           0.4851 | 0.4856 | +0.0004 [−0.0035, +0.0039] |
+| Test, 2026-03 on   |               328 |           0.5467 | 0.5433 | −0.0034 [−0.0124, +0.0045] |
+
+Both conditions hold: −0.0034, its upper bound +0.0045. The 83 matched entrants were read by
+hand: each carries its PandaScore team's name (79 the same, 4 a short form of it: Luminosity, TSM,
+Furia, KINOTROPE), and the rule's two players of the team's own make the rest. **Switched on**
+(`STARTGG_RATINGS=on`) on 2026-12-15. A start.gg-only side still counts in the fit only; the
+table can grow only by PandaScore teams found in start.gg's events.
+
+**Running `history`.** Run it once and let it finish: it books its own next run. A second start
+while one runs makes two chains that share start.gg's allowance, are both refused (429) after
+some forty requests and start the same event again: on 2026-12-15 they read nothing more for
+ten minutes and were ended by taking `STARTGG_TOKEN` off for one run. A run spends about
+1 MB of the backend's reads per event read (`known`, `rosters`, `putResults`).
 
 ### 15.7 Cost
 

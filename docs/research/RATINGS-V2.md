@@ -277,6 +277,9 @@ node scripts/research/ratings/v2/round2.ts final "bx:ra=0.5|lol=bx:lg=1.5,ra=0.5
 node scripts/research/ratings/v2/orgs.ts | anchor.ts | activity.ts | rosters.ts   # §3.4, §3.5, §5.6, §5.7
 node scripts/research/ratings/v2/eras.ts all          # §7.5 (ERA_RA=0.25 for the region-adjusted run)
 node scripts/research/ratings/v2/chess-r2.ts overall | activity   # §8.6, §8.7
+node scripts/research/ratings/v2/spread.ts run && node scripts/research/ratings/v2/spread.ts report   # §4.12 (all games)
+DRIFT="block + τ 50" node scripts/research/ratings/v2/spread.ts drift   # §4.12, the chance's drift
+node scripts/research/ratings/v2/startgg-real.ts   # v1 §15.6, on a copy with start.gg's sets
 ```
 
 New specs: `bx:` the research copy of the smoother (`strength-x.ts`) with region parts (`ra`),
@@ -1040,6 +1043,90 @@ against the shipped model and the site before 2026-12 on the test window (`round
   in Dota 2, Valorant, Siege and Rocket League and level in CS2 and League (§4.8). At 0.25 the
   test gains above are 0.0002–0.0007 smaller (Rocket League 0.0021). The blend's w was checked
   with region parts at 0.25 (again 0.7, §4.10.4) and kept.
+
+### 4.12 How sure a side is, and how unsure a chance is (2026-12-15)
+
+**The theory.** The fit is a penalised likelihood, and its deviations are the Laplace
+approximation: near its peak the posterior of the parts is normal, with the inverse of the
+curvature H as its covariance (Tierney & Kadane 1986; Glickman 1999 and Coulom 2008 use it for
+ratings). A side's strength is a sum of parts with shares c (its team's part, its home region's,
+and each player's at 1/n, §4.8), so its variance is cᵀH⁻¹c, curvature between the parts
+included. `Strengths.side` takes H among the side's own parts, inverted as one block, with every
+other part held where the fit put it (a slight underestimate of the full cᵀH⁻¹c, measured below).
+A map informs the side's sum once, however the fit splits it among the parts.
+
+**The defect.** Before 2026-12-15 each part's own curvature was inverted alone and the variances
+were added: H was taken as diagonal. A team that keeps its players lends the same maps to its own
+part and, a share each, to its players' parts; their parts are strongly tied (large curvature
+between them), and dropping that tie counted the maps twice, so the deviation came out about √2
+too high. On simulated two-year records (30 teams in three regions and two tiers, weekly
+transfers, rebuilt rosters), against each side's gap to the field's average from the full H⁻¹:
+
+| Deviation shown ÷ exact | Stable rosters | With transfers and rebuilds |
+| ----------------------- | -------------- | --------------------------- |
+| Parts added (before)    | 1.33–1.42      | median 1.14–1.18, max 1.40  |
+| One block (now)         | 1.00–1.03      | median 0.96–0.99, max 1.04  |
+
+**A chance needs one more term.** The fit holds every strength still over its two years (weighted
+by age, as Dixon & Coles 1997 weight theirs), so its deviation says how sure it is of a strength
+as the maps show it, not how far the strength may have moved since. State-space models carry
+that as process noise: Glicko's c (Glickman 1999), TrueSkill's τ (Herbrich et al. 2006),
+Knorr-Held 2000's random walk. A chance therefore adds a drift per side: spread² = block² + 2·τ²
+(`DRIFT`, τ = 50 points), the block being both sides' parts at once, the second's shares taken
+away (a part both carry, their region, cancels; their maps against each other count once). The
+table's ± stays the block's alone: it says how sure Kiming is of a strength, not of a match.
+
+**The backtest** (`spread.ts`, the walk of §2.2 with the app's own strengths and Elo; the
+"before" chances reproduce the research's cached rows to 1e-15, Valorant aside, whose region tags
+changed with the Türkiye fix of the same day). The site's blended chance, log-loss; τ chosen on
+tuning over 0–100 and over a factor on the block (1.1–1.5) as the alternative form: the optimum
+is flat from 40 to 60 (pooled tuning log-loss 0.60899 at 50 and 60; 0.60910 with no drift; 0.60937
+before), and every factor does worse than τ.
+
+| Game          | Tuning: before |  block | block + τ 50 | Test: before | block + τ 50 | Δ test [95% CI]            | Slope before → after |
+| ------------- | -------------: | -----: | -----------: | -----------: | -----------: | -------------------------- | -------------------- |
+| CS2           |         0.6156 | 0.6154 |       0.6152 |       0.6080 |       0.6074 | −0.0006 [−0.0008, −0.0004] | 0.91 → 0.94          |
+| League        |         0.5953 | 0.5945 |       0.5948 |       0.5757 |       0.5756 | −0.0001 [−0.0003, +0.0001] | 1.09 → 1.10          |
+| Dota 2        |         0.6060 | 0.6059 |       0.6057 |       0.5829 |       0.5824 | −0.0005 [−0.0009, −0.0001] | 0.96 → 1.00          |
+| Valorant      |         0.6097 | 0.6096 |       0.6095 |       0.6170 |       0.6168 | −0.0002 [−0.0005, +0.0001] | 0.94 → 0.95          |
+| Siege         |         0.6265 | 0.6259 |       0.6261 |       0.6084 |       0.6081 | −0.0003 [−0.0006, +0.0001] | 1.07 → 1.06          |
+| Rocket League |         0.5957 | 0.5974 |       0.5946 |       0.5163 |       0.5168 | +0.0006 [−0.0007, +0.0018] | 1.00 → 1.02          |
+
+Better or level in every game; Rocket League's interval holds 0. Without the drift the block
+alone is a little better overall but makes Rocket League's chances too sure (tuning +0.0017 [+0.0006,
++0.0027]).
+
+**The gates.** By spread, the chances stay honest up to 280 and the favourite wins less often than
+said beyond it (test, all games, block: 57.2% said, 52.9% won), as v1 §5.1 found: `UNKNOWN` and
+`FIRM` stay. The share of firm chances is about as before (CS2 83% → 82%, League 70% → 68%,
+Valorant 63% → 65%, Siege 58% → 61%). The table's gate (deviation under 75, v1 §5.2) was chosen on
+the doubled deviations and left out teams with a hundred series and more (T1 at ±75 with 146
+series, Karmine Corp in Rocket League at ±82 with 116). The sides the block alone brings under
+75 are known as well as the rest: between two sides under 75 on the test window, where one is under
+it only by the block, the chances are as calibrated (slope 1.04 [0.92, 1.17] in CS2 on 1,410
+series, 1.01 in League, 1.00 in Rocket League) as where both were under it before (0.83, 0.89, 0.80);
+those sides had played a median 26 series before (CS2; League 112, Rocket League 11). On the
+production ratings of 2026-12-15 the table grows about as follows: CS2 204 → ~298, League 44 →
+~155, Valorant 41 → ~168, Dota 2 52 → ~77, Siege 8 → ~43, Rocket League 13 → ~21.
+
+**Left as it is.** Chances worked out from two kept rows (`chanceOf`: compare, seasons) add the two
+deviations and the drift, which counts a region both carry twice; with the internationals that
+link the regions, that part is a few points.
+
+**Versions.** The chances' model name (`teamModelOf`) carries the spread (`SPREAD`), so the
+scorecard and the monthly calibration count the new chances apart from the old. The history's
+version (`historyModelOf`) does not: the ratings' means are the fit's as before, and walking half
+a year of history afresh for every game would cost tens of megabytes of the backend's monthly
+allowance. The kept history's band narrows from 2026-12-15 on, and the older points leave the
+store within 26 weeks (§9.5). Two small changes ride along without a new version:
+
+- Leagues named with accents, such as Türkiye's and México's, now find their region.
+- The player Elo counts a series without a known line-up for the team's last known line-up,
+  where it used to move a separate team-id rating. Blended log-loss, new minus old (the strength
+  side unchanged): tuning CS2 −0.0003 [−0.0004, −0.0002], League 0.0000, Dota 0.0000, Valorant
+  −0.0001, Siege −0.0004, Rocket League +0.0013 [0.0000, +0.0028]; test CS2 0.0000, League
+  0.0000, Dota −0.0003 [−0.0005, −0.0001], Valorant +0.0002, Siege −0.0003, Rocket League
+  +0.0001. The test numbers above use the old Elo; the new one moves them by at most 0.0003.
 
 ## 5. Inactivity and roster changes
 
@@ -2431,6 +2518,8 @@ Peer-reviewed unless marked (book), (report), (preprint) or (web).
 - Szczecinski, L., & Tihon, R. (2023). Simplified Kalman filter for online rating: one-fits-all
   approach. _Journal of Quantitative Analysis in Sports_ 19(4):295–315.
   https://doi.org/10.1515/jqas-2021-0061
+- Tierney, L., & Kadane, J. B. (1986). Accurate approximations for posterior moments and
+  marginal densities. _JASA_ 81(393):82–86. https://doi.org/10.1080/01621459.1986.10478240
 - Valve (2025–2026). Counter-Strike Regional Standings, model and data.
   https://github.com/ValveSoftware/counter-strike_regional_standings (web)
 - Weng, R. C., & Lin, C.-J. (2011). A Bayesian approximation method for online ranking. _JMLR_
