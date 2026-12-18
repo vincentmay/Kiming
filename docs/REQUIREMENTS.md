@@ -189,6 +189,26 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 - **L4.** Live can be narrowed to one game; the choice is kept on the device.
 - **L5.** A first visit asks once what the viewer follows, offering the well-known names first
   (`bearing/welcome.tsx`).
+- **L6 (Proposed, built 2026-12-07, reworked 2026-12-18).** Multi-view (`/watch`,
+  `bearing/watch.tsx`): every game being played at once, or one event's (`?e=`). Ways in:
+  "Multi-view" beside "Live now" and in an event page's header while two or more of its games are
+  live, and on a live match's page while other games of its event are.
+  - The layout follows the number of games: one fills the screen, a few share it so that all are
+    in sight, many become a wall across the whole width to scroll (`lib/wall.ts`). Where boards
+    and matches share it, a row is as tall as its tallest tile.
+  - In the view of everything, a round of chess shows its top 12 boards and the boards of anyone
+    followed; the event's own view shows every board.
+  - Any game can be put in focus (`f`), with the others in a rail beside it. A board opens whole,
+    with clocks, engine and moves. A match is the Live page's card, and its broadcast plays in
+    place of the card when the viewer asks for it.
+  - Games are taken off and put back one by one, by event or by search; the address keeps only
+    what differs from the usual set (`m`, `a`, `x`), so that a choice can be shared.
+  - With nothing being played it says so, and offers what comes next, everything being played
+    and the event's page.
+  - It reads nothing from the store beyond what the Live page reads: the same world, whatever
+    the number of games (measured 2026-12-18 against a stand-in store: the same 10 queries as
+    Live, with or without `e` and `f`). Live chess is heard from Lichess, at most two rounds at a
+    time; a broadcast loads only when it is pressed.
 
 ### 4.3 Schedule
 

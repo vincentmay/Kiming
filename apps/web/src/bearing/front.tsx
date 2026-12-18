@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronRight, LayoutGrid, Rows3, Star, Zap } from "lucide-react";
 import { type PointerEvent, type ReactNode, useSyncExternalStore } from "react";
 import type { Board } from "./board";
-import { MainWatch, watch as play } from "./streams";
+import { MainWatch, type Watching, watch as play } from "./streams";
 import { Go } from "./links";
 import type { MatchView, SideView } from "./model";
 import { CardSky, light } from "./sky";
@@ -90,6 +90,36 @@ function lights(view: MatchView): [[number, number], [number, number]] {
   return [
     [0.8, 0.5],
     [0.8, 0.5],
+  ];
+}
+
+/**
+ * The colour a side gives the sky. A player's own signature, since in chess a side's colour is
+ * that of its pieces; a team's own colour, even one too pale or too dark to draw on the page's
+ * ground, since the sky is neither.
+ */
+function toneOf(board: Board, side: SideView): string | undefined {
+  const c = side.id ? board.atlas.competitor(side.id) : undefined;
+  if (c?.kind === "player") return board.atlas.signature(c).primary;
+  const own = c?.colors?.primary;
+  if (own?.startsWith("#")) return own;
+  return side.color.startsWith("#") ? side.color : undefined;
+}
+
+/**
+ * The light each of a match's two sides gives the sky of a card it is drawn on (`CardSky`):
+ * its colour, as far and as strong as the match stands for it. To spread on the side's mark.
+ */
+export function sideLights(
+  view: MatchView,
+  board: Board,
+  reach = 560,
+): [{ "data-light"?: string }, { "data-light"?: string }] {
+  const [a, b] = view.sides;
+  const [la, lb] = lights(view);
+  return [
+    a ? light(toneOf(board, a), reach * la[0], la[1]) : {},
+    b ? light(toneOf(board, b), reach * lb[0], lb[1]) : {},
   ];
 }
 
@@ -226,6 +256,7 @@ export function Front({
   why,
   mine = false,
   page = false,
+  onWatch = play,
 }: {
   view: MatchView;
   board: Board;
@@ -236,6 +267,8 @@ export function Front({
   mine?: boolean;
   /** This is the match's own page. */
   page?: boolean;
+  /** Where its broadcast plays: in the dock, unless the card is in a page that plays it itself. */
+  onWatch?: (watching: Watching) => void;
 }) {
   const { match, sides } = view;
   const [a, b] = sides;
@@ -244,18 +277,7 @@ export function Front({
   const [la, lb] = lights(view);
   // One row on a phone is small: its lights reach as far as a stage's, or the sky stays plain.
   const reach = size === "stage" ? 560 : 520;
-  /**
-   * The colour a side gives the sky. A player's own signature, since in chess a side's colour
-   * is that of its pieces; a team's own colour, even one too pale or too dark to draw on the
-   * page's ground, since the sky is neither.
-   */
-  const tone = (side: SideView): string | undefined => {
-    const c = side.id ? board.atlas.competitor(side.id) : undefined;
-    if (c?.kind === "player") return board.atlas.signature(c).primary;
-    const own = c?.colors?.primary;
-    if (own?.startsWith("#")) return own;
-    return side.color.startsWith("#") ? side.color : undefined;
-  };
+  const tone = (side: SideView) => toneOf(board, side);
   const fig = figure(view, board);
   const line = under(view, board, page);
   const won = over ? winnerOf(match) : undefined;
@@ -281,7 +303,7 @@ export function Front({
   // allows it; on the match's own page it is there whatever the state.
   const watch =
     (live && stream) || page ? (
-      <MainWatch match={match} onWatch={play} kind={live ? "main" : "quiet"} />
+      <MainWatch match={match} onWatch={onWatch} kind={live ? "main" : "quiet"} />
     ) : (
       open(
         <>

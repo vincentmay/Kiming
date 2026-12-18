@@ -40,8 +40,10 @@
   font-size: 14px;
   font-weight: 600;
 }
-.wv-head p .bx-ping {
-  margin-right: 2px;
+.wv-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .wv-acts {
@@ -539,24 +541,13 @@
   display: grid;
   place-items: center;
   overflow: hidden;
+  isolation: isolate;
   color: #fff;
-  background:
-    radial-gradient(
-      70% 90% at 12% 100%,
-      color-mix(in srgb, var(--ca) 55%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      70% 90% at 88% 100%,
-      color-mix(in srgb, var(--cb) 55%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      90% 70% at 50% 0%,
-      color-mix(in srgb, var(--ev) 40%, transparent),
-      transparent 75%
-    ),
-    #05070f;
+  /* The night of the Live page's card, under the same sky (`CardSky`). */
+  background: var(--night);
+}
+.wv-light {
+  display: grid;
 }
 .wv-screen iframe {
   position: absolute;
@@ -780,7 +771,7 @@
   animation: wv-in 0.4s var(--out) backwards;
 }
 /* A game alone on the screen is as large as the window lets it be, and no larger. */
-.wv-focus[data-alone] .wv-mfocus {
+.wv-focus[data-alone] .wv-mfocus:has(> .wv-screen-big) {
   max-width: min(100%, calc((100dvh - 300px) * 16 / 9));
   margin-inline: auto;
 }
@@ -883,6 +874,13 @@
   padding: 56px 16px 24px;
   text-align: center;
   color: var(--ink2);
+}
+.wv-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
 }
 .wv-empty h1 {
   font-size: 24px;
