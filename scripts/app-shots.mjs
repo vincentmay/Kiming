@@ -1,13 +1,13 @@
 // Screenshots of every Bearing screen in the running app (vp dev on :5810): light and dark, at
 // phone and wide width. It also checks each one for sideways scrolling and console errors.
 // The sample is paused first so that every run shows the same moment.
-// Usage: node scripts/app-shots.mjs [out-dir] [only]
+// Usage: node scripts/app-shots.mjs [out-dir] [only] (APP_URL for a dev server on another port)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 const out = process.argv[2] ?? ".local/app";
 const only = process.argv[3];
-const base = "http://localhost:5810";
+const base = process.env.APP_URL ?? "http://localhost:5810";
 mkdirSync(out, { recursive: true });
 
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1440, height: 900 } };
@@ -39,6 +39,11 @@ const PAGES = [
   ["event-tm", "/tournament/tm-cup-finals-2026"],
   ["event-lol", "/tournament/lol-rift-invitational-2026"],
   ["event-past", "/tournament/cs2-autumn-showdown-2026"],
+  ["watch", "/watch"],
+  ["watch-event", "/watch?e=chess-fall-classic-2026"],
+  ["watch-board", "/watch?f=chess-fall-classic-2026-r6-b1"],
+  ["watch-match", "/watch?f=cs2-copenhagen-masters-2026-po-sf2"],
+  ["watch-none", "/watch?e=chess-winter-classic-2027"],
 ].filter(([name]) => !only || name.startsWith(only));
 
 // These checks drive the sample by hand, so they keep the app on the sample in the browser even

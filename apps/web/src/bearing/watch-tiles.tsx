@@ -22,6 +22,8 @@ import {
 import { usePrefs } from "../lib/prefs";
 import { useNow } from "../lib/world";
 import type { Board } from "./board";
+import { Front, sideLights, useRoom } from "./front";
+import { CardSky } from "./sky";
 import { Board as ChessBoard } from "./chess/board";
 import { ChessGame, type Seat } from "./chess/game";
 import { chances, clock } from "./chess/judge";
@@ -433,6 +435,8 @@ function Scoreboard({ view, board, big }: { view: MatchView; board: Board; big?:
     );
   }
   const won = match.status === "finished" ? winnerOf(match) : undefined;
+  // Each side lights the sky of the screen it stands on, as on the Live page's card.
+  const lit = sideLights(view, board);
   const figure =
     view.veiled && match.status !== "scheduled" ? (
       <Later size={big ? "l" : "m"} id={match.id} />
@@ -449,7 +453,9 @@ function Scoreboard({ view, board, big }: { view: MatchView; board: Board; big?:
     );
   const side = (s: SideView, index: number) => (
     <span className="wv-side" data-lost={typeof won === "number" && won !== index ? "" : undefined}>
-      <Disc side={s} size={big ? 64 : 40} />
+      <span className="wv-light" {...lit[index]}>
+        <Disc side={s} size={big ? 64 : 40} />
+      </span>
       <b>{big ? s.name : s.label}</b>
     </span>
   );
@@ -489,18 +495,6 @@ function Maps({ view }: { view: MatchView }) {
   );
 }
 
-/** The colours of the two sides, for the screen of a match that is not being shown. */
-function skyOf(view: MatchView): CSSProperties {
-  const [a, b] = view.sides;
-  const tone = (s: SideView | undefined) =>
-    s?.color?.startsWith("#") ? s.color : "var(--k-indigo-500)";
-  return {
-    "--ca": tone(a),
-    "--cb": view.solo ? "var(--k-indigo-700)" : tone(b),
-    "--ev": view.tournament.colors?.primary ?? "var(--k-indigo-600)",
-  } as CSSProperties;
-}
-
 /**
  * A match of a team game or a race as a tile: a screen that shows the score large, or the
  * broadcast once the viewer asks for it, and a line under it with the event and the maps.
@@ -536,7 +530,7 @@ export function MatchTile({
       data-done={match.status === "finished" ? "" : undefined}
       data-on={board.atlas.isFollowed(match) ? "" : undefined}
     >
-      <div className="wv-screen" style={skyOf(view)}>
+      <div className="wv-screen">
         {src ? (
           <iframe
             key={src}
@@ -547,6 +541,7 @@ export function MatchTile({
           />
         ) : (
           <>
+            <CardSky />
             <button
               type="button"
               className="wv-hit"
@@ -641,39 +636,33 @@ export function MatchFocus({
   onPlay: (on: boolean) => void;
 }) {
   const view = board.view(match);
+  const room = useRoom();
   const src = playing ? streamOf(match, width, false) : undefined;
-  const can = !!streamOf(match, width, false);
-  const item = streamItem(match);
+  // Until its broadcast plays here, a match in focus is the card the Live page leads with. Its
+  // broadcast plays in the focus where it fits there, and otherwise in the dock, as on Live.
+  if (!src)
+    return (
+      <div className="wv-mfocus">
+        <Front
+          view={view}
+          board={board}
+          size={room ? "stage" : "row"}
+          onWatch={streamOf(match, width, false) ? () => onPlay(true) : undefined}
+        />
+      </div>
+    );
   return (
     <div className="wv-mfocus">
-      <div className="wv-screen wv-screen-big" style={skyOf(view)}>
-        {src ? (
-          <iframe
-            key={src}
-            src={src}
-            title={`${nameOfView(view)}: broadcast`}
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            allowFullScreen
-          />
-        ) : (
-          <>
-            <Scoreboard view={view} board={board} big />
-            {can ? (
-              <button type="button" className="wv-play" onClick={() => onPlay(true)}>
-                <Play size={16} aria-hidden data-fill="" />
-                Watch {item?.label ?? "the broadcast"}
-              </button>
-            ) : item ? (
-              <a className="wv-play" href={item.url} target="_blank" rel="noreferrer">
-                <Play size={16} aria-hidden />
-                Watch on {item.label}
-                <ArrowUpRight size={15} aria-hidden />
-              </a>
-            ) : null}
-          </>
-        )}
+      <div className="wv-screen wv-screen-big">
+        <iframe
+          key={src}
+          src={src}
+          title={`${nameOfView(view)}: broadcast`}
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+          allowFullScreen
+        />
       </div>
-      {src ? <Scoreboard view={view} board={board} /> : null}
+      <Scoreboard view={view} board={board} />
       <Maps view={view} />
     </div>
   );

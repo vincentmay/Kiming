@@ -24,6 +24,7 @@ import {
 } from "react";
 import { lichessId, roundOf, useRoundsGames, withLive } from "../lib/chess-live";
 import { rawOf } from "../lib/later";
+import { acrossOf, fit } from "../lib/wall";
 import { useVeiled } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { Back } from "./links";
@@ -198,33 +199,6 @@ function useHeardBoard(base: Board, shown: Match[], focus: string | undefined): 
     }),
     [base, atlas],
   );
-}
-
-/**
- * The columns that show every tile as large as it can be while all of them stay in sight, or,
- * where that would make them too small, as many columns as tiles of the smallest size fit.
- * `across` is a tile's width for its height.
- */
-function fit(
-  n: number,
-  width: number,
-  height: number,
-  across: (height: number) => number,
-  least: number,
-  gap: number,
-): { cols: number; size: number } {
-  if (n <= 0 || width <= 0) return { cols: 1, size: width };
-  let best = { cols: 1, size: 0 };
-  for (let cols = 1; cols <= n; cols++) {
-    const rows = Math.ceil(n / cols);
-    const w = (width - gap * (cols - 1)) / cols;
-    const h = (height - gap * (rows - 1)) / rows;
-    const size = Math.min(w, across(h));
-    if (size > best.size) best = { cols, size };
-  }
-  if (best.size >= least) return best;
-  const cols = Math.max(1, Math.floor((width + gap) / (least + gap)));
-  return { cols, size: (width - gap * (cols - 1)) / cols };
 }
 
 /**
@@ -886,7 +860,8 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
 
   // ---- How it is laid out ----
   const [area, width, height] = useRoom<HTMLDivElement>();
-  const chessMost = ordered.filter((x) => isChess(atlas, x)).length >= ordered.length / 2;
+  const boards = ordered.filter((x) => isChess(atlas, x)).length;
+  const chessMost = boards >= ordered.length / 2;
   // Events with a game or two share a row, so their headings take a row or two in all.
   const headed = sections.length > 1 || !(e && sections.length === 1);
   const heads = headed ? 46 * Math.min(sections.length, 2) : 0;
@@ -895,8 +870,7 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
     ordered.length,
     width,
     height - heads,
-    // A board's tile: the board with a player's line over and under it, and one under that.
-    chessMost ? (h) => h - 76 : (h) => ((h - 46) * 16) / 9,
+    acrossOf(boards, ordered.length - boards),
     phone ? 150 : chessMost ? 172 : 240,
     12,
   );
@@ -952,6 +926,30 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
             {t ? `Nothing of ${t.short || t.name} is being played` : "Nothing is being played"}
           </h1>
           <p>Every game being played shows up here, side by side, as soon as it starts.</p>
+          <div className="wv-ways">
+            {e && atlas.live().length ? (
+              <Link to="/watch" className="bx-btn" data-k="main">
+                <LayoutGrid size={15} aria-hidden />
+                Everything being played
+              </Link>
+            ) : null}
+            {t ? (
+              <Link
+                to="/tournament/$tournamentId"
+                params={{ tournamentId: t.id }}
+                className="bx-btn"
+                data-k="quiet"
+              >
+                {t.short || t.name}
+                <ChevronRight size={15} aria-hidden />
+              </Link>
+            ) : (
+              <Link to="/schedule" className="bx-btn" data-k="quiet">
+                Schedule
+                <ChevronRight size={15} aria-hidden />
+              </Link>
+            )}
+          </div>
         </div>
         {soon.length ? (
           <>
@@ -1060,10 +1058,10 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
           </h1>
           <p>
             {liveCount ? (
-              <>
+              <span className="wv-live">
                 <Ping />
                 {liveCount} live
-              </>
+              </span>
             ) : (
               "Nothing live"
             )}

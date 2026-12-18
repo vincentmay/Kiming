@@ -27,6 +27,9 @@ const PAGES = [
   ["a Valorant team", "/team/val-fnatic"],
   ["a Dota 2 match", "/match/dota2-slam-sample-2026-qf2"],
   ["a comparison", "/compare?a=cs2-vitality&b=cs2-mouz"],
+  ["the multi-view", "/watch"],
+  ["an event's multi-view", "/watch?e=chess-fall-classic-2026"],
+  ["a match in the multi-view's focus", "/watch?f=cs2-copenhagen-masters-2026-po-sf2"],
   ["the settings", "/settings"],
   ["the privacy policy", "/privacy"],
   ["the imprint", "/imprint"],
@@ -135,6 +138,35 @@ test("without a backend there is no calendar to subscribe to", async ({ page }) 
   await page.goto("/schedule");
   await standing(page);
   await expect(page.getByRole("button", { name: "Subscribe" })).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test("the multi-view: in from Live, a game in focus and back, one taken off", async ({ page }) => {
+  const problems = await open(page);
+  await page.goto("/");
+  await standing(page);
+  await page.getByRole("link", { name: "Multi-view" }).first().click();
+  await expect(page).toHaveURL("/watch");
+  await standing(page);
+  const count = page.locator(".wv-acts").getByRole("button", { name: /games?$|of \d+$/ });
+  const all = (await count.textContent())?.match(/\d+/)?.[0];
+  await page
+    .getByRole("button", { name: /^Focus / })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/[?&]f=/);
+  await expect(page.locator(".wv-focus")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/watch");
+  await expect(page.locator(".wv-wall")).toBeVisible();
+  await page
+    .locator(".wv-wall")
+    .getByRole("button", { name: /^Hide / })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/[?&]x=/);
+  await expect(count).toHaveText(`${Number(all) - 1} of ${all}`);
+  expect(await sideways(page), "the page scrolls sideways").toBeLessThanOrEqual(1);
   expect(problems).toEqual([]);
 });
 
