@@ -12,15 +12,15 @@ The owner approved the design below, with two changes: the canonical archive is 
 (no new library), and players' list files carry content hashes behind a short-lived manifest per
 kind. What exists now:
 
-- **Buckets.** `kiming-history` (public, on `history.kiming.vincentmay.com`, CORS for GET and
-  HEAD from Kiming and local ports, `scripts/history/r2/cors.json`) and `kiming-archive`
-  (private). The cache rule could not be made with the tokens at hand; its steps are in
+- **Bucket.** `kiming-history` (public, on `history.kiming.vincentmay.com`, CORS for GET and
+  HEAD from Kiming and local ports, `scripts/history/r2/cors.json`). The archive stays on the
+  owner's machine (since December 2026: `scripts/history/README.md`). The cache rule could not be made with the tokens at hand; its steps are in
   DATA-SOURCES.md, "Lichess's broadcast archive". Until it exists, every read is an R2 read.
 - **Importer, `scripts/history`** (`@bearing/history`, no new dependency: Node's zlib for zstd and
   gzip, chessops for the moves). `pnpm --filter @bearing/history history run` does all that is
   left, in order, and can be stopped and run again: fetch the months Lichess has published
   (one at a time, checked against `sha256sums.txt`), write the canonical months, build, upload,
-  prune, archive. The data lives in `~/kiming-history-data` (`raw/`, `archive/`, `served/`,
+  prune. The data lives in `~/kiming-history-data` (`raw/`, `archive/`, `served/`,
   `state/`), outside the repository.
 - **Layout** (`packages/domain/src/chess-history.ts`): `chess/lichess-broadcast/v1/` with
   `players.json` → 2,048 directory shards → a list (`p/`) and numbers (`s/`) per player of ten

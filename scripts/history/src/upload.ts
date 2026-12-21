@@ -1,21 +1,20 @@
 /**
  * Sending the files to R2.
  *
- * The public files go through the writer Worker (`writer/`) in signed batches of up to 300:
- * the Cloudflare API allows a token about four writes a second, the binding hundreds. Each
- * file is still one write (class A); a file whose name is already up is never sent again, and
- * a run can stop after a given number of writes, so the first upload can be spread over months
- * to stay inside the free million writes a month. Manifests go last, and only once every file
- * they name is up: until then the app keeps reading the previous build, whole.
- *
- * The private archive (canonical months, raw downloads) goes through Wrangler, a file at a
- * time: a few hundred files, most of them too large for a batch.
+ * The files go through the writer Worker (`writer/`) in signed batches: the Cloudflare API allows
+ * a token about four writes a second, the binding hundreds. Each file is still one write (class
+ * A), each time it is tried; a file whose name is already up is never sent again. Every upload
+ * goes through `uploadBuild`, which keeps to the budget (`budget.ts`): one the storage has no room
+ * for does not start, and one the period's writes do not cover stops there and carries on in the
+ * next period. Manifests go last, and only once every file they name is up: until then the app
+ * keeps reading the previous build, whole.
  */
 import { spawnSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { SHORT, type Pack, type StoredObject } from "./store.ts";
+import type { Budget } from "./budget.ts";
+import { SHORT, type Pack, type StoredObject, openPack } from "./store.ts";
 
 /**
  * Files and bytes a batch holds at most. On the free plan a Worker has 10 ms of CPU a request,
@@ -25,17 +24,32 @@ import { SHORT, type Pack, type StoredObject } from "./store.ts";
 const BATCH_FILES = 120;
 const BATCH_BYTES = 600_000;
 const PARALLEL = 8;
+/** What R2 keeps of a file beside its body (name, type, cache time), in bytes: measured. */
+const METADATA = 101;
+/**
+ * How long the files a build replaced stay after its manifests went up: a manifest is kept five
+ * minutes by browsers and caches, and five more by an open page (`apps/web/src/lib/history.ts`).
+ */
+const GRACE = 10 * 60_000;
 
-/** Which names are up, with the hash they went up with: one line a file, appended as they go. */
+const sizeOf = (objects: { length: number }[]) =>
+  objects.reduce((n, o) => n + o.length + METADATA, 0);
+
+/**
+ * Which names are up, with the hash they went up with and their size (not known for those of
+ * before December 2026): one line a file, appended as they go.
+ */
 export class Uploaded {
   private map = new Map<string, string>();
+  private sizes = new Map<string, number>();
   private file: string;
   constructor(file: string) {
     this.file = file;
     if (fs.existsSync(file))
       for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-        const [sha, key] = line.split(" ");
+        const [sha, key, size] = line.split(" ");
         if (sha && key) this.map.set(key, sha);
+        if (key && size) this.sizes.set(key, Number(size));
       }
     fs.mkdirSync(path.dirname(file), { recursive: true });
   }
@@ -46,10 +60,20 @@ export class Uploaded {
   hasName(key: string): boolean {
     return this.map.has(key);
   }
-  add(entries: { key: string; sha256: string }[]): void {
+  sizeOf(key: string): number | undefined {
+    return this.sizes.get(key);
+  }
+  private line(key: string): string {
+    const size = this.sizes.get(key);
+    return `${this.map.get(key)} ${key}${size === undefined ? "" : ` ${size}`}\n`;
+  }
+  add(entries: { key: string; sha256: string; length: number }[]): void {
     if (!entries.length) return;
-    for (const e of entries) this.map.set(e.key, e.sha256);
-    fs.appendFileSync(this.file, entries.map((e) => `${e.sha256} ${e.key}\n`).join(""));
+    for (const e of entries) {
+      this.map.set(e.key, e.sha256);
+      this.sizes.set(e.key, e.length);
+    }
+    fs.appendFileSync(this.file, entries.map((e) => this.line(e.key)).join(""));
   }
   get size(): number {
     return this.map.size;
@@ -60,24 +84,96 @@ export class Uploaded {
   /** Forget names taken away, and write the list again without them. */
   remove(keys: string[]): void {
     for (const key of keys) this.map.delete(key);
-    fs.writeFileSync(this.file, [...this.map].map(([key, sha]) => `${sha} ${key}\n`).join(""));
+    fs.writeFileSync(
+      this.file,
+      this.keys()
+        .map((key) => this.line(key))
+        .join(""),
+    );
   }
 }
 
+/** One kind of files the importer builds: the broadcasts', Lumbra's, an index, the ratings. */
+export interface Build {
+  /** What the log calls it. */
+  what: string;
+  /** The build to send; those before it are its neighbours in the same folder. */
+  dir: string;
+  /** The list of what is up of this kind: each has its own, so that one never prunes another. */
+  list: string;
+  /** Names to send first. */
+  order?: string[];
+}
+
+/** The builds of a kind before this one, by their folders' names (the time they were made). */
+export function before(build: Build): string[] {
+  const home = path.dirname(build.dir);
+  return fs
+    .readdirSync(home)
+    .filter((id) => id < path.basename(build.dir))
+    .map((id) => path.join(home, id))
+    .filter((dir) => fs.existsSync(path.join(dir, "index.ndjson")));
+}
+
 /**
- * Take away files that no build of the two newest names: what a month's build replaced. The
- * build before stays a while, for a browser that read the old manifest a moment ago. Deletes
- * are free on R2.
+ * The files a build replaces, with their sizes: what is up and what the builds before it name,
+ * less what it names itself. A batch that failed may have put files the list does not have, so
+ * the builds are asked too. A manifest is only ever replaced. `begun`: files of its own are up,
+ * not only those it shares with the builds before it.
  */
-export async function prune(
-  writer: Writer,
+function replaced(
+  build: Build,
+  pack: Pack,
   uploaded: Uploaded,
-  keep: Set<string>,
+): { gone: Map<string, number>; bytes: number; begun: boolean } {
+  const old = new Map<string, number>();
+  for (const dir of before(build)) {
+    const earlier = openPack(dir);
+    for (const o of earlier.objects) old.set(o.key, o.length);
+    earlier.close();
+  }
+  const named = /\.[0-9a-f]{12}\.json$/;
+  const keep = new Set(pack.objects.map((o) => o.key));
+  const gone = new Map<string, number>();
+  for (const key of [...uploaded.keys(), ...old.keys()]) {
+    if (keep.has(key) || !named.test(key)) continue;
+    const length = uploaded.hasName(key) ? (uploaded.sizeOf(key) ?? old.get(key)) : undefined;
+    gone.set(key, length === undefined ? 0 : sizeOf([{ length }]));
+  }
+  return {
+    gone,
+    bytes: [...gone.values()].reduce((a, b) => a + b, 0),
+    begun: [...keep].some((key) => named.test(key) && uploaded.hasName(key) && !old.has(key)),
+  };
+}
+
+/**
+ * Once a build is wholly up: take away the files it replaced, which on R2 is free, and say which
+ * local builds came before it. Two builds side by side would not fit the free storage for long.
+ * Files nothing reads any more (`dead`) go before the build is up, and never lie beside it.
+ */
+export async function pruneBuild(
+  build: Build,
+  writer: Writer,
+  budget: Budget,
   log: (line: string) => void,
-): Promise<number> {
-  const gone = uploaded.keys().filter((k) => !keep.has(k) && /\.[0-9a-f]{12}\.json$/.test(k));
+  { dead = false, grace = GRACE }: { dead?: boolean; grace?: number } = {},
+): Promise<string[]> {
+  const pack = openPack(build.dir);
+  pack.close();
+  const uploaded = new Uploaded(build.list);
+  if (!dead && !pack.objects.every((o) => uploaded.has(o.key, o.sha256)))
+    throw new Error(`The latest build (${build.what}) is not wholly up yet: send it first.`);
+  const gone = [...replaced(build, pack, uploaded).gone];
+  // The list was last written when the manifests went up.
+  const wait = gone.length && !dead ? fs.statSync(build.list).mtimeMs + grace - Date.now() : 0;
+  if (wait > 0) {
+    log(`  ${Math.ceil(wait / 60_000)} min until no page reads the files it replaced`);
+    await new Promise((r) => setTimeout(r, wait));
+  }
   for (let at = 0; at < gone.length; at += 500) {
-    const keys = gone.slice(at, at + 500);
+    const some = gone.slice(at, at + 500);
+    const keys = some.map(([key]) => key);
     const body = Buffer.from(JSON.stringify({ keys }));
     const ts = String(Date.now());
     const res = await fetch(`${writer.url}/delete`, {
@@ -91,9 +187,11 @@ export async function prune(
     });
     if (!res.ok) throw new Error(`writer: ${res.status} ${(await res.text()).slice(0, 200)}`);
     uploaded.remove(keys);
-    log(`  ${Math.min(at + 500, gone.length)} of ${gone.length} taken away`);
+    budget.count(build.what, 0, -some.reduce((n, [, size]) => n + size, 0));
+    log(`  ${at + some.length} of ${gone.length} taken away`);
   }
-  return gone.length;
+  log(`${build.what}: ${gone.length} replaced files taken away.`);
+  return before(build);
 }
 
 /** A batch's body, as the writer reads it. */
@@ -144,20 +242,32 @@ export interface Writer {
 class TooBig extends Error {}
 
 /** Send a batch; one the writer has no time for goes again as two halves. */
-async function sendSplitting(writer: Writer, pack: Pack, batch: StoredObject[]): Promise<void> {
+async function sendSplitting(
+  writer: Writer,
+  pack: Pack,
+  batch: StoredObject[],
+  tried: (writes: number) => void,
+): Promise<void> {
   try {
-    await send(writer, pack, batch);
+    await send(writer, pack, batch, tried);
   } catch (err) {
     if (!(err instanceof TooBig)) throw err;
     const half = Math.ceil(batch.length / 2);
-    await sendSplitting(writer, pack, batch.slice(0, half));
-    await sendSplitting(writer, pack, batch.slice(half));
+    await sendSplitting(writer, pack, batch.slice(0, half), tried);
+    await sendSplitting(writer, pack, batch.slice(half), tried);
   }
 }
 
-async function send(writer: Writer, pack: Pack, batch: StoredObject[]): Promise<void> {
+async function send(
+  writer: Writer,
+  pack: Pack,
+  batch: StoredObject[],
+  tried: (writes: number) => void,
+): Promise<void> {
   const body = encodeBatch(batch.map((o) => ({ key: o.key, cache: o.cache, body: pack.read(o) })));
   for (let attempt = 1; ; attempt++) {
+    // Counted before it is sent, and each time: a batch that fails may have put every file.
+    tried(batch.length);
     const ts = String(Date.now());
     const res = await fetch(`${writer.url}/put`, {
       method: "POST",
@@ -179,66 +289,77 @@ async function send(writer: Writer, pack: Pack, batch: StoredObject[]): Promise<
 }
 
 /**
- * Send what is not up yet, at most `maxWrites` files. Returns the writes made and whether the
- * build is now wholly up (manifests included).
+ * Send what is not up yet of a build, as far as the budget goes. True once it is wholly up
+ * (manifests included): `pruneBuild` may follow.
  */
-export async function uploadPack(
-  pack: Pack,
+export async function uploadBuild(
+  build: Build,
   writer: Writer,
-  uploaded: Uploaded,
-  maxWrites: number,
+  budget: Budget,
   log: (line: string) => void,
-  order?: string[],
-  /** Told of each batch's writes as it goes up: a run that is stopped has still counted them. */
-  wrote?: (n: number) => void,
-): Promise<{ writes: number; complete: boolean; seconds: number; left: number }> {
+): Promise<boolean> {
   const t0 = Date.now();
-  const { files, manifests } = plan(pack, uploaded, order);
-  const budget = Math.max(0, maxWrites);
-  const now = files.slice(0, budget);
-  const batches: StoredObject[][] = [];
-  let batch: StoredObject[] = [];
-  let bytes = 0;
-  for (const o of now) {
-    if (batch.length >= BATCH_FILES || (batch.length && bytes + o.length > BATCH_BYTES)) {
-      batches.push(batch);
-      batch = [];
-      bytes = 0;
+  const pack = openPack(build.dir);
+  try {
+    const uploaded = new Uploaded(build.list);
+    const { files, manifests } = plan(pack, uploaded, build.order);
+    const all = files.length + manifests.length;
+    log(
+      `${build.what}: ${all} of ${pack.objects.length} files of ${path.basename(build.dir)} to send; ${budget.writesLeft} writes left.`,
+    );
+    // Only a build that goes up whole lets the files it replaces go; one cut short keeps both.
+    const whole = all <= budget.writesLeft;
+    const now = files.slice(0, budget.writesLeft);
+    if (now.length || (whole && all)) {
+      const old = replaced(build, pack, uploaded);
+      const add = sizeOf(whole ? [...now, ...manifests] : now);
+      budget.check(build.what, add, whole ? old.bytes : 0, old.begun);
     }
-    batch.push(o);
-    bytes += o.length;
-  }
-  if (batch.length) batches.push(batch);
-  let writes = 0;
-  let next = 0;
-  let shown = 0;
-  const worker = async () => {
-    while (next < batches.length) {
-      const b = batches[next++]!;
-      await sendSplitting(writer, pack, b);
-      uploaded.add(b);
-      wrote?.(b.length);
-      writes += b.length;
-      if (writes - shown >= 2_000 || next === batches.length) {
-        shown = writes;
-        log(`  ${writes} of ${now.length} files up (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    const batches: StoredObject[][] = [];
+    let batch: StoredObject[] = [];
+    let bytes = 0;
+    for (const o of now) {
+      if (batch.length >= BATCH_FILES || (batch.length && bytes + o.length > BATCH_BYTES)) {
+        batches.push(batch);
+        batch = [];
+        bytes = 0;
       }
+      batch.push(o);
+      bytes += o.length;
     }
-  };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
-  let complete = now.length === files.length;
-  if (complete && manifests.length && writes + manifests.length <= budget) {
-    await sendSplitting(writer, pack, manifests);
-    uploaded.add(manifests);
-    wrote?.(manifests.length);
-    writes += manifests.length;
-  } else if (manifests.length) complete = false;
-  return {
-    writes,
-    complete,
-    seconds: (Date.now() - t0) / 1000,
-    left: files.length - now.length + (complete ? 0 : manifests.length),
-  };
+    if (batch.length) batches.push(batch);
+    let sent = 0;
+    let next = 0;
+    let shown = 0;
+    const put = async (b: StoredObject[]) => {
+      budget.count(build.what, 0, sizeOf(b));
+      await sendSplitting(writer, pack, b, (writes) => budget.count(build.what, writes, 0));
+      uploaded.add(b);
+      sent += b.length;
+    };
+    const worker = async () => {
+      // Batches tried again cost writes too: the budget is asked before each.
+      while (next < batches.length && batches[next]!.length <= budget.writesLeft) {
+        await put(batches[next++]!);
+        if (sent - shown >= 2_000 || next === batches.length) {
+          shown = sent;
+          log(`  ${sent} of ${now.length} files up (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL }, worker));
+    if (sent === files.length && manifests.length && manifests.length <= budget.writesLeft)
+      await put(manifests);
+    const complete = sent === all;
+    log(
+      complete
+        ? `${build.what}: wholly up.`
+        : `${build.what}: ${all - sent} files left; run again ${budget.when(all - sent)}.`,
+    );
+    return complete;
+  } finally {
+    pack.close();
+  }
 }
 
 /** Wrangler, as the owner has it logged in, run from the app's folder. */
@@ -255,39 +376,4 @@ export function wrangler(args: string[], cwd: string, input?: string): string {
       `wrangler ${args.slice(0, 3).join(" ")}: ${(run.stderr || run.stdout).slice(-600)}`,
     );
   return run.stdout;
-}
-
-/** Put local files into the private archive bucket, those not up yet, at most `maxWrites`. */
-export function uploadArchive(
-  files: { key: string; file: string; type: string }[],
-  bucket: string,
-  cwd: string,
-  uploaded: Uploaded,
-  maxWrites: number,
-  log: (line: string) => void,
-): number {
-  let writes = 0;
-  for (const f of files) {
-    if (writes >= maxWrites) break;
-    const sha = createHash("sha256").update(fs.readFileSync(f.file)).digest("hex");
-    if (uploaded.has(f.key, sha)) continue;
-    wrangler(
-      [
-        "r2",
-        "object",
-        "put",
-        `${bucket}/${f.key}`,
-        "--file",
-        JSON.stringify(f.file),
-        "--content-type",
-        f.type,
-        "--remote",
-      ],
-      cwd,
-    );
-    uploaded.add([{ key: f.key, sha256: sha }]);
-    writes++;
-    log(`  archive: ${f.key}`);
-  }
-  return writes;
 }
