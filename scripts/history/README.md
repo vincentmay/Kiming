@@ -69,6 +69,9 @@ first. Every upload keeps to a share of both (`src/budget.ts`):
   up (as long as a browser may hold the old ones), then go. So a day's peak holds both, and counts
   as one day of the period. An index made from an earlier build is read by nobody and goes before the
   new one is sent. A build the writes do not cover would keep both for weeks, and is counted so.
+- **After a run that stopped.** Run it again: a build already begun may be finished in a full account
+  where that leaves less than stopping half way, and a kind of files with no room waits for the
+  others, which may make some.
 - `history usage` says where the account stands; `--max-writes <n>` gives one run fewer writes.
 
 What it comes to, in GB (December 2026): the broadcasts 0.97 and their index 0.39, Lumbra 3.67 and

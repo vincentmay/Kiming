@@ -67,6 +67,13 @@ describe("writes", () => {
     expect(budget(now, usage(now, 1, 850_000), 10).writesLeft).toBe(10);
     expect(budget(now, usage(now, 1, 1_200_000)).writesLeft).toBe(0);
   });
+
+  test("our newest are added to Cloudflare's count, which may not have them yet", () => {
+    const now = at("2026-12-07");
+    budget(now - 86_400_000, usage(now, 1)).count("lumbra", 200_000, 0);
+    budget(now - 60_000, usage(now, 1)).count("lumbra", 300_000, 0);
+    expect(budget(now, usage(now, 1, 500_000)).writesLeft).toBe(100_000);
+  });
 });
 
 describe("storage", () => {
@@ -83,6 +90,14 @@ describe("storage", () => {
   test("a full account stays shut on the period's last days too", () => {
     const now = at("2027-01-11");
     expect(() => budget(now, usage(now, 9.2)).check("ratings", 1e9, 0)).toThrow("Not started");
+  });
+
+  test("what is begun may be finished where that leaves less", () => {
+    const now = at("2027-01-25");
+    const b = budget(now, usage(now, 12));
+    expect(() => b.check("lumbra", 0.2e9, 3.7e9)).toThrow("Not started");
+    expect(() => b.check("lumbra", 0.2e9, 3.7e9, true)).not.toThrow();
+    expect(() => b.check("lumbra", 0.2e9, 0, true)).toThrow("Not started");
   });
 
   test("days gone by count as they were", () => {
@@ -126,6 +141,8 @@ test("Cloudflare's answer: writes of every bucket, the days' peaks, each bucket'
     latest: [
       { dimensions: { datetime: "2026-12-21T10:00:00Z", bucketName: "a" }, max: max(9) },
       { dimensions: { datetime: "2026-12-21T09:30:00Z", bucketName: "a" }, max: max(10) },
+      // Deleted in the morning: no longer measured.
+      { dimensions: { datetime: "2026-12-21T05:00:00Z", bucketName: "b" }, max: max(20) },
     ],
   });
   expect(read.writes).toBe(9);
@@ -216,6 +233,16 @@ describe("an upload", () => {
       [...names(6, 3).map((n) => `chess/x/v1/p/${n}.json`), "chess/x/v1/players.json"].sort(),
     );
     expect(Math.abs(b.held - held)).toBeLessThan(400);
+  });
+
+  test("in an account too full to start, one that was begun is finished", async () => {
+    await uploadBuild(build("1", names(9)), writer, budget(now, usage(now, 1)), quiet);
+    const second = build("2", names(4, 7));
+    const full = () => budget(now, usage(now + 1, STORAGE_GB + 1));
+    // Two of its files are up as the first build's, which is no beginning.
+    await expect(uploadBuild(second, writer, full(), quiet)).rejects.toThrow("no room");
+    await uploadBuild(second, writer, budget(now, usage(now, 1), 1), quiet);
+    expect(await uploadBuild(second, writer, full(), quiet)).toBe(true);
   });
 
   test("files nothing reads go before the build that replaces them is up; others never", async () => {

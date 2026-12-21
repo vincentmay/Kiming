@@ -18,6 +18,8 @@ export const WRITES = 900_000;
  * of the 10 covers what others add meanwhile, and a period of 31 days counted as a month of 30.
  */
 export const STORAGE_GB = 9.5;
+/** How long Cloudflare may take to count a write (seen: under five minutes). */
+const LAG = 15 * 60_000;
 /** How long a run may take: started late, its peak falls on two days. */
 const RUN = 6 * 3_600_000;
 const DAY = 86_400_000;
@@ -54,6 +56,9 @@ export interface Usage {
   /** Each bucket's size, in bytes, when Cloudflare last measured it (every half hour). */
   buckets: { name: string; bytes: number; at: number }[];
 }
+
+/** An upload the storage has no room for: the only refusal another build's upload may outlive. */
+export class NoRoom extends Error {}
 
 /** What a batch did, a line each: writes tried, and bytes put (or taken away, less than nought). */
 interface Entry {
@@ -96,9 +101,12 @@ export class Budget {
           .filter(Boolean)
           .map((line) => JSON.parse(line) as Entry)
       : [];
-    // Cloudflare's count has everyone's writes, and may lag; the log has every write tried here.
-    const own = log.filter((e) => e.at >= this.period.start).reduce((n, e) => n + e.writes, 0);
-    this.used = Math.max(o.usage.writes, own);
+    // Cloudflare's count has everyone's writes, but maybe not our newest; the log has all of ours.
+    const own = (from: number) => log.filter((e) => e.at >= from).reduce((n, e) => n + e.writes, 0);
+    this.used = Math.max(
+      own(this.period.start),
+      o.usage.writes + own(Math.max(this.period.start, this.clock() - LAG)),
+    );
     this.max = Math.min(WRITES, this.used + (o.maxWrites ?? WRITES));
     this.held = o.usage.buckets.reduce((n, b) => n + b.bytes, 0);
     this.peaks = { ...o.usage.peaks };
@@ -150,12 +158,16 @@ export class Budget {
     return sum / days;
   }
 
-  /** Refuse an upload the storage has no room for, before its first file. */
-  check(what: string, add: number, freed: number): void {
+  /**
+   * Refuse an upload the storage has no room for, before its first file. One already begun may
+   * always be finished where that leaves less than stopping half way would.
+   */
+  check(what: string, add: number, freed: number, begun = false): void {
     const after = this.held + add - freed;
     const average = this.average(add, freed);
     if (after <= STORAGE_GB * GB && average <= STORAGE_GB * GB) return;
-    throw new Error(
+    if (begun && after < this.held && average <= this.average()) return;
+    throw new NoRoom(
       `Not started (${what}): no room on R2. The account holds ${gb(this.held)}; this upload adds ${gb(add)}` +
         `${freed ? ` and lets ${gb(freed)} go once it is up` : ""}. That leaves ${gb(after)}, and ${gb(average)}` +
         ` on average for the billing period to ${iso(this.period.end)}. The importer stops at ${STORAGE_GB} of the free 10 GB.`,

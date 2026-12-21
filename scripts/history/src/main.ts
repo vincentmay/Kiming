@@ -58,7 +58,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { type Budget, openBudget } from "./budget.ts";
+import { gunzipSync } from "node:zlib";
+import type { PositionsManifest } from "@bearing/domain/positions";
+import { type Budget, NoRoom, openBudget } from "./budget.ts";
 import { type SearchRow, build } from "./build.ts";
 import { type Manifest, type MonthEntry, SCHEMA, canonicalPath } from "./canonical.ts";
 import { ensureRaw, fetchChecksums, fileOfMonth, monthOfFile } from "./fetch.ts";
@@ -519,16 +521,24 @@ function positions(source: PositionSource): Build {
   return { what: `positions ${source}`, dir, list: listOf(`-positions-${source}`) };
 }
 
+/** The digest of the games an index was made for: the app reads it only while they are served. */
+function blocksOf(dir: string): string {
+  const pack = openPack(dir);
+  const manifest = pack.objects.find((o) => o.key.endsWith("/positions.json"))!;
+  const body = gunzipSync(pack.read(manifest)).toString();
+  pack.close();
+  return (JSON.parse(body) as PositionsManifest).blocks;
+}
+
 /**
  * The latest index of a source to the public bucket: its shards, then its manifest. An index made
- * from an earlier build is not read any more (the app compares their digests), so it goes first:
- * Lumbra's two side by side would be 7 GB.
+ * for games no longer served is read by nobody, so it goes first: Lumbra's two side by side
+ * would be 7 GB.
  */
 async function positionsUpload(source: PositionSource): Promise<boolean> {
   const index = positions(source);
   // An index names games by their place in its build: it goes up only once that build is up.
-  const madeFrom = (dir: string) => fs.readFileSync(path.join(dir, "from.txt"), "utf8").trim();
-  const from = madeFrom(index.dir);
+  const from = fs.readFileSync(path.join(index.dir, "from.txt"), "utf8").trim();
   const games = openPack(path.join(source === "lumbra" ? lumbraState().served : dirs.served, from));
   const live = new Uploaded(listOf(source === "lumbra" ? "-lumbra" : ""));
   const servedUp = games.objects.every((o) => live.has(o.key, o.sha256));
@@ -537,7 +547,8 @@ async function positionsUpload(source: PositionSource): Promise<boolean> {
     throw new Error(
       `The ${source} build ${from} the index was made from is not wholly up yet: send it first.`,
     );
-  if (before(index).every((dir) => madeFrom(dir) !== from)) await takeAway(index, true);
+  const blocks = blocksOf(index.dir);
+  if (before(index).every((dir) => blocksOf(dir) !== blocks)) await takeAway(index, true);
   return send(index);
 }
 
@@ -666,6 +677,33 @@ async function broadcastsFollow(): Promise<void> {
   await positionsFollow("lichess-broadcast");
 }
 
+/** Lumbra: the latest build, where it is not wholly up yet, and its index. */
+async function lumbraFollow(): Promise<void> {
+  if (!lumbraState().build || !(await send(lumbra()))) return;
+  await takeAway(lumbra());
+  await positionsFollow("lumbra");
+}
+
+/**
+ * Each in turn; one the storage has no room for waits for the others, which may make some (a run
+ * stopped before it took away what it had replaced), and is tried again as long as any gets on.
+ */
+async function inTurn(steps: (() => Promise<void>)[]): Promise<void> {
+  const refused: typeof steps = [];
+  let why: NoRoom | undefined;
+  for (const step of steps)
+    try {
+      await step();
+    } catch (err) {
+      if (!(err instanceof NoRoom)) throw err;
+      why = err;
+      log(err.message);
+      refused.push(step);
+    }
+  if (refused.length === steps.length && why) throw why;
+  if (refused.length) await inTurn(refused);
+}
+
 switch (command) {
   case "ratings-renames":
     await ratingsRenames();
@@ -751,11 +789,7 @@ switch (command) {
     // never sent twice.
     const t0 = Date.now();
     await theBudget();
-    await broadcastsFollow();
-    if (lumbraState().build && (await send(lumbra()))) {
-      await takeAway(lumbra());
-      await positionsFollow("lumbra");
-    }
+    await inTurn([broadcastsFollow, lumbraFollow]);
     log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);
     break;
   }

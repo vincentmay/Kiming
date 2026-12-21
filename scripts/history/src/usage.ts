@@ -30,6 +30,9 @@ const QUERY = `query ($account: String!, $start: Time!, $from: Date!, $lately: T
   } }
 }`;
 
+/** A bucket not measured for so long while others were is gone: they are, every half hour. */
+const GONE = 3 * 3_600_000;
+
 interface Size {
   max: { payloadSize: number; metadataSize: number };
 }
@@ -47,10 +50,11 @@ export function readUsage(answer: Answer): Usage {
     peaks[row.dimensions.date] = (peaks[row.dimensions.date] ?? 0) + size(row);
   const buckets = new Map<string, Usage["buckets"][number]>();
   // Newest first: a bucket's first row is its latest.
+  const newest = Date.parse(answer.latest[0]?.dimensions.datetime ?? "");
   for (const row of answer.latest) {
     const name = row.dimensions.bucketName;
-    if (!buckets.has(name))
-      buckets.set(name, { name, bytes: size(row), at: Date.parse(row.dimensions.datetime) });
+    const at = Date.parse(row.dimensions.datetime);
+    if (!buckets.has(name) && at > newest - GONE) buckets.set(name, { name, bytes: size(row), at });
   }
   if (!buckets.size) throw new Error("Cloudflare gives no sizes for R2's buckets: nothing sent.");
   return {

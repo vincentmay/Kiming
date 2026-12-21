@@ -35,16 +35,21 @@ const GRACE = 10 * 60_000;
 const sizeOf = (objects: { length: number }[]) =>
   objects.reduce((n, o) => n + o.length + METADATA, 0);
 
-/** Which names are up, with the hash they went up with: one line a file, appended as they go. */
+/**
+ * Which names are up, with the hash they went up with and their size (not known for those of
+ * before December 2026): one line a file, appended as they go.
+ */
 export class Uploaded {
   private map = new Map<string, string>();
+  private sizes = new Map<string, number>();
   private file: string;
   constructor(file: string) {
     this.file = file;
     if (fs.existsSync(file))
       for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-        const [sha, key] = line.split(" ");
+        const [sha, key, size] = line.split(" ");
         if (sha && key) this.map.set(key, sha);
+        if (key && size) this.sizes.set(key, Number(size));
       }
     fs.mkdirSync(path.dirname(file), { recursive: true });
   }
@@ -55,10 +60,20 @@ export class Uploaded {
   hasName(key: string): boolean {
     return this.map.has(key);
   }
-  add(entries: { key: string; sha256: string }[]): void {
+  sizeOf(key: string): number | undefined {
+    return this.sizes.get(key);
+  }
+  private line(key: string): string {
+    const size = this.sizes.get(key);
+    return `${this.map.get(key)} ${key}${size === undefined ? "" : ` ${size}`}\n`;
+  }
+  add(entries: { key: string; sha256: string; length: number }[]): void {
     if (!entries.length) return;
-    for (const e of entries) this.map.set(e.key, e.sha256);
-    fs.appendFileSync(this.file, entries.map((e) => `${e.sha256} ${e.key}\n`).join(""));
+    for (const e of entries) {
+      this.map.set(e.key, e.sha256);
+      this.sizes.set(e.key, e.length);
+    }
+    fs.appendFileSync(this.file, entries.map((e) => this.line(e.key)).join(""));
   }
   get size(): number {
     return this.map.size;
@@ -69,7 +84,12 @@ export class Uploaded {
   /** Forget names taken away, and write the list again without them. */
   remove(keys: string[]): void {
     for (const key of keys) this.map.delete(key);
-    fs.writeFileSync(this.file, [...this.map].map(([key, sha]) => `${sha} ${key}\n`).join(""));
+    fs.writeFileSync(
+      this.file,
+      this.keys()
+        .map((key) => this.line(key))
+        .join(""),
+    );
   }
 }
 
@@ -98,19 +118,33 @@ export function before(build: Build): string[] {
 /**
  * The files a build replaces, with their sizes: what is up and what the builds before it name,
  * less what it names itself. A batch that failed may have put files the list does not have, so
- * the builds are asked too. A manifest is only ever replaced.
+ * the builds are asked too. A manifest is only ever replaced. `begun`: files of its own are up,
+ * not only those it shares with the builds before it.
  */
-function replaced(build: Build, pack: Pack, uploaded: Uploaded): Map<string, number> {
-  const keep = new Set(pack.objects.map((o) => o.key));
-  const gone = new Map(uploaded.keys().map((key) => [key, 0]));
+function replaced(
+  build: Build,
+  pack: Pack,
+  uploaded: Uploaded,
+): { gone: Map<string, number>; bytes: number; begun: boolean } {
+  const old = new Map<string, number>();
   for (const dir of before(build)) {
-    const old = openPack(dir);
-    for (const o of old.objects) gone.set(o.key, uploaded.hasName(o.key) ? sizeOf([o]) : 0);
-    old.close();
+    const earlier = openPack(dir);
+    for (const o of earlier.objects) old.set(o.key, o.length);
+    earlier.close();
   }
-  for (const key of gone.keys())
-    if (keep.has(key) || !/\.[0-9a-f]{12}\.json$/.test(key)) gone.delete(key);
-  return gone;
+  const named = /\.[0-9a-f]{12}\.json$/;
+  const keep = new Set(pack.objects.map((o) => o.key));
+  const gone = new Map<string, number>();
+  for (const key of [...uploaded.keys(), ...old.keys()]) {
+    if (keep.has(key) || !named.test(key)) continue;
+    const length = uploaded.hasName(key) ? (uploaded.sizeOf(key) ?? old.get(key)) : undefined;
+    gone.set(key, length === undefined ? 0 : sizeOf([{ length }]));
+  }
+  return {
+    gone,
+    bytes: [...gone.values()].reduce((a, b) => a + b, 0),
+    begun: [...keep].some((key) => named.test(key) && uploaded.hasName(key) && !old.has(key)),
+  };
 }
 
 /**
@@ -130,7 +164,7 @@ export async function pruneBuild(
   const uploaded = new Uploaded(build.list);
   if (!dead && !pack.objects.every((o) => uploaded.has(o.key, o.sha256)))
     throw new Error(`The latest build (${build.what}) is not wholly up yet: send it first.`);
-  const gone = [...replaced(build, pack, uploaded)];
+  const gone = [...replaced(build, pack, uploaded).gone];
   // The list was last written when the manifests went up.
   const wait = gone.length && !dead ? fs.statSync(build.list).mtimeMs + grace - Date.now() : 0;
   if (wait > 0) {
@@ -276,12 +310,11 @@ export async function uploadBuild(
     // Only a build that goes up whole lets the files it replaces go; one cut short keeps both.
     const whole = all <= budget.writesLeft;
     const now = files.slice(0, budget.writesLeft);
-    if (now.length || (whole && all))
-      budget.check(
-        build.what,
-        sizeOf(whole ? [...now, ...manifests] : now),
-        whole ? [...replaced(build, pack, uploaded).values()].reduce((a, b) => a + b, 0) : 0,
-      );
+    if (now.length || (whole && all)) {
+      const old = replaced(build, pack, uploaded);
+      const add = sizeOf(whole ? [...now, ...manifests] : now);
+      budget.check(build.what, add, whole ? old.bytes : 0, old.begun);
+    }
     const batches: StoredObject[][] = [];
     let batch: StoredObject[] = [];
     let bytes = 0;
