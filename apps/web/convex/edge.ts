@@ -1,8 +1,15 @@
-import { DAY, eventsSince, matchSpans, matchesSince } from "@bearing/domain/freshness";
+import {
+  DAY,
+  type WorldPart,
+  eventsSince,
+  matchSpans,
+  matchesSince,
+} from "@bearing/domain/freshness";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import type { FunctionReturnType } from "convex/server";
 import { api, internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
+import { boardless } from "./world";
 
 /**
  * The snapshot of the world that Cloudflare keeps at its edge for a few minutes and hands to
@@ -10,18 +17,25 @@ import type { ActionCtx } from "./_generated/server";
  * `http.ts`): the frame (games, organisations, rankings, events, teams and players) and the
  * matches that are over or still to come, as `world.frame` and `world.settled` would give them.
  *
- * It is put together from parts (`frameBase`, `frameEvents`, `framePeople`, `matchSpan`). The
- * store keeps the answer of each and reads a part afresh only when something in it has changed;
- * a match ending today has the store read today's matches again, and not six weeks of them.
- * The parts are read one after another at slightly different moments; a match moved from one
- * day to another in between is read twice or not at all, until the next snapshot. Twice is
- * taken care of here; not at all lasts a few minutes, while the live part has it anyway.
+ * Put together whole it reads every event and match of the last weeks, so that is done once a
+ * day. Every five minutes in between, the store is asked only for what changed since
+ * (`worldChanges`), and the edge adds the answer to the end of the snapshot (`changes`).
+ *
+ * The whole is read in parts (`frameBase`, `frameEvents`, `framePeople`, `matchSpan`), one after
+ * another at slightly different moments; a match moved from one day to another in between is read
+ * twice or not at all. Twice is taken care of here; not at all lasts until the next part, which
+ * has every change since the reading began.
  */
 export type WorldSnapshot = {
   /** When it was put together, by the store's clock. */
   generatedAt: number;
   frame: FunctionReturnType<typeof api.world.frame>;
   settled: FunctionReturnType<typeof api.world.settled>;
+  /**
+   * What changed since, a part after the other. None yet when the store hands it over. It comes
+   * last, so that the edge can add to it at the end without reading what comes before.
+   */
+  changes: WorldPart[];
 };
 
 /** In how many shares the people are read, so that a change to one reads only a share again. */
@@ -39,7 +53,7 @@ export async function worldSnapshot(ctx: ActionCtx, now: number): Promise<WorldS
       ctx.runQuery(api.world.frame, {}),
       ctx.runQuery(api.world.settled, { since: matchesSince(at) }),
     ]);
-    return frame.ready ? { generatedAt: now, frame, settled } : null;
+    return frame.ready ? { generatedAt: now, frame, settled, changes: [] } : null;
   }
 
   const since = eventsSince(now);
@@ -73,40 +87,32 @@ export async function worldSnapshot(ctx: ActionCtx, now: number): Promise<WorldS
       competitors: once(people.flatMap((p) => p.competitors)),
       stints: once(people.flatMap((p) => p.stints)),
     },
-    settled: boardless(once(spans.flat()), tournaments, now),
+    settled: once(spans.flat()).map((m) => boardless(m, now)),
+    changes: [],
   };
 }
 
-/** What `boardless` reads of a match (typed apart from the store's API, which includes this file). */
-type Boarded = {
-  tournamentId: string;
-  status: string;
-  scheduledAt: string;
-  stream?: unknown;
-  games: { chess?: unknown }[];
-};
-
-/** How long a game of chess that is over keeps its last position and its board's broadcast. */
-const BOARD_KEPT = 2 * DAY;
-
-/**
- * The games of chess that ended days ago, without their last position and their board's own
- * broadcast: thousands of boards a month, most of the snapshot's weight, and wanted only by the
- * page of the game, which reads the whole match (`world.detail`). A list shows such a game by
- * its result and opening; the event's broadcast is still on its newer boards.
- */
-export function boardless<M extends Boarded>(
-  matches: M[],
-  tournaments: { id: string; discipline: string }[],
+/** What changed since `since`, or null where only the whole snapshot will do. */
+export async function worldChanges(
+  ctx: ActionCtx,
+  since: number,
   now: number,
-): M[] {
-  const chess = new Set(tournaments.filter((t) => t.discipline === "chess").map((t) => t.id));
-  return matches.map((m) => {
-    if (!chess.has(m.tournamentId) || m.status !== "finished") return m;
-    if (!(Date.parse(m.scheduledAt) < now - BOARD_KEPT)) return m;
-    const { stream: _, ...rest } = m;
-    return { ...rest, games: m.games.map(({ chess: __, ...g }) => g) } as M;
-  });
+): Promise<WorldPart | null> {
+  let found: FunctionReturnType<typeof internal.changes.since>;
+  try {
+    found = await ctx.runQuery(internal.changes.since, { since, now });
+  } catch (error) {
+    // More than one query may read at once: the whole is read in parts.
+    console.warn(`The changes since ${new Date(since).toISOString()} could not be read:`, error);
+    return null;
+  }
+  if (!found) return null;
+  const { base, ...part } = found;
+  if (!base) return { at: now, ...part };
+  const small = await ctx.runQuery(internal.world.frameBase, {});
+  if (!small) return null;
+  const { sample: _, ...tables } = small;
+  return { at: now, ...part, base: tables };
 }
 
 /**

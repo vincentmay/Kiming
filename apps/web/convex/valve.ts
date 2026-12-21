@@ -20,6 +20,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { insertShown, patchShown } from "./changes";
 import { ranking } from "./validators";
 import { readDigests } from "./ingest";
 
@@ -118,8 +119,8 @@ export const put = internalMutation({
     const row = rows.find((r) => r.doc.discipline === doc.discipline);
     // Written only when it says something new: every write wakes the screens that read it.
     if (row && JSON.stringify(row.doc) === JSON.stringify(doc)) return null;
-    if (row) await ctx.db.replace("rankings", row._id, { doc });
-    else await ctx.db.insert("rankings", { doc });
+    if (row) await patchShown(ctx, "rankings", row, { doc });
+    else await insertShown(ctx, "rankings", { doc });
     return null;
   },
 });
@@ -265,7 +266,7 @@ export const setSince = internalMutation({
       const from = name ? since[name] : undefined;
       // The first match of the unbroken run in Valve's files: a day played, not a join.
       if (from && (from !== row.doc.from || row.doc.fromBy !== "valve"))
-        await ctx.db.patch("stints", row._id, { doc: { ...row.doc, from, fromBy: "valve" } });
+        await patchShown(ctx, "stints", row, { doc: { ...row.doc, from, fromBy: "valve" } });
     }
     return null;
   },

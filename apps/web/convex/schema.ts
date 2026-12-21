@@ -166,6 +166,23 @@ export default defineSchema({
     .index("by_key", ["key"])
     .index("by_live_and_at", ["live", "at"]),
   /**
+   * What has changed of what the snapshot of the world says, by kind and key: a match, an event,
+   * someone in an event from now on (`side`), a team or player otherwise, a stint, or one of the
+   * small tables (`base`). Written with the change itself, read by when it was written, and let
+   * go after two days (`changes.ts`).
+   */
+  changes: defineTable({
+    kind: v.union(
+      v.literal("match"),
+      v.literal("event"),
+      v.literal("side"),
+      v.literal("person"),
+      v.literal("stint"),
+      v.literal("base"),
+    ),
+    key: v.string(),
+  }),
+  /**
    * The written record of a game of chess: its moves, and what is noted beside them. Kept
    * apart from the match it belongs to, which is read by every list and rewritten whenever
    * anything about it changes; a record is written once, when its game is over, and read by

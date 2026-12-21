@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
+import { deleteShown, patchShown } from "./changes";
 
 /**
  * Until 2026-11-28 matches were removed sixty days after they were played, even while their
@@ -82,7 +83,7 @@ export const forgetUnplaced = internalMutation({
           .take(1000);
         for (const row of rows)
           if (row.doc.tournamentId === tournament && !stages.has(row.doc.stageId)) {
-            await ctx.db.delete("matches", row._id);
+            await deleteShown(ctx, "matches", row);
             gone++;
           }
       }
@@ -102,7 +103,7 @@ export const setEnds = internalMutation({
       .query("tournaments")
       .withIndex("by_end", (q) => q.eq("end", undefined))
       .take(500);
-    for (const row of rows) await ctx.db.patch("tournaments", row._id, { end: row.doc.end });
+    for (const row of rows) await patchShown(ctx, "tournaments", row, { end: row.doc.end });
     return rows.length;
   },
 });

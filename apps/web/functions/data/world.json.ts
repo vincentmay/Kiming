@@ -6,9 +6,9 @@
 //
 // Each Cloudflare location keeps its own copy, and all of them share one more in R2: a location
 // without a copy takes the shared one, and only where that is from an earlier five minutes is the
-// backend asked. A crawler spread over the world's locations had the backend put the same
-// snapshot together at each of them (December 2026). Where the backend fails, the shared copy
-// is given for up to a day.
+// backend asked, for what has changed since (`shared` below). A crawler spread over the world's
+// locations had the backend put the same snapshot together at each of them (December 2026). Where
+// the backend fails, the shared copy is given for up to a day.
 //
 // Which five minutes this is, is decided here, by the server's clock, and not by the `b` the
 // browser sends: a made-up `b` cannot have the backend work anything out afresh. The `b` is
@@ -28,35 +28,64 @@ const SECONDS = BUCKET / 1000;
 /** How old a snapshot a program (a search engine drawing a page) may be given: an hour. */
 const FOR_PROGRAMS = 3600;
 
+/** How much may be added to a snapshot before what was added is read again as one part. */
+const ADDED = 1_000_000;
+
 /**
- * The shared copy while it is recent enough, else the backend's answer, which becomes the shared
- * copy; and the shared copy again where the backend fails. A backend being loaded (503) says so
- * itself and is believed.
+ * The shared copy while it is recent enough, else that copy with what has changed since added to
+ * it, which becomes the shared copy; and the shared copy as it is where the backend fails. A
+ * backend being loaded (503) says so itself and is believed.
+ *
+ * The backend puts the whole snapshot together only when there is none of today yet (the weeks
+ * it covers move on with the day), or when it cannot say what changed. What it says changed is
+ * added at the end every time, and once that has grown large asked for again from the whole on,
+ * when a thing that changed twenty times in between is said once.
+ *
+ * The copy bears what is needed for this: when the last part was read (`generatedAt`), when the
+ * whole was (`whole`) and how long it is (`length`), and how long it was with the parts after
+ * they were last read as one (`joined`). Two locations adding at once do no harm: each writes the
+ * copy it read with all that has changed since, and the last one stands.
  */
 async function shared(context: Context, store: string, recent: (at: number) => boolean) {
   const bucket = context.env.SHARED;
   const key = snapshotKey(store);
   const held = bucket ? await bucket.get(key).catch(() => null) : null;
-  const at = Number(held?.customMetadata?.generatedAt) || 0;
+  const noted = (name: string) => Number(held?.customMetadata?.[name]) || 0;
+  const at = noted("generatedAt");
+  const whole = noted("whole");
+  let bytes: ArrayBuffer | null = null;
   const copy = () =>
-    new Response(held!.body, {
+    new Response(bytes ?? held!.body, {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "X-Generated-At": String(at),
+        "X-Generated-At": String(whole || at),
       },
     });
   if (held && recent(at)) return copy();
 
-  const fresh = await fetch(`${store}/world.json`, { signal: AbortSignal.timeout(20_000) }).catch(
-    () => null,
-  );
+  if (held && Math.floor(whole / DAY) === Math.floor(Date.now() / DAY))
+    bytes = await held.arrayBuffer().catch(() => null);
+  const join = !!bytes && bytes.byteLength - noted("joined") > ADDED;
+  const since = bytes ? (join ? whole : at) : 0;
+  const fresh = await fetch(`${store}/world.json${since ? `?since=${since}` : ""}`, {
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
   if (!fresh?.ok) {
     if (held && fresh?.status !== 503 && Date.now() - at < DAY) return copy();
     return fresh ?? new Response(null, { status: 504 });
   }
   const generatedAt = fresh.headers.get("X-Generated-At");
   if (!bucket || !generatedAt) return fresh;
-  const body = await fresh.arrayBuffer();
+  let body = new Uint8Array(await fresh.arrayBuffer());
+  let length = body.length;
+  let joined = length;
+  const part = bytes !== null && fresh.headers.get("X-Since") === String(since);
+  if (part) {
+    length = noted("length");
+    const before = new Uint8Array(bytes!, 0, join ? length : undefined);
+    body = added(before, body, before.length === length);
+    joined = join ? body.length : noted("joined");
+  }
   context.waitUntil(
     bucket
       .put(key, body, {
@@ -64,11 +93,44 @@ async function shared(context: Context, store: string, recent: (at: number) => b
           contentType: "application/json; charset=utf-8",
           cacheControl: `public, max-age=${SECONDS}`,
         },
-        customMetadata: { generatedAt },
+        customMetadata: {
+          generatedAt,
+          whole: part ? String(whole) : openEnded(body) ? generatedAt : "0",
+          length: String(length),
+          joined: String(joined),
+        },
       })
       .catch(() => undefined),
   );
-  return new Response(body, { headers: fresh.headers });
+  return new Response(body, {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Generated-At": part ? String(whole) : generatedAt,
+    },
+  });
+}
+
+/** How a snapshot put together whole ends, which is what parts are added to. */
+const END = '"changes":[]}';
+
+/** Whether it ends so: one from a backend that knows no parts does not, and stays as it is. */
+function openEnded(snapshot: Uint8Array): boolean {
+  return new TextDecoder().decode(snapshot.subarray(-END.length)) === END;
+}
+
+/**
+ * A snapshot with one more part at its end. Its text ends with the list of its changes,
+ * `"changes":[…]}` (`WorldSnapshot` in `convex/edge.ts`), so the part is put in before the last
+ * two characters, and nothing of the megabytes before them is read.
+ */
+function added(snapshot: Uint8Array, part: Uint8Array, first: boolean): Uint8Array<ArrayBuffer> {
+  const end = snapshot.length - 2;
+  const out = new Uint8Array(snapshot.length + part.length + (first ? 0 : 1));
+  out.set(snapshot.subarray(0, end));
+  if (!first) out[end] = 0x2c; // ","
+  out.set(part, out.length - 2 - part.length);
+  out.set([0x5d, 0x7d], out.length - 2); // "]}"
+  return out;
 }
 
 // A person asking is a sign that someone is looking, which keeps the live sources at their
@@ -96,7 +158,8 @@ export function onRequestGet(context: Context): Promise<Response> {
       ),
     (answer) => ({
       "Cache-Control": `public, max-age=${SECONDS}`,
-      // How old the snapshot is, by one clock: the browser's own may be wrong.
+      // How long ago the snapshot was put together whole, by one clock: the browser's own may be
+      // wrong. Each part added since says how much later it was read (`WorldPart`).
       "X-Age": String(Math.max(0, Date.now() - Number(answer.headers.get("X-Generated-At")))),
       // Which backend it is from, so that a copy of the app built for another one does not
       // take it for its own.

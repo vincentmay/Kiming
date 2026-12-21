@@ -15,6 +15,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { patchShown } from "./changes";
 import { keepPerfMaps } from "./performance";
 import { game, perfMap } from "./validators";
 
@@ -214,7 +215,7 @@ export const apply = internalMutation({
     });
     if (!changed) return false;
     const also = row.doc.also?.includes(SOURCE) ? row.doc.also : [...(row.doc.also ?? []), SOURCE];
-    await ctx.db.patch("matches", row._id, { doc: { ...row.doc, games, also } });
+    await patchShown(ctx, "matches", row, { doc: { ...row.doc, games, also } });
     if (args.perf?.length) await keepPerfMaps(ctx, args.perf);
     return true;
   },

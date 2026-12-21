@@ -1,12 +1,24 @@
-import type { DisciplineId, Match, MatchStatus } from "./model.ts";
+import type {
+  Competitor,
+  Discipline,
+  DisciplineId,
+  Match,
+  MatchStatus,
+  Organization,
+  Ranking,
+  Stint,
+  Tournament,
+} from "./model.ts";
 
 /**
  * How the world reaches a screen, and how old each part of it may be.
  *
  * What changes slowly and is the same for everyone (events, teams, players, and the matches
  * that are over or still to come) is read as a snapshot that Cloudflare keeps at its edge for a
- * few minutes, so that the store works it out once for everyone in that time, however many are
- * looking (`functions/data/world.json.ts`). What changes by the second (the matches being
+ * few minutes, so that the store is asked once for everyone in that time, however many are
+ * looking (`functions/data/world.json.ts`). The store puts it together whole once a day; in
+ * between it says only what has changed (`WorldPart`), and the screen lays that over the whole
+ * (`withChanges`). What changes by the second (the matches being
  * played, and those around them) is read from the store as it happens. The screen lays the
  * second over the first, match by match (`mergeMatches`).
  *
@@ -70,15 +82,16 @@ export function matchesSince(now: number): number {
  *
  * The store works a part out afresh only when something in it has changed, and then reads all of
  * it. Most changes fall around today (matches beginning, ending, being moved), so the days around
- * today are read one by one; the weeks before them, which hardly change, two weeks at a time; and
- * what is further ahead in two parts. The spans are counted from a fixed day, not from today, so
- * that one stays the same from one day to the next and the store's answer for it stays good.
+ * today are read one by one; the weeks before them, which hardly change, a week at a time, as
+ * more than that can be more than one query may read; and what is further ahead in two parts. The
+ * spans are counted from a fixed day, not from today, so that one stays the same from one day to
+ * the next and the store's answer for it stays good.
  */
 export function matchSpans(since: number, now: number): { from: number; to?: number }[] {
   const today = Math.floor(now / DAY) * DAY;
   const hot = today - DAY;
   const spans: { from: number; to?: number }[] = [];
-  const BLOCK = 14 * DAY;
+  const BLOCK = 7 * DAY;
   for (let from = since; from < hot;) {
     const to = Math.min(hot, (Math.floor(from / BLOCK) + 1) * BLOCK);
     spans.push({ from, to });
@@ -89,6 +102,95 @@ export function matchSpans(since: number, now: number): { from: number; to?: num
   spans.push({ from: today + 2 * DAY, to: today + 9 * DAY });
   spans.push({ from: today + 9 * DAY });
   return spans;
+}
+
+/**
+ * What changed in the world after a snapshot of it was put together: each event, team, player,
+ * stint and match that says something else since, as it is now, and which of them the snapshot
+ * has no more. The small tables come whole, where one of them changed.
+ *
+ * A snapshot is put together whole once a day and then only added to, a part every five minutes
+ * (`functions/data/world.json.ts`, `convex/changes.ts`).
+ */
+export interface WorldPart {
+  /** When it was read, by the store's clock: what the snapshot says is true as of then. */
+  at: number;
+  tournaments: Tournament[];
+  /** Some of them may be in no event of the snapshot, which then goes without them. */
+  competitors: Competitor[];
+  stints: Stint[];
+  matches: Match[];
+  gone: { tournaments: string[]; stints: string[]; matches: string[] };
+  base?: {
+    disciplines: Discipline[];
+    known: string[];
+    organizations: Organization[];
+    rankings: Ranking[];
+  };
+}
+
+/** What a snapshot's changes are laid over. */
+interface Whole {
+  frame: {
+    disciplines: Discipline[];
+    known?: string[];
+    organizations: Organization[];
+    rankings: Ranking[];
+    tournaments: Tournament[];
+    competitors: Competitor[];
+    stints: Stint[];
+  };
+  settled: Match[];
+}
+
+/**
+ * The snapshot with the changes since laid over it, in the order they came: what one put together
+ * whole at the time of the last would say.
+ *
+ * As there, the teams and players are those of the events, and the players on those teams now:
+ * someone whose last event has gone goes with it.
+ */
+export function withChanges<S extends Whole>(whole: S, changes: readonly WorldPart[]): S {
+  if (!changes.length) return whole;
+  let { frame } = whole;
+  const tournaments = byId(frame.tournaments);
+  const competitors = byId(frame.competitors);
+  const stints = byId(frame.stints);
+  const matches = byId(whole.settled);
+  for (const part of changes) {
+    if (part.base) frame = { ...frame, ...part.base };
+    lay(tournaments, part.tournaments, part.gone.tournaments);
+    lay(competitors, part.competitors, []);
+    lay(stints, part.stints, part.gone.stints);
+    lay(matches, part.matches, part.gone.matches);
+  }
+  const wanted = new Set([...tournaments.values()].flatMap((t) => t.participantIds));
+  const teams = new Set([...wanted].filter((id) => competitors.get(id)?.kind === "team"));
+  const signed = [...stints.values()].filter((s) => teams.has(s.teamId));
+  for (const stint of signed) wanted.add(stint.playerId);
+  return {
+    ...whole,
+    frame: {
+      ...frame,
+      tournaments: [...tournaments.values()],
+      competitors: [...competitors.values()].filter((c) => wanted.has(c.id)),
+      stints: signed,
+    },
+    settled: [...matches.values()],
+  };
+}
+
+function byId<T extends { id: string }>(items: readonly T[]): Map<string, T> {
+  return new Map(items.map((item) => [item.id, item]));
+}
+
+function lay<T extends { id: string }>(
+  held: Map<string, T>,
+  changed: readonly T[],
+  gone: readonly string[],
+) {
+  for (const id of gone) held.delete(id);
+  for (const item of changed) held.set(item.id, item);
 }
 
 /** How often the live part's window of time moves on. */

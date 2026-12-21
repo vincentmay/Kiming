@@ -13,6 +13,8 @@ import {
   recentWindow,
   snapshotKey,
   stillShown,
+  type WorldPart,
+  withChanges,
 } from "@bearing/domain/freshness";
 import { convexQuery } from "@convex-dev/react-query";
 import {
@@ -79,6 +81,14 @@ interface WorldSnapshot {
   bucket?: number;
 }
 
+/** The snapshot as the edge and the store hand it over: one put together whole, and what changed since. */
+interface Body {
+  generatedAt: number;
+  frame: Frame;
+  settled: Match[];
+  changes?: WorldPart[];
+}
+
 /** Which five minutes the snapshot on screen is for; -1 until there is one. */
 let shownBucket = -1;
 /** The last snapshot that had a world in it. */
@@ -113,11 +123,21 @@ async function fromEdge(bucket: number): Promise<WorldSnapshot | null> {
   const response = await askEdge(`/data/world.json?b=${bucket}`);
   // A copy of the app built for another store (a preview, say) does not take this one's world.
   if (!response || response.headers.get("X-Store") !== siteUrl) return null;
-  const body = await json<{ frame: Frame; settled: Match[] }>(response);
+  const body = await json<Body>(response);
   if (!body) return null;
-  // How old it is was said by the edge's clock, which this device's need not agree with.
+  // How old the whole is was said by the edge's clock, which this device's need not agree with;
+  // what changed since is as much newer as the store says.
   const age = Number(response.headers.get("X-Age")) || 0;
-  return { frame: body.frame, settled: body.settled, asOf: Date.now() - age };
+  const { at, ...world } = upToDate(body);
+  return { ...world, asOf: Date.now() - age + (at - body.generatedAt) };
+}
+
+/** The world a snapshot tells of, with what changed since it was put together, and as of when. */
+function upToDate({ generatedAt, frame, settled, changes = [] }: Body) {
+  return {
+    ...withChanges({ frame, settled }, changes),
+    at: changes.at(-1)?.at ?? generatedAt,
+  };
 }
 
 /**
@@ -132,14 +152,12 @@ async function fromCopy(): Promise<WorldSnapshot | null> {
   const response = await fetch(`${HISTORY_HOST}/${snapshotKey(siteUrl)}`, {
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch(() => null);
-  const body = await json<{ generatedAt: number; frame: Frame; settled: Match[] }>(response);
-  if (!body || Date.now() - body.generatedAt > DAY) return null;
+  const body = await json<Body>(response);
+  if (!body) return null;
+  const { at, ...world } = upToDate(body);
+  if (Date.now() - at > DAY) return null;
   tellLooking();
-  return {
-    frame: body.frame,
-    settled: body.settled,
-    asOf: Math.min(Date.now(), body.generatedAt),
-  };
+  return { ...world, asOf: Math.min(Date.now(), at) };
 }
 
 /** How often at most the app tells the store itself that someone is looking. */
@@ -178,7 +196,7 @@ async function fromStore(): Promise<WorldSnapshot> {
     const response = await fetch(`${siteUrl}/world.json`, {
       signal: AbortSignal.timeout(TIMEOUT),
     }).catch(() => null);
-    const body = await json<{ frame: Frame; settled: Match[] }>(response);
+    const body = await json<Body>(response);
     if (body) return { frame: body.frame, settled: body.settled, asOf: asked };
   }
   const backend = reader!;

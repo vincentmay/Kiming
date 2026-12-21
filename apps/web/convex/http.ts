@@ -5,7 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
 import { webhook as clerkWebhook } from "./clerk";
-import { worldSnapshot } from "./edge";
+import { worldChanges, worldSnapshot } from "./edge";
 import { page as seoPage, sitemap } from "./seoHttp";
 import {
   type ShareCard,
@@ -200,12 +200,27 @@ http.route({
  * the app's own server at Cloudflare (`functions/data/world.json.ts`), which keeps the answer for
  * everyone for a few minutes, and by the app itself only when that server cannot answer; nothing
  * else should keep it, hence `no-store` here.
+ *
+ * GET /world.json?since=<ms>: only what changed since the snapshot of that moment, a `WorldPart`,
+ * said by `X-Since` on the answer; or the whole again, without it, where that will not do.
  */
 http.route({
   path: "/world.json",
   method: "GET",
-  handler: httpAction(async (ctx) => {
+  handler: httpAction(async (ctx, request) => {
     const now = Date.now();
+    const since = Number(new URL(request.url).searchParams.get("since"));
+    const part = since > 0 ? await worldChanges(ctx, since, now) : null;
+    if (part) {
+      return new Response(JSON.stringify(part), {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Generated-At": String(part.at),
+          "X-Since": String(since),
+        },
+      });
+    }
     const snapshot = await worldSnapshot(ctx, now);
     if (!snapshot) {
       return new Response("Kiming is being updated. Ask again in a moment.", {

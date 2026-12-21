@@ -16,6 +16,7 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { patchShown } from "./changes";
 import { game, recording } from "./validators";
 
 /**
@@ -222,7 +223,7 @@ export const recordings = internalMutation({
       changed = true;
       return { ...g, vods: read.vods };
     });
-    if (changed) await ctx.db.patch("matches", row._id, { doc: { ...row.doc, games } });
+    if (changed) await patchShown(ctx, "matches", row, { doc: { ...row.doc, games } });
     return null;
   },
 });
@@ -284,7 +285,7 @@ export const apply = internalMutation({
           }
         : g,
     );
-    await ctx.db.patch("matches", row._id, { doc: { ...row.doc, games } });
+    await patchShown(ctx, "matches", row, { doc: { ...row.doc, games } });
   },
 });
 

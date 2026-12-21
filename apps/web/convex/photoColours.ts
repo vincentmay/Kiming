@@ -1,6 +1,7 @@
 import { pictureKey } from "@bearing/domain";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { patchShown } from "./changes";
 import { unread } from "./ingest";
 
 /**
@@ -69,7 +70,7 @@ export const set = internalMutation({
       const photoColour = colour ? { from, colour } : { from };
       // Every write sends the world again to every screen: one that changes nothing is skipped.
       if (JSON.stringify(row.doc.photoColour) === JSON.stringify(photoColour)) continue;
-      await ctx.db.patch("competitors", row._id, { doc: { ...row.doc, photoColour } });
+      await patchShown(ctx, "competitors", row, { doc: { ...row.doc, photoColour } });
     }
     return null;
   },
