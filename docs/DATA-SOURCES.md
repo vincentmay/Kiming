@@ -532,8 +532,9 @@ not API calls. Design and measurements: `docs/research/HISTORY-SPIKE.md`.
 - **Where it lives.** Not in Convex. The canonical archive (gzipped NDJSON, one game a line, `id`
   = source and Lichess's game id, `schema`, `license`, partitioned
   `canonical/lichess-broadcast/<yyyy>/<yyyy-mm>.ndjson.gz`, with `canonical/MANIFEST.json` of
-  counts and sha256) and the untouched raw files are in the private R2 bucket `kiming-archive`.
-  The files the app reads are in the public bucket `kiming-history`, served at
+  counts and sha256) and the untouched raw files are on the owner's machine alone: Lichess keeps
+  the raw files, with checksums, and the canonical ones are made from them.
+  The files the app reads are in the public R2 bucket `kiming-history`, served at
   `https://history.kiming.vincentmay.com/chess/lichess-broadcast/v1/`; the layout is in
   `packages/domain/src/chess-history.ts`. Convex holds only slim search rows (below).
 - **What it holds** (first run, 2026-11-30): 82 months, 2020-01 to 2026-10. 1,195,382 standard
@@ -552,7 +553,7 @@ not API calls. Design and measurements: `docs/research/HISTORY-SPIKE.md`.
       pnpm --filter @bearing/history history run
 
   It fetches what Lichess has published since, writes the new canonical months, builds,
-  uploads what changed, takes away what no build names any more, and copies the archive. Each
+  uploads what changed and takes away what it replaced, inside the R2 budget (below). Each
   step resumes where it stopped. `--max-writes <n>` stops a run after so many R2 writes.
   `history serve` shows the latest build on `localhost:5830`
   (`VITE_HISTORY_URL=http://localhost:5830`).
@@ -564,17 +565,19 @@ not API calls. Design and measurements: `docs/research/HISTORY-SPIKE.md`.
 - **The first upload** was 203,253 files, 962 MB: about 204,000 class A writes with the files
   of two trial builds, a fifth of the free million a month. Alone on the line the writer took
   about 120 files a second (the last 17,943 in 149 s), so a whole upload is about half an hour;
-  sharing the line with the archive copy it fell to about 25. The archive bucket took 166 files
-  (1.3 GB) through Wrangler in 15 minutes.
+  sharing the line with another upload it fell to about 25.
 - **Writes go through a Worker**, `kiming-history-writer` (`scripts/history/writer`, on
   workers.dev). The Cloudflare API lets a token write about four objects a second (1,200 requests
   in five minutes), which made the first upload half a day; the Worker writes through its
   binding. It accepts only batches signed with an HMAC secret (kept in
   `~/kiming-history-data/state/writer.json` and as the Worker's secret), at most five minutes
-  old, only under `chess/`, and deletes only files named by a hash. On the free plan it has 10 ms
+  old, only under `chess/` and `ratings/`, and deletes only files named by a hash. On the free plan it has 10 ms
   of CPU a request; a batch it cannot finish is sent again in halves. No S3 keys and no SDK.
-- **Cost.** R2: about 1 GB public and 1.3 GB private, inside the 10 GB free; about 30,000 of the
-  free million writes a month; reads are free up to 10 million. Workers: the writer's few
+- **Cost.** R2, with Lumbra's files and the position indexes: 8.6 GB (December 2026; the parts are
+  in `scripts/history/README.md`) of the 10 GB free, about 40,000 of the free million writes a
+  month, and reads, free up to 10 million. The importer keeps to a budget for both, counted for the
+  whole account and by its billing period: it stops at 900,000 writes, and does not start an upload
+  that would take the storage past 9.5 GB. The archive has no room beside that. Workers: the writer's few
   thousand requests a month are inside the free 100,000 a day. Convex: the search rows, about
   35,660 small rows of `finds` with their search index, once loaded.
 - **The cache rule (still to make; the tokens at hand may only read the zone).** Without it every
@@ -694,8 +697,8 @@ day it earns money (HISTORY-PLAN §8). Kiming is non-commercial today. The downl
   `attribution`, and every page that shows its games says "Games from Lumbra's Gigabase by
   Michael Jansen · CC BY-NC 4.0" with the changes made (comments, side lines and move marks
   removed, moves checked, correspondence games and the games the broadcasts already have left
-  out, players matched to FIDE ids and Wikidata). Taking it out: delete `chess/lumbra/v1/` and
-  `canonical/lumbra/`; the app shows the broadcasts alone (a root without a manifest is empty).
+  out, players matched to FIDE ids and Wikidata). Taking it out: delete `chess/lumbra/v1/`; the app
+  shows the broadcasts alone (a root without a manifest is empty).
 - **What it holds** (edition 2026-11-11): 13,450,696 games read, all readable; 1,611,822 correspondence games left out; 771,469 the broadcasts already have (750,614 same moves, 20,855 cut short); 387,000 copies of one game; about 10.67 M served (49,966 undated, 3,944 exhibitions). About 359,000 players with a page: 8,458 people of note, 267,000 FIDE players, 83,000 known by name alone (20 games or more; 335,000 names below that have none).
 - **Which source shows a game.** The broadcasts' copy, where both have it: it has clocks and the
   engine's judgements. A Lumbra game is the broadcasts' when the same moves were played within two
@@ -735,9 +738,13 @@ day it earns money (HISTORY-PLAN §8). Kiming is non-commercial today. The downl
   or the event's name says so ("World Blitz", "Rapidplay", "Schnellschach", tie-breaks), and
   otherwise taken as classical, as chess databases do. An exhibition (a simul, an exhibition, a
   show match) is marked and not counted, as for the broadcasts.
-- **Files and writes.** About 294,000 files, 3.6 GB: 42,800 moves files (1.5 GB), 231,000 lists (1.1 GB), 4,096 directory shards, 16,384 header blocks (0.95 GB), 2 manifests. December 2026: 382,994 writes (a first build of 294,000 up whole, then part of a corrected one); the corrected build goes up with January's `history continue`. The 7z is in `kiming-archive` in ten 250 MiB pieces (`raw/lumbra/2026-11-11/`); the canonical parts (2.4 GB) stay local unless `lumbra-archive --canonical` (they would take the buckets past the free 10 GB).
+- **Files and writes.** 336,345 files, 3.7 GB: moves files, players' lists, 4,096 directory shards,
+  16,384 header blocks and 2 manifests; its position index is 65,537 files, 3.5 GB. All of it is up
+  since 2026-12-07. A new edition replaces nearly every file: about 402,000 writes, and for a day 3.7 GB
+  more than usual. The 7z (2.6 GB) and the canonical parts (2.4 GB) are on the owner's machine
+  alone. Lumbra publishes a new edition each month and offers only the newest.
 - **Run it**: `scripts/history/README.md`. `history continue` is the monthly run: the broadcasts'
-  new month, then as much of Lumbra as the month's 900,000 writes allow.
+  new month, then a new Lumbra build where there is one, as far as the R2 budget goes.
 
 ## Organisers of events (since 2026-12-07)
 

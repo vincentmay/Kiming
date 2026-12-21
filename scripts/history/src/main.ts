@@ -7,8 +7,8 @@
  *     pnpm --filter @bearing/history history people     # chess people from Wikidata, pictures from Commons
  *     pnpm --filter @bearing/history history build      # the served files, from the archive
  *     pnpm --filter @bearing/history history upload     # the served files to kiming-history
- *     pnpm --filter @bearing/history history archive    # canonical and raw files to kiming-archive
- *     pnpm --filter @bearing/history history prune      # files no current build names, taken away
+ *     pnpm --filter @bearing/history history prune      # files the latest build does not name, taken away
+ *     pnpm --filter @bearing/history history usage      # what R2's free plan has left this period
  *     pnpm --filter @bearing/history history serve      # the latest build on localhost:5830
  *     pnpm --filter @bearing/history history writer     # deploy the writer Worker, set its secret
  *     pnpm --filter @bearing/history history convex --prod   # players and people to the search (finds)
@@ -17,8 +17,7 @@
  *
  *     pnpm --filter @bearing/history history lumbra-canonical  # the PGN to canonical parts
  *     pnpm --filter @bearing/history history lumbra-build      # the served files, under chess/lumbra/v1
- *     pnpm --filter @bearing/history history lumbra-upload     # as many as the month allows, best known first
- *     pnpm --filter @bearing/history history lumbra-archive    # the 7z to kiming-archive; --canonical adds the parts
+ *     pnpm --filter @bearing/history history lumbra-upload     # as many as the budget allows, best known first
  *     pnpm --filter @bearing/history history lumbra-prune      # files no Lumbra build names any more, taken away
  *     pnpm --filter @bearing/history history continue          # the monthly run: Lichess's new month, then Lumbra's next share
  *
@@ -35,12 +34,12 @@
  *     pnpm --filter @bearing/history history ratings-build     # every game's files, from the ratings data
  *     pnpm --filter @bearing/history history ratings-serve     # the latest ratings build on localhost:5831
  *     pnpm --filter @bearing/history history ratings-upload    # its files to kiming-history (the owner runs it)
- *     pnpm --filter @bearing/history history ratings-prune     # files neither of the two newest builds names
+ *     pnpm --filter @bearing/history history ratings-prune     # files the latest ratings build does not name
  *
  * Options: --data <dir> (default ~/kiming-history-data, or KIMING_HISTORY_DATA), --from and
  * --to <yyyy-mm>, --seed <dir> (earlier downloads to copy instead of fetching), --threads <n>,
- * --max-writes <n> (writes to R2 this run, default 900000; never more than is left of the month's
- * 900,000, by `state/r2-writes.json`), --build <id>. `convex` needs --prod or --deployment <name>:
+ * --max-writes <n> (fewer writes to R2 this run than the billing period has left; `budget.ts`),
+ * --build <id>. `convex` needs --prod or --deployment <name>:
  * it never picks a deployment by itself; --people-only loads the people of note alone (to try
  * search on a development deployment without the whole list); --source lumbra loads the rows of
  * the Lumbra build (the broadcasts' rows with Lumbra's games added, and the players Lumbra adds).
@@ -59,10 +58,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { type Budget, openBudget } from "./budget.ts";
 import { type SearchRow, build } from "./build.ts";
 import { type Manifest, type MonthEntry, SCHEMA, canonicalPath } from "./canonical.ts";
 import { ensureRaw, fetchChecksums, fileOfMonth, monthOfFile } from "./fetch.ts";
-import { MONTHLY, addWrites, monthNow, usedThisMonth } from "./ledger.ts";
 import { buildLumbra } from "./lumbra-build.ts";
 import { type LumbraManifest, lumbraDir, writeLumbra } from "./lumbra.ts";
 import { writeMonths } from "./month.ts";
@@ -71,12 +70,20 @@ import { rowsOf } from "@bearing/domain/leaguepedia";
 import { RATED_GAMES, RENAMES_FILE, buildRatings, buildSampleRatings } from "./ratings.ts";
 import { buildPositions } from "./positions.ts";
 import { openPack } from "./store.ts";
-import { Uploaded, type Writer, prune, uploadArchive, uploadPack, wrangler } from "./upload.ts";
+import {
+  type Build,
+  Uploaded,
+  type Writer,
+  before,
+  pruneBuild,
+  uploadBuild,
+  wrangler,
+} from "./upload.ts";
+import { accountUsage } from "./usage.ts";
 import { fetchPeople, readPeople } from "./wikidata.ts";
 
 const SOURCE = "lichess-broadcast" as const;
 const PUBLIC = "kiming-history";
-const PRIVATE = "kiming-archive";
 const APP = path.resolve(import.meta.dirname, "../../../apps/web");
 const WRITER_CONFIG = path.resolve(import.meta.dirname, "../writer/wrangler.jsonc");
 
@@ -88,7 +95,7 @@ const { values: opt, positionals } = parseArgs({
     to: { type: "string" },
     seed: { type: "string" },
     threads: { type: "string", default: String(Math.max(1, os.availableParallelism() - 2)) },
-    "max-writes": { type: "string", default: "900000" },
+    "max-writes": { type: "string" },
     build: { type: "string" },
     prod: { type: "boolean", default: false },
     deployment: { type: "string" },
@@ -97,7 +104,6 @@ const { values: opt, positionals } = parseArgs({
     edition: { type: "string" },
     "lumbra-served": { type: "string" },
     source: { type: "string" },
-    canonical: { type: "boolean", default: false },
     "ratings-data": { type: "string" },
     games: { type: "string" },
     at: { type: "string" },
@@ -118,11 +124,19 @@ const manifestFile = path.join(dirs.archive, "canonical", "MANIFEST.json");
 /** The ratings' builds: one pack each, as the broadcasts' (`ratings.ts`). */
 const ratingsServed = path.join(data, "served-ratings");
 const log = (line: string) => console.log(line);
-// Never more than the month has left: R2's free plan is a million writes a month.
-let writesLeft = Math.max(
-  0,
-  Math.min(Number(opt["max-writes"]), MONTHLY - usedThisMonth(dirs.state)),
-);
+
+/** What R2's free plan has left for this run, asked of Cloudflare once and kept as files go up. */
+let opened: Promise<Budget> | undefined;
+const theBudget = () =>
+  (opened ??= openBudget({
+    state: dirs.state,
+    bucket: PUBLIC,
+    ...(opt["max-writes"] && { maxWrites: Number(opt["max-writes"]) }),
+    usage: (period) => accountUsage(period, APP),
+  }).then((budget) => {
+    log(budget.report());
+    return budget;
+  }));
 
 const inRange = (month: string) => month >= opt.from && (!opt.to || month <= opt.to);
 
@@ -243,77 +257,18 @@ function writerOf(): Writer {
   return JSON.parse(fs.readFileSync(file, "utf8")) as Writer;
 }
 
-async function uploadServed(): Promise<boolean> {
-  const pack = openPack(latestBuild());
-  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}.txt`));
-  log(
-    `Uploading ${path.basename(pack.dir)}: ${pack.objects.length} files, ${uploaded.size} up before.`,
-  );
-  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, undefined, (n) =>
-    addWrites(dirs.state, "lichess", n),
-  );
-  pack.close();
-  writesLeft -= r.writes;
-  log(
-    `${r.writes} writes in ${r.seconds.toFixed(0)} s; ${r.complete ? "the build is wholly up" : "more to send: run again"}.`,
-  );
-  return r.complete;
+/** The list of what is up of one kind of files. */
+const listOf = (kind = "") => path.join(dirs.state, `uploaded-${PUBLIC}${kind}.txt`);
+
+const send = async (b: Build) => uploadBuild(b, writerOf(), await theBudget(), log);
+
+/** The files the build replaced, away from R2; and the local copies of the builds before it. */
+async function takeAway(b: Build, dead = false): Promise<void> {
+  for (const dir of await pruneBuild(b, writerOf(), await theBudget(), log, { dead }))
+    fs.rmSync(dir, { recursive: true, force: true });
 }
 
-/**
- * Once the latest build is wholly up: take away the files neither it nor the build before it
- * names, and the local copies of builds older than those two.
- */
-async function pruneOld(): Promise<void> {
-  const latest = latestBuild();
-  const builds = fs
-    .readdirSync(dirs.served)
-    .filter((d) => fs.existsSync(path.join(dirs.served, d, "index.ndjson")))
-    .sort();
-  const at = builds.indexOf(path.basename(latest));
-  const kept = builds.slice(Math.max(0, at - 1), at + 1);
-  const keep = new Set<string>();
-  for (const id of kept) {
-    const p = openPack(path.join(dirs.served, id));
-    for (const o of p.objects) keep.add(o.key);
-    p.close();
-  }
-  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}.txt`));
-  const pack = openPack(latest);
-  const up = pack.objects.every((o) => uploaded.has(o.key, o.sha256));
-  pack.close();
-  if (!up) throw new Error("The latest build is not wholly up yet: run `history upload` first.");
-  const gone = await prune(writerOf(), uploaded, keep, log);
-  for (const id of builds.slice(0, Math.max(0, at - 1)))
-    fs.rmSync(path.join(dirs.served, id), { recursive: true, force: true });
-  log(`Pruned ${gone} files; builds kept: ${kept.join(", ")}.`);
-}
-
-function uploadPrivate(manifest: Manifest): void {
-  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PRIVATE}.txt`));
-  const files = [
-    ...manifest.months.map((m) => ({
-      key: m.path,
-      file: path.join(dirs.archive, m.path),
-      type: "application/x-ndjson",
-    })),
-    ...manifest.months.map((m) => ({
-      key: `raw/${m.source}/${m.raw.name}`,
-      file: path.join(dirs.raw, m.raw.name),
-      type: "application/zstd",
-    })),
-    {
-      key: `raw/${SOURCE}/sha256sums.txt`,
-      file: path.join(dirs.raw, "sha256sums.txt"),
-      type: "text/plain",
-    },
-    { key: "canonical/MANIFEST.json", file: manifestFile, type: "application/json" },
-  ].filter((f) => fs.existsSync(f.file));
-  const writes = uploadArchive(files, PRIVATE, APP, uploaded, writesLeft, log);
-  writesLeft -= writes;
-  addWrites(dirs.state, "archive", writes);
-  log(`Archive: ${writes} writes.`);
-}
+const broadcasts = (): Build => ({ what: "lichess", dir: latestBuild(), list: listOf() });
 
 // ---------------------------------------------------------------------------------------------
 // Lumbra's Gigabase
@@ -403,107 +358,11 @@ function lumbraBuildDir(): string {
   return path.join(state.served, state.build);
 }
 
-/**
- * The Lumbra build's files not up yet, best-known players first, as many as the month allows.
- * Its own list of what is up: `prune` of the broadcasts' builds must never see these names.
- */
-async function lumbraUpload(): Promise<boolean> {
+/** Lumbra's build, the best-known players' files first. */
+function lumbra(): Build {
   const dir = lumbraBuildDir();
-  const pack = openPack(dir);
-  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-lumbra.txt`));
   const order = fs.readFileSync(path.join(dir, "order.txt"), "utf8").split("\n").filter(Boolean);
-  log(
-    `Uploading Lumbra ${path.basename(dir)}: ${pack.objects.length} files, ${uploaded.size} up before; ${writesLeft} writes allowed.`,
-  );
-  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, order, (n) =>
-    addWrites(dirs.state, "lumbra", n),
-  );
-  pack.close();
-  writesLeft -= r.writes;
-  log(
-    `Lumbra: ${r.writes} writes in ${r.seconds.toFixed(0)} s; ${
-      r.complete ? "the build is wholly up" : `${r.left} files left for next month`
-    }. This month (${monthNow()}): ${usedThisMonth(dirs.state)} writes in all.`,
-  );
-  return r.complete;
-}
-
-/** A file in pieces Wrangler can send (it takes 300 MiB at most): `<name>.part-000`, ... */
-function pieces(file: string, dir: string, size = 250 * 2 ** 20): string[] {
-  fs.mkdirSync(dir, { recursive: true });
-  const total = fs.statSync(file).size;
-  if (total <= size) return [file];
-  const out: string[] = [];
-  const fd = fs.openSync(file, "r");
-  const buf = Buffer.alloc(size);
-  for (let at = 0, i = 0; at < total; at += size, i++) {
-    const piece = path.join(dir, `${path.basename(file)}.part-${String(i).padStart(3, "0")}`);
-    out.push(piece);
-    if (fs.existsSync(piece) && fs.statSync(piece).size === Math.min(size, total - at)) continue;
-    const n = fs.readSync(fd, buf, 0, size, at);
-    fs.writeFileSync(piece, buf.subarray(0, n));
-  }
-  fs.closeSync(fd);
-  return out;
-}
-
-/**
- * Lumbra to the private bucket, a source root of its own: the canonical parts and their manifest
- * (`canonical/lumbra/<edition>/`), and the download as it came (`raw/lumbra/`, the 7z in pieces
- * of 250 MiB, joined again by `cat`). One write a file.
- */
-/**
- * Once the latest Lumbra build is wholly up: take away the Lumbra files it no longer names (an
- * earlier build's), and the local copies of earlier builds. Deletes are free on R2.
- */
-async function lumbraPrune(): Promise<void> {
-  const dir = lumbraBuildDir();
-  const pack = openPack(dir);
-  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-lumbra.txt`));
-  const up = pack.objects.every((o) => uploaded.has(o.key, o.sha256));
-  const keep = new Set(pack.objects.map((o) => o.key));
-  pack.close();
-  if (!up)
-    throw new Error("The latest Lumbra build is not wholly up yet: run `history lumbra-upload`.");
-  const gone = await prune(writerOf(), uploaded, keep, log);
-  const served = lumbraState().served;
-  for (const id of fs.readdirSync(served))
-    if (id !== path.basename(dir) && fs.existsSync(path.join(served, id, "index.ndjson")))
-      fs.rmSync(path.join(served, id), { recursive: true, force: true });
-  log(`Lumbra: pruned ${gone} files; build kept: ${path.basename(dir)}.`);
-}
-
-function lumbraArchive(): void {
-  const manifest = lumbraManifest();
-  const raw = path.join(data, "raw", "lumbra");
-  const seven = fs.readdirSync(raw).filter((f) => f.endsWith(".7z"));
-  const tmp = path.join(lumbraState().served, "pieces");
-  const files = [
-    ...seven.flatMap((name) =>
-      pieces(path.join(raw, name), tmp).map((file) => ({
-        key: `raw/lumbra/${manifest.edition}/${path.basename(file)}`,
-        file,
-        type: "application/x-7z-compressed",
-      })),
-    ),
-    // The canonical parts (2.4 GB) can be made again from the 7z in a quarter of an hour; with
-    // them the buckets pass R2's free 10 GB, so they go up only when asked (--canonical).
-    ...(opt.canonical ? manifest.parts : []).map((p) => ({
-      key: p.path,
-      file: path.join(dirs.archive, p.path),
-      type: "application/x-ndjson",
-    })),
-    {
-      key: `${lumbraDir(manifest.edition)}/MANIFEST.json`,
-      file: path.join(dirs.archive, lumbraDir(manifest.edition), "MANIFEST.json"),
-      type: "application/json",
-    },
-  ];
-  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PRIVATE}.txt`));
-  const writes = uploadArchive(files, PRIVATE, APP, uploaded, writesLeft, log);
-  writesLeft -= writes;
-  addWrites(dirs.state, "archive", writes);
-  log(`Lumbra archive: ${writes} writes.`);
+  return { what: "lumbra", dir, list: listOf("-lumbra"), order };
 }
 
 /** Deploy the writer and give it a new secret, kept in the data folder's state. */
@@ -654,68 +513,32 @@ async function positionsBuild(source: PositionSource): Promise<string> {
   return out;
 }
 
-const positionsUploaded = (source: PositionSource) =>
-  new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-positions-${source}.txt`));
-
-/** The latest index of a source to the public bucket: its shards, then its manifest. */
-async function positionsUpload(source: PositionSource): Promise<boolean> {
+function positions(source: PositionSource): Build {
   const dir = latestPositions(source);
   if (!dir) throw new Error(`No position index of ${source} yet: run \`history positions\`.`);
+  return { what: `positions ${source}`, dir, list: listOf(`-positions-${source}`) };
+}
+
+/**
+ * The latest index of a source to the public bucket: its shards, then its manifest. An index made
+ * from an earlier build is not read any more (the app compares their digests), so it goes first:
+ * Lumbra's two side by side would be 7 GB.
+ */
+async function positionsUpload(source: PositionSource): Promise<boolean> {
+  const index = positions(source);
   // An index names games by their place in its build: it goes up only once that build is up.
-  const from = fs.readFileSync(path.join(dir, "from.txt"), "utf8").trim();
-  const lumbra = source === "lumbra";
-  const games = openPack(path.join(lumbra ? lumbraState().served : dirs.served, from));
-  const live = new Uploaded(
-    path.join(dirs.state, lumbra ? `uploaded-${PUBLIC}-lumbra.txt` : `uploaded-${PUBLIC}.txt`),
-  );
+  const madeFrom = (dir: string) => fs.readFileSync(path.join(dir, "from.txt"), "utf8").trim();
+  const from = madeFrom(index.dir);
+  const games = openPack(path.join(source === "lumbra" ? lumbraState().served : dirs.served, from));
+  const live = new Uploaded(listOf(source === "lumbra" ? "-lumbra" : ""));
   const servedUp = games.objects.every((o) => live.has(o.key, o.sha256));
   games.close();
   if (!servedUp)
     throw new Error(
       `The ${source} build ${from} the index was made from is not wholly up yet: send it first.`,
     );
-  const pack = openPack(dir);
-  const uploaded = positionsUploaded(source);
-  log(
-    `Uploading the ${source} index ${path.basename(dir)}: ${pack.objects.length} files; ${writesLeft} writes allowed.`,
-  );
-  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, undefined, (n) =>
-    addWrites(dirs.state, "positions", n),
-  );
-  pack.close();
-  writesLeft -= r.writes;
-  log(`${r.writes} writes; ${r.complete ? "the index is wholly up" : `${r.left} files left`}.`);
-  return r.complete;
-}
-
-/** Once the latest index of a source is wholly up: the shards of the indexes before it, away. */
-async function positionsPrune(source: PositionSource): Promise<void> {
-  const dir = latestPositions(source);
-  if (!dir) return;
-  const pack = openPack(dir);
-  const uploaded = positionsUploaded(source);
-  const up = pack.objects.every((o) => uploaded.has(o.key, o.sha256));
-  pack.close();
-  if (!up)
-    throw new Error(`The latest ${source} index is not wholly up yet: run \`positions-upload\`.`);
-  // The index before stays a month, as builds do: a page open since reads its shards.
-  const home = positionsHome(source);
-  const ids = fs
-    .readdirSync(home)
-    .filter((id) => fs.existsSync(path.join(home, id, "index.ndjson")))
-    .sort();
-  const at = ids.indexOf(path.basename(dir));
-  const kept = ids.slice(Math.max(0, at - 1), at + 1);
-  const keep = new Set<string>();
-  for (const id of kept) {
-    const p = openPack(path.join(home, id));
-    for (const o of p.objects) keep.add(o.key);
-    p.close();
-  }
-  const gone = await prune(writerOf(), uploaded, keep, log);
-  log(`${gone} files of earlier indexes taken away; kept: ${kept.join(", ")}.`);
-  for (const id of ids.slice(0, Math.max(0, at - 1)))
-    fs.rmSync(path.join(home, id), { recursive: true, force: true });
+  if (before(index).every((dir) => madeFrom(dir) !== from)) await takeAway(index, true);
+  return send(index);
 }
 
 /**
@@ -731,7 +554,7 @@ async function positionsFollow(source: PositionSource): Promise<void> {
       ? fs.readFileSync(path.join(dir, "from.txt"), "utf8").trim()
       : undefined;
   if (built !== from) await positionsBuild(source);
-  if (await positionsUpload(source)) await positionsPrune(source);
+  if (await positionsUpload(source)) await takeAway(positions(source));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -824,43 +647,23 @@ async function ratingsServe(): Promise<void> {
     .listen(5831, () => log(`Serving ${path.basename(pack.dir)} at http://localhost:5831`));
 }
 
-/** The latest ratings build to the public bucket: its files, then its manifests. */
-async function ratingsUpload(): Promise<boolean> {
-  const pack = openPack(latestRatings());
-  // Its own list of what is up, as Lumbra's: the broadcasts' prune never sees these names.
-  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-ratings.txt`));
-  log(`Uploading ratings ${path.basename(pack.dir)}: ${pack.objects.length} files.`);
-  const r = await uploadPack(pack, writerOf(), uploaded, writesLeft, log, undefined, (n) =>
-    addWrites(dirs.state, "ratings", n),
-  );
-  pack.close();
-  writesLeft -= r.writes;
-  log(
-    `${r.writes} writes in ${r.seconds.toFixed(0)} s; ${r.complete ? "the build is wholly up" : "more to send: run again"}.`,
-  );
-  return r.complete;
-}
+/** The latest ratings build; its local builds stay, small as they are. */
+const ratings = (): Build => ({
+  what: "ratings",
+  dir: latestRatings(),
+  list: listOf("-ratings"),
+});
 
-/** Once a ratings build is wholly up: the files neither it nor the build before it names. */
-async function ratingsPrune(): Promise<void> {
-  const ids = fs
-    .readdirSync(ratingsServed)
-    .filter((d) => fs.existsSync(path.join(ratingsServed, d, "index.ndjson")))
-    .sort()
-    .slice(-2);
-  const keep = new Set<string>();
-  for (const id of ids) {
-    const p = openPack(path.join(ratingsServed, id));
-    for (const o of p.objects) keep.add(o.key);
-    p.close();
-  }
-  const uploaded = new Uploaded(path.join(dirs.state, `uploaded-${PUBLIC}-ratings.txt`));
-  const latest = openPack(latestRatings());
-  const up = latest.objects.every((o) => uploaded.has(o.key, o.sha256));
-  latest.close();
-  if (!up) throw new Error("The latest ratings build is not wholly up yet: run `ratings-upload`.");
-  const n = await prune(writerOf(), uploaded, keep, log);
-  log(`${n} old ratings files taken away.`);
+/** The broadcasts: what Lichess has published since, the archive, a new build where it changed. */
+async function broadcastsFollow(): Promise<void> {
+  const manifest = await canonicalAll(await fetchAll());
+  const latest = path.join(dirs.served, "latest.txt");
+  const built = fs.existsSync(latest) ? fs.statSync(latest).mtimeMs : 0;
+  if (!built || fs.statSync(manifestFile).mtimeMs > built) await buildAll(manifest);
+  if (!(await send(broadcasts()))) return;
+  await takeAway(broadcasts());
+  // The position index names the build's games: built again with it, sent after it.
+  await positionsFollow("lichess-broadcast");
 }
 
 switch (command) {
@@ -874,10 +677,10 @@ switch (command) {
     await ratingsServe();
     break;
   case "ratings-upload":
-    await ratingsUpload();
+    await send(ratings());
     break;
   case "ratings-prune":
-    await ratingsPrune();
+    await pruneBuild(ratings(), writerOf(), await theBudget(), log);
     break;
   case "serve":
     await serve();
@@ -902,13 +705,13 @@ switch (command) {
     await buildAll(readManifest());
     break;
   case "upload":
-    await uploadServed();
+    await send(broadcasts());
     break;
   case "prune":
-    await pruneOld();
+    await takeAway(broadcasts());
     break;
-  case "archive":
-    uploadPrivate(readManifest());
+  case "usage":
+    await theBudget();
     break;
   case "writer":
     setUpWriter();
@@ -918,18 +721,9 @@ switch (command) {
     break;
   case "run": {
     const t0 = Date.now();
-    const sums = await fetchAll();
-    const manifest = await canonicalAll(sums);
-    const latest = fs.existsSync(path.join(dirs.served, "latest.txt"));
-    const before = latest ? fs.statSync(path.join(dirs.served, "latest.txt")).mtimeMs : 0;
-    // A new build only when the archive has changed since the last one.
-    if (!latest || fs.statSync(manifestFile).mtimeMs > before) await buildAll(manifest);
-    if (await uploadServed()) {
-      await pruneOld();
-      // The position index names the build's games: built again with it, sent after it.
-      await positionsFollow("lichess-broadcast");
-    }
-    uploadPrivate(manifest);
+    // Asked first: without a budget nothing could go up, and the building would be for nothing.
+    await theBudget();
+    await broadcastsFollow();
     log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);
     break;
   }
@@ -937,13 +731,10 @@ switch (command) {
     await lumbraBuildAll();
     break;
   case "lumbra-upload":
-    await lumbraUpload();
-    break;
-  case "lumbra-archive":
-    lumbraArchive();
+    await send(lumbra());
     break;
   case "lumbra-prune":
-    await lumbraPrune();
+    await takeAway(lumbra());
     break;
   case "positions":
     await positionsBuild(positionSource());
@@ -952,26 +743,17 @@ switch (command) {
     await positionsUpload(positionSource());
     break;
   case "positions-prune":
-    await positionsPrune(positionSource());
+    await takeAway(positions(positionSource()));
     break;
   case "continue": {
     // The monthly run, unattended: the broadcasts' new month first (a few tens of thousands of
-    // writes), then as much of Lumbra as the month has left. Safe to run again: what is up is
-    // never sent twice, and the month's writes are counted in `state/r2-writes.json`.
+    // writes), then as much of Lumbra as the budget has left. Safe to run again: what is up is
+    // never sent twice.
     const t0 = Date.now();
-    log(`${monthNow()}: ${usedThisMonth(dirs.state)} writes made, ${writesLeft} allowed this run.`);
-    const sums = await fetchAll();
-    const manifest = await canonicalAll(sums);
-    const latest = fs.existsSync(path.join(dirs.served, "latest.txt"));
-    const before = latest ? fs.statSync(path.join(dirs.served, "latest.txt")).mtimeMs : 0;
-    if (!latest || fs.statSync(manifestFile).mtimeMs > before) await buildAll(manifest);
-    if (await uploadServed()) {
-      await pruneOld();
-      await positionsFollow("lichess-broadcast");
-    }
-    uploadPrivate(manifest);
-    if (lumbraState().build && (await lumbraUpload())) {
-      await lumbraPrune();
+    await theBudget();
+    await broadcastsFollow();
+    if (lumbraState().build && (await send(lumbra()))) {
+      await takeAway(lumbra());
       await positionsFollow("lumbra");
     }
     log(`Done in ${((Date.now() - t0) / 60_000).toFixed(1)} min.`);

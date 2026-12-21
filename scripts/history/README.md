@@ -1,22 +1,24 @@
 # Chess history importer
 
-Builds Kiming's chess history, and the years of Kiming's team ratings, and puts them on R2: the files the player and game pages read
-(`kiming-history`, public at `https://history.kiming.vincentmay.com`) and the archive they are
-built from (`kiming-archive`, private). The layout of the served files is the contract in
+Builds Kiming's chess history, and the years of Kiming's team ratings, and puts the files the
+player and game pages read on R2 (`kiming-history`, public at
+`https://history.kiming.vincentmay.com`). The archive they are built from stays on the owner's
+machine: beside the served files it does not fit R2's free storage, and it can be made again (see
+"The archive"). The layout of the served files is the contract in
 `packages/domain/src/chess-history.ts`; sources, licences and measurements are in
 `docs/DATA-SOURCES.md`.
 
 Everything runs on the owner's machine. Data lives outside the repository, in
 `~/kiming-history-data` (or `--data <dir>`, or `KIMING_HISTORY_DATA`):
 
-| Folder           | What                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| `raw/`           | Downloads as they came: Lichess's monthly broadcast files, Lumbra's 7z and its PGN   |
-| `archive/`       | The canonical archive: one game a line, gzipped NDJSON, a source a root              |
-| `served/`        | Builds of the broadcasts' served files (two kept)                                    |
-| `served-lumbra/` | Builds of Lumbra's served files (or wherever `--lumbra-served` says; remembered)     |
-| `people/`        | Wikidata's chess people and Commons's pictures, every answer kept                    |
-| `state/`         | What is up (`uploaded-*.txt`), the writer's secret, R2 writes by month, Lumbra state |
+| Folder           | What                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `raw/`           | Downloads as they came: Lichess's monthly broadcast files, Lumbra's 7z and its PGN |
+| `archive/`       | The canonical archive: one game a line, gzipped NDJSON, a source a root            |
+| `served/`        | Builds of the broadcasts' served files (the latest kept)                           |
+| `served-lumbra/` | Builds of Lumbra's served files (or wherever `--lumbra-served` says; remembered)   |
+| `people/`        | Wikidata's chess people and Commons's pictures, every answer kept                  |
+| `state/`         | What is up (`uploaded-*.txt`), the writer's secret, the R2 budget, Lumbra state    |
 
 ## Sources
 
@@ -24,7 +26,7 @@ Everything runs on the owner's machine. Data lives outside the repository, in
 - **Lumbra's Gigabase** (CC BY-NC 4.0, by Michael Jansen), over-the-board games from the
   nineteenth century on: `chess/lumbra/v1`. Non-commercial only; Lumbra sells a commercial
   licence. Its files never mix with the broadcasts': it can be licensed or taken out on its own
-  (delete `chess/lumbra/v1/` and `canonical/lumbra/`, and the app shows the broadcasts alone).
+  (delete `chess/lumbra/v1/`, and the app shows the broadcasts alone).
 - **Wikidata** (CC0) and **Commons** (each picture its own licence): the people of note,
   `chess/wikidata-people/v1`.
 
@@ -35,14 +37,51 @@ One command, safe to run again and again, meant for a scheduled task early each 
     pnpm --filter @bearing/history history continue
 
 It fetches the month Lichess has published since, writes it to the canonical archive, builds
-and uploads the broadcasts' files, takes away the files no build names any more, copies the
-archive, and then uploads as much of the Lumbra build as the month has left, the best-known
-players first. It never makes more than 900,000 R2 writes in a calendar month (UTC): every
-write is counted in `state/r2-writes.json`, and `--max-writes <n>` lowers the cap of one run.
-A run that stops part way carries on where it stopped. When a month's Lumbra share is used up it
-says how many files are left; the next month's run sends them.
+and uploads the broadcasts' files, takes away the files they replaced, does the same for their
+position index, and then for Lumbra's build and index where there is a new one. A run that stops
+part way carries on where it stopped.
 
-Measured: the broadcasts' month is about 30,000 writes; the rest of the month is Lumbra's.
+Measured: the broadcasts' month is about 30,000 writes and its index 8,200.
+
+## The R2 budget
+
+R2's free plan gives the account 1,000,000 writes (class A operations) a **billing period** and
+10 GB of storage, as the average of each day's peak over the period. Both count every bucket of the
+account and everyone who writes to it, and the period starts on a day of its own, not on the
+first. Every upload keeps to a share of both (`src/budget.ts`):
+
+|         | Share                                                                                       | What happens at the end of it                                         |
+| ------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Writes  | 900,000 a period, others' included                                                          | the upload stops there; the next period's run sends the rest          |
+| Storage | 9.5 GB, others' included: both on average for the period and left in the buckets afterwards | the upload does not start, and says what it would have added and made |
+
+- **Set it up once.** Write the day the period starts on into `state/r2.json`:
+  `{ "billingDay": <1 to 31> }`. Cloudflare's dashboard has it under Billing, Subscriptions.
+  (Its API tells it only to a sign-in that may read billing, which Wrangler's need not.) Without
+  it nothing is sent. On that day itself nothing is sent either: the hour the period turns over is
+  not known.
+- **What is used** comes from Cloudflare at the start of a run (its GraphQL analytics, asked with
+  Wrangler's sign-in): the writes of all buckets since the period began, each day's peak, each
+  bucket's size. If Cloudflare does not answer, nothing is sent. Those figures lag by up to an
+  hour, so the importer also keeps its own log (`state/r2-log.ndjson`): each batch as it is
+  tried, since one that fails may have written its files all the same, and what was taken away.
+- **Old beside new.** The files a build replaces stay until ten minutes after the new manifests are
+  up (as long as a browser may hold the old ones), then go. So a day's peak holds both, and counts
+  as one day of the period. An index made from an earlier build is read by nobody and goes before the
+  new one is sent. A build the writes do not cover would keep both for weeks, and is counted so.
+- `history usage` says where the account stands; `--max-writes <n>` gives one run fewer writes.
+
+What it comes to, in GB (December 2026): the broadcasts 0.97 and their index 0.39, Lumbra 3.67 and
+its index 3.53, the ratings 0.01, and 0.06 for the files' names. A month of broadcasts adds about
+0.3 while it goes up and about 0.04 for good. A new Lumbra edition peaks about 3.7 above that for
+a day, which is 0.12 on the period's average.
+
+## The archive
+
+`raw/` and `archive/` are on the owner's machine alone. Lichess keeps its monthly files, with
+checksums; Lumbra offers its newest edition; the canonical parts are made from them by the commands
+below. An older Lumbra edition cannot be downloaded again, but a new one replaces it, and game ids
+come from what a game is, so addresses stay.
 
 ## Lumbra's Gigabase, step by step
 
@@ -52,8 +91,7 @@ The download is by hand (the site asks for it): "OTB Complete" from
 
     pnpm --filter @bearing/history history lumbra-canonical   # the PGN to canonical parts (15 min, 14 threads)
     pnpm --filter @bearing/history history lumbra-build --lumbra-served D:/kiming-history-data/served-lumbra
-    pnpm --filter @bearing/history history lumbra-upload      # as much as the month allows
-    pnpm --filter @bearing/history history lumbra-archive     # the 7z to kiming-archive (--canonical: the parts too)
+    pnpm --filter @bearing/history history lumbra-upload      # as much as the budget allows
     pnpm --filter @bearing/history history lumbra-prune       # once a build is wholly up: the files it replaced
     pnpm --filter @bearing/history history convex --prod --source lumbra   # search rows (the owner runs it)
 
@@ -91,8 +129,8 @@ on a game's page: an index per source under its own root (`<root>/positions.json
   32,768.
 - A game is named by its place in its source's header blocks, so an index belongs to one build:
   the manifest carries a digest of the games manifest, and the app reads an index only while
-  the two agree. The monthly commands keep the broadcasts' index with their build (built again,
-  sent after the build is up, the old one taken away), and Lumbra's after its build is up.
+  the two agree. The monthly commands keep the broadcasts' index with their build (built again once
+  the build is up, the old one taken away, the new one sent), and Lumbra's after its build is up.
 - Writes: the broadcasts' index is about 8,200 files a month, Lumbra's about 65,600 once.
 - `history serve` serves the latest indexes beside the builds.
 
@@ -127,7 +165,8 @@ under their own root `ratings/v1/` of the same bucket. The layout is the contrac
 
 ## Other commands
 
-    pnpm --filter @bearing/history history run        # the broadcasts: fetch, canonical, build, upload, prune, archive
+    pnpm --filter @bearing/history history run        # the broadcasts: fetch, canonical, build, upload, prune, index
+    pnpm --filter @bearing/history history usage      # what R2's free plan has left this billing period
     pnpm --filter @bearing/history history people     # Wikidata's chess people and their pictures
     pnpm --filter @bearing/history history serve      # the latest broadcasts build on localhost:5830
     pnpm --filter @bearing/history history writer     # deploy the writer Worker and give it a new secret
