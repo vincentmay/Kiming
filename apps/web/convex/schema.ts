@@ -612,20 +612,6 @@ export default defineSchema({
      */
     points: v.array(v.array(v.number())),
   }).index("by_key", ["key"]),
-  /** The same a row a point, as it was before: `ratings.packHistory` moves it over. */
-  ratingHistory: defineTable({
-    key: v.string(),
-    game: disciplineId,
-    at: v.number(),
-    /** A team's shown rating: the strengths' and the player Elo's blended. */
-    rating: v.number(),
-    deviation: v.number(),
-    /** A team's two parts: the strengths' own rating and the player Elo's (v2 rows). */
-    smoother: v.optional(v.number()),
-    elo: v.optional(v.number()),
-    /** The model it came from (`historyModelOf`); absent on the rows written before v2's history. */
-    model: v.optional(v.string()),
-  }).index("by_key_and_at", ["key", "at"]),
   /**
    * A team's last ten series against what its rating said before each (RATINGS-V2.md §7.2, the
    * "results against expectation" of its page), worked out by the weekly walk.
