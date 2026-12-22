@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
-import { deleteShown, patchShown } from "./changes";
+import { deleteShown } from "./changes";
 
 /**
  * Until 2026-11-28 matches were removed sixty days after they were played, even while their
@@ -90,23 +90,6 @@ export const forgetUnplaced = internalMutation({
           }
       }
     return gone;
-  },
-});
-
-/**
- * Events written before their last day was copied out of `doc` (2026-11-28) get it, so that the
- * jobs that ask for the events under way find them. Run once: `npx convex run repair:setEnds`.
- */
-export const setEnds = internalMutation({
-  args: {},
-  returns: v.number(),
-  handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("tournaments")
-      .withIndex("by_end", (q) => q.eq("end", undefined))
-      .take(500);
-    for (const row of rows) await patchShown(ctx, "tournaments", row, { end: row.doc.end });
-    return rows.length;
   },
 });
 

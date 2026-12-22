@@ -280,18 +280,19 @@ function keptOf(r: Doc<"results">): Infer<typeof kept> {
 }
 
 /**
- * One page of a game's results from `from` on, the oldest first, PandaScore's and start.gg's:
- * what the ratings' copy is built from afresh (`ratingsNode.rate`, once a month or when it is
- * missing). Since Kiming Rating v2 the copy holds every year: the strengths read the last two,
- * the player Elo all of them (RATINGS-V2.md §11.1).
+ * One page of all of a game's results, PandaScore's and start.gg's: what the ratings' copy is
+ * built from afresh (`ratingsNode.rate`, once a month or when it is missing). Since Kiming Rating
+ * v2 the copy holds every year: the strengths read the last two, the player Elo all of them
+ * (RATINGS-V2.md §11.1). In the order they were last written, so one that changes while the pages
+ * are read comes once more, as it is then; `mergeCopy` puts them in the order they were played.
  */
 export const window = internalQuery({
-  args: { game: disciplineId, from: v.number(), paginationOpts: paginationOptsValidator },
+  args: { game: disciplineId, paginationOpts: paginationOptsValidator },
   returns: keptPage,
-  handler: async (ctx, { game, from, paginationOpts }) => {
+  handler: async (ctx, { game, paginationOpts }) => {
     const found = await ctx.db
       .query("results")
-      .withIndex("by_game_and_at", (q) => q.eq("game", game).gte("at", from))
+      .withIndex("by_game_and_seen", (q) => q.eq("game", game))
       .paginate(paginationOpts);
     return {
       results: found.page.map(keptOf),
@@ -726,7 +727,7 @@ export const eventsPage = internalQuery({
   handler: async (ctx, { game, paginationOpts }) => {
     const found = await ctx.db
       .query("tournaments")
-      .withIndex("by_doc_discipline", (q) => q.eq("doc.discipline", game))
+      .withIndex("by_doc_discipline_and_end", (q) => q.eq("doc.discipline", game))
       .paginate(paginationOpts);
     return {
       events: found.page
