@@ -419,7 +419,10 @@ export const keepRecords = internalMutation({
   returns: v.null(),
   handler: async (ctx, { records }) => {
     for (const record of records) {
-      const row = await recordAt(ctx, record.key);
+      const row = await ctx.db
+        .query("records")
+        .withIndex("by_key", (q) => q.eq("key", record.key))
+        .first();
       if (!row) await ctx.db.insert("records", record);
       else if (
         !same([row.moves, row.evals, row.clocks], [record.moves, record.evals, record.clocks])
@@ -429,30 +432,6 @@ export const keepRecords = internalMutation({
     return null;
   },
 });
-
-const recordAt = (ctx: QueryCtx, key: string) =>
-  ctx.db
-    .query("records")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-
-/**
- * The games of a match as the store has it, those that are over without the moves they still had
- * inside: written to `records` first, unless it has a fuller copy.
- */
-async function parted(ctx: MutationCtx, row: Doc<"matches">): Promise<GameResult[]> {
-  const games = row.doc.games.map((game) => ({ ...game }));
-  for (const game of games) {
-    const record = game.status === "finished" && game.moves ? recordOf(row.key, game) : null;
-    if (!record) continue;
-    const had = await recordAt(ctx, record.key);
-    const full = (r: Infer<typeof writtenGame>) =>
-      r.moves.length + (r.evals?.length ?? 0) + (r.clocks?.length ?? 0);
-    if (!had) await ctx.db.insert("records", record);
-    else if (full(had) < full(record)) await ctx.db.replace("records", had._id, record);
-  }
-  return games;
-}
 
 /**
  * Takes a game's moves, and what is noted beside them, out of it: its record, as the store keeps
@@ -1130,8 +1109,6 @@ export const store = internalMutation({
       }
       // An event moved to another tier takes its games with it.
       const moved = row.minor !== minor;
-      // Moves it still has inside are not lost with what is written over them (`partRecords`).
-      await parted(ctx, row);
       // A match of several games: this look saw some of them. Each game is known by the
       // round it was played in; the ones not seen now stay as they are.
       if (m.games.some((one) => one.ref)) {
@@ -1189,38 +1166,6 @@ export const store = internalMutation({
     // more and would stay "being played" for ever. They are what an earlier read listed and
     // this one does not: in a round read now, or in a round the event no longer has.
     await settleDropped(ctx, doc.id, droppedGames(before?.doc, doc, args.tournament));
-  },
-});
-
-/** Matches one step of `partRecords` looks at. */
-const PARTED = 250;
-
-/**
- * Once, by hand: the moves of the games that still have them inside their match are written to
- * `records` and taken out of it. It carries on by itself from the last match it looked at, and
- * can be started again from any.
- */
-export const partRecords = internalMutation({
-  args: { after: v.optional(v.string()) },
-  returns: v.object({ matches: v.number(), last: v.string() }),
-  handler: async (ctx, { after = "lichess-" }) => {
-    const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.gt("key", after).lt("key", "lichess."))
-      .take(PARTED);
-    let matches = 0;
-    for (const row of rows) {
-      if (!row.doc.games.some((game) => game.moves && game.status === "finished")) continue;
-      matches++;
-      await patchShown(ctx, "matches", row, {
-        doc: { ...row.doc, games: await parted(ctx, row) },
-      });
-    }
-    const last = rows.at(-1)?.key ?? after;
-    if (rows.length === PARTED)
-      await ctx.scheduler.runAfter(0, internal.lichess.partRecords, { after: last });
-    else console.log(`lichess: the moves are apart, up to ${last}`);
-    return { matches, last };
   },
 });
 
