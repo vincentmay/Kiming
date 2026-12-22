@@ -6,12 +6,14 @@ import {
   mapResult,
 } from "@bearing/domain/pandascore";
 import { regionOf } from "@bearing/domain/predict";
+import type { ThenRow } from "@bearing/domain/ratings-history";
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
   type MutationCtx,
+  type QueryCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -539,32 +541,72 @@ const point = v.object({
 /** How long a point is kept: the store's half year, and a week to spare. */
 const KEPT = (HISTORY_WEEKS + 1) * 7 * DAY;
 
+/** Rows of a key read at most where its history is still a row a point. */
+const ROWS = 400;
+
+type Line = { model?: string; points: number[][] };
+
+const packed = (p: Omit<Infer<typeof point>, "key">): ThenRow => [
+  Math.round(p.at / DAY),
+  p.rating,
+  p.deviation,
+  p.smoother ?? 0,
+  p.elo ?? 0,
+];
+
+/** A key's history as it was kept before, a row a point, as one line; null where it has none. */
+async function rowsAsLine(ctx: QueryCtx, key: string): Promise<Line | null> {
+  const rows = await ctx.db
+    .query("ratingHistory")
+    .withIndex("by_key_and_at", (q) => q.eq("key", key))
+    .order("desc")
+    .take(ROWS);
+  if (!rows.length) return null;
+  const model = rows[0]!.model;
+  return { ...(model && { model }), points: rows.reverse().map(packed) };
+}
+
+const lineOf = (ctx: QueryCtx, key: string) =>
+  ctx.db
+    .query("ratingLines")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .first();
+
 /**
- * Points, oldest first, of one model (`historyModelOf`). A point is written only after the key's
+ * Points, oldest first, of one model (`historyModelOf`). A point is added only after the key's
  * last one, and only where it would not say the same: a gap in the history means the figure did
  * not move. Points of the key older than the half year kept go as a new one comes (the years
- * before are files on R2). Reads per point: the key's last row and the few that age out.
+ * before are files on R2). Reads per key: its row; so a key's points are best sent together.
  */
 export const putHistory = internalMutation({
   args: { game: disciplineId, points: v.array(point), model: v.optional(v.string()) },
   returns: v.number(),
   handler: async (ctx, { game, points, model }) => {
     let written = 0;
-    for (const p of points) {
-      const last = await ctx.db
-        .query("ratingHistory")
-        .withIndex("by_key_and_at", (q) => q.eq("key", p.key))
-        .order("desc")
-        .first();
-      if (last && (last.at >= p.at || (last.rating === p.rating && last.deviation === p.deviation)))
-        continue;
-      await ctx.db.insert("ratingHistory", { game, ...p, ...(model && { model }) });
-      written++;
-      const old = await ctx.db
-        .query("ratingHistory")
-        .withIndex("by_key_and_at", (q) => q.eq("key", p.key).lt("at", p.at - KEPT))
-        .take(20);
-      for (const row of old) await ctx.db.delete("ratingHistory", row._id);
+    const byKey = new Map<string, ThenRow[]>();
+    for (const p of points) byKey.set(p.key, [...(byKey.get(p.key) ?? []), packed(p)]);
+    for (const [key, added] of byKey) {
+      const row = await lineOf(ctx, key);
+      const kept = row ?? (await rowsAsLine(ctx, key));
+      // Points of another model say something else: a line never mixes two.
+      const line = kept && kept.model === model ? [...kept.points] : [];
+      const had = line.length;
+      for (const p of added) {
+        const last = line.at(-1);
+        if (last && (last[0]! >= p[0] || (last[1] === p[1] && last[2] === p[2]))) continue;
+        line.push(p);
+      }
+      if (line.length === had) continue;
+      written += line.length - had;
+      const since = line.at(-1)![0]! - KEPT / DAY;
+      const doc = {
+        key,
+        game,
+        ...(model && { model }),
+        points: line.filter((p) => p[0]! >= since),
+      };
+      if (row) await ctx.db.replace("ratingLines", row._id, doc);
+      else await ctx.db.insert("ratingLines", doc);
     }
     return written;
   },
@@ -589,14 +631,66 @@ export const dropHistory = internalMutation({
           .first();
         if (row) await ctx.db.delete("ratingSeasons", row._id);
       }
+      const line = await lineOf(ctx, key);
+      if (line) await ctx.db.delete("ratingLines", line._id);
       const rows = await ctx.db
         .query("ratingHistory")
         .withIndex("by_key_and_at", (q) => q.eq("key", key))
-        .take(400);
+        .take(ROWS);
       for (const row of rows) await ctx.db.delete("ratingHistory", row._id);
-      if (rows.length === 400) more = true;
+      if (rows.length === ROWS) more = true;
     }
     return more;
+  },
+});
+
+/** Keys one step of `packHistory` takes: about two thousand rows. */
+const PACKED = 40;
+
+/**
+ * Once, by hand: every key's history written as one row (`ratingLines`), and with `clear`, in a
+ * second run, the rows it was made of taken out, for those keys whose line says the same as they
+ * do. It carries on by itself from the last key it did, and can be started again from any.
+ */
+export const packHistory = internalMutation({
+  args: { after: v.optional(v.string()), clear: v.optional(v.boolean()) },
+  returns: v.object({ keys: v.number(), last: v.string(), differ: v.array(v.string()) }),
+  handler: async (ctx, { after = "", clear }) => {
+    let last = after;
+    let keys = 0;
+    const differ: string[] = [];
+    while (keys < PACKED) {
+      const next = await ctx.db
+        .query("ratingHistory")
+        .withIndex("by_key_and_at", (q) => q.gt("key", last))
+        .first();
+      if (!next) break;
+      keys++;
+      last = next.key;
+      const line = await lineOf(ctx, last);
+      const was = (await rowsAsLine(ctx, last))!;
+      if (!line) {
+        if (clear) differ.push(last);
+        else await ctx.db.insert("ratingLines", { key: last, game: next.game, ...was });
+        continue;
+      }
+      // A line written to since it was made holds the same points and later ones.
+      const held = new Set(line.points.map(String));
+      const since = line.points[0]![0]!;
+      if (!was.points.every((p) => p[0]! < since || held.has(String(p)))) differ.push(last);
+      else if (clear) {
+        const rows = await ctx.db
+          .query("ratingHistory")
+          .withIndex("by_key_and_at", (q) => q.eq("key", last))
+          .take(ROWS);
+        for (const row of rows) await ctx.db.delete("ratingHistory", row._id);
+      }
+    }
+    if (differ.length) console.error(`ratings: ${differ.join(", ")} differ from their rows`);
+    if (keys === PACKED)
+      await ctx.scheduler.runAfter(0, internal.ratings.packHistory, { after: last, clear });
+    else console.log(`ratings: the last key was ${last}`);
+    return { keys, last, differ };
   },
 });
 
@@ -929,13 +1023,10 @@ export const groups = query({
   },
 });
 
-/** Points a key's read takes at most: a half year of match days and idle Mondays. */
-const HISTORY_POINTS = 200;
-
 /**
  * The kept points of each key named (a team's id, or a group's history key), oldest first: the
  * half year up to the key's latest point (RATINGS-V2.md §9.3; the years before are on R2). Sixty
- * keys at most, 200 points a key.
+ * keys at most.
  */
 export const history = query({
   args: { keys: v.array(v.string()) },
@@ -957,24 +1048,21 @@ export const history = query({
   handler: async (ctx, { keys }) => {
     const out = [];
     for (const key of [...new Set(keys)].slice(0, NAMED)) {
-      const rows = await ctx.db
-        .query("ratingHistory")
-        .withIndex("by_key_and_at", (q) => q.eq("key", key))
-        .order("desc")
-        .take(HISTORY_POINTS);
-      if (!rows.length) continue;
-      const newest = rows[0]!;
-      const kept = rows.filter((r) => r.at > newest.at - HISTORY_WEEKS * 7 * DAY).reverse();
+      const line = (await lineOf(ctx, key)) ?? (await rowsAsLine(ctx, key));
+      if (!line?.points.length) continue;
+      const since = line.points.at(-1)![0]! - HISTORY_WEEKS * 7;
       out.push({
         key,
-        points: kept.map(({ at, rating, deviation, smoother, elo }) => ({
-          at,
-          rating,
-          deviation,
-          ...(smoother !== undefined && { smoother }),
-          ...(elo !== undefined && { elo }),
-        })),
-        ...(newest.model && { model: newest.model }),
+        points: (line.points as ThenRow[])
+          .filter(([day]) => day > since)
+          .map(([day, rating, deviation, smoother, elo]) => ({
+            at: day * DAY,
+            rating,
+            deviation,
+            ...(smoother && { smoother }),
+            ...(elo && { elo }),
+          })),
+        ...(line.model && { model: line.model }),
       });
     }
     return out;

@@ -478,7 +478,11 @@ export const rate = internalAction({
           seasons: seasons ?? -Infinity,
           until: started + BUDGET,
         });
-        const points = walked.points.filter((p) => !startggOnly(p.key));
+        // A key's points together, still in order of time: its row is written once, not once for
+        // every batch that has one of its days.
+        const points = walked.points
+          .filter((p) => !startggOnly(p.key))
+          .sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
         await inBatches(points, POINTS, (points) =>
           ctx.runMutation(internal.ratings.putHistory, { game, points, model }),
         );

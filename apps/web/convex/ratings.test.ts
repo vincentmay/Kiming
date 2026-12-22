@@ -485,7 +485,7 @@ describe("the ratings", () => {
         ["ps-team-3", 3],
         ["ps-team-4", 4],
       ]);
-      const history = await t.run((ctx) => ctx.db.query("ratingHistory").collect());
+      const history = await t.run((ctx) => ctx.db.query("ratingLines").collect());
       expect(history.some((p) => p.key.startsWith("sgg-"))).toBe(false);
       const seasons = await t.run((ctx) => ctx.db.query("ratingSeasons").collect());
       expect(seasons.some((s) => s.team.startsWith("sgg-"))).toBe(false);
@@ -559,10 +559,10 @@ describe("the ratings", () => {
     expect(year!.peak!.rating).toBeGreaterThan(1500);
 
     // The same week again: nothing more is written to the history or the seasons.
-    const before = await t.run((ctx) => ctx.db.query("ratingHistory").collect());
+    const before = await t.run((ctx) => ctx.db.query("ratingLines").collect());
     vi.setSystemTime(NOW + 60_000);
     await recompute(t);
-    expect(await t.run((ctx) => ctx.db.query("ratingHistory").collect())).toEqual(before);
+    expect(await t.run((ctx) => ctx.db.query("ratingLines").collect())).toEqual(before);
     expect(await t.query(api.ratings.season, { team: "ps-team-1" })).toEqual(year);
     // A week on, with one more series: counted once, however often the job runs.
     await t.run((ctx) =>

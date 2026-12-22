@@ -593,13 +593,26 @@ export default defineSchema({
     above: v.optional(v.number()),
   }).index("by_game_and_key", ["game", "key"]),
   /**
-   * Kiming's ratings over time, as they were known then (RATINGS-V2.md §9.3–9.4): a team's
-   * point at the end of each day it played and each Monday while idle, a group's each Monday. A
+   * Kiming's ratings over time, as they were known then (RATINGS-V2.md §9.3–9.4): one row for
+   * each team and group, since a chart or a table's trend reads the whole line. A team has a
+   * point at the end of each day it played and each Monday while idle, a group each Monday. A
    * point is never rewritten. A point that would say the same as the one before is not written,
    * so a gap means "unchanged". `key` is the team's id, or `group:<game>:<group key>` for a
    * group. Only the recent 26 weeks are kept; the years before are files on R2
    * (`@bearing/domain/ratings-history`).
    */
+  ratingLines: defineTable({
+    key: v.string(),
+    game: disciplineId,
+    /** The model the points come from (`historyModelOf`). */
+    model: v.optional(v.string()),
+    /**
+     * Oldest first, each as the files on R2 have it (`ThenRow`): the day, the shown rating, its
+     * deviation, and a team's two parts, the strengths' own rating and the player Elo's (0: none).
+     */
+    points: v.array(v.array(v.number())),
+  }).index("by_key", ["key"]),
+  /** The same a row a point, as it was before: `ratings.packHistory` moves it over. */
   ratingHistory: defineTable({
     key: v.string(),
     game: disciplineId,
