@@ -10,14 +10,8 @@ import { NAMED, REDRAWN, type ShareKind } from "@bearing/domain/share";
 import { SEASONS } from "@bearing/domain/seasons";
 import { RATED } from "@bearing/domain/rating";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import {
-  type MutationCtx,
-  type QueryCtx,
-  internalMutation,
-  internalQuery,
-} from "./_generated/server";
+import { type QueryCtx, internalMutation, internalQuery } from "./_generated/server";
 import { Reader, type ShareCard, cardOf, drawn, fingerprint, waiting } from "./shareCard";
 
 /** The kinds of page a picture is drawn for: a comparison, of any two, always shows the standing one. */
@@ -53,17 +47,10 @@ export async function pictureOf(
   now: number,
 ): Promise<string | undefined> {
   const row = await rowOf(ctx, keyOf(kind, id));
-  if (!row || row.file || row.at <= now - NAMED * 1000) return undefined;
+  if (!row || row.at <= now - NAMED * 1000) return undefined;
   const holds =
     kind !== "match" || [drawn(card), waiting(card)].some((c) => fingerprint(c) === row.hash);
   return holds ? row.hash : undefined;
-}
-
-/** A row goes, and with it the file that the pictures had in the store's own storage before. */
-async function drop(ctx: MutationCtx, row: Doc<"shareImages">) {
-  if (row.file && (await ctx.db.system.get("_storage", row.file)))
-    await ctx.storage.delete(row.file);
-  await ctx.db.delete("shareImages", row._id);
 }
 
 /** Note the picture just put into the bucket as the page's. */
@@ -73,13 +60,13 @@ export const keep = internalMutation({
   handler: async (ctx, { kind, id, hash }) => {
     const key = keyOf(kind, id);
     const row = await rowOf(ctx, key);
-    if (row) await drop(ctx, row);
-    await ctx.db.insert("shareImages", { key, hash, at: Date.now() });
+    if (row) await ctx.db.patch("shareImages", row._id, { hash, at: Date.now() });
+    else await ctx.db.insert("shareImages", { key, hash, at: Date.now() });
     return null;
   },
 });
 
-/** Rows looked at by one step of the two below. */
+/** Rows forgotten by one run: about twice what a day draws. */
 const STEP = 100;
 
 /** Forget the pictures no page names any more (`NAMED`); the bucket lets them go by itself. */
@@ -91,7 +78,7 @@ export const forget = internalMutation({
       .query("shareImages")
       .withIndex("by_at", (q) => q.lt("at", Date.now() - NAMED * 1000))
       .take(STEP);
-    for (const row of old) await drop(ctx, row);
+    for (const row of old) await ctx.db.delete("shareImages", row._id);
     return null;
   },
 });
@@ -174,7 +161,7 @@ export const wanted = internalQuery({
     const dated = [];
     for (const [key, one] of [...found].slice(0, what === "pages" ? PAGES : undefined)) {
       const row = await rowOf(ctx, key);
-      const at = row && !row.file ? row.at : 0;
+      const at = row?.at ?? 0;
       if (what === "matches" || one.kind === "season" || at <= now - REDRAWN * 1000)
         dated.push({ at, one });
     }
@@ -206,33 +193,9 @@ export const stale = internalQuery({
       const card = drawn(found);
       const hash = fingerprint(card);
       const row = await rowOf(ctx, keyOf(kind, id));
-      const good = row && !row.file && row.at > now - REDRAWN * 1000 && row.hash === hash;
+      const good = row && row.at > now - REDRAWN * 1000 && row.hash === hash;
       if (!good) out.push({ kind, id, hash, card });
     }
     return out;
-  },
-});
-
-/**
- * Once, by hand, after the pictures have moved to the bucket: the files they had in the store's
- * storage go, and their rows, `STEP` at a time until none is left. Only a file one of these rows
- * names is touched. With `dry` it only says what the first step would take.
- */
-export const clearFiles = internalMutation({
-  args: { dry: v.optional(v.boolean()) },
-  returns: v.object({ rows: v.number(), bytes: v.number() }),
-  handler: async (ctx, { dry }) => {
-    const rows = await ctx.db
-      .query("shareImages")
-      .withIndex("by_file", (q) => q.gt("file", undefined))
-      .take(STEP);
-    let bytes = 0;
-    for (const row of rows) {
-      bytes += (await ctx.db.system.get("_storage", row.file!))?.size ?? 0;
-      if (!dry) await drop(ctx, row);
-    }
-    if (!dry && rows.length === STEP)
-      await ctx.scheduler.runAfter(0, internal.share.clearFiles, {});
-    return { rows: rows.length, bytes };
   },
 });

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { REDRAWN } from "@bearing/domain/share";
 import { convexTest } from "convex-test";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import schema from "./schema";
 import {
@@ -371,31 +371,6 @@ describe("drawn ahead", () => {
     });
     for (const what of ["matches", "pages"] as const)
       expect(await t.query(internal.share.wanted, { what, now: NOW })).toEqual([]);
-  });
-
-  test("the files of before go, and no other file", async () => {
-    const t = await store();
-    const other = await t.run(async (ctx) => {
-      for (let i = 0; i < 130; i++) {
-        const file = await ctx.storage.store(new Blob([`picture ${i}`]));
-        await ctx.db.insert("shareImages", { key: `match:${i}`, hash: "x", at: 0, file });
-      }
-      return ctx.storage.store(new Blob(["a copy of the ratings"]));
-    });
-    await t.mutation(internal.share.keep, { kind: "team", id: "t1", hash: "new" });
-    const count = () =>
-      t.run(async (ctx) => ({
-        files: (await ctx.db.system.query("_storage").collect()).map((f) => f._id),
-        rows: (await ctx.db.query("shareImages").collect()).map((r) => r.key),
-      }));
-    // Asked what it would take, it takes nothing.
-    expect(await t.mutation(internal.share.clearFiles, { dry: true })).toMatchObject({ rows: 100 });
-    expect((await count()).files).toHaveLength(131);
-    vi.useFakeTimers();
-    await t.mutation(internal.share.clearFiles, {});
-    await t.finishAllScheduledFunctions(() => vi.runAllTimers());
-    vi.useRealTimers();
-    expect(await count()).toEqual({ files: [other], rows: ["team:t1"] });
   });
 });
 
