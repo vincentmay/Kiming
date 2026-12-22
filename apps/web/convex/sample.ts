@@ -10,6 +10,7 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
+import { follow } from "./fixtures";
 import { rated } from "./ratings";
 import { type MutationCtx, internalAction, internalMutation, mutation } from "./_generated/server";
 import {
@@ -58,6 +59,7 @@ const TABLES = [
   "finds",
   "tournaments",
   "matches",
+  "fixtures",
   "records",
   "digests",
   "meetings",
@@ -186,13 +188,16 @@ export const fill = internalMutation({
       await ctx.db.insert("competitors", { key: doc.id, doc });
     for (const doc of args.tournaments ?? [])
       await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, doc });
-    for (const doc of args.matches ?? [])
-      await ctx.db.insert("matches", {
+    for (const doc of args.matches ?? []) {
+      const row = {
         key: doc.id,
         live: doc.status === "live",
         at: Date.parse(doc.scheduledAt),
         doc,
-      });
+      };
+      await ctx.db.insert("matches", row);
+      await follow(ctx, null, row, 0);
+    }
     for (const doc of args.ratings ?? []) await ctx.db.insert("ratings", doc);
     for (const doc of args.tenures ?? []) await ctx.db.insert("tenures", doc);
   },
@@ -267,7 +272,9 @@ export const beat = internalMutation({
       for (const [i, row] of matches.entries()) {
         const doc = next.matches[i];
         if (doc && doc !== row.doc) {
-          await ctx.db.patch("matches", row._id, { live: doc.status === "live", doc: plain(doc) });
+          const fields = { live: doc.status === "live", doc: plain(doc) };
+          await ctx.db.patch("matches", row._id, fields);
+          await follow(ctx, row, { ...row, ...fields }, 0);
         }
       }
       for (const [i, row] of tournaments.entries()) {

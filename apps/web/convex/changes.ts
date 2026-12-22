@@ -5,7 +5,8 @@
 // rows instead of ten thousand. For that every change to one of the snapshot's tables is noted in
 // `changes`, in the same step that makes it, by the three writers here. Everything that writes
 // one of these tables on real data goes through them (`changes.test.ts` holds it to that): a
-// change that is not noted is not seen until the next day.
+// change that is not noted is not seen until the next day. They also keep each match's short row
+// in step with it (`fixtures.ts`).
 import type { WorldPart } from "@bearing/domain/freshness";
 import { DAY, eventsSince, matchesSince } from "@bearing/domain/freshness";
 import type { WithoutSystemFields } from "convex/server";
@@ -13,6 +14,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
+import { follow } from "./fixtures";
 import { boardless, light, peopleOf } from "./world";
 
 /** The tables the snapshot is made of. */
@@ -71,6 +73,7 @@ async function note(ctx: MutationCtx, table: Shown, was: object | null, is: obje
   switch (table) {
     case "matches": {
       const [a, b] = [was, is] as Both<"matches">;
+      await follow(ctx, a, b);
       const since = matchesSince(Date.now());
       if (!same(shownMatch(a, since), shownMatch(b, since))) await write("match", (a ?? b)!.key);
       return;
