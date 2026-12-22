@@ -4,13 +4,14 @@
 // Cloudflare's edge; and for the sitemaps, the lists of every address there is.
 //
 // What this costs the store:
-// - One page is a handful of rows read by their keys: the thing itself, who is in it, and what
-//   it belongs to. The store keeps the answer until one of those rows changes, and the edge
-//   keeps it for minutes to a day (`SeoPage.keep`), so a page is worked out again only when a
-//   reader comes after that time.
-// - The matches still to come, on a team's or a player's page and on the first page, are not
-//   read here at all: they are the parts of the world's snapshot the store already works out
-//   and keeps for every screen (`seoHttp.ts`).
+// - One page and its preview are one query (`page`): a handful of rows read by their keys, the
+//   thing itself, who is in it and what it belongs to, each read once for both. The edge keeps
+//   the answer, for every location together, for minutes to two weeks (`SeoPage.keep`,
+//   `PAGE_KEPT`), so a page is worked out again only when a reader comes after that time.
+// - The matches still to come, on a team's or a player's page, are one small row kept for all of
+//   them (`upcoming`), written anew every other hour at most and only while pages are asked for.
+//   The front page and the schedule read the parts of the world's snapshot that the store keeps
+//   anyway (`seoHttp.ts`).
 // - A page is written with the site's own address in it (`SITE`), whichever host asked: the
 //   store then keeps one answer for a page, and nobody can have it worked out again by asking
 //   under another name.
@@ -25,8 +26,8 @@ import {
   type Organization,
   type Player,
   type Team,
-  type Tournament,
 } from "@bearing/domain";
+import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { seasonById } from "@bearing/domain/seasons";
 import {
   SITE,
@@ -51,37 +52,34 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { stored } from "./meetings";
-import { disciplineId } from "./validators";
+import { drawnKind, pictureOf } from "./share";
+import { Reader, type ShareCard, cardOf, matchesAhead } from "./shareCard";
+import { disciplineId, match as matchDoc } from "./validators";
 
 /**
- * What a page's query answers: the page; or that the store has no such thing; or that the store
- * cannot be read just now, which says nothing about the page.
+ * What is known of a page: the page; that the store has no such thing; that it has none, but the
+ * app puts such a page together itself; or that the store cannot be read just now, which says
+ * nothing about the page.
  */
-const answer = v.union(
-  v.object({ state: v.literal("loading") }),
-  v.object({ state: v.literal("missing") }),
-  v.object({
-    state: v.literal("ok"),
-    page: v.any(),
-    /** Whose coming matches belong on the page: the team, or the player and their team. */
-    follow: v.optional(v.array(v.string())),
-    /** An event's first and last day, for whoever has a clock to tell whether it is over. */
-    span: v.optional(v.object({ start: v.string(), end: v.string() })),
-  }),
-);
-
 type Answer =
   | { state: "loading" }
   | { state: "missing" }
+  | { state: "app" }
   | {
       state: "ok";
       page: SeoPage;
+      /** Whose coming matches belong on the page: the team, or the player and their team. */
       follow?: string[];
-      span?: { start: string; end: string };
+      /** A match or an event that has long been over: its page hardly changes any more. */
+      settled?: boolean;
     };
 
 const LOADING = { state: "loading" } as const;
 const MISSING = { state: "missing" } as const;
+
+const DAY = 24 * 60 * 60 * 1000;
+/** A week: how long after its end the page of a match or an event is taken as settled. */
+const CORRECTED = 7 * DAY;
 
 async function usable(ctx: QueryCtx) {
   const source = await ctx.db.query("source").first();
@@ -92,244 +90,192 @@ async function games(ctx: QueryCtx): Promise<Discipline[]> {
   return (await ctx.db.query("disciplines").take(50)).map((d) => d.doc);
 }
 
-async function competitor(ctx: QueryCtx, key: string): Promise<Competitor | undefined> {
-  const row = await ctx.db
-    .query("competitors")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  return row?.doc;
-}
-
-async function tournament(ctx: QueryCtx, key: string): Promise<Tournament | undefined> {
-  const row = await ctx.db
-    .query("tournaments")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  return row?.doc;
-}
-
-async function matchOf(ctx: QueryCtx, key: string): Promise<Match | undefined> {
-  const row = await ctx.db
-    .query("matches")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  return row?.doc;
-}
-
 /** The players in a team now, a dozen at most. */
-async function playersOf(ctx: QueryCtx, team: string): Promise<Player[]> {
-  const stints = await ctx.db
+async function playersOf(r: Reader, team: string): Promise<Player[]> {
+  const stints = await r.ctx.db
     .query("stints")
     .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", team))
     .take(60);
   const out: Player[] = [];
   for (const { doc } of stints) {
     if (doc.to || out.length >= 12) continue;
-    const c = await competitor(ctx, doc.playerId);
+    const c = await r.competitor(doc.playerId);
     if (c?.kind === "player") out.push({ ...c, role: c.role ?? doc.role });
   }
   return out;
 }
 
-const args = { id: v.string() };
+async function aMatch(r: Reader, id: string): Promise<Answer> {
+  const doc = await r.match(id);
+  const event = doc ? await r.tournament(doc.tournamentId) : undefined;
+  if (!doc || !event) return MISSING;
+  const sides: (Competitor | undefined)[] = [];
+  for (const side of doc.sides.slice(0, 8))
+    sides.push(side.competitorId ? await r.competitor(side.competitorId) : undefined);
+  const rosters: Player[][] = [];
+  for (const c of sides)
+    rosters.push(c?.kind === "team" && sides.length === 2 ? await playersOf(r, c.id) : []);
+  const [a, b] = sides;
+  // The latest meetings are what the page lists: no more of the record is read than that.
+  const meetings = sides.length === 2 && a && b ? await stored(r.ctx, a.id, b.id, 24) : [];
+  // What happened inside each game is the app's to show; the page written out says who won
+  // what, which the lighter match already does.
+  const light: Match = {
+    ...doc,
+    games: doc.games.map(({ label, status, scores, points, winner, detail, firstSide }) => ({
+      label,
+      status,
+      scores,
+      points,
+      winner,
+      detail,
+      firstSide,
+    })),
+  };
+  return {
+    state: "ok",
+    page: matchPage(SITE, {
+      match: light,
+      event,
+      disciplines: await r.disciplines(),
+      sides,
+      rosters,
+      meetings: meetings.filter((m) => m.id !== id).slice(0, 20),
+    }),
+    settled: doc.status === "finished" && Date.parse(doc.scheduledAt) < r.now - CORRECTED,
+  };
+}
 
-export const match = internalQuery({
-  args,
-  returns: answer,
-  handler: async (ctx, { id }): Promise<Answer> => {
-    if (!(await usable(ctx))) return LOADING;
-    const doc = await matchOf(ctx, id);
-    const event = doc ? await tournament(ctx, doc.tournamentId) : undefined;
-    if (!doc || !event) return MISSING;
-    const sides: (Competitor | undefined)[] = [];
-    for (const side of doc.sides.slice(0, 8))
-      sides.push(side.competitorId ? await competitor(ctx, side.competitorId) : undefined);
-    const rosters: Player[][] = [];
-    for (const c of sides)
-      rosters.push(c?.kind === "team" && sides.length === 2 ? await playersOf(ctx, c.id) : []);
-    const [a, b] = sides;
-    // The latest meetings are what the page lists: no more of the record is read than that.
-    const meetings = sides.length === 2 && a && b ? await stored(ctx, a.id, b.id, 24) : [];
-    // What happened inside each game is the app's to show; the page written out says who won
-    // what, which the lighter match already does.
-    const light: Match = {
-      ...doc,
-      games: doc.games.map(({ label, status, scores, points, winner, detail, firstSide }) => ({
-        label,
-        status,
-        scores,
-        points,
-        winner,
-        detail,
-        firstSide,
-      })),
-    };
-    return {
-      state: "ok",
-      page: matchPage(SITE, {
-        match: light,
-        event,
-        disciplines: await games(ctx),
-        sides,
-        rosters,
-        meetings: meetings.filter((m) => m.id !== id).slice(0, 20),
-      }),
-    };
-  },
-});
+async function aTeam(r: Reader, id: string): Promise<Answer> {
+  const doc = await r.competitor(id);
+  if (!doc || doc.kind !== "team") return MISSING;
+  const [history, rating, rankings] = await Promise.all([
+    r.ctx.db
+      .query("histories")
+      .withIndex("by_key", (q) => q.eq("key", id))
+      .first(),
+    r.rating(id),
+    r.rankings(),
+  ]);
+  const table = rankings.find(
+    (x) => x.discipline === doc.discipline && x.entries.some((e) => e.competitorId === id),
+  );
+  const at = table?.entries.findIndex((e) => e.competitorId === id) ?? -1;
+  const entry = at >= 0 ? table!.entries[at]! : undefined;
+  return {
+    state: "ok",
+    page: teamPage(SITE, {
+      team: doc,
+      disciplines: await r.disciplines(),
+      players: await playersOf(r, id),
+      history: (history?.games ?? []).slice(0, 40),
+      rating: rating ? { rating: rating.rating, rank: rating.rank } : undefined,
+      ranked:
+        table && entry
+          ? { title: table.title, rank: entry.rank ?? at + 1, points: entry.points }
+          : undefined,
+      events: [],
+    }),
+    follow: [id],
+  };
+}
 
-export const team = internalQuery({
-  args,
-  returns: answer,
-  handler: async (ctx, { id }): Promise<Answer> => {
-    if (!(await usable(ctx))) return LOADING;
-    const doc = await competitor(ctx, id);
-    if (!doc || doc.kind !== "team") return MISSING;
-    const [history, rating, rankings] = await Promise.all([
-      ctx.db
-        .query("histories")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first(),
-      ctx.db
-        .query("ratings")
-        .withIndex("by_team", (q) => q.eq("team", id))
-        .first(),
-      ctx.db.query("rankings").take(100),
-    ]);
-    const table = rankings.find(
-      (r) =>
-        r.doc.discipline === doc.discipline && r.doc.entries.some((e) => e.competitorId === id),
-    )?.doc;
-    const at = table?.entries.findIndex((e) => e.competitorId === id) ?? -1;
-    const entry = at >= 0 ? table!.entries[at]! : undefined;
-    return {
-      state: "ok",
-      page: teamPage(SITE, {
-        team: doc,
-        disciplines: await games(ctx),
-        players: await playersOf(ctx, id),
-        history: (history?.games ?? []).slice(0, 40),
-        rating: rating ? { rating: rating.rating, rank: rating.rank } : undefined,
-        ranked:
-          table && entry
-            ? { title: table.title, rank: entry.rank ?? at + 1, points: entry.points }
-            : undefined,
-        events: [],
-      }),
-      follow: [id],
-    };
-  },
-});
-
-export const player = internalQuery({
-  args,
-  returns: answer,
-  handler: async (ctx, { id }): Promise<Answer> => {
-    if (!(await usable(ctx))) return LOADING;
-    const doc = await competitor(ctx, id);
-    if (!doc || doc.kind !== "player") return MISSING;
-    const stints = await ctx.db
-      .query("stints")
-      .withIndex("by_doc_playerId", (q) => q.eq("doc.playerId", id))
-      .take(30);
-    const teams: { team: Team; role?: string; from?: string; to?: string }[] = [];
-    for (const { doc: stint } of stints) {
-      const c = await competitor(ctx, stint.teamId);
-      if (c?.kind === "team")
-        teams.push({ team: c, role: stint.role || undefined, from: stint.from, to: stint.to });
-    }
-    // The team of now first, then the latest left.
-    teams.sort((x, y) => Number(!!x.to) - Number(!!y.to) || (y.to ?? "").localeCompare(x.to ?? ""));
-    return {
-      state: "ok",
-      page: playerPage(SITE, {
-        player: doc,
-        disciplines: await games(ctx),
-        teams,
-        events: [],
-      }),
-      follow: [id, ...teams.filter((t) => !t.to).map((t) => t.team.id)],
-    };
-  },
-});
+async function aPlayer(r: Reader, id: string): Promise<Answer> {
+  const doc = await r.competitor(id);
+  if (!doc || doc.kind !== "player") return MISSING;
+  const stints = await r.ctx.db
+    .query("stints")
+    .withIndex("by_doc_playerId", (q) => q.eq("doc.playerId", id))
+    .take(30);
+  const teams: { team: Team; role?: string; from?: string; to?: string }[] = [];
+  for (const { doc: stint } of stints) {
+    const c = await r.competitor(stint.teamId);
+    if (c?.kind === "team")
+      teams.push({ team: c, role: stint.role || undefined, from: stint.from, to: stint.to });
+  }
+  // The team of now first, then the latest left.
+  teams.sort((x, y) => Number(!!x.to) - Number(!!y.to) || (y.to ?? "").localeCompare(x.to ?? ""));
+  return {
+    state: "ok",
+    page: playerPage(SITE, {
+      player: doc,
+      disciplines: await r.disciplines(),
+      teams,
+      events: [],
+    }),
+    follow: [id, ...teams.filter((t) => !t.to).map((t) => t.team.id)],
+  };
+}
 
 /** How many of an event's matches and of its field a page written out names. */
 const EVENT_MATCHES = 40;
 const EVENT_FIELD = 64;
 
-export const event = internalQuery({
-  args,
-  returns: answer,
-  handler: async (ctx, { id }): Promise<Answer> => {
-    if (!(await usable(ctx))) return LOADING;
-    const doc = await tournament(ctx, id);
-    if (!doc) return MISSING;
-    const participants: Competitor[] = [];
-    for (const key of doc.participantIds.slice(0, EVENT_FIELD)) {
-      const c = await competitor(ctx, key);
-      if (c) participants.push(c);
-    }
-    // The latest rounds say the most: who is still in it, and who won.
-    const ids = doc.stages
-      .flatMap((s) => s.rounds.flatMap((r) => r.matchIds))
-      .slice(-EVENT_MATCHES);
-    const matches: Match[] = [];
-    for (const key of ids) {
-      const m = await matchOf(ctx, key);
-      if (m)
-        matches.push({
-          ...m,
-          games: m.games.map(({ label, status, scores, points, winner }) => ({
-            label,
-            status,
-            scores,
-            points,
-            winner,
-          })),
-        });
-    }
-    const names: Record<string, string> = {};
-    for (const c of participants) names[c.id] = nameOfCompetitor(c);
-    const wanted = new Set([
-      ...matches.flatMap((m) => m.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : []))),
-      ...(doc.placements ?? []).flatMap((p) => p.competitorIds),
-      ...(doc.standings ?? []).slice(0, 40).map((s) => s.competitorId),
-    ]);
-    let asked = 0;
-    for (const key of wanted) {
-      if (names[key] || asked >= 120) continue;
-      asked++;
-      const c = await competitor(ctx, key);
-      if (c) names[key] = nameOfCompetitor(c);
-    }
-    return {
-      state: "ok",
-      // A query has no clock of its own: its answer is kept as it is while time passes. Whether
-      // the event is over, and so how long its page may be kept, is told by whoever asks.
-      span: { start: doc.start, end: doc.end },
-      page: eventPage(SITE, {
-        event: doc,
-        disciplines: await games(ctx),
-        participants,
-        more: Math.max(0, doc.participantIds.length - participants.length),
-        matches,
-        names,
-        state: "live",
-      }),
-    };
-  },
-});
+async function anEvent(r: Reader, id: string): Promise<Answer> {
+  const doc = await r.tournament(id);
+  if (!doc) return MISSING;
+  const participants: Competitor[] = [];
+  for (const key of doc.participantIds.slice(0, EVENT_FIELD)) {
+    const c = await r.competitor(key);
+    if (c) participants.push(c);
+  }
+  // The latest rounds say the most: who is still in it, and who won.
+  const ids = doc.stages.flatMap((s) => s.rounds.flatMap((x) => x.matchIds)).slice(-EVENT_MATCHES);
+  const matches: Match[] = [];
+  for (const key of ids) {
+    const m = await r.match(key);
+    if (m)
+      matches.push({
+        ...m,
+        games: m.games.map(({ label, status, scores, points, winner }) => ({
+          label,
+          status,
+          scores,
+          points,
+          winner,
+        })),
+      });
+  }
+  const names: Record<string, string> = {};
+  for (const c of participants) names[c.id] = nameOfCompetitor(c);
+  const wanted = new Set([
+    ...matches.flatMap((m) => m.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : []))),
+    ...(doc.placements ?? []).flatMap((p) => p.competitorIds),
+    ...(doc.standings ?? []).slice(0, 40).map((s) => s.competitorId),
+  ]);
+  let asked = 0;
+  for (const key of wanted) {
+    if (names[key] || asked >= 120) continue;
+    asked++;
+    const c = await r.competitor(key);
+    if (c) names[key] = nameOfCompetitor(c);
+  }
+  const over = Date.parse(doc.end) + DAY;
+  return {
+    state: "ok",
+    settled: over < r.now - CORRECTED,
+    page: eventPage(SITE, {
+      event: doc,
+      disciplines: await r.disciplines(),
+      participants,
+      more: Math.max(0, doc.participantIds.length - participants.length),
+      matches,
+      names,
+      state: r.now < Date.parse(doc.start) ? "upcoming" : r.now > over ? "final" : "live",
+    }),
+  };
+}
 
 type Row = { rank: number; name: string; id?: string; kind: "team" | "player"; points: number };
 
 /** One game's tables: the ranking somebody else keeps, and Kiming's own rating of its teams. */
-async function tablesOf(ctx: QueryCtx, rankings: Doc<"rankings">[], d: Discipline, most: number) {
+async function tablesOf(r: Reader, d: Discipline, most: number) {
   const tables: { title: string; unit: string; rows: Row[] }[] = [];
-  for (const { doc } of rankings) {
+  for (const doc of await r.rankings()) {
     if (doc.discipline !== d.id) continue;
     const rows: Row[] = [];
     for (const [i, e] of doc.entries.slice(0, most).entries()) {
-      const c = e.competitorId ? await competitor(ctx, e.competitorId) : undefined;
+      const c = e.competitorId ? await r.competitor(e.competitorId) : undefined;
       const name = c ? nameOfCompetitor(c) : e.name;
       if (!name) continue;
       rows.push({
@@ -346,7 +292,7 @@ async function tablesOf(ctx: QueryCtx, rankings: Doc<"rankings">[], d: Disciplin
   // together (`fide.ts`).
   const fide =
     d.id === "chess"
-      ? await ctx.db
+      ? await r.ctx.db
           .query("fide")
           .withIndex("by_kind", (q) => q.eq("kind", "top"))
           .first()
@@ -371,7 +317,7 @@ async function tablesOf(ctx: QueryCtx, rankings: Doc<"rankings">[], d: Disciplin
           })),
         });
   }
-  const rated = await ctx.db
+  const rated = await r.ctx.db
     .query("ratings")
     .withIndex("by_game_and_rank", (q) => q.eq("game", d.id).gte("rank", 1))
     .take(most);
@@ -379,116 +325,256 @@ async function tablesOf(ctx: QueryCtx, rankings: Doc<"rankings">[], d: Disciplin
     tables.push({
       title: "Kiming rating",
       unit: "",
-      rows: rated.map((r, i) => ({
-        rank: r.rank ?? i + 1,
-        name: r.name,
-        id: r.team,
+      rows: rated.map((x, i) => ({
+        rank: x.rank ?? i + 1,
+        name: x.name,
+        id: x.team,
         kind: "team" as const,
-        points: r.rating,
+        points: x.rating,
       })),
     });
   return tables;
 }
 
-export const ranking = internalQuery({
-  args,
-  returns: answer,
-  handler: async (ctx, { id }): Promise<Answer> => {
-    if (!(await usable(ctx))) return LOADING;
-    const disciplines = await games(ctx);
-    const d = disciplines.find((x) => x.id === id);
-    if (!d) return MISSING;
-    return {
-      state: "ok",
-      page: rankingPage(SITE, {
-        discipline: d,
-        disciplines,
-        tables: await tablesOf(ctx, await ctx.db.query("rankings").take(100), d, 50),
+async function aRanking(r: Reader, id: string): Promise<Answer> {
+  const disciplines = await r.disciplines();
+  const d = disciplines.find((x) => x.id === id);
+  if (!d) return MISSING;
+  return {
+    state: "ok",
+    page: rankingPage(SITE, {
+      discipline: d,
+      disciplines,
+      tables: await tablesOf(r, d, 50),
+    }),
+  };
+}
+
+/** A game's eras, for a game Kiming follows: a page the app reads from its history files (R2). */
+async function eras(r: Reader, id: string): Promise<Answer> {
+  return (await r.discipline(id)) ? { state: "app" } : MISSING;
+}
+
+async function everyRanking(r: Reader): Promise<Answer> {
+  const disciplines = await r.disciplines();
+  const tops = [];
+  for (const d of disciplines) {
+    const [first] = await tablesOf(r, d, 10);
+    if (first) tops.push({ discipline: d, title: first.title, rows: first.rows });
+  }
+  return { state: "ok", page: rankingsPage(SITE, { disciplines, tops }) };
+}
+
+async function anOrg(r: Reader, id: string): Promise<Answer> {
+  const found: Organization | undefined = (await r.ctx.db.query("organizations").take(2000)).find(
+    (o) => o.doc.id === id,
+  )?.doc;
+  if (!found) return MISSING;
+  const rows = await r.ctx.db
+    .query("competitors")
+    .withIndex("by_doc_orgId", (q) => q.eq("doc.orgId", id))
+    .take(60);
+  const all = rows.map((x) => x.doc);
+  return {
+    state: "ok",
+    page: orgPage(SITE, {
+      org: found,
+      disciplines: await r.disciplines(),
+      teams: all.filter((c): c is Team => c.kind === "team"),
+      players: all.filter((c): c is Player => c.kind === "player"),
+    }),
+  };
+}
+
+async function aSeason(r: Reader, id: string): Promise<Answer> {
+  const rules = seasonById(id);
+  if (!rules) return MISSING;
+  const row = await r.ctx.db
+    .query("seasons")
+    .withIndex("by_key", (q) => q.eq("key", id))
+    .first();
+  const events = [];
+  for (const { tournament: key } of (row?.events ?? []).slice(-12)) {
+    const t = await r.tournament(key);
+    if (t) events.push({ id: t.id, name: t.name, start: t.start, end: t.end });
+  }
+  return {
+    state: "ok",
+    page: seasonPage(SITE, {
+      season: {
+        id: rules.id,
+        name: rules.name,
+        year: rules.year,
+        steps: rules.steps.map((s) => ({ name: s.name })),
+        rules: rules.rules,
+      },
+      disciplines: await r.disciplines(),
+      events,
+    }),
+  };
+}
+
+/** The kinds of page there are, by the first word of their address. */
+const PAGES = {
+  match: aMatch,
+  team: aTeam,
+  player: aPlayer,
+  tournament: anEvent,
+  ranking: aRanking,
+  rankings: everyRanking,
+  org: anOrg,
+  season: aSeason,
+  eras,
+} satisfies Record<string, (r: Reader, id: string) => Promise<Answer>>;
+export type PageKind = keyof typeof PAGES;
+export const isPage = (kind: string): kind is PageKind => Object.hasOwn(PAGES, kind);
+
+/**
+ * A page the app puts together itself though the store does not have it: a chess player the
+ * store has in no event, looked up in FIDE's list, and a club made of its teams' names.
+ */
+const appsOwn = (kind: PageKind, id: string) =>
+  kind === "org" || (kind === "player" && /^fide-\d+$/.test(id));
+
+/**
+ * A page written out, and what a preview of it says (`share`: a comparison, and a ranking opened
+ * on one of its tables, have a card the page's own address does not name). Both are read
+ * together, so that what they share is read once. `ahead`: the coming matches of the team the
+ * page is about (`coming`). `now` is the asker's clock, rounded.
+ */
+export const page = internalQuery({
+  args: {
+    page: v.optional(
+      v.object({
+        kind: v.union(
+          v.literal("match"),
+          v.literal("team"),
+          v.literal("player"),
+          v.literal("tournament"),
+          v.literal("ranking"),
+          v.literal("rankings"),
+          v.literal("org"),
+          v.literal("season"),
+          v.literal("eras"),
+        ),
+        id: v.string(),
       }),
+    ),
+    share: v.optional(v.object({ kind: v.union(drawnKind, v.literal("compare")), id: v.string() })),
+    now: v.number(),
+    ahead: v.optional(v.array(matchDoc)),
+  },
+  returns: v.object({
+    found: v.union(
+      v.null(),
+      v.object({
+        state: v.union(v.literal("loading"), v.literal("missing"), v.literal("app")),
+      }),
+      v.object({
+        state: v.literal("ok"),
+        page: v.any(),
+        follow: v.optional(v.array(v.string())),
+        settled: v.optional(v.boolean()),
+      }),
+    ),
+    card: v.union(v.null(), v.any()),
+    /** The fingerprint of the page's own picture, where one has been drawn. */
+    picture: v.optional(v.string()),
+  }),
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ found: Answer | null; card: ShareCard | null; picture?: string }> => {
+    if (!(await usable(ctx))) return { found: LOADING, card: null };
+    const r = new Reader(ctx, args.now, args.ahead);
+    let found: Answer | null = null;
+    if (args.page) {
+      const { kind, id } = args.page;
+      found = await PAGES[kind](r, id);
+      if (found.state === "missing" && appsOwn(kind, id)) found = { state: "app" };
+      if (found.state === "missing") return { found, card: null };
+    }
+    const { share } = args;
+    const card = share ? await cardOf(r, share.kind, share.id) : null;
+    return {
+      found,
+      card,
+      picture:
+        card && share && share.kind !== "compare"
+          ? await pictureOf(ctx, share.kind, share.id, args.now)
+          : undefined,
     };
   },
 });
 
-/** Whether a game is one Kiming follows, for a page of it the app draws alone (its eras). */
-export const followed = internalQuery({
-  args,
-  returns: v.union(v.literal("loading"), v.boolean()),
-  handler: async (ctx, { id }) =>
-    (await usable(ctx)) ? (await games(ctx)).some((d) => d.id === id) : "loading",
+/** The store's own clock: the sample lives at its pinned moment, moved on since it was loaded. */
+export function clockOf(sample: number | null, now: number): number {
+  return sample === null ? now : Date.parse(SAMPLE_NOW) + (now - sample);
+}
+
+const upcoming = v.object({
+  /** When they were last read. */
+  at: v.number(),
+  sample: v.union(v.null(), v.number()),
+  disciplines: v.array(v.any()),
+  matches: v.array(matchDoc),
 });
 
-export const rankings = internalQuery({
+async function keptAhead(ctx: QueryCtx, source: Doc<"source">) {
+  const row = await ctx.db.query("upcoming").first();
+  // A store loaded anew holds other matches.
+  const good = row && row.at >= source.loadedAt ? row : null;
+  return {
+    row,
+    kept: {
+      at: good?.at ?? 0,
+      sample: source.kind === "sample" ? source.loadedAt : null,
+      disciplines: await games(ctx),
+      matches: (good?.matches ?? []) as Match[],
+    },
+  };
+}
+
+/**
+ * The matches still to come, of tiers S to B in the next three weeks, as they were last read
+ * (`look`): one row that changes every other hour, not the matches themselves, any of which
+ * changing would have them all read again.
+ */
+export const coming = internalQuery({
   args: {},
-  returns: answer,
-  handler: async (ctx): Promise<Answer> => {
-    if (!(await usable(ctx))) return LOADING;
-    const disciplines = await games(ctx);
-    const tops = [];
-    const all = await ctx.db.query("rankings").take(100);
-    for (const d of disciplines) {
-      const [first] = await tablesOf(ctx, all, d, 10);
-      if (first) tops.push({ discipline: d, title: first.title, rows: first.rows });
-    }
-    return { state: "ok", page: rankingsPage(SITE, { disciplines, tops }) };
+  returns: v.union(v.null(), upcoming),
+  handler: async (ctx) => {
+    const source = await usable(ctx);
+    return source ? (await keptAhead(ctx, source)).kept : null;
   },
 });
 
-export const org = internalQuery({
-  args,
-  returns: answer,
-  handler: async (ctx, { id }): Promise<Answer> => {
-    if (!(await usable(ctx))) return LOADING;
-    const found: Organization | undefined = (await ctx.db.query("organizations").take(2000)).find(
-      (o) => o.doc.id === id,
-    )?.doc;
-    if (!found) return MISSING;
-    const rows = await ctx.db
-      .query("competitors")
-      .withIndex("by_doc_orgId", (q) => q.eq("doc.orgId", id))
-      .take(60);
-    const all = rows.map((r) => r.doc);
-    return {
-      state: "ok",
-      page: orgPage(SITE, {
-        org: found,
-        disciplines: await games(ctx),
-        teams: all.filter((c): c is Team => c.kind === "team"),
-        players: all.filter((c): c is Player => c.kind === "player"),
-      }),
-    };
-  },
-});
+/** Two hours: a page asked for later than this after the last look has the matches read anew. */
+export const LOOK_AGAIN = 2 * 60 * 60 * 1000;
 
-export const season = internalQuery({
-  args,
-  returns: answer,
-  handler: async (ctx, { id }): Promise<Answer> => {
-    if (!(await usable(ctx))) return LOADING;
-    const rules = seasonById(id);
-    if (!rules) return MISSING;
-    const row = await ctx.db
-      .query("seasons")
-      .withIndex("by_key", (q) => q.eq("key", id))
-      .first();
-    const events = [];
-    for (const { tournament: key } of (row?.events ?? []).slice(-12)) {
-      const t = await tournament(ctx, key);
-      if (t) events.push({ id: t.id, name: t.name, start: t.start, end: t.end });
-    }
-    return {
-      state: "ok",
-      page: seasonPage(SITE, {
-        season: {
-          id: rules.id,
-          name: rules.name,
-          year: rules.year,
-          steps: rules.steps.map((s) => ({ name: s.name })),
-          rules: rules.rules,
-        },
-        disciplines: await games(ctx),
-        events,
-      }),
-    };
+/** Read the matches still to come afresh and keep them, unless somebody just has. */
+export const look = internalMutation({
+  args: { now: v.number() },
+  returns: v.union(v.null(), upcoming),
+  handler: async (ctx, { now }) => {
+    const source = await usable(ctx);
+    if (!source) return null;
+    const { row, kept } = await keptAhead(ctx, source);
+    if (kept.at > now - LOOK_AGAIN) return kept;
+    const matches = (await matchesAhead(ctx, clockOf(kept.sample, now))).map((m): Match => ({
+      id: m.id,
+      tournamentId: m.tournamentId,
+      stageId: m.stageId,
+      roundId: m.roundId,
+      scheduledAt: m.scheduledAt,
+      bestOf: m.bestOf,
+      status: m.status,
+      sides: m.sides,
+      games: [],
+    }));
+    if (row) await ctx.db.replace("upcoming", row._id, { at: now, matches });
+    else await ctx.db.insert("upcoming", { at: now, matches });
+    return { ...kept, at: now, matches };
   },
 });
 

@@ -25,3 +25,22 @@
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+# Pages for whoever uses the app, with nothing on them for a search engine to list.
+/search
+  X-Robots-Tag: noindex
+/settings
+  X-Robots-Tag: noindex
+/sign-in
+  X-Robots-Tag: noindex
+/following
+  X-Robots-Tag: noindex
+/following/*
+  X-Robots-Tag: noindex
+
+# The site under Cloudflare's own addresses for the project is a copy, not to be found beside the
+# real one.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex

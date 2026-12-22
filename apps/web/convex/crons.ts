@@ -144,10 +144,14 @@ crons.cron("sitemaps", "50 3 * * *", internal.seo.index, {});
 // changed (`seoAnnounce.ts`): one request.
 crons.cron("page news", "10 4 * * *", internal.seoAnnounce.run, {});
 
-// The pictures of shared pages, drawn before anyone shares them: what is followed, each rated
-// game's best teams, the matches of the next day and the events under way. Only a card whose
-// picture is missing or out of date is drawn, thirty at most a run (`shareRender.ahead`).
-crons.cron("share pictures", "25 */2 * * *", internal.shareRender.ahead, {});
+// The pictures of shared pages, drawn before anyone shares them: the matches of the day and their
+// events every three hours, and once a day what is followed, each rated game's best teams, the
+// rankings and the seasons. Only a picture that is missing or out of date is drawn, eight at
+// most a run (`shareRender.ahead`); a page without one shows the standing picture of its kind.
+crons.cron("match pictures", "25 */3 * * *", internal.shareRender.ahead, { what: "matches" });
+crons.cron("page pictures", "55 4 * * *", internal.shareRender.ahead, { what: "pages" });
+// Those no page names any more are forgotten; the bucket lets them go by itself.
+crons.cron("old pictures", "35 4 * * *", internal.share.forget, {});
 
 // The app's errors not seen for thirty days are let go (`clientErrors.prune`).
 crons.cron("client errors", "45 3 * * *", internal.clientErrors.prune, {});

@@ -1,5 +1,7 @@
+import { WRITING } from "@bearing/domain/seo";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { onRequest, shareTarget } from "../functions/_middleware.js";
+import { onRequestPut } from "../functions/data/share/[kind]/[file].js";
 
 const at = (path: string) => shareTarget(new URL(`https://kiming.test${path}`));
 
@@ -42,39 +44,41 @@ describe("which card a page has", () => {
   });
 });
 
-describe("the picture", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  test("is the backend's JPEG, at the new address and the old one", async () => {
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      asked.push(url);
-      return new Response("jpeg", {
-        headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=900" },
-      });
+describe("a picture put into the bucket", () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const put = async (
+    file: string,
+    { key = "secret", body = jpeg, env = true }: { key?: string; body?: Uint8Array; env?: boolean },
+  ) => {
+    const kept: string[] = [];
+    const answer = await onRequestPut({
+      request: new Request(`https://kiming.test/data/share/match/${file}`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${key}` },
+        body: new Uint8Array(body),
+      }),
+      env: {
+        ...(env ? { KIMING_SHARE_KEY: "secret" } : {}),
+        SHARED: { get: async () => null, put: async (name) => void kept.push(name) },
+      },
+      params: { kind: "match", file },
+      waitUntil: () => undefined,
     });
-    for (const path of ["/og/team/t1.jpg?v=abc", "/og/team/t1.png?v=abc"]) {
-      const answer = await onRequest({
-        request: new Request(`https://kiming.test${path}`),
-        next: async () => new Response("page"),
-      });
-      expect(answer.headers.get("Content-Type")).toBe("image/jpeg");
-      expect(answer.headers.get("Cache-Control")).toBe("public, max-age=900");
-    }
-    expect(asked).toEqual([
-      "https://gallant-raccoon-896.convex.site/share/team/t1.jpg?v=abc",
-      "https://gallant-raccoon-896.convex.site/share/team/t1.jpg?v=abc",
-    ]);
-  });
+    return [answer.status, ...kept];
+  };
 
-  test("falls back to the site's own picture where the backend has none", async () => {
-    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
-    const answer = await onRequest({
-      request: new Request("https://kiming.test/og/compare/a~b.jpg"),
-      next: async () => new Response("page"),
-    });
-    expect(answer.status).toBe(302);
-    expect(answer.headers.get("Location")).toBe("https://kiming.test/og.png");
+  test("is taken from the backend alone, and only a picture under a picture's name", async () => {
+    expect(await put("ps-match-1.abc.jpg", {})).toEqual([201, "share/match/ps-match-1.abc.jpg"]);
+    expect(await put("ps-match-1.abc.jpg", { key: "other" })).toEqual([401]);
+    expect(await put("ps-match-1.abc.jpg", { key: "" })).toEqual([401]);
+    // A project without the key takes nothing, whatever is said.
+    expect(await put("ps-match-1.abc.jpg", { env: false, key: "undefined" })).toEqual([503]);
+    for (const file of ["ps-match-1.jpg", "../world.json", "a/b.c.jpg", "a.b.png", ".abc.jpg"])
+      expect(await put(file, {}), file).toEqual([400]);
+    expect(await put("a.b.jpg", { body: new TextEncoder().encode("<html>") })).toEqual([415]);
+    const large = new Uint8Array(700_000);
+    large.set(jpeg);
+    expect(await put("a.b.jpg", { body: large })).toEqual([413]);
   });
 });
 
@@ -183,26 +187,6 @@ describe("a page", () => {
     expect(answer.headers.has("X-Robots-Tag")).toBe(false);
   });
 
-  test("of a game in the chess archive is left as it is, and the backend is not asked", async () => {
-    const urls: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      urls.push(url);
-      return backend(written);
-    });
-    const answer = await open(`${HOME}/game/6YHujJlJ`);
-    expect(answer.status).toBe(200);
-    expect(urls).toEqual([]);
-    expect(done.appended).toEqual({});
-    expect(answer.headers.has("X-Robots-Tag")).toBe(false);
-    // A copy of the site is still kept out of search engines.
-    const copy = await open("https://bearing-1ev.pages.dev/game/6YHujJlJ");
-    expect(copy.headers.get("X-Robots-Tag")).toBe("noindex");
-    expect(urls).toEqual([]);
-    // An address no game has is still the backend's to judge.
-    await open(`${HOME}/game/x`);
-    expect(urls).toHaveLength(1);
-  });
-
   test("that names nothing the store has is not found", async () => {
     vi.stubGlobal("fetch", async () => backend({ missing: true }, 404));
     const answer = await open(`${HOME}/team/nobody`);
@@ -240,13 +224,9 @@ describe("a page", () => {
     expect(done.appended.head).toContain(`href="${HOME}/team/t1"`);
   });
 
-  test("opened in a browser is not kept waiting for the backend", async () => {
-    let asked = 0;
-    // A backend that never answers.
-    vi.stubGlobal("fetch", () => {
-      asked++;
-      return new Promise<Response>(() => undefined);
-    });
+  test("opened in a browser asks the backend nothing", async () => {
+    const asked = vi.fn();
+    vi.stubGlobal("fetch", asked);
     const safari =
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
     const browsers: Record<string, string>[] = [
@@ -261,7 +241,7 @@ describe("a page", () => {
       expect(answer.status).toBe(200);
       expect(done.appended).toEqual({});
     }
-    expect(asked).toBe(browsers.length);
+    expect(asked).not.toHaveBeenCalled();
   });
 
   test("read by a program waits for the backend, whatever the program says it is", async () => {
@@ -337,6 +317,69 @@ describe("a page", () => {
     expect(done.appended).toEqual({});
     // What was written out before still stands.
     await visit(`${HOME}/team/t1`);
+    expect(done.inner.title).toBe("T1 – LoL team · Kiming");
+    vi.useRealTimers();
+  });
+
+  test("is asked for once for all of Cloudflare's locations", async () => {
+    const bucket = new Map<string, { body: ArrayBuffer; until: string }>();
+    const env = {
+      SHARED: {
+        get: async (name: string) => {
+          const kept = bucket.get(name);
+          return kept
+            ? { body: new Response(kept.body).body!, customMetadata: { until: kept.until } }
+            : null;
+        },
+        put: async (name: string, body: ArrayBuffer, options: any) =>
+          void bucket.set(name, { body, until: options.customMetadata.until }),
+      },
+    };
+    /** A reader at a location that holds nothing yet. */
+    const elsewhere = async (path: string) => {
+      vi.stubGlobal("caches", {
+        default: { match: async () => undefined, put: async () => undefined },
+      });
+      const waiting: Promise<unknown>[] = [];
+      const answer = await onRequest({
+        request: new Request(path),
+        next: async () => pageFile(),
+        env,
+        waitUntil: (work) => void waiting.push(work),
+      });
+      await Promise.all(waiting);
+      return answer;
+    };
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(url);
+      return url.includes("nobody") ? backend({ missing: true }, 404) : backend(written);
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await elsewhere(`${HOME}/team/t1`);
+    done.inner = {};
+    await elsewhere(`${HOME}/team/t1?utm_source=x`);
+    expect(urls).toHaveLength(1);
+    expect(done.inner.title).toBe("T1 – LoL team · Kiming");
+    expect([...bucket.keys()]).toEqual([
+      `seo/gallant-raccoon-896.convex.site/v${WRITING}/team/t1.json`,
+    ]);
+
+    // Only what there is a page for goes there, and only the site's own pages by their address:
+    // nobody fills it by thinking of addresses.
+    await elsewhere(`${HOME}/team/nobody`);
+    await elsewhere(`${HOME}/compare?a=x&b=y`);
+    await elsewhere(`${HOME}/ranking/cs2?by=kiming`);
+    await elsewhere("https://bearing-1ev.pages.dev/team/t2");
+    expect(bucket.size).toBe(1);
+
+    // No longer fresh: the backend is asked, and the shared page stands where that does not answer.
+    vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("unreachable");
+    });
+    done.inner = {};
+    await elsewhere(`${HOME}/team/t1`);
     expect(done.inner.title).toBe("T1 – LoL team · Kiming");
     vi.useRealTimers();
   });

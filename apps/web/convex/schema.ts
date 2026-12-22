@@ -887,17 +887,29 @@ export default defineSchema({
     ids: v.array(v.string()),
   }).index("by_kind_and_n", ["kind", "n"]),
   /**
-   * The picture a shared page shows, drawn once for what its card says (`hash`) and kept in
-   * file storage; drawn again when the card changes.
+   * One row: the matches of tiers S to B still to come in the next three weeks, without their
+   * games, for the pages written out of teams and players (`seo.coming`). Read anew every other
+   * hour at most, while such pages are asked for.
+   */
+  upcoming: defineTable({ at: v.number(), matches: v.array(match) }),
+  /**
+   * Which picture a shared page has: the one drawn last and put into the bucket behind
+   * `HISTORY_HOST` (`share.ts`, `@bearing/domain/share`). A page without a row shows the
+   * standing picture of its kind.
    */
   shareImages: defineTable({
     /** "match:<id>", "team:<id>"… */
     key: v.string(),
+    /** The fingerprint of what it shows, which is part of its address. */
     hash: v.string(),
-    file: v.id("_storage"),
     /** When it was drawn. */
     at: v.number(),
-  }).index("by_key", ["key"]),
+    /** The picture itself, until pictures moved to the bucket; gone once `share.clearFiles` ran. */
+    file: v.optional(v.id("_storage")),
+  })
+    .index("by_key", ["key"])
+    .index("by_at", ["at"])
+    .index("by_file", ["file"]),
   /**
    * The devices an account has switched alerts on for: where the browser's push service takes
    * a message for it, and the browser's keys to encrypt it with (`webpush.ts`). The endpoint is

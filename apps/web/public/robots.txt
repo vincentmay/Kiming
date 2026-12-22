@@ -1,9 +1,40 @@
 # Kiming: esports and chess schedules, scores and rankings.
-# Everything may be read. Nothing is shut out here on purpose: the app draws its pages from
-# its data addresses (/data/), and a search engine that draws a page as a browser does has to
-# be allowed to read them too.
+#
+# The pages of matches, teams, players, events, clubs, rankings and seasons are there to be
+# found. The app draws them from its data addresses (/data/), which a search engine that draws a
+# page as a browser does has to be allowed to read too.
+#
+# Kiming runs on free plans, and every page read costs a little of them. So what is of no use to
+# somebody searching is left out: comparisons of any two teams, and the single games of the chess
+# archive, of which there are millions.
+
+User-agent: Googlebot
+User-agent: Bingbot
+Disallow: /compare
+Disallow: /game/
+
+# Crawlers that read whole sites for something else than letting people find them.
+User-agent: AhrefsBot
+User-agent: Amazonbot
+User-agent: Baiduspider
+User-agent: BLEXBot
+User-agent: Bytespider
+User-agent: CCBot
+User-agent: ClaudeBot
+User-agent: DataForSeoBot
+User-agent: DotBot
+User-agent: GoogleOther
+User-agent: GPTBot
+User-agent: meta-externalagent
+User-agent: MJ12bot
+User-agent: PerplexityBot
+User-agent: PetalBot
+User-agent: SemrushBot
+User-agent: SeznamBot
+User-agent: YandexBot
+Disallow: /
 
 User-agent: *
-Allow: /
+Disallow: /game/
 
 Sitemap: https://kiming.vincentmay.com/sitemap.xml

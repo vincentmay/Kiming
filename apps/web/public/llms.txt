@@ -16,7 +16,7 @@ Every page is also written out as plain HTML with links, so it can be read witho
 
 ## Finding pages
 
-- [Sitemap](https://kiming.vincentmay.com/sitemap.xml): every team, player, event and match page
+- [Sitemap](https://kiming.vincentmay.com/sitemap.xml): every team, player and event page, and the latest matches
 
 ## Sources
 

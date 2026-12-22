@@ -40,7 +40,7 @@ so there is always something to follow.
 | `apps/web/src/bearing` | Every screen and its CSS: `bearing.css` (tokens), `kiming.css` (the design), `pages-*.css`                                                                  |
 | `apps/web/src/lib`     | Where the world comes from, follows, accounts, ratings, hidden scores, the sky, settings on the device                                                      |
 | `apps/web/convex`      | The backend: Kiming's own store, one job per source, health, ratings, alerts, calendars, shared pictures, the edge snapshot                                 |
-| `apps/web/functions`   | The Pages Function that serves the shared snapshot (`/data/`) and link previews                                                                             |
+| `apps/web/functions`   | The Pages Functions: the shared snapshot (`/data/`), pages written out for search engines and link previews                                                 |
 | `scripts`              | Browser checks against the dev server or the public site; icon, picture and key makers; `research/` for the studies                                         |
 | `docs`                 | The documents above                                                                                                                                         |
 
@@ -80,6 +80,7 @@ Makers, run by hand when what they draw from changes:
 ```sh
 node scripts/icons.mjs         # every app icon, from the mark in logo.tsx
 node scripts/share-assets.mjs  # the fonts and lockup the backend draws link pictures with
+(cd apps/web && pnpm dlx tsx share/og.ts)  # the standing link pictures and the emails' header
 pnpm alert-keys                # a key pair for push alerts, with the commands that set it
 ```
 
@@ -147,9 +148,22 @@ cd apps/web && pnpm dlx wrangler pages deploy dist --project-name kiming --branc
 `apps/web/.env.production.local` (not in the repository) holds the production values of the
 `VITE_` variables: the address of the production deployment and the publishable key of Clerk's
 production instance. The Pages upload runs from `apps/web` so that its `functions/` (the shared
-snapshot and link previews) go with it. The Pages project has the R2 bucket `kiming-history` bound
-as `SHARED` (Settings → Bindings), where the functions keep the one copy of the snapshot that all
-Cloudflare locations share; without the binding each location asks the backend itself. Wrangler asks for a sign-in to Cloudflare the first time.
+snapshot and the pages written out) go with it. Wrangler asks for a sign-in to Cloudflare the
+first time.
+
+The Pages project has the R2 bucket `kiming-history` bound as `SHARED` (Settings → Bindings).
+Besides the history files it holds what all Cloudflare locations share, each under a prefix with
+its own lifecycle rule (R2 → the bucket → Settings), so that none of it grows without end:
+
+| Prefix   | What                                                                 | Deleted after |
+| -------- | -------------------------------------------------------------------- | ------------- |
+| `share/` | Link pictures the backend has drawn (`packages/domain/src/share.ts`) | 45 days       |
+| `seo/`   | Pages written out for search engines and previews (`_middleware.ts`) | 14 days       |
+
+The backend puts the pictures there through the site (`functions/data/share/`), with a secret the
+two share: a long random `KIMING_SHARE_KEY`, set in the Pages project (as a secret) and on the
+Convex deployment (`npx convex env set`). Without it no pictures are drawn, and links show the
+standing picture of their kind of page.
 
 Kiming is meant to stay within the free plans of Convex and Cloudflare. Once a day
 `.github/workflows/usage.yml` (`scripts/usage-watch.mjs`) compares the usage with them and fails,

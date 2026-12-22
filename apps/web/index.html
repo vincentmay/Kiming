@@ -54,16 +54,20 @@
       // (src/lib/early.ts), and asks itself otherwise. This stands before the stylesheets,
       // which a script waits for. Only a build with a backend asks. The five minutes are BUCKET
       // in the domain's freshness.ts, and the address is the one the store's client opens
-      // (convex/browser); a test keeps both the same.
+      // (convex/browser); a test keeps both the same. A program drawing the page (PROGRAM in
+      // world.tsx) reads the snapshot elsewhere, so nothing is asked for it here.
       (function () {
         var store = "%VITE_CONVEX_URL%";
         if (!/^https:\/\//.test(store)) return;
         var early = (window.bearingEarly = {});
+        var program = /bot|crawl|spider|slurp|preview|headless|lighthouse|inspectiontool/i;
         try {
-          early.path = "/data/world.json?b=" + Math.floor(Date.now() / 300000);
-          early.answer = fetch(early.path, { headers: { Accept: "application/json" } });
-          // Not left unhandled if nobody takes it: the code then asks again.
-          early.answer.catch(function () {});
+          if (!program.test(navigator.userAgent)) {
+            early.path = "/data/world.json?b=" + Math.floor(Date.now() / 300000);
+            early.answer = fetch(early.path, { headers: { Accept: "application/json" } });
+            // Not left unhandled if nobody takes it: the code then asks again.
+            early.answer.catch(function () {});
+          }
         } catch (error) {
           // Asked for by the code instead.
         }

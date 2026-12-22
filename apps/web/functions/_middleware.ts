@@ -2,29 +2,32 @@
 // page is first given what it is about, for whatever reads it without running the app (a
 // search engine, a preview in a chat, a reader with scripts off):
 //
-// - its preview: the title, the line and the picture a link to it shows, drawn by the backend
-//   (convex/http.ts, /share/) for a match, a team, a player, an event, a club, a comparison, a
-//   ranking or a season;
+// - its preview: the title, the line and the picture a link to it shows, for a match, a team, a
+//   player, an event, a club, a comparison, a ranking or a season;
 // - its own title and description, its one address, and a description in schema.org's terms;
 // - the page's facts written out as plain HTML with links.
 //
-// All of it comes from the backend in one answer (`convex/seoHttp.ts`, /seo) and is kept at
-// Cloudflare's edge, so that the backend is asked once for everyone. The app takes the
+// All of it comes from the backend in one answer (`convex/seoHttp.ts`, /seo). It is kept at each
+// of Cloudflare's locations and, for all of them together, in R2, so that the backend is asked
+// for a page once however many programs read it and wherever from. The app takes the
 // written-out page away once it has drawn the page; everything else is the app, as before.
+//
+// The picture is only named here. It is a file, in R2 or among the site's own, and is read
+// without passing through this (`@bearing/domain/share`).
 //
 // An address that names something the store does not have is answered "not found" (404), with
 // the app's page, which says so in its own frame.
 //
-// Nobody who opens the app waits for any of this (see `ask`): the app draws the page and says
-// its title itself. Only a reader that does not run the app is made to wait for the backend.
+// Someone opening the app neither waits for any of this nor has the backend asked for it (see
+// `ask`): the app draws the page and says its title itself. Only a reader that does not run the
+// app is made to wait for the backend.
 //
-// _routes.json keeps every other address away from here, so that the site's files are served
-// without this step; the data addresses (/data/, see data/) pass through it untouched.
-//
-// The work done here is waiting, not computing: Cloudflare's free plan allows a few
-// milliseconds of CPU for each request, and the pictures are drawn by the backend.
+// _routes.json keeps every other address away from here, so that the site's files, and the pages
+// nothing is said of, are served without this step; the data addresses (/data/, see data/) pass
+// through it untouched.
 
-import { SITE } from "@bearing/domain/seo";
+import { SITE, WRITING } from "@bearing/domain/seo";
+import { HELD } from "@bearing/domain/share";
 import { BROWSER, type Context as Edge, READER, storeOf } from "./_edge.js";
 
 /** What is given here. Without `env` and `waitUntil` nothing is kept, and the backend is asked each time. */
@@ -51,16 +54,10 @@ declare const HTMLRewriter: {
   };
 };
 
-const KINDS = "match|team|player|tournament|org|compare|ranking|season";
 const SHARED = /^\/(match|team|player|tournament|org|season|ranking)\/([^/]+)\/?$/;
-/** `.jpg`; `.png` is the address pictures had before they were JPEG, and still answers. */
-const PICTURE = new RegExp(`^/og/(${KINDS})/([^/]+)\\.(jpg|png)$`);
-/** The app's own addresses (see `public/_redirects`). */
+/** The pages that something is said of here (`public/_routes.json`). */
 const PAGE =
-  /^\/(?:|schedule|rankings|compare|search|settings|sign-in|following(?:\/add)?|(?:match|team|player|tournament|ranking|org|season|game|eras)\/[^/]+)\/?$/;
-
-/** A game of the chess archive, by the id the history files give it (as `convex/seoHttp.ts`). */
-const ARCHIVED = /^\/game\/[A-Za-z0-9_-]{8,16}\/?$/;
+  /^\/(?:|schedule|rankings|compare|(?:match|team|player|tournament|ranking|org|season|eras)\/[^/]+)\/?$/;
 
 /** The page a shared address is, as the backend names it, and its address without the noise. */
 export interface ShareTarget {
@@ -130,8 +127,6 @@ interface Told {
 /** The backend's word on an address: what it says, that there is no such thing, or nothing. */
 type Word = Told | "missing" | null;
 
-/** How long the backend's word on a page stays at hand once it is no longer fresh. */
-const HELD = 7 * 24 * 60 * 60;
 /** How long a reader that does not run the app is made to wait for the backend. */
 const PATIENCE = 8000;
 
@@ -170,23 +165,39 @@ async function read(answer: Response): Promise<Word> {
   return { page: told.page ?? null, share: told.share ?? null };
 }
 
-/** The questions on their way to the backend, by address: a second reader waits for the first's. */
+/** An answer as it is kept, with until when it is fresh. */
+function keeping(body: BodyInit | null, until: number, missing = false): Response {
+  return new Response(body, {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": `public, max-age=${HELD}`,
+      [UNTIL]: String(until),
+      ...(missing ? { [MISSING]: "1" } : {}),
+    },
+  });
+}
+
+const isFresh = (kept: Response) => Date.now() < Number(kept.headers.get(UNTIL));
+
+/** The questions on their way, by address: a second reader waits for the first's. */
 const asking = new Map<string, Promise<Word | undefined>>();
 
 /**
  * What the backend says of the page at `path`, and of the card `target` names.
  *
- * Its answer is kept at this location: fresh for as long as the backend allows (two minutes for
- * a match being played, a day for one that is over), and at hand for a week after that.
+ * Its answer is kept at this location and in R2, which every location reads: fresh for as long
+ * as the backend allows (two minutes for a match being played, two weeks for one long over), and
+ * at hand here for a week after that.
  *
  * - A fresh answer is given to everyone.
- * - Someone opening the app never waits: they are given what is at hand, however old, or
- *   nothing. The written-out page is not what they see, and the app says its own title. The
- *   backend is asked meanwhile, for the next reader.
- * - A reader that runs no script is made to wait for the backend, so that what it reads is
- *   current. Where the backend does not answer it is given the older page; an older "there is
- *   no such thing" is not repeated on the backend's behalf, since the thing may be there by
- *   now: the page then goes out as it is, and the app says what it is.
+ * - Someone opening the app never waits, and nothing is asked on their behalf: they are given
+ *   what this location holds, however old, or nothing. The written-out page is not what they
+ *   see, and the app says its own title. So whoever visits page after page as a browser does
+ *   costs the backend nothing here.
+ * - A reader that runs no script is made to wait, for R2 and then for the backend, so that what
+ *   it reads is current. Where the backend does not answer it is given the older page; an older
+ *   "there is no such thing" is not repeated on the backend's behalf, since the thing may be
+ *   there by now: the page then goes out as it is, and the app says what it is.
  */
 async function ask(
   context: Context,
@@ -195,91 +206,92 @@ async function ask(
   target: ShareTarget | null,
 ): Promise<Word> {
   const share = target ? `${target.kind}/${target.id}` : "";
+  const name = path === "/" ? "/index" : path;
   // Without a place to keep answers (a test, a server that has none), each one is asked for.
   const cache = context.waitUntil ? (caches as unknown as { default: Cache }).default : undefined;
-  const address = `${origin}/__seo${path === "/" ? "/index" : path}${share ? `?s=${encodeURIComponent(share)}` : ""}`;
+  const address = `${origin}/__seo/v${WRITING}${name}${share ? `?s=${encodeURIComponent(share)}` : ""}`;
   const key = new Request(address);
   const kept = await cache?.match(key);
-  if (kept && Date.now() < Number(kept.headers.get(UNTIL))) return read(kept);
+  if (kept && isFresh(kept)) return read(kept);
+  if (inBrowser(context.request)) return kept ? read(kept) : null;
 
-  let fresh = asking.get(address);
-  if (!fresh) {
-    fresh = (async (): Promise<Word | undefined> => {
-      try {
-        const answer = await fetch(
-          `${storeOf(context.env)}/seo?path=${encodeURIComponent(path)}&origin=${encodeURIComponent(origin)}` +
-            (share ? `&share=${encodeURIComponent(share)}` : ""),
-          { signal: AbortSignal.timeout(PATIENCE) },
-        );
-        // Only the backend's own word counts, above all its "there is no such thing": an
-        // answer from anything else (a backend without this yet) says nothing about the page.
-        if (!answer.headers.has("X-Kiming-Seo")) return undefined;
-        const allowed = Number(
-          /max-age=(\d+)/.exec(answer.headers.get("Cache-Control") ?? "")?.[1],
-        );
-        const keep = new Response(answer.body, {
-          headers: {
-            "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": `public, max-age=${HELD}`,
-            [UNTIL]: String(Date.now() + (allowed || 0) * 1000),
-            ...(answer.status === 404 ? { [MISSING]: "1" } : {}),
-          },
-        });
-        if (allowed && cache) context.waitUntil?.(cache.put(key, keep.clone()));
-        return await read(keep);
-      } catch {
-        return undefined;
-      } finally {
-        asking.delete(address);
-      }
-    })();
-    asking.set(address, fresh);
+  let word = asking.get(address);
+  if (!word) {
+    word = fresh(context, origin, path, share, (answer) => cache?.put(key, answer)).finally(() =>
+      asking.delete(address),
+    );
+    asking.set(address, word);
   }
-
-  if (inBrowser(context.request)) {
-    context.waitUntil?.(fresh);
-    return kept ? read(kept) : null;
-  }
-  const word = await fresh;
-  if (word !== undefined) return word;
+  const said = await word;
+  if (said !== undefined) return said;
   const older = kept ? await read(kept) : null;
   return older === "missing" ? null : older;
+}
+
+/**
+ * The page as every location shares it while that is fresh, else the backend's word on it, which
+ * then becomes the shared one; and the shared one again, however old, where the backend does not
+ * answer. Undefined where neither says anything. `keep` puts what is fresh by at this location.
+ *
+ * Shared are the site's own pages by their address alone, and only those there are: as many as
+ * the store has things, not as many as somebody can think of addresses.
+ */
+async function fresh(
+  context: Context,
+  origin: string,
+  path: string,
+  share: string,
+  keep: (answer: Response) => Promise<void> | undefined,
+): Promise<Word | undefined> {
+  const later = (work: Promise<unknown> | undefined) =>
+    work && context.waitUntil?.(work.catch(() => undefined));
+  const store = storeOf(context.env);
+  const bucket =
+    origin === SITE && (!share || share === path.slice(1)) ? context.env?.SHARED : undefined;
+  const name = `seo/${new URL(store).host}/v${WRITING}${path === "/" ? "/index" : path}.json`;
+  const held = bucket ? await bucket.get(name).catch(() => null) : null;
+  const shared = held && keeping(held.body, Number(held.customMetadata?.until) || 0);
+  if (shared && isFresh(shared)) {
+    later(keep(shared.clone()));
+    return read(shared);
+  }
+  try {
+    const answer = await fetch(
+      `${store}/seo?path=${encodeURIComponent(path)}&origin=${encodeURIComponent(origin)}` +
+        (share ? `&share=${encodeURIComponent(share)}` : ""),
+      { signal: AbortSignal.timeout(PATIENCE) },
+    );
+    // Only the backend's own word counts, above all its "there is no such thing": an answer
+    // from anything else (a backend without this yet) says nothing about the page.
+    if (!answer.headers.has("X-Kiming-Seo")) throw new Error("not the backend's word");
+    const body = await answer.arrayBuffer();
+    const allowed = Number(/max-age=(\d+)/.exec(answer.headers.get("Cache-Control") ?? "")?.[1]);
+    const until = Date.now() + (allowed || 0) * 1000;
+    const kept = keeping(body, until, answer.status === 404);
+    if (allowed) later(keep(kept.clone()));
+    const word = await read(kept);
+    if (allowed && bucket && word && word !== "missing" && word.page)
+      later(
+        bucket.put(name, body, {
+          httpMetadata: {
+            contentType: "application/json; charset=utf-8",
+            cacheControl: "no-store",
+          },
+          customMetadata: { until: String(until) },
+        }),
+      );
+    return word;
+  } catch {
+    return shared ? read(shared) : undefined;
+  }
 }
 
 export async function onRequest(context: Context): Promise<Response> {
   const { request, next } = context;
   const url = new URL(request.url);
 
-  // The picture, from the backend, kept by Cloudflare's cache for as long as the backend says.
-  const picture = url.pathname.match(PICTURE);
-  if (picture) {
-    const [, kind, id] = picture;
-    // The version the page asked for goes along, so that no cache on the way answers with an older one.
-    const answer = await fetch(`${storeOf(context.env)}/share/${kind}/${id}.jpg${url.search}`, {
-      cf: { cacheEverything: true },
-    } as RequestInit);
-    if (!answer.ok) return Response.redirect(`${url.origin}/og.png`, 302);
-    return new Response(answer.body, {
-      headers: {
-        "Content-Type": answer.headers.get("Content-Type") ?? "image/jpeg",
-        "Cache-Control": answer.headers.get("Cache-Control") ?? "public, max-age=300",
-      },
-    });
-  }
-
   const head = request.method === "HEAD";
   if (!PAGE.test(url.pathname) || (request.method !== "GET" && !head)) return next();
-  // A game of the chess archive is drawn from the history files, and the backend writes nothing
-  // out for it (`convex/seoHttp.ts`): it is not asked. Millions of such pages, read by search
-  // engines one by one, were each a call to the backend that changed nothing.
-  if (ARCHIVED.test(url.pathname)) {
-    const response = await next();
-    if (url.origin === SITE) return response;
-    // A copy of the site (see below) is not to be found beside the real one.
-    const headers = new Headers(response.headers);
-    headers.set("X-Robots-Tag", "noindex");
-    return new Response(response.body, { status: response.status, headers });
-  }
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
   const target = shareTarget(url);
 

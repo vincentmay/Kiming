@@ -90,8 +90,11 @@ for the design on top):
   accent (Soon, Following, the first light) and the mark. Kiming's amber accent ("Sunrise") was
   removed on 2026-11-28 on the owner's word; a second brand colour needs asking.
 - **I2 (Agreed).** The mark is three indigo discs (`apps/web/src/bearing/logo.tsx`); every app
-  icon is drawn from it by `scripts/icons.mjs`, and a link to a page shows a picture of that page
-  on the sky (`apps/web/convex/share*.ts`).
+  icon is drawn from it by `scripts/icons.mjs`. A link shows a picture on the sky: of the page
+  itself where one has been drawn ahead (the day's matches and their events, what accounts follow,
+  each rated game's best teams, the rankings, the seasons under way), else the standing one of its
+  kind of page. Nothing is drawn because somebody asks for an address
+  (`apps/web/convex/share*.ts`, `packages/domain/src/share.ts`).
 - **I3 (Agreed).** The top card of each page wears the sky of the viewer's hour, in both themes:
   cumulus by day, low light at dawn and dusk, stars and a violet nebula at night. Teams and
   players on the card give the sky a little of their colour, and the side that is ahead gives
@@ -568,7 +571,8 @@ How to run, check and deploy is in the README. The code:
 - `apps/web/convex`: the backend: the store, one job per source, health and repair, ratings,
   alerts, calendars, shared pictures, and the edge snapshot (`edge.ts`) with what changed since
   it was put together (`changes.ts`).
-- `apps/web/functions`: the Pages Function that serves the snapshot and the link previews.
+- `apps/web/functions`: the Pages Functions: the snapshot, and the pages written out for search
+  engines and link previews.
 
 ## 13. Decisions made by the owner
 
