@@ -159,13 +159,13 @@ async function resultsOf(
   let rows: Copied[];
   let built = kept?.at ?? now;
   if (fresh) {
-    rows = await readAll((cursor) =>
+    const all = await readAll((cursor) =>
       ctx.runQuery(internal.ratings.window, {
         game: game as Game,
-        from,
         paginationOpts: { numItems: READ, cursor },
       }),
     );
+    rows = mergeCopy([], all, from);
     built = now;
   } else {
     const delta = await readAll((cursor) =>

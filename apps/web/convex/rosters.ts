@@ -854,27 +854,18 @@ export const moves = query({
         .take(MOVES),
     );
     for (const team of (teams ?? []).slice(0, 12)) {
-      add(
-        await ctx.db
-          .query("tenures")
-          .withIndex("by_team_and_from", (q) => q.eq("team", team).gte("from", "1990"))
-          .order("desc")
-          .take(6),
-      );
-      add(
-        await ctx.db
-          .query("tenures")
-          .withIndex("by_team_and_to", (q) => q.eq("team", team).gte("to", "1990"))
-          .order("desc")
-          .take(6),
-      );
-      add(
-        await ctx.db
-          .query("tenures")
-          .withIndex("by_team_and_first", (q) => q.eq("team", team).gte("first", "1990"))
-          .order("desc")
-          .take(6),
-      );
+      const rows = await ctx.db
+        .query("tenures")
+        .withIndex("by_team_and_from", (q) => q.eq("team", team))
+        .order("desc")
+        .take(TEAM_TENURES);
+      for (const day of ["from", "to", "first"] as const)
+        add(
+          rows
+            .filter((row) => (row[day] ?? "") >= "1990")
+            .sort((a, b) => b[day]!.localeCompare(a[day]!) || b._creationTime - a._creationTime)
+            .slice(0, 6),
+        );
     }
     const main = [...found.values()];
     const around = await aroundOf(

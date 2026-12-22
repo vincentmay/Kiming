@@ -1520,8 +1520,7 @@ worse or saying anything untrue?
   PandaScore teams that PandaScore lists within a day either way is not written; an event that
   PandaScore takes over later loses its start.gg results with its copy (`retire`).
 - **Switch:** the rows are kept from now on (`results`, `source: "start.gg"`) but the daily fit
-  reads them only with `STARTGG_RATINGS=on` on the deployment; until then it does not even read
-  them (index `by_game_and_source_and_at`).
+  counts them only with `STARTGG_RATINGS=on` on the deployment.
 
 ### 15.4 The matching rule, checked
 

@@ -139,9 +139,17 @@ async function put(ctx: MutationCtx, key: string, change: Partial<Omit<Infer<typ
   else await ctx.db.insert("seasons", { key, checkedAt: Date.now(), ...next });
 }
 
+/** The first day any step of a season begins, less what a source's days may stray (`placeEvent`). */
+const FIRST_DAY = new Date(
+  Math.min(...SEASONS.flatMap((s) => s.steps.map((step) => Date.parse(step.start)))) -
+    7 * 86_400_000,
+)
+  .toISOString()
+  .slice(0, 10);
+
 /**
- * Mark every event of one game with its step, and list each season's events in its row. The
- * events of a game are a few hundred; their marks are written only where they changed.
+ * Mark every event of one game with its step, and list each season's events in its row: the
+ * events since the first of the seasons began. Marks are written only where they changed.
  */
 export const tag = internalMutation({
   args: { game: disciplineId },
@@ -149,7 +157,10 @@ export const tag = internalMutation({
   handler: async (ctx, { game }) => {
     const rows = await ctx.db
       .query("tournaments")
-      .withIndex("by_doc_discipline", (q) => q.eq("doc.discipline", game))
+      .withIndex("by_doc_discipline_and_end", (q) =>
+        q.eq("doc.discipline", game).gte("end", FIRST_DAY),
+      )
+      .order("desc")
       .take(1000);
     const bySeason = new Map<string, { step: string; tournament: string }[]>();
     let changed = 0;

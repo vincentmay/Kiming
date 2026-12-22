@@ -135,10 +135,8 @@ export default defineSchema({
     doc: tournament,
   })
     .index("by_key", ["key"])
-    .index("by_end", ["end"])
-    .index("by_doc_discipline", ["doc.discipline"])
     .index("by_minor_and_end", ["minor", "end"])
-    // One game's events of the last few weeks, for the jobs that fill them in.
+    // One game's events, all of them or those of the last few weeks, for the jobs.
     .index("by_doc_discipline_and_end", ["doc.discipline", "end"])
     .searchIndex("search_doc_name", { searchField: "doc.name" }),
   matches: defineTable({
@@ -311,14 +309,11 @@ export default defineSchema({
     /** True for a stretch known only from events of tier C or D. Absent otherwise. */
     minor: v.optional(v.boolean()),
   })
-    .index("by_tenure", ["id"])
     .index("by_team_and_from", ["team", "from"])
-    .index("by_team_and_to", ["team", "to"])
     .index("by_player_and_from", ["player", "from"])
     .index("by_game_and_minor_and_from", ["game", "minor", "from"])
     .index("by_game_and_minor_and_to", ["game", "minor", "to"])
     // Stretches known only from play begin on their first day played (`first`), never `from`.
-    .index("by_team_and_first", ["team", "first"])
     .index("by_game_and_minor_and_first", ["game", "minor", "first"]),
   /**
    * A player's whole career as a source has it (`rosters.careers`): every team with the days
@@ -440,11 +435,8 @@ export default defineSchema({
     seen: v.optional(v.number()),
   })
     .index("by_key", ["key"])
-    .index("by_game_and_at", ["game", "at"])
-    // What changed since the ratings' last run (`ratings.changed`).
+    // What changed since the ratings' last run (`ratings.changed`), or a whole game.
     .index("by_game_and_seen", ["game", "seen"])
-    // PandaScore's alone, for the daily fit while start.gg's are not counted: not read at all.
-    .index("by_game_and_source_and_at", ["game", "source", "at"])
     // Two teams' series against each other, by the pair in either order (`meetings.between`).
     .index("by_teams_and_at", ["teams", "at"]),
   /**
