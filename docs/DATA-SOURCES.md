@@ -940,6 +940,10 @@ the weeks around now, written only when what it says changes (`convex/fixtures.t
 place of four indexes on `matches`, each of which was a full copy of the table and was written
 with every move.
 
+A calendar, which its owner's calendar app asks for all day long, reads its own entries and nothing
+else: `fixtureSides` says who is in which of those matches, and `eventFacts` has the events of the
+same weeks without their standings, pairings and players.
+
 The job of every minute reads what is due and nothing else: a chess event whose next round begins
 and a start.gg event while it is on stand in `looks` with the time they are due
 (`convex/looks.ts`), and what the job has read goes along to the reader it starts, which so asks

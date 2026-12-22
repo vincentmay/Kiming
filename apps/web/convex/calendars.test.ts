@@ -3,7 +3,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import { insertShown } from "./changes";
-import { windowOf } from "./calendars";
+import { followEvent } from "./fixtures";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -297,13 +297,16 @@ describe("an account's calendar, as it chose", () => {
         ["qualifier", "D"],
         // Over since before the calendar's two weeks: no match of it can be in there.
         ["over", "S"],
-      ] as const)
-        await ctx.db.insert("tournaments", {
+      ] as const) {
+        const row = {
           key: id,
           end: id === "over" ? "2026-11-12" : "2026-11-30",
           ...(tier === "C" || tier === "D" ? { minor: true } : {}),
           doc: event(id, tier),
-        });
+        };
+        await ctx.db.insert("tournaments", row);
+        await followEvent(ctx, null, row, "");
+      }
     });
     await a.mutation(api.follows.toggle, { follow: { kind: "discipline", id: "cs2" } });
     const token = await a.mutation(api.calendars.open, {});
@@ -384,23 +387,28 @@ describe("the matches a calendar is made from", () => {
             games: [],
           },
         });
-      // Far more behind today than there is room for, and a few ahead.
-      for (let i = 0; i < 40; i++) await put(`past-${i}`, day - 13 * DAY + i * 60_000);
+      // More behind today than there is room for, and a few ahead.
+      for (let i = 0; i < 620; i++) await put(`past-${i}`, day - 13 * DAY + i * 60_000);
       for (let i = 0; i < 5; i++) await put(`next-${i}`, day + DAY + i * 60_000);
+      await ctx.db.insert("source", { kind: "live", loadedAt: 0, generation: 1, loading: false });
     });
-    const got = await t.run((ctx) => windowOf(ctx, day, 12));
+    const of = async (who: { competitors?: string[]; tournaments?: string[] }) =>
+      (await t.query(internal.calendars.matches, {
+        competitors: [],
+        tournaments: [],
+        ...who,
+        today: day,
+      }))!;
+    const got = await of({ tournaments: ["event"] });
     const ids = got.map((m) => m.id);
-    expect(ids.filter((id) => id.startsWith("next-")).sort()).toEqual([
-      "next-0",
-      "next-1",
-      "next-2",
-      "next-3",
-      "next-4",
-    ]);
+    expect(ids.slice(-5)).toEqual(["next-0", "next-1", "next-2", "next-3", "next-4"]);
     // The room left goes to the latest of what is over, and the whole is in order of time.
-    expect(got).toHaveLength(12);
-    expect(ids).toContain("past-39");
-    expect(ids).not.toContain("past-0");
+    expect(got).toHaveLength(600);
+    expect(ids[0]).toBe("past-25");
+    // Asked for by who is in them they are the same matches, and each is there once.
+    expect(await of({ competitors: ["a", "b"] })).toEqual(got);
+    expect(await of({ competitors: ["b", "nobody"], tournaments: ["event"] })).toEqual(got);
+    expect(await of({ competitors: ["nobody"], tournaments: ["none"] })).toEqual([]);
     expect(got.map((m) => m.scheduledAt)).toEqual(got.map((m) => m.scheduledAt).sort());
   });
 });
