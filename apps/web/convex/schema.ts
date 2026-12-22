@@ -187,8 +187,9 @@ export default defineSchema({
   })
     .index("by_key", ["key"])
     .index("by_at", ["at"])
-    // What one source has under way, told by the start of its ids (`ingest.tick`).
-    .index("by_status_and_key", ["status", "key"])
+    // What one source has under way, told by the start of its ids (`ingest.tick`); the lower
+    // tiers apart, whose games are most of what is live and seldom what is asked for.
+    .index("by_minor_and_status_and_key", ["minor", "status", "key"])
     .index("by_status_and_at", ["status", "at"])
     .index("by_tournamentId_and_at", ["tournamentId", "at"]),
   /**
