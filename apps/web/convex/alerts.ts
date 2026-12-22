@@ -1,4 +1,4 @@
-import { hides } from "@bearing/domain/veil";
+import { keepsBack } from "@bearing/domain/veil";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -33,6 +33,8 @@ import { type VapidKeys, pushRequest } from "./webpush";
 
 type Switches = Infer<typeof alertSwitches>;
 type Kind = keyof Switches;
+/** A match to choose by, in short, and whole for the words of an alert. */
+type Fixture = Doc<"fixtures">;
 type MatchRow = Doc<"matches">;
 
 /**
@@ -59,8 +61,8 @@ const SOON = 15 * MINUTE;
  * pairings come out only as it begins is found here, and so is a match that begins late.
  */
 const LATE = 10 * MINUTE;
-/** More matches than begin in any half hour. */
-const WINDOW_LIMIT = 300;
+/** More matches than begin in any quarter of an hour. */
+const WINDOW_LIMIT = 600;
 /** A match someone waits on to begin or to end, for at most this long after its time. */
 const GIVE_UP = 12 * 60 * MINUTE;
 /** A match under way whose result someone waits for is looked at this often. */
@@ -476,8 +478,8 @@ class Reader {
    * team, player or event. Asked only of a result about to be sent, and one read of the
    * account's few marks answers it for the whole run.
    */
-  async keeps(user: string, row: MatchRow): Promise<boolean> {
-    return hides(await this.marks(user), row.doc);
+  async keeps(user: string, row: Fixture): Promise<boolean> {
+    return keepsBack(await this.marks(user), { ...row, id: row.key });
   }
 
   /**
@@ -485,7 +487,7 @@ class Reader {
    * follow (`Atlas.touches`): a side, the organisation of a team, a player on a team, the
    * event; and every account that asked for this match. Not a game: that is interest only.
    */
-  async listeners(row: MatchRow): Promise<Map<string, Listener>> {
+  async listeners(row: Fixture): Promise<Map<string, Listener>> {
     const reached: { user: string; switches: () => Promise<Switches>; player?: string }[] = [];
     const add = (rows: Doc<"follows">[], player?: string) => {
       for (const f of rows) {
@@ -498,7 +500,7 @@ class Reader {
         });
       }
     };
-    for (const side of row.doc.sides) {
+    for (const side of row.sides) {
       const id = side.competitorId;
       if (!id) continue;
       const c = await this.competitor(id);
@@ -508,7 +510,7 @@ class Reader {
       if (c?.orgId) add(await this.followers("organization", c.orgId));
       for (const player of await this.roster(id)) add(await this.followers("player", player));
     }
-    add(await this.followers("tournament", row.doc.tournamentId));
+    add(await this.followers("tournament", row.tournamentId));
     for (const r of await this.asked(row.key))
       reached.push({ user: r.user, switches: async () => ASKED });
 
@@ -685,6 +687,18 @@ export async function alertAwaited(ctx: MutationCtx, now: number): Promise<boole
   return mark !== null;
 }
 
+const fixtureByKey = (ctx: QueryCtx, key: string) =>
+  ctx.db
+    .query("fixtures")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .first();
+
+const matchByKey = (ctx: QueryCtx, key: string) =>
+  ctx.db
+    .query("matches")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .first();
+
 /**
  * Which matches are about to begin, have begun or are over, and who wants to hear it. When no
  * device has alerts switched on this is one read of one row; when nothing is about to begin and
@@ -700,12 +714,16 @@ export async function check(ctx: MutationCtx): Promise<null> {
   const from = now - LATE;
   const to = now + SOON;
 
-  // The matches of the next quarter of an hour and of the last ten minutes, begun or not.
-  const found = new Map<string, MatchRow>();
-  for (const live of [false, true]) {
+  // The matches of the next quarter of an hour, and those of the last ten minutes, begun or
+  // not: apart, so that a large round of chess just begun leaves room for what comes next.
+  const found = new Map<string, Fixture>();
+  for (const [after, until] of [
+    [now, to],
+    [from, now],
+  ] as const) {
     const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", live).gte("at", from).lte("at", to))
+      .query("fixtures")
+      .withIndex("by_at", (q) => q.gte("at", after).lte("at", until))
       .take(WINDOW_LIMIT);
     for (const row of rows) found.set(row.key, row);
   }
@@ -713,7 +731,7 @@ export async function check(ctx: MutationCtx): Promise<null> {
   const near = await ctx.db
     .query("alertMatches")
     .withIndex("by_at", (q) => q.gte("at", from).lte("at", to))
-    .take(WINDOW_LIMIT * 2);
+    .take(WINDOW_LIMIT);
   for (const mark of near) marks.set(mark.key, mark);
   // And the ones someone waits on, which may have been due long ago and begun late.
   const waiting = await ctx.db
@@ -723,10 +741,7 @@ export async function check(ctx: MutationCtx): Promise<null> {
   for (const mark of waiting) {
     marks.set(mark.key, mark);
     if (found.has(mark.key)) continue;
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", mark.key))
-      .first();
+    const row = await fixtureByKey(ctx, mark.key);
     if (row) found.set(row.key, row);
     else await ctx.db.delete("alertMatches", mark._id);
   }
@@ -740,7 +755,7 @@ export async function check(ctx: MutationCtx): Promise<null> {
         .query("alertMatches")
         .withIndex("by_key", (q) => q.eq("key", row.key))
         .first());
-    const status = row.doc.status;
+    const status = row.status;
     const over = now > row.at + GIVE_UP;
     const kinds: Kind[] = [];
     if (status === "scheduled" && row.at > now && !mark?.soon) kinds.push("soon");
@@ -757,12 +772,13 @@ export async function check(ctx: MutationCtx): Promise<null> {
     }
     // First seen, or something new: who hears it, and what is still to be waited for.
     const listeners = await reader.listeners(row);
-    for (const kind of kinds)
+    const match = listeners.size && kinds.length ? await matchByKey(ctx, row.key) : null;
+    for (const kind of match ? kinds : [])
       for (const [user, l] of listeners) {
         if (!l.switches[kind]) continue;
         // A result the account keeps to watch later is not sent.
         if (kind === "result" && (await reader.keeps(user, row))) continue;
-        dues.push({ user, kind, row, players: l.players });
+        dues.push({ user, kind, row: match!, players: l.players });
       }
     const all = [...listeners.values()];
     const begun = status !== "scheduled";
@@ -798,11 +814,8 @@ export async function check(ctx: MutationCtx): Promise<null> {
     .query("matchNotify")
     .withIndex("by_at", (q) => q.lt("at", now - KEEP_MARKS))
     .take(100)) {
-    const match = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", row.key))
-      .first();
-    if (match && match.doc.status !== "finished" && match.at >= now - KEEP_MARKS)
+    const match = await fixtureByKey(ctx, row.key);
+    if (match && match.status !== "finished" && match.at >= now - KEEP_MARKS)
       await ctx.db.patch("matchNotify", row._id, { at: match.at });
     else await ctx.db.delete("matchNotify", row._id);
   }

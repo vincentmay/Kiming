@@ -152,19 +152,11 @@ export default defineSchema({
     doc: match,
   })
     .index("by_minor_and_live_and_at", ["minor", "live", "at"])
-    // Whether one source has anything under way, told from its ids alone (`ingest.tick`).
-    .index("by_live_and_key", ["live", "key"])
-    // The same for the tiers the half-minutely looks follow, without the lower tiers' games
-    // (`lichess.liveTours`): those are looked at gently, on their own (`lichess.minor`).
-    .index("by_minor_and_live_and_key", ["minor", "live", "key"])
     // Every game two players or two sides played against each other, by the sides as stored,
     // in either order (`meetings.between`), and the game that took the place of one an
     // organiser set up anew (`lichess.store`). The whole array is the key, not its elements.
     .index("by_doc_sides_and_at", ["doc.sides", "at"])
-    // Matches still waiting after their time, without reading the ones that are over.
-    .index("by_doc_status_and_at", ["doc.status", "at"])
-    .index("by_key", ["key"])
-    .index("by_live_and_at", ["live", "at"]),
+    .index("by_key", ["key"]),
   /**
    * The matches of the weeks around now, in short: who plays whom, when, where, and how it
    * stands, never what happened in a game. For whatever looks through many matches at once (the
@@ -356,6 +348,8 @@ export default defineSchema({
     /** The two competitors' ids in a fixed order, joined by a bar. */
     key: v.string(),
     checkedAt: v.number(),
+    /** True once each of the two teams has a history of its own (`histories`), looked up with it. */
+    own: v.optional(v.boolean()),
     games: v.array(
       v.object({
         id: v.string(),

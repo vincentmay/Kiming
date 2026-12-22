@@ -2,6 +2,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
+import { insertShown } from "./changes";
 import { windowOf } from "./calendars";
 import schema from "./schema";
 
@@ -334,11 +335,11 @@ describe("one match, added once", () => {
     const t = await sampleStore();
     const row = await t.run((ctx) =>
       ctx.db
-        .query("matches")
-        .withIndex("by_doc_status_and_at", (q) => q.eq("doc.status", "finished"))
+        .query("fixtures")
+        .withIndex("by_status_and_at", (q) => q.eq("status", "finished"))
         .first(),
     );
-    const id = row!.doc.id;
+    const id = row!.key;
     const response = await t.fetch(`/ics/match/${encodeURIComponent(id)}.ics`);
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("text/calendar; charset=utf-8");
@@ -364,7 +365,7 @@ describe("the matches a calendar is made from", () => {
     const day = Math.floor(Date.now() / DAY) * DAY;
     await t.run(async (ctx) => {
       const put = (key: string, at: number) =>
-        ctx.db.insert("matches", {
+        insertShown(ctx, "matches", {
           key,
           live: false,
           at,

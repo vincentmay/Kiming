@@ -4,6 +4,7 @@ import type { Match, Tournament } from "@bearing/domain";
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vite-plus/test";
 import { internal } from "./_generated/api";
+import { insertShown } from "./changes";
 import { droppedGames, minorNext, minorPicks, minorRounds, nextChanged } from "./lichess";
 import schema from "./schema";
 
@@ -177,7 +178,7 @@ describe("games an organiser set up anew", () => {
         game("a1", "fide-1", "fide-2", "live"),
         game("a2", "fide-7", "fide-8", "live"),
       ])
-        await ctx.db.insert("matches", { key: m.id, live: true, at: START, doc: m });
+        await insertShown(ctx, "matches", { key: m.id, live: true, at: START, doc: m });
     });
     expect(await t.mutation(internal.lichess.orphans, {})).toBe(2);
     expect(await row(t, "lichess-a1")).toBeNull();
@@ -246,7 +247,7 @@ describe("the lower tiers while they are played", () => {
     const t = await live();
     await t.run(async (ctx) => {
       const m = game("m1", "fide-1", "fide-2", "live");
-      await ctx.db.insert("matches", {
+      await insertShown(ctx, "matches", {
         key: m.id,
         live: true,
         at: START,
@@ -288,7 +289,7 @@ describe("the half-minutely look's plan", () => {
     const later = String(Date.now() + 3_600_000);
     await t.run(async (ctx) => {
       const m = game("g1", "fide-1", "fide-2", "live");
-      await ctx.db.insert("matches", { key: m.id, live: true, at: START, doc: m });
+      await insertShown(ctx, "matches", { key: m.id, live: true, at: START, doc: m });
       await ctx.db.insert("digests", { key: "watch:lichess-next", hash: due });
       await ctx.db.insert("digests", { key: "watch:lichess-later", hash: later });
     });
@@ -312,7 +313,7 @@ describe("the half-minutely look's plan", () => {
           hash: "0",
         });
       const m = { ...game("g1", "fide-1", "fide-2", "live"), tournamentId: "lichess-zz" };
-      await ctx.db.insert("matches", { key: m.id, live: true, at: START, doc: m });
+      await insertShown(ctx, "matches", { key: m.id, live: true, at: START, doc: m });
       await ctx.db.insert("digests", { key: "watch:lichess-zz", hash: due });
     });
     const plan = await t.query(internal.lichess.refreshPlan, {});

@@ -1,6 +1,7 @@
 import { type Match, seriesScore, winnerOf } from "@bearing/domain";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import {
   type MutationCtx,
   type QueryCtx,
@@ -10,6 +11,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import { underWay } from "./fixtures";
 import { type TeamSeries, seriesOfSide } from "./results";
 
 /**
@@ -26,7 +28,8 @@ import { type TeamSeries, seriesOfSide } from "./results";
  *
  * For two teams the store has not looked up within a week, a screen asks for them (`want`):
  * one request to PandaScore for the pair, a breath apart from any other, within a budget a
- * day, and kept. Pairs that meet around now are looked up every three hours besides (`sync`).
+ * day, and kept. Pairs that meet now or in the next days are looked up every three hours besides
+ * (`sync`).
  */
 
 const BASE = "https://api.pandascore.co";
@@ -380,31 +383,32 @@ export const drain = internalAction({
   },
 });
 
-/** Pairs of teams that meet around now and whose history is missing or has gone stale. */
+/** How far ahead of a match the two teams' history is looked up. */
+const AHEAD = 3 * DAY;
+
+/** Pairs of teams that meet now or soon and whose history is missing or has gone stale. */
 export const wanted = internalQuery({
   args: { now: v.number() },
   returns: v.array(v.object({ a: v.string(), b: v.string() })),
   handler: async (ctx, { now }) => {
-    const live = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", true))
-      .take(200);
-    const near = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_at", (q) =>
+    const live: Doc<"fixtures">[] = [];
+    for (const minor of [undefined, true] as const)
+      live.push(...(await underWay(ctx, "ps-", minor).take(200)));
+    const next = await ctx.db
+      .query("fixtures")
+      .withIndex("by_status_and_at", (q) =>
         q
-          .eq("live", false)
-          .gte("at", now - 7 * DAY)
-          .lte("at", now + 7 * DAY),
+          .eq("status", "scheduled")
+          .gte("at", now - DAY)
+          .lte("at", now + AHEAD),
       )
-      .take(600);
+      .take(1500);
     const out: { a: string; b: string }[] = [];
     const seen = new Set<string>();
-    // What is on now first, then what is nearest to now, before or after.
-    near.sort((x, y) => Math.abs(x.at - now) - Math.abs(y.at - now));
-    for (const row of [...live, ...near]) {
-      const [x, y] = row.doc.sides.map((s) => s.competitorId);
-      if (row.doc.sides.length !== 2 || !x || !y) continue;
+    // What is on now first, then what is next.
+    for (const row of [...live, ...next]) {
+      const [x, y] = row.sides.map((s) => s.competitorId);
+      if (row.sides.length !== 2 || !x || !y) continue;
       if (!x.startsWith("ps-team-") || !y.startsWith("ps-team-")) continue;
       const key = pairKey(x, y);
       if (seen.has(key)) continue;
@@ -414,12 +418,7 @@ export const wanted = internalQuery({
         .withIndex("by_key", (q) => q.eq("key", key))
         .first();
       // A pair is settled once their meetings are fresh and each has its own history.
-      const known = async (team: string) =>
-        !!(await ctx.db
-          .query("histories")
-          .withIndex("by_key", (q) => q.eq("key", team))
-          .first());
-      if (held && now - held.checkedAt < FRESH && (await known(x)) && (await known(y))) continue;
+      if (held?.own && now - held.checkedAt < FRESH) continue;
       const [a, b] = key.split("|") as [string, string];
       out.push({ a, b });
       if (out.length >= PAIRS_PER_RUN) break;
@@ -517,15 +516,15 @@ export const putHistory = internalMutation({
 });
 
 export const put = internalMutation({
-  args: { a: v.string(), b: v.string(), games: v.array(looked) },
+  args: { a: v.string(), b: v.string(), games: v.array(looked), own: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { a, b, games }) => {
+  handler: async (ctx, { a, b, games, own }) => {
     const key = pairKey(a, b);
     const row = await ctx.db
       .query("meetings")
       .withIndex("by_key", (q) => q.eq("key", key))
       .first();
-    const doc = { key, checkedAt: Date.now(), games };
+    const doc = { key, checkedAt: Date.now(), own: own ?? row?.own, games };
     if (row) await ctx.db.replace("meetings", row._id, doc);
     else await ctx.db.insert("meetings", doc);
     return null;
@@ -606,7 +605,7 @@ export const sync = internalAction({
         games.push(...meetingsOfPage(list, idA, idB));
         if (list.length < 100) break;
       }
-      await ctx.runMutation(internal.meetings.put, { a, b, games });
+      await ctx.runMutation(internal.meetings.put, { a, b, games, own: true });
     }
     return null;
   },

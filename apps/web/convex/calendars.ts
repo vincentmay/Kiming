@@ -1,4 +1,4 @@
-import { type Follow, type Mark, keepsBack, seriesScore, takesIn } from "@bearing/domain";
+import { type Follow, type Mark, keepsBack, takesIn } from "@bearing/domain";
 import {
   type Calendar,
   type EventFacts,
@@ -45,7 +45,7 @@ const AHEAD = 60 * DAY;
 
 /** More matches than any feed holds in its weeks; a ceiling for when the store is unusually full. */
 const WINDOW_LIMIT = 4000;
-const LIVE_LIMIT = 200;
+const LIVE_LIMIT = 1000;
 
 export const fixture = match
   .pick("id", "tournamentId", "stageId", "roundId", "scheduledAt", "bestOf", "sides", "status")
@@ -83,7 +83,15 @@ function factsOf(doc: Doc<"tournaments">["doc"]): EventFacts {
   };
 }
 
-function fixtureOf(doc: Doc<"matches">["doc"], scored = true): Infer<typeof fixture> {
+/** A match of the weeks around now, as its short row has it (`fixtures.ts`). */
+function kept(row: Doc<"fixtures">): Infer<typeof fixture> {
+  const { _id, _creationTime, key: id, at: _at, minor: _m, withdrawn: _w, ...rest } = row;
+  // Its score is for the calendars whose owners asked for results, and read by no other.
+  return { id, ...rest };
+}
+
+/** One match, however long ago, without its score. */
+function fixtureOf(doc: Doc<"matches">["doc"]): Infer<typeof fixture> {
   return {
     id: doc.id,
     tournamentId: doc.tournamentId,
@@ -93,8 +101,6 @@ function fixtureOf(doc: Doc<"matches">["doc"], scored = true): Infer<typeof fixt
     bestOf: doc.bestOf,
     sides: doc.sides,
     status: doc.status,
-    // For the calendars whose owners asked for results, and read by no other.
-    ...(scored && doc.status === "finished" ? { score: seriesScore(doc) } : {}),
   };
 }
 
@@ -112,9 +118,7 @@ export const fixtures = internalQuery({
     // The sample lives at its pinned instant, moved on by the time since it was loaded.
     const now =
       source.kind === "sample" ? Date.parse(SAMPLE_NOW) + (today - source.loadedAt) : today;
-    return (await windowOf(ctx, Math.floor(now / DAY) * DAY, WINDOW_LIMIT)).map((doc) =>
-      fixtureOf(doc),
-    );
+    return await windowOf(ctx, Math.floor(now / DAY) * DAY, WINDOW_LIMIT);
   },
 });
 
@@ -128,27 +132,17 @@ export async function windowOf(
   ctx: QueryCtx,
   day: number,
   most: number,
-): Promise<Doc<"matches">["doc"][]> {
+): Promise<Infer<typeof fixture>[]> {
   const ahead = await ctx.db
-    .query("matches")
-    .withIndex("by_live_and_at", (q) =>
-      q
-        .eq("live", false)
-        .gte("at", day)
-        .lt("at", day + AHEAD + DAY),
-    )
+    .query("fixtures")
+    .withIndex("by_at", (q) => q.gte("at", day).lt("at", day + AHEAD + DAY))
     .take(most);
   const back = await ctx.db
-    .query("matches")
-    .withIndex("by_live_and_at", (q) =>
-      q
-        .eq("live", false)
-        .gte("at", day - BACK)
-        .lt("at", day),
-    )
+    .query("fixtures")
+    .withIndex("by_at", (q) => q.gte("at", day - BACK).lt("at", day))
     .order("desc")
     .take(Math.max(0, most - ahead.length));
-  return [...back.reverse(), ...ahead].map((r) => r.doc);
+  return [...back.reverse(), ...ahead].filter((row) => row.status !== "live").map(kept);
 }
 
 /** The matches being played now. Few, and changed every minute: kept out of `fixtures`. */
@@ -157,10 +151,10 @@ export const playing = internalQuery({
   returns: v.array(fixture),
   handler: async (ctx) => {
     const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", true))
+      .query("fixtures")
+      .withIndex("by_status_and_at", (q) => q.eq("status", "live"))
       .take(LIVE_LIMIT);
-    return rows.map((r) => fixtureOf(r.doc));
+    return rows.map(kept);
   },
 });
 
@@ -470,7 +464,7 @@ export const single = internalQuery({
         names.push({ id: side.competitorId, name: doc.kind === "team" ? doc.name : doc.handle });
     }
     // Who played, never how it went: a file added once does not change with the result.
-    const plain = fixtureOf(row.doc, false);
+    const plain = fixtureOf(row.doc);
     return { fixture: plain, event: event ? factsOf(event.doc) : null, names };
   },
 });

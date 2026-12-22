@@ -1,7 +1,7 @@
 import { disagreements } from "@bearing/domain/grid";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalQuery } from "./_generated/server";
+import { type QueryCtx, internalAction, internalQuery } from "./_generated/server";
 
 /**
  * What the store says that cannot be right, found by rules that hold for every game: a match
@@ -20,6 +20,12 @@ const HOUR = 60 * 60_000;
 
 const finding = v.object({ rule: v.string(), what: v.string(), id: v.string() });
 
+const matchByKey = (ctx: QueryCtx, key: string) =>
+  ctx.db
+    .query("matches")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .first();
+
 export const report = internalQuery({
   args: {},
   returns: v.object({ checkedAt: v.string(), findings: v.array(finding) }),
@@ -31,10 +37,12 @@ export const report = internalQuery({
 
     // Being played for longer than any match lasts: the source has moved on without us.
     const live = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_at", (q) => q.eq("live", true).lt("at", now - 12 * HOUR))
+      .query("fixtures")
+      .withIndex("by_status_and_at", (q) => q.eq("status", "live").lt("at", now - 12 * HOUR))
       .take(200);
-    for (const { key, doc } of live) {
+    for (const { key } of live) {
+      const doc = (await matchByKey(ctx, key))?.doc;
+      if (!doc) continue;
       // A chess match of several games is played over days, and stands "under way" between
       // them; what counts there is that its latest game began within the last two days.
       const began = Math.max(
@@ -48,19 +56,20 @@ export const report = internalQuery({
 
     // Still waiting six hours after its time, in the last three days.
     const late = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_at", (q) =>
+      .query("fixtures")
+      .withIndex("by_status_and_at", (q) =>
         q
-          .eq("live", false)
+          .eq("status", "scheduled")
           .gte("at", now - 72 * HOUR)
           .lt("at", now - 6 * HOUR),
       )
       .take(3000);
-    for (const { key, doc } of late)
-      if (doc.status === "scheduled")
+    for (const { key, scheduledAt, withdrawn } of late)
+      // One its organiser took out of the event stays "scheduled" for good.
+      if (!withdrawn)
         findings.push({
           rule: "still scheduled 6 hours after its time",
-          what: doc.scheduledAt,
+          what: scheduledAt,
           id: key,
         });
 
@@ -81,11 +90,12 @@ export const report = internalQuery({
       for (const id of doc.stages
         .flatMap((s) => s.rounds.flatMap((r) => r.matchIds))
         .slice(0, 600)) {
+        // Its short row says that it is there; only a match of weeks ago has none.
         const row = await ctx.db
-          .query("matches")
+          .query("fixtures")
           .withIndex("by_key", (q) => q.eq("key", id))
           .first();
-        if (!row) lost++;
+        if (!row && !(await matchByKey(ctx, id))) lost++;
       }
       if (lost)
         findings.push({
@@ -102,10 +112,7 @@ export const report = internalQuery({
       .withIndex("by_at", (q) => q.gte("at", now - 72 * HOUR).lte("at", now + 24 * HOUR))
       .take(400);
     for (const row of official) {
-      const match = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", row.key))
-        .first();
+      const match = await matchByKey(ctx, row.key);
       if (!match) continue;
       for (const what of disagreements(match.doc, row))
         findings.push({ rule: "sources disagree", what: `GRID: ${what}`, id: row.key });
