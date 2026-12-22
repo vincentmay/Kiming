@@ -198,12 +198,20 @@ interface Top {
   upcoming?: { tour: LichessTour }[];
 }
 
+/** Which of an event's rounds are over and in the store (`noteRounds`): those are not read again. */
+async function keptOf(ctx: ActionCtx, rounds: LichessRound[]): Promise<Set<string>> {
+  const keys = rounds.filter((r) => r.finished).map((r) => `round2:${r.id}`);
+  if (!keys.length) return new Set();
+  const notes: { key: string }[] = await ctx.runQuery(internal.ingest.digestsOf, { keys });
+  return new Set(notes.map(({ key }) => key.slice("round2:".length)));
+}
+
 /** A broadcast with the rounds that matter now; `whole` asks for every round it has. */
 async function fetchBroadcast(
   tourId: string,
   whole = false,
-  /** Rounds that are over and already in the store, as `round:<id>`; they are not read again. */
-  have?: Record<string, string>,
+  /** Asks which rounds the store has already (`keptOf`), to read a few of the others too. */
+  have?: (rounds: LichessRound[]) => Promise<Set<string>>,
   /** Only what is being played, and these rounds, which the store believes are. */
   playing?: string[],
   /** Rounds to read whatever else is asked: ones the store is missing, found by the backfill. */
@@ -219,8 +227,9 @@ async function fetchBroadcast(
   if (!detail) return null;
   // Besides the rounds that matter now, a few earlier ones the store has not seen yet: a round
   // that is over never changes, so each is read once and the event fills in backwards.
-  const earlier = have
-    ? detail.rounds.filter((r) => r.finished && !have[`round2:${r.id}`]).slice(-EARLIER_PER_RUN)
+  const kept = await have?.(detail.rounds);
+  const earlier = kept
+    ? detail.rounds.filter((r) => r.finished && !kept.has(r.id)).slice(-EARLIER_PER_RUN)
     : [];
   const wanted = whole
     ? detail.rounds.slice(0, 24)
@@ -429,14 +438,13 @@ export const sync = internalAction({
           .sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0))
           .slice(0, TOURS);
         const parts = new Map<string, string>();
-        const have: Record<string, string> = await readDigests(ctx, "round2");
         const looks: { key: string; from: number }[] = await ctx.runQuery(internal.looks.list, {
           prefix: "lichess-",
         });
         const due = new Map(looks.map((row) => [row.key, row.from]));
         const gathered: Record<string, string> = await readDigests(ctx, "series");
         for (const tour of tours) {
-          const broadcast = await fetchBroadcast(tour.id, false, have);
+          const broadcast = await fetchBroadcast(tour.id, false, (rounds) => keptOf(ctx, rounds));
           if (!broadcast) continue;
           const { play, turned } = await hand(ctx, broadcast);
           await noteNext(ctx, broadcast, due.get(`lichess-${tour.id}`));
@@ -1771,7 +1779,6 @@ export const minor = internalAction({
           .sort((a, b) => Number(a[1]) - Number(b[1]))
           .slice(0, MINOR_EVENTS)
           .map(([key]) => key.slice("minor:".length));
-        const overNotes: Record<string, string> = await readDigests(ctx, "round2");
         for (const id of due) {
           await pause(MINOR_BREATH);
           const detail = await get<{
@@ -1786,7 +1793,8 @@ export const minor = internalAction({
             });
             continue;
           }
-          const wanted = minorRounds(detail.rounds, (r) => !!overNotes[`round2:${r}`], now);
+          const kept = await keptOf(ctx, detail.rounds);
+          const wanted = minorRounds(detail.rounds, (r) => kept.has(r), now);
           const games: Record<string, LichessGame[]> = {};
           for (const round of wanted) {
             await pause(MINOR_BREATH);

@@ -34,21 +34,25 @@ export function liquipediaPage(game: string, handle: string): string | undefined
 
 const literal = (value: string) => `"${value.replace(/["\\]/g, "")}"`;
 
-/** One query for the pictures of many people at once, by FIDE number or by Liquipedia page. */
+/**
+ * One query for the pictures of many people at once, by FIDE number or by Liquipedia page. Each
+ * half asks for the picture itself: asked for once, behind the two, Wikidata goes through every
+ * picture it has and gives up after a minute (seen 2026-12-22; this way it answers in a second).
+ */
 export function picturesQuery(keys: WikidataKey[]): string {
   const fide = keys.filter((k) => k.kind === "fide").map((k) => literal(k.id));
   const pages = keys.filter((k) => k.kind === "liquipedia").map((k) => literal(k.id));
   const parts = [];
   if (fide.length)
     parts.push(
-      `{ VALUES ?key { ${fide.join(" ")} } ?person wdt:P1440 ?key . BIND("fide" AS ?kind) }`,
+      `{ VALUES ?key { ${fide.join(" ")} } ?person wdt:P1440 ?key ; wdt:P18 ?image . BIND("fide" AS ?kind) }`,
     );
   if (pages.length)
     parts.push(
-      `{ VALUES ?key { ${pages.join(" ")} } ?person wdt:P10918 ?key . BIND("liquipedia" AS ?kind) }`,
+      `{ VALUES ?key { ${pages.join(" ")} } ?person wdt:P10918 ?key ; wdt:P18 ?image . BIND("liquipedia" AS ?kind) }`,
     );
   if (!parts.length) return "";
-  return `SELECT ?kind ?key ?image WHERE { ${parts.join(" UNION ")} ?person wdt:P18 ?image . }`;
+  return `SELECT ?kind ?key ?image WHERE { ${parts.join(" UNION ")} }`;
 }
 
 interface SparqlAnswer {
