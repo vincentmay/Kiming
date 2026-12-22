@@ -931,12 +931,9 @@ export default defineSchema({
     hash: v.string(),
     /** When it was drawn. */
     at: v.number(),
-    /** The picture itself, until pictures moved to the bucket; gone once `share.clearFiles` ran. */
-    file: v.optional(v.id("_storage")),
   })
     .index("by_key", ["key"])
-    .index("by_at", ["at"])
-    .index("by_file", ["file"]),
+    .index("by_at", ["at"]),
   /**
    * The devices an account has switched alerts on for: where the browser's push service takes
    * a message for it, and the browser's keys to encrypt it with (`webpush.ts`). The endpoint is
