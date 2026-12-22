@@ -115,12 +115,19 @@ export const fixtures = internalQuery({
   handler: async (ctx, { today }) => {
     const source = await ctx.db.query("source").first();
     if (!source || source.loading) return null;
-    // The sample lives at its pinned instant, moved on by the time since it was loaded.
-    const now =
-      source.kind === "sample" ? Date.parse(SAMPLE_NOW) + (today - source.loadedAt) : today;
-    return await windowOf(ctx, Math.floor(now / DAY) * DAY, WINDOW_LIMIT);
+    return await windowOf(ctx, dayOf(source, today), WINDOW_LIMIT);
   },
 });
+
+/**
+ * The day it is in the store when `today` begins in real time: the sample lives at its pinned
+ * instant, moved on by the time since it was loaded.
+ */
+function dayOf(source: Doc<"source"> | null, today: number): number {
+  const now =
+    source?.kind === "sample" ? Date.parse(SAMPLE_NOW) + (today - source.loadedAt) : today;
+  return Math.floor(now / DAY) * DAY;
+}
 
 /**
  * The matches not being played from two weeks before `day` to two months after it, `most` at
@@ -236,6 +243,8 @@ async function teamOf(ctx: QueryCtx, playerId: string): Promise<string | undefin
 async function scopeOf(
   ctx: QueryCtx,
   follows: Follow[],
+  /** The start of the day it is (`dayOf`). */
+  day: number,
   options: Pick<Options, "competitors" | "events" | "games"> = DEFAULT_OPTIONS,
 ): Promise<Pick<Scope, "competitors" | "tournaments" | "events">> {
   const competitors = new Set<string>();
@@ -275,11 +284,13 @@ async function scopeOf(
         break;
       }
       case "discipline": {
-        // The game's latest events, of the top tiers: the store holds every year of them.
+        // The game's events that can have a match in the calendar: those over for longer than
+        // it looks back, and a day for an event that ran over its last one, are not read.
+        const since = new Date(day - BACK - DAY).toISOString().slice(0, 10);
         const rows = await ctx.db
           .query("tournaments")
           .withIndex("by_doc_discipline_and_end", (q) =>
-            q.eq("doc.discipline", f.id as Infer<typeof disciplineId>),
+            q.eq("doc.discipline", f.id as Infer<typeof disciplineId>).gte("end", since),
           )
           .order("desc")
           .take(GAME_EVENTS);
@@ -306,9 +317,12 @@ export const scope = internalQuery({
       v.object({ kind: v.literal("me"), token: v.string() }),
       v.object({ kind: follow.fields.kind, id: v.string() }),
     ),
+    /** The start of the day in real time, as for `fixtures`. */
+    today: v.number(),
   },
   returns: v.union(v.null(), reach),
-  handler: async (ctx, { feed }): Promise<Scope | null> => {
+  handler: async (ctx, { feed, today }): Promise<Scope | null> => {
+    const day = dayOf(await ctx.db.query("source").first(), today);
     if (feed.kind === "me") {
       const row = await ctx.db
         .query("calendars")
@@ -336,6 +350,7 @@ export const scope = internalQuery({
         ...(await scopeOf(
           ctx,
           follows.map((r) => ({ kind: r.kind, id: r.target, ...(r.minor ? { minor: true } : {}) })),
+          day,
           options,
         )),
         results,
@@ -343,7 +358,7 @@ export const scope = internalQuery({
         ...(marks.length ? { marks } : {}),
       };
     }
-    const own = await scopeOf(ctx, [{ kind: feed.kind, id: feed.id }]);
+    const own = await scopeOf(ctx, [{ kind: feed.kind, id: feed.id }], day);
     let name: string | undefined;
     if (feed.kind === "team" || feed.kind === "player") {
       const doc = (await competitorByKey(ctx, feed.id))?.doc;

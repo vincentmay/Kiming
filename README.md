@@ -116,6 +116,10 @@ npx convex run sample:useLive   # empty the store and let the real sources fill 
 npx convex run sample:reset     # back to the sample
 ```
 
+The scheduled jobs wake every minute, on the sample too, which adds up to some 50,000 function
+calls a month for a deployment nobody looks at. `npx convex env set KIMING_JOBS off` leaves them
+out from the next push on; real data needs them.
+
 Real data comes from Lichess broadcasts (chess, no key) and PandaScore (Counter-Strike 2, League
 of Legends, Rocket League), which needs a free token on the deployment. The other sources are
 optional, each switched on by its variable on the deployment: the feed behind lolesports.com

@@ -99,7 +99,7 @@ http.route({
     const [fixtures, playing, scope] = await Promise.all([
       ctx.runQuery(internal.calendars.fixtures, { today }),
       ctx.runQuery(internal.calendars.playing, {}),
-      ctx.runQuery(internal.calendars.scope, { feed }),
+      ctx.runQuery(internal.calendars.scope, { feed, today }),
     ]);
     if (!scope)
       return plain(404, "There is no calendar here. It may have been replaced by a new one.");

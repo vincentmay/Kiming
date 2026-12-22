@@ -161,4 +161,6 @@ crons.cron("snapshot changes", "55 3 * * *", internal.changes.forget, {});
 // The short rows of matches over for more than two weeks (`fixtures.ts`).
 crons.cron("fixtures", "57 3 * * *", internal.fixtures.forget, {});
 
-export default crons;
+// A deployment nobody watches need not wake every minute (README, "Backend"): read as the code is
+// pushed, so a change of it takes the next push.
+export default process.env.KIMING_JOBS === "off" ? cronJobs() : crons;

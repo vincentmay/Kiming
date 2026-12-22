@@ -39,6 +39,7 @@ import {
 } from "./_generated/server";
 import { deleteShown, patchShown } from "./changes";
 import { fingerprint, readDigests } from "./ingest";
+import { followWatch } from "./looks";
 import { dropResult, result, writeResult } from "./results";
 import { recording } from "./validators";
 
@@ -328,6 +329,7 @@ export const watch = internalMutation({
   returns: v.null(),
   handler: async (ctx, { id, hash }) => {
     await upsert(ctx, `${WATCH}${id}`, hash);
+    await followWatch(ctx, hash);
     return null;
   },
 });

@@ -62,6 +62,7 @@ const TABLES = [
   "fixtures",
   "records",
   "digests",
+  "looks",
   "meetings",
   "histories",
   "results",

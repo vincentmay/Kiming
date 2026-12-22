@@ -252,6 +252,18 @@ export default defineSchema({
     .index("by_done_and_at", ["done", "at"])
     .index("by_at", ["at"]),
   /**
+   * What is to be looked at again, and from when: a chess event whose next round begins
+   * (`lichess-<broadcast>`), a start.gg event while it is on (`sgg-<event>`). Read once a minute
+   * by its time, so only what is due is read (`looks.ts`).
+   */
+  looks: defineTable({
+    key: v.string(),
+    from: v.number(),
+    until: v.optional(v.number()),
+  })
+    .index("by_key", ["key"])
+    .index("by_from", ["from"]),
+  /**
    * What a source last handed over, piece by piece, as a fingerprint. A piece that has not
    * changed since is not handed over again, so nothing is read to find that out.
    */

@@ -770,10 +770,14 @@ function toSeries(
   }
   // The rounds that count towards every match, where the pairings never change.
   const regular = rounds.filter((r) => !TIEBREAK.test(r.name));
+  const over = new Set(rounds.filter((r) => r.finished).map((r) => r.id));
   const out: Match[] = [];
   for (const pair of pairs.values()) {
     const live = pair.games.some((g) => g.status === "live");
-    const waiting = pair.games.find((g) => g.status === "scheduled");
+    // A game without a result in a round that is over (a forfeit) is not still to come.
+    const waiting = pair.games.find(
+      (g) => g.status === "scheduled" && !over.has(g.ref!.split("/")[0]!),
+    );
     // With fixed pairings, a round still to be played is a game still to come for this match.
     const coming =
       play === "fixed" ? regular.find((r) => !r.finished && !pair.rounds.has(r.id)) : undefined;

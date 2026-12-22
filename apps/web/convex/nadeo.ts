@@ -873,13 +873,12 @@ export const sync = internalAction({
  * written only where the order has changed. Once it is over the whole cup is read again.
  */
 export const refresh = internalAction({
-  args: {},
+  /** The knockouts the store has as under way: `ingest.tick` has just read them. */
+  args: { live: v.array(v.string()) },
   returns: v.null(),
-  handler: async (ctx) => {
+  handler: async (ctx, { live }) => {
     const account = credentials();
     if (!account) return null;
-    if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
-    const live: string[] = await ctx.runQuery(internal.ingest.liveKeys, { prefix: "nadeo-" });
     const keys = live.filter((k) => competitionOf(k) !== undefined && k.endsWith("-d1"));
     if (!keys.length) return null;
     const notes = await notesOf(ctx, "cup");
