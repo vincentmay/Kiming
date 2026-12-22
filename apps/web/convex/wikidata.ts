@@ -42,6 +42,7 @@ const CURSOR = "wd-cursor:";
  * The players without a picture who have not been looked up on Wikidata yet. Each game's
  * players are read in the order they came into the store, from where the last run stopped
  * (`wd-cursor:<game>`), a few thousand at a time: the store holds far more than one read can.
+ * They are read one after another and no further than the run can ask about.
  */
 export const wanting = internalQuery({
   args: {},
@@ -62,20 +63,21 @@ export const wanting = internalQuery({
       "dota2",
       "r6siege",
     ] as const) {
+      if (out.length >= PER_RUN) break;
       const held = await ctx.db
         .query("digests")
         .withIndex("by_key", (q) => q.eq("key", `${CURSOR}${game}`))
         .first();
       const from = Number(held?.hash ?? 0);
-      const rows = await ctx.db
+      const rows = ctx.db
         .query("competitors")
         .withIndex("by_doc_discipline", (q) =>
           q.eq("doc.discipline", game).gt("_creationTime", from),
-        )
-        .take(SCAN);
+        );
       let reached = from;
-      for (const { key, doc, _creationTime } of rows) {
-        if (out.length >= PER_RUN) break;
+      let read = 0;
+      for await (const { key, doc, _creationTime } of rows) {
+        if (out.length >= PER_RUN || read++ >= SCAN) break;
         reached = _creationTime;
         if (doc.kind !== "player" || doc.image) continue;
         const wanted =
@@ -165,7 +167,10 @@ export const pictures = internalAction({
       ).catch(() => null);
       // Turned away or not answered: stop, and carry on tomorrow with whoever is left.
       if (!response?.ok) return null;
-      const files = readPictures(await response.json().catch(() => null));
+      // An answer cut short says nothing about anyone: they would never be asked about again.
+      const answer = await response.json().catch(() => null);
+      if (!answer?.results) return null;
+      const files = readPictures(answer);
       const byFile = new Map<string, string[]>();
       for (const w of batch) {
         const file = files[`${w.kind}:${w.id}`];
@@ -178,7 +183,7 @@ export const pictures = internalAction({
         const info = await fetch(commonsInfoUrl(names.slice(j, j + 50)), { headers: AGENT })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null);
-        if (!info) return null;
+        if (!info?.query) return null;
         for (const [file, picture] of Object.entries(readCommons(info)))
           for (const key of byFile.get(file) ?? []) found.push({ key, ...picture });
       }
