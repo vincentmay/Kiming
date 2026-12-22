@@ -8,6 +8,7 @@ import {
   competitor,
   discipline,
   disciplineId,
+  eventFacts,
   fideFound,
   fidePlace,
   fidePlayer,
@@ -182,6 +183,32 @@ export default defineSchema({
     .index("by_minor_and_status_and_key", ["minor", "status", "key"])
     .index("by_status_and_at", ["status", "at"])
     .index("by_tournamentId_and_at", ["tournamentId", "at"]),
+  /**
+   * Who is in which of the matches of `fixtures`: a row for every side that is known, so that
+   * what one team or player has on can be asked for without reading everybody's. Kept in step
+   * with the short row of the match (`fixtures.ts`).
+   */
+  fixtureSides: defineTable({
+    competitorId: v.string(),
+    /** The match: when it is, and its key. */
+    at: v.number(),
+    key: v.string(),
+  }).index("by_competitorId_and_at_and_key", ["competitorId", "at", "key"]),
+  /**
+   * The events of the same weeks in short: their names, their days and their rounds' names,
+   * without the standings, the pairings and the hundreds of players that are most of an event.
+   * Kept in step with the event by `changes.ts`; one long over has no row (`fixtures.ts`).
+   */
+  eventFacts: defineTable({
+    key: v.string(),
+    /** Its last day, and whether it is of tier C or D, as on the event's row. */
+    end: v.string(),
+    minor: v.optional(v.boolean()),
+    facts: eventFacts,
+  })
+    .index("by_key", ["key"])
+    .index("by_end", ["end"])
+    .index("by_facts_discipline_and_minor_and_end", ["facts.discipline", "minor", "end"]),
   /**
    * What has changed of what the snapshot of the world says, by kind and key: a match, an event,
    * someone in an event from now on (`side`), a team or player otherwise, a stint, or one of the

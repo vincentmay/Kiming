@@ -16,7 +16,8 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { calendarOptions, disciplineId, follow, mark, match } from "./validators";
+import { factsOf } from "./fixtures";
+import { calendarOptions, disciplineId, eventFacts, follow, mark, match } from "./validators";
 import { markOf, marksOf } from "./watchLater";
 
 /**
@@ -50,38 +51,6 @@ const LIVE_LIMIT = 1000;
 export const fixture = match
   .pick("id", "tournamentId", "stageId", "roundId", "scheduledAt", "bestOf", "sides", "status")
   .extend({ score: v.optional(v.array(v.number())) });
-
-const facts = v.object({
-  id: v.string(),
-  name: v.string(),
-  short: v.string(),
-  discipline: disciplineId,
-  start: v.string(),
-  end: v.string(),
-  stages: v.array(
-    v.object({
-      id: v.string(),
-      name: v.string(),
-      rounds: v.array(v.object({ id: v.string(), name: v.string() })),
-    }),
-  ),
-});
-
-function factsOf(doc: Doc<"tournaments">["doc"]): EventFacts {
-  return {
-    id: doc.id,
-    name: doc.name,
-    short: doc.short,
-    discipline: doc.discipline,
-    start: doc.start,
-    end: doc.end,
-    stages: doc.stages.map((s) => ({
-      id: s.id,
-      name: s.name,
-      rounds: s.rounds.map((r) => ({ id: r.id, name: r.name })),
-    })),
-  };
-}
 
 /** A match of the weeks around now, as its short row has it (`fixtures.ts`). */
 function kept(row: Doc<"fixtures">): Infer<typeof fixture> {
@@ -174,7 +143,7 @@ const reach = v.object({
   /** …or when it is played at one of these events. */
   tournaments: v.array(v.string()),
   /** Events that are in the calendar as entries of their own, over the days they are played. */
-  events: v.array(facts),
+  events: v.array(eventFacts),
   /** Say the score of a match that is over: only where the account asked. */
   results: v.optional(v.boolean()),
   /** Minutes before each match that the calendar app reminds of it. */
@@ -379,7 +348,7 @@ export const details = internalQuery({
   args: { competitors: v.array(v.string()), tournaments: v.array(v.string()) },
   returns: v.object({
     names: v.array(v.object({ id: v.string(), name: v.string() })),
-    events: v.array(facts),
+    events: v.array(eventFacts),
   }),
   handler: async (ctx, args) => {
     const names = [];
@@ -461,7 +430,7 @@ export const single = internalQuery({
     v.null(),
     v.object({
       fixture,
-      event: v.union(v.null(), facts),
+      event: v.union(v.null(), eventFacts),
       names: v.array(v.object({ id: v.string(), name: v.string() })),
     }),
   ),
