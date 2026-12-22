@@ -37,6 +37,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { deleteShown, patchShown } from "./changes";
 import { fingerprint, readDigests } from "./ingest";
 import { dropResult, result, writeResult } from "./results";
 import { recording } from "./validators";
@@ -313,7 +314,7 @@ export const scores = internalMutation({
         shown && !row.doc.also?.includes(SOURCE) ? [...(row.doc.also ?? []), SOURCE] : row.doc.also;
       const doc = { ...row.doc, games, also };
       if (JSON.stringify(doc) === JSON.stringify(row.doc)) continue;
-      await ctx.db.patch("matches", row._id, { doc });
+      await patchShown(ctx, "matches", row, { doc });
       written++;
     }
     await upsert(ctx, digest.key, digest.hash);
@@ -471,7 +472,7 @@ export const retire = internalMutation({
         .withIndex("by_key", (q) => q.eq("key", id))
         .first();
       if (doc) {
-        await ctx.db.delete("matches", doc._id);
+        await deleteShown(ctx, "matches", doc);
         gone++;
       }
       // The ratings' copy of the set: PandaScore's own result of the series takes its place.
@@ -495,7 +496,7 @@ export const retire = internalMutation({
       .withIndex("by_key", (q) => q.gte("key", `${key}:`).lt("key", `${key}:￿`))
       .take(300);
     for (const piece of pieces) await ctx.db.delete("digests", piece._id);
-    await ctx.db.delete("tournaments", row._id);
+    await deleteShown(ctx, "tournaments", row);
     return gone + pieces.length + 1;
   },
 });

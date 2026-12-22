@@ -23,6 +23,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { deleteShown, insertShown, patchShown } from "./changes";
 import type { LiveGame } from "@bearing/domain/predict";
 import { fedOf, noteLive, ratingsOf } from "./chessLive";
 import { noteMatch } from "./forecasts";
@@ -782,7 +783,7 @@ export const store = internalMutation({
         .withIndex("by_key", (q) => q.eq("key", doc.id))
         .first();
       if (!row) {
-        await ctx.db.insert("competitors", { key: doc.id, doc });
+        await insertShown(ctx, "competitors", { key: doc.id, doc });
         await putTerms(ctx, doc);
         continue;
       }
@@ -798,7 +799,7 @@ export const store = internalMutation({
             }
           : doc;
       if (!same(row.doc, kept)) {
-        await ctx.db.patch("competitors", row._id, { doc: kept });
+        await patchShown(ctx, "competitors", row, { doc: kept });
         if (searchTerms(row.doc) !== searchTerms(kept)) await putTerms(ctx, kept);
       }
     }
@@ -850,9 +851,9 @@ export const store = internalMutation({
         CHECKED_EVERY;
     // An event of the lower tiers is kept, but left out of what the screens read at once.
     const minor = isMinor(doc.tier) || undefined;
-    if (!before) await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor, doc });
+    if (!before) await insertShown(ctx, "tournaments", { key: doc.id, end: doc.end, minor, doc });
     else if (!(settled && recent) || before.end !== doc.end || before.minor !== minor)
-      await ctx.db.patch("tournaments", before._id, { end: doc.end, minor, doc });
+      await patchShown(ctx, "tournaments", before, { end: doc.end, minor, doc });
     if (!settled) await putHosted(ctx, doc);
 
     // An event read game by game until it turned out to be played as matches (`mapBroadcast`)
@@ -866,7 +867,7 @@ export const store = internalMutation({
           .query("matches")
           .withIndex("by_key", (q) => q.eq("key", id))
           .first();
-        if (row && row.doc.stageId === stage.id) await ctx.db.delete("matches", row._id);
+        if (row && row.doc.stageId === stage.id) await deleteShown(ctx, "matches", row);
       }
     }
 
@@ -887,13 +888,14 @@ export const store = internalMutation({
       const live = m.status === "live";
       const at = Date.parse(m.scheduledAt);
       if (!row) {
-        await ctx.db.insert("matches", { key: m.id, live, at, minor, doc: m });
+        await insertShown(ctx, "matches", { key: m.id, live, at, minor, doc: m });
         // A game first seen being played has its chance kept (`forecasts.ts`).
         await noteMatch(ctx, undefined, m, event);
         feed(undefined, m);
         continue;
       }
-      if (row.minor !== minor) await ctx.db.patch("matches", row._id, { minor });
+      // An event moved to another tier takes its games with it.
+      const moved = row.minor !== minor;
       // A match of several games: this look saw some of them. Each game is known by the
       // round it was played in; the ones not seen now stay as they are.
       if (m.games.some((one) => one.ref)) {
@@ -919,10 +921,11 @@ export const store = internalMutation({
           // Still to be played, it stands at its next game; otherwise where it began.
           scheduledAt: m.status === "scheduled" ? m.scheduledAt : (began ?? m.scheduledAt),
         };
-        if (!same(row.doc, whole))
-          await ctx.db.patch("matches", row._id, {
+        if (moved || !same(row.doc, whole))
+          await patchShown(ctx, "matches", row, {
             live,
             at: Date.parse(whole.scheduledAt),
+            minor,
             doc: whole,
           });
         continue;
@@ -942,8 +945,9 @@ export const store = internalMutation({
           };
         }),
       };
-      if (same(row.doc, doc)) continue;
-      await ctx.db.patch("matches", row._id, { live, at, doc });
+      const changed = !same(row.doc, doc);
+      if (moved || changed) await patchShown(ctx, "matches", row, { live, at, minor, doc });
+      if (!changed) continue;
       // The chance shown before the game is kept as it begins, and scored once it is over.
       await noteMatch(ctx, row.doc, doc, event);
       feed(row.doc, doc);
@@ -1030,11 +1034,11 @@ async function settleDropped(ctx: MutationCtx, tournamentId: string, ids: string
       if (replaced) break;
     }
     if (replaced) {
-      await ctx.db.delete("matches", row._id);
+      await deleteShown(ctx, "matches", row);
       continue;
     }
     if (row.doc.status === "finished" || row.doc.withdrawn) continue;
-    await ctx.db.patch("matches", row._id, {
+    await patchShown(ctx, "matches", row, {
       live: false,
       doc: {
         ...row.doc,
@@ -1119,7 +1123,7 @@ export const checked = internalMutation({
       .withIndex("by_key", (q) => q.eq("key", key))
       .first();
     if (row)
-      await ctx.db.patch("tournaments", row._id, {
+      await patchShown(ctx, "tournaments", row, {
         doc: { ...row.doc, provenance: { ...row.doc.provenance, checkedAt: at } },
       });
     return null;
@@ -1232,7 +1236,7 @@ export const setFace = internalMutation({
       .first();
     if (row?.doc.kind !== "player") return null;
     const doc = withPicture(row.doc, image, credit);
-    await ctx.db.patch("competitors", row._id, { doc });
+    await patchShown(ctx, "competitors", row, { doc });
     // A picture that can be read has its colour read straight away; Lichess's own cannot, and
     // are marked as read by `withPicture`.
     if (unread(doc))

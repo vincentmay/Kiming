@@ -11,6 +11,7 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { patchShown } from "./changes";
 import { fingerprint, numbered, readDigests } from "./ingest";
 import { match } from "./validators";
 
@@ -184,7 +185,7 @@ export const apply = internalMutation({
         shown && !row.doc.also?.includes(SOURCE) ? [...(row.doc.also ?? []), SOURCE] : row.doc.also;
       const doc = { ...row.doc, games, also };
       if (JSON.stringify(doc) !== JSON.stringify(row.doc))
-        await ctx.db.patch("matches", row._id, { doc });
+        await patchShown(ctx, "matches", row, { doc });
     }
     const held = await ctx.db
       .query("digests")

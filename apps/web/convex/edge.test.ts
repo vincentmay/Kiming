@@ -3,8 +3,9 @@ import { eventsSince, matchesSince, recentWindow } from "@bearing/domain/freshne
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { type WorldSnapshot, boardless, shareOut } from "./edge";
+import { type WorldSnapshot, shareOut } from "./edge";
 import schema from "./schema";
+import { boardless } from "./world";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 28, 12);
@@ -176,22 +177,13 @@ describe("finished games of chess in the snapshot", () => {
         },
       ],
     }) as unknown as Settled[number];
-  const events = [
-    { id: "chess", discipline: "chess" },
-    { id: "cs2", discipline: "cs2" },
-  ];
-
   test("lose their last position and their board's broadcast once two days are past", () => {
-    const [old, fresh, live, team] = boardless(
-      [
-        game("old", "chess", NOW - 3 * DAY),
-        game("fresh", "chess", NOW - DAY),
-        game("live", "chess", NOW - 3 * DAY, "live"),
-        game("team", "cs2", NOW - 3 * DAY),
-      ],
-      events,
-      NOW,
-    );
+    const [old, fresh, live, team] = [
+      game("lichess-old", "chess", NOW - 3 * DAY),
+      game("lichess-fresh", "chess", NOW - DAY),
+      game("lichess-live", "chess", NOW - 3 * DAY, "live"),
+      game("ps-match-1", "cs2", NOW - 3 * DAY),
+    ].map((m) => boardless(m, NOW));
     expect(old!.stream).toBeUndefined();
     expect(old!.games[0]!.chess).toBeUndefined();
     expect(old!.games[0]!.detail).toBe("B90 Sicilian · 40 moves");

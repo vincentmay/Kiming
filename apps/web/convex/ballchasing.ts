@@ -21,6 +21,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { patchShown } from "./changes";
 import { game } from "./validators";
 
 /**
@@ -272,7 +273,7 @@ export const apply = internalMutation({
       shown && !row.doc.also?.includes(SOURCE) ? [...(row.doc.also ?? []), SOURCE] : row.doc.also;
     const doc = { ...row.doc, games, also };
     if (JSON.stringify(doc) === JSON.stringify(row.doc)) return false;
-    await ctx.db.patch("matches", row._id, { doc });
+    await patchShown(ctx, "matches", row, { doc });
     return true;
   },
 });

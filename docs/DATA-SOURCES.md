@@ -924,10 +924,14 @@ hourly run still compares what it fetches. Database I/O stood at 2.09 GB of the 
 for November when this was written.
 
 Since 2026-11-28 the shared data (the last sixty days and what is settled) is one snapshot,
-`/data/world.json`, built from cached Convex queries and kept at Cloudflare's edge in five-minute
-buckets, with one copy in R2 that every location shares, so that visitors do not each read the store; only the live overlay and account data are
-Convex subscriptions. Reads fell from 7.6 GB on 2026-11-28 to about 1.3 GB a day after it. The
-account is on Convex's pay-as-you-go plan.
+`/data/world.json`, kept at Cloudflare's edge in five-minute buckets with one copy in R2 that every
+location shares, so that visitors do not each read the store; only the live overlay and account
+data are Convex subscriptions. Built whole every five minutes it still read about 12 MB each time,
+three quarters of all the store's reading on a quiet day, as a change to one match had a week or
+two of matches read again. Since 2026-12-22 it is put together whole once a day, and every five
+minutes only what changed since is read and added to it: each write to one of its tables is noted
+in `changes` with the write itself (`convex/changes.ts`), and the app lays the changes over the
+whole (`withChanges` in the domain's `freshness.ts`).
 
 ## Before going public
 

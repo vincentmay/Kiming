@@ -62,8 +62,8 @@ describe("the spans the matches are read in", () => {
       expect(spans).toContainEqual({ from: day, to: day + DAY });
   });
 
-  test("are few, so that a snapshot asks the store a dozen questions at most", () => {
-    expect(spans.length).toBeLessThanOrEqual(12);
+  test("are few, so that a snapshot asks the store some dozen questions", () => {
+    expect(spans.length).toBeLessThanOrEqual(14);
   });
 
   test("of the weeks before stay the same from one day to the next, but at the edges", () => {

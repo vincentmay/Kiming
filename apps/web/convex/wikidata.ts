@@ -10,6 +10,7 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { patchShown } from "./changes";
 import { unread, withPicture } from "./ingest";
 
 /**
@@ -138,7 +139,7 @@ export const setPictures = internalMutation({
       // A picture another source found is kept: Lichess's, PandaScore's.
       if (row?.doc.kind !== "player" || row.doc.image) continue;
       const doc = withPicture(row.doc, image, credit);
-      await ctx.db.patch("competitors", row._id, { doc });
+      await patchShown(ctx, "competitors", row, { doc });
       if (unread(doc)) fresh.push(key);
     }
     // The new pictures have their colour read straight away.

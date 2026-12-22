@@ -21,6 +21,7 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
+import { insertShown, patchShown } from "./changes";
 import { ask } from "./leaguepedia";
 import { disciplineId, type tournament } from "./validators";
 
@@ -156,7 +157,7 @@ export const tag = internalMutation({
       const { season } = seasonPart(found.doc);
       if (JSON.stringify(season) !== JSON.stringify(found.doc.season)) {
         const { season: _old, ...rest } = found.doc;
-        await ctx.db.patch("tournaments", found._id, { doc: season ? { ...rest, season } : rest });
+        await patchShown(ctx, "tournaments", found, { doc: season ? { ...rest, season } : rest });
         changed++;
       }
       if (!season) continue;
@@ -292,7 +293,7 @@ export const setClubs = internalMutation({
     const orgs = await ctx.db.query("organizations").take(2000);
     for (const org of CLUB_ORGS) {
       if (orgs.some((o) => o.doc.id === org.id)) continue;
-      await ctx.db.insert("organizations", { doc: org });
+      await insertShown(ctx, "organizations", { doc: org });
       written++;
     }
     const byPlayer = new Map<number, Infer<typeof member>[]>();
@@ -310,7 +311,7 @@ export const setClubs = internalMutation({
       const doc = { ...found.doc, orgs, ...(now ? { orgId: now } : {}) };
       if (!now) delete doc.orgId;
       if (JSON.stringify(doc) === JSON.stringify(found.doc)) continue;
-      await ctx.db.patch("competitors", found._id, { doc });
+      await patchShown(ctx, "competitors", found, { doc });
       written++;
     }
     if (digest) await ctx.db.patch("digests", digest._id, { hash });
@@ -391,7 +392,7 @@ export const linkOrgs = internalMutation({
       );
       for (const row of teams) {
         if (row.doc.kind !== "team" || row.doc.orgId) continue;
-        await ctx.db.patch("competitors", row._id, { doc: { ...row.doc, orgId: org.doc.id } });
+        await patchShown(ctx, "competitors", row, { doc: { ...row.doc, orgId: org.doc.id } });
         linked++;
       }
       if (org.doc.image) continue;
@@ -399,7 +400,7 @@ export const linkOrgs = internalMutation({
         org.doc,
         teams.flatMap((row) => (row.doc.kind === "team" ? [row.doc] : [])),
       );
-      if (mark) await ctx.db.patch("organizations", org._id, { doc: { ...org.doc, ...mark } });
+      if (mark) await patchShown(ctx, "organizations", org, { doc: { ...org.doc, ...mark } });
       else unmarked.push({ id: org.doc.id, name: org.doc.name });
     }
     return { linked, unmarked };
@@ -423,7 +424,7 @@ export const setOrgMark = internalMutation({
     const orgs = await ctx.db.query("organizations").take(200);
     const org = orgs.find((o) => o.doc.id === id);
     if (org && !org.doc.image)
-      await ctx.db.patch("organizations", org._id, {
+      await patchShown(ctx, "organizations", org, {
         doc: { ...org.doc, image, ...(imageDark && { imageDark }) },
       });
     return null;

@@ -32,6 +32,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { patchShown } from "./changes";
 import { fingerprint, readDigests } from "./ingest";
 
 /**
@@ -810,7 +811,7 @@ export const setCountry = internalMutation({
       .withIndex("by_key", (q) => q.eq("key", key))
       .first();
     if (row?.doc.kind !== "player" || row.doc.country) return null;
-    await ctx.db.patch("competitors", row._id, { doc: { ...row.doc, country } });
+    await patchShown(ctx, "competitors", row, { doc: { ...row.doc, country } });
     return null;
   },
 });

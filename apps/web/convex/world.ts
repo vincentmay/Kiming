@@ -1,5 +1,6 @@
 import { countryOfFederation } from "@bearing/domain/lichess";
 import { searchTerms, searchText } from "@bearing/domain";
+import { DAY } from "@bearing/domain/freshness";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -91,7 +92,7 @@ export const frame = query({
           competitors: (await ctx.db.query("competitors").take(8000)).map((row) => row.doc),
           stints: (await ctx.db.query("stints").take(8000)).map((row) => row.doc),
         }
-      : await peopleOf(ctx, new Set(tournaments.flatMap((t) => t.participantIds)), PEOPLE);
+      : await peopleOf(ctx, new Set(tournaments.flatMap((t) => t.participantIds)));
     return {
       ready: true,
       known: await knownGames(
@@ -169,14 +170,18 @@ async function openEvents(ctx: QueryCtx, since: string, today: string | undefine
  * The teams and players a screen may need at once: those who play in the events read, and the
  * players on those teams now, with their stints. Everyone else (an old team, a player who has
  * left, an event long over) is read by the page that shows them (`archive`), or found by name
- * (`search`).
+ * (`search`). `others` are read as they are, a team without its players.
  */
-async function peopleOf(ctx: QueryCtx, keys: Iterable<string>, most: number) {
+export async function peopleOf(
+  ctx: QueryCtx,
+  keys: Iterable<string>,
+  others: Iterable<string> = [],
+) {
   const competitors: Competitor[] = [];
   const stints: Stint[] = [];
   const had = new Set<string>();
   const read = async (key: string) => {
-    if (had.has(key) || had.size >= most) return;
+    if (had.has(key) || had.size >= PEOPLE) return;
     had.add(key);
     const row = await ctx.db
       .query("competitors")
@@ -199,7 +204,9 @@ async function peopleOf(ctx: QueryCtx, keys: Iterable<string>, most: number) {
       await read(row.doc.playerId);
     }
   }
-  if (had.size >= most) console.warn(`The frame reached its ceiling of ${most} teams and players.`);
+  for (const key of others) await read(key);
+  if (had.size >= PEOPLE)
+    console.warn(`The frame reached its ceiling of ${PEOPLE} teams and players.`);
   return { competitors, stints };
 }
 
@@ -287,7 +294,7 @@ export const framePeople = internalQuery({
   returns: people,
   handler: async (ctx, { keys }) => {
     if (!(await usable(ctx))) return { competitors: [], stints: [] };
-    return await peopleOf(ctx, keys, PEOPLE);
+    return await peopleOf(ctx, keys);
   },
 });
 
@@ -308,8 +315,11 @@ export const matchSpan = internalQuery({
   },
 });
 
-/** Matches of one span at most: more than any two weeks have had. */
-const SPAN = 3000;
+/**
+ * Matches of one span at most: more than any week has had. The busiest so far, in December 2026,
+ * had 3,750, nearly all of them games of chess opens.
+ */
+const SPAN = 6000;
 
 type Tournament = Infer<typeof tournament>;
 type Competitor = Infer<typeof competitor>;
@@ -633,7 +643,7 @@ const INSIDE = [
   "vods",
 ] as const;
 
-function light(doc: Doc): Doc {
+export function light(doc: Doc): Doc {
   // Every broadcast of a match is for its own page; a list offers the main one, `stream`.
   const slim = { ...doc };
   delete slim.streams;
@@ -645,6 +655,24 @@ function light(doc: Doc): Doc {
       return rest;
     }),
   };
+}
+
+/** How long a game of chess that is over keeps its last position and its board's broadcast. */
+const BOARD_KEPT = 2 * DAY;
+
+/**
+ * A game of chess that ended days ago without its last position and its board's own broadcast:
+ * thousands of boards a month, most of the snapshot's weight, and wanted only by the page of the
+ * game, which reads the whole match (`detail`). A list shows such a game by its result and
+ * opening; the event's broadcast is still on its newer boards. The same all day, like the rest
+ * of what the snapshot says.
+ */
+export function boardless(doc: Doc, now: number): Doc {
+  if (!doc.id.startsWith("lichess-") || doc.status !== "finished") return doc;
+  const today = Math.floor(now / DAY) * DAY;
+  if (!(Date.parse(doc.scheduledAt) < today - BOARD_KEPT)) return doc;
+  const { stream: _, ...rest } = doc;
+  return { ...rest, games: doc.games.map(({ chess: __, ...game }) => game) };
 }
 
 /** How many matches one `listed` read returns at most. */

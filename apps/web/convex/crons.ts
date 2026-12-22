@@ -152,4 +152,7 @@ crons.cron("share pictures", "25 */2 * * *", internal.shareRender.ahead, {});
 // The app's errors not seen for thirty days are let go (`clientErrors.prune`).
 crons.cron("client errors", "45 3 * * *", internal.clientErrors.prune, {});
 
+// The notes of what changed in the snapshot of the world, once no snapshot asks for them.
+crons.cron("snapshot changes", "55 3 * * *", internal.changes.forget, {});
+
 export default crons;

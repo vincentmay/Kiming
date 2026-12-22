@@ -7,6 +7,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { insertShown, patchShown } from "./changes";
 import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
 import { readWatch } from "@bearing/domain/startgg";
 import { alertAwaited, check } from "./alerts";
@@ -172,8 +173,8 @@ export const games = internalMutation({
     const rows = await ctx.db.query("disciplines").take(50);
     for (const doc of GAMES) {
       const row = rows.find((r) => r.doc.id === doc.id);
-      if (!row) await ctx.db.insert("disciplines", { doc });
-      else if (!sameShape(row.doc, doc)) await ctx.db.replace("disciplines", row._id, { doc });
+      if (!row) await insertShown(ctx, "disciplines", { doc });
+      else if (!sameShape(row.doc, doc)) await patchShown(ctx, "disciplines", row, { doc });
     }
     return null;
   },
@@ -274,8 +275,8 @@ export const put = internalMutation({
           : found;
       // An event long over leaves a team or player already here as it is now.
       const written = !row || (!args.past && !same(row.doc, kept));
-      if (!row) await ctx.db.insert("competitors", { key: doc.id, doc: kept });
-      else if (written) await ctx.db.patch("competitors", row._id, { doc: kept });
+      if (!row) await insertShown(ctx, "competitors", { key: doc.id, doc: kept });
+      else if (written) await patchShown(ctx, "competitors", row, { doc: kept });
       // The words it is found by, where its names may have changed.
       if (!row || (written && searchTerms(row.doc) !== searchTerms(kept)))
         await putTerms(ctx, kept);
@@ -294,9 +295,9 @@ export const put = internalMutation({
         row && !doc.from && row.doc.from
           ? { ...doc, from: row.doc.from, ...(row.doc.fromBy && { fromBy: row.doc.fromBy }) }
           : doc;
-      if (!row) await ctx.db.insert("stints", { key: doc.id, doc });
+      if (!row) await insertShown(ctx, "stints", { key: doc.id, doc });
       else if (!args.past && !same(row.doc, kept))
-        await ctx.db.patch("stints", row._id, { doc: kept });
+        await patchShown(ctx, "stints", row, { doc: kept });
     }
     for (const fresh of args.matches ?? []) {
       const row = await ctx.db
@@ -306,9 +307,9 @@ export const put = internalMutation({
       const doc = keepDetail(row?.doc, fresh);
       const live = doc.status === "live";
       const at = Date.parse(doc.scheduledAt);
-      if (!row) await ctx.db.insert("matches", { key: doc.id, live, at, minor, doc });
+      if (!row) await insertShown(ctx, "matches", { key: doc.id, live, at, minor, doc });
       else if (!same(row.doc, doc) || row.minor !== minor)
-        await ctx.db.patch("matches", row._id, { live, at, minor, doc });
+        await patchShown(ctx, "matches", row, { live, at, minor, doc });
       // The chance shown before it is kept as it begins, and scored once it is over.
       if (!row || !same(row.doc, doc)) await noteMatch(ctx, row?.doc, doc, args.tournament);
     }
@@ -348,9 +349,9 @@ export const put = internalMutation({
           CHECKED_EVERY;
       const small = isMinor(doc.tier) || undefined;
       if (!row)
-        await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, minor: small, doc });
+        await insertShown(ctx, "tournaments", { key: doc.id, end: doc.end, minor: small, doc });
       else if (!unchanged || stale || row.end !== doc.end || row.minor !== small)
-        await ctx.db.patch("tournaments", row._id, { end: doc.end, minor: small, doc });
+        await patchShown(ctx, "tournaments", row, { end: doc.end, minor: small, doc });
       if (!row || !unchanged) await putHosted(ctx, doc);
     }
   },
@@ -400,7 +401,7 @@ export const refreshMatches = internalMutation({
         sides: fresh.sides.map((s, i) => (s.competitorId ? s : (row.doc.sides[i] ?? s))),
       };
       if (same(row.doc, doc)) continue;
-      await ctx.db.patch("matches", row._id, {
+      await patchShown(ctx, "matches", row, {
         live: doc.status === "live",
         at: Date.parse(doc.scheduledAt),
         doc,

@@ -2,6 +2,7 @@ import { hostedEvent as small, hostsPart } from "@bearing/domain/organizers";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, internalMutation, query } from "./_generated/server";
+import { patchShown } from "./changes";
 import { competitor, hostedEvent, type tournament } from "./validators";
 
 /**
@@ -78,7 +79,7 @@ export const backfill = internalMutation({
         organizer: part.organizer,
         ...(part.hosts && { hosts: part.hosts }),
       };
-      if (!sameShape(doc, row.doc)) await ctx.db.patch("tournaments", row._id, { doc });
+      if (!sameShape(doc, row.doc)) await patchShown(ctx, "tournaments", row, { doc });
       await putHosted(ctx, doc);
       last = row._creationTime;
       done += 1;

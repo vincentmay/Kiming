@@ -23,6 +23,7 @@ import { putHosted } from "./hosted";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { patchShown } from "./changes";
 import { keepPerfMaps } from "./performance";
 import { game, tournament } from "./validators";
 
@@ -276,7 +277,7 @@ export const apply = internalMutation({
         patch: g.patch ?? read.patch,
       };
     });
-    await ctx.db.patch("matches", row._id, { doc: { ...row.doc, games } });
+    await patchShown(ctx, "matches", row, { doc: { ...row.doc, games } });
     // The performance statistics' copy of each game with its ten lines (`performance.ts`), at
     // the level of the event's tier; one read for the event, one for each game's map.
     const event = await ctx.db
@@ -495,7 +496,7 @@ export const setPlaces = internalMutation({
       .first();
     if (row && placements) {
       const doc = { ...row.doc, placements, prize: row.doc.prize ?? prize };
-      await ctx.db.patch("tournaments", row._id, { doc });
+      await patchShown(ctx, "tournaments", row, { doc });
       // The winner shows on the organisers' pages too.
       await putHosted(ctx, doc);
     }
@@ -654,7 +655,7 @@ export const setJoined = internalMutation({
         .first();
       // The wiki's day is the join; a day written before from its broken stretches is not.
       if (row && (row.doc.from !== from || row.doc.fromBy !== "leaguepedia"))
-        await ctx.db.patch("stints", row._id, {
+        await patchShown(ctx, "stints", row, {
           doc: { ...row.doc, from, fromBy: "leaguepedia" },
         });
     }

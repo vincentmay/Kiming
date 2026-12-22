@@ -24,12 +24,14 @@ const EDGE = "X-Kiming-Edge";
 
 /** As much of an R2 bucket's binding as is used here. */
 export interface Bucket {
-  get(
-    key: string,
-  ): Promise<{ body: ReadableStream; customMetadata?: Record<string, string> } | null>;
+  get(key: string): Promise<{
+    body: ReadableStream;
+    arrayBuffer(): Promise<ArrayBuffer>;
+    customMetadata?: Record<string, string>;
+  } | null>;
   put(
     key: string,
-    value: ArrayBuffer,
+    value: ArrayBuffer | Uint8Array<ArrayBuffer>,
     options: {
       httpMetadata: { contentType: string; cacheControl: string };
       customMetadata: Record<string, string>;

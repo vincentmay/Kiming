@@ -152,8 +152,9 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   offered. The switch is also in Settings.
 - **G9 (Agreed on 2026-11-16).** Moving between pages loads nothing again. The world is loaded
   once when the app opens and kept current; a visit that follows another draws at once from what
-  the browser kept. The shared data comes from one snapshot at Cloudflare's edge, refreshed every
-  five minutes, with only the live overlay and account data as Convex subscriptions.
+  the browser kept. The shared data comes from one snapshot at Cloudflare's edge, brought up to
+  date every five minutes with what changed, with only the live overlay and account data as Convex
+  subscriptions.
 - **G10 (Agreed on 2026-11-17).** The parts of one event (its group stage, its semifinals, its
   final) are one page: choosing another changes what the page shows and keeps it scrolled where
   it was.
@@ -565,7 +566,8 @@ How to run, check and deploy is in the README. The code:
 - `apps/web/src/bearing`: every screen and its CSS. `apps/web/src/lib`: where the world comes
   from, follows, accounts, ratings, hidden scores, the sky.
 - `apps/web/convex`: the backend: the store, one job per source, health and repair, ratings,
-  alerts, calendars, shared pictures, and the edge snapshot (`edge.ts`).
+  alerts, calendars, shared pictures, and the edge snapshot (`edge.ts`) with what changed since
+  it was put together (`changes.ts`).
 - `apps/web/functions`: the Pages Function that serves the snapshot and the link previews.
 
 ## 13. Decisions made by the owner
