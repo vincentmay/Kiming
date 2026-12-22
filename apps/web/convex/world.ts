@@ -700,6 +700,12 @@ export const listed = query({
   },
 });
 
+/** Where a game of chess has its moves (`records`): by its name on Lichess, as in its match's
+ * id, or in the name of the game where the match has several. */
+export function recordKey(match: string, game: { ref?: string }): string {
+  return game.ref ? `lichess-${game.ref.split("/").at(-1)}` : match;
+}
+
 /** Matches whole, with everything known of the inside of their games. At most two hundred at once. */
 export const detail = query({
   args: { ids: v.array(v.string()) },
@@ -713,15 +719,15 @@ export const detail = query({
         .withIndex("by_key", (q) => q.eq("key", id))
         .first();
       if (!row) continue;
-      // The games of a match of chess keep their moves apart; a page that asks for the match
-      // whole has them put back.
+      // A game of chess keeps its moves apart; a page that asks for the match whole has them put
+      // back.
       const games = [];
       for (const game of row.doc.games) {
-        const key = game.ref && !game.moves ? `lichess-${game.ref.split("/").at(-1)}` : undefined;
-        const record = key
+        const apart = id.startsWith("lichess-") && game.status === "finished" && !game.moves;
+        const record = apart
           ? await ctx.db
               .query("records")
-              .withIndex("by_key", (q) => q.eq("key", key))
+              .withIndex("by_key", (q) => q.eq("key", recordKey(id, game)))
               .first()
           : null;
         games.push(

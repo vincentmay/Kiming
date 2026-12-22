@@ -12,7 +12,7 @@ import {
   roundsInPlay,
   roundsToFetch,
 } from "@bearing/domain/lichess";
-import { type Tournament, isMinor, searchTerms } from "@bearing/domain";
+import { type GameResult, type Tournament, isMinor, searchTerms } from "@bearing/domain";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -37,12 +37,14 @@ import {
   unread,
   withPicture,
   readDigests,
+  sameShape,
 } from "./ingest";
 import { dueLooks, lookOf } from "./looks";
 import { hostsPart } from "@bearing/domain/organizers";
 import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
+import { recordKey } from "./world";
 
 /**
  * The first real source: chess broadcasts from Lichess, which are open and free to use.
@@ -348,23 +350,24 @@ async function hand(
   // Found to be played otherwise than it was stored: its rounds are read whole again at the next
   // hourly look (`sync`), whichever look found it out.
   if (said.turned) fresh.push({ key: `series:${broadcast.tour.id}`, hash: "due" });
-  // A match of several games is read by every list; the moves of its games are not for
-  // lists. They are kept apart, each game's once it is over. While a game is being played
-  // its moves are not kept at all: the page showing it listens to Lichess.
-  const records: { key: string; moves: string[]; evals?: number[]; clocks?: number[] }[] = [];
-  for (const match of mapped.matches) {
+  // A match is read by every list; the moves of its games are not for lists. They are kept
+  // apart, each game's once it is over. While a game is being played its moves are not kept at
+  // all: the page showing it listens to Lichess.
+  const records: Infer<typeof writtenGame>[] = [];
+  for (const match of mapped.matches)
     for (const one of match.games) {
       if (!one.ref) continue;
-      const { moves, evals, clocks } = one;
-      delete one.moves;
-      delete one.evals;
-      delete one.clocks;
-      if (!moves?.length || one.status !== "finished") continue;
-      const record = { key: `lichess-${one.ref.split("/").at(-1)}`, moves, evals, clocks };
-      if (changed(`g:${one.ref}`, record)) records.push(record);
+      const record = recordOf(match.id, one);
+      if (record && changed(`g:${one.ref}`, record)) records.push(record);
     }
-  }
+  // A match of one game bears one fingerprint, its moves in it: they go with it to the store.
   const matches = mapped.matches.filter((m) => changed(`m:${m.id}`, m));
+  for (const match of matches)
+    for (const one of match.games) {
+      if (one.ref) continue;
+      const record = recordOf(match.id, one);
+      if (record) records.push(record);
+    }
   const people = changed("players", mapped.competitors);
   // The organiser's table is read on some looks and not others; a look without it changes
   // nothing about it, and the store keeps the last one read.
@@ -375,6 +378,12 @@ async function hand(
   // the games it no longer has are settled where it is written (`droppedGames`).
   // The time of checking alone is written at most every six hours (`CHECKED_EVERY`).
   const sixHours = String(Math.floor(Date.now() / CHECKED_EVERY));
+  // Before the event, and in batches of their own: a large open has more games than one mutation
+  // can look up beside all else it writes.
+  for (let i = 0; i < records.length; i += RECORDS)
+    await ctx.runMutation(internal.lichess.keepRecords, {
+      records: records.slice(i, i + RECORDS),
+    });
   if (!matches.length && !people && !event && !table && !records.length) {
     if (held[`${scope}:seen`] === sixHours) return said;
     await ctx.runMutation(internal.lichess.checked, {
@@ -389,10 +398,73 @@ async function hand(
     tournament: mapped.tournament,
     competitors: people ? mapped.competitors : [],
     matches,
-    records,
     notes: fresh,
   });
   return said;
+}
+
+/** The written record of a game that is over (`records`). */
+const writtenGame = v.object({
+  key: v.string(),
+  moves: v.array(v.string()),
+  evals: v.optional(v.array(v.number())),
+  clocks: v.optional(v.array(v.number())),
+});
+/** Records written in one go. */
+const RECORDS = 400;
+
+/** Writes the records of games that are over, those that are new or say something else. */
+export const keepRecords = internalMutation({
+  args: { records: v.array(writtenGame) },
+  returns: v.null(),
+  handler: async (ctx, { records }) => {
+    for (const record of records) {
+      const row = await recordAt(ctx, record.key);
+      if (!row) await ctx.db.insert("records", record);
+      else if (
+        !same([row.moves, row.evals, row.clocks], [record.moves, record.evals, record.clocks])
+      )
+        await ctx.db.replace("records", row._id, record);
+    }
+    return null;
+  },
+});
+
+const recordAt = (ctx: QueryCtx, key: string) =>
+  ctx.db
+    .query("records")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .first();
+
+/**
+ * The games of a match as the store has it, those that are over without the moves they still had
+ * inside: written to `records` first, unless it has a fuller copy.
+ */
+async function parted(ctx: MutationCtx, row: Doc<"matches">): Promise<GameResult[]> {
+  const games = row.doc.games.map((game) => ({ ...game }));
+  for (const game of games) {
+    const record = game.status === "finished" && game.moves ? recordOf(row.key, game) : null;
+    if (!record) continue;
+    const had = await recordAt(ctx, record.key);
+    const full = (r: Infer<typeof writtenGame>) =>
+      r.moves.length + (r.evals?.length ?? 0) + (r.clocks?.length ?? 0);
+    if (!had) await ctx.db.insert("records", record);
+    else if (full(had) < full(record)) await ctx.db.replace("records", had._id, record);
+  }
+  return games;
+}
+
+/**
+ * Takes a game's moves, and what is noted beside them, out of it: its record, as the store keeps
+ * it apart from the match (`records`), where the game is over.
+ */
+function recordOf(match: string, game: GameResult): Infer<typeof writtenGame> | null {
+  const { moves, evals, clocks } = game;
+  delete game.moves;
+  delete game.evals;
+  delete game.clocks;
+  if (!moves?.length || game.status !== "finished") return null;
+  return { key: recordKey(match, game), moves, evals, clocks };
 }
 
 /**
@@ -935,28 +1007,9 @@ export const store = internalMutation({
     matches: v.array(match),
     /** The fingerprints of what is handed over here, kept for the next time. */
     notes: v.optional(v.array(v.object({ key: v.string(), hash: v.string() }))),
-    /** The written records of games that are over, each kept apart from its match. */
-    records: v.optional(
-      v.array(
-        v.object({
-          key: v.string(),
-          moves: v.array(v.string()),
-          evals: v.optional(v.array(v.number())),
-          clocks: v.optional(v.array(v.number())),
-        }),
-      ),
-    ),
   },
   handler: async (ctx, args) => {
     for (const note of args.notes ?? []) await remember(ctx, note);
-    for (const record of args.records ?? []) {
-      const row = await ctx.db
-        .query("records")
-        .withIndex("by_key", (q) => q.eq("key", record.key))
-        .first();
-      if (!row) await ctx.db.insert("records", record);
-      else await ctx.db.replace("records", row._id, record);
-    }
     // Rewriting a row that has not changed would wake every screen for nothing.
     for (const doc of args.competitors) {
       const row = await ctx.db
@@ -1077,6 +1130,8 @@ export const store = internalMutation({
       }
       // An event moved to another tier takes its games with it.
       const moved = row.minor !== minor;
+      // Moves it still has inside are not lost with what is written over them (`partRecords`).
+      await parted(ctx, row);
       // A match of several games: this look saw some of them. Each game is known by the
       // round it was played in; the ones not seen now stay as they are.
       if (m.games.some((one) => one.ref)) {
@@ -1111,22 +1166,16 @@ export const store = internalMutation({
           });
         continue;
       }
-      // A run that could not read the moves does not take away the ones already here.
+      // A run that could not read the moves knows neither the opening nor the length: what an
+      // earlier one read of them stays.
       const doc = {
         ...m,
         games: m.games.map((game, i) => {
-          const old = row.doc.games[i];
-          if (game.moves || !old?.moves) return game;
-          return {
-            ...game,
-            moves: old.moves,
-            evals: old.evals,
-            clocks: old.clocks,
-            detail: game.detail ?? old.detail,
-          };
+          const detail = game.detail ?? row.doc.games[i]?.detail;
+          return detail ? { ...game, detail } : game;
         }),
       };
-      const changed = !same(row.doc, doc);
+      const changed = !sameShape(row.doc, doc);
       if (moved || changed) await patchShown(ctx, "matches", row, { live, at, minor, doc });
       if (!changed) continue;
       // The chance shown before the game is kept as it begins, and scored once it is over.
@@ -1140,6 +1189,38 @@ export const store = internalMutation({
     // more and would stay "being played" for ever. They are what an earlier read listed and
     // this one does not: in a round read now, or in a round the event no longer has.
     await settleDropped(ctx, doc.id, droppedGames(before?.doc, doc, args.tournament));
+  },
+});
+
+/** Matches one step of `partRecords` looks at. */
+const PARTED = 250;
+
+/**
+ * Once, by hand: the moves of the games that still have them inside their match are written to
+ * `records` and taken out of it. It carries on by itself from the last match it looked at, and
+ * can be started again from any.
+ */
+export const partRecords = internalMutation({
+  args: { after: v.optional(v.string()) },
+  returns: v.object({ matches: v.number(), last: v.string() }),
+  handler: async (ctx, { after = "lichess-" }) => {
+    const rows = await ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.gt("key", after).lt("key", "lichess."))
+      .take(PARTED);
+    let matches = 0;
+    for (const row of rows) {
+      if (!row.doc.games.some((game) => game.moves && game.status === "finished")) continue;
+      matches++;
+      await patchShown(ctx, "matches", row, {
+        doc: { ...row.doc, games: await parted(ctx, row) },
+      });
+    }
+    const last = rows.at(-1)?.key ?? after;
+    if (rows.length === PARTED)
+      await ctx.scheduler.runAfter(0, internal.lichess.partRecords, { after: last });
+    else console.log(`lichess: the moves are apart, up to ${last}`);
+    return { matches, last };
   },
 });
 
