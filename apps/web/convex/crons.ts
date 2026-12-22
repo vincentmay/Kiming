@@ -158,4 +158,7 @@ crons.cron("client errors", "45 3 * * *", internal.clientErrors.prune, {});
 // The notes of what changed in the snapshot of the world, once no snapshot asks for them.
 crons.cron("snapshot changes", "55 3 * * *", internal.changes.forget, {});
 
+// The short rows of matches over for more than two weeks (`fixtures.ts`).
+crons.cron("fixtures", "57 3 * * *", internal.fixtures.forget, {});
+
 export default crons;

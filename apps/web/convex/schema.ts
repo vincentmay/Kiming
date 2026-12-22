@@ -166,6 +166,33 @@ export default defineSchema({
     .index("by_key", ["key"])
     .index("by_live_and_at", ["live", "at"]),
   /**
+   * The matches of the weeks around now, in short: who plays whom, when, where, and how it
+   * stands, never what happened in a game. For whatever looks through many matches at once (the
+   * job of every minute, the alerts, the calendars, the jobs that fill details in), at a tenth
+   * of what the matches themselves would cost to read. Kept in step by `changes.ts`; a match
+   * long over has no row (`fixtures.ts`).
+   */
+  fixtures: defineTable({
+    key: v.string(),
+    /** When it is scheduled, in milliseconds, as on the match's row. */
+    at: v.number(),
+    /** True for a match of an event of tier C or D, as on the match's row. Absent otherwise. */
+    minor: v.optional(v.boolean()),
+    /** True for a game its organiser took out of the event: "scheduled" for good. */
+    withdrawn: v.optional(v.boolean()),
+    ...match.pick("tournamentId", "stageId", "roundId", "scheduledAt", "bestOf", "sides", "status")
+      .fields,
+    /** The series score by side, once it is over. */
+    score: v.optional(v.array(v.number())),
+  })
+    .index("by_key", ["key"])
+    .index("by_at", ["at"])
+    // What one source has under way, told by the start of its ids (`ingest.tick`); the lower
+    // tiers apart, whose games are most of what is live and seldom what is asked for.
+    .index("by_minor_and_status_and_key", ["minor", "status", "key"])
+    .index("by_status_and_at", ["status", "at"])
+    .index("by_tournamentId_and_at", ["tournamentId", "at"]),
+  /**
    * What has changed of what the snapshot of the world says, by kind and key: a match, an event,
    * someone in an event from now on (`side`), a team or player otherwise, a stint, or one of the
    * small tables (`base`). Written with the change itself, read by when it was written, and let

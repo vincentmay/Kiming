@@ -21,6 +21,7 @@ import type * as clientErrors from "../clientErrors.js";
 import type * as crons from "../crons.js";
 import type * as edge from "../edge.js";
 import type * as fide from "../fide.js";
+import type * as fixtures from "../fixtures.js";
 import type * as follows from "../follows.js";
 import type * as forecasts from "../forecasts.js";
 import type * as grid from "../grid.js";
@@ -90,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   edge: typeof edge;
   fide: typeof fide;
+  fixtures: typeof fixtures;
   follows: typeof follows;
   forecasts: typeof forecasts;
   grid: typeof grid;
