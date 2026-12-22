@@ -42,9 +42,10 @@ import {
   seasonPage,
   teamPage,
 } from "@bearing/domain/seo";
+import type { IndexRange, IndexRangeBuilder, NamedIndex, NamedTableInfo } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { DataModel, Doc } from "./_generated/dataModel";
 import {
   type MutationCtx,
   type QueryCtx,
@@ -727,6 +728,32 @@ async function made<T extends "competitors" | "tournaments" | "matches">(
   return { rows: [...rows, ...same.filter((r) => !had.has(r._id))], more: true };
 }
 
+type Matches = Doc<"matches">[];
+type AtRange = IndexRangeBuilder<
+  Doc<"matches">,
+  NamedIndex<NamedTableInfo<DataModel, "matches">, "by_minor_and_live_and_at">,
+  2
+>;
+
+/** The first `most` matches not being played in a range of time, of every tier, in order. */
+async function settled(
+  ctx: QueryCtx,
+  most: number,
+  range: (q: AtRange) => IndexRange,
+): Promise<Matches> {
+  const rows: Matches = [];
+  // The tiers are kept apart in the index: the first of each, and of those the first of all.
+  for (const minor of [undefined, true])
+    rows.push(
+      ...(await ctx.db
+        .query("matches")
+        .withIndex("by_minor_and_live_and_at", (q) => range(q.eq("minor", minor).eq("live", false)))
+        .take(most)),
+    );
+  rows.sort((a, b) => a.at - b.at || a._creationTime - b._creationTime);
+  return rows.slice(0, most);
+}
+
 /** A match with a page of its own worth finding: over, and between two that are known. */
 function listed(doc: Match): boolean {
   return (
@@ -829,23 +856,12 @@ export const index = internalMutation({
       // Many matches share a moment (a round of chess is a hundred games at one time), so the
       // place reached is a moment and, within it, the last row read: first the rest of that
       // moment, then what comes after it.
-      const rows = await ctx.db
-        .query("matches")
-        .withIndex("by_live_and_at", (q) =>
-          q
-            .eq("live", false)
-            .eq("at", state.at)
-            .gt("_creationTime", state.tie ?? 0),
-        )
-        .take(STEP);
+      const rows = await settled(ctx, STEP, (q) =>
+        q.eq("at", state.at).gt("_creationTime", state.tie ?? 0),
+      );
       if (rows.length < STEP)
         rows.push(
-          ...(await ctx.db
-            .query("matches")
-            .withIndex("by_live_and_at", (q) =>
-              q.eq("live", false).gt("at", state.at).lte("at", edge),
-            )
-            .take(STEP - rows.length)),
+          ...(await settled(ctx, STEP - rows.length, (q) => q.gt("at", state.at).lte("at", edge))),
         );
       // One the store was given after the look at what is new (above) is left to that look,
       // which lists it tomorrow: listed here as well, it would stand in the lists twice.

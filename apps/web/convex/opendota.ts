@@ -16,6 +16,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { patchShown } from "./changes";
+import { matchesOf } from "./fixtures";
 import { keepPerfMaps } from "./performance";
 import { game, perfMap } from "./validators";
 
@@ -84,23 +85,17 @@ export const targets = internalQuery({
       named.filter((row) => row.hash >= since).map((row) => row.key.slice("dota:".length)),
     );
     if (!events.size) return [];
-    const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_minor_and_live_and_at", (q) =>
-        q.eq("minor", undefined).eq("live", false).gte("at", from).lte("at", to),
+    const wanted: Doc<"matches">[] = [];
+    for await (const row of matchesOf(ctx, events, { from, to, now: to })) {
+      if (
+        row.doc.status === "finished" &&
+        row.doc.sides.length === 2 &&
+        row.doc.sides.every((s) => s.competitorId) &&
+        row.doc.games.some((g) => g.status === "finished" && !g.lines?.length)
       )
-      .order("desc")
-      .take(1500);
-    const wanted = rows
-      .filter(
-        (row) =>
-          events.has(row.doc.tournamentId) &&
-          row.doc.status === "finished" &&
-          row.doc.sides.length === 2 &&
-          row.doc.sides.every((s) => s.competitorId) &&
-          row.doc.games.some((g) => g.status === "finished" && !g.lines?.length),
-      )
-      .slice(0, SERIES_PER_RUN);
+        wanted.push(row);
+      if (wanted.length === SERIES_PER_RUN) break;
+    }
     if (!wanted.length) return [];
     // The two sides of each series and who plays for them now, to link the lines.
     const byId = new Map<string, Doc<"competitors">["doc"]>();

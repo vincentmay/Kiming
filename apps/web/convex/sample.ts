@@ -288,12 +288,13 @@ export const beat = internalMutation({
     if (n % WHOLE_EVERY !== 0) {
       const live = await ctx.db
         .query("matches")
-        .withIndex("by_live_and_at", (q) => q.eq("live", true))
+        .withIndex("by_minor_and_live_and_at", (q) => q.eq("minor", undefined).eq("live", true))
         .take(200);
       const due = await ctx.db
         .query("matches")
-        .withIndex("by_live_and_at", (q) =>
+        .withIndex("by_minor_and_live_and_at", (q) =>
           q
+            .eq("minor", undefined)
             .eq("live", false)
             .gte("at", sampleNow - 2 * HOUR)
             .lte("at", sampleNow),

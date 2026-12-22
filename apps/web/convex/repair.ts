@@ -79,7 +79,9 @@ export const forgetUnplaced = internalMutation({
       for (const live of [true, false]) {
         const rows = await ctx.db
           .query("matches")
-          .withIndex("by_live_and_at", (q) => q.eq("live", live).eq("at", at))
+          .withIndex("by_minor_and_live_and_at", (q) =>
+            q.eq("minor", event.minor).eq("live", live).eq("at", at),
+          )
           .take(1000);
         for (const row of rows)
           if (row.doc.tournamentId === tournament && !stages.has(row.doc.stageId)) {

@@ -12,7 +12,7 @@ import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { type MutationCtx, internalMutation } from "./_generated/server";
+import { type MutationCtx, type QueryCtx, internalMutation } from "./_generated/server";
 
 /** How far back the rows reach: past the two weeks of the calendars, which look back furthest. */
 export const KEPT = 17 * DAY;
@@ -71,6 +71,58 @@ async function write(ctx: MutationCtx, key: string, fresh: ReturnType<typeof sho
     await ctx.db.replace("fixtures", _id, fresh);
   }
   return true;
+}
+
+/**
+ * What is being played whose id begins with `prefix`, told by one source: of the tiers the
+ * screens follow (`minor` undefined) or of the lower ones (true).
+ */
+export function underWay(ctx: QueryCtx, prefix: string, minor: true | undefined) {
+  return ctx.db
+    .query("fixtures")
+    .withIndex("by_minor_and_status_and_key", (q) =>
+      q.eq("minor", minor).eq("status", "live").gte("key", prefix).lt("key", `${prefix}\uffff`),
+    );
+}
+
+/**
+ * The matches of some events from `from` to `to` that are not being played, whole, the latest
+ * first, one read after the other as they are asked for. Asked for by hand from further back
+ * than the rows reach, they are looked for among the matches themselves.
+ */
+export async function* matchesOf(
+  ctx: QueryCtx,
+  events: Set<string>,
+  { from, to, now }: { from: number; to: number; now: number },
+) {
+  if (from < now - KEPT) {
+    const rows = await ctx.db
+      .query("matches")
+      .withIndex("by_minor_and_live_and_at", (q) =>
+        q.eq("minor", undefined).eq("live", false).gte("at", from).lte("at", to),
+      )
+      .order("desc")
+      .take(1500);
+    for (const row of rows) if (events.has(row.doc.tournamentId)) yield row;
+    return;
+  }
+  const rows: Doc<"fixtures">[] = [];
+  for (const event of events)
+    rows.push(
+      ...(await ctx.db
+        .query("fixtures")
+        .withIndex("by_tournamentId_and_at", (q) =>
+          q.eq("tournamentId", event).gte("at", from).lte("at", to),
+        )
+        .take(1000)),
+    );
+  for (const { key } of rows.filter((row) => row.status !== "live").sort((a, b) => b.at - a.at)) {
+    const match = await ctx.db
+      .query("matches")
+      .withIndex("by_key", (q) => q.eq("key", key))
+      .first();
+    if (match) yield match;
+  }
 }
 
 /** Rows let go in one step. */

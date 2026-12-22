@@ -8,6 +8,8 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { insertShown, patchShown } from "./changes";
+import { underWay } from "./fixtures";
+import { leagueLive } from "./lolesports";
 import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
 import { readWatch } from "@bearing/domain/startgg";
 import { alertAwaited, check } from "./alerts";
@@ -415,12 +417,10 @@ export const refreshMatches = internalMutation({
 export const liveKeys = internalQuery({
   args: { prefix: v.string() },
   handler: async (ctx, { prefix }) => {
-    const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_key", (q) =>
-        q.eq("live", true).gte("key", prefix).lt("key", `${prefix}\uffff`),
-      )
-      .take(500);
+    const rows = [
+      ...(await underWay(ctx, prefix, undefined).take(500)),
+      ...(await underWay(ctx, prefix, true).take(500)),
+    ];
     return rows.map((r) => r.key);
   },
 });
@@ -428,13 +428,10 @@ export const liveKeys = internalQuery({
 const MINUTE = 60_000;
 
 /** One match of a source being played, told by the start of its id: `ps-`, `lichess-`. */
-async function underWay(ctx: MutationCtx, prefix: string) {
-  return ctx.db
-    .query("matches")
-    .withIndex("by_live_and_key", (q) =>
-      q.eq("live", true).gte("key", prefix).lt("key", `${prefix}\uffff`),
-    )
-    .first();
+async function oneOf(ctx: MutationCtx, prefix: string) {
+  return (
+    (await underWay(ctx, prefix, undefined).first()) ?? (await underWay(ctx, prefix, true).first())
+  );
 }
 
 /**
@@ -475,27 +472,22 @@ export const tick = internalMutation({
       await check(ctx);
       return;
     }
-    const esports = await underWay(ctx, "ps-");
+    const esports = await oneOf(ctx, "ps-");
     // Chess of the tiers followed half-minutely; the lower tiers are looked at on their own
     // (`lichess.minor`), so a game of theirs under way does not wake the half-minutely look.
-    const chess = await ctx.db
-      .query("matches")
-      .withIndex("by_minor_and_live_and_key", (q) =>
-        q.eq("minor", undefined).eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
-      )
-      .first();
-    const cup = await underWay(ctx, "nadeo-");
+    const chess = await underWay(ctx, "lichess-", undefined).first();
+    const cup = await oneOf(ctx, "nadeo-");
     // Not yet marked live, but due: scheduled to have begun within the last few hours. Only
     // matches still waiting are read, not every one that ended in those hours.
     const due = await ctx.db
-      .query("matches")
-      .withIndex("by_doc_status_and_at", (q) =>
+      .query("fixtures")
+      .withIndex("by_status_and_at", (q) =>
         q
-          .eq("doc.status", "scheduled")
+          .eq("status", "scheduled")
           .gte("at", now - 240 * MINUTE)
           .lte("at", now + MINUTE),
       )
-      .take(20);
+      .take(200);
     // A chess event whose next round is due is looked at even though the store knows of no
     // game in it yet: the pairings of a round are often out only as it begins.
     const watched = await ctx.db
@@ -519,23 +511,22 @@ export const tick = internalMutation({
     });
     if (bracketOn) {
       const busy =
-        !!esports || !!(await underWay(ctx, "sgg-")) || due.some((r) => r.key.startsWith("sgg-"));
+        !!esports || !!(await oneOf(ctx, "sgg-")) || due.some((r) => r.key.startsWith("sgg-"));
       if (Math.floor(now / MINUTE) % (busy ? 5 : 15) === 0)
         await ctx.scheduler.runAfter(0, internal.startgg.live, {});
     }
     const panda = esports || due.some((r) => r.key.startsWith("ps-"));
     // A game withdrawn by its organiser stays "scheduled" in the past; it is due for nothing.
     const lichess =
-      chess ||
-      round ||
-      due.some((r) => r.key.startsWith("lichess-") && !r.minor && !r.doc.withdrawn);
+      chess || round || due.some((r) => r.key.startsWith("lichess-") && !r.minor && !r.withdrawn);
+    const league = !!esports && (await leagueLive(ctx, now)).length > 0;
     for (const delay of quick ? [0, 30_000] : [0]) {
       if (panda) await ctx.scheduler.runAfter(delay, internal.pandascore.refresh, {});
       // Chess once a minute: a game's own page follows Lichess's stream move by move, and the
       // lists need only where each game stands. It halves what is asked of Lichess and Convex.
       if (lichess && delay === 0) await ctx.scheduler.runAfter(delay, internal.lichess.refresh, {});
       // After the scores, what is happening inside the League games under way.
-      if (esports)
+      if (league)
         await ctx.scheduler.runAfter(delay + 5_000, internal.lolesports.enrich, { live: true });
     }
     // A Trackmania knockout is looked at every five minutes, one request each time.

@@ -3,6 +3,7 @@ import type { Match } from "@bearing/domain";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
+import { insertShown } from "./changes";
 import schema from "./schema";
 
 /**
@@ -42,7 +43,7 @@ async function underWay() {
   const t = convexTest(schema, modules);
   await t.run(async (ctx) => {
     await ctx.db.insert("source", { kind: "live", loadedAt: 0, generation: 1, loading: false });
-    await ctx.db.insert("matches", {
+    await insertShown(ctx, "matches", {
       key: series.id,
       live: true,
       at: Date.parse(series.scheduledAt),

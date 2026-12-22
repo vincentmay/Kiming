@@ -2,6 +2,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
+import { insertShown, patchShown } from "./changes";
 import schema from "./schema";
 import type { Infer } from "convex/values";
 import type { match, tournament } from "./validators";
@@ -273,8 +274,8 @@ async function put(t: Awaited<ReturnType<typeof setup>>, doc: Match) {
       .withIndex("by_key", (q) => q.eq("key", doc.id))
       .first();
     const fields = { live: doc.status === "live", at: Date.parse(doc.scheduledAt), doc };
-    if (row) await ctx.db.patch("matches", row._id, fields);
-    else await ctx.db.insert("matches", { key: doc.id, ...fields });
+    if (row) await patchShown(ctx, "matches", row, fields);
+    else await insertShown(ctx, "matches", { key: doc.id, ...fields });
   });
 }
 

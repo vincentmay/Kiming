@@ -15,8 +15,15 @@ import {
 } from "@bearing/domain/lolesports";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import {
+  type QueryCtx,
+  internalAction,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { patchShown } from "./changes";
+import { matchesOf, underWay } from "./fixtures";
 import { game, recording } from "./validators";
 
 /**
@@ -87,6 +94,31 @@ async function frames(gameId: string, startingTime?: string): Promise<LolFrame[]
 const mark = (ms: number) =>
   new Date(Math.floor(ms / 10_000) * 10_000).toISOString().replace(".000Z", "Z");
 
+/** The day an event's last day must not lie before for its games to be filled in still. */
+const lately = (now: number) => new Date(now - BACKFILL - DAY).toISOString().slice(0, 10);
+
+/**
+ * The League matches being played, by key. Whether an event is one of League's top tiers is told
+ * by its id alone (`pandascore.store`): the events themselves are large and are not read. Tiers
+ * C and D keep the series and no more.
+ */
+export async function leagueLive(ctx: QueryCtx, now: number): Promise<string[]> {
+  const since = lately(now);
+  const league = new Map<string, boolean>();
+  const keys: string[] = [];
+  for (const { key, tournamentId } of await underWay(ctx, "ps-", undefined).take(500)) {
+    if (!league.has(tournamentId)) {
+      const row = await ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.eq("key", `league:${tournamentId}`))
+        .first();
+      league.set(tournamentId, !!row && row.hash >= since);
+    }
+    if (league.get(tournamentId)) keys.push(key);
+  }
+  return keys;
+}
+
 /** League matches that are being played, or were played lately and still lack their detail. */
 export const targets = internalQuery({
   args: {
@@ -95,47 +127,34 @@ export const targets = internalQuery({
     live: v.boolean(),
   },
   handler: async (ctx, { now, live: liveOnly }) => {
-    const since = new Date(now - BACKFILL - DAY).toISOString().slice(0, 10);
-    // Whether an event is one of League's top tiers, by its id alone (`pandascore.store`): the
-    // events themselves are large and are not read. Tiers C and D keep the series and no more.
-    // Asked of each event in question, and not of the whole list, which grows every season.
-    const league = new Map<string, boolean>();
-    const isLeague = async (id: string) => {
-      let known = league.get(id);
-      if (known === undefined) {
-        const row = await ctx.db
-          .query("digests")
-          .withIndex("by_key", (q) => q.eq("key", `league:${id}`))
-          .first();
-        known = !!row && row.hash >= since;
-        league.set(id, known);
-      }
-      return known;
-    };
-    // Only PandaScore's matches can be League's; told by their ids, so that the chess games
-    // being played, which are most of what is live, are not read once a minute.
-    const live = (
-      await ctx.db
+    const live: Doc<"matches">[] = [];
+    for (const key of await leagueLive(ctx, now)) {
+      const row = await ctx.db
         .query("matches")
-        .withIndex("by_live_and_key", (q) => q.eq("live", true).gte("key", "ps-").lt("key", "ps-￿"))
-        .take(500)
-    ).filter((row) => !row.minor);
-    // Looking through the days behind is the costly part, and is left to the half-hourly run.
-    const recent = liveOnly
-      ? []
-      : await ctx.db
-          .query("matches")
-          .withIndex("by_minor_and_live_and_at", (q) =>
-            q
-              .eq("minor", undefined)
-              .eq("live", false)
-              .gte("at", now - BACKFILL)
-              .lte("at", now),
-          )
-          .take(2000);
-    const wanted = [];
-    for (const row of [...live, ...recent])
-      if (row.key.startsWith("ps-") && (await isLeague(row.doc.tournamentId))) wanted.push(row);
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      if (row) live.push(row);
+    }
+    // Looking through the days behind is the costly part, and is left to the three-hourly run.
+    const recent: Doc<"matches">[] = [];
+    if (!liveOnly) {
+      const since = lately(now);
+      const named = await ctx.db
+        .query("digests")
+        .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:\uffff"))
+        .take(4000);
+      const events = named
+        .filter((row) => row.hash >= since)
+        .map((row) => row.key.slice("league:".length));
+      for await (const row of matchesOf(ctx, new Set(events), {
+        from: now - BACKFILL,
+        to: now,
+        now,
+      }))
+        recent.push(row);
+      recent.reverse();
+    }
+    const wanted = [...live, ...recent];
     const named = wanted.filter(
       (row) => row.doc.sides.length === 2 && row.doc.sides.every((s) => s.competitorId),
     );

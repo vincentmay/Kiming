@@ -24,6 +24,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { deleteShown, insertShown, patchShown } from "./changes";
+import { underWay } from "./fixtures";
 import type { LiveGame } from "@bearing/domain/predict";
 import { fedOf, noteLive, ratingsOf } from "./chessLive";
 import { noteMatch } from "./forecasts";
@@ -700,18 +701,13 @@ export const refreshPlan = internalQuery({
 async function toursToLook(ctx: QueryCtx) {
   // The lower tiers' games are left to their own gentle look (`minor`): asking Lichess
   // about them every half minute is not what they are kept for.
-  const rows = await ctx.db
-    .query("matches")
-    .withIndex("by_minor_and_live_and_key", (q) =>
-      q.eq("minor", undefined).eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
-    )
-    .take(500);
+  const rows = await underWay(ctx, "lichess-", undefined).take(500);
   const tours = new Map<string, Set<string>>();
-  for (const { doc } of rows) {
-    if (!doc.tournamentId.startsWith("lichess-")) continue;
-    const tour = doc.tournamentId.slice("lichess-".length);
+  for (const { tournamentId, roundId } of rows) {
+    if (!tournamentId.startsWith("lichess-")) continue;
+    const tour = tournamentId.slice("lichess-".length);
     const rounds = tours.get(tour) ?? new Set<string>();
-    if (doc.roundId?.startsWith("lichess-")) rounds.add(doc.roundId.slice("lichess-".length));
+    if (roundId.startsWith("lichess-")) rounds.add(roundId.slice("lichess-".length));
     tours.set(tour, rounds);
   }
   const now = Date.now();
@@ -1065,17 +1061,15 @@ export const orphans = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_live_and_key", (q) =>
-        q.eq("live", true).gte("key", "lichess-").lt("key", "lichess-￿"),
-      )
-      .take(500);
+    const rows = [
+      ...(await underWay(ctx, "lichess-", undefined).take(500)),
+      ...(await underWay(ctx, "lichess-", true).take(500)),
+    ];
     const byEvent = new Map<string, string[]>();
     for (const row of rows) {
-      const list = byEvent.get(row.doc.tournamentId) ?? [];
+      const list = byEvent.get(row.tournamentId) ?? [];
       list.push(row.key);
-      byEvent.set(row.doc.tournamentId, list);
+      byEvent.set(row.tournamentId, list);
     }
     let settled = 0;
     for (const [tournamentId, ids] of byEvent) {

@@ -933,6 +933,13 @@ minutes only what changed since is read and added to it: each write to one of it
 in `changes` with the write itself (`convex/changes.ts`), and the app lays the changes over the
 whole (`withChanges` in the domain's `freshness.ts`).
 
+The jobs that look through many matches to find a few (the job of every minute, the alerts, the
+calendars, the League and Dota details, the head-to-head) read a short row of each instead of the
+match with every move and line in it: `fixtures`, one row of about 300 bytes for each match of
+the weeks around now, written only when what it says changes (`convex/fixtures.ts`). It took the
+place of four indexes on `matches`, each of which was a full copy of the table and was written
+with every move.
+
 In December 2026 crawlers reading page after page became the largest reader: each page asked the
 store about ten questions, and had a picture drawn that was then kept for good. Since 2026-12-22 a
 page and its preview are one question (`seo.page`), a team's or a player's coming matches come from

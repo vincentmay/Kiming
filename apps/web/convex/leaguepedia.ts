@@ -24,6 +24,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { patchShown } from "./changes";
+import { matchesOf } from "./fixtures";
 import { keepPerfMaps } from "./performance";
 import { game, tournament } from "./validators";
 
@@ -134,7 +135,7 @@ const entered = (g: { lines?: { playerId: string }[]; draft?: { bans: unknown[][
 
 /** Finished League series that still lack the wiki's record, the latest first. */
 export const targets = internalQuery({
-  args: { from: v.number(), to: v.number() },
+  args: { from: v.number(), to: v.number(), now: v.number() },
   returns: v.array(
     v.object({
       key: v.string(),
@@ -152,7 +153,7 @@ export const targets = internalQuery({
       ),
     }),
   ),
-  handler: async (ctx, { from, to }) => {
+  handler: async (ctx, { from, to, now }) => {
     // League events of the top tiers, by id (`pandascore.store`); tiers C and D keep the series.
     const named = await ctx.db
       .query("digests")
@@ -162,22 +163,16 @@ export const targets = internalQuery({
     const league = new Set(
       named.filter((row) => row.hash >= since).map((row) => row.key.slice("league:".length)),
     );
-    const rows = await ctx.db
-      .query("matches")
-      .withIndex("by_minor_and_live_and_at", (q) =>
-        q.eq("minor", undefined).eq("live", false).gte("at", from).lte("at", to),
+    const wanted: Doc<"matches">[] = [];
+    for await (const row of matchesOf(ctx, league, { from, to, now })) {
+      if (
+        row.doc.sides.length === 2 &&
+        row.doc.sides.every((s) => s.competitorId) &&
+        row.doc.games.some((g) => g.status === "finished" && !entered(g))
       )
-      .order("desc")
-      .take(1500);
-    const wanted = rows
-      .filter(
-        (row) =>
-          league.has(row.doc.tournamentId) &&
-          row.doc.sides.length === 2 &&
-          row.doc.sides.every((s) => s.competitorId) &&
-          row.doc.games.some((g) => g.status === "finished" && !entered(g)),
-      )
-      .slice(0, SERIES_PER_RUN);
+        wanted.push(row);
+      if (wanted.length === SERIES_PER_RUN) break;
+    }
     if (!wanted.length) return [];
 
     // Only the two sides of each series and everyone who has played for them.
@@ -318,6 +313,7 @@ export const enrich = internalAction({
     const wanted: Target[] = await ctx.runQuery(internal.leaguepedia.targets, {
       from: now - days * DAY,
       to,
+      now,
     });
     if (!wanted.length) return null;
 
