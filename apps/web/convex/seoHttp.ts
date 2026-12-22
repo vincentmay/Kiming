@@ -8,14 +8,14 @@
 // Asked by the app's own server at Cloudflare (`functions/_middleware.ts`), which keeps each
 // answer for as long as `Cache-Control` here says.
 //
-// The matches being played and still to come are not read for this: they are the parts of the
-// world's snapshot (`world.live`, `world.matchSpan`, see `edge.ts`) that the store already
-// works out for every screen and keeps, asked for here by the same names. They hold the events
-// every screen reads at once (tiers S to B); a team that plays only below them has its page
-// without its coming matches.
+// The matches being played and still to come, for the first page, the schedule and the sitemap
+// of what is on, are the parts of the world's snapshot (`world.live`, `world.matchSpan`) that
+// the store works out and keeps for every screen, asked for here by the same names. A team's or
+// a player's page needs a few of those to come and is asked for far more often: it takes them
+// from a small row of their own (`seo.coming`). Both hold the events every screen reads at once
+// (tiers S to B); a team that plays only below them has its page without its coming matches.
 import type { Match } from "@bearing/domain";
 import { DAY, eventsSince, matchSpans, matchesSince } from "@bearing/domain/freshness";
-import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { SEASONS } from "@bearing/domain/seasons";
 import {
   type FrontData,
@@ -34,24 +34,16 @@ import {
   sitemapOf,
   upcomingSection,
 } from "@bearing/domain/seo";
-import type { FunctionReturnType } from "convex/server";
+import { PAGE_KEPT, SHARE_KINDS, type ShareKind } from "@bearing/domain/share";
 import { api, internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
-import {
-  type ShareCard,
-  type ShareKind,
-  SHARE_KINDS,
-  TICK,
-  previewAge,
-  previewOf,
-} from "./shareCard";
-
-type Found = FunctionReturnType<typeof internal.seo.match>;
+import { LOOK_AGAIN, clockOf, isPage } from "./seo";
+import { LATE, type ShareCard, TICK, previewOf } from "./shareCard";
 
 /**
  * Where the site answered from, as it says: the address it is known by, or a copy of it on
  * Cloudflare's own addresses for the project or on a developer's machine. It is used for one
- * thing, the address of a preview's picture, which a copy serves itself. Any other name is
+ * thing, the address of a preview's standing picture, which a copy serves itself. Any other name is
  * taken for the site's own: the pages are written with the site's address whoever asks, so a
  * made-up name has nothing worked out for it.
  */
@@ -84,41 +76,41 @@ const later = () =>
   });
 
 /** What a preview of the page says, and its picture. */
-type Preview = ReturnType<typeof previewOf> & { image: string; keep: number };
+type Preview = ReturnType<typeof previewOf>;
 
 /**
- * The preview of the page the site names (`share=<kind>/<id>`, the id as it stands in an
- * address): the same card the picture is drawn from (`share.ts`). A comparison and a ranking
- * opened on one of its tables have a card of their own, which the page's path does not say;
- * so the site says which card it means.
+ * The card the site names (`share=<kind>/<id>`, the id as it stands in an address). A comparison
+ * and a ranking opened on one of its tables have a card of their own, which the page's path does
+ * not say; so the site says which card it means.
  */
-async function previewFor(ctx: ActionCtx, origin: string, url: URL): Promise<Preview | null> {
+function shareOf(url: URL): { kind: ShareKind; id: string } | undefined {
   const given = url.searchParams.get("share") ?? "";
   const cut = given.indexOf("/");
   const kind = given.slice(0, cut) as ShareKind;
   const raw = given.slice(cut + 1);
   if (cut < 1 || !SHARE_KINDS.includes(kind) || !raw || raw.length > 300 || raw.includes("/"))
-    return null;
-  let id: string;
+    return undefined;
   try {
-    id = decodeURIComponent(raw);
+    return { kind, id: decodeURIComponent(raw) };
   } catch {
-    return null;
+    return undefined;
   }
-  const now = Math.floor(Date.now() / TICK) * TICK;
-  const found = await ctx.runQuery(internal.share.card, { kind, id, now });
-  if (!found) return null;
-  const card = found.card as ShareCard;
-  return {
-    ...previewOf(card, found.hash),
-    image: `${origin}/og/${kind}/${raw}.jpg?v=${found.hash}`,
-    keep: previewAge(card),
-  };
 }
 
-/** What the site is given for one address: the page written out, its preview, or both. */
-function told(page: SeoPage | null, preview: Preview | null): Response {
+/**
+ * What the site is given for one address: the page written out, its preview, or both. A page
+ * that hardly changes any more (`settled`) may be kept for weeks, any other for as long as the
+ * shorter of the two allows.
+ */
+function told(page: SeoPage | null, preview: Preview | null, settled = false): Response {
   const { keep: previewKeep, ...share } = preview ?? { keep: Infinity };
+  // An event is described with its picture: its source's, else the one of its preview.
+  const image = (d: Record<string, unknown>) =>
+    d["@type"] === "SportsEvent" &&
+    preview &&
+    (!d.image || String(d.image).startsWith(`${SITE}/share/`))
+      ? { ...d, image: preview.image }
+      : d;
   const body = {
     page: page && {
       path: page.path,
@@ -126,19 +118,11 @@ function told(page: SeoPage | null, preview: Preview | null): Response {
       description: page.head.description,
       noindex: !!page.head.noindex,
       html: page.html,
-      // An event is described with its picture, which is the page's preview.
-      data: page.data.map((d) =>
-        d["@type"] === "SportsEvent" && !d.image && preview ? { ...d, image: preview.image } : d,
-      ),
+      data: page.data.map(image),
     },
     share: preview ? share : null,
   };
-  return json(body, 200, Math.min(page?.keep ?? 3600, previewKeep));
-}
-
-/** The store's own clock: the sample lives at its pinned moment, moved on since it was loaded. */
-function clockOf(sample: number | null, now: number): number {
-  return sample === null ? now : Date.parse(SAMPLE_NOW) + (now - sample);
+  return json(body, 200, settled ? PAGE_KEPT : Math.min(page?.keep ?? 3600, previewKeep));
 }
 
 /**
@@ -267,47 +251,29 @@ async function front(ctx: ActionCtx, path: "/" | "/schedule"): Promise<Response>
   return told(path === "/" ? homePage(SITE, data) : schedulePage(SITE, data), null);
 }
 
-/** A team's or a player's coming matches put into their page, where it has a place for them. */
-async function withUpcoming(ctx: ActionCtx, page: SeoPage, follow: string[]): Promise<SeoPage> {
+/** The matches still to come, as they were last read, or read anew where that is long ago. */
+async function ahead(ctx: ActionCtx, now: number) {
+  const kept = await ctx.runQuery(internal.seo.coming, {});
+  return kept && kept.at <= now - LOOK_AGAIN ? ctx.runMutation(internal.seo.look, { now }) : kept;
+}
+
+/** The first of the coming matches that one of `follow` plays, put into their page. */
+async function withUpcoming(
+  ctx: ActionCtx,
+  page: SeoPage,
+  follow: string[],
+  next: Match[],
+  disciplines: { id: string; name: string }[],
+): Promise<SeoPage> {
   if (!page.html.includes(UPCOMING_MARK)) return page;
-  const now = Date.now();
-  const base = await ctx.runQuery(internal.seo.base, {});
-  let section = "";
-  if (base) {
-    const clock = clockOf(base.sample, now);
-    const [all, open] = await Promise.all([
-      matchesFrom(ctx, base.sample, now, clock),
-      openEvents(ctx, base.sample, now),
-    ]);
-    const mine = (m: Match) =>
-      m.sides.some((s) => s.competitorId && follow.includes(s.competitorId));
-    const next = all.settled
-      .filter(coming(clock))
-      .filter(mine)
-      .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
-      .slice(0, 8);
-    const lines = [...all.live.filter(mine).slice(0, 3), ...next];
-    section = upcomingSection(await rows(ctx, lines, gamesOf(base.disciplines), open));
-  }
+  const mine = next.filter((m) => playsIn(m, follow)).slice(0, 8);
+  const section = upcomingSection(await rows(ctx, mine, gamesOf(disciplines), []));
   // Put in as it is: a name with a "$" in it is not a pattern.
   return { ...page, html: page.html.replace(UPCOMING_MARK, () => section) };
 }
 
-/** For how long an event's page may be kept: briefly while it runs, a day once it is over. */
-function eventKeep(span: { start: string; end: string }, now: number): number {
-  if (now < Date.parse(span.start)) return 3600;
-  return now > Date.parse(span.end) + DAY ? 86_400 : 900;
-}
-
-const QUERIES = {
-  match: internal.seo.match,
-  team: internal.seo.team,
-  player: internal.seo.player,
-  tournament: internal.seo.event,
-  ranking: internal.seo.ranking,
-  org: internal.seo.org,
-  season: internal.seo.season,
-} as const;
+const playsIn = (m: Match, ids: string[]) =>
+  m.sides.some((s) => s.competitorId && ids.includes(s.competitorId));
 
 export const page = httpAction(async (ctx, request) => {
   const url = new URL(request.url);
@@ -316,52 +282,68 @@ export const page = httpAction(async (ctx, request) => {
   if (!path.startsWith("/") || path.length > 300) return json({ missing: true }, 404, 0);
 
   if (path === "/" || path === "/schedule") return front(ctx, path);
-  if (path === "/rankings") {
-    const found: Found = await ctx.runQuery(internal.seo.rankings, {});
-    return found.state === "ok" ? told(found.page, null) : later();
-  }
-  const fixed = plainPage(path);
+  const share = shareOf(url);
+  const clock = Date.now();
+  const now = Math.floor(clock / TICK) * TICK;
+  const fixed = path === "/rankings" ? null : plainPage(path);
   if (fixed) {
     // A comparison is the one such page with a card: it is titled by who is compared.
-    const card = await previewFor(ctx, origin, url);
-    const head = card?.title
-      ? { ...fixed.head, title: `${card.title} · Kiming`, description: card.description ?? "" }
+    if (!share) return told(fixed, null);
+    const { found, card } = await ctx.runQuery(internal.seo.page, { share, now });
+    if (found?.state === "loading") return later();
+    const preview = card && previewOf(card as ShareCard, origin, share.id);
+    const head = preview?.title
+      ? {
+          ...fixed.head,
+          title: `${preview.title} · Kiming`,
+          description: preview.description ?? "",
+        }
       : fixed.head;
-    return told({ ...fixed, head }, card);
+    return told({ ...fixed, head }, preview);
   }
 
-  const { kind, id } = partsOf(path);
+  const parts = path.split("/").length;
+  const { kind, id } = path === "/rankings" ? { kind: "rankings", id: "all" } : partsOf(path);
   // A game of the chess archive is a page the app reads from the history files (R2), not from
   // the store: nothing is written out for it, and nothing says it is not there.
-  if (kind === "game" && /^[A-Za-z0-9_-]{8,16}$/.test(id ?? "") && path.split("/").length === 3)
+  if (kind === "game" && /^[A-Za-z0-9_-]{8,16}$/.test(id ?? "") && parts === 3)
     return json({ page: null, share: null }, 200, 86_400);
-  // So is a game's eras, for a game Kiming follows.
-  if (kind === "eras" && id && path.split("/").length === 3) {
-    const known = await ctx.runQuery(internal.seo.followed, { id });
-    if (known === "loading") return later();
-    return known ? json({ page: null, share: null }, 200, 3600) : json({ missing: true }, 404, 600);
-  }
   // Only a kind of page there is: not whatever else an object answers to by name.
-  const query = Object.hasOwn(QUERIES, kind) ? QUERIES[kind as keyof typeof QUERIES] : undefined;
-  if (!query || !id || path.split("/").length !== 3) return json({ missing: true }, 404, 3600);
-  const found: Found = await ctx.runQuery(query, { id });
-  if (found.state === "loading") return later();
-  if (found.state === "missing") {
-    // A chess player the store has in no event is still a page: the app looks them up in
-    // FIDE's list. So is a club the app puts together from its teams' names. Nothing is
-    // written out for such a page, and nothing says it is not there; it may have a preview.
-    if ((kind === "player" && /^fide-\d+$/.test(id)) || kind === "org") {
-      const only = await previewFor(ctx, origin, url);
-      return only ? told(null, only) : json({ page: null, share: null }, 200, 3600);
-    }
-    return json({ missing: true }, 404, 600);
-  }
-  const [whole, preview] = await Promise.all([
-    found.follow ? withUpcoming(ctx, found.page, found.follow) : found.page,
-    previewFor(ctx, origin, url),
-  ]);
-  return told(found.span ? { ...whole, keep: eventKeep(found.span, Date.now()) } : whole, preview);
+  if (!isPage(kind) || !id || (parts !== 3 && path !== "/rankings"))
+    return json({ missing: true }, 404, 3600);
+
+  const next = kind === "team" || kind === "player" ? await ahead(ctx, clock) : undefined;
+  if (next === null) return later();
+  const at = next ? clockOf(next.sample, clock) : 0;
+  const after = (time: number) =>
+    ((next?.matches ?? []) as Match[]).filter((m) => Date.parse(m.scheduledAt) > time);
+  const { found, card, picture } = await ctx.runQuery(internal.seo.page, {
+    page: { kind, id },
+    share,
+    now,
+    // A team's own only, so that the store's answer for a page does not hang on all the others.
+    ahead: kind === "team" ? after(at).filter((m) => playsIn(m, [id])) : undefined,
+  });
+  if (!found || found.state === "loading") return later();
+  if (found.state === "missing") return json({ missing: true }, 404, 600);
+  const preview = card && share ? previewOf(card as ShareCard, origin, share.id, picture) : null;
+  // Nothing is written out for a page the app makes up itself; it may have a preview.
+  if (found.state === "app")
+    return preview ? told(null, preview) : json({ page: null, share: null }, 200, 3600);
+  const whole =
+    found.follow && next
+      ? // One that began a while ago may still be on.
+        await withUpcoming(ctx, found.page, found.follow, after(at - LATE), next.disciplines)
+      : (found.page as SeoPage);
+  return told(whole, preview, found.settled);
 });
+
+/**
+ * How many lists of matches the sitemap names: the latest, some twenty thousand matches. The
+ * older ones are still reached by the links from the pages of teams, players and events; named
+ * here, a hundred thousand old matches would be most of what a search engine comes to read.
+ */
+const MATCH_LISTS = 4;
 
 const STATIC_PATHS = ["/", "/schedule", "/rankings"];
 
@@ -414,7 +396,11 @@ export const sitemap = httpAction(async (ctx, request) => {
       sitemapIndexOf(SITE, [
         "pages",
         "now",
-        ...lists.flatMap((l) => Array.from({ length: l.count }, (_, n) => `${l.kind}-${n}`)),
+        ...lists.flatMap((l) =>
+          Array.from({ length: l.count }, (_, n) => `${l.kind}-${n}`).slice(
+            l.kind === "match" ? -MATCH_LISTS : 0,
+          ),
+        ),
       ]),
       6 * 3600,
     );

@@ -933,6 +933,12 @@ minutes only what changed since is read and added to it: each write to one of it
 in `changes` with the write itself (`convex/changes.ts`), and the app lays the changes over the
 whole (`withChanges` in the domain's `freshness.ts`).
 
+In December 2026 crawlers reading page after page became the largest reader: each page asked the
+store about ten questions, and had a picture drawn that was then kept for good. Since 2026-12-22 a
+page and its preview are one question (`seo.page`), a team's or a player's coming matches come from
+one small row (`seo.coming`), the pages every other one leads to are asked for once for all of
+Cloudflare's locations, and link pictures are drawn ahead, 48 a day at most, and read from R2.
+
 ## Before going public
 
 Licensing decides what can be shown publicly, and most sources Kiming has are free only while

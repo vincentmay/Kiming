@@ -483,8 +483,11 @@ describe("the search engines' page", () => {
         blitz: [{ id: "fide-2016192", rank: 1, rating: 2880 }],
       });
     });
-    const found = await t.query(internal.seo.ranking, { id: "chess" });
-    if (found.state !== "ok") throw new Error(found.state);
+    const { found } = await t.query(internal.seo.page, {
+      page: { kind: "ranking", id: "chess" },
+      now: 0,
+    });
+    if (found?.state !== "ok") throw new Error(found?.state);
     expect(found.page.html).toContain("FIDE rating");
     expect(found.page.html).toContain("FIDE blitz rating");
     expect(found.page.html).toContain('href="/player/fide-2016192"');

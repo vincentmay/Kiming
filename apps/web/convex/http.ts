@@ -1,20 +1,11 @@
 import { matchEntry, writeCalendar } from "@bearing/domain/calendar";
 import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
 import { webhook as clerkWebhook } from "./clerk";
 import { worldChanges, worldSnapshot } from "./edge";
 import { page as seoPage, sitemap } from "./seoHttp";
-import {
-  type ShareCard,
-  type ShareKind,
-  SHARE_KINDS,
-  TICK,
-  previewAge,
-  previewOf,
-} from "./shareCard";
 
 /**
  * What the backend answers at plain addresses, outside the app: calendars, as iCalendar files.
@@ -28,8 +19,8 @@ import {
  * The app offers the calendars of a team, a player and an event no more (an account has one
  * calendar of everything it follows); they keep working for whoever subscribed to one.
  *
- * what a shared page shows in a preview (/share/), and the snapshot of the world that the
- * edge keeps for everyone (/world.json); see below.
+ * Besides them the snapshot of the world that the edge keeps for everyone (/world.json), and the
+ * pages written out with what a preview of each says (/seo); see below.
  *
  * Nobody signs in to read one: a calendar app cannot. The account's calendar is found by its
  * secret, which only the account has (see `calendars.ts`).
@@ -137,59 +128,6 @@ http.route({
         "Cache-Control": `${kind === "me" ? "private" : "public"}, max-age=900`,
       },
     });
-  }),
-});
-
-// ---- Shared pages ----
-
-/** A picture that is out of date is still shown for this long, so that a live score is not drawn anew on every point. */
-const FRESH_ENOUGH = 2 * 60_000;
-
-/**
- * GET /share/<kind>/<id>.json: what a preview of the page says, and where its picture is.
- * GET /share/<kind>/<id>.jpg: the picture. `.png`, the address of the pictures before they were
- * JPEG, answers the same, so that links shared before still show one.
- */
-http.route({
-  pathPrefix: "/share/",
-  method: "GET",
-  handler: httpAction(async (ctx, request) => {
-    const path = new URL(request.url).pathname.slice("/share/".length);
-    const m = path.match(/^([a-z]+)\/(.+)\.(json|jpg|png)$/);
-    const kind = m?.[1] as ShareKind | undefined;
-    if (!m || !kind || !SHARE_KINDS.includes(kind))
-      return new Response("Not found", { status: 404 });
-    let id: string;
-    try {
-      id = decodeURIComponent(m[2]!);
-    } catch {
-      return new Response("Not found", { status: 404 });
-    }
-    if (id.length > 300) return new Response("Not found", { status: 404 });
-    const now = Math.floor(Date.now() / TICK) * TICK;
-    const found = await ctx.runQuery(internal.share.card, { kind, id, now });
-    if (!found) return new Response("Not found", { status: 404 });
-    const card = found.card as ShareCard;
-    const headers = { "Cache-Control": `public, max-age=${previewAge(card)}` };
-
-    if (m[3] === "json") return Response.json(previewOf(card, found.hash), { headers });
-
-    const key = `${kind}:${id}`;
-    const kept = await ctx.runQuery(internal.share.kept, { key });
-    let file: Id<"_storage"> | undefined =
-      kept && (kept.hash === found.hash || Date.now() - kept.at < FRESH_ENOUGH)
-        ? kept.file
-        : undefined;
-    file ??= await ctx.runAction(internal.shareRender.render, {
-      key,
-      hash: found.hash,
-      card,
-    });
-    const blob = await ctx.storage.get(file);
-    if (!blob) return new Response("Not found", { status: 404 });
-    // A picture kept from before the pictures were JPEG says what it is.
-    const type = blob.type || "image/jpeg";
-    return new Response(blob, { headers: { ...headers, "Content-Type": type } });
   }),
 });
 

@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
+import { PAGE_KEPT } from "@bearing/domain/share";
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import schema from "./schema";
-import { SHARD } from "./seo";
+import { type PageKind, LOOK_AGAIN, SHARD } from "./seo";
 
 const modules = import.meta.glob("./**/*.ts");
 
@@ -18,6 +19,10 @@ async function sampleStore() {
   return t;
 }
 
+/** What the store says of one page. */
+const pageOf = async (t: Awaited<ReturnType<typeof sampleStore>>, kind: PageKind, id: string) =>
+  (await t.query(internal.seo.page, { page: { kind, id }, now: Date.now() })).found!;
+
 async function rows(t: Awaited<ReturnType<typeof sampleStore>>) {
   return t.run(async (ctx) => ({
     competitors: await ctx.db.query("competitors").take(5000),
@@ -29,7 +34,7 @@ async function rows(t: Awaited<ReturnType<typeof sampleStore>>) {
 describe("a page written out", () => {
   test("an empty store says nothing about any page", async () => {
     const t = convexTest(schema, modules);
-    expect(await t.query(internal.seo.team, { id: "x" })).toEqual({ state: "loading" });
+    expect(await pageOf(t, "team", "x")).toEqual({ state: "loading" });
     expect(await t.query(internal.seo.base, {})).toBeNull();
   });
 
@@ -37,14 +42,14 @@ describe("a page written out", () => {
     const t = await sampleStore();
     const { competitors } = await rows(t);
     const player = competitors.find((c) => c.doc.kind === "player")!;
-    expect(await t.query(internal.seo.team, { id: "nobody" })).toEqual({
+    expect(await pageOf(t, "team", "nobody")).toEqual({
       state: "missing",
     });
-    expect(await t.query(internal.seo.team, { id: player.key })).toEqual({
+    expect(await pageOf(t, "team", player.key)).toEqual({
       state: "missing",
     });
-    expect(await t.query(internal.seo.match, { id: "none" })).toEqual({ state: "missing" });
-    expect(await t.query(internal.seo.ranking, { id: "golf" })).toEqual({
+    expect(await pageOf(t, "match", "none")).toEqual({ state: "missing" });
+    expect(await pageOf(t, "ranking", "golf")).toEqual({
       state: "missing",
     });
   });
@@ -53,7 +58,7 @@ describe("a page written out", () => {
     const t = await sampleStore();
     const { competitors } = await rows(t);
     const team = competitors.find((c) => c.doc.kind === "team")!;
-    const found = await t.query(internal.seo.team, { id: team.key });
+    const found = await pageOf(t, "team", team.key);
     if (found.state !== "ok") throw new Error(found.state);
     expect(found.page.path).toBe(`/team/${team.key}`);
     expect(found.page.html).toContain("<h1>");
@@ -67,7 +72,7 @@ describe("a page written out", () => {
     const match = matches.find(
       (m) => m.doc.status === "finished" && m.doc.sides.every((s) => s.competitorId),
     )!;
-    const found = await t.query(internal.seo.match, { id: match.key });
+    const found = await pageOf(t, "match", match.key);
     if (found.state !== "ok") throw new Error(found.state);
     expect(found.page.html).toContain(`href="/tournament/${match.doc.tournamentId}"`);
     for (const side of match.doc.sides.slice(0, 2))
@@ -80,10 +85,10 @@ describe("a page written out", () => {
     const t = await sampleStore();
     const { tournaments } = await rows(t);
     for (const { key } of tournaments.slice(0, 4)) {
-      const found = await t.query(internal.seo.event, { id: key });
+      const found = await pageOf(t, "tournament", key);
       expect(found.state, key).toBe("ok");
     }
-    const all = await t.query(internal.seo.rankings, {});
+    const all = await pageOf(t, "rankings", "all");
     expect(all.state).toBe("ok");
   });
 });
@@ -271,9 +276,78 @@ describe("what the site is told over HTTP", () => {
     expect(body.page.path).toBe(`/team/${team}`);
     expect(JSON.stringify(body.page.data)).toContain(`https://kiming.vincentmay.com/team/${team}`);
     expect(JSON.stringify(body)).not.toContain("somewhere.example");
-    expect(body.share.image).toMatch(
-      new RegExp(`^https://kiming\\.vincentmay\\.com/og/team/${team}\\.jpg\\?v=`),
+    // No picture has been drawn for it: the preview shows the standing one of its kind.
+    expect(body.share.image).toBe("https://kiming.vincentmay.com/share/team.jpg");
+  });
+
+  test("a page shows the picture drawn for it, a settled one the picture of its kind", async () => {
+    const t = await sampleStore();
+    const { matches } = await rows(t);
+    const row = matches.find(
+      (m) => m.doc.status === "finished" && m.doc.sides.every((s) => s.competitorId),
+    )!;
+    const id = row.key;
+    const image = async (daysAgo: number) => {
+      const scheduledAt = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+      await t.run((ctx) => ctx.db.patch("matches", row._id, { doc: { ...row.doc, scheduledAt } }));
+      const items = [{ kind: "match" as const, id }];
+      const [due] = await t.query(internal.share.stale, { items, now: Date.now() });
+      await t.mutation(internal.share.keep, { kind: "match", id, hash: due!.hash });
+      const { body } = await ask(t, `path=/match/${id}&share=match/${id}`);
+      const event = body.page.data.find((d: any) => d["@type"] === "SportsEvent");
+      if (event) expect(event.image).toBe(body.share.image);
+      return [body.share.image, due!.hash];
+    };
+    const [own, hash] = await image(1);
+    expect(own).toBe(`https://history.kiming.vincentmay.com/share/match/${id}.${hash}.jpg`);
+    // Its page is kept for longer than the picture is.
+    expect((await image(30))[0]).toBe("https://kiming.vincentmay.com/share/match.jpg");
+  });
+
+  test("a team's coming matches are read once for all pages, and again when that is long ago", async () => {
+    const t = await sampleStore();
+    const { matches, competitors } = await rows(t);
+    const kept = async () => (await t.query(internal.seo.coming, {}))!;
+    expect(await kept()).toMatchObject({ at: 0, matches: [] });
+    const now = Date.now();
+    const seen = (await t.mutation(internal.seo.look, { now }))!;
+    const side = seen.matches.flatMap((m) => m.sides).find((s) => s.competitorId)!.competitorId!;
+    const { kind } = competitors.find((c) => c.key === side)!.doc;
+    const { body } = await ask(t, `path=/${kind}/${side}&share=${kind}/${side}`);
+    expect(body.page.html).toContain("Upcoming matches");
+    expect(body.page.html).toContain(`href="/match/`);
+    // Another page in the same two hours reads what is kept; later ones have it read anew.
+    await t.run(async (ctx) => {
+      for (const m of matches) await ctx.db.delete("matches", m._id);
+    });
+    expect((await t.mutation(internal.seo.look, { now: now + 1000 }))!.matches).toEqual(
+      seen.matches,
     );
+    expect((await t.mutation(internal.seo.look, { now: now + LOOK_AGAIN }))!.matches).toEqual([]);
+  });
+
+  test("a match long over may be kept for weeks, one just over for a day at most", async () => {
+    const t = await sampleStore();
+    const { matches } = await rows(t);
+    const id = matches.find((m) => m.doc.status === "finished")!.key;
+    const keptFor = async () =>
+      Number(
+        /max-age=(\d+)/.exec(
+          (await ask(t, `path=/match/${id}&share=match/${id}`)).answer.headers.get(
+            "Cache-Control",
+          )!,
+        )![1],
+      );
+    const played = async (ago: number) =>
+      t.run(async (ctx) => {
+        const row = matches.find((m) => m.key === id)!;
+        const scheduledAt = new Date(Date.now() - ago * 86_400_000).toISOString();
+        await ctx.db.patch("matches", row._id, { doc: { ...row.doc, scheduledAt } });
+      });
+    await played(1);
+    expect(await keptFor()).toBe(86_400);
+    await played(30);
+    expect(await keptFor()).toBe(PAGE_KEPT);
   });
 
   test("the first page and the schedule, with what is on", async () => {

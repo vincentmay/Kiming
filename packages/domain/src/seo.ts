@@ -20,6 +20,7 @@ import type {
   Team,
   Tournament,
 } from "./model.ts";
+import { standingUrl } from "./share.ts";
 
 export const BRAND = "Kiming";
 
@@ -532,13 +533,6 @@ function placed(data: Record<string, unknown>[]): Record<string, unknown>[] {
   return data.filter((d) => d["@type"] !== "SportsEvent" || !!d.location);
 }
 
-/**
- * The picture a page is shared with (`/og/<kind>/<id>.jpg`, drawn by the backend): the image
- * search engines ask an event for when its source has none.
- */
-const sharePicture = (origin: string, kind: "match" | "tournament", id: string) =>
-  `${origin}/og/${kind}/${encodeURIComponent(id)}.jpg`;
-
 // ---- Pages ----
 
 export interface MatchData {
@@ -674,7 +668,9 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
     startDate: match.scheduledAt,
     eventStatus: status,
     sport: d?.name,
-    image: sharePicture(origin, "match", match.id),
+    // Search engines ask an event for a picture. Where the page has one of its own, the backend
+    // puts it in this one's place (`convex/seoHttp.ts`).
+    image: standingUrl(origin, "match"),
     ...eventPlace(event),
     ...(event.organizer ? { organizer: { "@type": "Organization", name: event.organizer } } : {}),
     competitor: sides.flatMap((c) => (c ? [sportsTeam(origin, c)] : [])),
@@ -689,7 +685,7 @@ export function matchPage(origin: string, data: MatchData): SeoPage {
       startDate: event.start,
       endDate: event.end,
       eventStatus: "https://schema.org/EventScheduled",
-      image: event.image ?? sharePicture(origin, "tournament", event.id),
+      image: event.image ?? standingUrl(origin, "tournament"),
       ...eventPlace(event),
     },
   };
@@ -1051,7 +1047,7 @@ export function eventPage(origin: string, data: EventData): SeoPage {
         endDate: event.end,
         eventStatus: "https://schema.org/EventScheduled",
         sport: d?.name,
-        image: event.image ?? sharePicture(origin, "tournament", event.id),
+        image: event.image ?? standingUrl(origin, "tournament"),
         ...eventPlace(event),
         ...(event.organizer
           ? { organizer: { "@type": "Organization", name: event.organizer } }
@@ -1195,7 +1191,7 @@ export function homePage(origin: string, data: FrontData): SeoPage {
         inLanguage: "en",
       },
     ],
-    keep: 600,
+    keep: 1800,
   };
 }
 
@@ -1211,7 +1207,7 @@ export function schedulePage(origin: string, data: FrontData): SeoPage {
     section("Events", eventLines(data.events)),
     ways(data.disciplines),
   ]);
-  return { path: "/schedule", head, html, data: [crumbs.data], keep: 900 };
+  return { path: "/schedule", head, html, data: [crumbs.data], keep: 1800 };
 }
 
 export interface RankingsData {
@@ -1330,6 +1326,12 @@ export function sitemapIndexOf(origin: string, names: string[]): string {
     .map((n) => `<sitemap><loc>${esc(`${origin}/sitemaps/${n}.xml`)}</loc></sitemap>`)
     .join("\n")}\n</sitemapindex>\n`;
 }
+
+/**
+ * The writing of the pages, by number: part of the name a written page is kept under at the
+ * edge, for up to two weeks. Raise it when what the pages say, or how, changes.
+ */
+export const WRITING = 1;
 
 /** The address of one thing, for a sitemap. */
 export function pathOf(kind: "match" | "team" | "player" | "tournament", id: string): string {

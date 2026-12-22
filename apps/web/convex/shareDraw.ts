@@ -26,8 +26,9 @@ const INNER = WIDTH - 2 * INSET;
 /** Where the card's own part begins, under the lockup, and where it ends. */
 const TOP = 132;
 const BOTTOM = HEIGHT - 52;
-/** JPEG quality: at 88 the sky shows no steps and the type no fringes. */
-const QUALITY = 88;
+/** JPEG quality: at 76 the sky shows no steps and the type no fringes, at three quarters of the
+ * size it has at 88. The pictures share a small room in the bucket (`share.ts`). */
+const QUALITY = 76;
 /** Under everything: the sky's deepest colour, so that nothing is ever transparent. */
 const GROUND = "#0D1C52";
 

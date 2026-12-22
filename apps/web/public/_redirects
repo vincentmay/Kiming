@@ -8,6 +8,7 @@
 /compare / 200
 /following / 200
 /following/add / 200
+/watch / 200
 /search / 200
 /settings / 200
 /sign-in / 200
@@ -23,3 +24,14 @@
 /ranking/* / 200
 /game/* / 200
 /eras/* / 200
+
+# The pictures of link previews used to be drawn when somebody asked for them here. Links shared
+# then still name these addresses: each shows the standing picture of its kind.
+/og/match/* /share/match.jpg 302
+/og/team/* /share/team.jpg 302
+/og/player/* /share/player.jpg 302
+/og/tournament/* /share/tournament.jpg 302
+/og/org/* /share/org.jpg 302
+/og/compare/* /share/compare.jpg 302
+/og/ranking/* /share/ranking.jpg 302
+/og/season/* /share/season.jpg 302

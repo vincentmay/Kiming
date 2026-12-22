@@ -41,8 +41,11 @@ export interface Bucket {
 
 export interface Context {
   request: Request;
-  /** `SHARED` is the bucket `kiming-history`, bound in the Pages project's settings. */
-  env: { CONVEX_SITE_URL?: string; SHARED?: Bucket };
+  /**
+   * `SHARED` is the bucket `kiming-history`, bound in the Pages project's settings;
+   * `KIMING_SHARE_KEY` the secret by which the backend may put pictures into it (`data/share/`).
+   */
+  env: { CONVEX_SITE_URL?: string; SHARED?: Bucket; KIMING_SHARE_KEY?: string };
   params: Record<string, string | string[]>;
   waitUntil(promise: Promise<unknown>): void;
 }

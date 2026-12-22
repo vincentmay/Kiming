@@ -19,29 +19,9 @@ import {
   winnerOf,
 } from "@bearing/domain";
 import { CLUB_ORGS, SEASONS, type Season, clubKey, seasonById } from "@bearing/domain/seasons";
+import { type ShareKind, pictureUrl, standingUrl } from "@bearing/domain/share";
 import type { QueryCtx } from "./_generated/server";
 import { stored } from "./meetings";
-
-export type ShareKind =
-  | "match"
-  | "team"
-  | "player"
-  | "tournament"
-  | "org"
-  | "compare"
-  | "ranking"
-  | "season";
-
-export const SHARE_KINDS: readonly ShareKind[] = [
-  "match",
-  "team",
-  "player",
-  "tournament",
-  "org",
-  "compare",
-  "ranking",
-  "season",
-];
 
 /** One side of a match, or the one a page is about. */
 export interface ShareFace {
@@ -69,6 +49,8 @@ export interface ShareFact {
   label: string;
   /** A small mark beside the value: a player's team, a club's team in a game. */
   image?: string;
+  /** True for the day only: said in the preview's words, left out of the picture. */
+  today?: boolean;
 }
 
 /** One place of a ranking's first three. */
@@ -91,11 +73,13 @@ export interface ShareCard {
   /** The line over the card: game, event, stage. */
   eyebrow: string;
   state?: "live" | "final" | "upcoming";
-  /** For what is still to come: its day and time, in UTC. */
+  /** Its day and time, in UTC: a match's, or an event's that is still to come. */
   when?: string;
   sides?: ShareFace[];
   score?: [string, string];
   scoreLine?: string;
+  /** How many games a match is over at most. */
+  bestOf?: number;
   hero?: ShareFace;
   name?: string;
   sub?: string;
@@ -107,19 +91,35 @@ export interface ShareCard {
  * How the pictures are drawn and stored. Part of every fingerprint, so that a change to the
  * drawing, or to the file format, has every picture drawn again rather than an old one served.
  */
-export const LOOK = "jpeg-2";
+export const LOOK = "jpeg-3";
 
 /** Ten minutes: the clock a card is read at is rounded to this, so that one asked for twice
  * in a few minutes is the same card. */
 export const TICK = 10 * 60_000;
 
 /** Three hours: a match still marked as to come this long after its time is taken as delayed. */
-const LATE = 3 * 3_600_000;
+export const LATE = 3 * 3_600_000;
 /** How far ahead a team's next match is looked for. */
 const AHEAD = 21 * 86_400_000;
 const STAFF = /coach|manager|analyst/i;
 /** League's positions, top to support: how its line-ups are written. */
 const POSITIONS = ["top", "jun", "jng", "mid", "bot", "adc", "sup"];
+
+/** The matches of tiers S to B still to come in the three weeks after `now`, in order. A row is
+ * small, its games not played yet; the bound is for a chess open whose boards are all set. */
+export async function matchesAhead(ctx: QueryCtx, now: number): Promise<Match[]> {
+  const rows = await ctx.db
+    .query("matches")
+    .withIndex("by_minor_and_live_and_at", (q) =>
+      q
+        .eq("minor", undefined)
+        .eq("live", false)
+        .gte("at", now - LATE)
+        .lt("at", now + AHEAD),
+    )
+    .take(1500);
+  return rows.map((r) => r.doc as Match).filter((m) => m.status === "scheduled" && !m.withdrawn);
+}
 
 type Rating = {
   team: string;
@@ -139,6 +139,8 @@ export class Reader {
   constructor(
     readonly ctx: QueryCtx,
     readonly now: number,
+    /** The matches ahead of the one page this reads for, where they are known. */
+    private readonly known?: Match[],
   ) {}
 
   private once<T>(key: string, read: () => Promise<T>): Promise<T> {
@@ -270,30 +272,13 @@ export class Reader {
   }
 
   /**
-   * The matches of tiers S to B being played now, then those still to come in the next three
-   * weeks, in order: where a team's next match is found. A few hundred small rows at most.
+   * The matches of tiers S to B still to come in the next three weeks, in order: where a
+   * team's next match is found. A few hundred small rows at most, unless whoever asks for one
+   * team's card has its matches at hand already (`known`, `seo.coming`).
    */
   ahead(): Promise<Match[]> {
-    return this.once("ahead", async () => {
-      const live = await this.ctx.db
-        .query("matches")
-        .withIndex("by_minor_and_live_and_at", (q) => q.eq("minor", undefined).eq("live", true))
-        .take(200);
-      const soon = await this.ctx.db
-        .query("matches")
-        .withIndex("by_minor_and_live_and_at", (q) =>
-          q
-            .eq("minor", undefined)
-            .eq("live", false)
-            .gte("at", this.now - LATE)
-            .lt("at", this.now + AHEAD),
-        )
-        .take(400);
-      return [
-        ...live.map((r) => r.doc as Match).filter((m) => m.status === "live"),
-        ...soon.map((r) => r.doc as Match).filter((m) => m.status === "scheduled"),
-      ];
-    });
+    if (this.known) return Promise.resolve(this.known);
+    return this.once("ahead", () => matchesAhead(this.ctx, this.now));
   }
 
   /** The organisations the store and the season rules know by name. */
@@ -304,11 +289,16 @@ export class Reader {
     });
   }
 
-  /** The official ranking somebody else keeps for a game, where the store has one. */
-  ranking(game: string): Promise<Ranking | undefined> {
+  /** The rankings somebody else keeps. */
+  rankings(): Promise<Ranking[]> {
     return this.once("rankings", async () =>
       (await this.ctx.db.query("rankings").take(100)).map((r) => r.doc as Ranking),
-    ).then((all) => all.find((r) => r.discipline === game && r.entries.length > 0));
+    );
+  }
+
+  /** The official ranking somebody else keeps for a game, where the store has one. */
+  async ranking(game: string): Promise<Ranking | undefined> {
+    return (await this.rankings()).find((r) => r.discipline === game && r.entries.length > 0);
   }
 }
 
@@ -521,18 +511,22 @@ async function matchCard(r: Reader, id: string): Promise<ShareCard | null> {
       : `${a.name} vs ${b.name}, ${utc(match.scheduledAt)}, ${event.name}`,
     eyebrow: said(discipline?.short ?? discipline?.name, event.name, where),
     state,
-    when: state === "upcoming" ? utc(match.scheduledAt) : undefined,
+    when: utc(match.scheduledAt),
     sides,
     score,
     scoreLine,
+    bestOf: match.bestOf,
   };
 }
 
-/** A team's match being played now, or its next one: whom against, and when. */
+/**
+ * A team's next match: whom against, and when. Not one being played: a preview and its picture
+ * are kept for hours, and "playing now" would be said long after it was over.
+ */
 async function nextOf(
   r: Reader,
   team: string,
-): Promise<{ live: boolean; against: string; at: string } | undefined> {
+): Promise<{ against: string; at: string } | undefined> {
   const m = (await r.ahead()).find((x) => x.sides.some((s) => s.competitorId === team));
   if (!m) return undefined;
   const other = m.sides.find((s) => s.competitorId !== team);
@@ -546,7 +540,7 @@ async function nextOf(
       : name!
     : ((await r.tournament(m.tournamentId))?.short ?? other?.placeholder ?? "");
   if (!against) return undefined;
-  return { live: m.status === "live", against, at: m.scheduledAt };
+  return { against, at: m.scheduledAt };
 }
 
 /** Where a team plays: its league (LCK), its region as Valve names it, or its own region. */
@@ -574,24 +568,18 @@ async function teamCard(r: Reader, c: Team): Promise<ShareCard> {
   const lost = record ? record.played - record.won : 0;
   const facts: ShareFact[] = [
     rank ? { value: `#${rank}`, label: "Kiming rating" } : undefined,
-    next
-      ? { value: next.against, label: next.live ? "Playing now" : `Next · ${day(next.at)}` }
-      : undefined,
+    next ? { value: next.against, label: `Next · ${day(next.at)}`, today: true } : undefined,
     record
       ? {
           value: `${formatPoints(record.won)}–${formatPoints(lost)}`,
           label: `Series in ${record.season}`,
+          today: true,
         }
       : undefined,
   ].filter((f): f is ShareFact => !!f);
   // A line-up of two to seven is a line-up; more is a club's whole list, and says less.
   const lineup =
     roster.length >= 2 && roster.length <= 7 ? roster.map((p) => plain(p)).join(" · ") : undefined;
-  const nextSaid = next
-    ? next.live
-      ? `Playing now: ${next.against}`
-      : `Next: ${next.against}, ${utc(next.at)}`
-    : undefined;
   return {
     kind: "team",
     title: `${hero.name} · ${game}`,
@@ -599,11 +587,11 @@ async function teamCard(r: Reader, c: Team): Promise<ShareCard> {
       hero.name,
       place,
       rank ? `#${rank} in Kiming's ${game} rating` : undefined,
-      nextSaid,
+      next ? `Next: ${next.against}, ${utc(next.at)}` : undefined,
       record ? `${formatPoints(record.won)}–${formatPoints(lost)} in ${record.season}` : undefined,
       lineup ? `Line-up: ${lineup.replaceAll(" · ", ", ")}` : undefined,
     )}.`,
-    alt: `${hero.name}, ${game}${rank ? `: #${rank} in Kiming's rating` : ""}${next ? `, ${next.live ? "playing" : "next vs"} ${next.against}` : ""}`,
+    alt: `${hero.name}, ${game}${rank ? `: #${rank} in Kiming's rating` : ""}${next ? `, next vs ${next.against}` : ""}`,
     eyebrow: said(game, place),
     hero: { ...hero, line: undefined },
     sub: lineup,
@@ -1132,9 +1120,37 @@ export function picturesOf(card: ShareCard): string[] {
   return [...new Set(all.filter((x): x is string => !!x))];
 }
 
-/** A short fingerprint of what a card says, so that a picture is drawn again only when it changes. */
-export function fingerprint(card: ShareCard): string {
-  const text = LOOK + JSON.stringify(card);
+/** A match as it is drawn before it begins: who plays and when, and nothing of how it went. */
+export function waiting(card: ShareCard): ShareCard {
+  return drawn({
+    ...card,
+    state: "upcoming",
+    score: undefined,
+    scoreLine: (card.bestOf ?? 1) > 1 ? `Best of ${card.bestOf}` : undefined,
+    sides: card.sides?.map((s) => ({ ...s, lost: undefined, glow: [0.8, 0.5] })),
+  });
+}
+
+/**
+ * What a picture of a card shows. It is seen for days after it was drawn, so what holds for the
+ * day only is left to the preview's words, which are read beside it: the score of what is being
+ * played, a team's next match and its year so far.
+ */
+export function drawn(card: ShareCard): ShareCard {
+  if (card.state === "live" && card.kind === "match") return waiting(card);
+  const still = card.state === "live" ? { ...card, score: undefined, scoreLine: undefined } : card;
+  return {
+    ...still,
+    facts: card.facts?.filter((f) => !f.today),
+    title: "",
+    description: "",
+    alt: "",
+  };
+}
+
+/** A short fingerprint of what a picture shows, so that it is drawn again only when that changes. */
+export function fingerprint(picture: ShareCard): string {
+  const text = LOOK + JSON.stringify(picture);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -1143,13 +1159,20 @@ export function fingerprint(card: ShareCard): string {
   return (h >>> 0).toString(36);
 }
 
-/** How long a preview may be kept: briefly while something is on, a day once it is over. */
+/**
+ * How long a preview may be kept, in seconds: briefly while something is on, a day once it is
+ * over, and some hours for a page that is about nobody's match in particular.
+ */
 export function previewAge(card: ShareCard): number {
-  return card.state === "live" ? 120 : card.state === "final" ? 86_400 : 900;
+  if (card.state === "live") return card.kind === "match" ? 120 : 900;
+  return card.state === "final" ? 86_400 : card.state === "upcoming" ? 1800 : 6 * 3600;
 }
 
-/** What a preview of a page says, as the site is told it (`http.ts`, `seoHttp.ts`). */
-export function previewOf(card: ShareCard, hash: string) {
+/**
+ * What a preview of a page says, and its picture: the page's own (by the fingerprint it was
+ * drawn under) where one has been drawn, else the standing one of its kind at `origin`.
+ */
+export function previewOf(card: ShareCard, origin: string, id: string, picture?: string) {
   // Typographic apostrophes in what previews read: some readers of these tags take a plain
   // one for the end of the attribute and cut "Kiming's rating" short.
   const curly = (text: string | undefined) => text?.replaceAll("'", "’");
@@ -1158,6 +1181,7 @@ export function previewOf(card: ShareCard, hash: string) {
     description: curly(card.description),
     alt: curly(card.alt),
     type: card.type ?? "website",
-    hash,
+    image: picture ? pictureUrl(card.kind, id, picture) : standingUrl(origin, card.kind),
+    keep: previewAge(card),
   };
 }

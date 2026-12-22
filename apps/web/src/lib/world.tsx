@@ -98,7 +98,13 @@ const snapshotQuery = queryOptions({
   queryKey: ["world", "snapshot", storeName],
   queryFn: async (): Promise<WorldSnapshot> => {
     const bucket = bucketOf(Date.now());
-    const snapshot = (await fromEdge(bucket)) ?? (await fromCopy()) ?? (await fromStore());
+    // A search engine drawing page after page takes the shared copy first: it is a plain file,
+    // where each question to the edge is one of the day's allowance at Cloudflare.
+    const snapshot =
+      (isProgram() ? await fromCopy() : null) ??
+      (await fromEdge(bucket)) ??
+      (await fromCopy()) ??
+      (await fromStore());
     // While the store is being reloaded it reads as empty; a world on screen stays there. It is
     // asked to go on: a load that got stuck is begun again (`sample.wake`).
     if (!snapshot.frame.ready) {
@@ -163,7 +169,12 @@ async function fromCopy(): Promise<WorldSnapshot | null> {
 /** How often at most the app tells the store itself that someone is looking. */
 const TELL_AGAIN = 4 * 60_000;
 /** What programs that run pages call themselves (as the edge's `READER` in `functions/_edge.ts`). */
-const PROGRAM = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
+const PROGRAM = /bot|crawl|spider|slurp|preview|headless|lighthouse|inspectiontool/i;
+/** A program that runs the app: a search engine drawing the page, a test. */
+const isProgram = () => {
+  const browser = globalThis.navigator;
+  return !browser || browser.webdriver || PROGRAM.test(browser.userAgent);
+};
 let toldAt = -Infinity;
 
 /**
@@ -174,12 +185,11 @@ let toldAt = -Infinity;
  */
 function tellLooking() {
   if (!siteUrl || Date.now() - toldAt < TELL_AGAIN) return;
-  // A program that runs the app (a search engine drawing the page, a test) is nobody looking.
-  const browser = globalThis.navigator;
-  if (!browser || browser.webdriver || PROGRAM.test(browser.userAgent)) return;
+  // A program is nobody looking.
+  if (isProgram()) return;
   toldAt = Date.now();
   try {
-    browser.sendBeacon?.(`${siteUrl}/here`);
+    navigator.sendBeacon?.(`${siteUrl}/here`);
   } catch {
     // A browser that refuses it only leaves the sources at their resting pace.
   }
