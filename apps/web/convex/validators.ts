@@ -682,6 +682,23 @@ export const follow = v.object({
   minor: v.optional(v.boolean()),
 });
 
+/** What is said of an event beside its matches (`EventFacts`): its names, its days, its rounds. */
+export const eventFacts = v.object({
+  id: v.string(),
+  name: v.string(),
+  short: v.string(),
+  discipline: disciplineId,
+  start: v.string(),
+  end: v.string(),
+  stages: v.array(
+    v.object({
+      id: v.string(),
+      name: v.string(),
+      rounds: v.array(v.object({ id: v.string(), name: v.string() })),
+    }),
+  ),
+});
+
 /**
  * What an account's calendar holds and how it looks (`calendars.ts`): the matches of the teams
  * and players it follows (and its organisations' teams), of the events it follows, of the games

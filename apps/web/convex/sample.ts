@@ -10,7 +10,7 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { follow } from "./fixtures";
+import { follow, followEvent } from "./fixtures";
 import { rated } from "./ratings";
 import { type MutationCtx, internalAction, internalMutation, mutation } from "./_generated/server";
 import {
@@ -60,6 +60,8 @@ const TABLES = [
   "tournaments",
   "matches",
   "fixtures",
+  "fixtureSides",
+  "eventFacts",
   "records",
   "digests",
   "looks",
@@ -187,8 +189,11 @@ export const fill = internalMutation({
     // writing its search words (`finds`) would slow every load of it.
     for (const doc of args.competitors ?? [])
       await ctx.db.insert("competitors", { key: doc.id, doc });
-    for (const doc of args.tournaments ?? [])
-      await ctx.db.insert("tournaments", { key: doc.id, end: doc.end, doc });
+    for (const doc of args.tournaments ?? []) {
+      const row = { key: doc.id, end: doc.end, doc };
+      await ctx.db.insert("tournaments", row);
+      await followEvent(ctx, null, row, "");
+    }
     for (const doc of args.matches ?? []) {
       const row = {
         key: doc.id,
@@ -280,8 +285,11 @@ export const beat = internalMutation({
       }
       for (const [i, row] of tournaments.entries()) {
         const doc = next.tournaments[i];
-        if (doc && doc !== row.doc)
-          await ctx.db.patch("tournaments", row._id, { end: doc.end, doc: plain(doc) });
+        if (doc && doc !== row.doc) {
+          const fields = { end: doc.end, doc: plain(doc) };
+          await ctx.db.patch("tournaments", row._id, fields);
+          await followEvent(ctx, row, { ...row, ...fields }, "");
+        }
       }
     };
 

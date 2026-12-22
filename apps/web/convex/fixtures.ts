@@ -6,8 +6,12 @@
 // A row is written in the same step as its match (`changes.ts`), and only when something of what
 // it says has changed: a move in a game of chess writes the match and leaves its row alone. A
 // match long over has no row; its row is let go once a day (`forget`).
+//
+// Beside them, kept the same way: who is in which of these matches (`fixtureSides`), and the
+// events of these weeks in short (`eventFacts`).
 import { DAY } from "@bearing/domain/freshness";
 import { seriesScore } from "@bearing/domain";
+import type { EventFacts } from "@bearing/domain/calendar";
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -18,9 +22,11 @@ import { type MutationCtx, type QueryCtx, internalMutation } from "./_generated/
 export const KEPT = 17 * DAY;
 
 type Match = WithoutSystemFields<Doc<"matches">>;
+type Short = WithoutSystemFields<Doc<"fixtures">>;
+type Event = WithoutSystemFields<Doc<"tournaments">>;
 
 /** A match in short, or null where it has no row: over, or given up, since before `since`. */
-function short(match: Match | null, since: number): WithoutSystemFields<Doc<"fixtures">> | null {
+function short(match: Match | null, since: number): Short | null {
   if (!match || (match.at < since && !match.live)) return null;
   const { doc } = match;
   return {
@@ -55,22 +61,98 @@ export async function follow(
   await write(ctx, (is ?? was)!.key, fresh);
 }
 
-/** Puts a row right, and says whether it was not. */
-async function write(ctx: MutationCtx, key: string, fresh: ReturnType<typeof short>) {
+/** Puts a match's row right, and with it who is in the match. */
+async function write(ctx: MutationCtx, key: string, fresh: Short | null) {
   const row = await ctx.db
     .query("fixtures")
     .withIndex("by_key", (q) => q.eq("key", key))
     .first();
-  if (!row && !fresh) return false;
+  if (!row && !fresh) return;
   if (!fresh) await ctx.db.delete("fixtures", row!._id);
   else if (!row) await ctx.db.insert("fixtures", fresh);
   else {
     const { _id, _creationTime, ...held } = row;
     const fields = Object.keys({ ...held, ...fresh }) as (keyof typeof held)[];
-    if (fields.every((f) => JSON.stringify(held[f]) === JSON.stringify(fresh[f]))) return false;
+    if (fields.every((f) => JSON.stringify(held[f]) === JSON.stringify(fresh[f]))) return;
     await ctx.db.replace("fixtures", _id, fresh);
   }
-  return true;
+  await seat(ctx, key, row, fresh);
+}
+
+/** Who is in a match, as far as its sides are known, each once. */
+const inIt = (match: Pick<Short, "sides"> | null) =>
+  new Set(match?.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : [])));
+
+/** The row that says a team or player is in a match. */
+const seatOf = (ctx: QueryCtx, competitorId: string, at: number, key: string) =>
+  ctx.db
+    .query("fixtureSides")
+    .withIndex("by_competitorId_and_at_and_key", (q) =>
+      q.eq("competitorId", competitorId).eq("at", at).eq("key", key),
+    )
+    .first();
+
+/** Keeps who is in a match in step with its short row, given that row before and after. */
+async function seat(ctx: MutationCtx, key: string, was: Short | null, is: Short | null) {
+  const [had, has] = [inIt(was), inIt(is)];
+  const moved = was?.at !== is?.at;
+  for (const id of had) {
+    if (!moved && has.has(id)) continue;
+    const row = await seatOf(ctx, id, was!.at, key);
+    if (row) await ctx.db.delete("fixtureSides", row._id);
+  }
+  for (const competitorId of has)
+    if (moved || !had.has(competitorId))
+      await ctx.db.insert("fixtureSides", { competitorId, at: is!.at, key });
+}
+
+/** What is said of an event beside its matches. */
+export function factsOf(doc: Event["doc"]): EventFacts {
+  return {
+    id: doc.id,
+    name: doc.name,
+    short: doc.short,
+    discipline: doc.discipline,
+    start: doc.start,
+    end: doc.end,
+    stages: doc.stages.map((s) => ({
+      id: s.id,
+      name: s.name,
+      rounds: s.rounds.map((r) => ({ id: r.id, name: r.name })),
+    })),
+  };
+}
+
+/** The first day whose events have a row. */
+const firstDay = () => new Date(Date.now() - KEPT).toISOString().slice(0, 10);
+
+/** An event in short, or null where it has no row: over since before the day `since`. */
+function shortEvent(
+  event: Event | null,
+  since: string,
+): WithoutSystemFields<Doc<"eventFacts">> | null {
+  const end = event ? (event.end ?? event.doc.end) : "";
+  if (!event || end < since) return null;
+  return { key: event.key, end, ...(event.minor && { minor: true }), facts: factsOf(event.doc) };
+}
+
+/** Keeps an event's row in step with it, as `follow` does a match's. */
+export async function followEvent(
+  ctx: MutationCtx,
+  was: Event | null,
+  is: Event | null,
+  since = firstDay(),
+) {
+  const fresh = shortEvent(is, since);
+  if (JSON.stringify(shortEvent(was, "")) === JSON.stringify(fresh)) return;
+  const key = (is ?? was)!.key;
+  const row = await ctx.db
+    .query("eventFacts")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .first();
+  if (row && fresh) await ctx.db.replace("eventFacts", row._id, fresh);
+  else if (row) await ctx.db.delete("eventFacts", row._id);
+  else if (fresh) await ctx.db.insert("eventFacts", fresh);
 }
 
 /**
@@ -125,81 +207,76 @@ export async function* matchesOf(
   }
 }
 
-/** Rows let go in one step. */
+/** Rows let go in one step, and at how many sides it stops before that: a cup has 64 a match. */
 const AT_ONCE = 1000;
+const SIDES_AT_ONCE = 2000;
 
-/** Lets go of the rows of matches long over; once a day (`crons.ts`). */
+/** Lets go of the rows of matches and events long over; once a day (`crons.ts`). */
 export const forget = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
     const source = await ctx.db.query("source").first();
     if (source?.kind !== "live" || source.loading) return null;
+    const over = await ctx.db
+      .query("eventFacts")
+      .withIndex("by_end", (q) => q.lt("end", firstDay()))
+      .take(200);
+    for (const row of over) await ctx.db.delete("eventFacts", row._id);
     let gone = 0;
+    let sides = 0;
     for (const status of ["finished", "scheduled"] as const) {
-      const old = await ctx.db
+      const old = ctx.db
         .query("fixtures")
-        .withIndex("by_status_and_at", (q) => q.eq("status", status).lt("at", Date.now() - KEPT))
-        .take(AT_ONCE);
-      for (const row of old) await ctx.db.delete("fixtures", row._id);
-      gone = Math.max(gone, old.length);
+        .withIndex("by_status_and_at", (q) => q.eq("status", status).lt("at", Date.now() - KEPT));
+      for await (const row of old) {
+        await ctx.db.delete("fixtures", row._id);
+        await seat(ctx, row.key, row, null);
+        gone++;
+        sides += row.sides.length;
+        if (gone < AT_ONCE && sides < SIDES_AT_ONCE) continue;
+        await ctx.scheduler.runAfter(0, internal.fixtures.forget, {});
+        return null;
+      }
     }
-    if (gone === AT_ONCE) await ctx.scheduler.runAfter(0, internal.fixtures.forget, {});
     return null;
   },
 });
 
-/** The matches read by `fill`, in this order: being played or not, of the lower tiers or not. */
-const PARTS = [
-  { live: true, minor: undefined },
-  { live: true, minor: true },
-  { live: false, minor: undefined },
-  { live: false, minor: true },
-] as const;
-
 /**
- * Gives every match of the weeks around now its row, a page after the other: once, for the
- * matches written before there were rows (2026-12-22). A row that is right already is not
- * written, so a run cut short is started again, or carried on with the last run's arguments:
+ * Once, by hand, for the matches and events written before there were rows of who is in them
+ * and of the events in short (2026-12-22): the events first, then the matches a few at a time.
+ * It goes on by itself, and does no harm run again.
  *
  *     npx convex run fixtures:fill
  */
 export const fill = internalMutation({
-  args: {
-    part: v.optional(v.number()),
-    cursor: v.optional(v.union(v.string(), v.null())),
-    /** From when on, in milliseconds: the same for every page, as a cursor holds for one range. */
-    since: v.optional(v.number()),
-    /** How many matches were read, and rows written, so far. */
-    read: v.optional(v.number()),
-    written: v.optional(v.number()),
-  },
+  args: { cursor: v.optional(v.union(v.string(), v.null())), written: v.optional(v.number()) },
   returns: v.null(),
-  handler: async (ctx, args) => {
-    const { part = 0, cursor = null, since = Date.now() - KEPT, read = 0, written = 0 } = args;
-    const of = PARTS[part];
-    if (!of) {
-      console.log(`fixtures: ${read} matches read, ${written} rows written`);
+  handler: async (ctx, { cursor, written = 0 }) => {
+    if (cursor === undefined) {
+      for (const minor of [undefined, true])
+        for await (const event of ctx.db
+          .query("tournaments")
+          .withIndex("by_minor_and_end", (q) => q.eq("minor", minor).gte("end", firstDay())))
+          await followEvent(ctx, null, event);
+      await ctx.scheduler.runAfter(0, internal.fixtures.fill, { cursor: null });
       return null;
     }
-    const page = await ctx.db
-      .query("matches")
-      .withIndex("by_minor_and_live_and_at", (q) => {
-        const some = q.eq("minor", of.minor).eq("live", of.live);
-        return of.live ? some : some.gte("at", since);
-      })
-      .paginate({ numItems: 200, cursor });
-    let changed = 0;
-    for (const match of page.page) {
-      if (await write(ctx, match.key, short(match, since))) changed++;
-    }
-    await ctx.scheduler.runAfter(0, internal.fixtures.fill, {
-      part: page.isDone ? part + 1 : part,
-      cursor: page.isDone ? null : page.continueCursor,
-      since,
-      read: read + page.page.length,
-      written: written + changed,
-    });
+    const page = await ctx.db.query("fixtures").paginate({ numItems: 50, cursor });
+    let more = 0;
+    for (const { key, at, sides } of page.page)
+      for (const competitorId of inIt({ sides }))
+        if (!(await seatOf(ctx, competitorId, at, key))) {
+          await ctx.db.insert("fixtureSides", { competitorId, at, key });
+          more++;
+        }
+    if (page.isDone) console.log(`fixtures: ${written + more} rows of who is in a match`);
+    else
+      await ctx.scheduler.runAfter(0, internal.fixtures.fill, {
+        cursor: page.continueCursor,
+        written: written + more,
+      });
     return null;
   },
 });
