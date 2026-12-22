@@ -8,6 +8,7 @@
 /compare / 200
 /following / 200
 /following/add / 200
+/watch / 200
 /search / 200
 /settings / 200
 /sign-in / 200

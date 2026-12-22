@@ -49,6 +49,8 @@ export interface ShareFact {
   label: string;
   /** A small mark beside the value: a player's team, a club's team in a game. */
   image?: string;
+  /** True for the day only: said in the preview's words, left out of the picture. */
+  today?: boolean;
 }
 
 /** One place of a ranking's first three. */
@@ -76,6 +78,8 @@ export interface ShareCard {
   sides?: ShareFace[];
   score?: [string, string];
   scoreLine?: string;
+  /** How many games a match is over at most. */
+  bestOf?: number;
   hero?: ShareFace;
   name?: string;
   sub?: string;
@@ -87,21 +91,22 @@ export interface ShareCard {
  * How the pictures are drawn and stored. Part of every fingerprint, so that a change to the
  * drawing, or to the file format, has every picture drawn again rather than an old one served.
  */
-export const LOOK = "jpeg-2";
+export const LOOK = "jpeg-3";
 
 /** Ten minutes: the clock a card is read at is rounded to this, so that one asked for twice
  * in a few minutes is the same card. */
 export const TICK = 10 * 60_000;
 
 /** Three hours: a match still marked as to come this long after its time is taken as delayed. */
-const LATE = 3 * 3_600_000;
+export const LATE = 3 * 3_600_000;
 /** How far ahead a team's next match is looked for. */
 const AHEAD = 21 * 86_400_000;
 const STAFF = /coach|manager|analyst/i;
 /** League's positions, top to support: how its line-ups are written. */
 const POSITIONS = ["top", "jun", "jng", "mid", "bot", "adc", "sup"];
 
-/** The matches of tiers S to B still to come in the three weeks after `now`, in order. */
+/** The matches of tiers S to B still to come in the three weeks after `now`, in order. A row is
+ * small, its games not played yet; the bound is for a chess open whose boards are all set. */
 export async function matchesAhead(ctx: QueryCtx, now: number): Promise<Match[]> {
   const rows = await ctx.db
     .query("matches")
@@ -112,7 +117,7 @@ export async function matchesAhead(ctx: QueryCtx, now: number): Promise<Match[]>
         .gte("at", now - LATE)
         .lt("at", now + AHEAD),
     )
-    .take(400);
+    .take(1500);
   return rows.map((r) => r.doc as Match).filter((m) => m.status === "scheduled" && !m.withdrawn);
 }
 
@@ -510,6 +515,7 @@ async function matchCard(r: Reader, id: string): Promise<ShareCard | null> {
     sides,
     score,
     scoreLine,
+    bestOf: match.bestOf,
   };
 }
 
@@ -562,11 +568,12 @@ async function teamCard(r: Reader, c: Team): Promise<ShareCard> {
   const lost = record ? record.played - record.won : 0;
   const facts: ShareFact[] = [
     rank ? { value: `#${rank}`, label: "Kiming rating" } : undefined,
-    next ? { value: next.against, label: `Next · ${day(next.at)}` } : undefined,
+    next ? { value: next.against, label: `Next · ${day(next.at)}`, today: true } : undefined,
     record
       ? {
           value: `${formatPoints(record.won)}–${formatPoints(lost)}`,
           label: `Series in ${record.season}`,
+          today: true,
         }
       : undefined,
   ].filter((f): f is ShareFact => !!f);
@@ -1113,17 +1120,32 @@ export function picturesOf(card: ShareCard): string[] {
   return [...new Set(all.filter((x): x is string => !!x))];
 }
 
+/** A match as it is drawn before it begins: who plays and when, and nothing of how it went. */
+export function waiting(card: ShareCard): ShareCard {
+  return drawn({
+    ...card,
+    state: "upcoming",
+    score: undefined,
+    scoreLine: (card.bestOf ?? 1) > 1 ? `Best of ${card.bestOf}` : undefined,
+    sides: card.sides?.map((s) => ({ ...s, lost: undefined, glow: [0.8, 0.5] })),
+  });
+}
+
 /**
- * What a picture of a card shows: the card without its words for the preview, which are read
- * beside the picture and never drawn. A match being played is drawn as who plays and when: its
- * score would be old before anyone saw the picture, and the preview's words say it.
+ * What a picture of a card shows. It is seen for days after it was drawn, so what holds for the
+ * day only is left to the preview's words, which are read beside it: the score of what is being
+ * played, a team's next match and its year so far.
  */
 export function drawn(card: ShareCard): ShareCard {
-  const still =
-    card.kind === "match" && card.state === "live"
-      ? { ...card, state: "upcoming" as const, score: undefined, scoreLine: undefined }
-      : card;
-  return { ...still, title: "", description: "", alt: "" };
+  if (card.state === "live" && card.kind === "match") return waiting(card);
+  const still = card.state === "live" ? { ...card, score: undefined, scoreLine: undefined } : card;
+  return {
+    ...still,
+    facts: card.facts?.filter((f) => !f.today),
+    title: "",
+    description: "",
+    alt: "",
+  };
 }
 
 /** A short fingerprint of what a picture shows, so that it is drawn again only when that changes. */

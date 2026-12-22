@@ -4,9 +4,9 @@
 # found. The app draws them from its data addresses (/data/), which a search engine that draws a
 # page as a browser does has to be allowed to read too.
 #
-# Kiming runs on free plans, and every page read costs a little of them. So what is of no use to
-# somebody searching is left out: comparisons of any two teams, and the single games of the chess
-# archive, of which there are millions.
+# Kiming runs on free plans, and every page read costs a little of them. So search engines are
+# asked to leave out what is of no use to somebody searching: comparisons of any two teams, and
+# the single games of the chess archive, of which there are millions.
 
 User-agent: Googlebot
 User-agent: Bingbot
@@ -35,6 +35,6 @@ User-agent: YandexBot
 Disallow: /
 
 User-agent: *
-Disallow: /game/
+Disallow:
 
 Sitemap: https://kiming.vincentmay.com/sitemap.xml

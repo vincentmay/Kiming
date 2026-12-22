@@ -37,6 +37,8 @@
   X-Robots-Tag: noindex
 /following/*
   X-Robots-Tag: noindex
+/watch
+  X-Robots-Tag: noindex
 
 # The site under Cloudflare's own addresses for the project is a copy, not to be found beside the
 # real one.

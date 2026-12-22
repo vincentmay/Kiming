@@ -4,7 +4,6 @@
 // pages have one, and when one is out of date, is `share.ts`; what it shows, `shareCard.ts`.
 import { SITE } from "@bearing/domain/seo";
 import { pictureKey } from "@bearing/domain/share";
-import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
@@ -31,10 +30,13 @@ async function fetchAll(card: ShareCard, fetched: Fetched): Promise<Map<string, 
   return out;
 }
 
-/** Pictures drawn by one run at most, unless a run by hand asks for more, and how long a run may
- * take: well under an action's limit. Each drawing costs the backend about a second's work and
- * a hundred kilobytes sent out, and these two bound what a month of them can come to. */
-const AT_MOST = 8;
+/**
+ * Pictures drawn by one run, at most, and how long it may take, well under an action's limit.
+ * These are what bounds everything about the pictures: with a run every four hours (`crons.ts`)
+ * and `EXPIRES`, some 620 of them in the bucket at any time, about 0.05 GB; and a month of them
+ * is about 1,500 writes there, and 0.12 GB sent out by the backend.
+ */
+const MOST = { matches: 5, pages: 3 } as const;
 const BUDGET = 240_000;
 
 /**
@@ -54,53 +56,52 @@ async function put(key: string, secret: string, jpeg: Uint8Array): Promise<void>
 
 /**
  * Draw ahead the pictures of the pages most likely to be shared (`share.wanted`), where one is
- * missing or out of date (`share.stale`): `most` of them, one after another. What is left is
- * drawn by a later run. Nothing without the key: a developer's deployment draws none. A run ends
- * at the first picture the site does not take, since it would take none of the others.
+ * missing or out of date (`share.stale`), one after another. What is left is drawn by a later
+ * run. Nothing without the key: a developer's deployment draws none. A run ends at the first
+ * picture the site does not take, since it would take none of the others.
  */
 export const ahead = internalAction({
-  args: {
-    what: v.union(v.literal("matches"), v.literal("pages")),
-    most: v.optional(v.number()),
-  },
+  args: {},
   returns: v.null(),
-  handler: async (ctx, { what, most = AT_MOST }) => {
+  handler: async (ctx) => {
     const secret = process.env.KIMING_SHARE_KEY;
     if (!secret) return null;
     const started = Date.now();
     const now = Math.floor(started / TICK) * TICK;
-    const wanted = await ctx.runQuery(internal.share.wanted, { what, now });
-    const due: FunctionReturnType<typeof internal.share.stale> = [];
-    for (let i = 0; i < wanted.length && due.length < most; i += TOGETHER) {
-      const items = wanted.slice(i, i + TOGETHER);
-      due.push(...(await ctx.runQuery(internal.share.stale, { items, now })));
-    }
     const fetched: Fetched = new Map();
-    let kept = 0;
-    let bytes = 0;
-    for (const { kind, id, hash, card } of due.slice(0, most)) {
-      if (Date.now() - started > BUDGET) break;
-      let jpeg: Uint8Array;
-      try {
-        jpeg = await draw(card as ShareCard, await fetchAll(card as ShareCard, fetched));
-      } catch (error) {
-        console.warn(`share ${kind}:${id}: not drawn`, error);
-        continue;
+    for (const what of ["matches", "pages"] as const) {
+      const wanted = await ctx.runQuery(internal.share.wanted, { what, now });
+      let kept = 0;
+      let bytes = 0;
+      for (let i = 0; i < wanted.length && kept < MOST[what]; i += TOGETHER) {
+        const items = wanted.slice(i, i + TOGETHER);
+        for (const due of await ctx.runQuery(internal.share.stale, { items, now })) {
+          if (kept === MOST[what] || Date.now() - started > BUDGET) break;
+          const { kind, id, hash } = due;
+          const card = due.card as ShareCard;
+          let jpeg: Uint8Array;
+          try {
+            jpeg = await draw(card, await fetchAll(card, fetched));
+          } catch (error) {
+            console.warn(`share ${kind}:${id}: not drawn`, error);
+            continue;
+          }
+          try {
+            await put(pictureKey(kind, id, hash), secret, jpeg);
+          } catch (error) {
+            console.error(`share ${kind}:${id}: not kept, the run ends`, error);
+            return null;
+          }
+          // Noted only once it lies there: no page names a picture that is not to be had.
+          await ctx.runMutation(internal.share.keep, { kind, id, hash });
+          kept++;
+          bytes += jpeg.length;
+        }
       }
-      try {
-        await put(pictureKey(kind, id, hash), secret, jpeg);
-      } catch (error) {
-        console.error(`share ${kind}:${id}: not kept, the run ends`, error);
-        break;
-      }
-      // Noted only once it lies there: no page names a picture that is not to be had.
-      await ctx.runMutation(internal.share.keep, { kind, id, hash });
-      kept++;
-      bytes += jpeg.length;
+      console.log(
+        `share ${what}: ${wanted.length} wanted, ${kept} drawn, ${Math.round(bytes / 1024)} KB, ${Date.now() - started} ms in`,
+      );
     }
-    console.log(
-      `share ${what}: ${wanted.length} pages, ${due.length} out of date, ${kept} drawn, ${Math.round(bytes / 1024)} KB, in ${Date.now() - started} ms`,
-    );
     return null;
   },
 });

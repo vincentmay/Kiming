@@ -11,8 +11,9 @@ import { HISTORY_HOST } from "./chess-history.ts";
  *
  * The times below depend on each other. A picture leaves the bucket `EXPIRES` after it was
  * drawn (the bucket's own rule for `share/`), so by then nothing may name it any more: a page
- * stops naming one after `NAMED`, and what was written before that is itself kept for
- * `PAGE_KEPT` at most, and for `HELD` more where the backend does not answer.
+ * stops naming one after `NAMED`, what was written before that is fresh for a day at most, and
+ * at hand for `HELD` more where the backend does not answer. A page kept longer (`PAGE_KEPT`)
+ * names none.
  */
 
 const DAY = 24 * 60 * 60;
@@ -31,15 +32,15 @@ export const SHARE_KINDS = [
 export type ShareKind = (typeof SHARE_KINDS)[number];
 
 /** In seconds: a picture still wanted is drawn again after this, whatever it says. */
-export const REDRAWN = 14 * DAY;
+export const REDRAWN = 6 * DAY;
 /** In seconds: no page names a picture older than this. */
-export const NAMED = 21 * DAY;
-/** In seconds: the longest a page written out may be kept, for pages that no longer change. */
+export const NAMED = 8 * DAY;
+/** In seconds: how long a page written out may be kept that hardly changes any more. */
 export const PAGE_KEPT = 14 * DAY;
-/** In seconds: how much longer it stays at hand for when the backend does not answer. */
-export const HELD = 7 * DAY;
+/** In seconds: how much longer a page stays at hand for when the backend does not answer. */
+export const HELD = 3 * DAY;
 /** In days: when the bucket lets a picture go (its rule for `share/`). */
-export const EXPIRES = 45;
+export const EXPIRES = 12;
 
 /** Where a picture is kept, by the page it is of and the fingerprint of what it shows. */
 export function pictureKey(kind: ShareKind, id: string, hash: string): string {

@@ -499,9 +499,10 @@ export const page = internalQuery({
     return {
       found,
       card,
+      // A settled page is kept for longer than a picture is: it names none.
       picture:
-        card && share && share.kind !== "compare"
-          ? await pictureOf(ctx, share.kind, share.id, args.now)
+        card && share && share.kind !== "compare" && !(found?.state === "ok" && found.settled)
+          ? await pictureOf(ctx, share.kind, share.id, card, args.now)
           : undefined,
     };
   },
@@ -552,7 +553,11 @@ export const coming = internalQuery({
 /** Two hours: a page asked for later than this after the last look has the matches read anew. */
 export const LOOK_AGAIN = 2 * 60 * 60 * 1000;
 
-/** Read the matches still to come afresh and keep them, unless somebody just has. */
+/**
+ * Read the matches still to come afresh and keep them, unless somebody just has. Those being
+ * played are among them, as what they are to a page kept for hours: a match at a time, with a
+ * page of its own that says how it stands.
+ */
 export const look = internalMutation({
   args: { now: v.number() },
   returns: v.union(v.null(), upcoming),
@@ -561,14 +566,19 @@ export const look = internalMutation({
     if (!source) return null;
     const { row, kept } = await keptAhead(ctx, source);
     if (kept.at > now - LOOK_AGAIN) return kept;
-    const matches = (await matchesAhead(ctx, clockOf(kept.sample, now))).map((m): Match => ({
+    const live = await ctx.db
+      .query("matches")
+      .withIndex("by_minor_and_live_and_at", (q) => q.eq("minor", undefined).eq("live", true))
+      .take(100);
+    const all = [...live.map((m) => m.doc), ...(await matchesAhead(ctx, clockOf(kept.sample, now)))];
+    const matches = all.map((m): Match => ({
       id: m.id,
       tournamentId: m.tournamentId,
       stageId: m.stageId,
       roundId: m.roundId,
       scheduledAt: m.scheduledAt,
       bestOf: m.bestOf,
-      status: m.status,
+      status: "scheduled",
       sides: m.sides,
       games: [],
     }));

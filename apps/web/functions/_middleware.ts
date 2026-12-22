@@ -8,15 +8,16 @@
 // - the page's facts written out as plain HTML with links.
 //
 // All of it comes from the backend in one answer (`convex/seoHttp.ts`, /seo). It is kept at each
-// of Cloudflare's locations and, for all of them together, in R2, so that the backend is asked
-// for a page once however many programs read it and wherever from. The app takes the
-// written-out page away once it has drawn the page; everything else is the app, as before.
+// of Cloudflare's locations, so that the backend is asked for a page once there however many
+// programs read it; the pages every other one leads to (`HUB`) are kept in R2 as well, for all
+// locations together. The app takes the written-out page away once it has drawn the page;
+// everything else is the app, as before.
 //
 // The picture is only named here. It is a file, in R2 or among the site's own, and is read
 // without passing through this (`@bearing/domain/share`).
 //
-// An address that names something the store does not have is answered "not found" (404), with
-// the app's page, which says so in its own frame.
+// An address of these kinds that names something the store does not have is answered "not found"
+// (404), with the app's page, which says so in its own frame.
 //
 // Someone opening the app neither waits for any of this nor has the backend asked for it (see
 // `ask`): the app draws the page and says its title itself. Only a reader that does not run the
@@ -26,7 +27,7 @@
 // nothing is said of, are served without this step; the data addresses (/data/, see data/) pass
 // through it untouched.
 
-import { SITE, WRITING } from "@bearing/domain/seo";
+import { SITE, WRITING, addressOf } from "@bearing/domain/seo";
 import { HELD } from "@bearing/domain/share";
 import { BROWSER, type Context as Edge, READER, storeOf } from "./_edge.js";
 
@@ -58,6 +59,11 @@ const SHARED = /^\/(match|team|player|tournament|org|season|ranking)\/([^/]+)\/?
 /** The pages that something is said of here (`public/_routes.json`). */
 const PAGE =
   /^\/(?:|schedule|rankings|compare|(?:match|team|player|tournament|ranking|org|season|eras)\/[^/]+)\/?$/;
+/**
+ * The pages kept for all locations together: read most, changing by the hour, and some sixty in
+ * all, which is what bounds the room and the writes they take in the bucket.
+ */
+const HUB = /^\/(?:|schedule|rankings|(?:ranking|org|season)\/[^/]+)$/;
 
 /** The page a shared address is, as the backend names it, and its address without the noise. */
 export interface ShareTarget {
@@ -86,7 +92,7 @@ export function shareTarget(url: URL): ShareTarget | null {
       canonical: `${url.origin}/compare?${query}`,
     };
   }
-  const page = url.pathname.match(SHARED);
+  const page = addressOf(url.pathname).match(SHARED);
   if (!page) return null;
   const [, kind, id] = page as unknown as [string, string, string];
   if (kind !== "ranking") return { kind, id, canonical: `${url.origin}/${kind}/${id}` };
@@ -165,12 +171,13 @@ async function read(answer: Response): Promise<Word> {
   return { page: told.page ?? null, share: told.share ?? null };
 }
 
-/** An answer as it is kept, with until when it is fresh. */
+/** An answer as it is kept, with until when it is fresh: at hand for `HELD` after that. */
 function keeping(body: BodyInit | null, until: number, missing = false): Response {
+  const left = Math.max(0, Math.round((until - Date.now()) / 1000));
   return new Response(body, {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": `public, max-age=${HELD}`,
+      "Cache-Control": `public, max-age=${left + HELD}`,
       [UNTIL]: String(until),
       ...(missing ? { [MISSING]: "1" } : {}),
     },
@@ -185,9 +192,9 @@ const asking = new Map<string, Promise<Word | undefined>>();
 /**
  * What the backend says of the page at `path`, and of the card `target` names.
  *
- * Its answer is kept at this location and in R2, which every location reads: fresh for as long
- * as the backend allows (two minutes for a match being played, two weeks for one long over), and
- * at hand here for a week after that.
+ * Its answer is kept at this location, and a hub's in R2 too, which every location reads: fresh
+ * for as long as the backend allows (two minutes for a match being played, two weeks for one
+ * long over), and at hand for some days after that.
  *
  * - A fresh answer is given to everyone.
  * - Someone opening the app never waits, and nothing is asked on their behalf: they are given
@@ -221,6 +228,9 @@ async function ask(
       asking.delete(address),
     );
     asking.set(address, word);
+    // The question is seen through for whoever else waits for it, and to keep its answer, even
+    // where the one who asked first has gone.
+    context.waitUntil?.(word.catch(() => undefined));
   }
   const said = await word;
   if (said !== undefined) return said;
@@ -230,11 +240,12 @@ async function ask(
 
 /**
  * The page as every location shares it while that is fresh, else the backend's word on it, which
- * then becomes the shared one; and the shared one again, however old, where the backend does not
- * answer. Undefined where neither says anything. `keep` puts what is fresh by at this location.
+ * then becomes the shared one; and the shared one again, some days old at most, where the backend
+ * does not answer. Undefined where neither says anything. `keep` puts what is fresh by at this
+ * location.
  *
- * Shared are the site's own pages by their address alone, and only those there are: as many as
- * the store has things, not as many as somebody can think of addresses.
+ * Shared are the site's own hubs by their address alone, and only those there are: not as many as
+ * somebody can think of addresses.
  */
 async function fresh(
   context: Context,
@@ -247,10 +258,13 @@ async function fresh(
     work && context.waitUntil?.(work.catch(() => undefined));
   const store = storeOf(context.env);
   const bucket =
-    origin === SITE && (!share || share === path.slice(1)) ? context.env?.SHARED : undefined;
+    origin === SITE && HUB.test(path) && (!share || share === path.slice(1))
+      ? context.env?.SHARED
+      : undefined;
   const name = `seo/${new URL(store).host}/v${WRITING}${path === "/" ? "/index" : path}.json`;
   const held = bucket ? await bucket.get(name).catch(() => null) : null;
-  const shared = held && keeping(held.body, Number(held.customMetadata?.until) || 0);
+  const till = Number(held?.customMetadata?.until) || 0;
+  const shared = held && Date.now() < till + HELD * 1000 ? keeping(held.body, till) : null;
   if (shared && isFresh(shared)) {
     later(keep(shared.clone()));
     return read(shared);
@@ -292,7 +306,8 @@ export async function onRequest(context: Context): Promise<Response> {
 
   const head = request.method === "HEAD";
   if (!PAGE.test(url.pathname) || (request.method !== "GET" && !head)) return next();
-  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
+  // One spelling for each page, so that no other way to write its address is another question.
+  const path = addressOf(url.pathname);
   const target = shareTarget(url);
 
   // The page is asked for whole, whatever copy the reader has: the file it is made from is the

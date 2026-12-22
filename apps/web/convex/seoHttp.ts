@@ -38,7 +38,7 @@ import { PAGE_KEPT, SHARE_KINDS, type ShareKind } from "@bearing/domain/share";
 import { api, internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { LOOK_AGAIN, clockOf, isPage } from "./seo";
-import { type ShareCard, TICK, previewOf } from "./shareCard";
+import { LATE, type ShareCard, TICK, previewOf } from "./shareCard";
 
 /**
  * Where the site answered from, as it says: the address it is known by, or a copy of it on
@@ -315,15 +315,14 @@ export const page = httpAction(async (ctx, request) => {
   const next = kind === "team" || kind === "player" ? await ahead(ctx, clock) : undefined;
   if (next === null) return later();
   const at = next ? clockOf(next.sample, clock) : 0;
-  const coming = (next?.matches as Match[] | undefined)?.filter(
-    (m) => Date.parse(m.scheduledAt) > at,
-  );
+  const after = (time: number) =>
+    ((next?.matches ?? []) as Match[]).filter((m) => Date.parse(m.scheduledAt) > time);
   const { found, card, picture } = await ctx.runQuery(internal.seo.page, {
     page: { kind, id },
     share,
     now,
     // A team's own only, so that the store's answer for a page does not hang on all the others.
-    ahead: kind === "team" ? coming?.filter((m) => playsIn(m, [id])) : undefined,
+    ahead: kind === "team" ? after(at).filter((m) => playsIn(m, [id])) : undefined,
   });
   if (!found || found.state === "loading") return later();
   if (found.state === "missing") return json({ missing: true }, 404, 600);
@@ -332,8 +331,9 @@ export const page = httpAction(async (ctx, request) => {
   if (found.state === "app")
     return preview ? told(null, preview) : json({ page: null, share: null }, 200, 3600);
   const whole =
-    found.follow && next && coming
-      ? await withUpcoming(ctx, found.page, found.follow, coming, next.disciplines)
+    found.follow && next
+      ? // One that began a while ago may still be on.
+        await withUpcoming(ctx, found.page, found.follow, after(at - LATE), next.disciplines)
       : (found.page as SeoPage);
   return told(whole, preview, found.settled);
 });

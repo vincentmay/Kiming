@@ -145,11 +145,10 @@ crons.cron("sitemaps", "50 3 * * *", internal.seo.index, {});
 crons.cron("page news", "10 4 * * *", internal.seoAnnounce.run, {});
 
 // The pictures of shared pages, drawn before anyone shares them: the matches of the day and their
-// events every three hours, and once a day what is followed, each rated game's best teams, the
-// rankings and the seasons. Only a picture that is missing or out of date is drawn, eight at
-// most a run (`shareRender.ahead`); a page without one shows the standing picture of its kind.
-crons.cron("match pictures", "25 */3 * * *", internal.shareRender.ahead, { what: "matches" });
-crons.cron("page pictures", "55 4 * * *", internal.shareRender.ahead, { what: "pages" });
+// events, the rankings, the seasons, what is followed and each rated game's best teams. Only
+// those missing or out of date, eight at most a run, which is what keeps the room they take in
+// the bucket small (`shareRender.ahead`); a page without one shows the standing one of its kind.
+crons.cron("share pictures", "25 */4 * * *", internal.shareRender.ahead, {});
 // Those no page names any more are forgotten; the bucket lets them go by itself.
 crons.cron("old pictures", "35 4 * * *", internal.share.forget, {});
 
