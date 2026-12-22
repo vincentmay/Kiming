@@ -174,9 +174,11 @@ describe("a team's card", () => {
     expect(found.eyebrow).toBe("League of Legends · LCK");
     expect(found.facts).toEqual([
       { value: "#4", label: "Kiming rating" },
-      { value: "Gen.G", label: "Next · Sat 5 Dec" },
-      { value: "44–24", label: "Series in 2026" },
+      { value: "Gen.G", label: "Next · Sat 5 Dec", today: true },
+      { value: "44–24", label: "Series in 2026", today: true },
     ]);
+    // What holds for the day only is said beside the picture, which is seen for days.
+    expect(drawn(found).facts).toEqual([{ value: "#4", label: "Kiming rating" }]);
     // In the order of the positions, staff left out, and nobody who has left.
     expect(found.sub).toBe("Doran · Oner · Faker");
     expect(found.description).toContain("#4 in Kiming's League of Legends rating");
@@ -281,7 +283,8 @@ describe("drawn ahead", () => {
       // An address in the bucket is plain letters: a page called otherwise has no picture.
       await ctx.db.insert("follows", { user: "u", kind: "team", target: "../t1" });
     });
-    const items = await t.query(internal.share.wanted, { what: "pages", now: NOW });
+    const wanted = (now: number) => t.query(internal.share.wanted, { what: "pages", now });
+    const items = await wanted(NOW);
     expect(items).toEqual(
       expect.arrayContaining([
         { kind: "player", id: "faker" },
@@ -299,7 +302,11 @@ describe("drawn ahead", () => {
     const { kind, id, hash } = first!;
     await t.mutation(internal.share.keep, { kind, id, hash });
     expect(await stale()).toEqual(all.slice(1));
-    expect(await stale(Date.now() + (REDRAWN + 60) * 1000)).toContain(`${kind}:${id}`);
+    const later = Date.now() + (REDRAWN + 60) * 1000;
+    expect(await stale(later)).toContain(`${kind}:${id}`);
+    // Nor is it asked for before that; and then after those that have none at all.
+    expect(await wanted(NOW)).toEqual(items.filter((i) => i.id !== id));
+    expect((await wanted(later)).at(-1)).toEqual({ kind, id });
   });
 
   test("names the day's matches and their events, and no boards of a chess round", async () => {
@@ -308,8 +315,8 @@ describe("drawn ahead", () => {
     const at = Date.parse(match!.doc.scheduledAt);
     const items = (now: number) => t.query(internal.share.wanted, { what: "matches", now });
     expect(await items(at - 3_600_000)).toEqual([
-      { kind: "match", id: match!.key },
       { kind: "tournament", id: match!.doc.tournamentId },
+      { kind: "match", id: match!.key },
     ]);
     expect(await items(at - 3 * 86_400_000)).toEqual([]);
     await t.run((ctx) => ctx.db.patch("matches", match!._id, { key: "lichess-1" }));
@@ -318,23 +325,42 @@ describe("drawn ahead", () => {
     ]);
   });
 
-  test("a match being played is drawn without its score, once", async () => {
+  test("a match's picture holds while it is played, and until it has one of how it went", async () => {
     const t = await store();
     const [match] = await t.run((ctx) => ctx.db.query("matches").take(1));
-    const items = [{ kind: "match" as const, id: match!.key }];
-    const ask = () => t.query(internal.share.stale, { items, now: Date.now() });
-    await t.run((ctx) =>
-      ctx.db.patch("matches", match!._id, {
-        live: true,
-        doc: { ...match!.doc, status: "live" },
-      }),
-    );
-    const [due] = await ask();
-    expect(due!.card.state).toBe("upcoming");
-    expect(due!.card.score).toBeUndefined();
-    // One drawn before it began says the same, and stays.
-    await t.mutation(internal.share.keep, { ...items[0]!, hash: "before" });
-    expect(await ask()).toEqual([]);
+    const item = { kind: "match" as const, id: match!.key };
+    const due = async () =>
+      (await t.query(internal.share.stale, { items: [item], now: Date.now() }))[0];
+    const shown = async () =>
+      (await t.query(internal.seo.page, { share: item, now: Date.now() })).picture;
+    const become = (doc: Partial<NonNullable<typeof match>["doc"]>) =>
+      t.run((ctx) =>
+        ctx.db.patch("matches", match!._id, {
+          live: doc.status === "live",
+          doc: { ...match!.doc, ...doc },
+        }),
+      );
+    const before = (await due())!;
+    await t.mutation(internal.share.keep, { ...item, hash: before.hash });
+    expect(await shown()).toBe(before.hash);
+
+    // The picture says who plays and when: being played changes nothing of that.
+    const game = (n: number, winner?: 0) =>
+      winner === undefined
+        ? { label: `Game ${n}`, status: "live" as const }
+        : { label: `Game ${n}`, status: "finished" as const, winner };
+    await become({ status: "live", games: [game(1, 0), game(2)] });
+    expect(await due()).toBeUndefined();
+    expect(await shown()).toBe(before.hash);
+
+    // Over, it is due to say how it went, and is shown as it is until then.
+    await become({ status: "finished", games: [game(1, 0), game(2, 0)] });
+    expect(await due()).toBeDefined();
+    expect(await shown()).toBe(before.hash);
+
+    // Moved to another day, it is wrong, and the standing one is shown.
+    await become({ scheduledAt: "2026-12-09T08:00:00Z" });
+    expect(await shown()).toBeUndefined();
   });
 
   test("names nothing on sample data", async () => {

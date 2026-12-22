@@ -280,18 +280,28 @@ describe("what the site is told over HTTP", () => {
     expect(body.share.image).toBe("https://kiming.vincentmay.com/share/team.jpg");
   });
 
-  test("a page shows the picture drawn for it, by its own address in the bucket", async () => {
+  test("a page shows the picture drawn for it, a settled one the picture of its kind", async () => {
     const t = await sampleStore();
     const { matches } = await rows(t);
-    const id = matches.find(
+    const row = matches.find(
       (m) => m.doc.status === "finished" && m.doc.sides.every((s) => s.competitorId),
-    )!.key;
-    await t.mutation(internal.share.keep, { kind: "match", id, hash: "abc" });
-    const drawn = `https://history.kiming.vincentmay.com/share/match/${id}.abc.jpg`;
-    const { body } = await ask(t, `path=/match/${id}&share=match/${id}`);
-    expect(body.share.image).toBe(drawn);
-    const event = body.page.data.find((d: any) => d["@type"] === "SportsEvent");
-    if (event) expect(event.image).toBe(drawn);
+    )!;
+    const id = row.key;
+    const image = async (daysAgo: number) => {
+      const scheduledAt = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+      await t.run((ctx) => ctx.db.patch("matches", row._id, { doc: { ...row.doc, scheduledAt } }));
+      const items = [{ kind: "match" as const, id }];
+      const [due] = await t.query(internal.share.stale, { items, now: Date.now() });
+      await t.mutation(internal.share.keep, { kind: "match", id, hash: due!.hash });
+      const { body } = await ask(t, `path=/match/${id}&share=match/${id}`);
+      const event = body.page.data.find((d: any) => d["@type"] === "SportsEvent");
+      if (event) expect(event.image).toBe(body.share.image);
+      return [body.share.image, due!.hash];
+    };
+    const [own, hash] = await image(1);
+    expect(own).toBe(`https://history.kiming.vincentmay.com/share/match/${id}.${hash}.jpg`);
+    // Its page is kept for longer than the picture is.
+    expect((await image(30))[0]).toBe("https://kiming.vincentmay.com/share/match.jpg");
   });
 
   test("a team's coming matches are read once for all pages, and again when that is long ago", async () => {

@@ -570,7 +570,10 @@ export const look = internalMutation({
       .query("matches")
       .withIndex("by_minor_and_live_and_at", (q) => q.eq("minor", undefined).eq("live", true))
       .take(100);
-    const all = [...live.map((m) => m.doc), ...(await matchesAhead(ctx, clockOf(kept.sample, now)))];
+    const all = [
+      ...live.map((m) => m.doc),
+      ...(await matchesAhead(ctx, clockOf(kept.sample, now))),
+    ];
     const matches = all.map((m): Match => ({
       id: m.id,
       tournamentId: m.tournamentId,

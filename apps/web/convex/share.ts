@@ -122,7 +122,8 @@ const TOP = 8;
  * - `matches`: the matches being played, due within a day or just over, and their events. All of
  *   them: whether a picture still holds is for `stale` to say.
  * - `pages`: the games' rankings, the seasons under way, what accounts follow and each rated
- *   game's best teams. Only those due: a picture of theirs stays as it is for some days.
+ *   game's best teams. Only those due: a picture of theirs stays as it is for some days. But a
+ *   season's says which step is on, which is a small thing to look up.
  */
 export const wanted = internalQuery({
   args: { what: v.union(v.literal("matches"), v.literal("pages")), now: v.number() },
@@ -143,7 +144,9 @@ export const wanted = internalQuery({
           );
       const live = await between(true, 0, Infinity).take(60);
       const next = await between(false, now, now + SOON).take(100);
-      const over = await between(false, now - JUST, now).order("desc").take(60);
+      const over = await between(false, now - JUST, now)
+        .order("desc")
+        .take(60);
       const all = [...live, ...next, ...over].filter((m) => !m.doc.withdrawn);
       // The events under way are those of these matches: read from the matches already at
       // hand, not from the events themselves, which are large.
@@ -172,7 +175,8 @@ export const wanted = internalQuery({
     for (const [key, one] of [...found].slice(0, what === "pages" ? PAGES : undefined)) {
       const row = await rowOf(ctx, key);
       const at = row && !row.file ? row.at : 0;
-      if (what === "matches" || at <= now - REDRAWN * 1000) dated.push({ at, one });
+      if (what === "matches" || one.kind === "season" || at <= now - REDRAWN * 1000)
+        dated.push({ at, one });
     }
     return dated.sort((x, y) => x.at - y.at).map((d) => d.one);
   },

@@ -1,4 +1,5 @@
 import { WRITING } from "@bearing/domain/seo";
+import { HELD } from "@bearing/domain/share";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { onRequest, shareTarget } from "../functions/_middleware.js";
 import { onRequestPut } from "../functions/data/share/[kind]/[file].js";
@@ -321,14 +322,18 @@ describe("a page", () => {
     vi.useRealTimers();
   });
 
-  test("is asked for once for all of Cloudflare's locations", async () => {
+  test("that others lead to is asked for once for all of Cloudflare's locations", async () => {
     const bucket = new Map<string, { body: ArrayBuffer; until: string }>();
     const env = {
       SHARED: {
         get: async (name: string) => {
           const kept = bucket.get(name);
           return kept
-            ? { body: new Response(kept.body).body!, customMetadata: { until: kept.until } }
+            ? {
+                body: new Response(kept.body).body!,
+                arrayBuffer: async () => kept.body,
+                customMetadata: { until: kept.until },
+              }
             : null;
         },
         put: async (name: string, body: ArrayBuffer, options: any) =>
@@ -356,21 +361,24 @@ describe("a page", () => {
       return url.includes("nobody") ? backend({ missing: true }, 404) : backend(written);
     });
     vi.useFakeTimers({ toFake: ["Date"] });
-    await elsewhere(`${HOME}/team/t1`);
+    await elsewhere(`${HOME}/org/t1`);
     done.inner = {};
-    await elsewhere(`${HOME}/team/t1?utm_source=x`);
+    await elsewhere(`${HOME}/org/t1?utm_source=x`);
     expect(urls).toHaveLength(1);
     expect(done.inner.title).toBe("T1 – LoL team · Kiming");
     expect([...bucket.keys()]).toEqual([
-      `seo/gallant-raccoon-896.convex.site/v${WRITING}/team/t1.json`,
+      `seo/gallant-raccoon-896.convex.site/v${WRITING}/org/t1.json`,
     ]);
 
-    // Only what there is a page for goes there, and only the site's own pages by their address:
-    // nobody fills it by thinking of addresses.
-    await elsewhere(`${HOME}/team/nobody`);
+    // Only the few hubs go there, those there are, by their one address: nobody fills it by
+    // thinking of addresses, nor by reading every page.
+    await elsewhere(`${HOME}/org/%741`);
+    expect(urls).toHaveLength(1);
+    await elsewhere(`${HOME}/team/t1`);
+    await elsewhere(`${HOME}/org/nobody`);
     await elsewhere(`${HOME}/compare?a=x&b=y`);
     await elsewhere(`${HOME}/ranking/cs2?by=kiming`);
-    await elsewhere("https://bearing-1ev.pages.dev/team/t2");
+    await elsewhere("https://bearing-1ev.pages.dev/org/t2");
     expect(bucket.size).toBe(1);
 
     // No longer fresh: the backend is asked, and the shared page stands where that does not answer.
@@ -379,8 +387,13 @@ describe("a page", () => {
       throw new Error("unreachable");
     });
     done.inner = {};
-    await elsewhere(`${HOME}/team/t1`);
+    await elsewhere(`${HOME}/org/t1`);
     expect(done.inner.title).toBe("T1 – LoL team · Kiming");
+    // Not for ever: a page from long ago names a picture that is gone by now.
+    vi.setSystemTime(Date.now() + (HELD + 1) * 1000);
+    done.inner = {};
+    await elsewhere(`${HOME}/org/t1`);
+    expect(done.inner).toEqual({});
     vi.useRealTimers();
   });
 

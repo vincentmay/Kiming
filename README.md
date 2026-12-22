@@ -155,10 +155,14 @@ The Pages project has the R2 bucket `kiming-history` bound as `SHARED` (Settings
 Besides the history files it holds what all Cloudflare locations share, each under a prefix with
 its own lifecycle rule (R2 → the bucket → Settings), so that none of it grows without end:
 
-| Prefix   | What                                                                 | Deleted after |
-| -------- | -------------------------------------------------------------------- | ------------- |
-| `share/` | Link pictures the backend has drawn (`packages/domain/src/share.ts`) | 45 days       |
-| `seo/`   | Pages written out for search engines and previews (`_middleware.ts`) | 14 days       |
+| Prefix   | What                                                                      | Deleted after |
+| -------- | ------------------------------------------------------------------------- | ------------- |
+| `share/` | Link pictures the backend has drawn (`packages/domain/src/share.ts`)      | 12 days       |
+| `seo/`   | The hub pages written out for search engines (`functions/_middleware.ts`) | 7 days        |
+
+The bucket shares R2's 10 GB with the history, so this is held to 0.05 GB together: 48 pictures a
+day of about 76 KB, and some sixty pages of 20 KB at most, with about 11,000 writes a month. Raise
+one of these numbers only where the others leave room.
 
 The backend puts the pictures there through the site (`functions/data/share/`), with a secret the
 two share: a long random `KIMING_SHARE_KEY`, set in the Pages project (as a secret) and on the
