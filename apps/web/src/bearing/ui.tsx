@@ -21,6 +21,7 @@ import {
   LogOut,
   Megaphone,
   RotateCw,
+  Search,
   Settings,
   Star,
   Target,
@@ -40,12 +41,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { usePrevious } from "./trail";
 import { useAccount } from "../lib/account";
 import { revealing } from "../lib/later";
 import { usePrefs } from "../lib/prefs";
 import { useAtlas, useFollow, useReveal } from "../lib/world";
-import type { Dot, MatchView, SideView } from "./model";
-import type { Times } from "./time";
+import { type Dot, type MatchView, type SideView, rocketClock } from "./model";
+import { type Times, gameClock } from "./time";
 
 import { CardSky, Moment } from "./sky";
 /** The mark: three exposures of one sunrise on one horizon (brand book §4). */
@@ -159,7 +161,8 @@ function judge(img: HTMLImageElement): Verdict {
   return verdict;
 }
 
-const OnSky = createContext(false);
+/** Whether something is drawn on the sky, which is dark in both themes: its marks follow. */
+export const OnSky = createContext(false);
 
 /**
  * A page's top card, with the sky in it (`CardSky` goes inside). What stands on it knows that
@@ -270,7 +273,11 @@ function DiscOf({
   const ring = side.person && side.own && picture ? side.own : undefined;
   const mono = side.person && side.mono && !(plain && !picture) ? monogramOf(side.mono) : undefined;
   const initials = mono && !picture && size >= 18 ? initialsOf(side.full ?? side.name) : "";
-  const letters = size < 24 ? initials.slice(0, 1) : initials;
+  // One letter is that of the name shown: "F" for Firouzja, whose first name is Alireza.
+  const letters = initials && size < 24 ? initialsOf(side.name).slice(0, 1) : initials;
+  // A person without a colour of their own (a side of a match, drawn in its piece's colour) is
+  // lettered by the same rule, so that one player is not "WE" here and "WY" there.
+  const own = side.person && !picture ? initialsOf(side.full ?? side.name) : "";
   return (
     <span
       className={plain && !picture ? "bx-disc bx-disc-plain" : "bx-disc"}
@@ -304,12 +311,14 @@ function DiscOf({
         <span data-initials={letters.length}>{letters}</span>
       ) : mono ? null : (
         <>
-          {size >= 30 && !picture && side.short ? <span>{side.short}</span> : null}
+          {size >= 30 && !picture && side.short ? <span>{own || side.short}</span> : null}
           {/* A small disc of a person without a picture is not left blank: their first letter.
-              Of no one yet (a side still to be decided) there is no letter: an empty ring. */}
+              Of no one yet (a side still to be decided) a question mark: an empty ring looked
+              like a mark that had not arrived. */}
           {size < 30 && size >= 18 && !picture && side.name && side.id ? (
-            <span data-letter="">{side.name.slice(0, 1)}</span>
+            <span data-letter="">{(own ? initialsOf(side.name) : side.name).slice(0, 1)}</span>
           ) : null}
+          {size >= 18 && !image && !side.id && !side.short ? <span data-letter="">?</span> : null}
         </>
       )}
       {picture ? (
@@ -651,7 +660,26 @@ export function useDismiss(
       if (!within) latest.current.close();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") latest.current.close();
+      if (event.key === "Escape") {
+        // A menu that closes takes the focus in it along: it goes back to what opened the menu.
+        for (const r of latest.current.inside)
+          if (r.current?.contains(document.activeElement))
+            r.current.querySelector<HTMLElement>("[aria-expanded='true']")?.focus();
+        latest.current.close();
+      }
+      // A menu is moved through with the arrow keys.
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      for (const r of latest.current.inside) {
+        const at = r.current;
+        const menu = at?.matches('[role="menu"]') ? at : at?.querySelector('[role="menu"]');
+        const items = [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
+        if (!items.length) continue;
+        event.preventDefault();
+        const on = items.indexOf(document.activeElement as HTMLElement);
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        const next = on < 0 && step < 0 ? items.length - 1 : on + step;
+        items[(next + items.length) % items.length]?.focus();
+      }
     };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", key);
@@ -681,8 +709,14 @@ export function AccountLink({ className }: { className?: string }) {
   // Without accounts there is nobody to be: the way leads straight to the settings.
   if (account.state === "none") {
     return (
-      <Link to="/settings" className={button} aria-label="Settings" title="Settings">
-        <Settings size={18} />
+      <Link
+        to="/settings"
+        className={className ? `bx-find ${className}` : "bx-find"}
+        aria-label="Settings"
+        activeProps={{ "aria-current": "page" }}
+      >
+        <Settings size={18} aria-hidden />
+        <span>Settings</span>
       </Link>
     );
   }
@@ -921,7 +955,8 @@ export function Dots({
 
 /**
  * A hidden score, where the score would be: the shape of one, blurred. Given the match (`id`),
- * at the sizes that have room, a tap reveals that match's score and nothing else; the small one
+ * at the sizes that have room, a tap reveals that match's score and those of the matches that led
+ * to it (`useReveal`); the small one
  * in a bracket or a table opens the match like the rest of its cell, and its page reveals it.
  * Nothing of the real score is drawn: the match the screens read has none (`lib/later.ts`).
  */
@@ -961,10 +996,7 @@ function Reveal({ id, size }: { id: string; size: "m" | "l" }) {
       <span className="bx-later-blur" aria-hidden>
         0–0
       </span>
-      <small aria-hidden>
-        <span className="bx-later-touch">Tap</span>
-        <span className="bx-later-point">Show</span>
-      </small>
+      <small aria-hidden>Show</small>
     </span>
   );
 }
@@ -991,11 +1023,11 @@ export function Score({ view, times }: { view: MatchView; times: Times }) {
   );
 }
 
-const SIZE: Record<GameEvent["kind"], number> = { goal: 12, tower: 8, dragon: 12, baron: 17 };
+const SIZE: Record<GameEvent["kind"], number> = { goal: 12, tower: 8, dragon: 12, baron: 13 };
 
 /**
  * Things that happened, on the game's clock. With `two`, one side sits above the line and the
- * other below, and the size of a dot says how much it mattered.
+ * other below, and what it was is told by its shape: a tower is square, a baron stands on edge.
  */
 export function Clockline({
   events,
@@ -1004,6 +1036,7 @@ export function Clockline({
   at,
   live,
   two = false,
+  down = false,
   labels,
 }: {
   events: GameEvent[];
@@ -1014,6 +1047,8 @@ export function Clockline({
   at: number;
   live: boolean;
   two?: boolean;
+  /** Its clock counts down, as Rocket League's does. */
+  down?: boolean;
   labels?: { at: number; text: string; end?: boolean }[];
 }) {
   const ready = useReady();
@@ -1028,6 +1063,7 @@ export function Clockline({
           key={i}
           play={ready}
           enter="bx-land"
+          data-k={e.kind}
           className={`bx-tl-d${two ? (e.side === 0 ? " bx-tl-up" : " bx-tl-dn") : ""}`}
           style={
             {
@@ -1036,7 +1072,7 @@ export function Clockline({
               background: sides[e.side]?.color,
             } as CSSProperties
           }
-          title={`${sides[e.side]?.name ?? ""}, ${e.kind}, ${Math.floor(e.at / 60)}:${String(e.at % 60).padStart(2, "0")}`}
+          title={`${sides[e.side]?.name ?? ""}, ${e.kind}, ${down ? rocketClock({ clock: e.at }) : gameClock(e.at)}`}
         />
       ))}
       {live ? <i className="bx-tl-d bx-tl-now" style={{ left: pct(at) }} /> : null}
@@ -1050,7 +1086,16 @@ export function Clockline({
 }
 
 /** Follow or stop following, in one tap. */
-export function FollowStar({ follow, name }: { follow: Follow; name: string }) {
+export function FollowStar({
+  follow,
+  name,
+  said = false,
+}: {
+  follow: Follow;
+  name: string;
+  /** With its word beside it: where letting go is what the viewer comes for. */
+  said?: boolean;
+}) {
   const atlas = useAtlas();
   const [direct, toggle] = useFollow(follow);
   const [taps, setTaps] = useState(0);
@@ -1061,6 +1106,7 @@ export function FollowStar({ follow, name }: { follow: Follow; name: string }) {
     <button
       type="button"
       className="bx-star"
+      data-said={said ? "" : undefined}
       aria-pressed={on}
       aria-label={
         inherited
@@ -1080,6 +1126,7 @@ export function FollowStar({ follow, name }: { follow: Follow; name: string }) {
       }}
     >
       <Star key={taps} size={17} />
+      {said ? <span aria-hidden>{on ? "Following" : "Follow"}</span> : null}
     </button>
   );
 }
@@ -1124,8 +1171,9 @@ export function Segmented<T extends string>({
 
 /** A few rows of a list that is on its way. */
 function WaitingRows({ count }: { count: number }) {
-  return [58, 44, 66, 50].slice(0, count).map((w) => (
-    <div key={w} className="bx-wt-row">
+  return Array.from({ length: count }, (_, i) => [58, 44, 66, 50][i % 4]!).map((w, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have nothing else to go by
+    <div key={i} className="bx-wt-row">
       <i />
       <span>
         <i style={{ width: `${w}%` }} />
@@ -1141,22 +1189,82 @@ function WaitingRows({ count }: { count: number }) {
  * matches, two lists); every other page is a card over a wide and a narrow column. `inner` is a
  * page further in, which has a way back above its card.
  */
+/** How high each page's top card is, with room and on a phone, so that nothing under it moves. */
+const CARD: Record<string, [wide: number, phone: number]> = {
+  live: [232, 221],
+  schedule: [204, 245],
+  rankings: [146, 194],
+  ranking: [146, 194],
+  following: [126, 122],
+  match: [232, 218],
+  team: [274, 558],
+  player: [315, 517],
+  tournament: [338, 500],
+  org: [210, 334],
+  season: [258, 221],
+  organizer: [156, 238],
+  compare: [185, 160],
+  settings: [169, 228],
+  privacy: [187, 215],
+  imprint: [165, 170],
+  eras: [126, 154],
+};
+
 export function Waiting({
   title,
   shape = "page",
   inner = false,
+  greets = false,
   at,
 }: {
+  /** The first visit's welcome stands over the card, in place of the row of games. */
+  greets?: boolean;
   title?: string;
   shape?: "live" | "page";
   inner?: boolean;
   /** Which page it is ("schedule", "team"…): its top card has that page's height. */
   at?: string;
 }) {
+  // The way back stands over a page come to from another one; opened first, only the eras of a
+  // game have one, to its ranking.
+  const back = usePrevious();
+  const [wide, phone] = CARD[at ?? ""] ?? [190, 232];
+  if (at === "watch")
+    return (
+      <div className="bx-wt" role="status" data-at={at}>
+        <span className="bx-only">Loading Multi-view</span>
+        <div className="bx-wt-rest" aria-hidden>
+          <i className="bx-wt-h" />
+          <div className="bx-wt-cards">
+            {Array.from({ length: 8 }, (_, i) => (
+              <i key={i} />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
   return (
-    <div className="bx-wt" role="status" data-shape={shape} data-at={at}>
+    <div
+      className="bx-wt"
+      role="status"
+      data-shape={shape}
+      data-at={at}
+      style={{ "--card": `${wide}px`, "--card-phone": `${phone}px` } as CSSProperties}
+    >
       <span className="bx-only">{title ? `Loading ${title}` : "Loading"}</span>
-      {inner ? <i className="bx-wt-back" aria-hidden /> : null}
+      {(inner && back) || at === "eras" ? <i className="bx-wt-back" aria-hidden /> : null}
+      {greets ? <i className="bx-wt-greets" aria-hidden /> : null}
+      {/* The row of games stands over the card on these. */}
+      {greets ? null : shape === "live" ||
+        at === "schedule" ||
+        at === "rankings" ||
+        at === "ranking" ? (
+        <div className="bx-wt-chips" aria-hidden>
+          {[96, 70, 70, 70, 84, 66].map((w, i) => (
+            <i key={i} style={{ width: w }} />
+          ))}
+        </div>
+      ) : null}
       <TopCard className="bx-stage bx-wt-card" aria-hidden>
         <CardSky />
         <i style={{ width: "34%", height: 38 }} />
@@ -1200,6 +1308,18 @@ export function Waiting({
   );
 }
 
+/** A list on its way, in a page that already stands. */
+export function WaitingList({ count = 4 }: { count?: number }) {
+  return (
+    <div className="bx-wt" role="status">
+      <span className="bx-only">Loading</span>
+      <div className="bx-wt-rest" aria-hidden>
+        <WaitingRows count={count} />
+      </div>
+    </div>
+  );
+}
+
 /** Something could not be loaded: say so plainly, and offer the one thing that might help. */
 export function Problem({
   title = "This could not be loaded.",
@@ -1210,6 +1330,13 @@ export function Problem({
   children?: ReactNode;
   onRetry?: () => void;
 }) {
+  // An answer that fails again at once would look as if the press had done nothing.
+  const [trying, setTrying] = useState(false);
+  useEffect(() => {
+    if (!trying) return;
+    const timer = setTimeout(() => setTrying(false), 600);
+    return () => clearTimeout(timer);
+  }, [trying]);
   return (
     <Moment
       alert
@@ -1217,13 +1344,23 @@ export function Problem({
       title={title}
       action={
         onRetry ? (
-          <button type="button" className="bx-btn" data-k="main" onClick={onRetry}>
+          <button
+            type="button"
+            className="bx-btn"
+            data-k="main"
+            aria-busy={trying}
+            onClick={() => {
+              setTrying(true);
+              onRetry();
+            }}
+          >
             <RotateCw size={16} aria-hidden />
-            Try again
+            {trying ? "Trying…" : "Try again"}
           </button>
         ) : (
-          <Link to="/" className="bx-btn" data-k="main">
-            Back to Live
+          <Link to="/search" className="bx-btn" data-k="main">
+            <Search size={16} aria-hidden />
+            Search
           </Link>
         )
       }

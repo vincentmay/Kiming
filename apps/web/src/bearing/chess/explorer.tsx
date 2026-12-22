@@ -14,6 +14,7 @@ import {
   type SelfGame,
   usePosition,
   useRefGames,
+  useStrays,
 } from "../../lib/positions";
 import { eventName, longDay } from "../history";
 
@@ -35,6 +36,7 @@ function useSettled<T>(value: T, id: string, ms: number): { value: T; moving: bo
 }
 
 const count = new Intl.NumberFormat("en-GB");
+const NONE: PositionView["top"] = [];
 
 /** "1–0", "½–½", "0–1". */
 function score(result: string): string {
@@ -42,7 +44,18 @@ function score(result: string): string {
 }
 
 /** White's wins, the draws and Black's wins, as a bar with their shares written in. */
-function Results({ white, draws, black }: { white: number; draws: number; black: number }) {
+function Results({
+  white,
+  draws,
+  black,
+  told = false,
+}: {
+  white: number;
+  draws: number;
+  black: number;
+  /** Say in words who won, where the share has room for it. */
+  told?: boolean;
+}) {
   const all = white + draws + black;
   if (!all) return null;
   const part = (n: number) => Math.round((n / all) * 100);
@@ -57,10 +70,14 @@ function Results({ white, draws, black }: { white: number; draws: number; black:
       role="img"
       aria-label={parts.map(([, n, said]) => `${said} ${part(n)}%`).join(", ")}
     >
-      {parts.map(([k, n]) =>
+      {parts.map(([k, n, said]) =>
         n ? (
           <i key={k} data-k={k} style={{ flexGrow: n }}>
-            {part(n) >= 12 ? `${part(n)}%` : ""}
+            {part(n) >= (told ? (k === "d" ? 20 : 28) : 12)
+              ? `${told ? `${said} ` : ""}${part(n)}%`
+              : part(n) >= 12
+                ? `${part(n)}%`
+                : ""}
           </i>
         ) : null,
       )}
@@ -68,12 +85,21 @@ function Results({ white, draws, black }: { white: number; draws: number; black:
   );
 }
 
+/**
+ * The two players' ratings on average. Nobody has been rated over 3000: such a figure is a slip
+ * of the record, and is left out.
+ */
+const meanElo = (h: RefGame["header"]): number => {
+  const e = [h[4], h[8]].filter((n) => n && n <= 3000);
+  return e.length ? e.reduce((a, b) => a + b) / e.length : 0;
+};
+
 /** One game of the archive, to open: who played, how it ended, when. */
 function GameLink({ g }: { g: RefGame }) {
   const h = g.header;
   const white = shownName(h[2]).family;
   const black = shownName(h[6]).family;
-  const elo = [h[4], h[8]].filter(Boolean);
+  const elo = meanElo(h);
   return (
     <Link to="/game/$gameId" params={{ gameId: g.id }} className="bx-ex-game">
       <span>
@@ -84,8 +110,10 @@ function GameLink({ g }: { g: RefGame }) {
           {[eventName(g.event), h[0].slice(0, 4)].filter(Boolean).join(" · ") || "Undated"}
         </small>
       </span>
-      {elo.length ? (
-        <i className="bx-num">{Math.round(elo.reduce((a, b) => a + b) / elo.length)}</i>
+      {elo ? (
+        <i className="bx-num" title="The two players' ratings, on average">
+          avg {Math.round(elo)}
+        </i>
       ) : (
         <i />
       )}
@@ -94,16 +122,55 @@ function GameLink({ g }: { g: RefGame }) {
   );
 }
 
-/** The best games, ranked again across both sources by the players' mean rating. */
-function bestOf(games: RefGame[], n: number): RefGame[] {
-  const elo = (g: RefGame) => {
-    const e = [g.header[4], g.header[8]].filter(Boolean);
-    return e.length ? e.reduce((a, b) => a + b) / e.length : 0;
-  };
-  return [...games].sort((a, b) => elo(b) - elo(a)).slice(0, n);
+/**
+ * A game by its players and its year: the same for every record of it, whoever kept it. A record
+ * may write a name the other way round ("Bobby Fischer"), so only its last word counts.
+ */
+export function refKey(h: RefGame["header"]): string {
+  const family = (raw: string) => shownName(raw).family.split(" ").at(-1);
+  return [String(h[0] ?? "").slice(0, 4), family(h[2]), family(h[6])].join("|").toLowerCase();
 }
 
-function GamesOf({ view }: { view: PositionView }) {
+/**
+ * Every game once: one kept by two sources, or twice by one, is one game. `deep`: the position is
+ * one that hardly any game reached, where the same two players a year apart are a slip of the
+ * record's year.
+ */
+function once(games: RefGame[], own?: string, deep = false): RefGame[] {
+  const seen = new Set(own ? [own] : []);
+  return games.filter((g) => {
+    const key = refKey(g.header);
+    const year = Number(key.slice(0, 4));
+    const near = deep && year ? [year - 1, year, year + 1].map((y) => y + key.slice(4)) : [key];
+    if (near.some((k) => seen.has(k))) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** So few games reached a position that all of them can be read. */
+const FEW = 8;
+/** So many games reached it that it is the start of an opening, or of the game. */
+const COMMON = 100_000;
+
+/** A program at the board, by how such games name their players. */
+const PROGRAM =
+  /\b(\d+ ?cpu|x64|w32|bmi2|avx2?|popcnt|nn|stockfish|leela|lc0|alphazero|komodo|houdini|rybka|senpai|fritz|shredder|hiarcs|ethereal|critter|deep blue|berserk|tarnished|obsidian|dragon \d|20\d{6}|\d+\.\d+)\b/i;
+const played = (g: RefGame) => !PROGRAM.test(`${g.header[2]} ${g.header[6]}`);
+
+/** Before then a day in the record is more often a slip than a game. */
+const FIRST_YEAR = 1834;
+
+/** The best games between people, ranked again across both sources by the mean rating. */
+function bestOf(all: RefGame[], n: number, own?: string, deep?: boolean): RefGame[] {
+  const games = once(all, own, deep);
+  const people = games.filter(played);
+  return (people.length ? people : games)
+    .sort((a, b) => meanElo(b.header) - meanElo(a.header))
+    .slice(0, n);
+}
+
+function GamesOf({ view, own }: { view: PositionView; own?: string }) {
   // Four of each source's best, enough to rank; the first and the latest beside them.
   const top = useMemo(() => {
     const per = new Map<string, number>();
@@ -118,17 +185,20 @@ function GamesOf({ view }: { view: PositionView }) {
   const marks = useRefGames([...named, ...view.latest]);
   if (best.failed) return null;
   if (!best.games) return <i className="bx-ex-wait" style={{ height: 96 }} />;
-  const games = bestOf(best.games, 4);
-  // The first: the earliest game read here, unless a day before it is known without its game
-  // (a lone game's day is in its header alone, so the latest of each source counts too).
+  const deep = view.games <= FEW;
+  const games = bestOf(best.games, 4, own, deep);
+  // The first is said only where the day of the first game is known, and the game read is of
+  // that day: the earliest of the latest games is not the first.
   const dayOf = (g: RefGame) => dayOrdinal(trustedDay(g.source, g.header[0]), true);
-  const dated = (marks.games ?? []).filter((g) => dayOf(g)).sort((a, b) => dayOf(a) - dayOf(b));
-  const first =
-    dated[0] && (!view.first || dayOf(dated[0]) <= view.first.day) ? dated[0] : undefined;
+  const dated = once(marks.games ?? [], own, deep)
+    .filter((g) => dayOf(g) >= FIRST_YEAR * 512 && played(g))
+    .sort((a, b) => dayOf(a) - dayOf(b));
+  const before = view.first && view.first.day >= FIRST_YEAR * 512 ? view.first.day : undefined;
+  const first = dated[0] && before && dayOf(dated[0]) <= before ? dated[0] : undefined;
   const latest = dated.filter((g) => g !== first).at(-1);
-  const shown = new Set(games.map((g) => g.id));
+  const shown = new Set(games.map((g) => refKey(g.header)));
   const line = (label: string, g: RefGame | undefined) =>
-    g && !shown.has(g.id) ? (
+    g && !shown.has(refKey(g.header)) ? (
       <p className="bx-ex-mark">
         <span>{label}</span>
         <Link to="/game/$gameId" params={{ gameId: g.id }}>
@@ -137,16 +207,19 @@ function GamesOf({ view }: { view: PositionView }) {
         <small>{longDay(g.header[0])}</small>
       </p>
     ) : null;
+  if (!games.length) return null;
+  // Of a position that everybody reaches, no first or latest game is worth naming.
+  const told = view.games < COMMON;
   return (
-    <>
+    <div className="bx-ex-list">
       <div className="bx-ex-games">
         {games.map((g) => (
           <GameLink key={g.id} g={g} />
         ))}
       </div>
-      {line("First", first)}
-      {view.games > 1 && latest?.id !== first?.id ? line("Latest", latest) : null}
-    </>
+      {told ? line("First", first) : null}
+      {told && view.games > 1 && latest?.id !== first?.id ? line("Latest", latest) : null}
+    </div>
   );
 }
 
@@ -198,7 +271,6 @@ function NoveltyNote({
   keys,
   sans,
   game,
-  day,
   plies,
   onGo,
 }: {
@@ -207,7 +279,6 @@ function NoveltyNote({
   sans: string[];
   /** The game of the archive judged as of its day; none for a game being played. */
   game?: SelfGame;
-  day?: string;
   plies: number;
   onGo: (ply: number) => void;
 }) {
@@ -228,14 +299,14 @@ function NoveltyNote({
       );
     return (
       <p className="bx-ex-novelty" data-k="known">
-        Known ground to move {Math.ceil(novelty.depth / 2)}, as deep as the archive’s positions go.
+        Every move up to move {Math.ceil(novelty.depth / 2)} had been played before.
       </p>
     );
   }
   const games = before.view?.games;
   // A game of the archive: what came after its day is no matter here, only since when.
   const first = before.view?.first?.day;
-  const since = first ? String(Math.floor(first / 512)) : undefined;
+  const since = first && first >= FIRST_YEAR * 512 ? String(Math.floor(first / 512)) : undefined;
   const followers = after.view?.games ?? 0;
   return (
     <div className="bx-ex-novelty">
@@ -246,18 +317,17 @@ function NoveltyNote({
       </button>
       <span>
         {game
-          ? `No game before ${day ? longDay(day) : "it"} had reached the position after it.`
-          : "No game in the archive had reached the position after it."}
+          ? "Nobody had played it in this position before."
+          : "Nobody in the archive has played it in this position."}
         {game
           ? since
-            ? ` The position before it had been reached since ${since}.`
+            ? ` The position itself was known since ${since}.`
             : ""
           : games
-            ? ` The position before it was known from ${count.format(games)} game${games === 1 ? "" : "s"}.`
+            ? ` The position itself is known from ${count.format(games)} game${games === 1 ? "" : "s"}.`
             : ""}
-        {game && followers
-          ? ` ${count.format(followers)} later game${followers === 1 ? "" : "s"} reached it too.`
-          : ""}
+        {/* One alone may be this game itself, on record a second time. */}
+        {game && followers > 1 ? ` ${count.format(followers)} later games followed it.` : ""}
       </span>
     </div>
   );
@@ -276,7 +346,7 @@ export function Explorer({
   novelty,
   keys,
   sans,
-  day,
+  own,
   plies,
   depth,
   onPlay,
@@ -292,8 +362,8 @@ export function Explorer({
   novelty?: Novelty;
   keys: Key[];
   sans: string[];
-  /** The game's day, for a game of the archive. */
-  day?: string;
+  /** The game of the archive itself (`refKey`): its other records are not other games. */
+  own?: string;
   plies: number;
   depth: number;
   onPlay: (uci: string) => void;
@@ -305,8 +375,54 @@ export function Explorer({
   const settledAt = settled.value.at;
   const settledSelf = settled.value.self;
   const position = usePosition(settledAt, settledSelf);
+  const found = position.view;
+  // A move the index has for this position that cannot be played in it is another position's,
+  // filed under the same mark: its games come off, and those named are looked through.
+  const alien = useMemo(
+    () => found?.next.filter((m) => !chessLine(fen, [m.uci], 1)[0]?.san) ?? [],
+    [found, fen],
+  );
+  const mixed = alien.length > 0 && !settled.moving;
+  const strange = useMemo(() => (mixed ? alien.map((m) => m.uci) : []), [mixed, alien]);
+  const named = useMemo(
+    () => (found ? [...found.top, ...found.latest, ...(found.first ? [found.first] : [])] : NONE),
+    [found],
+  );
+  const { strays, settled: sifted } = useStrays(settledAt, named, strange);
+  const all = useMemo(() => {
+    if (!found || !mixed) return found;
+    const less = (of: "games" | "white" | "draws" | "black") =>
+      Math.max(0, found[of] - alien.reduce((n, m) => n + m[of], 0));
+    const own = (g: { source: string; ref?: number }) => !strays.has(`${g.source}:${g.ref ?? -1}`);
+    return {
+      ...found,
+      games: less("games"),
+      white: less("white"),
+      draws: less("draws"),
+      black: less("black"),
+      next: found.next.filter((m) => !alien.includes(m)),
+      top: found.top.filter(own),
+      latest: found.latest.filter(own),
+      first: found.first && own(found.first) ? found.first : undefined,
+    };
+  }, [found, mixed, alien, strays]);
+  // Where the games are few enough to be read, each counts once however many records it has.
+  const few = all && all.games <= FEW && all.top.length >= all.games ? all.top : NONE;
+  const read = useRefGames(few);
+  const view = useMemo(() => {
+    if (!all || !few.length || read.games?.length !== few.length) return all;
+    const games = once(read.games, own, true);
+    const ended = (result: string) => games.filter((g) => g.header[9] === result).length;
+    return {
+      ...all,
+      games: games.length,
+      white: ended("1-0"),
+      draws: ended("1/2-1/2"),
+      black: ended("0-1"),
+      next: all.next.map((m) => ({ ...m, games: Math.min(m.games, games.length) })),
+    };
+  }, [all, few, read.games, own]);
   if (position.state === "off" || (position.state === "waiting" && !depth)) return null;
-  const view = position.view;
   const moving = settled.moving;
   return (
     <>
@@ -325,18 +441,17 @@ export function Explorer({
             keys={keys}
             sans={sans}
             game={game}
-            day={day}
             plies={plies}
             onGo={onGo}
           />
         ) : null}
         {!at ? (
           <p className="bx-ex-none">
-            The archive’s positions go to move {Math.ceil(depth / 2)}; this one is past them.
+            Earlier games are compared up to move {Math.ceil(depth / 2)}.
           </p>
         ) : position.state === "failed" ? (
           <p className="bx-ex-none">The archive did not answer.</p>
-        ) : !view ? (
+        ) : !view || !sifted ? (
           <i className="bx-ex-wait" />
         ) : !view.games ? (
           <p className="bx-ex-none">
@@ -346,9 +461,9 @@ export function Explorer({
           </p>
         ) : (
           <>
-            <Results white={view.white} draws={view.draws} black={view.black} />
+            <Results white={view.white} draws={view.draws} black={view.black} told />
             <NextMoves fen={fen} view={view} onPlay={onPlay} />
-            <GamesOf view={view} />
+            <GamesOf view={view} own={own} />
           </>
         )}
       </div>

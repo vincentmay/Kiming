@@ -97,8 +97,8 @@ describe("a Cup of the Day that is over", () => {
     expect(t).toMatchObject({
       id: "nadeo-41890",
       discipline: "trackmania",
-      name: "Cup of the Day 2026-11-28 #1",
-      short: "COTD #1",
+      name: "Cup of the Day, 28 Nov 2026",
+      short: "Cup of the Day",
       tier: "B",
       organizer: "Nadeo",
       location: null,

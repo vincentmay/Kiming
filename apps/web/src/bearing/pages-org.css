@@ -12,13 +12,11 @@
 .bx .bx-og-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "disc name place"
-    "st st st";
+  grid-template-areas: "disc name place";
   align-items: center;
   gap: 12px 14px;
   min-width: 0;
-  padding: 16px 18px 14px;
+  padding: 16px 18px;
   border-radius: var(--r-card);
   background: var(--surface);
   border: 1px solid var(--hair);
@@ -67,31 +65,10 @@
 .bx-og-chev {
   color: var(--ink3);
 }
-/* What the team is doing, on a line of its own across the foot of the card. */
-.bx-og-st {
-  grid-area: st;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--hair);
-  font-size: 13.5px;
-  font-weight: 650;
-  color: var(--ink2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bx-og-st[data-k="live"] {
-  color: var(--accent);
-  font-weight: 750;
-}
-.bx-og-st[data-k="next"] {
-  color: var(--ink);
-}
-.bx-og-st[data-k="none"] {
-  color: var(--ink3);
+.bx-og-cup > .bx-og-chev {
+  position: absolute;
+  top: calc(50% - 9px);
+  right: 16px;
 }
 
 /* The place among the clubs: the place large, the prize and the points beside it, the games. */
@@ -99,8 +76,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px 36px;
-  padding: 18px 22px;
+  gap: 14px 28px;
+  position: relative;
+  padding: 16px 44px 16px 18px;
   border-radius: var(--r-card);
   background: var(--surface);
   border: 1px solid var(--hair);
@@ -128,9 +106,9 @@
   color: var(--sunrise);
 }
 .bx-og-cup-n b {
-  font-size: 40px;
+  font-size: 26px;
   font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 .bx-og-cup-f b {
@@ -213,14 +191,4 @@
 .bx .bx-og-pl:active {
   transform: scale(0.96);
   background: var(--hover);
-}
-
-@media (max-width: 899.98px) {
-  .bx-og-cup-n b {
-    font-size: 34px;
-  }
-  .bx .bx-og-cup {
-    gap: 14px 28px;
-    padding: 16px 18px;
-  }
 }

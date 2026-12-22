@@ -1,4 +1,3 @@
-import { ordinal } from "@bearing/domain";
 import {
   LEVELS,
   MEASURES,
@@ -14,9 +13,9 @@ import type { Performance } from "../lib/performance";
 
 /**
  * "How they played" on a League or Dota 2 player's page (PLAYER-RATINGS.md §7.2): each measure as
- * the player's own figure and a band of percentiles among the players of the same role at the same
- * level over the last 12 months. Never a rating, never one number, never a rank: the band says
- * where the player stands give or take how far players move in a year, and a line under it says
+ * the player's own figure, how much of the same role at the same level over the last 12 months it
+ * is ahead of, and the band of percentiles around that. Never a rating, never one number for the
+ * player, never a rank: the band is how far players move in a year, and a line under it says
  * that the statistics carry their team. Under 30 maps it says how many there are, and nothing
  * else.
  */
@@ -30,7 +29,9 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 function Row({ m, game }: { m: MeasureResult; game: Performance["game"] }) {
   const label = MEASURES.find((x) => x.key === m.key)!.label[game];
-  const range = `${ordinal(m.low)}–${ordinal(m.high)}`;
+  // Read as "ahead of 71% of them": for deaths, whoever dies less is ahead.
+  const flip = m.key === "deaths10";
+  const [pct, low, high] = flip ? [100 - m.pct, 100 - m.high, 100 - m.low] : [m.pct, m.low, m.high];
   return (
     <div className="bx-pf-row">
       <span className="bx-pf-name">
@@ -40,13 +41,14 @@ function Row({ m, game }: { m: MeasureResult; game: Performance["game"] }) {
       <span
         className="bx-pf-track"
         role="img"
-        aria-label={`Between the ${ordinal(m.low)} and the ${ordinal(m.high)} percentile`}
-        style={{ "--lo": `${m.low}%`, "--hi": `${m.high}%` } as CSSProperties}
+        aria-label={`Ahead of ${pct}%, give or take: ${low}% to ${high}%`}
+        style={{ "--lo": `${low}%`, "--hi": `${high}%`, "--at": `${pct}%` } as CSSProperties}
       >
         <i />
+        <b />
       </span>
       <span className="bx-pf-pct" aria-hidden>
-        {range}
+        ahead of <b>{pct}%</b>
       </span>
     </div>
   );
@@ -66,17 +68,19 @@ export function PerformanceBlock({ perf }: { perf: Performance }) {
     </h2>
   );
   const many = role?.many ?? "players in the role";
+  // League counts games; Dota 2 calls them maps too, but its players say games as well.
+  const unit = "game";
   if (perf.maps < MIN_MAPS || !perf.measures.length) {
     return (
       <>
         {heading}
         <div className="bx-panel bx-pf bx-pf-few">
           <p>
-            <b>{plural(perf.maps, "map")}</b>
+            <b>{plural(perf.maps, unit)}</b>
             {role ? ` as ${role.name}` : ""} at {level} in the last 12 months.{" "}
             {perf.maps < MIN_MAPS
               ? `The statistics appear from ${MIN_MAPS}.`
-              : `Too few ${many} there have ${MIN_MAPS} maps to compare with.`}
+              : `Too few ${many} there have ${MIN_MAPS} games to compare with.`}
           </p>
         </div>
       </>
@@ -89,14 +93,11 @@ export function PerformanceBlock({ perf }: { perf: Performance }) {
       {heading}
       <section className="bx-panel bx-pf" aria-label="How they played">
         <p className="bx-pf-lede">
-          <span>
-            Compared with{" "}
-            <b>
-              {perf.pool - 1} other {many}
-            </b>{" "}
-            at {level} with {MIN_MAPS} maps or more, over the last 12 months
-          </span>
-          <span>{plural(perf.maps, "map")}</span>
+          {plural(perf.maps, unit)} over the last 12 months, against{" "}
+          <b>
+            {perf.pool - 1} other {many}
+          </b>{" "}
+          at {level}
         </p>
         {own.map((m) => (
           <Row key={m.key} m={m} game={perf.game} />
@@ -110,9 +111,15 @@ export function PerformanceBlock({ perf }: { perf: Performance }) {
           </>
         ) : null}
         <p className="bx-pf-note">
-          Statistics carry their team: a player's numbers rise and fall with how the team plays.
-          Each band is the percentile give or take how far players typically move from one year to
-          the next.
+          <span>
+            <i data-k="band" aria-hidden />
+            Usual range in a year
+          </span>
+          <span>
+            <i data-k="mid" aria-hidden />
+            Middle of the role
+          </span>
+          <span>Players on stronger teams get better figures here</span>
         </p>
       </section>
     </>

@@ -4,6 +4,7 @@ import type {
   Discipline,
   DisciplineId,
   Follow,
+  GameResult,
   Match,
   Player,
   PlayerLine,
@@ -139,13 +140,21 @@ export class Atlas {
         return false;
       case "team":
       case "player":
-        return match.sides.some((s) => s.competitorId === f.id) || this.rosterTouches(match, f.id);
+        return this.playing(match).includes(f.id) || this.rosterTouches(match, f.id);
       case "organization":
-        return match.sides.some((s) => {
-          const c = this.competitor(s.competitorId);
+        return this.playing(match).some((id) => {
+          const c = this.competitor(id);
           return c?.kind === "team" && c.orgId === f.id;
         });
     }
+  }
+
+  /**
+   * Who plays a match, and who may: a slot decided by a result the viewer keeps hidden counts
+   * for each who could have taken it, so that the match stays theirs without saying who did.
+   */
+  private playing(match: Match): string[] {
+    return match.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : (s.maybe ?? [])));
   }
 
   /** True when the viewer follows this team's organisation, and so the team with it. */
@@ -186,7 +195,7 @@ export class Atlas {
 
   private rosterTouches(match: Match, playerId: string): boolean {
     const teamId = this.teamOf(playerId);
-    return !!teamId && match.sides.some((s) => s.competitorId === teamId);
+    return !!teamId && this.playing(match).includes(teamId);
   }
 
   stints(teamId: string): Stint[] {
@@ -205,13 +214,45 @@ export class Atlas {
   name(id: string | null | undefined): string {
     const c = this.competitor(id);
     if (!c) return "TBD";
-    return c.kind === "team" ? c.name : c.handle;
+    return c.kind === "team" ? c.name : (this.initialled().get(c.id) ?? c.handle);
+  }
+
+  private initials?: Map<string, string>;
+
+  /**
+   * Chess players go by their surname. Where another of the same surname is about as strong, or
+   * stronger, it says too little, and an initial goes before it ("J. Van Foreest"); the whole
+   * name where the initials are the same as well.
+   */
+  private initialled(): Map<string, string> {
+    if (this.initials) return this.initials;
+    const out = new Map<string, string>();
+    const by = new Map<string, Player[]>();
+    for (const c of this.world.competitors)
+      if (c.kind === "player" && c.discipline === "chess") {
+        const had = by.get(c.handle);
+        if (had) had.push(c);
+        else by.set(c.handle, [c]);
+      }
+    for (const [handle, all] of by) {
+      if (all.length < 2) continue;
+      for (const p of all) {
+        if (!p.name?.endsWith(` ${handle}`)) continue;
+        const others = all.filter(
+          (o) => o.name !== p.name && (o.rating?.value ?? 0) >= (p.rating?.value ?? 0) - 200,
+        );
+        if (!others.length) continue;
+        const same = others.some((o) => o.name?.[0] === p.name![0]);
+        out.set(p.id, same ? p.name : `${p.name[0]}. ${handle}`);
+      }
+    }
+    return (this.initials = out);
   }
 
   short(id: string | null | undefined): string {
     const c = this.competitor(id);
     if (!c) return "TBD";
-    return c.kind === "team" ? c.short : c.handle;
+    return c.kind === "team" ? c.short : this.name(id);
   }
 
   colors(id: string | null | undefined): Colors {
@@ -242,10 +283,60 @@ export function byTime(a: Match, b: Match): number {
   return a.scheduledAt.localeCompare(b.scheduledAt);
 }
 
-/** Series score per side: maps won, or chess points (½ for a draw). */
-export function seriesScore(match: Match): number[] {
+/** The kind of a game its label names: "Rapid" of "Game 6 | Rapid", else the label itself. */
+const kindOf = (g: GameResult) => (g.label.split("|")[1] ?? g.label).trim().toLowerCase();
+
+/**
+ * A chess match played in sets, each its blitz, its rapid and so on for points: how many sets
+ * each side won, an armageddon after them counting as one. A set ends where a kind of game
+ * comes round again.
+ */
+function setsWon(match: Match): number[] {
+  const sets: GameResult[][] = [];
+  let seen = new Set<string>();
+  for (const [i, g] of match.games.entries()) {
+    const kind = kindOf(g);
+    const fresh = !i || kind !== kindOf(match.games[i - 1]!);
+    if (!i || (fresh && seen.has(kind)) || ARMAGEDDON.test(g.label)) {
+      sets.push([]);
+      seen = new Set();
+    }
+    seen.add(kind);
+    sets.at(-1)!.push(g);
+  }
   const score = match.sides.map(() => 0);
-  for (const g of match.games) {
+  for (const games of sets) {
+    const points = pointsOf(match.sides.length, games);
+    if (points[0] === points[1]) continue;
+    score[points[0]! > points[1]! ? 0 : 1]! += 1;
+  }
+  return score;
+}
+
+const ARMAGEDDON = /armageddon/i;
+
+/**
+ * Series score per side: maps won, or chess points (½ for a draw). Where the points of a match
+ * played in sets read against whoever won it, the sets are the score.
+ */
+export function seriesScore(match: Match): number[] {
+  const score = pointsOf(match.sides.length, match.games);
+  const last = match.games.at(-1);
+  if (
+    score.length === 2 &&
+    last?.status === "finished" &&
+    ARMAGEDDON.test(last.label) &&
+    typeof last.winner === "number" &&
+    score[last.winner]! < score[1 - last.winner]!
+  )
+    return setsWon(match);
+  return score;
+}
+
+/** What games gave each side: the points a game says it was worth, else one and half for a draw. */
+function pointsOf(sides: number, games: GameResult[]): number[] {
+  const score = Array.from({ length: sides }, () => 0);
+  for (const g of games) {
     if (g.status !== "finished" || g.winner === undefined) continue;
     if (g.points) {
       for (let i = 0; i < score.length; i++) score[i]! += g.points[i] ?? 0;
@@ -294,7 +385,7 @@ export function winnerOf(match: Match): number | "draw" | undefined {
   // A match that went to an armageddon is won there, whatever the points before it say: by
   // whoever wins that game, and by Black if it is drawn.
   const last = match.games.at(-1);
-  if (match.sides.length === 2 && last?.status === "finished" && /armageddon/i.test(last.label)) {
+  if (match.sides.length === 2 && last?.status === "finished" && ARMAGEDDON.test(last.label)) {
     if (typeof last.winner === "number") return last.winner;
     if (last.winner === "draw" && last.firstSide !== undefined) return 1 - last.firstSide;
   }
@@ -437,11 +528,19 @@ export function roundRobinStandings(
   return rows;
 }
 
-/** Recent form, newest first: W, L or D for each finished match whose result is not kept back. */
-export function form(atlas: Atlas, competitorId: string, count = 5): ("W" | "L" | "D")[] {
+/**
+ * Recent form, newest first: W, L or D for each finished match whose result is not kept back;
+ * with `before`, of those that began before then.
+ */
+export function form(
+  atlas: Atlas,
+  competitorId: string,
+  count = 5,
+  before?: string,
+): ("W" | "L" | "D")[] {
   return atlas
     .matchesFor(competitorId)
-    .filter((m) => m.status === "finished" && !m.veiled)
+    .filter((m) => m.status === "finished" && !m.veiled && (!before || m.scheduledAt < before))
     .reverse()
     .slice(0, count)
     .map((m) => {
@@ -466,10 +565,12 @@ export interface PlayerTotals {
   score?: number;
 }
 
-/** Totals for one player across a set of matches (all games with per-player lines). */
+/** Totals for one player over the finished games of these matches that have per-player lines. */
 export function playerTotals(matches: Match[], playerId: string): PlayerTotals | undefined {
   const lines = matches.flatMap((m) =>
-    m.games.flatMap((g) => g.lines?.filter((l) => l.playerId === playerId) ?? []),
+    m.games.flatMap((g) =>
+      g.status === "finished" ? (g.lines?.filter((l) => l.playerId === playerId) ?? []) : [],
+    ),
   );
   if (!lines.length) return undefined;
   const sum = (f: (l: (typeof lines)[number]) => number) => lines.reduce((s, l) => s + f(l), 0);
@@ -521,4 +622,19 @@ export function tournamentStatus(atlas: Atlas, t: Tournament, now: number): Tour
 /** Champion of a completed event, when known. */
 export function champion(t: Tournament): string | undefined {
   return t.placements?.find((p) => p.rank === 1)?.competitorIds[0];
+}
+
+/**
+ * The last day of an event. A source may give the day after; with every match at hand played,
+ * it is the day of the last of them.
+ */
+export function lastDayOf(atlas: Atlas, event: { id: string; end: string }): string {
+  const end = event.end.slice(0, 10);
+  const matches = atlas.matchesOf(event.id).filter((m) => !m.withdrawn && !m.lapsed);
+  if (!matches.length || matches.some((m) => m.status !== "finished")) return end;
+  const last = matches
+    .map((m) => m.scheduledAt.slice(0, 10))
+    .sort()
+    .at(-1)!;
+  return last < end ? last : end;
 }

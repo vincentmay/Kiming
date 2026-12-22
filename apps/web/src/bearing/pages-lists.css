@@ -11,6 +11,11 @@
   align-items: start;
 }
 
+/* Nothing stands beside the rows: they are not left with an empty column. */
+.bx-one[data-alone] {
+  grid-template-columns: minmax(0, 860px);
+}
+
 /* ---------------------------------------------------------------------------------------------
    Schedule */
 
@@ -57,11 +62,14 @@
 /* The week of days, or the whole month: a round button turns the one into the other. */
 .bx .bx-jump {
   flex: none;
-  width: 44px;
   height: 44px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
+  padding: 0 14px 0 12px;
+  border-radius: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 750;
   background: var(--chip);
   color: #fff;
   -webkit-backdrop-filter: blur(10px);
@@ -209,9 +217,11 @@
   transform: scale(0.97);
 }
 @media (hover: hover) {
-  .bx .bx-mon-d:not([aria-pressed="true"]):hover,
-  .bx .bx-mon-h button:hover {
+  .bx .bx-mon-d:not([aria-pressed="true"]):hover {
     background: rgb(255 255 255 / 0.1);
+  }
+  .bx .bx-mon-h button:not(:disabled):hover {
+    background: rgb(255 255 255 / 0.28);
   }
 }
 .bx-mon-d > b {
@@ -235,18 +245,56 @@
   color: var(--k-indigo-900);
   box-shadow: none;
 }
-.bx-mon-d > .bx-disc {
-  margin-top: 4px;
-}
+/* How many matches the day holds, and the marks of the viewer's own that play on it. */
 .bx-mon-d > small {
   margin: 6px 0 0 3px;
   font-size: 11.5px;
   font-weight: 750;
   line-height: 1;
-  opacity: 0.7;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+.bx-mon-d > small[data-k="mine"] {
+  color: var(--accent);
+  opacity: 1;
+}
+.bx-mon-own {
+  display: flex;
+  margin: 1px 0 0 4px;
+}
+.bx-mon-own > .bx-disc + .bx-disc {
+  margin-left: -5px;
+}
+/* A week with more events than lines: how many more, which opens the week. */
+.bx .bx-mon-more {
+  z-index: 1;
+  justify-self: start;
+  align-self: start;
+  height: 20px;
+  margin: 0 3px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  background: rgb(255 255 255 / 0.1);
+  transition: background 0.18s;
+}
+@media (hover: hover) {
+  .bx .bx-mon-more:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
 }
 /* An event over the days it runs. One that came from the week before, or goes on into the
    next, runs out to the row's edge with a straight end. */
+span.bx-mon-bar {
+  pointer-events: none;
+}
+.bx .bx-mon-d:focus-visible {
+  position: relative;
+  z-index: 2;
+}
 .bx-mon-bar {
   z-index: 1;
   align-self: start;
@@ -309,8 +357,52 @@
 }
 
 /* The games under the day's card, as over Live. */
-.bx-dayc + .bx-games {
+.bx-dayc + .bx-games-bar {
   margin-top: 14px;
+}
+/* With room the button stands at the end of the row, so that a pick moves nothing below it. */
+@media (min-width: 900px) {
+  .bx-games-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 8px;
+  }
+  .bx .bx-games-bar .bx-games,
+  .bx .bx-games-bar .bx-games-keep {
+    margin-bottom: 0;
+  }
+}
+/* A game picked can be kept in My games: a button of its own, under the row that only narrows. */
+.bx .bx-games-keep {
+  height: 36px;
+  margin: 0 0 14px;
+  padding: 0 16px 0 12px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ink);
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-games-keep[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx .bx-games-keep:active {
+  transform: scale(0.96);
+}
+@media (hover: hover) {
+  .bx .bx-games-keep:hover {
+    background: var(--hover);
+  }
 }
 
 /* What the viewer follows, day by day: the day as a heading, its matches under it. */
@@ -347,21 +439,19 @@
   gap: 1px;
 }
 .bx-pdots {
-  display: flex;
-  gap: 3px;
-  height: 4px;
-  margin-top: 2px;
+  height: 13px;
+  margin-top: 1px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 13px;
+  opacity: 0.65;
 }
-.bx-pdots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.6;
-}
-.bx-pdots i[data-k="mine"] {
-  background: var(--accent);
+.bx-pdots[data-k="mine"] {
+  color: var(--accent);
   opacity: 1;
+}
+.bx-picks > [aria-pressed="true"] .bx-pdots {
+  color: inherit;
 }
 .bx .bx-wk {
   flex: none;
@@ -380,23 +470,76 @@
 .bx .bx-wk:active {
   transform: scale(0.92);
 }
+/* A day's number, and its month's name where a month begins in the strip. */
+.bx-pnum {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+/* "Today" keeps its place while today is shown, so that the buttons beside it stay put. */
+.bx .bx-today:disabled {
+  visibility: hidden;
+}
 
-/* One event of the day: its name as a heading that leads to it, its matches under it. */
+/*
+ * One event of the day in one card: its name as the heading that leads to it, its matches under
+ * it. The sections of one festival share the card, each part under its own small heading.
+ */
+.bx-sev {
+  margin-top: 14px;
+  border-radius: var(--r-row);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  overflow: hidden;
+}
+.bx-sev:first-child {
+  margin-top: 26px;
+}
+.bx-sev:has(:focus-visible) {
+  overflow: visible;
+}
+.bx-sev .bx-rows {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
 .bx-sev-h {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 52px;
-  margin: 30px 0 12px;
-  padding: 6px 10px 6px 6px;
-  border-radius: 20px;
-  transition:
-    background 0.2s,
-    transform 0.16s var(--out);
+  gap: 12px;
+  min-height: 54px;
+  padding: 11px 14px 9px 16px;
+  border-radius: inherit;
+  transition: background 0.18s;
 }
 .bx-sev-h:active {
-  transform: scale(0.985);
   background: var(--hover);
+}
+.bx-sev-s {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 4px 14px 0 18px;
+  font-size: 13.5px;
+  color: var(--ink2);
+}
+.bx-sev-s > b {
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-sev-s > small {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.bx-sev-s > svg {
+  color: var(--ink3);
+  margin-left: auto;
+}
+.bx-rows + .bx-sev-s,
+.bx-sev-s + .bx-sev-s,
+.bx-sev-more + .bx-sev-s {
+  border-top: 1px solid var(--hair);
 }
 .bx-sev-h > span:nth-child(2) {
   min-width: 0;
@@ -409,10 +552,10 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 .bx-sev-h small,
@@ -439,26 +582,13 @@
     color 0.2s,
     transform 0.2s var(--out);
 }
-/* An event whose day is all behind it: its name, smaller, and the button to its results. */
-.bx-sev[data-quiet] .bx-sev-h {
-  margin: 18px 0 6px;
-}
-.bx-sev[data-quiet] .bx-sev-h b {
-  font-size: 18px;
-}
-.bx-sev[data-quiet] .bx-sev-h small {
-  white-space: normal;
-}
 
 /* What an event folds away: what it holds on the left, the way to it on the right. */
 .bx .bx-sev-more {
   width: 100%;
-  min-height: 48px;
-  margin-top: 10px;
-  padding: 0 16px 0 20px;
-  border-radius: var(--r-row);
-  border: 1px solid var(--hair);
-  background: var(--surface);
+  min-height: 46px;
+  padding: 0 16px 0 18px;
+  border-top: 1px solid var(--hair);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -472,11 +602,7 @@
     border-color 0.2s,
     transform 0.16s var(--out);
 }
-.bx-sev[data-quiet] .bx-sev-more {
-  margin-top: 0;
-}
 .bx .bx-sev-more:active {
-  transform: scale(0.985);
   background: var(--hover);
 }
 .bx-sev-more > span {
@@ -668,13 +794,17 @@
 }
 .bx-evl small {
   font-size: 12.5px;
+  white-space: normal;
 }
 
 @media (hover: hover) {
   .bx .bx-scope button:not([aria-pressed="true"]):hover {
     color: #fff;
   }
-  .bx .bx-picks > button:not([aria-pressed="true"]):hover,
+  .bx .bx-picks > :is(a, button):not([aria-pressed="true"], [aria-current]):hover {
+    background: color-mix(in srgb, var(--ink) 9%, var(--surface));
+  }
+  .bx .bx-stage .bx-picks > :is(a, button):not([aria-pressed="true"], [aria-current]):hover,
   .bx .bx-wk:hover {
     background: rgb(255 255 255 / 0.24);
   }
@@ -757,10 +887,17 @@
   display: block;
   font-size: 20px;
   font-weight: 800;
+  line-height: 1.15;
   letter-spacing: -0.025em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+/* Let go of a moment ago: quiet, with its star to take it back. */
+.bx-fc[data-off] {
+  box-shadow: none;
+  background: transparent;
+}
+.bx-fc[data-off] > :not(.bx-fc-foot) {
+  opacity: 0.5;
 }
 .bx-fc-who > div > span {
   display: block;
@@ -835,9 +972,19 @@
   font-style: normal;
   font-size: 13px;
   font-weight: 650;
+  line-height: 1.3;
   color: var(--ink2);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* The event and the round take a second line rather than be cut. */
+  white-space: normal;
+}
+/* Two names fill the line: what is on in their match goes under them. */
+.bx-fc-now[data-pair] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.bx-fc-now[data-pair] em {
+  order: 1;
+  flex: 0 0 100%;
 }
 .bx-fc-now[data-live] em {
   color: var(--accent);
@@ -852,6 +999,7 @@
   font-weight: 800;
   font-size: 19px;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-fc-quiet {
   position: relative;
@@ -1016,10 +1164,12 @@
     min-width: 0;
   }
   .bx .bx-scope button {
-    flex: 1;
-    min-width: 0;
+    justify-content: center;
+    text-align: center;
+    flex: 1 0 auto;
+    min-width: 64px;
     height: 40px;
-    padding: 0 10px;
+    padding: 0 12px;
   }
   .bx-dayc .bx-eh-acts {
     gap: 8px;
@@ -1036,7 +1186,7 @@
     order: 9;
   }
 
-  /* The week back and on sit by the day's name; the seven days fill the card's width whole,
+  /* A day back and on sit by the day's name; the seven days fill the card's width whole,
      so that none is half hidden under a button. */
   .bx-dayc .bx-ent-in {
     position: relative;
@@ -1051,6 +1201,10 @@
   }
   .bx-dayc .bx-wk[data-to="back"] {
     right: 68px;
+  }
+  /* A swipe here leafs a week; without this the browser takes it for its own way back. */
+  .bx-strip {
+    touch-action: pan-y;
   }
   .bx-strip .bx-picks {
     flex: 1;
@@ -1068,13 +1222,14 @@
   .bx-strip .bx-picks small {
     font-size: 10.5px;
   }
-  /* A month on a phone: the same, smaller; a dot by the number where one of the viewer's plays. */
+  /* A month on a phone: the same, smaller; under each day's number how many matches it holds
+     and the mark of one of the viewer's own that plays. */
   .bx-mon-g {
     gap: 4px;
   }
   .bx-mon-wk {
-    grid-template-rows: 32px repeat(var(--lanes, 0), 20px) minmax(4px, 1fr);
-    min-height: 48px;
+    grid-template-rows: 48px repeat(var(--lanes, 0), 20px) minmax(4px, 1fr);
+    min-height: 56px;
   }
   .bx-mon-wk[data-k="names"] > span {
     padding: 0;
@@ -1085,20 +1240,37 @@
     position: relative;
     padding: 4px 0 0;
     border-radius: 13px;
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: 24px 18px;
     justify-content: center;
+    align-content: start;
+    align-items: center;
+    column-gap: 3px;
   }
   .bx-mon-d > b {
+    grid-column: 1 / -1;
+    justify-self: center;
     margin: 0;
     font-size: 14.5px;
   }
-  .bx-mon-mine {
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: #fff;
+  .bx-mon-d > small {
+    margin: 0;
+    font-size: 11px;
+  }
+  /* Under its day's number, where no mark of the viewer's own stands beside it. */
+  .bx-mon-d > small:last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .bx-mon-bar:has(> span:empty) {
+    justify-content: center;
+  }
+  .bx-mon-bar > span:empty {
+    display: none;
+  }
+  .bx-mon-own {
+    margin: 0;
   }
   .bx-mon-bar {
     height: 18px;
@@ -1111,20 +1283,6 @@
   .bx-mon-h b {
     flex: 1;
     min-width: 0;
-  }
-
-  .bx-sev-h {
-    gap: 12px;
-    margin: 24px -6px 10px;
-  }
-  .bx-sev-h b {
-    font-size: 19px;
-  }
-  .bx-sev[data-quiet] .bx-sev-h {
-    margin: 14px -6px 6px;
-  }
-  .bx-sev[data-quiet] .bx-sev-h b {
-    font-size: 17px;
   }
 
   /* On a phone the events with nothing on the day are one row to swipe, under it. */
@@ -1147,6 +1305,13 @@
   .bx-sched-evs > .bx-panel::-webkit-scrollbar {
     display: none;
   }
+  /* Rows that go on past the screen's edge fade into it, which says that there is more. */
+  .bx .bx-dayc + .bx-games,
+  .bx-sched-evs > .bx-panel {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    padding-right: 36px;
+  }
   .bx-sched-evs .bx-evl {
     flex: none;
     width: 248px;
@@ -1163,6 +1328,15 @@
   }
   .bx-sched-evs .bx-evl b {
     font-size: 14.5px;
+  }
+  .bx .bx-sched-evs .bx-evl .bx-meta {
+    flex-wrap: wrap;
+    row-gap: 1px;
+    white-space: normal;
+  }
+  .bx .bx-sched-evs .bx-evl .bx-meta > span {
+    flex-shrink: 0;
+    max-width: 100%;
   }
 
   .bx-fgrid,
@@ -1198,4 +1372,29 @@
     height: 44px;
     border-radius: 22px;
   }
+}
+
+/* Last five on a followed card: the dots and, beside them, what they add up to. */
+.bx-l5 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bx-l5 > small {
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Under Following's card: what following brings beyond this page. */
+.bx-fx-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 14px 6px 0;
+  color: var(--ink2);
+  font-size: 13.5px;
+  line-height: 1.45;
 }

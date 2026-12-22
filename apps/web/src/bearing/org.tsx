@@ -2,24 +2,25 @@ import "./pages-people.css";
 import "./pages-org.css";
 import { CompareLink } from "./compare";
 import { type Follow, type Match, type Player, type Team, ordinal } from "@bearing/domain";
-import type { Rated } from "@bearing/domain/rating";
 import { type ClubLine, clubTable } from "@bearing/domain/seasons";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Star, Trophy } from "lucide-react";
-import { type CSSProperties, type ReactNode, useMemo } from "react";
+import { type CSSProperties, useMemo } from "react";
 import { useToggleFollow } from "../lib/account";
-import { useRatings } from "../lib/ratings";
+import { useRatingsOf } from "../lib/ratings";
 import { useSeasonBook, useSeasons } from "../lib/seasons";
-import { achievements, didWin, scoreLine } from "../lib/view";
+import { mayPlay } from "../lib/view";
 import { useAtlas } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { Back, Go, useVisit } from "./links";
-import { memberOf, plainName, sideOf } from "./model";
+import { memberOf, sideOf } from "./model";
 import { type Org, answersTo, orgSide, signedTo, useOrgWorld } from "./orgs";
-import { MatchRow } from "./rows";
+import { MatchRow, useFold } from "./rows";
 import { CardSky, light } from "./sky";
-import { Figures, NowStrip, lineupOf, rankOf } from "./team";
-import { Disc, Meta, Ping, Problem, TopCard, Waiting, fact } from "./ui";
+import { useTeamHistory } from "../lib/rosters";
+import { More } from "./roster";
+import { NowStrip, lineupOf, onBench, peopleOf, rankOf } from "./team";
+import { Disc, Meta, Problem, TopCard, Waiting, WaitingList, fact } from "./ui";
 import { rankingLabel } from "./systems";
 
 const MONEY = new Intl.NumberFormat("en", {
@@ -28,57 +29,23 @@ const MONEY = new Intl.NumberFormat("en", {
   maximumFractionDigits: 0,
 });
 
-/** Where a team stands in its game: Valve's world ranking where it has one, else Kiming's rating. */
-function standingOf(board: Board, team: Team, rating: Rated | undefined) {
+/**
+ * Where a team stands in its game: Kiming's rating first (R1), the same measure for every team
+ * of the organisation; else the ranking somebody else keeps.
+ */
+function standingOf(board: Board, team: Team, place: number | undefined) {
+  if (place) return { n: place, label: "Kiming rating", kiming: true };
   const rank = rankOf(board.atlas, team.discipline, team.id);
   if (rank) return { n: rank, label: rankingLabel(board.atlas, team.discipline), kiming: false };
-  if (rating?.rank) return { n: rating.rank, label: "Kiming rating", kiming: true };
   return undefined;
 }
 
-/** One line on what a team is doing: playing now, its next match, or how its last one went. */
-function statusOf(board: Board, team: Team): { k: string; text: ReactNode } {
-  const { atlas, now, times } = board;
-  const all = atlas.matchesFor(team.id);
-  const against = (m: Match) => {
-    const other = m.sides.find((s) => s.competitorId !== team.id)?.competitorId;
-    return m.sides.length === 2
-      ? `against ${other ? plainName(atlas, other) : "a team to come"}`
-      : "";
-  };
-  const live = all.find((m) => m.status === "live");
-  if (live) return { k: "live", text: `Live ${against(live)}` };
-  const next = all.find((m) => m.status === "scheduled");
-  if (next)
-    return {
-      k: "next",
-      text: `${times.day(next.scheduledAt, now)} ${times.clock(next.scheduledAt)} ${against(next)}`,
-    };
-  const last = all.filter((m) => m.status === "finished").at(-1);
-  if (last) {
-    const won = last.veiled ? undefined : didWin(last, team.id);
-    const me = last.sides.findIndex((s) => s.competitorId === team.id);
-    const line = scoreLine(last).split("–");
-    const score = me === 1 ? line.reverse().join("–") : line.join("–");
-    const how =
-      won === true ? `Won ${score}` : won === false ? `Lost ${score}` : won ? "Drew" : "Played";
-    return {
-      k: "last",
-      text: (
-        <Meta facts={[fact.lead(`${how} ${against(last)}`), times.day(last.scheduledAt, now)]} />
-      ),
-    };
-  }
-  return { k: "none", text: "No matches lately" };
-}
-
-/** A team of the organisation as a card: its game, where it stands there, what it is doing. */
-function TeamCard({ team, board, rating }: { team: Team; board: Board; rating?: Rated }) {
+/** A team of the organisation as a card: its game, and where it stands there. */
+function TeamCard({ team, board, at }: { team: Team; board: Board; at?: number }) {
   const { atlas } = board;
   const side = sideOf(atlas, team.id);
   const d = atlas.discipline(team.discipline);
-  const place = standingOf(board, team, rating);
-  const status = statusOf(board, team);
+  const place = standingOf(board, team, at);
   return (
     <Go
       to={{ kind: "team", id: team.id }}
@@ -98,10 +65,6 @@ function TeamCard({ team, board, rating }: { team: Team; board: Board; rating?: 
       ) : (
         <ChevronRight size={18} aria-hidden className="bx-og-chev" />
       )}
-      <span className="bx-og-st" data-k={status.k}>
-        {status.k === "live" ? <Ping /> : null}
-        {status.text}
-      </span>
     </Go>
   );
 }
@@ -116,43 +79,62 @@ function PlayerChip({ board, player, team }: { board: Board; player: Player; tea
   );
 }
 
+/** One team's line-up as its own page has it, under its game's name. */
+function LineUp({ board, team }: { board: Board; team: Team }) {
+  const lol = team.discipline === "lol";
+  const { squad, atlas } = useTeamHistory(board.atlas, lol ? team.id : undefined);
+  const { playing } = lineupOf(
+    peopleOf(atlas, team.id, squad).filter((p) => !onBench(squad, p.player.id)),
+    board.atlas.matchesFor(team.id),
+  );
+  return (
+    <Players
+      board={{ ...board, atlas }}
+      game={atlas.discipline(team.discipline).name}
+      team={team.id}
+      players={playing.map((p) => p.player)}
+    />
+  );
+}
+
+function Players({
+  board,
+  game,
+  team,
+  players,
+}: {
+  board: Board;
+  game: string;
+  team?: string;
+  players: Player[];
+}) {
+  if (!players.length) return null;
+  return (
+    <div className="bx-og-lu">
+      <small>{game}</small>
+      <div>
+        {players.map((p) => (
+          <PlayerChip key={p.id} board={board} player={p} team={team} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Each team's line-up, game by game, and the chess players the organisation has signed. */
 function LineUps({ board, teams, org }: { board: Board; teams: Team[]; org: Org }) {
   const { atlas } = board;
-  const rows = teams.flatMap((team) => {
-    const { playing } = lineupOf(atlas.roster(team.id), atlas.matchesFor(team.id));
-    return playing.length
-      ? [
-          {
-            key: team.id,
-            game: atlas.discipline(team.discipline).name,
-            team: team.id,
-            players: playing.map((p) => p.player),
-          },
-        ]
-      : [];
-  });
+  const known = teams.filter((team) => atlas.roster(team.id).length);
   const chess = signedTo(atlas, org);
-  if (chess.length)
-    rows.push({ key: "chess", game: atlas.discipline("chess").name, team: "", players: chess });
-  if (!rows.length) return null;
+  if (!known.length && !chess.length) return null;
   return (
     <>
-      <h2 className="bx-h2">
-        Players
-        <small>{rows.reduce((n, r) => n + r.players.length, 0)} in all</small>
-      </h2>
+      <h2 className="bx-h2">Players</h2>
       <div className="bx-panel bx-og-lus">
-        {rows.map((r) => (
-          <div key={r.key} className="bx-og-lu">
-            <small>{r.game}</small>
-            <div>
-              {r.players.map((p) => (
-                <PlayerChip key={p.id} board={board} player={p} team={r.team || undefined} />
-              ))}
-            </div>
-          </div>
+        {known.map((team) => (
+          <LineUp key={team.id} board={board} team={team} />
         ))}
+        <Players board={board} game={atlas.discipline("chess").name} players={chess} />
       </div>
     </>
   );
@@ -171,9 +153,10 @@ interface Cup {
 function useCups(board: Board, org: Org | undefined): Cup[] {
   const book = useSeasonBook();
   const seasons = useMemo(() => (book ?? []).filter((s) => s.clubs), [book]);
-  const { reads, atlas } = useSeasons(board.atlas, seasons, board.now);
+  const { reads, atlas, kept } = useSeasons(board.atlas, seasons, board.now);
   return useMemo(() => {
-    if (!org) return [];
+    // A place in it is a result like any other.
+    if (!org || kept) return [];
     return reads.flatMap((read): Cup[] => {
       const rules = read.season.clubs!;
       const line = clubTable(read, atlas).find(
@@ -191,7 +174,7 @@ function useCups(board: Board, org: Org | undefined): Cup[] {
         },
       ];
     });
-  }, [reads, atlas, org]);
+  }, [reads, atlas, org, kept]);
 }
 
 /** Where the organisation stands in a Club Championship: its place, its prize, its games. */
@@ -202,10 +185,6 @@ function CupCard({ cup, board }: { cup: Cup; board: Board }) {
       <h2 className="bx-h2">
         {cup.name}
         <small>Club Championship</small>
-        <Link to="/season/$seasonId" params={{ seasonId: cup.season }}>
-          Standings
-          <ChevronRight size={15} aria-hidden />
-        </Link>
       </h2>
       <Link to="/season/$seasonId" params={{ seasonId: cup.season }} className="bx-og-cup">
         <span className="bx-og-cup-n" data-k={cup.final?.rank === 1 ? "won" : undefined}>
@@ -219,21 +198,24 @@ function CupCard({ cup, board }: { cup: Cup; board: Board }) {
             <small>Prize money</small>
           </span>
         ) : null}
-        {cup.line ? (
+        {/* Kiming's partial points only until the official place is out (see the season). */}
+        {cup.line && !cup.final ? (
           <span className="bx-og-cup-f">
             <b className="bx-num">{cup.line.points.toLocaleString("en")}</b>
             <small>Points in Kiming's games</small>
           </span>
         ) : null}
         {cup.line?.results.length ? (
-          <span className="bx-og-cup-g">
+          <span className="bx-og-cup-g" title="Its places in the games Kiming follows">
             {cup.line.results.map((r) => (
               <span key={r.step} className="bx-og-chip" data-k={r.place === 1 ? "won" : undefined}>
-                {atlas.discipline(r.game).short} {ordinal(r.place)}
+                {atlas.discipline(r.game).short}{" "}
+                {r.to > r.place ? `${ordinal(r.place)}–${ordinal(r.to)}` : ordinal(r.place)}
               </span>
             ))}
           </span>
         ) : null}
+        <ChevronRight size={18} aria-hidden className="bx-og-chev" />
       </Link>
     </>
   );
@@ -275,11 +257,12 @@ export function OrgPage({ orgId }: { orgId: string }) {
   const own = useBoard();
   const { atlas, org, teams, loading } = useOrgWorld(own.atlas, orgId);
   const board: Board = { ...own, atlas };
-  const ratings = useRatings(useMemo(() => teams.map((t) => t.id), [teams]));
+  const { ratings, places } = useRatingsOf(useMemo(() => teams.map((t) => t.id), [teams]));
   const cups = useCups(board, org);
+  const [all, setAll] = useFold("results");
   useVisit("organization", orgId, !!org);
   if (!org) {
-    if (loading || own.loading) return <Waiting inner at="organisation" />;
+    if (loading || own.loading) return <Waiting inner at="org" />;
     return (
       <>
         <Back />
@@ -293,51 +276,33 @@ export function OrgPage({ orgId }: { orgId: string }) {
   const matches = teams.flatMap((t) => atlas.matchesFor(t.id));
   const byTime = (x: Match, y: Match) => x.scheduledAt.localeCompare(y.scheduledAt);
   const live = matches.filter((m) => m.status === "live").sort(byTime);
-  const next = matches.filter((m) => m.status === "scheduled").sort(byTime);
+  // Two of each team, so that one league's fixtures do not fill the list.
+  const count = new Map<string, number>();
+  const coming = matches.filter((m) => m.status === "scheduled").sort(byTime);
+  // Where the viewer hides who came through, a match one of the teams may be in now.
+  const open = teams
+    .map((t) => ({ team: t.id, match: mayPlay(atlas, t.id) }))
+    .find((x) => x.match?.status === "live");
+  const front = live[0] ?? open?.match ?? coming[0];
+  const next = coming
+    .filter((m) => m.id !== front?.id)
+    .filter((m) => {
+      const team = m.sides.find((s) => teams.some((t) => t.id === s.competitorId))?.competitorId;
+      const n = (count.get(team ?? "") ?? 0) + 1;
+      count.set(team ?? "", n);
+      return n <= 2;
+    });
   const done = matches
     .filter((m) => m.status === "finished")
     .sort(byTime)
     .reverse();
-  const front = live[0] ?? next[0];
-  const subject = front?.sides.find((s) =>
-    teams.some((t) => t.id === s.competitorId),
-  )?.competitorId;
+  const subject =
+    front?.sides.find((s) => teams.some((t) => t.id === s.competitorId))?.competitorId ??
+    (front === open?.match ? open?.team : undefined);
+  const shownOnTop = subject ? front?.id : undefined;
   const games = [...new Set(teams.map((t) => atlas.discipline(t.discipline).name))];
   if (signedTo(atlas, org).length && !games.includes(atlas.discipline("chess").name))
     games.push(atlas.discipline("chess").name);
-  // The best place any of its teams holds, in Valve's ranking or Kiming's rating.
-  const places = teams.flatMap((t) => {
-    const p = standingOf(board, t, ratings.get(t.id));
-    return p ? [{ ...p, team: t }] : [];
-  });
-  const best = places.sort((x, y) => x.n - y.n)[0];
-  const titles = teams.reduce(
-    (n, t) => n + achievements(atlas, t.id).filter((x) => x.p.rank === 1).length,
-    0,
-  );
-  const cup = cups.find((c) => c.final);
-  const figs = [
-    ...(best
-      ? [
-          {
-            value: `#${best.n}`,
-            label: `${atlas.discipline(best.team.discipline).short} ${best.kiming ? "Kiming rating" : rankingLabel(atlas, best.team.discipline)}`,
-            to: { discipline: best.team.discipline, kiming: best.kiming },
-          },
-        ]
-      : []),
-    ...(cup?.final
-      ? [
-          {
-            value: ordinal(cup.final.rank),
-            label: `${cup.name.replace(/^Esports World Cup/, "EWC")} clubs`,
-          },
-        ]
-      : []),
-    ...(titles
-      ? [{ value: String(titles), label: titles === 1 ? "Event won" : "Events won" }]
-      : []),
-  ];
   return (
     <>
       <Back />
@@ -352,54 +317,85 @@ export function OrgPage({ orgId }: { orgId: string }) {
               <h1>{org.name}</h1>
               <p>{games.length ? games.join(", ") : "Organisation"}</p>
             </div>
-            <Figures figs={figs} />
             <div className="bx-eh-acts">
               <OrgFollow org={org} teams={teams} />
               <CompareLink a={org.id} org />
             </div>
           </div>
-          {front && subject ? <NowStrip match={front} board={board} subject={subject} /> : null}
+          {front && subject ? (
+            <NowStrip match={front} board={board} subject={subject} game />
+          ) : null}
         </div>
       </TopCard>
 
       {teams.length ? (
         <>
-          <h2 className="bx-h2">
-            {teams.length === 1 ? "Team" : "Teams"}
-            <small>{games.length === 1 ? games[0] : `in ${games.length} games`}</small>
-          </h2>
+          <h2 className="bx-h2">{teams.length === 1 ? "Team" : "Teams"}</h2>
           <div className="bx-og-teams">
             {teams.map((t) => (
-              <TeamCard key={t.id} team={t} board={board} rating={ratings.get(t.id)} />
+              <TeamCard
+                key={t.id}
+                team={t}
+                board={board}
+                // A result kept back hides the rating, not the place, as on the team's page.
+                at={ratings.get(t.id)?.rank ?? places.get(t.id)}
+              />
             ))}
           </div>
         </>
       ) : loading ? (
-        <Waiting inner at="teams" />
+        <WaitingList count={2} />
       ) : null}
-
-      {cups.map((c) => (
-        <CupCard key={c.season} cup={c} board={board} />
-      ))}
 
       <div className="bx-cols2">
         <div>
-          {live.length || next.length ? (
+          {/* The match on the top card is not listed again under it. */}
+          {[...live, ...next].some((m) => m.id !== shownOnTop) ? (
             <>
-              <h2 className="bx-h2">{live.length ? "On now and next" : "Next"}</h2>
+              <h2 className="bx-h2">
+                {live.some((m) => m.id !== shownOnTop) ? "On now and next" : "Next"}
+              </h2>
               <div className="bx-rows">
-                {[...live, ...next].slice(0, 6).map((m) => (
-                  <MatchRow key={m.id} match={m} board={board} day />
-                ))}
+                {[...live, ...next]
+                  .filter((m) => m.id !== shownOnTop)
+                  .slice(0, 6)
+                  .map((m) => (
+                    <MatchRow
+                      key={m.id}
+                      match={m}
+                      board={board}
+                      day
+                      mark={false}
+                      subject={
+                        m.sides.find((x) => teams.some((t) => t.id === x.competitorId))
+                          ?.competitorId ?? undefined
+                      }
+                    />
+                  ))}
               </div>
             </>
           ) : null}
           {done.length ? (
             <>
-              <h2 className="bx-h2">Results</h2>
+              <h2 className="bx-h2">
+                Results
+                {done.length > 6 ? (
+                  <More open={all} count={done.length} onClick={() => setAll(!all)} />
+                ) : null}
+              </h2>
               <div className="bx-rows">
-                {done.slice(0, 6).map((m) => (
-                  <MatchRow key={m.id} match={m} board={board} day />
+                {(all ? done : done.slice(0, 6)).map((m) => (
+                  <MatchRow
+                    key={m.id}
+                    match={m}
+                    board={board}
+                    day
+                    mark={false}
+                    subject={
+                      m.sides.find((x) => teams.some((t) => t.id === x.competitorId))
+                        ?.competitorId ?? undefined
+                    }
+                  />
                 ))}
               </div>
             </>
@@ -407,6 +403,9 @@ export function OrgPage({ orgId }: { orgId: string }) {
         </div>
         <div>
           <LineUps board={board} teams={teams} org={org} />
+          {cups.map((c) => (
+            <CupCard key={c.season} cup={c} board={board} />
+          ))}
         </div>
       </div>
     </>

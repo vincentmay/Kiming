@@ -1,14 +1,16 @@
 import "./chess.css";
 
 import type { Match } from "@bearing/domain";
-import { useState } from "react";
-import { useAtlas } from "../../lib/world";
+import { Eye } from "lucide-react";
+import type { ReactNode } from "react";
+import { useAtlas, useReveal } from "../../lib/world";
 import type { Board } from "../board";
 import type { MatchView, SideView } from "../model";
 import { useWrittenGame } from "../../lib/chess-live";
 import { ChessGame, type Seat } from "./game";
-import { Meetings } from "./meetings";
+import { openingName } from "./judge";
 import { SeriesTable } from "./series";
+import { useInAddress } from "../rows";
 import { Meta, fact } from "../ui";
 
 /**
@@ -20,10 +22,17 @@ export function ChessStage({
   view,
   match,
   board,
+  below,
+  belowLast,
+  beside,
 }: {
   view: MatchView;
   match: Match;
   board: Board;
+  /** Something of the page's to stand with the board: under it, wide (`ChessGame`'s `below`). */
+  below?: ReactNode;
+  belowLast?: boolean;
+  beside?: ReactNode;
 }) {
   const atlas = useAtlas();
   const { sides } = view;
@@ -32,8 +41,9 @@ export function ChessStage({
   const live = games.findIndex((g) => g.status === "live");
   const begun = games.findLastIndex((g) => g.status !== "scheduled");
   const current = live >= 0 ? live : Math.max(begun, 0);
-  const [picked, setPicked] = useState<number>();
-  const index = picked ?? current;
+  const [picked, setPicked] = useInAddress("game");
+  const [ply, setPly] = useInAddress("ply");
+  const index = picked && games[picked - 1] ? picked - 1 : current;
   const stored = games[index];
   // A game whose moves the store has not kept is read from Lichess, alone: one that is over,
   // or one of a match the store lost track of (`lapse`).
@@ -67,18 +77,23 @@ export function ChessStage({
     };
   };
   const parts = game.detail?.split(" · ") ?? [];
-  const opening =
+  const named =
     parts.length > 1 || !/^\d+ moves$|^move \d+$/.test(parts[0] ?? "") ? parts[0] : undefined;
+  const opening = named ? openingName(named) : undefined;
   const length = game.status === "finished" ? parts.find((p) => /^\d+ moves$/.test(p)) : undefined;
   const winner = typeof game.winner === "number" ? sides[game.winner]?.label : undefined;
+  // A game being played is told once, in the card over the board (whose move, who is better).
   const outcome =
     game.status === "live"
-      ? `move ${game.chess?.move ?? 1}`
+      ? ""
       : game.status === "scheduled"
         ? match.lapsed
           ? "Result pending"
           : "to come"
-        : `${game.winner === "draw" ? "Draw" : `${winner ?? ""} won`}${length ? ` · ${length}` : ""}`;
+        : games.length === 1 && !view.solo
+          ? // Who won stands in the card over the board.
+            length
+          : `${game.winner === "draw" ? "Draw" : `${winner ?? ""} won`}${length ? ` · ${length}` : ""}`;
   const result =
     game.status !== "finished" || game.winner === undefined
       ? undefined
@@ -102,7 +117,10 @@ export function ChessStage({
               sides={sides}
               board={board}
               picked={index}
-              onPick={setPicked}
+              onPick={(to) => {
+                setPly(undefined);
+                setPicked(to + 1);
+              }}
             />
           </div>
         </>
@@ -113,6 +131,8 @@ export function ChessStage({
           key={index}
           name={game.label}
           state={outcome}
+          start={ply}
+          onPly={setPly}
           moves={game.moves}
           evals={game.evals}
           clocks={game.clocks}
@@ -122,6 +142,9 @@ export function ChessStage({
           white={seat(sides[first])}
           black={seat(sides[1 - first])}
           opening={opening}
+          below={below}
+          belowLast={belowLast}
+          beside={beside}
         />
       ) : (
         <>
@@ -135,9 +158,31 @@ export function ChessStage({
             white pieces.
             {game.status === "live" ? " No move has been made yet." : ""}
           </p>
+          <div className="bx-cols2 bx-mp-cols" data-board="">
+            <div>{beside}</div>
+            <div>{below}</div>
+          </div>
         </>
       )}
-      <Meetings white={sides[first]?.id ?? undefined} black={sides[1 - first]?.id ?? undefined} />
+    </section>
+  );
+}
+
+/**
+ * In the board's place while the viewer hides scores: the position would tell how the game is
+ * going, so the board is shown only once they ask for this game.
+ */
+export function ChessVeiled({ matchId }: { matchId: string }) {
+  const reveal = useReveal();
+  return (
+    <section className="bx-chess-stage">
+      <div className="bx-chess-veiled">
+        <b>The board is hidden with the scores</b>
+        <button type="button" className="bx-btn" data-k="main" onClick={() => reveal(matchId)}>
+          <Eye size={16} aria-hidden />
+          Show this game
+        </button>
+      </div>
     </section>
   );
 }

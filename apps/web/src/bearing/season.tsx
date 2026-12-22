@@ -1,6 +1,13 @@
 import "./pages-event.css";
 import "./pages-season.css";
-import { type Atlas, type Player, type Tournament, dateRange } from "@bearing/domain";
+import {
+  type Atlas,
+  type Player,
+  type Tournament,
+  champion,
+  dateRange,
+  money,
+} from "@bearing/domain";
 import {
   type Board as SlotBoard,
   type ClubLine,
@@ -15,6 +22,8 @@ import {
   CLUB_ORGS,
   bandOf,
   boardsOf,
+  carriedInto,
+  clubKey,
   clubTable,
   cutOf,
   earned,
@@ -26,11 +35,13 @@ import {
   seasonById,
   stepByRef,
 } from "@bearing/domain/seasons";
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowRight,
+  ArrowUpRight,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleDashed,
   CircleHelp,
@@ -52,12 +63,16 @@ import {
 } from "react";
 import { useRatings } from "../lib/ratings";
 import { type SeasonRow, chancesOf, seasonOfTeam, useSeasonBook, useSeasons } from "../lib/seasons";
+import { MatchRow, useFold } from "./rows";
 import { type Board, useBoard, useWide } from "./board";
 import { Back, Go } from "./links";
+import { Nudges, useEdges } from "./path";
 import { plainName, sideOf, standIn } from "./model";
+import { orgById, orgIdOfName } from "./orgs";
 import { PoolDrawing } from "./pool";
+import { ShowResults } from "./tournament";
 import { CardSky, light } from "./sky";
-import { Disc, Meta, Ping, Problem, Segmented, TopCard, Waiting, fact } from "./ui";
+import { Disc, EventFace, Meta, Ping, Problem, TopCard, Waiting, WaitingList, fact } from "./ui";
 
 /**
  * A season and what it leads to: the steps in order with the one being played lit, its table
@@ -95,7 +110,18 @@ export function leadWords(lead: Lead): ReactNode {
 }
 
 /** A team's name, whether Kiming has the team or only its name from a source. */
-function Who({ atlas, id, size = 22 }: { atlas: Atlas; id: string; size?: number }) {
+function Who({
+  atlas,
+  id,
+  size = 22,
+  tight = false,
+}: {
+  atlas: Atlas;
+  id: string;
+  size?: number;
+  /** Little room: a long name by its short tag. */
+  tight?: boolean;
+}) {
   const c = atlas.competitor(id);
   if (!c)
     return (
@@ -104,29 +130,51 @@ function Who({ atlas, id, size = 22 }: { atlas: Atlas; id: string; size?: number
         <b>{id}</b>
       </span>
     );
+  const side = sideOf(atlas, id);
   return (
     <Go to={{ kind: c.kind, id }} className="bx-se-who">
-      <Disc side={sideOf(atlas, id)} size={size} />
-      <b>{plainName(atlas, id)}</b>
+      <Disc side={side} size={size} />
+      <b>{tight ? side.label : plainName(atlas, id)}</b>
     </Go>
   );
 }
 
-/** Where a team stands against its table's cut, as a mark and a few words. */
-function standingOf(status: Status | undefined): { k: string; words: string } | undefined {
+/**
+ * Where a team stands against its table's cut, in one vocabulary everywhere: Qualified, In as it
+ * stands, Out as it stands, Out; and, where it can still change, what it needs.
+ */
+function standingOf(
+  status: Status | undefined,
+  /** Where whoever misses the cut goes on to, where the season is not over for them. */
+  others?: string,
+): { k: string; words: string; needs?: string } | undefined {
   if (!status) return undefined;
   const s = status.standing;
   if (s.kind === "qualified") return { k: "go", words: "Qualified" };
-  if (s.kind === "out") return { k: "stop", words: "Out" };
-  const needs =
-    status.needs !== undefined
-      ? `Needs ${status.needs} win${status.needs === 1 ? "" : "s"}`
-      : undefined;
-  if (s.kind === "in") {
-    if (needs && status.needs! <= 2) return { k: "in", words: needs };
-    return { k: "in", words: s.ahead ? `${s.ahead} ahead` : "In a spot" };
-  }
-  return { k: "chase", words: needs ?? `${s.behind} behind` };
+  if (s.kind === "out")
+    return others ? { k: "on", words: `On to ${others}` } : { k: "stop", words: "Out" };
+  const wins = (n: number) => `${n} win${n === 1 ? "" : "s"}`;
+  const needs = status.needs !== undefined ? `${wins(status.needs)} to qualify` : undefined;
+  if (s.kind === "in") return { k: "in", words: "In as it stands", needs };
+  return {
+    k: "chase",
+    words: others ? `${others} as it stands` : "Out as it stands",
+    needs: needs ?? (s.behind ? `${wins(s.behind)} behind` : "Level with the cut"),
+  };
+}
+
+/**
+ * Kiming's chance as a share: never "100%" beside a team that can still miss out, nor "0%" beside
+ * one that can still make it.
+ */
+function chanceWords(chance: number, status: Status | undefined): string {
+  const kind = status?.standing.kind;
+  const pc = Math.round(chance * 100);
+  if (kind === "qualified") return "100%";
+  if (kind === "out") return "0%";
+  if (pc >= 100) return ">99%";
+  if (pc <= 0) return "<1%";
+  return `${pc}%`;
 }
 
 function StatusMark({ k }: { k: string }) {
@@ -152,11 +200,17 @@ function LeadChips({ step }: { step: Pick<StepRead, "rule"> }) {
   return (
     <div className="bx-se-leads">
       {leads.map((lead, i) => (
-        <span key={i} className="bx-se-chip" data-k="go" title={lead.uncertain}>
+        <span
+          key={i}
+          className="bx-se-chip"
+          data-k="go"
+          data-long={lead.uncertain ? "" : undefined}
+        >
           <b>{bandOf(lead)}</b>
           <ArrowRight size={12} aria-hidden />
           {leadWords(lead)}
-          {lead.uncertain ? <CircleHelp size={12} aria-label="Not certain" /> : null}
+          {/* What is not settled about a place is said, not kept behind a sign. */}
+          {lead.uncertain ? <i className="bx-hush">{lead.uncertain}</i> : null}
         </span>
       ))}
     </div>
@@ -167,6 +221,7 @@ function LeadChips({ step }: { step: Pick<StepRead, "rule"> }) {
 function SeasonTable({ step, board }: { step: StepRead; board: Board }) {
   const table = step.table!;
   const { atlas, now } = board;
+  const wide = useWide();
   const ids = useMemo(() => table.lines.map((l) => l.id), [table]);
   const ratings = useRatings(ids);
   const chances = useMemo(
@@ -174,38 +229,56 @@ function SeasonTable({ step, board }: { step: StepRead; board: Board }) {
     [step, ratings, now, atlas],
   );
   const cut = cutOf(step.rule);
-  const rows = [...table.lines].sort(
-    (x, y) => (table.ranks.get(x.id) ?? 99) - (table.ranks.get(y.id) ?? 99),
+  const through = (id: string) => (table.statuses.get(id)?.standing.kind === "qualified" ? 0 : 1);
+  // Before its first result a table has nobody in or out of anything: it is who takes part.
+  const begun = table.lines.some((l) => l.wins + l.losses > 0);
+  const rows = [...table.lines].sort((x, y) =>
+    begun
+      ? (table.ranks.get(x.id) ?? 99) - (table.ranks.get(y.id) ?? 99) ||
+        through(x.id) - through(y.id)
+      : plainName(atlas, x.id).localeCompare(plainName(atlas, y.id)),
   );
+  // What the cut leads to is said once, in the chips over the table, not on every row.
   return (
     <div className="bx-se-t" data-chance={chances ? "" : undefined}>
+      <div className="bx-se-row bx-se-head">
+        <span />
+        <span>Team</span>
+        <span>W–L</span>
+        <span>{begun ? "Where they stand" : ""}</span>
+        {chances ? (
+          <span title={cut ? `To finish in the top ${cut}, from Kiming's ratings` : undefined}>
+            Chance<i> to qualify</i>
+          </span>
+        ) : null}
+      </div>
       {rows.map((line, i) => {
         const rank = table.ranks.get(line.id) ?? i + 1;
-        const leads = leadsOf(step.rule, rank);
-        const said = standingOf(table.statuses.get(line.id));
+        const status = begun ? table.statuses.get(line.id) : undefined;
+        const said = standingOf(status, step.rule.others);
         const chance = chances?.get(line.id);
         return (
           <div
             key={line.id}
             className="bx-se-row"
             data-k={said?.k}
-            data-cut={i + 1 === cut && i + 1 < rows.length ? "" : undefined}
+            data-cut={begun && i + 1 === cut && i + 1 < rows.length ? "" : undefined}
           >
-            <span className="bx-se-n">{rank}</span>
-            <Who atlas={atlas} id={line.id} />
+            <span className="bx-se-n">{begun ? rank : ""}</span>
+            <Who atlas={atlas} id={line.id} tight={!wide} />
             <span className="bx-se-wl bx-num">
               {line.wins}–{line.losses}
             </span>
-            <span className="bx-se-to">
-              {leads[0] ? <span className="bx-se-chip">{leads[0].label}</span> : null}
-            </span>
-            <span className="bx-se-st" data-k={said?.k} title={said?.words}>
-              {said ? <StatusMark k={said.k} /> : null}
-              <span>{said?.words}</span>
+            <span className="bx-se-st" data-k={said?.k}>
+              {said && said.k !== "on" ? <StatusMark k={said.k} /> : null}
+              <span>
+                {said?.words}
+                {said?.needs ? <small>{said.needs}</small> : null}
+              </span>
             </span>
             {chances ? (
-              <span className="bx-se-pc bx-num" title="Kiming's chance, from its ratings">
-                {chance === undefined ? "" : `${Math.round(chance * 100)}%`}
+              <span className="bx-se-pc bx-num">
+                {chance === undefined ? "" : chanceWords(chance, status)}
               </span>
             ) : null}
           </div>
@@ -215,8 +288,20 @@ function SeasonTable({ step, board }: { step: StepRead; board: Board }) {
   );
 }
 
-/** The places a step has decided, where it has no table of its own to show. */
-function PlaceList({ step, atlas }: { step: StepRead; atlas: Atlas }) {
+/**
+ * The places a step has decided, where it has no table of its own to show. A place between two
+ * known ones that Kiming has no result for is a line that says so, not a gap ("1st", "4th").
+ */
+function PlaceList({
+  step,
+  atlas,
+  points,
+}: {
+  step: StepRead;
+  atlas: Atlas;
+  /** Club points for 1st, 2nd and so on, where the places earn them. */
+  points?: number[];
+}) {
   const bands = new Map<string, { from: number; ids: string[] }>();
   for (const [id, b] of step.places) {
     const key = `${b.from}-${b.to}`;
@@ -224,24 +309,45 @@ function PlaceList({ step, atlas }: { step: StepRead; atlas: Atlas }) {
     band.ids.push(id);
     bands.set(key, band);
   }
+  const covered = new Set(
+    [...step.places.values()].flatMap((b) =>
+      Array.from({ length: b.to - b.from + 1 }, (_, i) => b.from + i),
+    ),
+  );
+  const top = Math.max(0, ...covered);
+  for (let r = 1; r <= top; r++) {
+    if (covered.has(r)) continue;
+    let end = r;
+    while (end + 1 <= top && !covered.has(end + 1)) end++;
+    bands.set(`${r}-${end}`, { from: r, ids: [] });
+    r = end;
+  }
   const list = [...bands.entries()].sort((x, y) => x[1].from - y[1].from);
   return (
     <div className="bx-panel bx-se-places">
       {list.map(([key, { from, ids }]) => {
         const [a, b] = key.split("-").map(Number) as [number, number];
-        const leads = leadsOf(step.rule, from).filter((l) => l.to >= b);
+        const leads = ids.length ? leadsOf(step.rule, from).filter((l) => l.to >= b) : [];
         return (
           <div key={key} className="bx-se-place" data-k={leads.length ? "go" : undefined}>
             <b className="bx-num">{bandOf({ from: a, to: b })}</b>
             <span>
-              {ids.map((id) => (
-                <Who key={id} atlas={atlas} id={id} size={20} />
-              ))}
+              {ids.length ? (
+                ids.map((id) => <Who key={id} atlas={atlas} id={id} size={20} />)
+              ) : (
+                <span className="bx-se-off">
+                  <CircleDashed size={15} aria-hidden />
+                  Kiming has no result for {a === b ? "this place" : "these places"}
+                </span>
+              )}
             </span>
             <span className="bx-se-to">
               {leads.map((l, i) => (
                 <span key={i} className="bx-se-chip">
-                  {leadWords(l)}
+                  {/* Club points as the number each place earns, not as the bare word. */}
+                  {points && l.label === "Club points" && points[from - 1]
+                    ? `${points[from - 1]} club points`
+                    : leadWords(l)}
                 </span>
               ))}
             </span>
@@ -253,58 +359,143 @@ function PlaceList({ step, atlas }: { step: StepRead; atlas: Atlas }) {
 }
 
 /** One step of the season, drawn as it is played: its table, its bracket, or its places. */
+/** Events of one step that each have a winner of their own: every league's qualifier. */
+function separate(step: StepRead): Tournament[] {
+  return step.events.filter((t) => champion(t)).length > 1 ? step.events : [];
+}
+
+/** The events of such a step, each with who won it. */
+function EventsWon({ events, atlas, kept }: { events: Tournament[]; atlas: Atlas; kept: boolean }) {
+  return (
+    <div className="bx-panel bx-se-won">
+      {events.map((t) => {
+        const won = kept ? undefined : champion(t);
+        return (
+          <div key={t.id}>
+            <Go to={{ kind: "tournament", id: t.id }}>
+              <EventFace image={t.image} game={t.discipline} size={24} />
+              <b>{t.name}</b>
+            </Go>
+            {won ? (
+              <span>
+                <Trophy size={13} aria-label="Won by" />
+                <Who atlas={atlas} id={won} size={20} />
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function StepView({
   season,
   index,
   known,
   base,
+  kept: hiding,
+  atlas,
 }: {
+  /** Where every event of the season is on hand, not only the one the step draws. */
+  atlas: Atlas;
   season: Season;
   index: number;
   known: SeasonRow["places"];
   base: SeasonRead;
+  /** Results are kept hidden: no standings and no places. */
+  kept: boolean;
 }) {
   const first = base.steps[index]!;
   const board = useBoard(undefined, first.events[0] ? { event: first.events[0].id } : undefined);
   const wide = useWide();
   const [, setFocus] = useState<string>();
+  const several = separate(first);
+  // Shown again at one press, as on an event's own page: the matches of this step at hand.
+  const held = first.events.flatMap((t) => board.atlas.matchesOf(t.id));
+  const kept =
+    hiding &&
+    !(
+      held.some((m) => m.status === "finished") &&
+      !held.some((m) => m.veiled && m.status !== "scheduled")
+    );
   const step = useMemo(
     () => readSeason(board.atlas, season, board.now, known).steps[index] ?? first,
     [board.atlas, board.now, season, known, index, first],
   );
   const game = step.rule.game ?? (season.game === "multi" ? undefined : season.game);
-  const body = step.table ? (
+  // A qualifier with nothing to show still says what it is for: the next step of its game.
+  const qualifies = /qualif/i.test(step.rule.name)
+    ? base.steps.slice(index + 1).find((s) => game && (s.rule.game ?? season.game) === game)?.rule
+        .name
+    : undefined;
+  const next = step.events
+    .flatMap((t) => board.atlas.matchesOf(t.id))
+    .filter((m) => m.status !== "finished" && !m.withdrawn && !m.lapsed)
+    .filter((m) => !step.pool || step.pool.matches.some((x) => x.id === m.id))
+    .sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt))
+    .slice(0, NEXT);
+  const body = several.length ? (
+    <EventsWon events={several} atlas={atlas} kept={kept} />
+  ) : kept && step.places.size && !step.pool?.matches.length ? (
+    <p className="bx-e-empty">
+      The places are hidden with the scores. Settings turns Hide scores off.
+    </p>
+  ) : kept && step.table && !step.pool?.matches.length ? (
+    <p className="bx-e-empty">The standings are hidden with the scores.</p>
+  ) : step.table && !kept ? (
     <SeasonTable step={step} board={board} />
   ) : step.pool && step.pool.matches.length ? (
     <PoolDrawing pool={step.pool} last board={board} wide={wide} onFocus={setFocus} />
   ) : step.places.size ? (
-    <PlaceList step={step} atlas={board.atlas} />
+    <PlaceList step={step} atlas={board.atlas} points={season.clubs?.points} />
   ) : board.loading ? (
-    <Waiting inner at="tournament" />
+    <WaitingList />
+  ) : kept && step.state === "done" ? (
+    <p className="bx-e-empty">The places are hidden with the scores.</p>
   ) : (
     <div className="bx-se-empty">
       <CircleDashed size={22} aria-hidden />
       <b>
         {step.state === "later"
-          ? `From ${whenOf(step)}`
+          ? "Still to be played"
           : game === "trackmania"
-            ? "No source"
+            ? "Kiming has no source for this game's results"
             : step.events.length
               ? "Not drawn yet"
-              : "No results"}
+              : `Kiming has no results for ${step.rule.name}`}
       </b>
+      {qualifies ? <span>Where the teams for {qualifies} are decided</span> : null}
+      <span>{whenOf(step)}</span>
     </div>
   );
   return (
     <section className="bx-view bx-se-step" key={step.ref}>
       <h2 className="bx-h2">
-        {step.rule.name}
+        {/* A step played as one event is named by the way to it; several are listed under it. */}
+        {step.events.length === 1 && !several.length ? (
+          <Link
+            to="/tournament/$tournamentId"
+            params={{ tournamentId: step.events[0]!.id }}
+            // The step may be one stage of a longer event: it opens there.
+            hash={(step.table?.pool ?? step.pool)?.stage.id}
+            className="bx-h2-go"
+          >
+            {step.rule.name}
+            <ChevronRight size={18} aria-hidden />
+          </Link>
+        ) : (
+          step.rule.name
+        )}
         <small>{whenOf(step)}</small>
       </h2>
+      {hiding ? (
+        <div className="bx-se-show">
+          <ShowResults matches={held} />
+        </div>
+      ) : null}
       <LeadChips step={step} />
-      {/* The way into the step's events comes first: what is drawn below may be a bracket still
-          to be filled, as tall as a phone, while the event itself is being played. */}
-      {step.events.length ? (
+      {step.events.length > 1 && !several.length ? (
         <div className="bx-se-evs">
           {step.events.map((t) => (
             <Link
@@ -320,14 +511,32 @@ function StepView({
         </div>
       ) : null}
       {body}
+      {/* A table says how things stand, not what is on next. */}
+      {step.state === "now" && step.table && next.length ? (
+        <>
+          <h2 className="bx-h2">Next</h2>
+          <div className="bx-rows">
+            {next.map((m) => (
+              <MatchRow key={m.id} match={m} board={board} day inEvent />
+            ))}
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }
 
+/** Matches of the step being played that are listed under its table. */
+const NEXT = 4;
+
 /** The words under a step on the path: who won it, or how it is played. */
-function stepLine(step: StepRead, atlas: Atlas): string {
-  if (step.winner && step.state === "done")
+function stepLine(step: StepRead, atlas: Atlas, kept: boolean): string {
+  const several = separate(step).length;
+  if (several) return `${several} events`;
+  if (!kept && step.winner && step.state === "done")
     return atlas.competitor(step.winner) ? plainName(atlas, step.winner) : step.winner;
+  if (!kept && step.state === "done" && !step.events.length && !step.places.size)
+    return "No results";
   if (step.rule.size) return `${step.rule.size} ${step.rule.format === "cut" ? "ranked" : "teams"}`;
   return "";
 }
@@ -338,14 +547,19 @@ function SeasonPath({
   chosen,
   onChoose,
   atlas,
+  kept,
 }: {
   read: SeasonRead;
   chosen: number;
   onChoose: (i: number) => void;
   atlas: Atlas;
+  kept: boolean;
 }) {
   const shown = read.steps.map((s, i) => ({ s, i })).filter(({ s }) => !s.rule.hidden);
   const strip = useRef<HTMLElement>(null);
+  const edges = useEdges(strip);
+  // The words of a step may come after it (who won it): the path is wider then.
+  const words = shown.map(({ s }) => stepLine(s, atlas, kept)).join();
   // On a narrow screen the path is pushed along so that the step being looked at is in view.
   useLayoutEffect(() => {
     const box = strip.current;
@@ -353,40 +567,49 @@ function SeasonPath({
     if (!box || !on || box.scrollWidth <= box.clientWidth) return;
     const [inner, outer] = [on.getBoundingClientRect(), box.getBoundingClientRect()];
     box.scrollLeft += inner.left - outer.left - outer.width / 2 + inner.width / 2;
-  }, [chosen]);
+  }, [chosen, words]);
   return (
-    <nav className="bx-path bx-se-path" aria-label="The steps of the season" ref={strip}>
-      {shown.map(({ s, i }, n) => (
-        <Fragment key={s.ref}>
-          {n ? (
-            <span
-              className="bx-path-go"
-              data-done={shown[n - 1]!.s.state === "done" ? "" : undefined}
+    <div className="bx-se-pathbox">
+      <nav
+        className="bx-path bx-se-path"
+        aria-label="The steps of the season"
+        ref={strip}
+        data-edges={edges}
+      >
+        {shown.map(({ s, i }, n) => (
+          <Fragment key={s.ref}>
+            {/* The games of a festival are played side by side: none leads to the next. */}
+            {n && read.season.game !== "multi" ? (
+              <span
+                className="bx-path-go"
+                data-done={shown[n - 1]!.s.state === "done" ? "" : undefined}
+              >
+                <ArrowRight size={15} aria-hidden />
+              </span>
+            ) : null}
+            <button
+              type="button"
+              aria-pressed={i === chosen}
+              data-state={s.state}
+              data-intl={s.rule.international ? "" : undefined}
+              onClick={() => onChoose(i)}
             >
-              <ArrowRight size={15} aria-hidden />
-            </span>
-          ) : null}
-          <button
-            type="button"
-            aria-pressed={i === chosen}
-            data-state={s.state}
-            data-intl={s.rule.international ? "" : undefined}
-            onClick={() => onChoose(i)}
-          >
-            <small>
-              {s.state === "now" ? (
-                <Ping />
-              ) : s.rule.international ? (
-                <Globe size={12} aria-hidden />
-              ) : null}
-              {s.state === "done" ? "Finished" : s.state === "now" ? "Now" : whenOf(s)}
-            </small>
-            {s.rule.name}
-            <i>{stepLine(s, atlas)}</i>
-          </button>
-        </Fragment>
-      ))}
-    </nav>
+              <small>
+                {s.state === "now" ? (
+                  <Ping />
+                ) : s.rule.international ? (
+                  <Globe size={12} aria-hidden />
+                ) : null}
+                {s.state === "done" ? "Finished" : s.state === "now" ? "Now" : whenOf(s)}
+              </small>
+              {s.rule.name}
+              <i>{stepLine(s, atlas, kept)}</i>
+            </button>
+          </Fragment>
+        ))}
+      </nav>
+      <Nudges of={strip} edges={edges} />
+    </div>
   );
 }
 
@@ -419,7 +642,9 @@ function BoardView({
               <small className="bx-num">
                 {slots.some((f) => f.slot.count)
                   ? slots.reduce((n, f) => n + (f.slot.count ?? 1), 0)
-                  : `${done}/${slots.length}`}
+                  : done
+                    ? `${done}/${slots.length}`
+                    : `${slots.length} slot${slots.length === 1 ? "" : "s"}`}
               </small>
             </h3>
             {slots.length > 6 ? <Grouped slots={slots} atlas={atlas} /> : null}
@@ -505,16 +730,23 @@ function regionOf(
   id: string,
   board: SlotBoard,
   reads: readonly SeasonRead[],
+  rows: readonly SeasonRow[],
 ): string | undefined {
   const keys = new Set(board.regions.map((r) => r.key));
   const team = atlas.team(id);
   if (team && keys.has(team.region)) return team.region;
+  // Listed for one of its region's slots at another event of the year (Worlds, for MSI).
+  const listed = rows.flatMap((r) => r.listed).find((l) => l.team === id && l.region);
+  if (listed?.region && keys.has(listed.region)) return listed.region;
   for (const read of reads) {
     const region = read.season.region;
     if (
       region &&
       keys.has(region) &&
-      read.steps.some((s) => s.events.some((t) => t.participantIds.includes(id)))
+      // Abroad every region plays: only a step of its own league says where a team is from.
+      read.steps.some(
+        (s) => !s.rule.international && s.events.some((t) => t.participantIds.includes(id)),
+      )
     )
       return region;
     for (const step of read.steps) {
@@ -543,7 +775,7 @@ function listedOf(
     for (const l of row.listed) if (l.step === board.step) add(l.region, l.team ?? l.name);
   const step = reads.flatMap((r) => r.steps).find((s) => s.ref === board.step);
   for (const t of step?.events ?? [])
-    for (const id of t.participantIds) add(regionOf(atlas, id, board, reads), id);
+    for (const id of t.participantIds) add(regionOf(atlas, id, board, reads, rows), id);
   for (const e of board.entrants ?? []) {
     const known = atlas.world.competitors.find(
       (c) => c.kind === "team" && c.name.toLowerCase() === e.name.toLowerCase(),
@@ -553,55 +785,115 @@ function listedOf(
   return out;
 }
 
+/** Clubs shown before the rest. */
+const CLUBS = 10;
+
 /** The clubs' table: Kiming's count from the games it follows, next to the official order. */
-function ClubTable({ read, atlas }: { read: SeasonRead; atlas: Atlas }) {
+function ClubTable({ read, atlas, kept }: { read: SeasonRead; atlas: Atlas; kept: boolean }) {
   const rules = read.season.clubs!;
   const lines: ClubLine[] = useMemo(() => clubTable(read, atlas), [read, atlas]);
+  // In the official order once there is one, every club in it, with Kiming's points beside
+  // those it has results for: a table in Kiming's partial order next to the official place
+  // would read as two rankings in one.
+  const rows = useMemo(() => {
+    const final = rules.final ?? [];
+    if (!final.length)
+      return lines.map((line) => ({
+        key: line.key,
+        rank: line.final?.rank,
+        prize: line.final?.prize,
+        name: line.name,
+        line,
+      }));
+    return [...final]
+      .sort((a, b) => a.rank - b.rank)
+      .map((f) => {
+        const key = clubKey(f.club);
+        const line = lines.find((l) => l.key === key || clubKey(l.name) === key);
+        return {
+          key: f.club,
+          rank: f.rank as number | undefined,
+          prize: f.prize as number | undefined,
+          name: line?.name ?? f.club,
+          line,
+        };
+      });
+  }, [rules.final, lines]);
   const counted = rules.events.filter((e) => e.game && e.game !== "trackmania");
   const missing = rules.events.length - counted.length;
+  const [all, setAll] = useFold("clubTable");
+  // Once the organiser has its final order, that order is the table, and Kiming's partial points
+  // are left out: two orders side by side read as one that disagrees with itself.
+  const official = !!rules.final?.length;
   return (
     <>
       <h2 className="bx-h2">
         Club Championship
-        <small>
-          <span className="bx-se-partial">Partial</span>
-          {counted.length} of {rules.events.length}
-        </small>
+        {official ? null : (
+          <small>
+            Kiming's points from {counted.length} of {rules.events.length} events
+          </small>
+        )}
+        <a href={rules.standings} target="_blank" rel="noreferrer" className="bx-sq-src">
+          Official standings
+          <ArrowUpRight size={14} aria-hidden />
+        </a>
       </h2>
-      <div className="bx-panel bx-se-clubs">
-        {lines.slice(0, 16).map((line) => (
-          <div key={line.key} className="bx-se-club">
-            <span className="bx-se-n" title={line.final ? "Official final place" : undefined}>
-              {line.final ? `#${line.final.rank}` : ""}
-            </span>
-            <b>{line.name}</b>
-            <span className="bx-se-games">
-              {line.results.map((r) => (
-                <span
-                  key={r.step}
-                  className="bx-se-chip"
-                  data-k={r.place === 1 ? "won" : undefined}
-                >
-                  {atlas.discipline(r.game).short} {ordinalOf(r.place)}
-                </span>
-              ))}
-            </span>
-            <span className="bx-se-pts bx-num">{line.points}</span>
-          </div>
-        ))}
-        <div className="bx-se-club" data-k="rest">
-          <span className="bx-se-n" />
-          <span className="bx-se-off">
-            <CircleDashed size={15} aria-hidden />
-            {missing} games without results in Kiming: not counted
-          </span>
+      {kept ? <p className="bx-e-empty">The places are hidden with the scores.</p> : null}
+      <div className="bx-panel bx-se-clubs" data-official={official ? "" : undefined} hidden={kept}>
+        <div className="bx-se-club bx-se-head">
+          <span className="bx-se-n">Place</span>
+          <b>Club</b>
+          <span className="bx-se-pts">{official ? "Prize" : "Points"}</span>
         </div>
+        {(all ? rows : rows.slice(0, CLUBS)).map(({ key, rank, prize, name, line }) => {
+          const id = orgIdOfName(atlas, name);
+          const body = (
+            <>
+              <span className="bx-se-n">{rank ? ordinalOf(rank) : "–"}</span>
+              <b>{name}</b>
+              <span className="bx-se-games">
+                {(line?.results ?? []).map((r) => (
+                  <span
+                    key={r.step}
+                    className="bx-se-chip"
+                    data-k={r.place === 1 ? "won" : undefined}
+                  >
+                    {atlas.discipline(r.game).short} {ordinalOf(r.place)}
+                  </span>
+                ))}
+              </span>
+              <span className="bx-se-pts bx-num">
+                {official ? (prize ? money(prize, "USD") : "") : line?.points || "–"}
+              </span>
+            </>
+          );
+          return orgById(atlas, id) ? (
+            <Go key={key} to={{ kind: "organization", id }} className="bx-se-club">
+              {body}
+            </Go>
+          ) : (
+            <div key={key} className="bx-se-club">
+              {body}
+            </div>
+          );
+        })}
+        {rows.length > CLUBS ? (
+          <button type="button" className="bx-rec-more" onClick={() => setAll(!all)}>
+            {all ? "Show fewer" : `All ${rows.length} clubs`}
+            <ChevronDown size={15} data-open={all ? "" : undefined} aria-hidden />
+          </button>
+        ) : null}
+        {official ? null : (
+          <div className="bx-se-club" data-k="rest">
+            <span className="bx-se-n" />
+            <span className="bx-se-off">
+              <CircleDashed size={15} aria-hidden />
+              {`Kiming has no results for the other ${missing} events: their points are not counted`}
+            </span>
+          </div>
+        )}
       </div>
-      <a href={rules.standings} target="_blank" rel="noreferrer" className="bx-se-ev">
-        <ListOrdered size={15} aria-hidden />
-        Official standings
-        <ChevronRight size={15} aria-hidden />
-      </a>
     </>
   );
 }
@@ -611,28 +903,32 @@ function Facts({ season }: { season: Season }) {
   const circuit = season.id.startsWith("chess-");
   if (!season.unknown?.length && !season.rules) return null;
   return (
-    <div className="bx-panel bx-se-facts">
-      {season.unknown?.map((line) => (
-        <div key={line} className="bx-se-fact" data-k="unknown">
-          <CircleHelp size={15} aria-hidden />
-          <span>{line}</span>
-        </div>
-      ))}
-      {circuit ? (
-        <a href={CIRCUIT_STANDINGS} target="_blank" rel="noreferrer" className="bx-se-fact">
-          <ListOrdered size={15} aria-hidden />
-          <span>FIDE Circuit standings</span>
-          <ChevronRight size={15} aria-hidden />
-        </a>
-      ) : null}
-      {season.rules ? (
-        <a href={season.rules} target="_blank" rel="noreferrer" className="bx-se-fact">
-          <ScrollText size={15} aria-hidden />
-          <span>Rules</span>
-          <ChevronRight size={15} aria-hidden />
-        </a>
-      ) : null}
-    </div>
+    <>
+      {/* One link needs no heading over it. */}
+      {season.unknown?.length ? <h2 className="bx-h2">About</h2> : null}
+      <div className="bx-panel bx-se-facts">
+        {season.unknown?.map((line) => (
+          <div key={line} className="bx-se-fact" data-k="unknown">
+            <CircleHelp size={15} aria-hidden />
+            <span>{line}</span>
+          </div>
+        ))}
+        {circuit ? (
+          <a href={CIRCUIT_STANDINGS} target="_blank" rel="noreferrer" className="bx-se-fact">
+            <ListOrdered size={15} aria-hidden />
+            <span>FIDE Circuit standings</span>
+            <ArrowUpRight size={15} aria-hidden />
+          </a>
+        ) : null}
+        {season.rules ? (
+          <a href={season.rules} target="_blank" rel="noreferrer" className="bx-se-fact">
+            <ScrollText size={15} aria-hidden />
+            <span>Rules</span>
+            <ArrowUpRight size={15} aria-hidden />
+          </a>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -648,18 +944,52 @@ function feeding(season: Season, book: readonly Season[]): Season[] {
   return [...ids].flatMap((id) => seasonById(id, book) ?? []);
 }
 
-export function SeasonPage({ seasonId }: { seasonId: string }) {
+/** "Road to the MSI" is the slots at MSI: the panel is called for what it lists. */
+function slotsTitle(title: string): string {
+  return `Slots at ${title.replace(/^Road to (the )?/, "")}`;
+}
+
+/** The one event a short season is about, once it has begun. */
+function soleEvent(steps: StepRead[]): string | undefined {
+  const held = steps.filter((s) => s.events.length);
+  const one = held[0];
+  return steps.length <= 2 &&
+    held.length === 1 &&
+    one!.events.length === 1 &&
+    one!.state !== "later"
+    ? one!.events[0]!.id
+    : undefined;
+}
+
+export function SeasonPage({
+  seasonId,
+  step: chosen,
+}: {
+  seasonId: string;
+  /** The step being looked at, by its key: kept in the address. */
+  step?: string;
+}) {
   const base = useBoard();
+  const navigate = useNavigate();
+  const own = useSearch({ from: "/_app/season/$seasonId" });
+  // What is looked at is put in the address in place of the one before: a reload and a shared
+  // link show the same, the page stays where it is scrolled to, going back leads out.
+  const look = (next: { step?: string }) =>
+    void navigate({
+      to: "/season/$seasonId",
+      params: { seasonId },
+      search: { ...own, ...next },
+      replace: true,
+      resetScroll: false,
+    });
   const book = useSeasonBook();
   const season = book ? seasonById(seasonId, book) : undefined;
   const all = useMemo(
     () => (season && book ? [season, ...feeding(season, book)] : []),
     [season, book],
   );
-  const { reads, rows, atlas, loading } = useSeasons(base.atlas, all, base.now);
-  const [chosen, setChosen] = useState<string>();
+  const { reads, rows, atlas, loading, kept } = useSeasons(base.atlas, all, base.now);
   const boards = useMemo(() => (season && book ? boardsOf(season, book) : []), [season, book]);
-  const [boardKey, setBoardKey] = useState<string>();
   const read = reads[0];
   const filled = useMemo(
     () =>
@@ -670,7 +1000,7 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
       ),
     [boards, reads, rows, atlas, book],
   );
-  if (!book) return <Waiting inner at="tournament" />;
+  if (!book) return <Waiting inner at="season" />;
   if (!season || !read)
     return (
       <>
@@ -679,14 +1009,20 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
       </>
     );
   const index = read.steps.findIndex((s) => s.rule.key === chosen);
-  // A season that is over opens on its last step with results, not on one Kiming has none of.
-  const lastKnown = read.steps.findLastIndex(
-    (s) => !s.rule.hidden && (s.places.size > 0 || s.events.length > 0),
-  );
+  // A season that is over opens on its own last step with results: a league's on its playoffs,
+  // not on the World Championship its teams went on to.
+  const known = (s: StepRead) => !s.rule.hidden && (s.places.size > 0 || s.events.length > 0);
+  const ownLast =
+    season.game === "multi"
+      ? -1
+      : read.steps.findLastIndex((s) => known(s) && !s.rule.international);
+  const lastKnown = ownLast >= 0 ? ownLast : read.steps.findLastIndex(known);
   const over = read.steps.every((s) => s.rule.hidden || s.state === "done");
   const pick = index >= 0 ? index : over && lastKnown >= 0 ? lastKnown : read.at;
   const shown = read.steps.filter((s) => !s.rule.hidden);
-  const first = shown[0];
+  // The World Cup begins with its first game's event, not with the qualifiers of the spring.
+  const first =
+    (season.game === "multi" && shown.find((s) => !s.rule.key.endsWith("qualifiers"))) || shown[0];
   const last = shown.at(-1);
   const state = shown.every((s) => s.state === "done")
     ? "done"
@@ -697,19 +1033,30 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
     season.game === "multi"
       ? [...new Set(season.steps.flatMap((s) => (s.game ? [s.game] : [])))]
       : [season.game];
-  // The board to open on: the next one still to be filled, else the last.
-  const open = boards.findIndex(({ board }) => {
-    const step = reads.flatMap((r) => r.steps).find((s) => s.ref === board.step);
-    return step && step.state !== "done";
-  });
-  const boardAt = Math.max(
-    0,
-    boards.findIndex(({ board }) => board.key === boardKey),
+  // The slots shown are those of the event the step leads up to: the next one on the way.
+  const ahead = boards.map(({ board }) =>
+    read.steps.findIndex((s) => s.ref === board.step || s.rule.ref === board.step),
   );
-  const shownBoard = boardKey ? boardAt : open >= 0 ? open : boards.length - 1;
+  const toward = ahead.findIndex((i) => i >= pick);
+  const shownBoard = toward >= 0 ? toward : boards.length - 1;
   const theBoard = boards[shownBoard];
+  // A circuit that is one event and the way into it (a Major and its invitations): once the event
+  // has begun its own page says all of it, and there are not two pages of one event.
+  const sole = soleEvent(shown);
+  if (sole)
+    return <Navigate to="/tournament/$tournamentId" params={{ tournamentId: sole }} replace />;
   const tint = { "--event": "var(--accent)" } as CSSProperties;
-  const winner = last?.state === "done" ? last.winner : undefined;
+  // Of a festival of games the club that won it all, else whoever won the last step of its own:
+  // Worlds ends the LCK's year, but does not make a Chinese team the LCK's champion.
+  const crown = shown.findLast((s) => !s.rule.international) ?? last;
+  const winner = kept
+    ? undefined
+    : season.clubs
+      ? season.clubs.final?.[0]?.club
+      : crown?.state === "done"
+        ? crown.winner
+        : undefined;
+  const ends = shown.map((s) => s.end).sort();
   return (
     <>
       <Back />
@@ -732,7 +1079,7 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
                 {/* Two games are named; more would run off the line, and the steps below name them. */}
                 <span>
                   {games.length > 2
-                    ? `${games.length} games`
+                    ? `${games.length} of its games on Kiming`
                     : games.map((g) => atlas.discipline(g).name).join(", ")}
                 </span>
               </div>
@@ -747,18 +1094,18 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
                       ? fact.lead(
                           <>
                             <CalendarDays size={14} aria-hidden />
-                            {dateRange(first.start, last.end)}
+                            {dateRange(first.start, ends.at(-1)!)}
                           </>,
                         )
                       : null,
                     <>
                       <Milestone size={14} aria-hidden />
-                      {shown.length} steps
+                      {season.game === "multi" ? `${shown.length} parts` : `${shown.length} steps`}
                     </>,
                     winner ? (
                       <span className="bx-se-crown">
                         <Trophy size={14} aria-hidden />
-                        {atlas.competitor(winner) ? plainName(atlas, winner) : winner}
+                        Won by {atlas.competitor(winner) ? plainName(atlas, winner) : winner}
                       </span>
                     ) : null,
                   ]}
@@ -769,8 +1116,9 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
           <SeasonPath
             read={read}
             chosen={pick}
-            onChoose={(i) => setChosen(read.steps[i]?.rule.key)}
+            onChoose={(i) => look({ step: read.steps[i]?.rule.key })}
             atlas={atlas}
+            kept={kept}
           />
         </div>
       </TopCard>
@@ -783,38 +1131,38 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
             index={pick}
             known={rows.flatMap((r) => r.places)}
             base={read}
+            kept={kept}
+            atlas={atlas}
           />
         </div>
         <div>
-          {season.clubs ? <ClubTable read={read} atlas={atlas} /> : null}
+          {season.clubs ? <ClubTable read={read} atlas={atlas} kept={kept} /> : null}
           {theBoard ? (
             <>
               <h2 className="bx-h2">
-                {theBoard.board.title}
-                <small>{filled[shownBoard]!.filter((f) => f.confirmed).length} confirmed</small>
+                {slotsTitle(theBoard.board.title)}
+                {/* Before the event how many are settled; at it they all are. */}
+                {kept ||
+                (read.steps[ahead[shownBoard] ?? -1]?.state ?? "later") !== "later" ? null : (
+                  <small>
+                    {filled[shownBoard]!.filter((f) => f.confirmed).length} of{" "}
+                    {filled[shownBoard]!.length} confirmed
+                  </small>
+                )}
               </h2>
-              {boards.length > 1 ? (
-                <div className="bx-se-pick">
-                  <Segmented
-                    label="Which event's slots"
-                    value={theBoard.board.key}
-                    onChange={setBoardKey}
-                    options={boards.map(({ board }) => ({
-                      value: board.key,
-                      label: board.title.replace(/^Road to (the )?/, ""),
-                    }))}
-                  />
-                </div>
-              ) : null}
               <BoardView
-                filled={filled[shownBoard]!}
+                filled={
+                  // Who has a slot tells who won: with results hidden, what each is for only.
+                  kept
+                    ? filled[shownBoard]!.map((f) => ({ ...f, team: undefined, confirmed: false }))
+                    : filled[shownBoard]!
+                }
                 board={theBoard.board}
                 atlas={atlas}
                 home={season.region}
               />
             </>
           ) : null}
-          <h2 className="bx-h2">About</h2>
           <Facts season={season} />
         </div>
       </div>
@@ -825,7 +1173,7 @@ export function SeasonPage({ seasonId }: { seasonId: string }) {
 /** Words for where a team is in a step being played: "4th · 2 ahead". */
 function nowWords(step: StepRead, id: string): { place?: string; said?: string; k?: string } {
   const rank = step.table?.ranks.get(id);
-  const said = standingOf(step.table?.statuses.get(id));
+  const said = standingOf(step.table?.statuses.get(id), step.rule.others);
   return {
     place: rank ? ordinalOf(rank) : undefined,
     said: said?.words,
@@ -863,9 +1211,10 @@ export function SeasonStrip({ teamId, board }: { teamId: string; board: Board })
   const book = useSeasonBook();
   const season = book ? seasonOfTeam(board.atlas, book, teamId) : undefined;
   const list = useMemo(() => (season ? [season] : []), [season]);
-  const { reads, rows } = useSeasons(board.atlas, list, board.now);
+  const { reads, rows, kept } = useSeasons(board.atlas, list, board.now);
   const read = reads[0];
-  if (!season || !read) return null;
+  // Every step says where the team finished: with results hidden there is nothing to show.
+  if (!season || !read || kept) return null;
   const cards = read.steps.flatMap((step, i): StripCard[] => {
     if (step.rule.hidden) return [];
     const played =
@@ -924,6 +1273,7 @@ export function SeasonStrip({ teamId, board }: { teamId: string; board: Board })
             <Link
               to="/season/$seasonId"
               params={{ seasonId: season.id }}
+              search={{ step: c.step.rule.key }}
               className="bx-se-card2"
               data-k={c.k}
               data-intl={c.step.rule.international ? "" : undefined}
@@ -953,7 +1303,7 @@ export function SeasonStrip({ teamId, board }: { teamId: string; board: Board })
  * Where an event sits in its season: the season's name, the step's place among the steps, and a
  * way to the season's page. Shown in the event's top card.
  */
-export function SeasonOfEvent({ t }: { t: Tournament }) {
+export function SeasonOfEvent({ t, now }: { t: Tournament; now: number }) {
   const book = useSeasonBook();
   const mark = t.season;
   const season = mark && book ? seasonById(mark.id, book) : undefined;
@@ -961,16 +1311,25 @@ export function SeasonOfEvent({ t }: { t: Tournament }) {
   // An international event is shown in the season of the league that leads to it, where the
   // viewer came from one; otherwise in its own.
   const shown = season.steps.filter((s) => !s.hidden);
-  const n = shown.findIndex((s) => s.key === mark.step);
+  // What more there is in it than this event: the international ones, by name.
+  const abroad = shown.filter((s) => s.international && s.key !== mark.step).map((s) => s.name);
+  // A season of this event alone has no page of its own once the event has begun (`soleEvent`).
+  if (shown.length <= 2 && Date.parse(`${t.start}T00:00:00Z`) <= now) return null;
   return (
     <Link to="/season/$seasonId" params={{ seasonId: season.id }} className="bx-se-of">
-      <span className="bx-se-ofdots" aria-hidden>
-        {shown.map((s, i) => (
-          <i key={s.key} data-on={i === n ? "" : undefined} data-past={i < n ? "" : undefined} />
-        ))}
-      </span>
       <span>
-        <Meta facts={[fact.lead(season.name), n >= 0 ? `Step ${n + 1} of ${shown.length}` : ""]} />
+        {/* A league's one event of the year goes by the season's own name. */}
+        <Meta
+          wrap
+          facts={[
+            fact.lead(
+              season.name.replace(" season", "") === t.name ? "The whole season" : season.name,
+            ),
+            abroad.length && abroad.length < 5
+              ? `with ${new Intl.ListFormat("en-GB").format(abroad)}`
+              : "",
+          ]}
+        />
       </span>
       <ChevronRight size={16} aria-hidden />
     </Link>
@@ -991,6 +1350,15 @@ export function useEventStep(
     const key = mark.stages?.find((s) => s.stage === stageId)?.step ?? mark.step;
     return stepByRef(`${mark.id}/${key}`, book)?.step;
   };
+}
+
+/** Which of an event's stages count on in another's table, as its season says. */
+export function useCarried(t: Tournament | undefined) {
+  const book = useSeasonBook();
+  return useMemo(
+    () => (t?.season && book ? carriedInto(t, seasonById(t.season.id, book)) : undefined),
+    [t, book],
+  );
 }
 
 /** The bands of an event's step as chips, over the drawing of the stage. */

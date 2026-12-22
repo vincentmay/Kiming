@@ -226,7 +226,7 @@ export function Moment({
       <div className="bx-moment-in">
         <h2>{title}</h2>
         {children ? <p>{children}</p> : null}
-        {action}
+        {action ? <div className="bx-moment-acts">{action}</div> : null}
       </div>
     </section>
   );

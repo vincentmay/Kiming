@@ -36,6 +36,12 @@
   font-weight: 750;
   white-space: nowrap;
 }
+.bx-se-chip[data-long] {
+  height: auto;
+  min-height: 24px;
+  padding: 4px 10px;
+  white-space: normal;
+}
 .bx-se-chip[data-k="go"],
 .bx-se-row[data-k] .bx-se-to .bx-se-chip {
   background: var(--go-soft);
@@ -53,7 +59,7 @@
 /* A step's table. */
 .bx-se-t {
   display: grid;
-  grid-template-columns: 26px minmax(110px, 1fr) auto auto minmax(96px, auto);
+  grid-template-columns: 26px minmax(110px, 1fr) auto minmax(120px, auto);
   column-gap: 12px;
   align-items: center;
   border-radius: var(--r-card);
@@ -62,7 +68,25 @@
   padding: 8px 12px;
 }
 .bx-se-t[data-chance] {
-  grid-template-columns: 26px minmax(110px, 1fr) auto auto minmax(96px, auto) 44px;
+  grid-template-columns: 26px minmax(110px, 1fr) auto minmax(120px, auto) 100px;
+}
+/* The headings over the columns: what each one counts, the chance said as Kiming's. */
+.bx .bx-se-head,
+.bx .bx-se-head:hover {
+  min-height: 34px;
+  background: none;
+  box-shadow: none;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.2;
+  color: var(--ink3);
+}
+.bx-se-head > span:nth-child(3),
+.bx-se-head > span:nth-child(5) {
+  text-align: right;
+}
+.bx-se-head + .bx-se-row {
+  box-shadow: none;
 }
 .bx-se-row {
   grid-column: 1 / -1;
@@ -156,6 +180,14 @@
   color: var(--ink2);
   white-space: nowrap;
 }
+.bx-se-st > span {
+  display: grid;
+}
+.bx-se-st small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
 .bx-se-st[data-k="go"] {
   color: var(--go);
 }
@@ -191,19 +223,42 @@
 @media (max-width: 600px) {
   .bx-se-t,
   .bx-se-t[data-chance] {
-    grid-template-columns: 20px minmax(90px, 1fr) auto minmax(0, auto);
+    grid-template-columns: 18px minmax(80px, 1fr) auto minmax(0, 92px);
     column-gap: 8px;
     padding: 6px 10px;
   }
   .bx-se-t[data-chance] {
-    grid-template-columns: 20px minmax(90px, 1fr) auto minmax(0, auto) 36px;
+    grid-template-columns: 18px minmax(80px, 1fr) auto minmax(0, 92px) 50px;
   }
-  .bx-se-to {
+  .bx-se-to,
+  .bx-se-head i {
     display: none;
   }
-  /* On a phone a standing is its mark alone; the name keeps the room. */
-  .bx-se-st > span {
+  /* What a place earned goes under whoever has it. */
+  .bx-se-place {
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 9px 0;
+  }
+  .bx-se-place > .bx-se-to {
+    display: inline-flex;
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .bx-se-place > .bx-se-to:empty {
     display: none;
+  }
+  /* On a phone a standing is said in two short lines, its mark left out: the words keep it. */
+  .bx-se-st {
+    white-space: normal;
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+  .bx-se-st > :is(i, .bx-fate) {
+    display: none;
+  }
+  .bx-se-st small {
+    font-size: 10.5px;
   }
 }
 
@@ -245,6 +300,7 @@
 }
 .bx-se-empty b {
   color: var(--ink2);
+  text-align: center;
 }
 
 /* Links to a step's events, and to the official standings. */
@@ -280,9 +336,6 @@
 }
 
 /* A board of slots, region by region. */
-.bx-se-pick {
-  margin: -4px 0 12px;
-}
 .bx-se-board {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -324,6 +377,9 @@
   border-radius: 11px;
   font-size: 12.5px;
   transition: background 0.2s;
+}
+.bx-se-slot > .bx-fate {
+  grid-column: 3;
 }
 .bx-se-slot[data-k="go"] {
   background: var(--go-soft);
@@ -409,27 +465,13 @@
   font-size: 12px;
   color: var(--ink);
 }
-
-/* The clubs' table. */
-.bx-se-partial {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  margin-right: 8px;
-  border-radius: 10px;
-  background: var(--amber-soft, var(--sunrise-soft));
-  color: var(--amber, var(--sunrise));
-  font-size: 11px;
-  font-weight: 850;
-}
 .bx-se-clubs {
   padding: 4px 14px;
   margin-bottom: 10px;
 }
 .bx-se-club {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) 48px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   grid-template-areas: "n name pts" "n games games";
   align-items: center;
   column-gap: 10px;
@@ -437,8 +479,19 @@
   padding: 9px 0;
   box-shadow: 0 -1px 0 var(--hair);
 }
+.bx-se-club.bx-se-head {
+  grid-template-areas: "n name pts";
+  padding: 8px 0 2px;
+}
+.bx-se-club.bx-se-head > * {
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--ink3);
+}
 .bx-se-club > .bx-se-n {
   grid-area: n;
+}
+.bx-se-club:not(.bx-se-head) > .bx-se-n {
   align-self: start;
   padding-top: 1px;
 }
@@ -488,6 +541,26 @@
 .bx-se-facts {
   padding: 4px 14px;
 }
+.bx-se-clubs + .bx-se-facts,
+.bx-se-board + .bx-se-facts {
+  margin-top: 12px;
+}
+/* A heading that is the way to what it names. */
+.bx .bx-h2 .bx-h2-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--ink);
+}
+.bx-h2-go > svg {
+  color: var(--ink3);
+}
+.bx-se-head i {
+  font-style: normal;
+}
 .bx .bx-se-fact {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr) auto;
@@ -511,20 +584,6 @@
   .bx a.bx-se-fact:hover span {
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-}
-
-/* A team's way through its season, on the team's page. */
-.bx .bx-se-h {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: inherit;
-  text-decoration: none;
-}
-@media (hover: hover) {
-  .bx .bx-se-h:hover {
-    color: var(--accent);
   }
 }
 .bx-se-strip {
@@ -639,23 +698,55 @@
 .bx .bx-se-of:active {
   transform: scale(0.97);
 }
-.bx-se-ofdots {
-  display: inline-flex;
-  gap: 4px;
+@media (max-width: 759.98px) {
+  .bx .bx-se-of {
+    padding-block: 8px;
+    line-height: 1.35;
+  }
+  .bx .bx-se-of > span,
+  .bx .bx-se-of .bx-meta > span {
+    min-width: 0;
+    white-space: normal;
+  }
+  .bx .bx-se-of svg {
+    flex: none;
+  }
 }
-.bx-se-ofdots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.3);
+.bx-se-pathbox {
+  position: relative;
 }
-.bx-se-ofdots i[data-past] {
-  background: rgb(255 255 255 / 0.65);
+.bx .bx-nudge {
+  display: none;
 }
-.bx-se-ofdots i[data-on] {
-  width: 16px;
-  border-radius: 3px;
-  background: #fff;
+/* A finger pushes the row itself. */
+@media (hover: hover) {
+  .bx .bx-nudge {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-top: -12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+    cursor: pointer;
+  }
+  .bx .bx-nudge[data-at="start"] {
+    left: -6px;
+  }
+  .bx .bx-nudge[data-at="end"] {
+    right: -6px;
+  }
+  .bx .bx-nudge:hover {
+    background: var(--hover-solid, var(--surface));
+  }
+  .bx .bx-nudge:active {
+    transform: scale(0.94);
+  }
 }
 
 /* A chess player's organisation. */
@@ -683,17 +774,13 @@
   opacity: 0.6;
   transition: opacity 0.3s;
 }
-
-/* Presses: what a finger feels, where a pointer has its hover. */
-.bx .bx-se-h:active {
-  color: var(--accent);
-}
 .bx a.bx-se-fact:active span {
   opacity: 0.6;
 }
 @media (max-width: 899.98px) {
   .bx .bx-se-of {
-    height: 44px;
+    height: auto;
+    min-height: 44px;
   }
 }
 
@@ -710,5 +797,15 @@
     padding: 0 12px 0 16px;
     border-radius: 22px;
     font-size: 14px;
+  }
+}
+
+.bx a.bx-se-club {
+  color: inherit;
+  border-radius: 10px;
+}
+@media (hover: hover) {
+  .bx a.bx-se-club:hover > b {
+    color: var(--accent);
   }
 }

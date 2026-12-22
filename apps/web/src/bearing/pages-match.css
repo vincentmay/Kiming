@@ -22,6 +22,19 @@
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 
+/* Under a board the columns keep the board's own; a column with nothing in it gives way. */
+@media (min-width: 900px) {
+  .bx-mp-cols[data-board] {
+    grid-template-columns: minmax(0, 548px) minmax(0, 1fr);
+  }
+  .bx-mp-cols:has(> div:empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.bx-mp-cols > div:empty {
+  display: none;
+}
+
 /* Rows in a panel are parted by a hairline. */
 .bx-mp-cols .bx-panel > * + * {
   border-top: 1px solid var(--hair);
@@ -216,6 +229,47 @@
 }
 
 /* Events on a game's clock, with its minutes in the page's own small type. */
+/* What the marks on the clock are, over them. */
+.bx-mp-clock > small {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 14px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-mp-taken {
+  display: flex;
+  gap: 12px;
+}
+.bx-mp-taken > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.bx-mp-taken i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink3);
+}
+.bx-mp-taken i[data-k="tower"],
+.bx-mp-taken i[data-k="baron"] {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.bx-mp-taken i[data-k="baron"] {
+  rotate: 45deg;
+}
+.bx-mp-lane[data-cut] {
+  box-shadow: 0 2px 0 -0.5px var(--edge);
+}
+.bx-mp-odds-why {
+  text-wrap: balance;
+}
 .bx-mp-clock .bx-tl span {
   font: 650 10.5px var(--face);
   color: var(--ink3);
@@ -238,6 +292,10 @@
   margin-top: 6px;
   border-radius: 6px;
   background: linear-gradient(var(--hair), var(--hair)) 0 50% / 100% 1px no-repeat;
+}
+.bx-mp-goldat {
+  stroke: var(--ink);
+  stroke-width: 1px;
 }
 
 /*
@@ -320,12 +378,95 @@
   }
 }
 
+/* Dota: figures in columns under what they are; on a phone under the name, which needs the row. */
+.bx-mp-sb[data-game="dota2"] .bx-mp-sbk {
+  width: 62px;
+  text-align: right;
+}
+.bx-mp-sb[data-game="dota2"] .bx-mp-sbg {
+  width: 58px;
+  text-align: right;
+}
+.bx-mp-sb[data-game="dota2"] [data-side="1"] > :is(.bx-mp-sbk, .bx-mp-sbg) {
+  text-align: left;
+}
+.bx-mp-sbt .bx-mp-sbn > small {
+  margin-inline: 8px;
+}
+.bx-mp-sbt > .bx-mp-sbh > small {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.bx-mp-sbb .bx-mp-sbh {
+  flex-wrap: wrap;
+}
+@container (max-width: 519.98px) {
+  .bx-mp-sb[data-game="dota2"] > .bx-mp-sbr:not(.bx-mp-sbb) > .bx-mp-sbh {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 9px;
+  }
+  .bx-mp-sb[data-game="dota2"] > .bx-mp-sbr:not(.bx-mp-sbb) > .bx-mp-sbh[data-side="1"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bx-mp-sb[data-game="dota2"] .bx-champ {
+    grid-row: 1 / 3;
+  }
+  .bx-mp-sb[data-game="dota2"] [data-side="1"] > .bx-champ {
+    grid-column: 2;
+  }
+  .bx-mp-sb[data-game="dota2"] .bx-mp-sbr > .bx-mp-sbh > :is(.bx-mp-sbn, .bx-mp-sbk) {
+    width: auto;
+    text-align: inherit;
+  }
+  .bx-mp-sb[data-game="dota2"] [data-side="1"] > :is(.bx-mp-sbn, .bx-mp-sbk) {
+    grid-column: 1;
+  }
+  .bx-mp-sbt > .bx-mp-sbh > .bx-mp-sbn,
+  .bx .bx-mp-sbt > .bx-mp-sbh > .bx-mp-sbk {
+    grid-column: 1 / -1;
+  }
+  .bx-mp-sbt .bx-mp-sbn > small {
+    display: block;
+    margin: 0;
+  }
+  .bx-mp-sb[data-game="dota2"] > .bx-mp-sbr + .bx-mp-sbr {
+    margin-top: 6px;
+  }
+}
+
 /*
  * A game of Rocket League as each player played it: a small table per side, best score first,
  * stacked on a narrow panel and side by side on a wide one.
  */
 .bx-mp-rb {
   container-type: inline-size;
+}
+.bx-mp-rb .bx-seg {
+  width: fit-content;
+  min-width: 220px;
+  margin: 0 0 10px;
+}
+/* A side nobody is known of yet, in the place of its first player. */
+.bx-mp-lunone {
+  align-self: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.bx-mp-lunone[data-side="1"] {
+  text-align: right;
+}
+/* A driver one round from winning. */
+.bx-mp-mpt {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .bx-mp-rbs2 {
   display: grid;
@@ -370,7 +511,7 @@
   font-weight: 800;
 }
 .bx-mp-rbn[data-wide] {
-  width: 30px;
+  width: 34px;
 }
 .bx-mp-rbh .bx-mp-rbn,
 .bx-mp-rbh .bx-mp-rbs {
@@ -391,6 +532,21 @@
   grid-template-columns: minmax(0, 38%) minmax(0, 1fr) auto;
   min-height: 50px;
 }
+.bx-mp-lh {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 0 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-mp-lh > span:last-child {
+  text-align: right;
+}
+.bx-mp-cols .bx-panel > .bx-mp-lh + .bx-mp-li {
+  background: none;
+}
 .bx-mp-lane.bx-mp-plain {
   grid-template-columns: minmax(0, 1fr) auto;
 }
@@ -399,6 +555,15 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+.bx-mp-pl {
+  flex: none;
+  min-width: 20px;
+  --tn: 1;
+  font: 700 13px var(--face);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink3);
 }
 .bx-mp-lane b {
   min-width: 0;
@@ -415,11 +580,25 @@
 .bx-mp-lane em[data-at] {
   color: var(--accent);
 }
-.bx-mp-foot {
-  padding: 12px 0 14px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink2);
+@media (max-width: 899.98px) {
+  /* On a phone what stands beside a name goes under it, so that the name is read whole. */
+  .bx-mp-lane > span:first-child:has(.bx-mp-mpt) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1px 10px;
+  }
+  .bx-mp-lane > span:first-child:has(.bx-mp-mpt):has(.bx-mp-pl) {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .bx-mp-lane > span:has(.bx-mp-mpt) > :is(.bx-disc, .bx-mp-pl) {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+  .bx-mp-lane .bx-mp-mpt {
+    justify-self: start;
+    padding: 0;
+    background: none;
+  }
 }
 .bx-mp-places .bx-dot-num {
   font-size: 11px;
@@ -461,6 +640,9 @@
   flex-direction: row-reverse;
   text-align: right;
 }
+.bx-mp-luh[data-side="1"] .bx-meta {
+  justify-content: flex-end;
+}
 .bx-mp-luh .bx-disc {
   flex: none;
 }
@@ -474,6 +656,7 @@ a.bx-mp-luh:active {
 }
 .bx-mp-luh small {
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-mp-luhead {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -496,16 +679,6 @@ a.bx-mp-luh:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bx-mp-lus .bx-star {
-  flex: none;
-  margin: -8px -6px;
-  width: 44px;
-  height: 44px;
-}
-.bx-mp-lus .bx-star[aria-pressed="true"] {
-  color: var(--sunrise);
-}
-
 /* Head to head: who won how often, as two figures and a bar. */
 .bx-mp-h2h {
   display: grid;
@@ -536,6 +709,12 @@ a.bx-mp-luh:active {
   align-items: center;
   gap: 8px;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+/* The chances of a game of chess: White's share needs an edge to be seen. */
+.bx-mp-odds > span > i,
+.bx-mp-h2h[data-pieces] > span > i {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
 }
 .bx-mp-even {
   width: 30px;
@@ -652,6 +831,13 @@ a.bx-mp-luh:active {
   color: inherit;
   transition: opacity 0.16s;
 }
+/* The event's name with its part: the way to it, on its own page. */
+.bx-hname {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
 .bx-hrow .bx-hlink b {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -738,6 +924,7 @@ a.bx-mp-luh:active {
   font-weight: 800;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
   white-space: nowrap;
 }
 .bx-mp-tabs > * > b .bx-mp-dot {
@@ -756,6 +943,42 @@ a.bx-mp-luh:active {
   box-shadow:
     0 1px 2px rgb(0 0 0 / 0.08),
     0 0 0 1px var(--hair);
+}
+/* Five games or more on a phone: the winner's dot stands by the number over the score, not
+   beside the score. */
+@media (max-width: 599.98px) {
+  .bx-mp-tabs:has(> :nth-child(5)) > button > b {
+    position: relative;
+    font-size: 14px;
+  }
+  /* The one being played is told by its colour. */
+  .bx-mp-tabs:has(> :nth-child(5)) > button > b .bx-ping {
+    display: none;
+  }
+  .bx-mp-tabs:has(> :nth-child(5)) > button > b .bx-mp-dot {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    right: calc(50% + 7px);
+    width: 6px;
+    height: 6px;
+  }
+  .bx .bx-mp-tabs:has(> :nth-child(6)) > * {
+    padding-inline: 1px;
+  }
+  .bx-mp-tabs:has(> :nth-child(6)) > * > b {
+    font-size: 13.5px;
+  }
+  /* A day, a place and an event take a second line rather than lose their ends. */
+  .bx .bx-mp-t small .bx-meta,
+  .bx .bx-mp-g > small .bx-meta {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .bx-w-t small,
+  .bx .bx-w-t small .bx-meta {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
 }
 .bx .bx-mp-tabs > [data-live] > b {
   color: var(--accent);
@@ -817,18 +1040,54 @@ a.bx-mp-luh:active {
   display: grid;
   gap: 12px;
   padding-bottom: 14px;
+  container-type: inline-size;
+}
+.bx-mp-ml .bx-seg {
+  justify-self: start;
+  min-width: 220px;
+  margin-top: 0;
+}
+.bx-mp-mls {
+  display: grid;
+  gap: 14px 28px;
+}
+@container (min-width: 600px) {
+  .bx-mp-mls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .bx-mp-mlr {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px 40px 50px;
+  grid-template-columns: minmax(0, 1fr) 46px 34px 40px;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
+  min-height: 36px;
   font-size: 13px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
-.bx-mp-mlr > span:not(:first-child) {
+.bx-mp-mln {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.bx-mp-mln b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+@media (hover: hover) {
+  a.bx-mp-mln:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.bx-mp-mlr > :not(:first-child) {
   text-align: right;
   color: var(--ink2);
 }
@@ -854,11 +1113,6 @@ a.bx-mp-luh:active {
 .bx-mp-mlh > span:last-child {
   color: var(--ink3);
   font-weight: 700;
-}
-
-/* The event, at the head of its panel: its mark, its name and the part the match is in. */
-.bx-mp-ev {
-  min-height: 64px;
 }
 
 /* The stretch of the event around the match, drawn. */
@@ -924,9 +1178,8 @@ a.bx-mp-luh:active {
   font-size: 11px;
   font-weight: 700;
   color: var(--ink3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 .bx-mp-mini-in {
   display: grid;
@@ -950,11 +1203,33 @@ a.bx-mp-luh:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+@media (max-width: 480px) {
+  .bx-mp-mini-in {
+    padding: 6px;
+  }
+  .bx-mp-mini-in > span {
+    gap: 4px;
+  }
+  .bx-mp-mini-in b {
+    font-size: 11.5px;
+    letter-spacing: -0.02em;
+  }
+}
+/* A side still to be decided, in words. */
+.bx-mp-mini-in b[data-open] {
+  padding: 2px 0;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: normal;
+  color: var(--ink2);
+}
 .bx-mp-mini-in em {
   font-style: normal;
   font-size: 12.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-mp-mini-in > span[data-lost] {
   color: var(--ink3);
@@ -1009,9 +1284,7 @@ a.bx-mp-mini:active {
 }
 .bx-mp-oc b {
   font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 .bx-mp-oc-ic {
   width: 22px;
@@ -1059,6 +1332,7 @@ a.bx-mp-oc:active {
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-mp-rec-at small {
   font-size: 11.5px;
@@ -1103,6 +1377,7 @@ a.bx-mp-oc:active {
   color: var(--ink3);
   text-align: right;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-mp-tblr b {
   font-weight: 650;
@@ -1116,6 +1391,7 @@ a.bx-mp-oc:active {
   font-weight: 750;
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-mp-tblr[data-k="here"] {
   background: var(--sunk);
@@ -1134,9 +1410,15 @@ a.bx-mp-oc:active {
   transform: scale(0.985);
 }
 
-/* A series known only by who won each game: the same row, nothing to pick in it. */
+/* A series known only by who won each game: the same row, flat, as there is nothing to pick. */
 .bx-mp-tabs[data-static] {
-  margin-bottom: 12px;
+  margin: 4px 0 8px;
+  padding: 0;
+  background: none;
+}
+.bx .bx-mp-tabs[data-static] > span + span {
+  border-left: 1px solid var(--hair);
+  border-radius: 0;
 }
 .bx .bx-mp-tabs[data-static] > span {
   color: var(--ink);
@@ -1169,29 +1451,31 @@ a.bx-mp-oc:active {
   transform: scale(0.98);
 }
 
-/* What else the event says of how it is played: the players' clock, in chess. */
-.bx-mp-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 12px 0 14px;
-}
-.bx-mp-facts > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 15px;
-  background: var(--sunk);
-  font-size: 13px;
-  font-weight: 700;
-}
-.bx-mp-facts svg {
-  color: var(--ink3);
-}
-/* Compare the two sides: a quiet full-width button under the event. */
+/* The two sides side by side: the last row under their form. */
 .bx .bx-mp-cmp {
-  width: 100%;
-  margin-top: 10px;
+  grid-template-columns: 30px minmax(0, 1fr);
+  justify-items: start;
+  min-height: 50px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.bx .bx-mp-cmp svg {
+  justify-self: center;
+}
+/* A side's form: who, how they did, and the way to follow them. */
+.bx-mp-form {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.bx-mp-form .bx-star {
+  margin: -6px -10px -6px -6px;
+  width: 44px;
+  height: 44px;
+}
+.bx-mp-form .bx-star[aria-pressed="true"] {
+  color: var(--sunrise);
+}
+/* A field's results alone on the page: the figures stay near the names they belong to. */
+.bx-mp-cols:has(> div:empty) .bx-mp-field {
+  max-width: 760px;
 }

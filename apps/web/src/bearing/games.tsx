@@ -1,7 +1,8 @@
 import { Atlas, type Discipline } from "@bearing/domain";
-import { Check, Plus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Check, Plus, X } from "lucide-react";
+import { useState } from "react";
 import { useAtlas, useFollow } from "../lib/world";
+import { usePickInSight } from "./rows";
 import { GameIcon } from "./ui";
 
 /** The game the viewer narrowed Live and the schedule to, kept on this device. */
@@ -46,50 +47,77 @@ export function GamePicks({
   games,
   game,
   onPick,
-  children,
 }: {
   games: Discipline[];
   game: string | undefined;
   onPick: (game: string | undefined) => void;
-  /** What stands at the end of the row. */
-  children?: ReactNode;
 }) {
   const picked = games.find((d) => d.id === game);
-  // My games come first, in the order they always have; then the rest.
+  // My games come first, in the order they always have; then the rest. The order is the one
+  // the page opened with: a game added just now moves up on the next visit, not under a finger.
   const atlas = useAtlas();
-  const mine = new Set(atlas.world.follows.filter((f) => f.kind === "discipline").map((f) => f.id));
+  const [mine] = useState(
+    () => new Set(atlas.world.follows.filter((f) => f.kind === "discipline").map((f) => f.id)),
+  );
+  const bar = usePickInSight(game ?? "all");
   const ordered = [...games].sort((a, b) => Number(!mine.has(a.id)) - Number(!mine.has(b.id)));
   return (
-    <div className="bx-picks bx-games" role="group" aria-label="Game">
-      <button type="button" aria-pressed={!game} onClick={() => onPick(undefined)}>
-        All games
-      </button>
-      {ordered.map((d) => (
-        <button
-          type="button"
-          key={d.id}
-          aria-pressed={game === d.id}
-          title={d.name}
-          onClick={() => onPick(game === d.id ? undefined : d.id)}
-        >
-          <GameIcon game={d.id} size={16} />
-          {d.short}
+    <div className="bx-games-bar">
+      <div className="bx-picks bx-games" role="group" aria-label="Show one game" ref={bar}>
+        <button type="button" aria-pressed={!game} onClick={() => onPick(undefined)}>
+          All games
         </button>
-      ))}
-      {children}
-      {/* One game picked: adding it to My games is one more tap, at the very end of the row. */}
-      {picked ? <FollowGame game={picked} /> : null}
+        {ordered.map((d) => (
+          <button
+            type="button"
+            key={d.id}
+            aria-pressed={game === d.id}
+            title={d.name}
+            onClick={() => onPick(game === d.id ? undefined : d.id)}
+          >
+            <GameIcon game={d.id} size={16} />
+            {d.short}
+          </button>
+        ))}
+      </div>
+      {/* One game picked: the row above only narrows the page. Keeping the game is another
+        thing, and so it is a button of its own that says what it does. */}
+      {picked ? <KeepGame game={picked} /> : null}
     </div>
+  );
+}
+
+/** "Add CS2 to My games" under the row of games, once one is picked. */
+function KeepGame({ game }: { game: Discipline }) {
+  const [on, toggle] = useFollow({ kind: "discipline", id: game.id });
+  return (
+    <button
+      type="button"
+      className="bx-games-keep"
+      aria-pressed={on}
+      aria-label={on ? `Remove ${game.name} from My games` : `Add ${game.name} to My games`}
+      onClick={toggle}
+    >
+      {on ? <X size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
+      {on ? `Remove ${game.short} from My games` : `Add ${game.short} to My games`}
+    </button>
   );
 }
 
 /**
  * A game in My games, or not: a chip with a check or a plus. A game is interest, not news: its
  * matches and events come first everywhere, and it sends no alerts (a team, a player or an
- * event is followed with the star, and that is news). `named` writes the game's short name
- * beside its mark, where nothing around the chip says which game it is; otherwise "My games".
+ * event is followed with the star, and that is news). `named` writes the game's name, short
+ * or in full, beside its mark, where nothing around the chip says which game it is; otherwise "My games".
+ * In My games it is the filled chip, as whatever is chosen is.
  */
-export function FollowGame({ game, named = false }: { game: Discipline; named?: boolean }) {
+export function FollowGame({
+  game,
+  named = false,
+}: {
+  game: Discipline;
+  named?: boolean | "full";
+}) {
   const [on, toggle] = useFollow({ kind: "discipline", id: game.id });
   return (
     <button
@@ -102,7 +130,7 @@ export function FollowGame({ game, named = false }: { game: Discipline; named?: 
     >
       {on ? <Check size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
       <GameIcon game={game.id} size={16} />
-      {named ? game.short : "My games"}
+      {named === "full" ? game.name : named ? game.short : "My games"}
     </button>
   );
 }
@@ -121,17 +149,17 @@ export function MyGamesButton({ game }: { game: Discipline }) {
       onClick={toggle}
     >
       {on ? <Check size={17} aria-hidden /> : <Plus size={17} aria-hidden />}
-      <span className="bx-pp-fl">My games</span>
+      <span className="bx-pp-fl">{on ? "In My games" : "Add to My games"}</span>
     </button>
   );
 }
 
 /** Every game, each in My games or not in one tap. */
-export function GameFollows({ games }: { games: Discipline[] }) {
+export function GameFollows({ games, full = false }: { games: Discipline[]; full?: boolean }) {
   return (
     <div className="bx-picks bx-games bx-games-all" role="group" aria-label="My games">
       {games.map((d) => (
-        <FollowGame key={d.id} game={d} named />
+        <FollowGame key={d.id} game={d} named={full ? "full" : true} />
       ))}
     </div>
   );

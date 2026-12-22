@@ -1,12 +1,16 @@
 import {
+  type Match,
   type Pool,
   type TableResult,
   type TableRow,
   type Tournament,
   formatPoints,
+  winnerOf,
 } from "@bearing/domain";
-import { Link } from "@tanstack/react-router";
-import { type CSSProperties, Fragment, useContext, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { type CSSProperties, Fragment, useContext, useMemo, useRef } from "react";
+import { ChevronDown } from "lucide-react";
+import { useFold, useKeptValue } from "./rows";
 import type { Board } from "./board";
 import { LeadsOfPlace } from "./leads";
 import { Go } from "./links";
@@ -21,13 +25,41 @@ const TOP = 12;
 /** The width one result takes in a row's strip. */
 const CELL = 22;
 
+/** A game's result as chess writes it. */
+const FIGURE: Partial<Record<TableResult["result"], string>> = { W: "1", D: "½", L: "0" };
+
+const NO_FATES: Pool["fates"] = {};
+
+/** How many games of a row are on record. */
+const gamesOf = (row: TableRow) => row.results.filter((x) => x.result !== "next").length;
+
+/**
+ * Whether games are missing in a Swiss, as in an open of which only the top boards are broadcast:
+ * points added up from those are nobody's standing. Of such an event only those are listed whose
+ * every game is known, and no places are given. One game fewer is a bye or a game not played, as
+ * every Swiss has them.
+ */
+export function boardsMissing(pool: Pool): boolean {
+  const { table, stage, tournament } = pool;
+  if (tournament.discipline !== "chess" || table?.kind !== "swiss" || table.by === "wins")
+    return false;
+  const rounds = new Set(stage.rounds.flatMap((r) => r.matchIds));
+  if (stage.rounds.length < table.rounds) return false;
+  if (table.rows.some((r) => r.results.some((x) => !rounds.has(x.matchId)))) return false;
+  const most = Math.max(0, ...table.rows.map(gamesOf));
+  return table.rows.filter((r) => gamesOf(r) >= most - 1).length < table.rows.length * 0.8;
+}
+
 /** One result in a row's strip: a dot that says won, drawn or lost, and leads to the match. */
 function Cell({
   result,
   who,
   board,
   unseen,
+  points = false,
 }: {
+  /** Counted in points: a result is its figure, not a dot. */
+  points?: boolean;
   result: TableResult | undefined;
   who: string;
   board: Board;
@@ -69,7 +101,14 @@ function Cell({
       aria-label={words}
       onClick={(e) => e.stopPropagation()}
     >
-      {result.result === "live" ? <Ping /> : <i data-k={result.result} />}
+      {result.result === "live" ? (
+        <Ping />
+      ) : points && FIGURE[result.result] ? (
+        // Black and white dots beside a chess player would read as the colours they had.
+        <b data-k={result.result}>{FIGURE[result.result]}</b>
+      ) : (
+        <i data-k={result.result} />
+      )}
     </Link>
   );
 }
@@ -96,8 +135,23 @@ export function StandingsTable({
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
-  const [all, setAll] = useState(false);
-  const [view, setView] = useState<"rounds" | "versus">("rounds");
+  const [all, setAll] = useFold(pool.key);
+  // How the results are laid out is kept in the address (`view=versus`), as the stage is: a
+  // reload and a shared link show the same.
+  const navigate = useNavigate();
+  const view = useLocation({
+    select: (l) => ((l.search as { view?: string }).view === "versus" ? "versus" : "rounds"),
+  });
+  const setView = (next: "rounds" | "versus") =>
+    void navigate({
+      to: ".",
+      search: ((was: Record<string, unknown>) => ({
+        ...was,
+        view: next === "versus" ? "versus" : undefined,
+      })) as never,
+      replace: true,
+      resetScroll: false,
+    });
   // What each place leads to, where the event is a step of a season.
   const leadsAt = useContext(LeadsOfPlace);
   const table = pool.table;
@@ -105,7 +159,8 @@ export function StandingsTable({
   const { atlas } = board;
   const team = table.by === "wins";
   const unit = atlas.discipline(pool.tournament.discipline).unit.many;
-  const fates = pool.fates;
+  // Places worked out from some of the boards are nobody's: who is out or through goes with them.
+  const fates = boardsMissing(pool) ? NO_FATES : pool.fates;
   const through = table.rows.filter((r) => fates[r.competitorId]?.state === "through");
   const places = new Set(through.map((r) => fates[r.competitorId]?.to));
   // Where everyone goes on to the same place it is said once; where places differ, row by row.
@@ -124,17 +179,6 @@ export function StandingsTable({
     table.rounds * CELL <= room ? CELL : table.rounds * 18 <= room ? 18 : wide ? CELL : 19;
   const cells = Math.max(3, Math.min(table.rounds, Math.floor(room / cell) || 5));
 
-  const long = table.rows.length > TOP + 4;
-  const shown = (row: TableRow, index: number) =>
-    !long ||
-    all ||
-    index < TOP ||
-    row.competitorId === focus ||
-    atlas.followsCompetitor(row.competitorId);
-  const rows = table.rows
-    .map((row, index) => ({ row, index }))
-    .filter((x) => shown(x.row, x.index));
-  const played = table.rows.some((r) => r.played > 0);
   // A Swiss of an open, of whose boards only the top ones are broadcast: each result stands in
   // its own round, and a round played whose game the source did not carry is marked so, rather
   // than the next result moving up into its place.
@@ -143,7 +187,7 @@ export function StandingsTable({
   );
   const byRound =
     !team &&
-    pool.stage.rounds.length === table.rounds &&
+    pool.stage.rounds.length >= table.rounds &&
     table.rows.every((r) => r.results.every((x) => slot.has(x.matchId)));
   const begun = new Set(
     byRound
@@ -155,6 +199,21 @@ export function StandingsTable({
   const reached = byRound
     ? Math.max(-1, ...table.rows.flatMap((r) => r.results.map((x) => slot.get(x.matchId)!)))
     : -1;
+  const partial = boardsMissing(pool);
+  const most = Math.max(0, ...table.rows.map(gamesOf));
+  const complete = table.rows.filter((row) => gamesOf(row) >= most);
+
+  const long = !partial && table.rows.length > TOP + 4;
+  const shown = (row: TableRow, index: number) =>
+    !long ||
+    all ||
+    index < TOP ||
+    row.competitorId === focus ||
+    atlas.followsCompetitor(row.competitorId);
+  const rows = (partial ? complete : table.rows)
+    .map((row, index) => ({ row, index }))
+    .filter((x) => shown(x.row, x.index));
+  const played = table.rows.some((r) => r.played > 0);
   const stripOf = (row: TableRow): { result?: TableResult; unseen?: boolean }[] => {
     if (!byRound) return row.results.slice(-cells).map((result) => ({ result }));
     const out: { result?: TableResult; unseen?: boolean }[] = Array.from(
@@ -169,6 +228,15 @@ export function StandingsTable({
   // over games some of which were not broadcast are not so many won, drawn and lost.
   const counted = (row: TableRow) => row.wins + row.draws + row.losses >= row.played;
 
+  // Scores kept hidden: a table of points would tell them, and one without them would lie.
+  if (atlas.matchesOf(pool.tournament.id).some((m) => m.veiled && m.status !== "scheduled"))
+    return (
+      <div className="bx-st-wrap" ref={frame}>
+        <p className="bx-st-hidden">
+          The standings are hidden with the scores. Settings turns Hide scores off.
+        </p>
+      </div>
+    );
   return (
     <div className="bx-st-wrap" ref={frame}>
       {versus ? (
@@ -186,7 +254,12 @@ export function StandingsTable({
       ) : null}
       {versus && view === "versus" ? (
         <div className="bx-panel bx-e-pad">
-          <CrossTable stage={pool.stage} tournament={pool.tournament} board={board} />
+          <CrossTable
+            stage={pool.stage}
+            tournament={pool.tournament}
+            board={board}
+            order={table.rows}
+          />
         </div>
       ) : (
         <div
@@ -199,10 +272,16 @@ export function StandingsTable({
             <span />
             <span />
             <span>{team ? "W–L" : "Pts"}</span>
-            <span className="bx-st-wide">{team ? unit : ""}</span>
-            <span className="bx-st-strip">{cells < table.rounds ? "Latest" : ""}</span>
-            <span />
+            <span className="bx-st-wide">{team ? unit : "W–D–L"}</span>
+            <span className="bx-st-strip">
+              {cells < table.rounds ? `Last ${cells}` : "Round by round"}
+            </span>
+            <span className="bx-st-to">{each ? "Goes on to" : ""}</span>
           </div>
+          {/* On a phone the results stand under each name, without a column to head. */}
+          {!wide && cells > 0 && cells < table.rounds ? (
+            <p className="bx-st-last">{`Under each name its last ${cells} results`}</p>
+          ) : null}
           {rows.map(({ row, index }, at) => {
             const id = row.competitorId;
             const fate = fates[id];
@@ -225,9 +304,12 @@ export function StandingsTable({
                 }
                 data-gap={gap ? "" : undefined}
                 data-on={focus === id ? "" : undefined}
-                onClick={() => onFocus(focus === id ? undefined : id)}
+                // The name is a way to its page; pressed anywhere else, the row is followed.
+                onClick={(e) => {
+                  if (!(e.target as Element).closest("a")) onFocus(focus === id ? undefined : id);
+                }}
               >
-                <span className="bx-st-n">{played ? row.rank : ""}</span>
+                <span className="bx-st-n">{played && !partial ? row.rank : ""}</span>
                 <span className="bx-st-who">
                   {c?.kind === "player" ? (
                     <Flag country={c.country} keep />
@@ -238,6 +320,7 @@ export function StandingsTable({
                     <b>{who}</b>
                   </Go>
                   {c?.kind === "player" && c.title && wide ? <i>{c.title}</i> : null}
+                  {table.groups?.[id] ? <i>{table.groups[id]}</i> : null}
                 </span>
                 <span className="bx-st-pts bx-num">
                   {team ? `${row.wins}–${row.losses}` : formatPoints(row.points)}
@@ -246,7 +329,7 @@ export function StandingsTable({
                   {team
                     ? `${formatPoints(row.gamesFor)}–${formatPoints(row.gamesAgainst)}`
                     : counted(row)
-                      ? `+${row.wins} =${row.draws} −${row.losses}`
+                      ? `${row.wins}–${row.draws}–${row.losses}`
                       : ""}
                 </span>
                 <span className="bx-st-strip">
@@ -257,6 +340,7 @@ export function StandingsTable({
                       unseen={strip[i]?.unseen}
                       who={who}
                       board={board}
+                      points={!team}
                     />
                   ))}
                 </span>
@@ -278,11 +362,50 @@ export function StandingsTable({
               </div>
             );
           })}
+          {partial ? (
+            <p className="bx-st-part">
+              {`Only some boards are broadcast. The ${rows.length} players listed had every game shown.`}
+              {pool.tournament.links?.standings ? (
+                <>
+                  {" Everyone is in the "}
+                  <a href={pool.tournament.links.standings} target="_blank" rel="noreferrer">
+                    official standings
+                  </a>
+                  .
+                </>
+              ) : null}
+            </p>
+          ) : null}
           {long ? <ShowAll open={all} onChange={setAll} count={table.rows.length} /> : null}
         </div>
       )}
     </div>
   );
+}
+
+/** What a board brought each side: a point for a win, half each for a draw; undefined while open. */
+export function boardPoints(match: Match): [number, number] | undefined {
+  if (match.status !== "finished") return undefined;
+  const won = winnerOf(match);
+  if (won === "draw") return [0.5, 0.5];
+  if (won === 0) return [1, 0];
+  if (won === 1) return [0, 1];
+  return undefined;
+}
+
+/**
+ * The boards of a round that are another of its boards listed again, as a broadcast begun anew
+ * does: the same two with the same colours are one game, the one that has a result. Two games
+ * of one pairing swap the colours.
+ */
+export function repeated(matches: Match[]): Match[] {
+  const pairing = (m: Match) => m.sides.map((s) => s.competitorId ?? m.id).join("|");
+  const kept = new Map<string, Match>();
+  for (const m of matches) {
+    const had = kept.get(pairing(m));
+    if (!had || (!boardPoints(had) && boardPoints(m))) kept.set(pairing(m), m);
+  }
+  return matches.filter((m) => kept.get(pairing(m)) !== m);
 }
 
 /**
@@ -293,10 +416,47 @@ export function StandingsTable({
 export function TeamTable({ tournament, board }: { tournament: Tournament; board: Board }) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
-  const [open, setOpen] = useState<string>();
-  const teams = tournament.teams ?? [];
-  if (!teams.length) return null;
+  const [open, setOpen] = useKeptValue<string | undefined>(
+    `team:${tournament.id}`,
+    () => undefined,
+  );
   const { atlas } = board;
+  // The source counts a board it lists twice for both teams twice: once is taken off again.
+  const extra = useMemo(() => {
+    const out = new Map<string, { score: number; played: number }>();
+    const rounds = new Map<string, Match[]>();
+    for (const m of tournament.teams ? atlas.matchesOf(tournament.id) : []) {
+      const list = rounds.get(m.roundId);
+      if (list) list.push(m);
+      else rounds.set(m.roundId, [m]);
+    }
+    for (const m of [...rounds.values()].flatMap(repeated)) {
+      const points = boardPoints(m);
+      m.sides.forEach((s, i) => {
+        if (!points || !s.competitorId) return;
+        const had = out.get(s.competitorId) ?? { score: 0, played: 0 };
+        out.set(s.competitorId, { score: had.score + points[i]!, played: had.played + 1 });
+      });
+    }
+    return out;
+  }, [atlas, tournament]);
+  const teams = useMemo(
+    () =>
+      (tournament.teams ?? [])
+        .map((team) => ({
+          ...team,
+          gamePoints:
+            team.gamePoints - team.playerIds.reduce((n, id) => n + (extra.get(id)?.score ?? 0), 0),
+        }))
+        .sort((x, y) =>
+          extra.size
+            ? y.matchPoints - x.matchPoints || y.gamePoints - x.gamePoints || x.rank - y.rank
+            : 0,
+        )
+        .map((team, i) => (extra.size ? { ...team, rank: i + 1 } : team)),
+    [tournament, extra],
+  );
+  if (!teams.length) return null;
   const wide = width >= 560;
   const rounds = Math.max(...teams.map((t) => t.matches.length));
   // On a phone the strip goes under the team's name, and has the width of the row.
@@ -318,9 +478,11 @@ export function TeamTable({ tournament, board }: { tournament: Tournament; board
         <div className="bx-st-head">
           <span />
           <span />
-          <span>MP</span>
-          <span className="bx-st-wide">Games</span>
-          <span className="bx-st-strip">{cells < rounds ? "Latest" : ""}</span>
+          <span>Points</span>
+          <span className="bx-st-wide">Board points</span>
+          <span className="bx-st-strip">
+            {cells < rounds ? "Latest" : wide ? "Round by round" : ""}
+          </span>
           <span />
         </div>
         {teams.map((team) => {
@@ -330,12 +492,15 @@ export function TeamTable({ tournament, board }: { tournament: Tournament; board
               <div
                 className="bx-st-row"
                 data-on={shown ? "" : undefined}
-                aria-expanded={shown}
                 onClick={() => setOpen(shown ? undefined : team.name)}
               >
                 <span className="bx-st-n">{team.rank}</span>
                 <span className="bx-st-who">
-                  <b>{team.name}</b>
+                  {/* The whole row opens at a click; for the keyboard it is a button, whose
+                      press comes up to the row. */}
+                  <button type="button" className="bx-st-open" aria-expanded={shown}>
+                    <b>{team.name}</b>
+                  </button>
                 </span>
                 <span className="bx-st-pts bx-num">{formatPoints(team.matchPoints)}</span>
                 <span className="bx-st-sub bx-st-wide bx-num">{formatPoints(team.gamePoints)}</span>
@@ -352,12 +517,14 @@ export function TeamTable({ tournament, board }: { tournament: Tournament; board
                     const words = `${team.name} ${k === "W" ? "beat" : k === "D" ? "drew with" : "lost to"} ${m.opponent}, ${formatPoints(m.gamePoints)} game points`;
                     return (
                       <span key={i} className="bx-st-cell" title={words} aria-label={words}>
-                        <i data-k={k} />
+                        <b data-k={k}>{formatPoints(m.matchPoints)}</b>
                       </span>
                     );
                   })}
                 </span>
-                <span className="bx-st-to" />
+                <span className="bx-st-to">
+                  <ChevronDown size={16} strokeWidth={2.4} className="bx-st-chev" aria-hidden />
+                </span>
               </div>
               {shown
                 ? team.playerIds.map((id) => {
@@ -374,10 +541,10 @@ export function TeamTable({ tournament, board }: { tournament: Tournament; board
                           {c?.title && wide ? <i>{c.title}</i> : null}
                         </span>
                         <span className="bx-st-pts bx-num">
-                          {line ? formatPoints(line.score) : ""}
+                          {line ? formatPoints(line.score - (extra.get(id)?.score ?? 0)) : ""}
                         </span>
                         <span className="bx-st-sub bx-st-wide bx-num">
-                          {line ? `of ${line.played}` : ""}
+                          {line ? `of ${line.played - (extra.get(id)?.played ?? 0)}` : ""}
                         </span>
                         <span className="bx-st-strip" />
                         <span className="bx-st-to" />

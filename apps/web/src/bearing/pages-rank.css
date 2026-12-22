@@ -165,11 +165,14 @@
   opacity: 0.45;
   filter: grayscale(1);
 }
+/* Why it has no place is what the row is for: it is never cut. */
+.bx-rr-row[data-k="idle"] .bx-rr-who small {
+  white-space: normal;
+}
 .bx-rr-row[data-k="idle"] .bx-rr-who b,
 .bx-rr-row[data-k="idle"] .bx-rr-v {
   color: var(--ink3);
 }
-.bx-rr-row[data-k="idle"] .bx-range,
 .bx-rr-row[data-k="idle"] .bx-spark {
   opacity: 0.4;
   filter: grayscale(1);
@@ -177,86 +180,23 @@
 
 /* ---- The tab ---- */
 
-.bx .bx-rx-games {
-  margin-top: 14px;
-}
-/* Every game: one panel per game, two or three abreast where there is room. */
-.bx-rx-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
-  gap: 0 24px;
-  align-items: start;
-}
-.bx-rx-game {
-  min-width: 0;
-}
-/* Under the games, every heading of the first row starts at the same height. */
-.bx-rx-grid > .bx-rx-game > .bx-h2 {
-  margin-top: 18px;
-}
-.bx-rx-grid > .bx-rx-game {
-  padding-bottom: 14px;
-}
-.bx-rx-games + .bx-rx-one .bx-h2:first-child {
-  margin-top: 18px;
-}
-/* One game: its table beside what is drawn from it, or above it on a phone. */
-.bx-rx-one {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 28px;
-  align-items: start;
-}
-.bx-rx-stats {
-  min-width: 0;
-  padding-top: 18px;
-}
-.bx-rx-cup {
-  flex: none;
-  color: var(--sunrise);
-}
-/* The way to the whole table: a row under the panel. */
-.bx .bx-rx-more {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 50px;
-  padding: 0 14px 0 18px;
-  border-radius: var(--r-row);
-  background: var(--surface);
-  border: 1px solid var(--hair);
-  font-size: 15px;
-  font-weight: 750;
-  transition:
-    border-color 0.2s,
-    background 0.2s,
-    transform 0.16s var(--out);
-}
-.bx-rx-more small {
-  margin-left: auto;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--ink3);
-}
-.bx-rx-more svg {
-  color: var(--ink3);
-}
-@media (hover: hover) {
-  .bx .bx-rx-more:hover {
-    border-color: var(--edge);
-  }
-}
-.bx .bx-rx-more:active {
-  transform: scale(0.99);
-  background: var(--hover);
+.bx-stage + .bx-rr {
+  margin-top: 16px;
 }
 
 /* ---- The places ---- */
 
 .bx-rr-seg {
-  max-width: 420px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   margin: 0 0 12px;
+}
+.bx .bx-rr-seg > .bx-seg {
+  flex: 0 1 420px;
+}
+.bx .bx-rr-seg > .bx-seg + .bx-seg {
+  flex-basis: 240px;
 }
 .bx .bx-rr-seg .bx-seg {
   height: 44px;
@@ -269,9 +209,10 @@
 .bx-stage + .bx-rr-seg {
   margin-top: 16px;
 }
+/* Clipped, not hidden: a box that hides its overflow would keep the headings from sticking. */
 .bx .bx-rr {
   padding: 6px 0;
-  overflow: hidden;
+  overflow: clip;
 }
 .bx-rr-row {
   display: grid;
@@ -307,6 +248,7 @@
   font-weight: 800;
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
   text-align: right;
 }
 .bx-rr-who {
@@ -349,6 +291,7 @@
   font-size: 14.5px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 /* How far a rating may be off: there, but quiet. */
 .bx-rr-v small {
@@ -365,94 +308,89 @@
 .bx-rr-v .bx-rr-d[data-up] {
   color: var(--accent);
 }
-/* A chess player's ratings: FIDE's lists, and Kiming's live rating beside each. */
+/* A chess player's ratings: a figure for each speed, whose it is under it. */
 .bx .bx-crt {
-  padding: 4px 18px 6px;
-  max-width: 560px;
-}
-.bx-crt-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 76px 112px;
-  gap: 12px;
-  align-items: center;
-  min-height: 50px;
-  padding-block: 6px;
-  box-shadow: inset 0 1px 0 var(--hair);
-  font-variant-numeric: tabular-nums;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
 }
-.bx .bx-crt-k {
-  display: grid;
-  gap: 1px;
-  color: var(--ink);
+.bx-crt > div {
+  padding: 14px 20px 15px;
 }
-.bx .bx-crt-k small {
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--ink3);
-  font-variant-numeric: normal;
+.bx-crt > div + div {
+  box-shadow: inset 1px 0 0 var(--hair);
 }
-.bx-crt-row > :nth-child(n + 2) {
-  text-align: right;
-  justify-self: end;
-}
-.bx-crt-row b {
-  font-size: 15px;
-  font-weight: 750;
-}
-.bx-crt-row > span {
-  font-size: 15px;
-  font-weight: 650;
+.bx .bx-crt dt {
+  font-size: 13px;
+  font-weight: 700;
   color: var(--ink2);
 }
-.bx .bx-crt-head {
-  min-height: 36px;
-  box-shadow: none;
-}
-.bx .bx-crt-head > span {
-  font-size: 12px;
-  font-weight: 750;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--ink3);
-}
-.bx .bx-crt-live {
-  display: grid;
-  justify-items: end;
-  color: var(--ink);
-}
-.bx .bx-crt-live > span {
-  display: inline-flex;
+.bx .bx-crt dd {
+  display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 16px;
-  font-weight: 800;
-}
-.bx .bx-crt-live .bx-rr-d {
-  font-size: 12px;
-  font-weight: 700;
+  gap: 7px;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--ink3);
 }
-.bx .bx-crt-live .bx-rr-d[data-up] {
+.bx .bx-crt dd > b {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx .bx-crt > [data-idle] dd > b {
+  color: var(--ink3);
+}
+.bx .bx-crt .bx-rr-d {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx .bx-crt .bx-rr-d[data-up] {
   color: var(--accent);
 }
-.bx .bx-crt-row[data-idle] .bx-crt-live > span {
-  color: var(--ink3);
+.bx-crt-wait {
+  min-height: 101px;
 }
-.bx .bx-crt-all b {
-  color: var(--ink2);
-}
-/* Chess: the time control, and beside it whose rating. */
-.bx-rr-seg[data-two] {
-  max-width: 680px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.bx-rr-seg[data-two] > .bx-seg:first-child {
-  flex: 3 1 300px;
-}
-.bx-rr-seg[data-two] > .bx-seg + .bx-seg {
-  flex: 2 1 220px;
+@media (max-width: 720px) {
+  .bx-crt-wait {
+    min-height: 246px;
+  }
+  .bx .bx-crt {
+    grid-auto-flow: row;
+    padding: 2px 16px;
+  }
+  .bx-crt > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    padding: 10px 0;
+  }
+  .bx-crt > div + div {
+    box-shadow: inset 0 1px 0 var(--hair);
+  }
+  .bx .bx-crt dt {
+    font-size: 15px;
+    font-weight: 750;
+    color: var(--ink);
+  }
+  .bx .bx-crt dd {
+    justify-content: end;
+  }
+  .bx .bx-crt dd > b {
+    font-size: 20px;
+  }
+  .bx-crt dd + dd {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
 }
 .bx .bx-rr-all {
   width: 100%;
@@ -489,407 +427,10 @@
   transform: scale(0.99);
   background: var(--hover);
 }
-.bx-rr-wait {
-  height: calc(var(--rows, 5) * 54px + 12px);
-}
-.bx-rr-wait[data-n="10"] {
-  --rows: 10;
-}
-.bx-rr-side {
-  min-width: 0;
-}
-.bx-rr-side > .bx-panel + .bx-viz {
-  margin-top: 18px;
-}
-/* Under the tabs of the systems, the table and what is beside it begin closer. */
-.bx-rr-seg + .bx-rr-cols > div > .bx-h2:first-child,
-.bx-rr-seg + .bx-rr-cols > .bx-rr-side > .bx-viz:first-child {
-  margin-top: 22px;
-}
-.bx-rr-side > .bx-viz:first-child,
-.bx-rr-side > .bx-h2:first-child {
-  margin-top: 32px;
-}
 
 /* ---- The pictures ---- */
 
-.bx-viz {
-  margin: 0 0 18px;
-  padding: 18px 18px 14px;
-  border-radius: var(--r-card);
-  background: var(--surface);
-  border: 1px solid var(--hair);
-  min-width: 0;
-}
-.bx-viz > figcaption,
-.bx-viz-cap {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-}
-.bx-viz > figcaption b,
-.bx-viz-cap b {
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.bx-viz > figcaption small,
-.bx-viz-cap small {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink3);
-}
-.bx-viz-cap {
-  margin-bottom: 8px;
-}
-/* What is pointed at, read out: the name, then its figures. */
-.bx-viz-read {
-  margin: 6px 0 10px;
-  min-height: 20px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink2);
-}
-.bx-viz-read b {
-  min-width: 0;
-  color: var(--ink);
-  font-weight: 800;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bx-viz-read span {
-  white-space: nowrap;
-}
-
-/* How close the top is: a dot for each rating on one scale, its range as a line through it. */
-.bx-span {
-  position: relative;
-  display: grid;
-  grid-template-columns: 22px minmax(0, 132px) minmax(0, 1fr);
-  padding-top: 22px;
-}
-.bx-span-grid {
-  position: absolute;
-  inset: 0 6px 0 calc(22px + 132px + 6px);
-  pointer-events: none;
-}
 @media (max-width: 899.98px) {
-  .bx-span {
-    grid-template-columns: 22px minmax(0, 92px) minmax(0, 1fr);
-  }
-  .bx-span-grid {
-    left: calc(22px + 92px + 6px);
-  }
-}
-.bx-span-grid i {
-  position: absolute;
-  top: 18px;
-  bottom: 0;
-  width: 1px;
-  background: var(--hair);
-}
-.bx-span-grid span {
-  position: absolute;
-  top: -18px;
-  transform: translateX(-50%);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 650;
-  color: var(--ink3);
-  font-variant-numeric: tabular-nums;
-}
-.bx .bx-span-row {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-  min-height: 28px;
-  border-radius: 8px;
-  text-align: left;
-  transition: background 0.2s;
-}
-@media (hover: hover) {
-  .bx .bx-span-row:hover {
-    background: var(--hover);
-  }
-}
-.bx .bx-span-row:active {
-  background: var(--hover);
-}
-.bx .bx-span-row:focus-visible {
-  outline-offset: -2px;
-}
-.bx-span-n {
-  font-size: 12px;
-  font-weight: 750;
-  color: var(--ink3);
-  text-align: right;
-  padding-right: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.bx-span-name {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding-right: 6px;
-}
-.bx-span-row[aria-pressed="true"] .bx-span-name {
-  color: var(--ink);
-}
-.bx-span-track {
-  position: relative;
-  height: 28px;
-  margin: 0 6px;
-}
-.bx-span-track i {
-  position: absolute;
-  top: 12px;
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
-}
-.bx-span-track b {
-  position: absolute;
-  top: 9px;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface);
-  transition: transform 0.2s var(--out);
-}
-.bx-span-row[aria-pressed="true"] .bx-span-track i {
-  background: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-.bx-span-row[aria-pressed="true"] .bx-span-track b {
-  transform: scale(1.3);
-}
-
-/* Two systems side by side: a line from each place in one to the same team in the other. */
-.bx-slope {
-  display: block;
-  width: 100%;
-  max-width: 420px;
-  height: auto;
-  margin: 0 auto;
-  overflow: visible;
-  font-family: var(--face);
-}
-.bx-slope text {
-  font-size: 12.5px;
-  font-weight: 700;
-  fill: var(--ink2);
-}
-.bx-slope .bx-slope-head {
-  font-size: 11.5px;
-  font-weight: 750;
-  fill: var(--ink3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.bx-slope .bx-slope-n {
-  fill: var(--ink3);
-  font-weight: 750;
-}
-.bx-slope-row {
-  cursor: pointer;
-  outline: none;
-}
-.bx-slope-hit {
-  fill: transparent;
-  rx: 8px;
-}
-.bx-slope-row line {
-  stroke: var(--rest);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  transition:
-    stroke 0.2s,
-    opacity 0.2s;
-}
-.bx-slope-row circle {
-  fill: var(--ink3);
-  stroke: var(--surface);
-  stroke-width: 2;
-}
-.bx-slope-row[data-gone] text {
-  opacity: 0.5;
-}
-.bx-slope-row[data-away] {
-  opacity: 0.35;
-}
-.bx-slope-row[data-on] line {
-  stroke: var(--accent);
-  stroke-width: 2.5;
-}
-.bx-slope-row[data-on] circle {
-  fill: var(--accent);
-}
-.bx-slope-row[data-on] text {
-  fill: var(--ink);
-}
-.bx-slope-row:focus-visible .bx-slope-hit {
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-@media (hover: hover) {
-  .bx-slope-row:hover .bx-slope-hit {
-    fill: var(--hover);
-  }
-}
-
-/* Moved most: one bar each from the middle, up to the right in the accent, down to the left. */
-.bx-mvs {
-  display: grid;
-  margin: 0 -8px;
-}
-.bx .bx-mvs-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 62px;
-  gap: 10px;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 8px;
-  border-radius: 12px;
-  transition: background 0.2s;
-}
-@media (hover: hover) {
-  .bx a.bx-mvs-row:hover {
-    background: var(--hover);
-  }
-}
-.bx a.bx-mvs-row:active {
-  background: var(--hover);
-}
-.bx-mvs-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.bx-mvs-name b {
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 750;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bx-mvs-bar {
-  position: relative;
-  height: 10px;
-  display: flex;
-  justify-content: flex-end;
-  padding-right: 50%;
-  background: linear-gradient(var(--edge), var(--edge)) 50% 0 / 1px 100% no-repeat;
-}
-.bx-mvs-bar[data-up] {
-  justify-content: flex-start;
-  padding: 0 0 0 50%;
-}
-.bx-mvs-bar i {
-  display: block;
-  max-width: 100%;
-  height: 10px;
-  border-radius: 4px 0 0 4px;
-  background: var(--ink3);
-}
-.bx-mvs-bar[data-up] i {
-  border-radius: 0 4px 4px 0;
-  background: var(--accent);
-}
-.bx-mvs-v {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--ink3);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.bx-mvs-v[data-up] {
-  color: var(--accent);
-}
-.bx-mvs-v small {
-  font-size: 11.5px;
-  font-weight: 650;
-  color: var(--ink3);
-}
-
-/* Most wins lately: the record, and the latest results as marks, the latest on the right. */
-.bx-frm {
-  display: grid;
-  margin: 0 -8px;
-}
-.bx .bx-frm-row {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto minmax(40px, auto);
-  gap: 10px;
-  align-items: center;
-  min-height: 46px;
-  padding: 0 8px;
-  border-radius: 12px;
-  transition: background 0.2s;
-}
-@media (hover: hover) {
-  .bx a.bx-frm-row:hover {
-    background: var(--hover);
-  }
-}
-.bx a.bx-frm-row:active {
-  background: var(--hover);
-}
-.bx-frm-row > b {
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 750;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bx-frm-dots {
-  display: flex;
-  gap: 3px;
-}
-.bx-frm-dots i {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1.5px var(--ink3);
-}
-.bx-frm-dots i[data-r="W"] {
-  background: var(--accent);
-  box-shadow: none;
-}
-.bx-frm-dots i[data-r="D"] {
-  background: linear-gradient(90deg, var(--ink3) 50%, transparent 50%);
-}
-.bx-frm-rec {
-  text-align: right;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 899.98px) {
-  .bx-rx-one {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .bx-rx-stats {
-    padding-top: 8px;
-  }
   .bx-rr-row,
   .bx-rr[data-moves] .bx-rr-row {
     gap: 10px;
@@ -900,13 +441,6 @@
   }
   .bx-rr[data-moves] .bx-rr-row {
     grid-template-columns: 24px 30px minmax(0, 1fr) 36px auto;
-  }
-  .bx-viz {
-    padding: 16px 14px 12px;
-  }
-  .bx-rr-side > .bx-viz:first-child,
-  .bx-rr-side > .bx-h2:first-child {
-    margin-top: 24px;
   }
 }
 
@@ -956,8 +490,6 @@
 }
 .bx-spark {
   display: block;
-  width: 52px;
-  height: 20px;
   overflow: visible;
 }
 .bx-spark polyline {
@@ -970,43 +502,6 @@
 .bx-spark circle {
   fill: var(--accent);
 }
-.bx-range {
-  position: relative;
-  display: block;
-  width: 60px;
-  height: 6px;
-  margin-top: 4px;
-  border-radius: 3px;
-  background: var(--sunk);
-}
-.bx-range i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
-}
-.bx-range b {
-  position: absolute;
-  top: -2px;
-  width: 3px;
-  height: 10px;
-  margin-left: -1.5px;
-  border-radius: 1.5px;
-  background: var(--accent);
-}
-/* The group a team is measured against: a small tag before the rest of its line. */
-.bx-rr-who small .bx-rr-tag {
-  display: inline-block;
-  margin-right: 6px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: var(--chip, var(--sunk));
-  color: var(--ink2);
-  font-size: 11px;
-  font-weight: 750;
-  line-height: 17px;
-}
 /* A heading with the (i) of how the figures are worked out right after its words. */
 .bx-rr-h {
   display: inline-flex;
@@ -1014,6 +509,12 @@
   gap: 6px;
 }
 /* What Kiming's table is, in a line under the top card's title. */
+/* The words share the row with the buttons: a longer line wraps instead of pushing them down. */
+@media (min-width: 900px) {
+  .bx-eh > div:has(> .bx-rr-about) {
+    flex: 1 1 0;
+  }
+}
 .bx-eh p.bx-rr-about {
   margin-top: 2px;
   font-size: 13px;
@@ -1021,90 +522,86 @@
 }
 
 /* ---- Leagues: the groups of a game by Kiming's strength (`leagues.tsx`) ---- */
-
-.bx-lg-mark {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--ground);
-  font-size: 14px;
-  font-weight: 850;
-}
-/* A league's name may take two lines rather than lose its end. */
-.bx-lg-row .bx-rr-who b {
-  white-space: normal;
-  line-height: 1.2;
-}
-/* A league's own picture, on a light disc so that dark marks show in dark mode too. */
-.bx-lg-mark[data-image] {
-  background: #fff;
-  overflow: hidden;
-}
-.bx-lg-mark img {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-}
-.bx-rr-who small.bx-lg-best {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 4px;
-  /* Room for the marks' rings when they wrap under the words on a narrow screen. */
-  padding: 1px 0 1px 2px;
-  overflow: visible;
-}
-.bx-lg-best > span {
-  margin-right: 6px;
-}
-/* The best three as a small stack of marks, each a little over the one before; the stack goes
-   under the words as one where the row is narrow. */
-.bx-lg-marks {
-  display: inline-flex;
-  padding-left: 5px;
-  font-style: normal;
-}
-.bx-lg-marks > .bx-disc {
-  margin-left: -5px;
-  box-shadow: 0 0 0 2px var(--surface);
-}
 /* The groups as smaller picks over the table they narrow. */
 .bx .bx-lg-picks {
   margin: 4px -6px 2px;
+  flex-wrap: wrap;
 }
-.bx .bx-lg-picks > a {
+.bx .bx-stage + .bx-lg-picks {
+  margin-top: 14px;
+}
+@media (max-width: 899.98px) {
+  .bx .bx-lg-picks {
+    flex-wrap: nowrap;
+  }
+}
+.bx .bx-lg-picks > a,
+.bx .bx-lg-picks > button {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+}
+.bx .bx-lg-picks > a > small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.62;
+}
+.bx .bx-lg-picks > button svg {
+  transition: transform 0.2s var(--out);
+}
+.bx .bx-lg-picks > button svg[data-open] {
+  transform: rotate(180deg);
+}
+.bx .bx-lg-picks > a,
+.bx .bx-lg-picks > button {
   min-width: 0;
+  white-space: nowrap;
   height: 38px;
   padding: 0 14px;
   border-radius: 19px;
   font-size: 14px;
 }
-@media (hover: hover) {
-  .bx .bx-lg-picks > a:not([aria-current]):hover {
-    background: var(--hover);
-  }
+/* The row a link from a team's or a player's place opened the table at. */
+.bx .bx-rr-row[data-at] {
+  background: var(--accent-soft);
 }
 .bx .bx-lg-picks > a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.bx-lg .bx-h2 {
-  margin-top: 26px;
-}
-
 /* ---- A team's Kiming rating on its page (`strength.tsx`) ---- */
 
 .bx-kr-in {
   padding: 16px 18px 18px;
+}
+/* As high as the card is with its line and the two rows under it. */
+.bx-kr-hid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.bx-kr-hid p {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-kr-in[data-wait] {
+  min-height: 420px;
 }
 .bx-kr-now {
   display: flex;
   align-items: baseline;
   gap: 8px;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-kr-now b {
   font-size: 30px;
@@ -1122,156 +619,6 @@
   font-weight: 800;
   color: var(--ink2);
 }
-.bx-kr-weeks {
-  margin: 12px 0 0;
-}
-.bx-kr-weeks svg {
-  display: block;
-  width: 100%;
-  height: 96px;
-}
-.bx-kr-band {
-  fill: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-.bx-kr-line {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.bx-kr-weeks figcaption {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--ink3);
-  font-variant-numeric: tabular-nums;
-}
-.bx-kr-weeks figcaption b {
-  font-weight: 800;
-  color: var(--ink2);
-}
-.bx-kr-weeks figcaption b[data-up] {
-  color: var(--accent);
-}
-.bx-kr-season {
-  margin-top: 16px;
-  padding-top: 14px;
-  box-shadow: inset 0 1px 0 var(--hair);
-}
-.bx-kr-season h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0 0 12px;
-  font-size: 15px;
-  font-weight: 800;
-}
-.bx-kr-season h3 small {
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--ink3);
-}
-/* Wins on a track as long as the season: luck's stretch around the expected as a band, the
-   expected as a tick, the wins as a dot. */
-.bx-kr-track {
-  position: relative;
-  height: 8px;
-  margin: 4px 0 14px;
-  border-radius: 4px;
-  background: var(--sunk);
-}
-.bx-kr-track i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-}
-.bx-kr-track em {
-  position: absolute;
-  top: -3px;
-  width: 2px;
-  height: 14px;
-  margin-left: -1px;
-  background: var(--ink3);
-}
-.bx-kr-track b {
-  position: absolute;
-  top: -3px;
-  width: 14px;
-  height: 14px;
-  margin-left: -7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface);
-}
-.bx-kr-season dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 10px 14px;
-  margin: 0;
-}
-.bx-kr-season dt {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink3);
-}
-.bx-kr-season dd {
-  margin: 2px 0 0;
-  font-size: 16px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.bx-kr-season dd small {
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--ink3);
-}
-.bx-kr-season p {
-  margin: 12px 0 0;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--accent);
-}
-
-/* The rating's head: the figure, then its place and peak as small facts. */
-.bx-kr-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-}
-.bx-kr-figs {
-  display: flex;
-  gap: 22px;
-  margin: 0;
-}
-.bx-kr-figs dt {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink3);
-}
-.bx-kr-figs dd {
-  margin: 2px 0 0;
-  font-size: 17px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.bx-kr-figs dd small {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--ink3);
-}
-.bx-kr-wait {
-  width: 64px;
-  height: 18px;
-  border-radius: 6px;
-  background: var(--sunk);
-}
 .bx-rc-wait {
   height: 252px;
   margin-top: 14px;
@@ -1279,29 +626,22 @@
   background: var(--sunk);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bx-kr-wait,
   .bx-rc-wait {
     animation: bx-wt 1.8s ease-in-out infinite;
   }
 }
-/* A won against expected beyond what luck alone gives: the figure in the accent, or quietened. */
-.bx-kr-season dd[data-state="over"] {
-  color: var(--accent);
-}
-.bx-kr-season dd[data-state="under"] {
-  color: var(--ink3);
-}
 
 /* The history chart (`rating-chart.tsx`). */
 .bx-rc {
-  margin: 14px 0 0;
+  margin: 0;
 }
+/* The number and how far back in one row, what the pointer reads in a row of its own: nothing
+   moves while a finger or the pointer goes along the line. */
 .bx-rc-top {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 2px 14px;
 }
 .bx-rc-top .bx-seg {
   margin: 0;
@@ -1309,33 +649,74 @@
   min-width: 200px;
 }
 .bx-rc-read {
+  display: contents;
+}
+.bx-rc-top .bx-seg {
+  grid-row: 1;
+  grid-column: 2;
+}
+.bx-rc-since {
+  grid-row: 2;
+  grid-column: 1 / -1;
   display: flex;
+  gap: 0 10px;
+  height: 20px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+/* On a phone the rating with its margin takes the line, how far back stands under it. */
+@media (max-width: 520px) {
+  .bx .bx-rc-top .bx-seg {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    margin: 8px 0 4px;
+  }
+}
+.bx-rc-since b {
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-rc-since b[data-up] {
+  color: var(--accent);
+}
+/* How it went against what the rating said: the label, the record, and the record expected. */
+.bx-kr-rows {
+  margin: 14px 0 0;
+}
+.bx-kr-rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 12px;
+  padding: 11px 0;
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.bx-kr-rows > div:last-child {
+  padding-bottom: 0;
+}
+.bx-kr-rows dt {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-kr-rows dd {
+  display: grid;
+  grid-template-columns: auto 112px;
+  align-items: baseline;
+  gap: 10px;
   margin: 0;
-  min-height: 22px;
+  text-align: right;
+}
+.bx-kr-rows dd b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.bx-kr-rows dd small {
   font-size: 13px;
   font-weight: 650;
   color: var(--ink3);
-  font-variant-numeric: tabular-nums;
-}
-.bx-rc-read > b {
-  font-size: 16px;
-  font-weight: 850;
-  color: var(--ink);
-}
-.bx-rc-read > small {
-  font-size: 12.5px;
-  font-weight: 700;
-}
-.bx-rc-parts {
-  display: inline-flex;
-  gap: 10px;
-}
-.bx-rc-parts b {
-  font-weight: 800;
-  color: var(--ink2);
 }
 .bx-rc-plot {
   position: relative;
@@ -1357,9 +738,6 @@
   stroke: var(--hair);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
-}
-.bx-rc-peak {
-  fill: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 .bx-rc-band {
   fill: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -1404,6 +782,7 @@
   font-weight: 700;
   color: var(--ink3);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
   pointer-events: none;
   /* Readable where the line passes behind it. */
   text-shadow:
@@ -1422,72 +801,25 @@
   font-weight: 700;
   color: var(--ink3);
   font-variant-numeric: tabular-nums;
-}
-.bx-rc-cap {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 2px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--ink3);
-  font-variant-numeric: tabular-nums;
-}
-.bx-rc-cap b {
-  font-weight: 800;
-  color: var(--ink2);
-}
-.bx-rc-cap b[data-up] {
-  color: var(--accent);
-}
-
-/* The last ten series: a column each, its height the chance it was given, filled if won. */
-.bx-kr-last {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 6px;
-  height: 44px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-.bx-kr-last li {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  border-radius: 6px;
-  background: var(--sunk);
-}
-.bx-kr-last i {
-  display: block;
-  width: 100%;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 2px var(--ink3);
-}
-.bx-kr-last li[data-won] i {
-  background: var(--accent);
-  box-shadow: none;
-}
-.bx-kr-last li[data-draw] i {
-  background: color-mix(in srgb, var(--accent) 40%, transparent);
-  box-shadow: none;
+  --tn: 1;
 }
 
 /* Follow the picked game: an outlined chip in the accent, filled softly once followed. */
+/* Not in My games: a quiet outline with a plus. In it: filled in the accent with a check. */
 .bx .bx-games > .bx-games-follow {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-  color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  color: var(--ink);
   gap: 6px;
 }
 .bx .bx-games > .bx-games-follow[aria-pressed="true"] {
-  background: var(--accent-soft);
+  background: var(--accent);
   box-shadow: none;
-  color: var(--accent);
+  color: var(--on-accent);
 }
 @media (hover: hover) {
   .bx .bx-games > .bx-games-follow:not([aria-pressed="true"]):hover {
-    background: var(--accent-soft);
+    background: var(--hover);
   }
 }
 /* Every game to follow, as on Following and the first visit's card: the row wraps. */
@@ -1499,8 +831,8 @@
 /* Live, while nothing is followed: a quiet card that offers to make the page the viewer's own. */
 .lv-yours {
   position: relative;
-  margin: 18px 0 4px;
-  padding: 18px 52px 18px 20px;
+  margin: 6px 0 16px;
+  padding: 20px 22px;
   border-radius: var(--r-card);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--soft);
@@ -1516,38 +848,187 @@
   color: var(--ink2);
   font-size: 14px;
 }
-.lv-yours .bx-games {
+.bx .lv-yours .bx-games {
   margin: 0;
+  padding: 0;
 }
-.lv-yours > .lv-yours-x {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--ink3);
+.lv-yours-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
 }
-@media (hover: hover) {
-  .lv-yours > .lv-yours-x:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
+.lv-yours p.lv-yours-done {
+  margin: 12px 0 0;
+  color: var(--ink);
+  font-weight: 700;
 }
 .lv-yours-more {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-top: 12px;
   color: var(--accent);
   font-size: 14px;
   font-weight: 750;
 }
 @media (max-width: 899.98px) {
   .lv-yours {
-    margin-top: 14px;
-    padding: 16px 48px 16px 16px;
+    margin-top: 0;
+    padding: 16px;
+  }
+}
+
+/* ---- A ranking as a table: every column under its heading ---- */
+
+/* Place, mark, name, then the system's own columns (`--cols`, set by the table). */
+.bx-rr[data-table] .bx-rr-row {
+  grid-template-columns: 30px 30px minmax(0, 1fr) var(--cols);
+}
+.bx-rr[data-table] .bx-rr-cell {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+/* The headings: quiet, small, over their columns; the (i) beside the figure it explains. */
+.bx .bx-rr[data-table] .bx-rr-head {
+  min-height: 34px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+  box-shadow: none;
+}
+/* The headings stay over a long table. */
+.bx .bx-rx-t .bx-rr-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+@media (max-width: 899.98px) {
+  .bx .bx-rx-t .bx-rr-head {
+    top: calc(56px + env(safe-area-inset-top));
+  }
+}
+/* A figure hidden with the scores. */
+.bx-rr-hid {
+  align-self: center;
+  display: inline-flex;
+  color: var(--ink3);
+}
+.bx-rr[data-table] .bx-rr-head > span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+/* A heading with its window under it: "Change", "4 weeks". */
+.bx-rr[data-table] .bx-rr-head > span:has(> small) {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0;
+  line-height: 1.15;
+}
+.bx-rr[data-table] .bx-rr-head > span > small {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.bx-rr[data-table] .bx-rr-head > span:nth-child(3) {
+  justify-content: flex-start;
+}
+.bx-rr[data-table] .bx-rr-head .bx-rr-n {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-rr[data-table] .bx-rr-head .bx-about-i {
+  margin: -6px -6px -6px 0;
+}
+.bx-rr[data-table] .bx-rr-head + .bx-rr-row {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+/* The figure, with how far it may be off quietly after it. */
+.bx-rr[data-table] .bx-rr-v {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.bx-rr[data-table] .bx-rr-v small {
+  min-width: 26px;
+  text-align: left;
+}
+/* A change in points: up in the accent, down quietly. */
+.bx-rr-c,
+.bx-rr-q {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-rr-c[data-up] {
+  color: var(--accent);
+}
+.bx-rr[data-table] .bx-spark {
+  margin-left: auto;
+}
+/* The line over the teams without a number, saying why they have none. */
+/* Why figures are missing from the table under it. */
+.bx-rr-why {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px 12px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.bx .bx-stage + .bx-rr-why {
+  margin-top: 16px;
+}
+.bx-rr-why svg {
+  flex: none;
+}
+.bx-rr-rule {
+  padding: 14px 18px 6px;
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.bx-rr-rule span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink2);
+}
+.bx-rr-rule small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+@media (max-width: 899.98px) {
+  .bx-rr[data-table] .bx-rr-row {
+    grid-template-columns: 24px 30px minmax(0, 1fr) var(--cols-phone, var(--cols));
+  }
+  .bx .bx-rr[data-table] [data-wide],
+  .bx-rr[data-table] .bx-rr-v small {
+    display: none;
+  }
+  /* A long name takes a second line rather than an end in dots. */
+  .bx-rr[data-table] .bx-rr-who b > span {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.2;
   }
 }

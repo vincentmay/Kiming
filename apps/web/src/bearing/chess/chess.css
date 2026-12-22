@@ -146,11 +146,15 @@
   font-weight: 650;
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-seat:not([data-face]) .bx-disc {
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 /* What they have taken: small, close together, a gap where the kind of piece changes. */
+.bx-seat-who .bx-sub > span {
+  white-space: nowrap;
+}
 .bx-taken {
   display: inline-flex;
   align-items: center;
@@ -165,13 +169,13 @@
 .bx-taken img[data-new] {
   margin-left: 1px;
 }
-/* Black pieces taken by White would vanish into a black page: a faint rim keeps them in sight. */
+/* Black pieces taken by White would vanish into a black page: a rim keeps them in sight. */
 .bx[data-theme="dark"] .bx-seat[data-colour="white"] .bx-taken img {
-  filter: drop-shadow(0 0 0.7px rgb(255 255 255 / 0.75));
+  filter: drop-shadow(0 0 0.6px #fff) drop-shadow(0 0 0.6px #fff);
 }
 @media (prefers-color-scheme: dark) {
   .bx:not([data-theme="light"]) .bx-seat[data-colour="white"] .bx-taken img {
-    filter: drop-shadow(0 0 0.7px rgb(255 255 255 / 0.75));
+    filter: drop-shadow(0 0 0.6px #fff) drop-shadow(0 0 0.6px #fff);
   }
 }
 .bx-taken em {
@@ -198,6 +202,7 @@
   font-weight: 800;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
   transition:
     background 0.25s var(--out),
     color 0.25s var(--out);
@@ -797,21 +802,6 @@
   color: var(--ink2);
   text-align: right;
 }
-/* White's share from the left, as the figure says it. */
-.bx-engine-bar {
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: #26262c;
-  box-shadow: inset 0 0 0 1px var(--hair);
-}
-.bx-engine-bar i {
-  display: block;
-  width: var(--w);
-  height: 100%;
-  background: #f4f4f6;
-  transition: width 0.7s cubic-bezier(0.25, 1, 0.3, 1);
-}
 .bx-engine-line {
   display: flex;
   gap: 2px;
@@ -868,6 +858,33 @@
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
   stroke-linejoin: round;
+}
+.bx-evalwrap {
+  position: relative;
+}
+.bx-evalgraph line[data-over] {
+  stroke: var(--ink3);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+/* Stays inside the graph's width: at the left end it begins there, at the right it ends there. */
+.bx-evaltip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: calc(var(--at) * 100%);
+  translate: calc(var(--at) * -100%);
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bx-evaltip b {
+  margin-left: 6px;
+  font-weight: 800;
 }
 .bx-evalgraph line[data-at] {
   stroke: var(--accent);
@@ -999,6 +1016,37 @@
   color: inherit;
 }
 
+/* What the page sets with the board: under it with room, after it on a phone. */
+.bx-chess-below {
+  min-width: 0;
+}
+.bx-chess-below > :first-child > .bx-cap:first-child,
+.bx-chess-below > .bx-cap:first-child {
+  margin-top: 22px;
+}
+.bx-chess-below .bx-meet {
+  margin-top: 0;
+}
+
+/* In the board's place while scores are hidden: one button that shows this game. */
+.bx-chess-veiled {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 240px;
+  padding: 28px 18px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  text-align: center;
+}
+.bx-chess-veiled b {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+
 /* A game without a move yet. */
 .bx-chess-none {
   margin: 0;
@@ -1050,7 +1098,6 @@
 @media (min-width: 900px) {
   .bx-chess {
     grid-template-columns: minmax(0, 548px) minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr;
     column-gap: 24px;
   }
   .bx-chess-name {
@@ -1062,8 +1109,28 @@
   .bx-chess-keys {
     grid-area: 3 / 1;
   }
+  /* Beside the board and exactly as tall: the moves take what the engine leaves, and scroll. */
   .bx-chess-side {
-    grid-area: 1 / 2 / 5 / 3;
+    grid-area: 1 / 2 / 4 / 3;
+    display: flex;
+    flex-direction: column;
+    height: 0;
+    min-height: 100%;
+  }
+  /* Under the board what the archive knows and what the page adds, side by side; the archive
+     alone across both. */
+  .bx-chess-archive {
+    grid-area: 4 / 1;
+    container-type: inline-size;
+  }
+  .bx-chess-below {
+    grid-area: 4 / 2;
+  }
+  .bx-chess-archive:empty + .bx-chess-below {
+    grid-area: 4 / 1 / 5 / 3;
+  }
+  .bx-chess-archive:not(:has(+ .bx-chess-below > *)) {
+    grid-area: 4 / 1 / 5 / 3;
   }
   .bx-chess-side > .bx-cap:first-child {
     margin-top: var(--chess-top, 26px);
@@ -1072,7 +1139,9 @@
     font-size: 10.5px;
   }
   .bx-moves {
-    max-height: 430px;
+    flex: 1 1 0;
+    min-height: 160px;
+    max-height: none;
   }
 }
 /* On a phone, one column: the board first, then the engine and the moves. */
@@ -1089,6 +1158,38 @@
     max-width: 620px;
     margin-inline: auto;
   }
+  /* The moves right under the board, a line to swipe, so that a move picked is seen made; then
+     the engine, the archive and what the page adds. */
+  .bx-chess-side {
+    display: contents;
+  }
+  .bx-chess-side > [data-part="engine"] {
+    order: 1;
+  }
+  .bx-chess-archive {
+    order: 2;
+  }
+  .bx-chess-below {
+    order: 1;
+  }
+  .bx-moves {
+    display: flex;
+    gap: 14px;
+    max-height: none;
+    padding: 6px 14px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .bx-moves li {
+    flex: none;
+    display: flex;
+    gap: 12px;
+    border-top: 0;
+  }
+  .bx-chess .bx-moves button {
+    margin: 0 -8px;
+    padding: 8px;
+  }
   .bx-chess-main {
     padding: 10px 10px 10px;
     border-radius: 22px 22px 0 0;
@@ -1099,6 +1200,10 @@
   }
   .bx-chess-keys-gap {
     max-width: none;
+  }
+  /* What belongs after the moves (the players' earlier games) goes there on a phone. */
+  .bx-chess-below[data-last] {
+    order: 3;
   }
   .bx-chess .bx-chess-live {
     flex: 1 0 100%;
@@ -1125,8 +1230,7 @@
 @media (prefers-reduced-motion: reduce) {
   .bx-men,
   .bx-men img,
-  .bx-eval i,
-  .bx-engine-bar i {
+  .bx-eval i {
     animation: none;
     transition: none;
   }
@@ -1231,6 +1335,7 @@ a.bx-series:active {
   font-weight: 700;
   color: var(--ink3);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx .bx-series-head button {
   border-radius: 8px;
@@ -1271,6 +1376,7 @@ a.bx-series:active {
   font-weight: 700;
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-series-lane span[data-won] {
   color: var(--ink);
@@ -1314,6 +1420,7 @@ a.bx-series:active {
   letter-spacing: -0.03em;
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-series-total b[data-lead] {
   color: var(--ink);
@@ -1335,5 +1442,19 @@ a.bx-series:active {
   }
   .bx-series-name .bx-flag {
     display: block;
+  }
+}
+
+/* A phone's seat has a clock beside a row of taken pieces: the row stands closer, and the rating
+   goes without the word for it. */
+@media (max-width: 599.98px) {
+  .bx-seat-who .bx-sub small {
+    display: none;
+  }
+  .bx-taken img {
+    margin-left: -9px;
+  }
+  .bx-taken img[data-new] {
+    margin-left: 0;
   }
 }

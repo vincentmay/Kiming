@@ -54,6 +54,10 @@ declare module "@tanstack/react-router" {
 window.addEventListener("vite:preloadError", () => window.bearingAgain?.());
 watchErrors();
 
+// Where the viewer's clock has twelve hours a time is longer ("10:00 PM"): the styles know it.
+if (new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12)
+  document.documentElement.dataset.h12 = "";
+
 createRoot(document.getElementById("app")!).render(
   <StrictMode>
     <Backend navigate={(href, replace) => void router.navigate({ href, replace })}>

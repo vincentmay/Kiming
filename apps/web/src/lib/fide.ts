@@ -91,7 +91,10 @@ export function useFideSearch(typed: string): FidePlayer[] {
     staleTime: 10 * 60_000,
   });
   if (term.length < 3 || !data) return [];
+  // Typed on since: of the answer to what was typed before, only those who still fit.
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   return data
+    .filter((p) => term === typed.trim() || words.every((w) => p.name.toLowerCase().includes(w)))
     .map(read)
     .sort((x, y) => (y.ratings[0]?.value ?? 0) - (x.ratings[0]?.value ?? 0))
     .slice(0, 6);

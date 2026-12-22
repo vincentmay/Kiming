@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
+  type HistoryGame,
   type PlayerList,
   blockOf,
   commonsPicture,
@@ -10,6 +11,7 @@ import {
   historyKeys,
   historyRoot,
   lumbraGame,
+  mergeGames,
   openingFamily,
   scoreOf,
   shardOf,
@@ -97,6 +99,41 @@ describe("a player's list", () => {
       "g4",
     ]);
     expect(filterGames(games, {})).toHaveLength(4);
+  });
+});
+
+describe("two records of one game", () => {
+  const game = (id: string, day: string, over: Partial<HistoryGame> = {}): HistoryGame => ({
+    id,
+    day,
+    year: Number(day.slice(0, 4)),
+    colour: 0,
+    opponent: { id: "14204118", name: "Tabatabaei" },
+    result: "w",
+    eco: "C50",
+    opening: "Italian Game",
+    family: "Italian Game",
+    plies: 81,
+    speed: "s",
+    event: "Prague Masters",
+    round: { id: "", name: "3", hash: "" },
+    ...over,
+  });
+
+  test("are one game, though the record dates it by its event", () => {
+    const merged = mergeGames([game("kBKy62a9", "2026-02-28")], [game("L1", "2026-02-25")]);
+    expect(merged.map((g) => g.id)).toEqual(["kBKy62a9"]);
+    expect(merged[0]!.copies).toEqual(["L1"]);
+  });
+
+  test("are two where the length, the colour or the time says so", () => {
+    const shown = [game("kBKy62a9", "2026-02-28")];
+    const record = [
+      game("longer", "2026-02-28", { plies: 90 }),
+      game("black", "2026-02-28", { colour: 1 }),
+      game("before", "2025-06-01"),
+    ];
+    expect(mergeGames(shown, record)).toHaveLength(4);
   });
 });
 

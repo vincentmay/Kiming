@@ -8,7 +8,7 @@ import { CardSky } from "./sky";
 import { TopCard } from "./ui";
 
 /** The version of the privacy policy: change it with every change to what the page says. */
-export const PRIVACY_VERSION = "30 November 2026";
+export const PRIVACY_VERSION = "22 December 2026";
 
 /** One value of the operator's, marked plainly while it is still a placeholder. */
 function Fill({ value }: { value: string }) {
@@ -161,12 +161,13 @@ export function Privacy() {
             name="Pictures and data from other sites"
             keep="Their own logs and policies apply; we receive nothing from them about you."
           >
-            Team logos, player photos, flags and League of Legends champions are loaded straight
-            from their hosts: PandaScore, Lichess, Wikimedia Commons, Riot Games, flagcdn.com and
-            Nadeo (Trackmania). Chess pages ask lichess.org for live moves, engine evaluations and
-            FIDE player data; League player pages ask lol.fandom.com for champion statistics. Each
-            of these receives your IP address and browser details, as with any request on the web.
-            Basis: {BASIS.f}, to show pictures and live data without copying them.
+            Team logos, player photos, flags and the characters of a game are loaded straight from
+            their hosts: PandaScore, Lichess, Wikimedia Commons, Riot Games, Valve (Dota 2 heroes,
+            from steamstatic.com), flagcdn.com and Nadeo (Trackmania). Chess pages ask lichess.org
+            for live moves, engine evaluations and FIDE player data; League player pages ask
+            lol.fandom.com for champion statistics. Each of these receives your IP address and
+            browser details, as with any request on the web. Basis: {BASIS.f}, to show pictures and
+            live data without copying them.
           </Item>
           <Item
             name="Streams"
@@ -194,9 +195,19 @@ export function Privacy() {
         <ul className="bx-legal-list">
           <li>Your settings: appearance, clock, time zone, hidden scores, the chess board.</li>
           <li>What you follow and the scores you revealed, while you are not signed in.</li>
+          <li>
+            The matches whose teams you asked to see although they are hidden, and the language you
+            last watched a recording in.
+          </li>
           <li>Pages you opened recently (for search), and whether you have seen the welcome.</li>
-          <li>The game you picked on Live, and how many error reports were sent today.</li>
-          <li>The steps of the back button, until the tab is closed.</li>
+          <li>
+            The game you picked on Live, the ranking you last looked at, and how many error reports
+            were sent today.
+          </li>
+          <li>
+            The steps of the back button, the rounds you opened and what you chose in Multi-view,
+            until the tab is closed.
+          </li>
           <li>
             A copy of the last public match data, so that the next visit shows something at once. It
             is replaced on every visit and ignored after 12 hours.
@@ -303,8 +314,9 @@ export function Privacy() {
           delete it for you, within one month at the latest.
         </p>
         <p>
-          You do not have to give us any data: all of Kiming works without an account. An account
-          needs an email address or another sign-in service.
+          You do not have to give us any data: everything but alerts, the calendar link and having
+          your choices on every device works without an account. An account needs an email address
+          or another sign-in service.
         </p>
       </Section>
 

@@ -91,8 +91,6 @@ const INTERNATIONAL: StepRule[] = [
     leads: [
       lead(1, 1, "MSI bye for its region", LP("2026 First Stand"), {
         note: "its 2nd team starts in the Bracket Stage",
-        uncertain:
-          "Riot promises the better region of the LCK and LPL advantageous seeding; the bye is Leaguepedia's wording",
       }),
     ],
     source: "https://lolesports.com/en-GB/news/fst-2026-primer",
@@ -191,16 +189,10 @@ const LCK: StepRule[] = [
     "table",
     [/rounds? 1.?2/i],
     [
-      lead(1, 5, "Road to MSI", LP("LCK/2026 Season/Rounds 1-2"), {
-        step: "road-to-msi",
-        note: "Legend group",
-      }),
-      lead(6, 6, "Road to MSI", LP("LCK/2026 Season/Rounds 1-2"), {
-        step: "road-to-msi",
-        note: "Rise group",
-      }),
+      // The first five play Rounds 3–4 in the Legend group, the others in the Rise group.
+      lead(1, 6, "Road to MSI", LP("LCK/2026 Season/Rounds 1-2"), { step: "road-to-msi" }),
     ],
-    { size: 10 },
+    { size: 10, others: "Rounds 3–4" },
   ),
   step(
     "road-to-msi",
@@ -234,7 +226,9 @@ const LCK: StepRule[] = [
         note: "Legend 5th, Rise 1st–3rd",
       }),
     ],
-    { size: 10 },
+    // Every team keeps its record: the four direct places and the four of the play-in went to
+    // the first eight of both rounds together.
+    { size: 10, carries: "rounds-1-2" },
   ),
   step(
     "play-in",
@@ -258,8 +252,7 @@ const LCK: StepRule[] = [
       lead(4, 4, "Worlds", LP("LCK/2026 Season/Season Playoffs"), {
         step: WORLDS,
         note: "the MSI champion's slot",
-        uncertain:
-          "Kept by the MSI champion's region; that the next team takes it is Leaguepedia's wording",
+        uncertain: "The MSI champion's region has one place more",
       }),
     ],
     { size: 6 },
@@ -739,7 +732,7 @@ const BOARDS: Board[] = [
       ...[1, 2, 3].map((n) => slot("LCK", "lck", "playoffs", n, RIOT, { stage: "Swiss" })),
       slot("LCK", "lck", "playoffs", 4, LP("LCK/2026 Season/Season Playoffs"), {
         stage: "Swiss",
-        uncertain: "The MSI champion's slot; Leaguepedia's wording",
+        uncertain: "The MSI champion's region has one place more",
       }),
       slot("LPL", "lpl", "grand-finals", 1, LP("LPL/2026 Season/Grand Finals"), { stage: "Swiss" }),
       points("LPL", LP("LPL/2026 Season/Championship Points"), "Swiss"),
@@ -783,7 +776,7 @@ function league(key: string, name: string, pattern: RegExp, steps: StepRule[]): 
   return {
     id: `lol-${key}-2026`,
     game: "lol",
-    name: `${name} 2026`,
+    name: `${name} season 2026`,
     short: name,
     year: 2026,
     region: name,
@@ -795,7 +788,7 @@ function league(key: string, name: string, pattern: RegExp, steps: StepRule[]): 
 }
 
 export const LOL_SEASONS: Season[] = [
-  league("lck", "LCK", /^lck\b/i, LCK),
+  league("lck", "LCK", /^lck\b(?!\s*(cl|challengers|academy)\b)/i, LCK),
   league("lpl", "LPL", /^lpl\b/i, LPL),
   league("lec", "LEC", /^lec\b/i, LEC),
   league("lcs", "LCS", /^(lcs|lta north)\b/i, LCS),
@@ -804,16 +797,13 @@ export const LOL_SEASONS: Season[] = [
   {
     id: INTL,
     game: "lol",
-    name: "International 2026",
+    name: "LoL international season 2026",
     short: "International",
     year: 2026,
     steps: INTERNATIONAL,
     own: BOARDS,
     boards: ROADS,
     rules: RIOT,
-    unknown: [
-      "The LPL's and LCP's championship points: Kiming has the places they are counted from, not the table.",
-    ],
   },
 ];
 

@@ -5,7 +5,6 @@ import {
   PLATFORM_NAME,
   type Platform,
   type Recording,
-  clockOf,
   embedOf,
   languageName,
   languageOf,
@@ -17,14 +16,17 @@ import {
 import { ArrowUpRight, Play, X } from "lucide-react";
 import {
   type ReactNode,
-  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { Link } from "@tanstack/react-router";
+import { setPrefs, usePrefs } from "../lib/prefs";
+import { useAtlas } from "../lib/world";
 import { ShowAll } from "./stages";
+import { nameOf as pageName } from "./trail";
 import { Meta, fact } from "./ui";
 
 /**
@@ -51,13 +53,13 @@ export interface Watching {
 // ---- What is playing, wherever it is drawn ----
 
 /*
- * One thing plays at a time. It is drawn by the `Broadcasts` of its match where that page is
+ * One thing plays at a time. It is drawn on its match's page (`MatchPlayer`) where that is
  * open, and by the dock (`WatchDock`) everywhere else, so that it keeps going while the viewer
  * browses on. Moving between the two loads it again: an embedded player cannot be carried
  * from one place in the page to another, and none of them says how far it had got.
  */
 let playing: Watching | null = null;
-/** How many `Broadcasts` of each match are on screen; those draw their match's player. */
+/** How many pages of each match are on screen; those draw their match's player. */
 const present = new Map<string, number>();
 const listeners = new Set<() => void>();
 function tell() {
@@ -71,6 +73,13 @@ function subscribe(l: () => void) {
 }
 
 /** Play something, or stop with null: on its match's page where that is open, docked if not. */
+/** How far into a video a game starts, in words: "21 min", "1 h 05 min", never a clock time. */
+function intoVideo(seconds: number): string {
+  const m = Math.max(0, Math.floor(seconds / 60));
+  const h = Math.floor(m / 60);
+  return h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
+}
+
 export function watch(next: Watching | null) {
   playing = next;
   tell();
@@ -103,6 +112,15 @@ function host(): string {
   return typeof location === "undefined" ? "localhost" : location.hostname;
 }
 
+/** The width a player has on a page: the window less the gutters, 16 pixels each side. */
+const pageWidth = () => (typeof innerWidth === "number" ? innerWidth - 32 : 0);
+
+/** The language something is spoken in, where it is known and not the viewer's own. */
+function foreign(language: string | undefined, prefer: string): string | undefined {
+  const lang = languageOf(language);
+  return lang && lang !== languageOf(prefer) ? languageName(lang) : undefined;
+}
+
 /** Whether this can play in the page at a width, and if so its player's address. */
 function playable(item: Broadcast | Recording, width: number): string | undefined {
   const embed = embedOf(item, host());
@@ -111,18 +129,19 @@ function playable(item: Broadcast | Recording, width: number): string | undefine
 }
 
 /** The width of an element, kept up to date. */
-function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
+function useWidth<T extends HTMLElement>(): [(el: T | null) => void, number] {
+  // The element is state, not a ref: it is measured whenever it appears, which may be long after
+  // the component around it does.
+  const [el, setEl] = useState<T | null>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    const el = ref.current;
     if (!el) return;
     setWidth(el.clientWidth);
     const observer = new ResizeObserver(() => setWidth(el.clientWidth));
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
-  return [ref, width];
+  }, [el]);
+  return [setEl, width];
 }
 
 // ---- Platform marks ----
@@ -188,6 +207,13 @@ export function PlatformMark({ platform, size = 16 }: { platform: Platform; size
 
 // ---- The main button ----
 
+/** The broadcast a match is watched on: its main one, in the viewer's language where it has one. */
+export const broadcastOf = (match: Match) => mainStream(match, viewerLanguage());
+
+/** Where a broadcast is watched: "Twitch", or its own name where it is no platform's. */
+export const platformOf = (stream: Pick<Broadcast, "platform" | "label">) =>
+  stream.platform === "other" ? stream.label : PLATFORM_NAME[stream.platform];
+
 /**
  * The one way to watch a match, for a hero or the top of its page: its main broadcast while it
  * is to come or under way (the organiser's own in the viewer's language where there is one),
@@ -209,6 +235,7 @@ export function MainWatch({
   kind?: "main" | "quiet";
 }) {
   const prefer = viewerLanguage();
+  const playing = usePlaying();
   let item: Broadcast | Recording;
   let words: string;
   let title: string;
@@ -217,28 +244,31 @@ export function MainWatch({
     if (!replay) return null;
     if (replay.kind === "recording") {
       item = replay.recording;
-      // A match kept back is not told how many games it went to; its first is all it offers.
-      words = match.veiled || match.bestOf <= 1 ? "Watch it again" : "Watch from game 1";
-      title = `Game ${replay.game + 1}`;
+      // The same words whatever the game calls its parts (maps, games), and for a match kept
+      // back, which is not told how many of them it went to.
+      words = "Watch the recording";
+      title = (!match.veiled && match.games[replay.game]?.label) || "From the start";
     } else {
       item = replay.broadcast;
-      words = item.platform === "lichess" ? "Replay on Lichess" : "Watch the broadcast";
+      // Its address starts with the broadcast, not with this match.
+      words = item.platform === "lichess" ? "Replay on Lichess" : "Watch the full broadcast";
       title = replay.broadcast.label;
     }
   } else {
     const stream = mainStream(match, prefer);
     if (!stream) return null;
     item = stream;
-    const where = stream.platform === "other" ? stream.label : PLATFORM_NAME[stream.platform];
-    words = `Watch on ${where}`;
+    words = `Watch on ${platformOf(stream)}`;
     title = stream.label;
   }
-  // The page's own gutters, 16 pixels each side, are what a player drawn there loses.
-  const inPage = onWatch && typeof innerWidth === "number" && playable(item, innerWidth - 32);
+  const inPage = onWatch && playable(item, pageWidth());
+  const spoken = foreign(item.language, prefer);
+  // While it plays, the same button ends it.
+  const on = !!inPage && playing?.matchId === match.id && playing.item.url === item.url;
   const body = (
     <>
-      <Play size={15} data-fill="" aria-hidden />
-      {words}
+      {on ? <X size={15} aria-hidden /> : <Play size={15} data-fill="" aria-hidden />}
+      {on ? "Stop watching" : spoken ? `${words} in ${spoken}` : words}
     </>
   );
   if (inPage)
@@ -247,7 +277,7 @@ export function MainWatch({
         type="button"
         className="bx-btn"
         data-k={kind}
-        onClick={() => onWatch({ item, title, matchId: match.id })}
+        onClick={() => (on ? watch(null) : onWatch({ item, title, matchId: match.id }))}
       >
         {body}
       </button>
@@ -269,9 +299,15 @@ export function Player({
   watching,
   onClose,
   width,
+  docked = false,
+  stops = false,
 }: {
   watching: Watching;
   onClose: () => void;
+  /** In the dock, away from the match's page: the way back to it leads the bar. */
+  docked?: boolean;
+  /** The match's own button at the top of the page stops it: the bar has no second one. */
+  stops?: boolean;
   /** The width it is drawn at, for the platforms that ask for at least one. */
   width: number;
 }) {
@@ -292,6 +328,7 @@ export function Player({
       <figcaption className="bx-w-bar">
         <span className="bx-w-on">
           <PlatformMark platform={watching.item.platform} size={15} />
+          {docked && watching.matchId ? <MatchLink id={watching.matchId} /> : null}
           <Meta facts={[fact.lead(watching.title)]} />
         </span>
         <span className="bx-w-acts">
@@ -299,13 +336,27 @@ export function Player({
             {PLATFORM_NAME[watching.item.platform]}
             <ArrowUpRight size={15} aria-hidden />
           </a>
-          <button type="button" className="bx-w-act" onClick={onClose}>
-            <X size={15} aria-hidden />
-            Close
-          </button>
+          {stops ? null : (
+            <button type="button" className="bx-w-act" onClick={onClose}>
+              <X size={15} aria-hidden />
+              Close
+            </button>
+          )}
         </span>
       </figcaption>
     </figure>
+  );
+}
+
+/** The match a docked player belongs to, by its two names: the way back to its page. */
+function MatchLink({ id }: { id: string }) {
+  const atlas = useAtlas();
+  const name = pageName(atlas, `/match/${id}`);
+  if (name === "Back") return null;
+  return (
+    <Link to="/match/$matchId" params={{ matchId: id }} className="bx-w-match">
+      {name}
+    </Link>
   );
 }
 
@@ -327,7 +378,8 @@ function Row({
   onWatch: () => void;
   current: boolean;
 }) {
-  const inPage = !!playable(item, width);
+  // No width: nothing is on yet, and the channel's own page is where it will be.
+  const inPage = !!width && !!playable(item, width);
   const inside = (
     <>
       <span className="bx-w-mark">
@@ -341,8 +393,19 @@ function Row({
           </small>
         ) : null}
       </span>
-      <span className="bx-w-go" aria-hidden>
-        {inPage ? <Play size={14} data-fill="" /> : <ArrowUpRight size={17} />}
+      {/* What a tap does, in a word: play it here, or open the platform's own site. */}
+      <span className="bx-w-go" data-on={current ? "" : undefined}>
+        {inPage ? (
+          <>
+            <Play size={12} data-fill="" aria-hidden />
+            {current ? "Playing" : "Play"}
+          </>
+        ) : (
+          <>
+            Open
+            <ArrowUpRight size={15} aria-hidden />
+          </>
+        )}
       </span>
     </>
   );
@@ -373,7 +436,7 @@ const nameOf = (lang: string | undefined) => (lang ? (languageName(lang) ?? lang
 const joined = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).join(" · ");
 
 /** Rows shown before "Show all": the list leads with what matters and does not become a wall. */
-const FIRST = 5;
+const FIRST = 4;
 
 /**
  * Every broadcast of a match while it is to come or under way, grouped by language, the
@@ -387,43 +450,41 @@ const FIRST = 5;
  * by their pictures, which may give the result away; none are fetched.
  *
  * `wrap` puts it in the page's own block (its small line, its panel), only where there is
- * something to show.
+ * something to show. What is played appears under the top of the page (`MatchPlayer`).
  */
 export function Broadcasts({
   match,
+  led = false,
+  early = false,
   wrap = (children) => children,
 }: {
   match: Match;
-  wrap?: (children: ReactNode) => ReactNode;
+  /** The page offers the main one already (`MainWatch`): only the others are listed. */
+  led?: boolean;
+  /** Nothing is on yet: the channels are where it will be, not something to play. */
+  early?: boolean;
+  /** `others`: the main broadcast is not among them. */
+  wrap?: (children: ReactNode, others: boolean) => ReactNode;
 }) {
   const prefer = viewerLanguage();
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const width = early ? 0 : pageWidth();
   const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<string | undefined>(undefined);
+  // Chosen once, the language holds for the recordings of every match.
+  const { spoken: picked } = usePrefs();
   const now = usePlaying();
   const watching = now?.matchId === match.id ? now : null;
-  const box = useRef<HTMLDivElement>(null);
-
-  // While this page is open, what plays of this match plays here and not in the dock.
-  useEffect(() => {
-    onPage(match.id, 1);
-    return () => onPage(match.id, -1);
-  }, [match.id]);
-  // Started from the button at the top of the page: brought into view.
-  const shown = watching?.item.url;
-  useEffect(() => {
-    if (shown) box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [shown]);
-
   const over = match.status === "finished";
-  const streams = streamsOf(match);
+  const main = led ? mainOf(match, prefer) : undefined;
+  const streams = streamsOf(match).filter((b) => b.url !== main);
   // Over: the recordings of each game, or of the first only where the match is kept back.
   const games: { label: string; vods: Recording[] }[] = match.veiled
     ? match.replay?.length
-      ? [{ label: "Game 1", vods: match.replay }]
+      ? [{ label: "From the start", vods: match.replay }]
       : []
     : match.games.map((g, i) => ({ label: g.label || `Game ${i + 1}`, vods: g.vods ?? [] }));
-  const recorded = games.filter((g) => g.vods.length);
+  const kept = games.filter((g) => g.vods.length);
+  // One recording, the one the page plays already, is not a list.
+  const recorded = led && kept.length === 1 ? [] : kept;
   const whole = over
     ? streams.filter((b) => b.replay && !recorded.some((g) => g.vods.some((v) => v.url === b.url)))
     : [];
@@ -432,12 +493,6 @@ export function Broadcasts({
 
   // The one playing, tapped again, stops.
   const play = (next: Watching) => watch(watching?.item.url === next.item.url ? null : next);
-  const player = watching ? (
-    <div ref={box}>
-      <Player watching={watching} width={width} onClose={() => watch(null)} />
-    </div>
-  ) : null;
-
   let body: ReactNode;
   if (over) {
     const langs = languagesIn(
@@ -456,7 +511,7 @@ export function Broadcasts({
                 role="radio"
                 aria-checked={l === lang}
                 className="bx-w-lang"
-                onClick={() => setPicked(l)}
+                onClick={() => setPrefs({ spoken: l })}
               >
                 {nameOf(l)}
               </button>
@@ -473,7 +528,7 @@ export function Broadcasts({
               name={g.label}
               line={joined(
                 PLATFORM_NAME[vod.platform],
-                vod.startSeconds !== undefined && `from ${clockOf(vod.startSeconds)}`,
+                vod.startSeconds !== undefined && `starts ${intoVideo(vod.startSeconds)} in`,
               )}
               width={width}
               current={watching?.item.url === vod.url}
@@ -525,6 +580,8 @@ export function Broadcasts({
               name={b.label}
               line={joined(
                 PLATFORM_NAME[b.platform] !== b.label && PLATFORM_NAME[b.platform],
+                // One language needs no heading over it: it is said with the channel.
+                langs.length === 1 && l && nameOf(l),
                 b.main ? "Main broadcast" : b.official && "Official",
               )}
               width={width}
@@ -540,15 +597,74 @@ export function Broadcasts({
     );
   }
 
-  return wrap(
-    <div ref={ref} className="bx-w">
-      {player}
-      {body}
-    </div>,
+  return wrap(<div className="bx-w">{body}</div>, !over && !!main);
+}
+
+/**
+ * What plays of a match, on its page: under the page's top card, as wide as the page, wherever
+ * it was started from. While the page is open it plays here and not in the dock.
+ */
+export function MatchPlayer({ match, now: clock }: { match: Match; now: number }) {
+  const matchId = match.id;
+  const now = usePlaying();
+  const prefer = viewerLanguage();
+  const watching = now?.matchId === matchId ? now : null;
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    onPage(matchId, 1);
+    return () => onPage(matchId, -1);
+  }, [matchId]);
+  const shown = width ? watching?.item.url : undefined;
+  useEffect(() => {
+    if (shown) box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [shown]);
+  const open = !!watching;
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[role="dialog"]'))
+        watch(null);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+  if (!watching) return null;
+  return (
+    <div ref={box} className="bx-w-stage">
+      <div ref={ref}>
+        {width ? (
+          <Player
+            watching={watching}
+            width={width}
+            onClose={() => watch(null)}
+            stops={offersWatch(match, clock) && watching.item.url === mainOf(match, prefer)}
+          />
+        ) : null}
+      </div>
+    </div>
   );
 }
 
 // ---- The dock ----
+
+/** The address of what `MainWatch` offers of a match, if it offers anything. */
+function mainOf(match: Match, prefer: string): string | undefined {
+  if (match.status !== "finished") return mainStream(match, prefer)?.url;
+  const replay = replayOf(match, prefer);
+  return replay?.kind === "recording" ? replay.recording.url : replay?.broadcast.url;
+}
+
+/**
+ * Whether a match's own page offers its main broadcast at the top: while it is played, once it
+ * is over (the recording), and from a couple of hours before the start, not days ahead of it.
+ * Where every game has a recording of its own, the list of them is the way to watch.
+ */
+export function offersWatch(match: Match, now: number): boolean {
+  if (match.status === "finished" && !match.veiled)
+    return match.games.filter((g) => g.vods?.length).length < 2;
+  return match.status !== "scheduled" || Date.parse(match.scheduledAt) - now < 2 * 60 * 60 * 1000;
+}
 
 /**
  * A player that keeps going while the viewer browses on, at the foot of the screen, above the
@@ -568,7 +684,7 @@ export function WatchDock() {
     <div ref={ref} className="bx-w-dock" data-on={fits ? "" : undefined}>
       {watching && width > 0 ? (
         fits ? (
-          <Player watching={watching} width={width} onClose={() => watch(null)} />
+          <Player watching={watching} width={width} onClose={() => watch(null)} docked />
         ) : (
           <StopUnplayable />
         )

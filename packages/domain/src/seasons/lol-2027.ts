@@ -116,7 +116,7 @@ export const LOL_2027_SEASONS: Season[] = [
   {
     id: "lol-lec-2027",
     game: "lol",
-    name: "LEC 2027",
+    name: "LEC season 2027",
     short: "LEC",
     year: 2027,
     region: "LEC",
@@ -137,7 +137,7 @@ export const LOL_2027_SEASONS: Season[] = [
   {
     id: INTL,
     game: "lol",
-    name: "International 2027",
+    name: "LoL international season 2027",
     short: "International",
     year: 2027,
     steps: INTERNATIONAL,

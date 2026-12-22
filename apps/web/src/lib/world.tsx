@@ -1,5 +1,5 @@
 import { Atlas, type Follow, type Mark, type Match, type World } from "@bearing/domain";
-import { SAMPLE_FOLLOWS, SAMPLE_NOW } from "@bearing/domain/sample/follows";
+import { SAMPLE_NOW } from "@bearing/domain/sample/follows";
 import { HISTORY_HOST } from "@bearing/domain/chess-history";
 import {
   DAY,
@@ -23,6 +23,7 @@ import {
   queryOptions,
   useQueries,
   useQuery,
+  useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
@@ -48,10 +49,11 @@ export const worldQuery = queryOptions({
     // In development, ?world=slow and ?world=fail show the waiting and the failed state.
     const mode = import.meta.env.DEV ? new URLSearchParams(location.search).get("world") : null;
     if (mode === "slow") await new Promise((done) => setTimeout(done, 6000));
-    if (mode === "fail") throw new Error("The sample world was asked to fail.");
+    if (mode === "fail") throw new Error("Failed to load the sample world, as asked.");
     // The sample is a good part of a megabyte of names and games; only this path needs it.
     const { buildSampleWorld } = await import("@bearing/domain/sample");
-    return buildSampleWorld();
+    // Nobody starts out following anything: a first look shows the welcome, which asks.
+    return { ...buildSampleWorld(), follows: [] };
   },
   staleTime: Infinity,
   retry: false,
@@ -484,8 +486,8 @@ function useStoredWorld(): World {
       disciplines: kept.disciplines.filter((d) => played.has(d.id)),
       now: clock ? clock.pinned : new Date().toISOString(),
       matches: placed.length === matches.length ? matches : placed,
-      // The sample comes with a few follows so that a first look shows a personal page.
-      follows: clock ? SAMPLE_FOLLOWS : [],
+      // Nobody starts out following anything: a first look shows the welcome, which asks.
+      follows: [],
     };
   }, [snapshot, matches]);
 }
@@ -572,6 +574,31 @@ function allArchived(results: { data?: Archived; isPending: boolean }[]): {
 
 const NONE: string[] = [];
 
+const bare = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Finds an event by the name a source gives it, in the whole store: asked only when called. */
+export function useEventNamed(): (name: string, game: string) => Promise<string | undefined> {
+  const client = useQueryClient();
+  return async (name, game) => {
+    if (!reader) return undefined;
+    try {
+      const { tournaments } = await client.fetchQuery(
+        convexQuery(api.world.search, { text: name.toLowerCase() }),
+      );
+      const is = bare(name);
+      return tournaments.find(
+        (t) => t.discipline === game && (bare(t.name) === is || bare(t.short) === is),
+      )?.id;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
 /** The world with what was read by name put in: whatever of it the world does not have yet. */
 function withRead(
   atlas: Atlas,
@@ -614,7 +641,9 @@ export function notableOf(id: string): Notable | undefined {
  * the whole store: the screens have only the last few weeks at hand. Asked once typing has
  * paused.
  */
-export function useFound(atlas: Atlas, typed: string): Atlas {
+export function useFound(seen: Atlas, typed: string): Atlas {
+  // Read into the whole world, and the viewer's marks laid over what was found as well.
+  const atlas = rawOf(seen);
   const [term, setTerm] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setTerm(typed.trim()), 250);
@@ -625,10 +654,11 @@ export function useFound(atlas: Atlas, typed: string): Atlas {
     ...convexQuery(api.world.search, { text: term.toLowerCase() }),
     enabled: on,
   });
-  return useMemo(() => {
+  const read = useMemo(() => {
     for (const { id, ...p } of data?.people ?? []) notable.set(id, p);
     return on && data ? withRead(atlas, data) : atlas;
   }, [atlas, data, on]);
+  return useVeiled(read);
 }
 
 /**
@@ -727,8 +757,11 @@ export function useMarks(): Mark[] {
  */
 export function useVeiled(raw: Atlas): Atlas {
   const marks = useMarks();
-  const { scores } = usePrefs();
-  return useMemo(() => veilAtlas(raw, marks, scores), [raw, marks, scores]);
+  const { scores, teams, named } = usePrefs();
+  return useMemo(
+    () => veilAtlas(raw, marks, scores, teams, named),
+    [raw, marks, scores, teams, named],
+  );
 }
 
 /**
@@ -756,21 +789,33 @@ const ROOM = 480;
 
 /**
  * Reveal one match's hidden score: it is marked as watched, and shows as it is from then on, on
- * this device or, signed in, on every device. Cheap to hold in every hidden score on a page: it
- * reads the marks and nothing of the world.
+ * this device or, signed in, on every device. It names its sides with it (`veil`); how the
+ * matches that led to it ended stays hidden until it is asked for.
+ * Several at once are a whole event's, shown at one press. The names alone are `nameSides`.
  */
-export function useReveal(): (id: string) => void {
+export function useReveal(): (which: string | string[]) => void {
   const marks = useMarks();
   const writer = useMarkWriter();
-  return (id) => {
-    reveal([id]);
-    if (marks.length >= ROOM) {
+  return (which) => {
+    const fresh = [which].flat();
+    reveal(fresh);
+    if (marks.length + fresh.length > ROOM) {
       const oldest = marks
-        .filter((m) => m.kind === "match" && m.watched && m.id !== id)
-        .reduce<Mark | undefined>((a, m) => (!a || m.since < a.since ? m : a), undefined);
-      if (oldest) writer.remove("match", oldest.id);
+        .filter((m) => m.kind === "match" && m.watched && !fresh.includes(m.id))
+        .sort((a, b) => a.since.localeCompare(b.since))
+        .slice(0, marks.length + fresh.length - ROOM);
+      for (const m of oldest) writer.remove("match", m.id);
     }
-    writer.set({ kind: "match", id, since: new Date(nowMs()).toISOString(), watched: true });
+    const since = new Date(nowMs()).toISOString();
+    for (const x of fresh) writer.set({ kind: "match", id: x, since, watched: true });
+  };
+}
+
+/** Results shown again, hidden once more: the way back from `useReveal`. */
+export function useHideAgain(): (ids: string[]) => void {
+  const writer = useMarkWriter();
+  return (ids) => {
+    for (const id of ids) writer.remove("match", id);
   };
 }
 

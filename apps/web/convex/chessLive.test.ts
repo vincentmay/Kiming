@@ -128,6 +128,37 @@ describe("fed by the games over", () => {
   });
 });
 
+describe("a match of many games", () => {
+  test("gives each game as it ends, once, by the colours of that game", async () => {
+    const t = await live();
+    const players = [player("fide-1", 2700), player("fide-2", 2500)];
+    const match = (winners: (0 | 1 | "draw")[]): Match => ({
+      ...board("title", ["fide-1", "fide-2"], "live"),
+      stageId: "matches",
+      bestOf: 14,
+      // It began longer ago than a game is counted; its games are of these days.
+      scheduledAt: new Date(NOW - 20 * DAY).toISOString(),
+      games: winners.map((winner, i) => ({
+        label: `Game ${i + 1}`,
+        status: "finished",
+        firstSide: i % 2,
+        winner,
+        ref: `r${i + 1}/g${i + 1}`,
+        startedAt: new Date(NOW - (5 - i) * DAY).toISOString(),
+      })),
+    });
+    await store(t, [match([0])], players);
+    await store(t, [match([0, 1])], players);
+    await store(t, [match([0, 1, "draw"])], players);
+    const [a] = await states(t, ["fide-1"]);
+    expect(a?.lists.standard?.games).toBe(3);
+    const k = LIVE.k * 0.5;
+    // Won, lost and drawn against somebody 200 below: 1½ of 3, less than was expected. The
+    // ratings move between the games, so the sum is near this, not on it.
+    expect(a?.lists.standard?.delta).toBeCloseTo(k * (1.5 - 3 * E(200)), -1);
+  });
+});
+
 describe("the chance of a game", () => {
   test("from the two live ratings, under the live model's name", async () => {
     const t = await live();
@@ -183,8 +214,8 @@ describe("the tables", () => {
     expect(top?.standard.map((p) => p.id)).toEqual(["fide-9", "fide-1", "fide-2"]);
     expect(top?.standard[0]).toMatchObject({ rank: 1, rating: 2790, fide: 2790, games: 0 });
     expect(top?.blitz.map((p) => p.id)).toEqual(["fide-9"]);
-    // Blitz half classical: 2850 and 2790.
-    expect(top?.blitz[0]?.rating).toBe(2820);
+    // Each list by its own: blitz is FIDE's blitz rating, not mixed with classical.
+    expect(top?.blitz[0]?.rating).toBe(2850);
     expect(top?.overall[0]).toMatchObject({
       id: "fide-9",
       rating: Math.round((2790 + 2850 / 4) / 1.25),

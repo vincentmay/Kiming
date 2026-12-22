@@ -97,8 +97,17 @@ export function sourceOfGame(id: string): HistorySource {
 export type HistoryDay = string;
 
 /** How precise a day is: day, month, year, or none. */
+const isDay = (day: string) => {
+  const at = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(+at) && at.toISOString().startsWith(day);
+};
+
 export function dayPrecision(day: HistoryDay): "day" | "month" | "year" | "none" {
-  return day.length >= 10 ? "day" : day.length >= 7 ? "month" : day.length >= 4 ? "year" : "none";
+  const year = /^\d{4}/.test(day);
+  // The record has days no calendar knows ("2024-59-19"): as much of them as can be is kept.
+  const month = year && /^-(0[1-9]|1[0-2])/.test(day.slice(4));
+  const full = month && /^-\d\d$/.test(day.slice(7, 10)) && isDay(day.slice(0, 10));
+  return full ? "day" : month ? "month" : year ? "year" : "none";
 }
 
 /** Directory shards a source's players are spread over, and header blocks its games are. */
@@ -352,11 +361,36 @@ export interface HistoryGame {
   round: { id: string; name: string; hash: string };
   /** Played as an exhibition, or only a set position: on record, but not counted. */
   mark?: GameMark;
+  /** Other records of the same game, which are not listed again (`mergeGames`). */
+  copies?: string[];
 }
 
 /** "Sicilian Defense: Najdorf Variation" belongs to the "Sicilian Defense". */
 export function openingFamily(name: string): string {
   return name.split(":")[0]!.trim();
+}
+
+/**
+ * "1st 3-0 Thu 27th Nov 2025": how the record files a blitz event played online, under its clock
+ * and its day and with no pace of its own, which would leave it counted as classical.
+ */
+const ONLINE_BLITZ = /^\d+(st|nd|rd|th) [1-5]-[0-3] (Mon|Tue|Wed|Thu|Fri|Sat|Sun)/;
+
+/**
+ * Events the large record files as classical that were not: the online tours, the leagues and
+ * shows of rapid and blind chess, and Fischer Random. By their names, as it has no better mark;
+ * without this a player's "classical" record against another is mostly online rapid.
+ */
+const BLITZ = /\b(blitz|bl|bullet|titled|speed|playchess|showdown g0?5)\b/i;
+const RAPID =
+  /\b(rapid(?! city)|rap|active|blindfold|pro league|showdown|carlsen (inv|tour|chess tour)|legends of chess|lindores|chessable|opera euro|new in chess classic|nic classic|skilling|airthings|aimchess|goldmoney|ftx|crypto cup|meltwater|champions chess tour|cct|julius baer|gen ?cup|oslo esports|charity cup|ai cup|crunch ?labs?|cgc|mrdodgy|dm carlsen|magnus-alireza|champions battle|esports world cup|checkmate|play live|cap d'agde|bnbank|fischer random|chess ?960|clutch)\b/i;
+/** One player against many at once, or a show with rules of its own, is a game of no pace. */
+const SIMUL = /\b(simul|vs\.? challengers|ultimate moves)\b/i;
+
+/** The pace a game was played at, by its event's name where the record files it as classical. */
+export function paceOf(event: string, speed: HistorySpeed): HistorySpeed {
+  if (speed !== "s") return speed;
+  return BLITZ.test(event) ? "b" : RAPID.test(event) ? "r" : SIMUL.test(event) ? "" : speed;
 }
 
 /** The games of a list, as objects. */
@@ -366,6 +400,8 @@ export function gamesOf(list: Pick<PlayerList, "o" | "e" | "r" | "op" | "g">): H
       const person = list.o[opp];
       const round = list.r[r]!;
       const opening = list.op[op] ?? "";
+      const event = list.e[round[3]] ?? "";
+      const online = ONLINE_BLITZ.test(event);
       return {
         id,
         day,
@@ -386,12 +422,120 @@ export function gamesOf(list: Pick<PlayerList, "o" | "e" | "r" | "op" | "g">): H
         plies,
         ...(own && { own }),
         ...(theirs && { theirs }),
-        speed,
-        event: list.e[round[3]] ?? "",
+        speed: online ? "b" : paceOf(event, speed),
+        event: online ? "" : event,
         round: { id: round[0], name: round[1], hash: round[2] },
         ...(mark && { mark }),
       };
     },
+  );
+}
+
+/** The first and the last day a written day can mean: "2026-03" is any day of that March. */
+function daysOf(day: string): [number, number] {
+  const [y, m, d] = day.split("-").map(Number) as [number, number?, number?];
+  const from = Date.UTC(y, (m || 1) - 1, d || 1);
+  const to = d && m ? from : m ? Date.UTC(y, m, 0) : Date.UTC(y, 11, 31);
+  return [from / 86_400_000, to / 86_400_000];
+}
+
+/** How many days two written days are apart at the least: 0 where they can be the same. */
+export function daysApart(a: string, b: string): number {
+  const [x, y] = [daysOf(a), daysOf(b)];
+  return Math.max(0, x[0] - y[1], y[0] - x[1]);
+}
+
+/** An event lasts this long at most, so far a game's day can be its event's first day instead. */
+const EVENT_DAYS = 45;
+
+/**
+ * Three or more slow games of one event on one day: it is the event's day, not the games'. Only
+ * its month is then said.
+ */
+function withoutEventDays(games: HistoryGame[]): HistoryGame[] {
+  const at = (g: HistoryGame) => `${g.event}|${g.day}`;
+  const on = new Map<string, number>();
+  for (const g of games)
+    if (g.speed === "s" && g.event && g.day.length > 7) on.set(at(g), (on.get(at(g)) ?? 0) + 1);
+  return games.map((g) =>
+    g.speed === "s" && (on.get(at(g)) ?? 0) > 2 ? { ...g, day: g.day.slice(0, 7) } : g,
+  );
+}
+
+const sameLine = (a: HistoryGame, b: HistoryGame) => !a.eco || !b.eco || a.eco === b.eco;
+
+/**
+ * A player's games from the broadcasts and from the large record as one list, newest first, each
+ * game once. Both hold many of the same games, and the record often dates one by its event or
+ * only by its year: the same opponent, colour, result, opening and length within an event's time
+ * is one game. The broadcast's is kept, with the closer day of the two.
+ */
+export function mergeGames(broadcasts: HistoryGame[], record: HistoryGame[]): HistoryGame[] {
+  const key = (g: HistoryGame) => `${g.opponent?.id}|${g.colour}|${g.result}`;
+  const shown = withoutEventDays(broadcasts);
+  const others = new Map<string, HistoryGame[]>();
+  for (const g of withoutEventDays(record)) {
+    const list = others.get(key(g));
+    if (list) list.push(g);
+    else others.set(key(g), [g]);
+  }
+  const taken = new Set<string>();
+  const out = shown.map((g) => {
+    if (!g.opponent?.id || !g.day) return g;
+    const copy = (others.get(key(g)) ?? [])
+      .filter(
+        (o) =>
+          !taken.has(o.id) &&
+          o.day &&
+          Math.abs(o.plies - g.plies) < 2 &&
+          sameLine(o, g) &&
+          daysApart(o.day, g.day) <= EVENT_DAYS,
+      )
+      .sort((x, y) => daysApart(x.day, g.day) - daysApart(y.day, g.day))[0];
+    if (!copy) return g;
+    taken.add(copy.id);
+    return { ...g, copies: [copy.id], day: copy.day.length > g.day.length ? copy.day : g.day };
+  });
+  // Which events the broadcasts showed, and whom the player drew there.
+  const drawn = new Set(
+    broadcasts.filter((g) => g.result === "d").map((g) => `${g.event}|${g.opponent?.id}`),
+  );
+  for (const list of others.values()) {
+    const kept: HistoryGame[] = [];
+    for (const g of list) {
+      if (taken.has(g.id)) continue;
+      // The record holds some games twice itself, under two spellings of the event.
+      const twin = kept.find(
+        (o) =>
+          g.plies >= 40 &&
+          o.plies === g.plies &&
+          !!g.eco &&
+          o.eco === g.eco &&
+          !!g.opponent?.id &&
+          o.event !== g.event &&
+          !!g.day &&
+          !!o.day &&
+          !daysApart(o.day, g.day),
+      );
+      if (twin) {
+        twin.copies = [...(twin.copies ?? []), g.id];
+        if (g.day.length > twin.day.length) twin.day = g.day;
+        continue;
+      }
+      // A slow game the broadcast of its event does not have, after a draw there: the quick game
+      // that broke the tie, which the record files with the slow ones.
+      const broke = g.speed === "s" && drawn.has(`${g.event}|${g.opponent?.id}`);
+      kept.push(broke ? { ...g, speed: "" } : { ...g });
+    }
+    out.push(...kept);
+  }
+  const round = (g: HistoryGame) => Number.parseFloat(g.round.name) || 0;
+  return out.sort((x, y) =>
+    x.day === y.day
+      ? x.event.localeCompare(y.event) || round(y) - round(x)
+      : x.day < y.day
+        ? 1
+        : -1,
   );
 }
 

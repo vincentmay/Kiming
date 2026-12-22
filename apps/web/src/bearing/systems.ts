@@ -1,18 +1,20 @@
-import { type Atlas, type DisciplineId, type Match, winnerOf } from "@bearing/domain";
+import type { Atlas, DisciplineId } from "@bearing/domain";
 import { useMemo } from "react";
-import type { LiveView } from "@bearing/domain/predict";
+import { LISTED_DAYS, type LiveView } from "@bearing/domain/predict";
 import { type ChessLiveTop, useChessLiveTop } from "../lib/live-rating";
 import { type FideTop, useFideTop } from "../lib/fide";
-import { withheldOf } from "../lib/later";
-import { type Rated } from "@bearing/domain/rating";
 import {
-  groupName,
+  type TableRated,
   isRated,
+  isStrength,
   useGroupRatings,
   useLeagueNames,
+  useRatingGroups,
+  useRatings,
   useStrengthHistories,
   useTopRatings,
 } from "../lib/ratings";
+import { withheldOf } from "../lib/later";
 import { useArchived } from "../lib/world";
 import type { Board } from "./board";
 
@@ -64,6 +66,14 @@ export interface Place {
    * has not played within its game's active window; `lastPlayed` says since when.
    */
   idle?: boolean;
+  /** Kiming's: rated, but too unsurely to be given a number yet; `deviation` says by how much. */
+  unsure?: boolean;
+  /** Kiming's: its players have since played for another team, by this name: no place either. */
+  gone?: string;
+  /** Kiming's: a result of theirs is kept for later, so the figures are not said. */
+  kept?: boolean;
+  /** Kiming's, in one league's table: the place among all teams of the game. */
+  overall?: number;
   /** Kiming's: it kept only a minority of its line-up, and is within its 10 series since. */
   rebuilt?: boolean;
   /** The rating or the points. */
@@ -92,6 +102,8 @@ export interface Place {
   /** Kiming's live chess rating: FIDE's rating it rests on, and Kiming's change since. */
   fide?: number;
   delta?: number;
+  /** Kiming's overall chess figure: the live ratings it is made of, where they are at hand. */
+  parts?: Partial<Record<"standard" | "rapid" | "blitz", number>>;
 }
 
 export interface System {
@@ -111,6 +123,8 @@ export interface System {
   about?: string;
   /** The day the system was last updated, where it says (YYYY-MM-DD). */
   day?: string;
+  /** A live table: a day in the month of FIDE's list it counts on from. */
+  since?: string;
   /** Ratings are figures; points are counted. */
   unit: "rating" | "points";
   /** Whether the system says how places moved. */
@@ -123,15 +137,13 @@ export interface System {
  * close the top is, two systems side by side), which a greyed place without a number is not.
  */
 export function placedOnly(system: System): System {
-  return system.places.some((p) => p.idle)
-    ? { ...system, places: system.places.filter((p) => !p.idle) }
+  return system.places.some((p) => p.idle || p.unsure)
+    ? { ...system, places: system.places.filter((p) => !p.idle && !p.unsure) }
     : system;
 }
 
 /** What Kiming's own table is called wherever it is offered. */
 export const KIMING_RATING = "Kiming rating";
-/** And what it is, in a line (RATINGS.md §10.4). */
-export const KIMING_ABOUT = "Kiming's own estimate from every map played, updated daily";
 
 const NONE: string[] = [];
 const DAY_AT_END = /\s*·?\s*(\d{4}-\d{2}-\d{2})$/;
@@ -148,7 +160,7 @@ export const FIDE_EVENTS_ABOUT = "Players in Kiming's recent events, by their FI
 
 /** FIDE's three lists, as the tabs show them: standard first, and the one a page opens on. */
 const FIDE_LISTS = [
-  { list: "standard", id: "official", tab: "Standard", speed: "classical" },
+  { list: "standard", id: "official", tab: "Classical", speed: "classical" },
   { list: "rapid", id: "rapid", tab: "Rapid", speed: "rapid" },
   { list: "blitz", id: "blitz", tab: "Blitz", speed: "blitz" },
 ] as const;
@@ -178,7 +190,7 @@ export function fideSystems(top: FideTop): System[] {
       {
         id,
         tab,
-        title: `FIDE ${tab} rating`,
+        title: `FIDE ${speed} rating`,
         keeper: "FIDE",
         speed: list,
         about: fideAbout(speed),
@@ -191,35 +203,44 @@ export function fideSystems(top: FideTop): System[] {
   });
 }
 
+/** The teams of a game's biggest events at hand, no more than one read of ratings answers for. */
+function entrantsOf(atlas: Atlas, game: string): string[] {
+  const big = atlas.world.tournaments.filter(
+    (t) => t.discipline === game && (t.tier === "S" || t.tier === "A"),
+  );
+  return [...new Set(big.flatMap((t) => t.participantIds))].sort().slice(0, 60);
+}
+
 /** Kiming's live tables, as the tabs show them, beside FIDE's: a control each, then overall. */
 const LIVE_TABLES = [
   {
     view: "standard",
     id: "live",
-    tab: "Standard",
-    title: "Kiming live standard rating",
-    about: "FIDE's standard rating with every rated round since",
+    tab: "Classical",
+    title: "Kiming live classical rating",
+    about: "FIDE's classical rating with every rated round since its list",
   },
   {
     view: "rapid",
     id: "live-rapid",
     tab: "Rapid",
     title: "Kiming live rapid rating",
-    about: "FIDE's rapid and standard ratings, half each, with every rated round since",
+    about: "FIDE's rapid rating with every rated game since its list",
   },
   {
     view: "blitz",
     id: "live-blitz",
     tab: "Blitz",
     title: "Kiming live blitz rating",
-    about: "FIDE's blitz and standard ratings, half each, with every rated round since",
+    about: "FIDE's blitz rating with every rated game since its list",
   },
   {
     view: "overall",
     id: "overall",
     tab: "Overall",
     title: "Kiming overall",
-    about: "Classical 4/7, rapid 2/7, blitz 1/7, of the time controls each player is active in",
+    about:
+      "Kiming's own figure across time controls: classical counts four times, rapid twice, blitz once",
   },
 ] as const satisfies readonly {
   view: LiveView;
@@ -233,8 +254,11 @@ const LIVE_TABLES = [
 export const KIMING_LIVE = "Kiming live";
 
 /** Kiming's live chess tables, a system each (RATINGS-V2.md §8.3, §8.6). */
-export function liveSystems(top: ChessLiveTop): System[] {
+export function liveSystems(top: ChessLiveTop, withheld?: Set<string>, since?: string): System[] {
   const players = new Map(top.players.map((p) => [p.id, p]));
+  const live = (["standard", "rapid", "blitz"] as const).map(
+    (view) => [view, new Map(top[view].map((p) => [p.id, p.rating]))] as const,
+  );
   return LIVE_TABLES.flatMap(({ view, id, tab, title, about }) => {
     const places = top[view].map((p): Place => {
       const who = players.get(p.id);
@@ -248,7 +272,11 @@ export function liveSystems(top: ChessLiveTop): System[] {
         image: who?.image,
         country: who?.country,
         fide: p.fide,
-        delta: p.change,
+        ...(withheld?.has(p.id) && { kept: true }),
+        delta: p.fide !== undefined ? p.rating - p.fide : p.change,
+        ...(view === "overall" && {
+          parts: Object.fromEntries(live.map(([k, of]) => [k, of.get(p.id)])),
+        }),
       };
     });
     if (!places.length) return [];
@@ -260,6 +288,7 @@ export function liveSystems(top: ChessLiveTop): System[] {
         keeper: "Kiming",
         speed: view,
         about,
+        since,
         unit: "rating" as const,
         moves: false,
         places,
@@ -298,6 +327,13 @@ export function hasRanking(atlas: Atlas, game: string): boolean {
   );
 }
 
+/** What somebody else's points table counts, in a sentence, where Kiming can say. */
+const OFFICIAL_ABOUT: Partial<Record<string, string>> = {
+  cs2: "Valve's own ranking, which decides who is invited to the Majors: points for the results of the last six months.",
+  trackmania:
+    "Points from the season's official cups: the more and the higher a player finishes, the more points.",
+};
+
 /** Who keeps a game's rankings, in a word each, Kiming first: "Kiming, Valve". */
 export function keepersOf(atlas: Atlas, game: string): string {
   // Chess: Kiming's live ratings beside FIDE's lists (the world's chess list is FIDE's).
@@ -331,6 +367,7 @@ export function rankedGames(atlas: Atlas): DisciplineId[] {
  * A game's systems, Kiming's first, and the board to draw them with: Kiming rates teams the
  * screens have not read, whose marks and pages are looked up here. `waiting` while Kiming's
  * ratings are on their way. With `league`, Kiming's table is that group's teams alone.
+ * `trends`: the weeks behind each rating also on the sample world, for a game's own page.
  * `shown`: how many of Kiming's places the page draws; only those, and the teams the viewer
  * follows, are looked up (their marks, pages and trends), however long the table. `limit`:
  * how much of Kiming's table is read at all (`useTopRatings`); all of it where not given.
@@ -338,24 +375,77 @@ export function rankedGames(atlas: Atlas): DisciplineId[] {
 export function useSystems(
   own: Board,
   game: string,
-  { league, shown, limit }: { league?: string; shown: number; limit?: number },
+  {
+    league,
+    among,
+    shown,
+    limit,
+    trends: wanted = false,
+  }: {
+    league?: string;
+    /** Only the teams of these leagues, numbered among themselves. */
+    among?: ReadonlySet<string>;
+    shown: number;
+    limit?: number;
+    trends?: boolean;
+  },
 ): { systems: System[]; board: Board; waiting: boolean } {
   const best = useTopRatings(game, limit);
   const group = useGroupRatings(game, league);
-  const top: Rated[] | undefined = league ? group : best;
+  const top = useMemo((): TableRated[] | undefined => {
+    if (league) return group;
+    return among ? best?.filter((r) => r.league && among.has(r.league)) : best;
+  }, [league, group, among, best]);
   const { atlas: seen } = own;
+  // Teams known well but without a place are missing from the store's table without a word: the
+  // usual teams of each league, those of the big events at hand (most games have no leagues) and
+  // the viewer's own are asked for by name.
+  const groups = useRatingGroups(game);
+  const asked = useMemo(
+    () =>
+      limit !== undefined || !isRated(game)
+        ? NONE
+        : [
+            ...(groups ?? []).filter((g) => !league || g.key === league).flatMap((g) => g.best),
+            ...(league || game === "lol" ? NONE : entrantsOf(seen, game)),
+            ...seen.world.follows.flatMap((x) =>
+              x.kind === "team" && seen.team(x.id)?.discipline === game ? [x.id] : [],
+            ),
+          ],
+    [groups, league, limit, game, seen],
+  );
+  const named = useRatings(asked);
+  const unsure = useMemo(() => {
+    const listed = new Set(top?.map((r) => r.team));
+    return [...named.values()]
+      .filter(
+        (r) =>
+          r.game === game &&
+          !listed.has(r.team) &&
+          r.rank === undefined &&
+          !r.into &&
+          isStrength(r) &&
+          (!league || r.league === league) &&
+          (!among || (!!r.league && among.has(r.league))) &&
+          own.now - r.lastPlayed < LISTED_DAYS * 86_400_000,
+      )
+      .sort((a, b) => b.rating - a.rating);
+  }, [named, top, game, league, among, own.now]);
   const ids = useMemo(
     () =>
       top
         ? [
             ...top.slice(0, shown).map((r) => r.team),
             ...top.slice(shown).flatMap((r) => (seen.followsCompetitor(r.team) ? [r.team] : [])),
+            ...unsure.map((r) => r.team),
           ]
         : NONE,
-    [top, shown, seen],
+    [top, shown, seen, unsure],
   );
   const archived = useArchived(own.atlas, NONE, ids);
-  const trends = useStrengthHistories(ids, own.now);
+  // On the sample the weeks are worked out in the browser, a game at a time: only where a page
+  // asks for them (a game's own table), not for every game of the Rankings tab at once.
+  const trends = useStrengthHistories(ids, own.now, wanted ? game : undefined);
   const names = useLeagueNames(game);
   const fideTop = useFideTop(game === "chess");
   const liveTop = useChessLiveTop(game === "chess");
@@ -363,42 +453,54 @@ export function useSystems(
   const board = useMemo(() => ({ ...own, atlas }), [own, atlas]);
   const systems = useMemo(() => {
     const out: System[] = [];
+    const part = !!league || !!among;
+    // The greyed ones stand among the placed and take no number.
+    const placed = new Map((top ?? []).filter((r) => !r.idle).map((r, i) => [r.team, i + 1]));
+    const place = (r: { team: string }) => placed.get(r.team) ?? 0;
     if (top?.length)
       out.push({
         id: "kiming",
         tab: KIMING_RATING,
         title: KIMING_RATING,
-        about: KIMING_ABOUT,
+        // What it is, in a line (RATINGS.md §10.4), in the game's own word for what it counts.
+        about: `Kiming's own estimate from every ${atlas.discipline(game as DisciplineId).unit.one} played, updated daily`,
         unit: "rating",
         moves: false,
-        places: top.map((r, i) => ({
+        places: [...top, ...unsure].map((r, i) => ({
           id: r.team,
           name: r.name,
-          rank: r.idle ? 0 : (r.rank ?? i + 1),
+          // In a table of some leagues the numbers are its own; the game's stand beside them.
+          rank: r.idle || i >= top.length ? 0 : part ? place(r) : (r.rank ?? i + 1),
+          ...(part && r.rank !== undefined && { overall: r.rank }),
           ...(r.idle && { idle: true }),
+          ...(i >= top.length && !r.idle && { unsure: true }),
+          ...(r.left && { gone: r.left.name.trim() }),
+          ...((r as TableRated).kept && { kept: true }),
           ...(r.rebuilt && { rebuilt: true }),
           value: r.rating,
           deviation: r.deviation,
           series: r.series,
           lastPlayed: r.lastPlayed,
           league: r.league,
-          leagueName: r.league ? groupName(r.league, names.get(r.league)) : undefined,
+          // A league whose name is not known says nothing as "League".
+          leagueName: r.league && names.has(r.league) ? names.get(r.league) : undefined,
           trend: trends.get(r.team)?.map((p) => p.rating),
         })),
       });
     // For chess FIDE's list is the one somebody else keeps; the sample world has a list of its own.
     const theirs = atlas.world.rankings.find((r) => r.discipline === game && r.entries.length);
     if (theirs && !(game === "chess" && fideTop)) {
-      const title = theirs.title.replace(DAY_AT_END, "");
-      // The sample's chess list stands for FIDE's standard list, beside the live tables.
+      // The sample's chess list stands for FIDE's classical list, beside the live tables.
       const chess = game === "chess" && liveTop;
+      const title = chess ? "FIDE classical rating" : theirs.title.replace(DAY_AT_END, "");
       out.push({
         id: "official",
-        tab: chess ? "Standard" : title.replace(/\s*world\s*/i, " "),
+        tab: chess ? "Classical" : title.replace(/\s*world\s*/i, " "),
         title,
         ...(chess && { keeper: "FIDE", speed: "standard" as const }),
         day: DAY_AT_END.exec(theirs.title)?.[1],
-        unit: "points",
+        about: chess ? undefined : OFFICIAL_ABOUT[game],
+        unit: chess ? "rating" : "points",
         moves: theirs.entries.some((e) => e.change),
         places: theirs.entries.map((e, i) => ({
           id: e.competitorId,
@@ -425,71 +527,13 @@ export function useSystems(
         });
     }
     // Kiming's live tables beside FIDE's, never in their place.
-    if (game === "chess" && liveTop) out.push(...liveSystems(liveTop));
+    if (game === "chess" && liveTop)
+      out.push(...liveSystems(liveTop, withheldOf(seen), fideTop?.day));
     return out;
-  }, [top, atlas, game, trends, names, fideTop, liveTop]);
+  }, [top, unsure, league, among, atlas, game, trends, names, fideTop, liveTop, seen]);
   return {
     systems,
     board,
     waiting: (isRated(game) && top === undefined) || fideTop === undefined || liveTop === undefined,
   };
-}
-
-/** One team's or player's results over a stretch: wins, draws, losses, the latest first. */
-export interface Form {
-  id: string;
-  wins: number;
-  draws: number;
-  losses: number;
-  /** The latest results first, ten at most. */
-  recent: ("W" | "D" | "L")[];
-}
-
-/**
- * Who won most in a game lately, from the finished matches at hand. Results kept to watch later
- * are left out, and so is anyone with such a result: a tally would tell what the scores hide.
- */
-export function formLeaders(atlas: Atlas, game: string, since: number, least = 3): Form[] {
-  const events = new Set(
-    atlas.world.tournaments.filter((t) => t.discipline === game).map((t) => t.id),
-  );
-  const withheld = withheldOf(atlas);
-  const hidden = new Set<string>(withheld);
-  const done: Match[] = [];
-  for (const m of atlas.world.matches) {
-    if (!events.has(m.tournamentId) || m.sides.length !== 2) continue;
-    if (Date.parse(m.scheduledAt) < since) continue;
-    if (m.veiled) {
-      for (const s of m.sides) if (s.competitorId) hidden.add(s.competitorId);
-      continue;
-    }
-    if (m.status === "finished") done.push(m);
-  }
-  done.sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
-  const table = new Map<string, Form>();
-  for (const m of done) {
-    const won = winnerOf(m);
-    if (won === undefined) continue;
-    m.sides.forEach((side, i) => {
-      const id = side.competitorId;
-      if (!id || hidden.has(id)) return;
-      const row = table.get(id) ?? { id, wins: 0, draws: 0, losses: 0, recent: [] };
-      const r = won === "draw" ? "D" : won === i ? "W" : "L";
-      if (r === "W") row.wins++;
-      else if (r === "D") row.draws++;
-      else row.losses++;
-      if (row.recent.length < 10) row.recent.push(r);
-      table.set(id, row);
-    });
-  }
-  const score = (f: Form) => f.wins + f.draws / 2;
-  const played = (f: Form) => f.wins + f.draws + f.losses;
-  return [...table.values()]
-    .filter((f) => played(f) >= least)
-    .sort(
-      (a, b) =>
-        score(b) - score(a) ||
-        score(b) / played(b) - score(a) / played(a) ||
-        a.id.localeCompare(b.id),
-    );
 }

@@ -1,7 +1,7 @@
 import "./pages-you.css";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, LogIn, Settings as Gear, Share, UserRound } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { type Account, useAccount, useDeleteAccount } from "../lib/account";
 import {
   type Alerts,
@@ -21,26 +21,26 @@ import {
   setPrefs,
   usePrefs,
 } from "../lib/prefs";
-import { pinned, useMinute } from "../lib/world";
+import { pinned, useAtlas, useMinute } from "../lib/world";
 import { Switch, kindsFor } from "./alerts";
 import { DeleteAccountRow } from "./delete";
 import { HomeScreenSteps } from "./invite";
-import { SCORES } from "./later";
+import { SCORES, TEAMS } from "./later";
 import { LegalLinks } from "./legal";
 import { Sheet } from "./sheet";
-import { Back } from "./links";
+import { Back, NoData } from "./links";
 import { CardSky } from "./sky";
 import { useTimes } from "./time";
 import { Segmented, TopCard } from "./ui";
 
 const THEMES = [
-  { value: "system", label: "As the device" },
+  { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ] as const satisfies readonly { value: Prefs["theme"]; label: string }[];
 
 const HOURS = [
-  { value: "auto", label: "As the device" },
+  { value: "auto", label: "System" },
   { value: "24", label: "24 hours" },
   { value: "12", label: "12 hours" },
 ] as const satisfies readonly { value: Prefs["hours"]; label: string }[];
@@ -66,6 +66,20 @@ function zones(): string[] {
   } catch {
     return [];
   }
+}
+
+const OF_FOLLOWED =
+  "Of who and what you follow, and of My games. Hidden results show when you tap them.";
+
+/** What hiding the scores of what one follows covers: nothing yet, for who follows nothing. */
+function OfFollowed() {
+  if (useAtlas().world.follows.length) return OF_FOLLOWED;
+  return (
+    <>
+      You follow nothing yet, so every score still shows.{" "}
+      <Link to="/following">Choose what to follow</Link>
+    </>
+  );
 }
 
 /** One setting: its name, a line under it only where the control does not say it, the control. */
@@ -111,7 +125,7 @@ function who(account: Account): string {
     case "out":
       return "Not signed in. What you follow is kept on this device; signing in keeps it the same on every device.";
     case "none":
-      return "This copy of Kiming runs without accounts. What you follow is kept on this device.";
+      return "What you follow is kept on this device. Kiming runs here without accounts, so there are no alerts or calendar feed; a match page adds that one match to your calendar.";
     default:
       return "Looking for your account.";
   }
@@ -254,6 +268,7 @@ function AlertsSignedOut() {
  */
 export function Settings() {
   const prefs = usePrefs();
+  const bare = useContext(NoData);
   const times = useTimes();
   const now = useMinute();
   const account = useAccount();
@@ -311,7 +326,18 @@ export function Settings() {
         Scores
       </h2>
       <div className="bx-panel">
-        <Row name="Hide scores" line="Each match stays hidden until you reveal it.">
+        <Row
+          name="Hide scores"
+          line={
+            prefs.scores !== "followed" ? (
+              "Hidden results show when you tap them."
+            ) : bare ? (
+              OF_FOLLOWED
+            ) : (
+              <OfFollowed />
+            )
+          }
+        >
           <Segmented
             options={SCORES}
             value={prefs.scores}
@@ -319,6 +345,19 @@ export function Settings() {
             label="Hide scores"
           />
         </Row>
+        {prefs.scores === "off" ? null : (
+          <Row
+            name="Hide teams too"
+            line="A later round says “Vitality or NAVI” until you show it. The first round of a bracket and the pairings of a Swiss stage still name their teams."
+          >
+            <Segmented
+              options={TEAMS}
+              value={prefs.teams ? "on" : "off"}
+              onChange={(teams) => setPrefs({ teams: teams === "on" })}
+              label="Hide teams too"
+            />
+          </Row>
+        )}
       </div>
 
       <h2 className="bx-h2">Time</h2>
@@ -341,7 +380,7 @@ export function Settings() {
               value={prefs.zone ?? ""}
               onChange={(e) => setPrefs({ zone: e.target.value || null })}
             >
-              <option value="">As the device ({device})</option>
+              <option value="">This device ({device})</option>
               {zones().map((z) => (
                 <option key={z} value={z}>
                   {z.replaceAll("_", " ")}
@@ -357,7 +396,16 @@ export function Settings() {
 
       <h2 className="bx-h2">Chess</h2>
       <div className="bx-panel">
-        <Row name="Pieces">
+        <Row
+          name="Pieces"
+          line={
+            <span className="bx-set-men" data-board={prefs.board} aria-hidden>
+              {["wK", "wQ", "wN", "bB", "bP"].map((man) => (
+                <img key={man} src={`/chessmen/${prefs.pieces}/${man}.svg`} alt="" />
+              ))}
+            </span>
+          }
+        >
           <Segmented
             options={PIECE_SETS}
             value={prefs.pieces}
@@ -365,7 +413,7 @@ export function Settings() {
             label="Pieces"
           />
         </Row>
-        <Row name="Board">
+        <Row name="Board" line={BOARD_NAMES[prefs.board]}>
           <div className="bx-set-sws" role="group" aria-label="Board">
             {BOARDS.map((name) => (
               <button
@@ -382,7 +430,7 @@ export function Settings() {
         </Row>
       </div>
 
-      <h2 className="bx-h2">The data</h2>
+      <h2 className="bx-h2">About Kiming</h2>
       <div className="bx-panel bx-set-text">
         {pinned() ? (
           <p>

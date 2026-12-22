@@ -225,7 +225,12 @@ export function replayOf(match: Match, prefer?: string): Replay | undefined {
     const game = match.veiled ? 0 : match.games.indexOf(first as GameResult);
     return { kind: "recording", recording, game: Math.max(0, game) };
   }
-  const page = streamsOf(match).find((b) => b.replay);
+  const want = languageOf(prefer);
+  const pages = streamsOf(match).filter((b) => b.replay);
+  const page =
+    pages.find((b) => want && languageOf(b.language) === want) ??
+    pages.find((b) => languageOf(b.language) === "en") ??
+    pages[0];
   return page ? { kind: "page", broadcast: page } : undefined;
 }
 

@@ -4,12 +4,13 @@ import {
   MATE,
   type Match,
   embedOf,
-  mainStream,
+  formatPoints,
   replayChess,
+  seriesScore,
   winnerOf,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, EyeOff, Maximize2, Play, Volume2, VolumeX } from "lucide-react";
+import { ArrowUpRight, Maximize2, Play, Volume2, VolumeX } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -28,8 +29,10 @@ import { Board as ChessBoard } from "./chess/board";
 import { ChessGame, type Seat } from "./chess/game";
 import { chances, clock } from "./chess/judge";
 import { type Man, follow, setUp } from "./chess/men";
+import { HowItGoes } from "./match";
 import type { MatchView, SideView } from "./model";
-import { Disc, Flag, Later, Ping, Tick } from "./ui";
+import { broadcastOf, platformOf } from "./streams";
+import { Disc, Dots, Flag, GameIcon, Later, OnSky, Ping, Tick } from "./ui";
 
 /*
  * The pieces of the multi-view: a board of chess or a match of a team game as a tile, small
@@ -148,7 +151,7 @@ function SeatLine({
     <div className="wv-seat">
       <Flag country={player?.country} keep />
       {player?.title ? <i>{player.title}</i> : null}
-      <b>{side?.name ?? "TBD"}</b>
+      <b>{side?.name ?? "To be decided"}</b>
       {player?.rating ? <small>{player.rating.value}</small> : null}
       {children}
     </div>
@@ -172,13 +175,15 @@ function useFresh(value: string | undefined): boolean {
 }
 
 /** How far the bar fills for White, from 0 to 100. */
-function shareOf(pawns: number | undefined): number {
-  if (pawns === undefined) return 50;
+function shareOf(pawns: number): number {
   if (Math.abs(pawns) >= MATE) return pawns > 0 ? 100 : 0;
   return 50 + 50 * chances(pawns);
 }
 
-/** The tools on a tile, over its corner: open the match, take it off the screen. */
+/**
+ * The tools on a tile, at the end of its foot: open the match, take it off the screen. By touch,
+ * where they are always there, the tile itself leads to the game and from there to its page.
+ */
 function TileTools({
   match,
   name,
@@ -197,20 +202,20 @@ function TileTools({
         to="/match/$matchId"
         params={{ matchId: match.id }}
         className="wv-tool"
+        data-word="open"
         aria-label={`Open ${name}`}
-        title="Open the match"
       >
-        <ArrowUpRight size={15} aria-hidden />
+        Open
       </Link>
       {onHide ? (
         <button
           type="button"
           className="wv-tool"
+          data-word=""
           onClick={onHide}
           aria-label={`Hide ${name}`}
-          title="Hide from this view"
         >
-          <EyeOff size={15} aria-hidden />
+          Hide
         </button>
       ) : null}
     </div>
@@ -219,7 +224,7 @@ function TileTools({
 
 function nameOfView(view: MatchView): string {
   const [a, b] = view.sides;
-  return a && b && !view.solo ? `${a.name} v ${b.name}` : view.tournament.name;
+  return a && b && !view.solo ? `${a.name} vs ${b.name}` : view.tournament.name;
 }
 
 interface TileProps {
@@ -268,16 +273,28 @@ export const ChessTile = memo(
         data-fresh={fresh ? "" : undefined}
         data-on={board.atlas.isFollowed(match) ? "" : undefined}
       >
-        <button type="button" className="wv-hit" onClick={onFocus} aria-label={`Focus ${name}`} />
+        <button
+          type="button"
+          className="wv-hit"
+          data-match={match.id}
+          onClick={onFocus}
+          aria-label={`Focus ${name}`}
+        />
         {seat(black, 1)}
         <div className="wv-boardrow">
-          <span
-            className="wv-eval"
-            style={{ "--w": `${shareOf(position.judged)}%` } as CSSProperties}
-            aria-hidden
-          >
-            <i />
-          </span>
+          {/* Without a judgement the bar's place is empty: one half full would say the game is
+              level. */}
+          {position.judged === undefined ? (
+            <span className="wv-eval" data-none="" aria-hidden />
+          ) : (
+            <span
+              className="wv-eval"
+              style={{ "--w": `${shareOf(position.judged)}%` } as CSSProperties}
+              aria-hidden
+            >
+              <i />
+            </span>
+          )}
           <div className="bx-chess wv-cb" data-board={prefs.board}>
             <ChessBoard
               men={position.men}
@@ -289,7 +306,7 @@ export const ChessTile = memo(
             {result ? <span className="wv-result">{result}</span> : null}
             {view.veiled && match.status !== "scheduled" ? (
               <span className="wv-veil">
-                <Later size="s" id={match.id} />
+                <Later size={mini ? "s" : "m"} id={match.id} />
               </span>
             ) : null}
           </div>
@@ -300,9 +317,14 @@ export const ChessTile = memo(
           <span>
             {many ? `${game?.label ?? `Game ${index + 1}`} · ` : ""}
             {live
-              ? position.plies
-                ? `move ${Math.floor(position.plies / 2) + 1}`
-                : "starting"
+              ? view.veiled
+                ? "live"
+                : position.plies
+                  ? `move ${Math.floor(position.plies / 2) + 1}`
+                  : // Its moves are not in yet, or none has been played.
+                    game?.chess?.fen && !game.chess.fen.startsWith("rnbqkbnr/pppppppp/")
+                    ? "live"
+                    : "starting"
               : result
                 ? position.plies
                   ? `${Math.ceil(position.plies / 2)} moves`
@@ -311,8 +333,8 @@ export const ChessTile = memo(
                   ? board.times.clock(match.scheduledAt)
                   : ""}
           </span>
+          {mini ? null : <TileTools match={match} name={name} onHide={onHide} />}
         </div>
-        {mini ? null : <TileTools match={match} name={name} onHide={onHide} />}
       </article>
     );
   },
@@ -349,17 +371,18 @@ export function ChessFocus({ match, board }: { match: Match; board: Board }) {
         : match.status === "scheduled"
           ? `Starts ${board.times.clock(match.scheduledAt)}`
           : "";
-  if (!game || view.veiled)
-    return (
-      <div className="wv-none">
-        {view.veiled ? <Later id={match.id} /> : <p>No move has been made yet.</p>}
-      </div>
-    );
-  // Only the position is known, not the moves to it: the board as the store last had it.
-  if (!game.moves?.length && game.chess?.fen)
+  // Only the position is known, not the moves to it: the board as the store last had it. With
+  // its result hidden the board is blurred between the two names, as on the wall.
+  if (view.veiled || (game && !game.moves?.length && game.chess?.fen))
     return (
       <div className="wv-fenfocus">
         <ChessTile match={match} board={board} onFocus={() => {}} />
+      </div>
+    );
+  if (!game)
+    return (
+      <div className="wv-none">
+        <p>No move has been made yet.</p>
       </div>
     );
   const won = game.status === "finished" && game.winner !== undefined ? game.winner : undefined;
@@ -390,13 +413,8 @@ function host(): string {
  * The player for a match's main broadcast at a width, muted or not, or undefined where it
  * cannot play in the page (no broadcast, a platform without a player, Twitch under 400 px).
  */
-/** The broadcast a match is watched on here: its main one, in the viewer language where it has one. */
-function streamItem(match: Match) {
-  return mainStream(match, typeof navigator === "undefined" ? "en" : navigator.language);
-}
-
 export function streamOf(match: Match, width: number, muted: boolean): string | undefined {
-  const item = streamItem(match);
+  const item = broadcastOf(match);
   if (!item) return undefined;
   const embed = embedOf(item, host());
   if (!embed || (embed.minWidth && width < embed.minWidth)) return undefined;
@@ -410,53 +428,87 @@ export function streamOf(match: Match, width: number, muted: boolean): string | 
 
 /** Whether a match has a broadcast at all, played here or not. */
 export function hasStream(match: Match): boolean {
-  return !!streamItem(match);
+  return !!broadcastOf(match);
+}
+
+/**
+ * What a tile leads with: the series (maps or games won) wherever the match is one, so that
+ * every tile's large figure means the same; a single game leads with its own score.
+ */
+export function leadOf(view: MatchView): string[] {
+  const { match } = view;
+  if (match.bestOf > 1) return seriesScore(match).map(formatPoints);
+  return view.headline;
+}
+
+/**
+ * The game being played, under the series: which it is with its own score ("Anubis 9–7",
+ * "Game 4 3–2"), then where it stands ("round 17", "1:12").
+ */
+function innerOf(view: MatchView): [string, string] {
+  const { match, game } = view;
+  const where = view.status.replace(/^Live( · )?/, "");
+  if (!view.live || !game || match.bestOf < 2) return ["", where];
+  const parts = where.split(" · ");
+  // The status names the game again ("game 4 · 27:12"): it is said once, by its label.
+  if (/^(game|map) \d+$/i.test(parts[0] ?? "")) parts.shift();
+  return [[game.label, game.scores?.join("–")].filter(Boolean).join(" "), parts.join(" ")];
 }
 
 /** The score of a match, as large as it is drawn: the series, or the field's leaders. */
 function Scoreboard({ view, board, big }: { view: MatchView; board: Board; big?: boolean }) {
   const { match, sides } = view;
   const [a, b] = sides;
-  const where = view.status.replace(/^Live( · )?/, "");
+  const hidden = view.veiled && match.status !== "scheduled";
   if (view.solo || !a || !b) {
     const leaders = view.standings.slice(0, big ? 6 : 4);
+    const where = view.status.replace(/^Live( · )?/, "");
+    // Before the first round is over everyone has nought, which says nothing about anyone.
+    const counted = view.standings.some((s) => s.points);
     return (
       <div className="wv-field">
         {leaders.map((s, i) => (
           <div key={s.side.id ?? i}>
-            <span>{view.veiled ? "" : i + 1}</span>
+            <span>{view.veiled || !counted ? "" : i + 1}</span>
             <Disc side={s.side} size={big ? 26 : 20} />
             <b>{s.side.name}</b>
-            {view.veiled ? null : <em>{s.points}</em>}
+            {view.veiled || !counted ? null : <em>{s.points}</em>}
           </div>
         ))}
-        {where ? <small>{where}</small> : null}
+        {hidden ? (
+          <small className="wv-field-later">
+            <Later size="m" id={match.id} />
+          </small>
+        ) : where ? (
+          <small>{where}</small>
+        ) : null}
       </div>
     );
   }
-  const won = match.status === "finished" ? winnerOf(match) : undefined;
   // Each side lights the sky of the screen it stands on, as on the Live page's card.
   const lit = sideLights(view, board);
-  const figure =
-    view.veiled && match.status !== "scheduled" ? (
-      <Later size={big ? "l" : "m"} id={match.id} />
-    ) : match.status === "scheduled" && !view.resumes ? (
-      <span className="wv-time">{board.times.clock(match.scheduledAt)}</span>
-    ) : view.headline.length === 2 ? (
-      <span className="wv-num">
-        {view.live ? <Tick>{view.headline[0] ?? ""}</Tick> : view.headline[0]}
-        <i>:</i>
-        {view.live ? <Tick>{view.headline[1] ?? ""}</Tick> : view.headline[1]}
-      </span>
-    ) : (
-      <span className="wv-words">{view.headline.join(" ")}</span>
-    );
+  const won = match.status === "finished" && !view.veiled ? winnerOf(match) : undefined;
+  const lead = leadOf(view);
+  const [inner, at] = hidden ? ["", ""] : innerOf(view);
+  const figure = hidden ? (
+    <Later size={big ? "l" : "m"} id={match.id} />
+  ) : match.status === "scheduled" && !view.resumes ? (
+    <span className="wv-time">{board.times.clock(match.scheduledAt)}</span>
+  ) : lead.length === 2 ? (
+    <span className="wv-num">
+      {view.live ? <Tick>{lead[0] ?? ""}</Tick> : lead[0]}
+      <i>:</i>
+      {view.live ? <Tick>{lead[1] ?? ""}</Tick> : lead[1]}
+    </span>
+  ) : (
+    <span className="wv-words">{lead.join(" ")}</span>
+  );
   const side = (s: SideView, index: number) => (
     <span className="wv-side" data-lost={typeof won === "number" && won !== index ? "" : undefined}>
       <span className="wv-light" {...lit[index]}>
         <Disc side={s} size={big ? 64 : 40} />
       </span>
-      <b>{big ? s.name : s.label}</b>
+      <b data-open={s.id ? undefined : ""}>{s.name}</b>
     </span>
   );
   return (
@@ -464,19 +516,37 @@ function Scoreboard({ view, board, big }: { view: MatchView; board: Board; big?:
       {side(a, 0)}
       <span className="wv-mid">
         {figure}
-        {where ? <small>{where}</small> : null}
+        {inner || at ? (
+          <small>
+            {inner ? <b>{inner}</b> : null}
+            {at ? <span>{at}</span> : null}
+          </small>
+        ) : null}
       </span>
       {side(b, 1)}
     </div>
   );
 }
 
-/** The maps or games of a series as small marks: what is done, what is on, what may come. */
-function Maps({ view }: { view: MatchView }) {
+/**
+ * The maps or games of a series, small: what is done, what is on, what may come. Games known
+ * only by their number are a dot each, in the colour of whoever won; maps are named. `full`
+ * (a game in focus, where there is room) writes every one out with its score.
+ */
+function Maps({ view, full }: { view: MatchView; full?: boolean }) {
   const { match, sides } = view;
   if (view.solo || view.veiled || match.games.length < 2 || match.games.length > 7) return null;
+  const numbered = match.games.every((g) => /^(Map|Game) \d+$/.test(g.label));
+  if (!full && numbered)
+    return (
+      <div className="wv-dots">
+        <Dots dots={view.series} sides={sides} size={11} gap={6} fix center />
+      </div>
+    );
+  // Three maps have room for their scores on a tile; five do not.
+  const scores = full || match.games.length <= 3;
   return (
-    <div className="wv-maps">
+    <div className="wv-maps" data-full={full ? "" : undefined}>
       {match.games.map((g, i) => {
         const won = typeof g.winner === "number" ? sides[g.winner] : undefined;
         return (
@@ -486,8 +556,8 @@ function Maps({ view }: { view: MatchView }) {
             title={g.label}
           >
             {won ? <i style={{ background: won.color }} /> : null}
-            {g.label.replace(/^(Map|Game) /, "")}
-            {g.scores && g.status !== "scheduled" ? <b>{g.scores.join("–")}</b> : null}
+            {g.label}
+            {scores && g.scores && g.status !== "scheduled" ? <b>{g.scores.join("–")}</b> : null}
           </span>
         );
       })}
@@ -545,75 +615,81 @@ export function MatchTile({
             <button
               type="button"
               className="wv-hit"
+              data-match={match.id}
               onClick={onFocus}
               aria-label={`Focus ${name}`}
             />
-            <Scoreboard view={view} board={board} />
+            <OnSky value>
+              <Scoreboard view={view} board={board} />
+            </OnSky>
             {mini ? null : <Maps view={view} />}
           </>
         )}
       </div>
       <div className="wv-bar">
         {view.live ? <Ping /> : null}
+        <GameIcon game={view.discipline.id} size={mini ? 13 : 15} />
+        {/* The game and the part of the event; the event itself is the heading over the tile. */}
         <span className="wv-where">
-          <b>{view.tournament.short || view.tournament.name}</b>
+          <b>{mini ? view.discipline.short : view.discipline.name}</b>
           <small>{view.where}</small>
         </span>
-        {src || mini ? (
+        {src ? (
           <span className="wv-mini-score">
-            {view.veiled ? <Later size="s" id={match.id} /> : view.headline.join(":")}
+            {view.veiled ? <Later size="s" id={match.id} /> : leadOf(view).join(":")}
           </span>
         ) : null}
+        {mini ? null : (
+          <TileTools match={match} name={name} onHide={onHide}>
+            {src ? (
+              <button
+                type="button"
+                className="wv-tool"
+                onClick={onSound}
+                aria-label={sound ? "Mute" : "Sound on"}
+                title={sound ? "Mute" : "Sound on"}
+              >
+                {sound ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />}
+              </button>
+            ) : null}
+            {src ? (
+              <button
+                type="button"
+                className="wv-tool"
+                onClick={onFocus}
+                aria-label={`Focus ${name}`}
+                title="Focus"
+              >
+                <Maximize2 size={14} aria-hidden />
+              </button>
+            ) : null}
+            {can ? (
+              <button
+                type="button"
+                className="wv-tool"
+                data-k={src ? "on" : undefined}
+                onClick={() => onPlay(!src)}
+                aria-label={src ? "Stop the broadcast" : "Play the broadcast"}
+                title={src ? "Stop the broadcast" : "Play the broadcast"}
+              >
+                <Play size={14} aria-hidden data-fill="" />
+              </button>
+            ) : elsewhere ? (
+              <a
+                className="wv-tool"
+                data-word=""
+                href={broadcastOf(match)!.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Watch on ${platformOf(broadcastOf(match)!)}`}
+              >
+                {platformOf(broadcastOf(match)!)}
+                <ArrowUpRight size={14} aria-hidden />
+              </a>
+            ) : null}
+          </TileTools>
+        )}
       </div>
-      {mini ? null : (
-        <TileTools match={match} name={name} onHide={onHide}>
-          {src ? (
-            <button
-              type="button"
-              className="wv-tool"
-              onClick={onSound}
-              aria-label={sound ? "Mute" : "Sound on"}
-              title={sound ? "Mute" : "Sound on"}
-            >
-              {sound ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />}
-            </button>
-          ) : null}
-          {src ? (
-            <button
-              type="button"
-              className="wv-tool"
-              onClick={onFocus}
-              aria-label={`Focus ${name}`}
-              title="Focus"
-            >
-              <Maximize2 size={14} aria-hidden />
-            </button>
-          ) : null}
-          {can ? (
-            <button
-              type="button"
-              className="wv-tool"
-              data-k={src ? "on" : undefined}
-              onClick={() => onPlay(!src)}
-              aria-label={src ? "Stop the broadcast" : "Play the broadcast"}
-              title={src ? "Stop the broadcast" : "Play the broadcast"}
-            >
-              <Play size={14} aria-hidden data-fill="" />
-            </button>
-          ) : elsewhere ? (
-            <a
-              className="wv-tool"
-              href={streamItem(match)!.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Watch the broadcast on its own site"
-              title="Watch on its own site"
-            >
-              <Play size={14} aria-hidden />
-            </a>
-          ) : null}
-        </TileTools>
-      )}
     </article>
   );
 }
@@ -647,8 +723,10 @@ export function MatchFocus({
           view={view}
           board={board}
           size={room ? "stage" : "row"}
+          chips={view.veiled}
           onWatch={streamOf(match, width, false) ? () => onPlay(true) : undefined}
         />
+        <HowItGoes view={view} />
       </div>
     );
   return (
@@ -663,7 +741,7 @@ export function MatchFocus({
         />
       </div>
       <Scoreboard view={view} board={board} />
-      <Maps view={view} />
+      <HowItGoes view={view} />
     </div>
   );
 }

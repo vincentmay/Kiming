@@ -54,15 +54,20 @@ export function useBoard(
           .filter((id) => !light.match(id));
       const own = missing(asked ? [asked] : []);
       // The other parts of the same event too (its groups, its knockout), so that the page can
-      // say who went through from one to the next; not where that would be a whole league.
-      const sisters = asked?.series
-        ? missing(
-            light.world.tournaments.filter(
-              (t) =>
-                t.id !== asked.id && t.series === asked.series && t.discipline === asked.discipline,
-            ),
-          )
-        : [];
+      // say who went through from one to the next; not where that would be a whole league. A
+      // team game's series is the league, whose events are their own.
+      const parts = asked && light.discipline(asked.discipline).competitor === "player";
+      const sisters =
+        parts && asked.series
+          ? missing(
+              light.world.tournaments.filter(
+                (t) =>
+                  t.id !== asked.id &&
+                  t.series === asked.series &&
+                  t.discipline === asked.discipline,
+              ),
+            )
+          : [];
       return own.length + sisters.length <= 600 ? [...own, ...sisters] : own;
     }
     if (!side) return [];

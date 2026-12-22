@@ -2,6 +2,7 @@ import type { Team } from "@bearing/domain";
 import { ChevronDown } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import { reachWords, useRecord, useYear } from "../lib/results";
+import { useFold } from "./rows";
 import type { Board } from "./board";
 import { Go } from "./links";
 import { type SideView, sideOf, standIn } from "./model";
@@ -115,7 +116,7 @@ export function YearByYear({
   hide: boolean;
 }) {
   const record = useRecord(team.id);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useFold("yearByYear");
   const [open, setOpen] = useState<number | null>(null);
   const years = record?.years ?? [];
   // A single year is what the page above already says: the record earns its place with two.

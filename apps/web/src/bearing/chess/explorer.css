@@ -1,7 +1,7 @@
 /*
  * Beside a game, what the archive knows of the position on the board: how the games that
  * reached it ended, the moves played from it, the best of them; and where the game itself left
- * known ground. A panel like the engine's, under the moves.
+ * known ground. A panel under the board; across the page its moves and games stand side by side.
  */
 .bx-ex {
   display: grid;
@@ -11,6 +11,26 @@
   background: var(--surface);
   border: 1px solid var(--hair);
   transition: opacity 0.2s var(--out);
+}
+.bx-ex-list {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+@container (min-width: 760px) {
+  .bx-ex {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  .bx-ex > .bx-ex-novelty,
+  .bx-ex > .bx-ex-bar,
+  .bx-ex > .bx-ex-none,
+  .bx-ex > .bx-ex-wait {
+    grid-column: 1 / -1;
+  }
+  .bx-ex-moves {
+    align-content: start;
+  }
 }
 .bx-ex[data-moving] {
   opacity: 0.55;
@@ -66,7 +86,7 @@
 }
 .bx-chess .bx-ex-moves button {
   display: grid;
-  grid-template-columns: 64px 64px minmax(0, 1fr);
+  grid-template-columns: 56px 72px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-height: 34px;

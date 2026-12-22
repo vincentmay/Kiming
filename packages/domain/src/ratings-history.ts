@@ -116,6 +116,11 @@ export interface RatingsEras {
   /** Until this day the game's results are few (its first year): a span before it is marked. */
   thin: number;
   names: Record<string, string>;
+  /**
+   * [year, team, month-ends at #1, month-ends read, teams level with it]; absent from files built
+   * before 2027.
+   */
+  years?: [number, string, number, number, string[]?][];
   /** [team, first month-end, last month-end, dominance in ‰, months of 12 in the top 10]. */
   spans: [string, number, number, number, number][];
   /** [team, first month-end, last month-end, months at #1]. */
@@ -257,6 +262,7 @@ export function buildRatingFiles(input: RatingsInput): RatingsBuild {
   const spans = eras.spans.slice(0, ERAS_KEPT.spans);
   const runs = eras.runs.slice(0, ERAS_KEPT.runs);
   const leads = eras.leads.slice(0, ERAS_KEPT.leads);
+  for (const y of eras.years) for (const team of [y.team, ...(y.level ?? [])]) named.add(team);
   for (const s of spans) named.add(s.team);
   for (const r of runs) named.add(r.team);
   for (const l of leads) named.add(l.team).add(l.over);
@@ -268,6 +274,9 @@ export function buildRatingFiles(input: RatingsInput): RatingsBuild {
     to: monthAts.length ? dayOf(monthAts.at(-1)!) : 0,
     thin: Number.isFinite(first) ? dayOf(first) + 365 : 0,
     names: Object.fromEntries([...named].sort().map((t) => [t, input.teams.get(t)?.name ?? ""])),
+    years: eras.years.map((y) =>
+      y.level ? [y.year, y.team, y.months, y.of, y.level] : [y.year, y.team, y.months, y.of],
+    ),
     spans: spans.map((s) => [
       s.team,
       dayOf(s.from),

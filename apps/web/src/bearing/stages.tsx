@@ -87,36 +87,74 @@ export function CrossTable({
   tournament: Tournament;
   board: Board;
   /** The organiser's order and points, where it publishes a table: they stand over a count. */
-  order?: { competitorId: string; points: number }[];
+  order?: { competitorId: string; points: number; rank: number }[];
 }) {
   const { atlas } = board;
   const counted = roundRobinStandings(atlas, stage, tournament.participantIds);
   const rows = order
     ? order.flatMap((o) => {
         const row = counted.find((r) => r.competitorId === o.competitorId);
-        return row ? [{ ...row, points: o.points }] : [];
+        return row ? [{ ...row, points: o.points, rank: o.rank }] : [];
       })
     : counted;
+  // A column by the surname's first letters, as many as tell it from the others: "Carl", "Caru".
+  const surname = (id: string) => atlas.name(id).split(" ").at(-1) ?? "";
+  const heads = new Map(
+    rows.map(({ competitorId: id }) => {
+      const own = surname(id);
+      const alike = rows.some(
+        (o) => o.competitorId !== id && surname(o.competitorId).slice(0, 3) === own.slice(0, 3),
+      );
+      return [id, own.slice(0, alike ? 4 : 3)];
+    }),
+  );
+  // Each pair's game, the one a result leads to.
+  const games = new Map(
+    stage.rounds
+      .flatMap((r) => r.matchIds.flatMap((id) => atlas.match(id) ?? []))
+      .flatMap((m) => {
+        const [a, b] = m.sides.map((x) => x.competitorId);
+        return [
+          [`${a}|${b}`, m.id],
+          [`${b}|${a}`, m.id],
+        ] as const;
+      }),
+  );
+  // Who is playing whom right now: that cell is not simply still to come.
+  const playing = new Set(
+    stage.rounds
+      .flatMap((r) => r.matchIds.flatMap((id) => atlas.match(id) ?? []))
+      .filter((m) => m.status === "live")
+      .flatMap((m) => {
+        const [a, b] = m.sides.map((x) => x.competitorId);
+        return [`${a}|${b}`, `${b}|${a}`];
+      }),
+  );
   return (
     <div className="bx-xt" style={{ "--n": rows.length } as CSSProperties}>
       <span className="bx-xt-head" />
       <span className="bx-xt-head" />
-      {rows.map((r, i) => (
+      {/* The columns by the surname's first letters: two of one place would share a number. */}
+      {rows.map((r) => (
         <span key={r.competitorId} className="bx-xt-head" title={atlas.name(r.competitorId)}>
-          {i + 1}
+          {heads.get(r.competitorId)}
         </span>
       ))}
       <span className="bx-xt-head" data-end="">
         Pts
       </span>
-      {rows.map((r, i) => (
-        <Go
+      {rows.map((r) => (
+        <div
           key={r.competitorId}
-          to={{ kind: "player", id: r.competitorId }}
           className="bx-xt-row"
           style={{ gridColumn: "1 / -1" } as CSSProperties}
         >
-          <span className="bx-xt-n">{i + 1}</span>
+          <Go
+            to={{ kind: "player", id: r.competitorId }}
+            className="bx-xt-go"
+            aria-label={atlas.name(r.competitorId)}
+          />
+          <span className="bx-xt-n">{r.rank}</span>
           <span className="bx-xt-name">
             <Flag country={atlas.player(r.competitorId)?.country} keep />
             <b>{atlas.name(r.competitorId)}</b>
@@ -138,14 +176,41 @@ export function CrossTable({
               res === undefined || res === null
                 ? undefined
                 : `${atlas.name(r.competitorId)} ${res === 1 ? "beat" : res === 0.5 ? "drew with" : "lost to"} ${atlas.name(o.competitorId)}`;
-            return (
-              <span key={o.competitorId} className="bx-xt-cell" title={words}>
-                <i data-k={k} />
+            const match = games.get(`${r.competitorId}|${o.competitorId}`);
+            const live = playing.has(`${r.competitorId}|${o.competitorId}`);
+            const mark = live ? (
+              <Ping />
+            ) : res === undefined ? null : res === null ? (
+              <i data-k={k} />
+            ) : (
+              <b data-k={k}>{res === 1 ? "1" : res === 0.5 ? "½" : "0"}</b>
+            );
+            return match && (live || words) ? (
+              <Link
+                key={o.competitorId}
+                to="/match/$matchId"
+                params={{ matchId: match }}
+                className="bx-xt-cell"
+                title={words}
+                aria-label={
+                  words ??
+                  `${atlas.name(r.competitorId)} against ${atlas.name(o.competitorId)}, live`
+                }
+              >
+                {mark}
+              </Link>
+            ) : (
+              <span
+                key={o.competitorId}
+                className="bx-xt-cell"
+                data-self={res === undefined ? "" : undefined}
+              >
+                {mark}
               </span>
             );
           })}
           <span className="bx-xt-pts">{formatPoints(r.points)}</span>
-        </Go>
+        </div>
       ))}
     </div>
   );
@@ -162,11 +227,14 @@ export function Heat({
   match,
   board,
   through,
+  focus,
   final = false,
 }: {
   match: Match;
   board: Board;
   through: number;
+  /** Whoever is picked on the event's page: their heats and their line in them are marked. */
+  focus?: string;
   /** The event's last match: its first place is the winner, and nobody goes through. */
   final?: boolean;
 }) {
@@ -185,12 +253,18 @@ export function Heat({
   const hidden = match.status === "scheduled" || view.veiled;
   const lanes = view.standings.length > LANES + 2 ? view.standings.slice(0, LANES) : view.standings;
   const more = view.standings.length - lanes.length;
+  // A heat by points being raced: who would go on as it stands, and who has the points to end
+  // it by winning a round.
+  const racing = view.live && !view.veiled && !race && !times;
+  const limit = view.game?.cup?.limit ?? match.games.find((g) => g.cup)?.cup?.limit;
   const valueOf = (index: number, points: number): string => {
     if (hidden) return "";
     if (times) return raceTime(times[index] ?? -1);
     if (race === "knockout") {
       const at = out.indexOf(index);
-      return at < 0 ? "" : ordinal(left + at + 1);
+      if (at >= 0) return ordinal(left + at + 1);
+      // Over, with several the source never placed: they share the places that are left.
+      return decided ? (left > 1 ? `Top ${left}` : ordinal(1)) : "";
     }
     // A heat whose points the source does not give is told by its places, not by noughts.
     // Its ranking may leave out whoever is still ahead, as a knockout's does: they are counted first.
@@ -207,6 +281,8 @@ export function Heat({
       className="bx-ht"
       data-live={view.live ? "" : undefined}
       data-field={more ? "" : undefined}
+      data-later={match.status === "scheduled" ? "" : undefined}
+      data-on={focus && match.sides.some((side) => side.competitorId === focus) ? "" : undefined}
     >
       <span className="bx-ht-head">
         <b>{heat(board.atlas, match)}</b>
@@ -216,20 +292,28 @@ export function Heat({
             <Later size="s" />
           ) : view.live ? (
             race === "knockout" ? (
-              `${left} of ${match.sides.length} left`
+              `${left} of ${match.sides.length} still in`
             ) : race === "time-attack" ? (
               "Racing"
             ) : (
               `Round ${view.game?.cup?.round ?? ""}`
             )
           ) : decided ? (
-            "Final"
+            "Ended"
           ) : (
             <Meta
-              facts={[
-                fact.lead(board.times.clock(match.scheduledAt)),
-                until(match.scheduledAt, board.now),
-              ]}
+              facts={
+                board.times.dayKey(match.scheduledAt) === board.times.dayKey(board.now)
+                  ? [
+                      fact.lead(board.times.clock(match.scheduledAt)),
+                      until(match.scheduledAt, board.now),
+                    ]
+                  : [
+                      fact.lead(
+                        `${board.times.day(match.scheduledAt, board.now)}, ${board.times.clock(match.scheduledAt)}`,
+                      ),
+                    ]
+              }
             />
           )}
         </span>
@@ -238,21 +322,38 @@ export function Heat({
         // The winner only where it is known: a source may stop before the last are placed.
         const won = decided && final && winnerOf(match) === index;
         const on = decided && !final && marks && place < through;
+        const ahead = racing && !final && marks && place < through && points > 0;
+        const point = racing && limit !== undefined && points >= limit;
         return (
           <span
             key={index}
             className="bx-ht-lane"
             data-open={side.id ? undefined : ""}
-            data-through={won || on ? "" : undefined}
+            data-on={focus && side.id === focus ? "" : undefined}
+            data-through={won || on ? "" : ahead ? "now" : undefined}
           >
             <Disc side={side} size={22} />
             <b>{side.name}</b>
-            <small>{won ? "winner" : on ? "through" : ""}</small>
+            <small data-k={point ? "point" : undefined}>
+              {won
+                ? "Winner"
+                : on
+                  ? "Through"
+                  : point
+                    ? "Match point"
+                    : ahead
+                      ? "In as it stands"
+                      : ""}
+            </small>
             <span>{valueOf(index, points)}</span>
           </span>
         );
       })}
-      {more ? <span className="bx-ht-more">and {more} more</span> : null}
+      {more ? (
+        <span className="bx-ht-more">
+          All {lanes.length + more} {match.sides.length > 32 ? "drivers" : "players"}
+        </span>
+      ) : null}
     </Link>
   );
 }

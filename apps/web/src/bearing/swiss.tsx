@@ -1,6 +1,7 @@
 import { type Bucket, type Match, type Pool, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, Check, X } from "lucide-react";
+import { scoreLine } from "../lib/view";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "./board";
 import { sideOf } from "./model";
@@ -25,8 +26,9 @@ const COLUMN = 150;
 const GAP = 10;
 
 /**
- * What a match at a record decides, as marks and not as a sentence: an arrow up where its
- * winner goes through, a cross where its loser goes out.
+ * What a match at a record decides, said of the match and not of the record: its winner goes
+ * through, its loser goes out. Nobody at 2–0 is through yet, so the record does not say
+ * "Through"; that word belongs to the boxes of those who are.
  */
 function Says({ says }: { says: Bucket["says"] }) {
   if (!says) return null;
@@ -37,13 +39,13 @@ function Says({ says }: { says: Bucket["says"] }) {
       {up ? (
         <i data-k="go" title="The winner goes through" aria-label="The winner goes through">
           <ArrowUp size={12} strokeWidth={3} aria-hidden />
-          Through
+          Winner through
         </i>
       ) : null}
       {down ? (
         <i data-k="out" title="The loser goes out" aria-label="The loser goes out">
           <X size={12} strokeWidth={3} aria-hidden />
-          Out
+          Loser out
         </i>
       ) : null}
     </span>
@@ -69,7 +71,8 @@ function Tie({
 }) {
   const view = board.view(match);
   const w = winnerOf(match);
-  const score = view.headline.length === 2 ? view.headline : [];
+  // The series' score, as on every plate and list: maps or games won.
+  const score = view.sides.length === 2 ? scoreLine(match).split("–") : [];
   const on = !!pointed && view.sides.some((s) => s.id === pointed);
   return (
     <Link
@@ -107,7 +110,7 @@ function Tie({
           ) : view.live ? (
             "Live"
           ) : (
-            `${board.times.weekday(match.scheduledAt)} ${board.times.clock(match.scheduledAt)}`
+            `${board.times.weekday(match.scheduledAt)} ${board.times.dayOfMonth(match.scheduledAt)}, ${board.times.clock(match.scheduledAt)}`
           )}
         </span>
       )}
@@ -145,7 +148,11 @@ export function RecordsGrid({
   const records = pool.records;
   const columns = records?.columns ?? [];
   const fits = width >= columns.length * COLUMN + (columns.length - 1) * GAP;
-  const each = fits ? (width - (columns.length - 1) * GAP) / columns.length : COLUMN + 18;
+  // Moved sideways, one round is shown whole with most of the next beside it: full names, and
+  // a column cut in half says plainly that there is more that way.
+  const each = fits
+    ? (width - (columns.length - 1) * GAP) / columns.length
+    : Math.max(COLUMN + 18, Math.min(230, (width - 28 - GAP) / 1.7));
   const roomy = each >= 190;
   const byId = new Map(pool.matches.map((m) => [m.id, m]));
   const pointed = hovered ?? focus;
@@ -155,12 +162,29 @@ export function RecordsGrid({
   const current = columns.findIndex((c) =>
     c.buckets.some((b) => b.open > 0 || b.matchIds.some((id) => open(byId.get(id)))),
   );
+  // Whoever is followed through the event is brought into view: the column they stand in now.
+  const followedAt = focus
+    ? columns.findLastIndex(
+        (c) =>
+          c.through.includes(focus) ||
+          c.out.includes(focus) ||
+          c.buckets.some(
+            (b) =>
+              b.waiting.includes(focus) ||
+              b.matchIds.some((id) => byId.get(id)?.sides.some((s) => s.competitorId === focus)),
+          ),
+      )
+    : -1;
+  const rest = followedAt >= 0 ? followedAt : Math.max(0, current);
+  const settled = useRef(false);
   // Moved sideways on a narrow screen, the grid starts at the round being played.
   useLayoutEffect(() => {
     const box = frame.current;
-    if (!box || fits || current < 1 || !width) return;
-    box.scrollLeft = current * (each + GAP) - 14;
-  }, [fits, current, each, width]);
+    if (!box || fits || !width) return;
+    const still = !settled.current || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    settled.current = true;
+    box.scrollTo({ left: rest * (each + GAP), behavior: still ? "auto" : "smooth" });
+  }, [fits, rest, each, width]);
 
   if (!records) return null;
   const chip = (id: string, waits = false) => {

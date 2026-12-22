@@ -61,6 +61,10 @@
   scroll-snap-align: start;
   pointer-events: none;
 }
+/* The end of the bracket: where one that is over opens, on its final. */
+.bx-br-snap[data-end] {
+  scroll-snap-align: end;
+}
 .bx-br-part {
   min-width: 0;
 }
@@ -96,6 +100,12 @@
   text-overflow: ellipsis;
 }
 /* The match for third place stands apart: a hairline over its name sets it off the final. */
+.bx-br-round > small {
+  margin-left: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink3);
+}
 .bx-br-round[data-k="third"] {
   padding-top: 8px;
   border-top: 1px solid var(--hair);
@@ -170,7 +180,7 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
-  padding: 0 6px 0 12px;
+  padding: 0 2px 0 12px;
 }
 .bx-br-side b {
   flex: 0 1 auto;
@@ -235,7 +245,7 @@
 .bx-br-open {
   grid-area: 1 / 2 / 3 / 3;
   margin: -6px 0;
-  min-width: 44px;
+  min-width: 32px;
   display: grid;
   grid-template: 34px 34px / auto;
   grid-auto-flow: column;
@@ -244,7 +254,7 @@
   align-items: center;
   justify-items: end;
   column-gap: 7px;
-  padding: 0 14px 0 8px;
+  padding: 0 12px 0 4px;
 }
 .bx-br-num {
   grid-area: 1 / 1;
@@ -279,6 +289,14 @@
   font-weight: 800;
   color: var(--ink);
 }
+/* What the plate is called where another waits for its winner: "QF1". */
+.bx-br-when > i {
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 750;
+  color: var(--ink3);
+}
 .bx-br-open > .bx-ping {
   grid-area: 1 / 2 / 3 / 3;
   color: var(--accent);
@@ -296,4 +314,23 @@
     min-width: 36px;
     padding: 0 11px 0 4px;
   }
+}
+
+/* The game being played, small beside the series score: its name above, its score below. */
+.bx-br-game {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  padding-right: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--accent);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-br-game b {
+  font-weight: 800;
 }

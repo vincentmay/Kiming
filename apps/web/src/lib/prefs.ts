@@ -22,6 +22,15 @@ export interface Prefs {
    * follow, or every one (`lib/later.ts`).
    */
   scores: HideScores;
+  /**
+   * While scores are hidden, whether later rounds also keep back who came through a hidden
+   * result ("Vitality or NAVI"): a name in a semifinal tells how the quarterfinal went.
+   */
+  teams: boolean;
+  /** Matches the viewer had name who plays while their scores stay hidden; the latest last. */
+  named: string[];
+  /** The language recordings were last chosen in, as a tag ("en"); empty before any choice. */
+  spoken: string;
 }
 
 export const HIDES = ["off", "followed", "all"] as const;
@@ -42,6 +51,9 @@ const DEFAULTS: Prefs = {
   engine: true,
   hint: false,
   scores: "off",
+  teams: true,
+  named: [],
+  spoken: "",
 };
 const listeners = new Set<() => void>();
 let current: Prefs | null = null;
@@ -55,6 +67,9 @@ function load(): Prefs {
       if (!BOARDS.includes(kept.board)) kept.board = DEFAULTS.board;
       if (!PIECES.includes(kept.pieces)) kept.pieces = DEFAULTS.pieces;
       if (!HIDES.includes(kept.scores)) kept.scores = DEFAULTS.scores;
+      if (typeof kept.teams !== "boolean") kept.teams = DEFAULTS.teams;
+      if (!Array.isArray(kept.named)) kept.named = DEFAULTS.named;
+      if (typeof kept.spoken !== "string") kept.spoken = DEFAULTS.spoken;
       return kept;
     }
   } catch {
@@ -75,6 +90,11 @@ export function usePrefs(): Prefs {
   );
 }
 
+/** The settings as they stand, for a function that is no component; its caller subscribes. */
+export function prefsNow(): Prefs {
+  return (current ??= load());
+}
+
 export function setPrefs(change: Partial<Prefs>) {
   current = { ...(current ?? load()), ...change };
   try {
@@ -83,4 +103,10 @@ export function setPrefs(change: Partial<Prefs>) {
     // Not remembered; still applies for this visit.
   }
   for (const l of listeners) l();
+}
+
+/** Who plays a match is shown from now on, though its score stays hidden. */
+export function nameSides(match: string) {
+  const { named } = prefsNow();
+  if (!named.includes(match)) setPrefs({ named: [...named, match].slice(-60) });
 }

@@ -1,11 +1,21 @@
-import { type Match, type Pool, type Round, type TreeRead, treeWinner } from "@bearing/domain";
+import {
+  type Match,
+  type Pool,
+  type Round,
+  type TreeRead,
+  dateRange,
+  treeWinner,
+} from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownRight, ArrowRight } from "lucide-react";
+import { scoreLine } from "../lib/view";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "./board";
-import { type Placed, decided, feedsOf } from "./bracket-feeds";
+import type { SideView } from "./model";
+import { type Feed, type Placed, decided, feedsOf, plainCode } from "./bracket-feeds";
 import { useWidth } from "./swiss";
 import { Disc, Later, Ping, Tick, revealed } from "./ui";
+import { FateMark } from "./way";
 import "./pages-bracket.css";
 
 /**
@@ -57,6 +67,22 @@ function layOut(
     }))
     .filter((r) => r.matches.length)
     .flatMap(apart(next));
+  // The first round stands in the order its winners meet again, whatever order it was filed in:
+  // walked back from the last match, each match after the ones that feed it.
+  const every = rounds.flatMap((r) => r.matches);
+  if (every.some(next)) {
+    const met = new Set<string>();
+    const seats: string[] = [];
+    const visit = (m: Match) => {
+      if (met.has(m.id)) return;
+      met.add(m.id);
+      for (const from of every) if (next(from) === m.id) visit(from);
+      seats.push(m.id);
+    };
+    for (const r of [...rounds].reverse()) r.matches.forEach(visit);
+    const seat = (m: Match) => seats.indexOf(m.id);
+    rounds[0]!.matches = [...rounds[0]!.matches].sort((x, y) => seat(x) - seat(y));
+  }
   const placed = new Map<string, Placed>();
   rounds.forEach((round, column) => {
     const before = rounds[column - 1]?.matches ?? [];
@@ -131,13 +157,21 @@ function apart(next: (m: Match) => string | undefined) {
       return d;
     };
     const deepest = Math.max(...r.matches.map((m) => depthOf(m)));
-    if (!ids.size || deepest < 1) return [r];
+    // A lower bracket's first round is often filed as "Round" alone.
+    if (!ids.size || deepest < 1)
+      return [/^round$/i.test(r.round.name) ? { ...r, round: { ...r.round, name: "Round 1" } } : r];
     const bare = r.round.name.replace(/\s*\d+\s*$/, "");
     return Array.from({ length: deepest + 1 }, (_, d) => ({
       round: { ...r.round, id: `${r.round.id}:${d}`, name: `${bare} ${d + 1}` },
       matches: r.matches.filter((m) => depth.get(m.id) === d),
     }));
   };
+}
+
+/** The days a round was played on, by the viewer's clock: "12 Nov", "12 – 13 Nov". */
+function days(matches: Match[], board: Board): string {
+  const all = matches.map((m) => board.times.dayKey(m.scheduledAt)).sort();
+  return dateRange(all[0]!, all.at(-1)!);
 }
 
 /**
@@ -148,13 +182,14 @@ function apart(next: (m: Match) => string | undefined) {
 function nameAll(parts: Part[]): Map<string, string> {
   const named = new Map<string, string>();
   const rounds = parts.flatMap((p) => p.rounds.map((r) => ({ ...r, part: p })));
-  const base = (r: Round) => r.short || r.name.slice(0, 3).toUpperCase();
+  const base = (r: Round) => plainCode(r.short) || r.name.slice(0, 3).toUpperCase();
   const count = new Map<string, number>();
   for (const r of rounds) count.set(base(r.round), (count.get(base(r.round)) ?? 0) + 1);
   const seen = new Map<string, number>();
   for (const r of rounds) {
     let code = base(r.round);
-    if ((count.get(code) ?? 0) > 1) {
+    // "R1·2" is the second match of round 1: a bare "R2" would be read as round 2.
+    if ((count.get(code) ?? 0) > 1 || /\bR$/.test(code)) {
       const nth = (seen.get(code) ?? 0) + 1;
       seen.set(code, nth);
       code += /(\d+)\s*$/.exec(r.round.name)?.[1] ?? String(nth);
@@ -166,7 +201,8 @@ function nameAll(parts: Part[]): Map<string, string> {
       if (!p) return;
       const n = many ? String(i + 1) : "";
       p.code = n ? `${code}${/\d$/.test(code) ? "·" : ""}${n}` : code;
-      p.title = n ? `${r.round.name} ${n}` : r.round.name;
+      // One of the "Semifinals" is "Semifinal 2".
+      p.title = n ? `${r.round.name.replace(/finals$/i, "final")} ${n}` : r.round.name;
     });
   }
   for (const p of parts)
@@ -205,36 +241,78 @@ export function TreeDrawing({
   const [hovered, setHovered] = useState<string>();
   const pointed = hovered ?? focus;
 
-  const gutter = wide ? 32 : 16;
   // How many columns: a first laying out, at no width, counts the rounds as they are drawn.
   const count = Math.max(
     layOut(tree.upper, 0, tree, board, 0, 0).rounds.length,
-    layOut(tree.lower, 1, tree, board, 0, 0).rounds.length,
+    ...[tree.mid ?? [], tree.lower].map(
+      (rounds) => layOut(rounds, 1, tree, board, 0, 0).rounds.length,
+    ),
     1,
   );
+  // Six rounds side by side stand closer, so that none of them is out of sight.
+  const gutter = !wide ? 16 : count > 5 ? 20 : 32;
   // Every round side by side where they fit at a plate's least width. Where they do not, the
   // bracket moves sideways a round at a time, with as many whole rounds as fit at a good width
   // and the edge of the next one showing; squeezed plates that say "F..." tell nobody anything.
-  const fits = count * TILE_MIN + gutter * (count - 1) <= width;
-  const shown = Math.max(2, Math.floor((width - PEEK + gutter) / (TILE_WANT + gutter)));
+  // Plates still to be played say a day and a time, and need more room beside the names.
+  const least = pool.matches.some((m) => m.status === "scheduled") ? TILE_WANT : TILE_MIN;
+  const fits = count * least + gutter * (count - 1) <= width;
+  // On a phone two rounds side by side leave no room for a name: there one round is shown whole,
+  // with its teams' full names, and a good part of the next beside it.
+  const shown = Math.floor((width - PEEK + gutter) / (TILE_WANT + gutter));
   const tileW = Math.min(
     TILE_MAX,
     fits
       ? (width - gutter * (count - 1)) / count
-      : Math.max(TILE_MIN, (width - PEEK - gutter * (shown - 1)) / shown),
+      : shown < 2
+        ? Math.max(160, width * 0.64)
+        : Math.max(TILE_MIN, (width - PEEK - gutter * (shown - 1)) / shown),
   );
   const canvas = count * tileW + gutter * (count - 1);
   const wider = !!width && canvas > width + 1;
-  // A full name needs room; a narrow column takes the short one. A side that came from another
-  // match names that match beside its own name only where both fit; else the arrow says it.
+  // A full name needs room; a narrow column takes the short one.
   const roomy = tileW >= 160;
-  const named = tileW >= 232;
+  /** Letters a name has room for beside its mark, its figure and a sign. */
+  const letters = Math.floor((tileW - 84) / 7.3);
+  /** A day and a time take more of a plate than a score does. One such plate decides for the
+      whole tree, so that a team goes by one name in all of it. */
+  const timed = pool.matches.some((m) => m.status === "scheduled");
+  const fitting = (side: SideView, taken: boolean) => {
+    // Capitals are wider: "BNK FEARX" takes the room of eleven letters.
+    const long = side.name.length + (side.name.match(/[A-Z]/g)?.length ?? 0) * 0.25;
+    return roomy && long <= letters - (taken ? 3 : 0) ? side.name : side.short || side.label;
+  };
+  /** The match an open side waits for, in as many words as the plate has room for. */
+  const waits = (feed: Feed) => {
+    const word = feed.kind === "lost" ? "Loser" : "Winner";
+    const { code } = feed.from;
+    const full = /^(Mid|Lower) /.test(code) || !double ? code : `Upper ${code}`;
+    const said = full.charAt(0).toLowerCase() + full.slice(1);
+    return [
+      `${word} of ${double ? said : code}`,
+      `${word} ${double ? said : code}`,
+      `${word} ${code}`,
+    ].find((w) => w.length <= letters + 1);
+  };
+  // A side still open: the line into it says of which match, where the words have no room.
+  const open = (words: string, spare = 3) =>
+    words.length <= letters - spare ? words : (/^(Winner|Loser)\b/.exec(words)?.[0] ?? "TBD");
+  // "Winner of Semifinal 2" as the lists of matches say it, where a plate has the room; else
+  // always the same short form, "Winner SF2".
+  const spelled = tileW >= 250;
 
   const double = tree.lower.length > 0;
   const parts = [layOut(tree.upper, 0, tree, board, tileW, gutter, tree.third)];
-  if (double) parts.push(layOut(tree.lower, 1, tree, board, tileW, gutter));
+  if (tree.mid?.length) parts.push(layOut(tree.mid, 1, tree, board, tileW, gutter));
+  if (double) parts.push(layOut(tree.lower, parts.length, tree, board, tileW, gutter));
+  /** The part a defeat in ends it: the lower bracket, where there is one. */
+  const bottom = double ? parts.length - 1 : -1;
   const codes = nameAll(parts);
   const all = parts.flatMap((p) => (p.third ? [...p.placed, p.third] : p.placed));
+  const stage = all.map((p) => p.match);
+  const closed = stage.every((m) => m.status === "finished");
+  const starts = stage.map((m) => m.scheduledAt).sort()[0];
+  const firstMonth = starts ? board.times.month(starts) : "";
   const { into: feeds, flipped } = feedsOf(all, tree, tree.third);
   /** The row a side is drawn in: its own, or the other where the plate is turned over. */
   const rowOf = (m: Match, side: number) => (flipped.has(m.id) ? 1 - side : side);
@@ -255,12 +333,33 @@ export function TreeDrawing({
       }),
     ),
   );
-  const start = Number.isFinite(current) ? current : 0;
+  // Once it is over it is read from its first round on: the final alone would stand in a nearly
+  // empty column, and who won is said over it already.
+  const over = !Number.isFinite(current);
+  const start = over ? 0 : current;
+  // Whoever is followed through the event is brought into view: the round of their latest match.
+  const followedAt = focus
+    ? Math.max(
+        -1,
+        ...parts.flatMap((p) =>
+          p.rounds.flatMap((r, column) =>
+            r.matches.some((m) => m.sides.some((s) => s.competitorId === focus)) ? [column] : [],
+          ),
+        ),
+      )
+    : -1;
+  const rest = followedAt >= 0 ? followedAt : start;
+  const settled = useRef(false);
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el || !wider || start < 1) return;
-    el.scrollLeft = start * (tileW + gutter);
-  }, [wider, start, tileW, gutter]);
+    if (!el || !wider) return;
+    const end = el.scrollWidth - el.clientWidth;
+    const left = Math.min(rest * (tileW + gutter), over ? end : Number.MAX_VALUE);
+    // At first the bracket simply stands there; a pick made later moves it for the eye to follow.
+    const still = !settled.current || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    settled.current = true;
+    el.scrollTo({ left, behavior: still ? "auto" : "smooth" });
+  }, [wider, rest, tileW, gutter, over, canvas]);
 
   // The edges fade only where there is more to see that way.
   const [edges, setEdges] = useState("end");
@@ -276,43 +375,79 @@ export function TreeDrawing({
   if (!tree.upper.length && !tree.lower.length)
     return <p className="bx-e-empty">The bracket has not been drawn yet.</p>;
   // A group of four played as a bracket has an elimination match, not a bracket, below.
-  const group = pool.kind === "Group";
+  // Where both halves end in a "Final", which is which has to be said all the same.
+  const upper = new Set(parts[0]?.rounds.map((r) => r.round.name));
+  const group =
+    pool.kind === "Group" &&
+    !parts.slice(1).some((p) => p.rounds.some((r) => upper.has(r.round.name)));
 
   const has = (m: Match, id: string) => m.sides.some((s) => s.competitorId === id);
 
   const drawPart = (part: Part, at: number) => {
     const placed = part.third ? [...part.placed, part.third] : part.placed;
-    const lines = placed.flatMap((to) =>
-      (feeds.get(to.match.id) ?? []).flatMap((f) => {
-        if (!f.drawn || f.row < 0) return [];
-        const p = f.from;
-        const x1 = p.x + tileW;
-        const y1 = p.y + PAD + ROW;
-        const x2 = to.x;
-        const y2 = to.y + PAD + ROW / 2 + rowOf(to.match, f.row) * ROW;
-        const mid = x1 + gutter / 2;
-        const r = Math.min(8, Math.abs(y2 - y1) / 2, gutter / 2);
-        const dir = y2 > y1 ? 1 : -1;
-        const d =
-          Math.abs(y2 - y1) < 1
-            ? `M${x1},${y1}H${x2}`
-            : `M${x1},${y1}H${mid - r}Q${mid},${y1} ${mid},${y1 + dir * r}V${y2 - dir * r}Q${mid},${y2} ${mid + r},${y2}H${x2}`;
-        return [
-          {
-            key: `${p.match.id}-${to.match.id}`,
-            d,
-            // A result kept to watch later leaves the line as it stood before the match.
-            done: decided(p.match),
-            on: !!pointed && f.team === pointed && has(to.match, pointed),
-            champ: !!champ && f.team === champ,
-          },
-        ];
-      }),
+    const ways = placed.flatMap((to) =>
+      (feeds.get(to.match.id) ?? []).flatMap((f) =>
+        !f.drawn || f.row < 0
+          ? []
+          : [
+              {
+                f,
+                to,
+                x1: f.from.x + tileW,
+                y1: f.from.y + PAD + ROW,
+                x2: to.x,
+                y2: to.y + PAD + ROW / 2 + rowOf(to.match, f.row) * ROW,
+                lane: 0,
+              },
+            ],
+      ),
     );
+    // Two lines that would run down the same stretch between two rounds stand side by side, or
+    // nobody could tell which winner went where. Whoever sets out furthest from where it leads
+    // turns last, so that the lines do not cross.
+    const between = new Map<number, typeof ways>();
+    for (const way of ways) between.set(way.x1, [...(between.get(way.x1) ?? []), way]);
+    const lanes = new Map<number, number>();
+    for (const [x, all] of between) {
+      const set: typeof ways = [];
+      const down = (w: (typeof ways)[number]) => w.y2 > w.y1;
+      const far = (w: (typeof ways)[number]) => (down(w) ? w.y1 : -w.y1);
+      for (const way of [...all].sort((a, b) => far(a) - far(b))) {
+        const meets = (o: (typeof ways)[number]) =>
+          Math.max(Math.min(way.y1, way.y2), Math.min(o.y1, o.y2)) <
+          Math.min(Math.max(way.y1, way.y2), Math.max(o.y1, o.y2));
+        while (set.some((o) => o.lane === way.lane && meets(o))) way.lane += 1;
+        set.push(way);
+      }
+      lanes.set(x, Math.max(0, ...all.map((w) => w.lane)) + 1);
+    }
+    const lines = ways.flatMap(({ f, to, x1, y1, x2, y2, lane }) => {
+      const p = f.from;
+      const n = lanes.get(x1) ?? 1;
+      const mid = x1 + (gutter * (n - lane)) / (n + 1);
+      const r = Math.min(8, Math.abs(y2 - y1) / 2, gutter / (n + 1));
+      const dir = y2 > y1 ? 1 : -1;
+      const d =
+        Math.abs(y2 - y1) < 1
+          ? `M${x1},${y1}H${x2}`
+          : `M${x1},${y1}H${mid - r}Q${mid},${y1} ${mid},${y1 + dir * r}V${y2 - dir * r}Q${mid},${y2} ${mid + r},${y2}H${x2}`;
+      return [
+        {
+          key: `${p.match.id}-${to.match.id}`,
+          d,
+          // A result kept to watch later leaves the line as it stood before the match.
+          done: decided(p.match),
+          on: !!pointed && f.team === pointed && has(to.match, pointed),
+          champ: !!champ && f.team === champ,
+        },
+      ];
+    });
     return (
       <section key={at} className="bx-br-part">
         {double && !group ? (
-          <h3 className="bx-br-name">{at === 0 ? "Upper bracket" : "Lower bracket"}</h3>
+          <h3 className="bx-br-name">
+            {at === 0 ? "Upper bracket" : at < bottom ? "Middle bracket" : "Lower bracket"}
+          </h3>
         ) : null}
         <div
           className="bx-br-canvas"
@@ -333,13 +468,17 @@ export function TreeDrawing({
                 />
               ))}
           </svg>
-          {part.rounds.map(({ round }, column) => (
+          {part.rounds.map(({ round, matches }, column) => (
             <h4
               key={round.id}
               className="bx-br-round"
               style={{ left: column * (tileW + gutter), width: tileW }}
             >
               {roomy ? round.name : (codes.get(round.id) ?? round.short)}
+              {/* The days it was played, where the plates below no longer say them. */}
+              {roomy && matches.length && matches.every((m) => m.status === "finished") ? (
+                <small>{days(matches, board)}</small>
+              ) : null}
             </h4>
           ))}
           {part.third ? (
@@ -357,17 +496,66 @@ export function TreeDrawing({
     );
   };
 
-  const plate = ({ match, x, y }: Placed) => {
+  // A source may not link the losers of the first round to where they go on: that they do is
+  // known all the same, and of which round they are.
+  const opening = parts[0]?.rounds[0];
+  const dropped =
+    double && opening && opening.matches.every((m) => !tree.links[m.id]?.loser)
+      ? opening.round.name
+      : undefined;
+
+  // What a plate is called where another says it waits for its winner or its loser.
+  const awaited = new Set(
+    [...feeds.values()].flat().flatMap((f) => (decided(f.from.match) ? [] : [f.from.match.id])),
+  );
+
+  const plate = ({ match, part, x, y, code }: Placed) => {
     const view = board.view(match);
     const w = decided(match) ? treeWinner(tree, match) : undefined;
-    const score = view.headline.length === 2 ? view.headline : [];
+    // The score on a plate is the series', as in the event's card and every list: maps or games
+    // won. What the game being played stands at is said small beside it, with its name.
+    const score = view.sides.length === 2 ? scoreLine(match).split("–") : [];
+    const at = view.game ? match.games.indexOf(view.game) : -1;
+    const inGame =
+      view.live && !view.veiled && roomy && match.bestOf > 1 && at >= 0
+        ? view.game?.scores
+        : undefined;
+    const unit = view.discipline.unit.one;
+    // Out of the event with this defeat: no way on for the loser, and no place to play for. A
+    // source may link winners alone, so a match of theirs after this one counts as a way on; and
+    // whoever loses in the main bracket drops to the lower one, unless the stage is over without.
+    const beaten = typeof w === "number" ? match.sides[1 - w]?.competitorId : undefined;
+    const ends =
+      !tree.links[match.id]?.loser &&
+      match.id !== final?.id &&
+      match.id !== tree.third &&
+      (closed || part === bottom) &&
+      !stage.some(
+        (m) => m.scheduledAt > match.scheduledAt && m.sides.some((s) => s.competitorId === beaten),
+      );
+    // Through to the next stage with this win, though it is not the bracket's last match.
+    const winner = typeof w === "number" ? match.sides[w]?.competitorId : undefined;
+    const onward =
+      !!winner &&
+      match.id !== final?.id &&
+      !tree.links[match.id]?.winner &&
+      pool.fates[winner]?.state === "through" &&
+      !stage.some(
+        (m) => m.scheduledAt > match.scheduledAt && m.sides.some((s) => s.competitorId === winner),
+      );
     const order = (m: Match) => (flipped.has(m.id) ? [1, 0] : [0, 1]).filter((i) => view.sides[i]);
-    const marks = (feeds.get(match.id) ?? []).filter((f) => !f.drawn && f.row >= 0);
+    // Both who play for third place lost a semifinal: that needs no sign.
+    const marks =
+      match.id === tree.third
+        ? []
+        : (feeds.get(match.id) ?? []).filter((f) => !f.drawn && f.row >= 0);
     const markAt = (i: number) => marks.find((f) => f.row === i);
     // A side still to be filled by a line says whose winner it waits for in the line's own
     // short name ("Winner SF1"): the line shows the rest, and the words always fit.
-    const lineAt = (i: number) =>
-      (feeds.get(match.id) ?? []).find((f) => f.drawn && f.row === i)?.from.code;
+    const lineFrom = (i: number) =>
+      (feeds.get(match.id) ?? []).find((f) => f.drawn && f.row === i)?.from;
+    // Of the same bracket, whose name stands over both.
+    const lineAt = (i: number) => lineFrom(i)?.code.replace(/^(Mid|Lower) /, "");
     return (
       <Link
         key={match.id}
@@ -377,24 +565,41 @@ export function TreeDrawing({
         style={{ left: x, top: y, width: tileW }}
         data-on={pointed && has(match, pointed) ? "" : undefined}
         data-live={view.live ? "" : undefined}
-        aria-label={`${view.sides.map((s) => s.name).join(" v ")}, ${view.status}`}
+        aria-label={`${view.sides.map((s) => s.name).join(" vs ")}, ${view.status}`}
       >
         {order(match).map((i) => {
           const side = view.sides[i]!;
           const mark = markAt(i);
-          const from = mark ? (
+          // An open side that no line leads to names the match it waits for. Once it is known who
+          // came, the name says it: a sign beside a name tells only what became of it here.
+          const from = side.id ? null : mark ? (
             <i
               className="bx-br-from"
-              title={`${mark.kind === "lost" ? "Lost" : "Won"}: ${mark.from.title}`}
-              aria-label={`${mark.kind === "lost" ? "Lost" : "Won"} ${mark.from.title}`}
+              title={`${mark.kind === "lost" ? "Loser" : "Winner"} of ${mark.from.title}`}
+              aria-label={`${mark.kind === "lost" ? "Loser" : "Winner"} of ${mark.from.title}`}
               data-k={mark.kind}
             >
-              {mark.kind === "lost" ? (
-                <ArrowDownRight size={13} strokeWidth={2.6} aria-hidden />
+              {waits(mark) ? (
+                <span>{waits(mark)}</span>
               ) : (
-                <ArrowRight size={13} strokeWidth={2.6} aria-hidden />
+                <>
+                  {mark.kind === "lost" ? (
+                    <ArrowDownRight size={13} strokeWidth={2.6} aria-hidden />
+                  ) : (
+                    <ArrowRight size={13} strokeWidth={2.6} aria-hidden />
+                  )}
+                  <span>{mark.from.code}</span>
+                </>
               )}
-              {side.id && (!named || side.name.length > 14) ? null : <span>{mark.from.code}</span>}
+            </i>
+          ) : dropped && part === 1 && x === 0 && !lineAt(i) ? (
+            <i
+              className="bx-br-from"
+              title={`A loser of ${dropped}`}
+              aria-label={`A loser of ${dropped}`}
+              data-k="lost"
+            >
+              <span>Loser of {dropped}</span>
             </i>
           ) : null;
           if (!side.id)
@@ -402,14 +607,17 @@ export function TreeDrawing({
               <span key={i} className="bx-br-side" data-open="">
                 <span className="bx-br-hole" aria-hidden />
                 {from ?? (
-                  <b>
-                    {lineAt(i)
-                      ? roomy
-                        ? `Winner ${lineAt(i)}`
-                        : lineAt(i)
-                      : roomy
-                        ? side.name
-                        : "TBD"}
+                  <b title={side.name}>
+                    {open(
+                      // The match the line comes from, by the number the drawing gives it: the
+                      // source may count its semifinals the other way round.
+                      lineAt(i)
+                        ? spelled
+                          ? `Winner of ${lineFrom(i)!.title}`
+                          : `Winner ${lineAt(i)}`
+                        : side.name,
+                      lineAt(i) ? 1 : 3,
+                    )}
                   </b>
                 )}
               </span>
@@ -426,16 +634,40 @@ export function TreeDrawing({
               }}
             >
               <Disc side={side} size={20} />
-              <b>{roomy ? side.name : side.short || side.name}</b>
-              {from}
+              <b>
+                {fitting(
+                  side,
+                  timed || (double && typeof w === "number" && (w === i ? onward : ends)),
+                )}
+              </b>
+              {/* A cup for the event's winner; whoever won a stage before the last goes through. */}
+              {id && id === champ && match.id === final?.id ? (
+                <FateMark
+                  fate={{ state: pool.fates[id]?.state === "through" ? "through" : "won" }}
+                />
+              ) : null}
+              {/* Where one defeat ends it, a loss says so; the mark tells the losses that end it
+                  from those that lead to the lower bracket. */}
+              {double && ends && typeof w === "number" && w !== i ? (
+                <FateMark fate={{ state: "out" }} />
+              ) : double && onward && w === i ? (
+                <FateMark fate={{ state: "through" }} />
+              ) : null}
             </span>
           );
         })}
         <span className="bx-br-open">
           {match.status === "scheduled" ? (
             <span className="bx-br-when">
-              <b>{board.times.weekday(match.scheduledAt)}</b>
+              <b>
+                {/* "Thu 14", and once the bracket has run into another month which one: "4 Feb". */}
+                {board.times.month(match.scheduledAt) === firstMonth
+                  ? `${board.times.weekday(match.scheduledAt)} ${board.times.dayOfMonth(match.scheduledAt)}`
+                  : `${board.times.dayOfMonth(match.scheduledAt)} ${board.times.month(match.scheduledAt).slice(0, 3)}`}
+              </b>
               {board.times.clock(match.scheduledAt)}
+              {/* Its bracket's name stands over it. */}
+              {code && awaited.has(match.id) ? <i>{code.replace(/^(Mid|Lower) /, "")}</i> : null}
             </span>
           ) : view.veiled ? (
             <Later size="s" />
@@ -451,7 +683,17 @@ export function TreeDrawing({
               </span>
             ))
           )}
-          {view.live ? <Ping /> : null}
+          {inGame?.length === 2 ? (
+            <small className="bx-br-game">
+              <b>
+                {unit.charAt(0).toUpperCase()}
+                {unit.slice(1)} {at + 1}
+              </b>{" "}
+              {inGame.join("–")}
+            </small>
+          ) : view.live ? (
+            <Ping />
+          ) : null}
         </span>
       </Link>
     );
@@ -478,6 +720,9 @@ export function TreeDrawing({
                   />
                 ))
               : null}
+            {wider && over ? (
+              <span className="bx-br-snap" data-end="" style={{ left: canvas - 1, width: 1 }} />
+            ) : null}
             {parts.map(drawPart)}
           </div>
         ) : (

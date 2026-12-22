@@ -4,8 +4,12 @@
  */
 
 .bx .bx-about-i {
+  position: relative;
+  flex: none;
+  min-width: 28px;
   display: inline-grid;
   place-items: center;
+  justify-content: center;
   width: 28px;
   height: 28px;
   margin: -6px -4px -6px 2px;
@@ -16,6 +20,14 @@
     background 0.2s,
     color 0.2s,
     transform 0.16s var(--out);
+}
+/* Under a finger it takes the room of one, without moving what stands beside it. */
+@media (pointer: coarse) {
+  .bx .bx-about-i::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
 }
 @media (hover: hover) {
   .bx .bx-about-i:hover {
@@ -44,6 +56,13 @@
   color: var(--ink);
   box-shadow: var(--sh);
   overscroll-behavior: contain;
+  /* The sheet can sit inside a table head: take none of its type. */
+  white-space: normal;
+  text-align: start;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 15px;
+  font-weight: 400;
 }
 .bx-about[open] {
   animation: bx-about-up 0.32s var(--spring);
@@ -102,6 +121,7 @@
 .bx .bx-about-x {
   display: grid;
   place-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -145,42 +165,6 @@
   font-weight: 650;
   color: var(--ink3);
 }
-.bx-about-cal {
-  margin: 14px 0 0;
-  padding: 14px 14px 12px;
-  border-radius: var(--r-row);
-  background: var(--sunk);
-}
-.bx-about-cal svg {
-  display: block;
-  width: min(100%, 260px);
-  margin: 0 auto;
-  overflow: visible;
-}
-.bx-about-cal text {
-  font-size: 6.5px;
-  font-weight: 650;
-  fill: var(--ink3);
-}
-.bx-about-cal .bx-about-grid {
-  stroke: var(--hair);
-  stroke-width: 0.6;
-}
-.bx-about-cal .bx-about-line {
-  stroke: var(--ink3);
-  stroke-width: 0.8;
-  stroke-dasharray: 2 2;
-}
-.bx-about-cal circle {
-  fill: var(--accent);
-}
-.bx-about-cal figcaption {
-  margin-top: 8px;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--ink3);
-  text-align: center;
-}
 
 /* ---- A chance on a match's page (`Chance` and `ChessChance` in match.tsx) ---- */
 
@@ -207,6 +191,7 @@
   font-weight: 700;
   color: var(--ink3);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-mp-odds-why,
 .bx-mp-odds-none {
@@ -226,6 +211,9 @@
 }
 
 /* A game's own facts at the end of the sheet: a term, then the fact, each on a hairline. */
+.bx-about-facts:empty {
+  display: none;
+}
 .bx-about-facts {
   margin: 20px 0 0;
   border-radius: 14px;
@@ -271,4 +259,38 @@
     Menlo,
     monospace;
   color: var(--ink2);
+}
+
+/* How to read the table: each figure and word, in a line each, before how it is worked out. */
+.bx-about-key {
+  margin: 4px 0 0;
+  display: grid;
+  gap: 12px;
+}
+.bx-about-key > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.bx-about-key dt {
+  font-size: 14px;
+  font-weight: 800;
+}
+.bx-about-key dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.bx-about-more {
+  margin-top: 20px;
+  border-top: 1px solid var(--hair);
+  padding-top: 14px;
+}
+.bx-about-more > summary {
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 750;
+  color: var(--accent);
 }

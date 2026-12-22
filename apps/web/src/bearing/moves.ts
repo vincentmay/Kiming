@@ -1,8 +1,12 @@
 /** The four places of the frame: everything else is a page further in. */
 export const PLACES = ["/", "/schedule", "/rankings", "/following"] as const;
 
-/** Which place an address belongs to (its index), or -1 for a page further in. */
+/**
+ * Which place an address belongs to (its index), or -1 for a page further in. Every game's
+ * ranking is the Rankings tab itself, with another game picked.
+ */
 export function placeOf(path: string): number {
+  if (path.startsWith("/ranking/")) return PLACES.indexOf("/rankings");
   return PLACES.findIndex((to) => (to === "/" ? path === "/" : path.startsWith(to)));
 }
 
@@ -11,7 +15,11 @@ export function placeOf(path: string): number {
  * that belongs to whichever place it was opened from.
  */
 export function homeOf(path: string): number {
-  if (path.startsWith("/ranking/") || path.startsWith("/eras/")) return PLACES.indexOf("/rankings");
+  // A team, a player or an organisation is somebody in a table; a comparison is of two of them.
+  if (/^\/(eras|team|player|org|compare|game)\b/.test(path)) return PLACES.indexOf("/rankings");
+  // A match, its event, its season and its organiser are dates in a calendar.
+  if (/^\/(match|tournament|season|organizer)\//.test(path)) return PLACES.indexOf("/schedule");
+  if (path.startsWith("/watch")) return PLACES.indexOf("/");
   return placeOf(path);
 }
 

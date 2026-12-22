@@ -1,3 +1,4 @@
+import { usePrefs } from "./prefs";
 import type { Atlas } from "@bearing/domain";
 import { type Rated, isPredicted } from "@bearing/domain/rating";
 import {
@@ -72,17 +73,52 @@ export function useSeasons(
   atlas: Atlas,
   seasons: readonly Season[],
   now: number,
-): { reads: SeasonRead[]; rows: SeasonRow[]; atlas: Atlas; loading: boolean } {
-  const rows = useSeasonRows(useMemo(() => seasons.map((s) => s.id), [seasons]));
+): {
+  reads: SeasonRead[];
+  rows: SeasonRow[];
+  atlas: Atlas;
+  loading: boolean;
+  /** A result of these seasons is kept from the viewer: who won what is then not said. */
+  kept: boolean;
+} {
+  // A step may be another season's own (the World Cup's League event is a step of League's
+  // international season): that season's row has its events, of which this one is wanted.
+  const own = useMemo(() => new Set(seasons.map((s) => s.id)), [seasons]);
+  const refs = useMemo(
+    () => new Set(seasons.flatMap((s) => s.steps.flatMap((step) => step.ref ?? []))),
+    [seasons],
+  );
+  const all = useSeasonRows(
+    useMemo(
+      () => [...own, ...[...refs].map((ref) => ref.slice(0, ref.lastIndexOf("/")))],
+      [own, refs],
+    ),
+  );
+  const rows = useMemo(
+    () =>
+      all.map((r) =>
+        own.has(r.key)
+          ? r
+          : { ...r, events: r.events.filter((e) => refs.has(`${r.key}/${e.step}`)), listed: [] },
+      ),
+    [all, own, refs],
+  );
   const ids = useMemo(
-    () => rows.flatMap((r) => r.events.map((e) => e.tournament)).slice(0, 20),
-    [rows],
+    () =>
+      [
+        ...new Set([
+          ...rows.flatMap((r) => r.events.map((e) => e.tournament)),
+          ...seasons.flatMap((s) => s.steps.flatMap((step) => step.events ?? [])),
+        ]),
+      ].slice(0, 20),
+    [rows, seasons],
   );
   const archived = useArchived(atlas, ids, []);
   // A result the viewer keeps for later (Watch later) is left out of the matches already; what
   // the daily job found out besides (final places, who is listed at the next event) would tell
   // it all the same, so while any match of these seasons is kept back, it is not used.
-  const told = useMemo(() => {
+  const { scores } = usePrefs();
+  const kept = useMemo(() => {
     const ids = new Set(seasons.map((s) => s.id));
     const events = new Set([
       ...rows.flatMap((r) => r.events.map((e) => e.tournament)),
@@ -90,9 +126,18 @@ export function useSeasons(
         .filter((t) => t.season && ids.has(t.season.id))
         .map((t) => t.id),
     ]);
-    const kept = archived.atlas.world.matches.some((m) => m.veiled && events.has(m.tournamentId));
-    return kept ? rows.map((r) => ({ ...r, listed: [], places: [] })) : rows;
-  }, [rows, seasons, archived.atlas]);
+    return (
+      // Events whose matches are not on hand have results all the same.
+      scores === "all" ||
+      archived.atlas.world.matches.some(
+        (m) => m.veiled && m.status === "finished" && events.has(m.tournamentId),
+      )
+    );
+  }, [rows, seasons, archived.atlas, scores]);
+  const told = useMemo(
+    () => (kept ? rows.map((r) => ({ ...r, listed: [], places: [] })) : rows),
+    [kept, rows],
+  );
   const reads = useMemo(
     () =>
       seasons.map((season) =>
@@ -105,7 +150,7 @@ export function useSeasons(
       ),
     [archived.atlas, seasons, now, told],
   );
-  return { reads, rows: told, atlas: archived.atlas, loading: archived.loading };
+  return { reads, rows: told, atlas: archived.atlas, loading: archived.loading, kept };
 }
 
 /** The season of a team: the latest league season with an event the team is in. */

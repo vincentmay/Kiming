@@ -326,7 +326,20 @@ export interface EraLead {
   chance: number;
 }
 
+/** The team at the top of a calendar year: #1 at the most of its month-ends. */
+export interface EraYear {
+  year: number;
+  team: string;
+  /** Month-ends it was #1 at, and how many of the year were read. */
+  months: number;
+  of: number;
+  /** Teams #1 at just as many. */
+  level?: string[];
+}
+
 export interface Eras {
+  /** Who was #1 longest in each calendar year, the latest year first. */
+  years: EraYear[];
   /** Each team's best span, the most dominant first. */
   spans: EraSpan[];
   /** Each team's longest run at #1, the longest first. */
@@ -372,6 +385,25 @@ export function erasOf(months: readonly NowMonth[]): Eras {
   }
   spans.sort((x, y) => y.dominance - x.dominance || x.team.localeCompare(y.team));
 
+  // The team #1 at the most month-ends of each year; of two level, the one that ended it there.
+  const firsts = new Map<number, { team: string; at: number }[]>();
+  months.forEach((m, k) => {
+    const first = top[k]![0];
+    if (!first) return;
+    const year = new Date(m.at).getUTCFullYear();
+    firsts.set(year, [...(firsts.get(year) ?? []), { team: first.team, at: m.at }]);
+  });
+  const years = [...firsts]
+    .map(([year, list]): EraYear => {
+      const count = new Map<string, number>();
+      for (const x of list) count.set(x.team, (count.get(x.team) ?? 0) + 1);
+      const last = (team: string) => list.findLast((x) => x.team === team)!.at;
+      const [team, n] = [...count].sort((a, b) => b[1] - a[1] || last(b[0]) - last(a[0]))[0]!;
+      const level = [...count].filter(([id, m]) => m === n && id !== team).map(([id]) => id);
+      return { year, team, months: n, of: list.length, ...(level.length && { level }) };
+    })
+    .sort((a, b) => b.year - a.year);
+
   const runs = new Map<string, EraRun>();
   const leads = new Map<string, EraLead>();
   let run: EraRun | undefined;
@@ -401,6 +433,7 @@ export function erasOf(months: readonly NowMonth[]): Eras {
     }
   });
   return {
+    years,
     spans,
     runs: [...runs.values()].sort((x, y) => y.months - x.months || x.from - y.from),
     leads: [...leads.values()].sort((x, y) => y.lead - x.lead),

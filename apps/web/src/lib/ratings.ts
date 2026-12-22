@@ -2,7 +2,7 @@ import type { StrengthPoint } from "@bearing/domain/predict";
 import { RATED, type Rated } from "@bearing/domain/rating";
 import { convexQuery } from "@convex-dev/react-query";
 import type { FunctionReturnType } from "convex/server";
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { inParts, reader } from "./backend";
@@ -38,6 +38,17 @@ function useWithheld(): Set<string> {
 }
 
 /**
+ * A row of a table. `kept`: the team has a result the viewer keeps for later, so its figures are
+ * not said; it stays in its place, since a gap in the numbers would tell more.
+ */
+export type TableRated = Rated & { kept?: true };
+
+const markKept = (rows: Rated[] | undefined, withheld: Set<string>): TableRated[] | undefined =>
+  rows && withheld.size
+    ? rows.map((r) => (withheld.has(r.team) ? { ...r, kept: true as const } : r))
+    : rows;
+
+/**
  * The rows of a game's table a page that shows only its first few reads (the Rankings tab's
  * cards, the top two): a whole table is hundreds of rows, sent again whenever it changes.
  */
@@ -48,13 +59,10 @@ export const FIRST = 50;
  * number and, among them, the greyed ones without (`idle`); undefined while on its way. With
  * `limit`, its first rows only (`FIRST` for a page that shows a few).
  */
-export function useTopRatings(game: string, limit?: number): Rated[] | undefined {
+export function useTopRatings(game: string, limit?: number): TableRated[] | undefined {
   const withheld = useWithheld();
   const top = useTopRated(game, limit);
-  return useMemo(
-    () => (top && withheld.size ? top.filter((r) => !withheld.has(r.team)) : top),
-    [top, withheld],
-  );
+  return useMemo(() => markKept(top, withheld), [top, withheld]);
 }
 
 function useTopRated(game: string, limit?: number): Rated[] | undefined {
@@ -80,12 +88,30 @@ export function useRatings(ids: string[]): Map<string, Rated> {
   return useRatingsOf(ids).ratings;
 }
 
-/** The same, and whether they are still on their way. */
-export function useRatingsOf(ids: string[]): { ratings: Map<string, Rated>; loading: boolean } {
+/**
+ * The same, and whether they are still on their way. `places`: of the teams whose rating is not
+ * shown for a result kept back, the place alone, which the table shows of them too.
+ */
+const NAMED = 60;
+const allNamed = (results: UseQueryResult<Rated[]>[]) => ({
+  data: results.flatMap((r) => r.data ?? []),
+  isPending: results.some((r) => r.isPending),
+});
+
+export function useRatingsOf(ids: string[]): {
+  ratings: Map<string, Rated>;
+  places: Map<string, number>;
+  loading: boolean;
+} {
   const wanted = useMemo(() => [...new Set(ids)].sort(), [ids]);
-  const stored = useQuery({
-    ...convexQuery(api.ratings.of, { ids: wanted }),
-    enabled: !!reader && wanted.length > 0,
+  // One read answers for `NAMED` teams at most: more are asked for in parts.
+  const parts = useMemo(() => inParts(wanted, NAMED), [wanted]);
+  const stored = useQueries({
+    queries: parts.map((part) => ({
+      ...convexQuery(api.ratings.of, { ids: part }),
+      enabled: !!reader && part.length > 0,
+    })),
+    combine: allNamed,
   });
   const sample = useQuery({ ...sampleQuery, enabled: !reader && wanted.length > 0 });
   const list = reader ? stored.data : sample.data;
@@ -99,8 +125,17 @@ export function useRatingsOf(ids: string[]): { ratings: Map<string, Rated>; load
       ),
     [list, wanted, withheld],
   );
+  const places = useMemo(
+    () =>
+      new Map(
+        (list ?? []).flatMap((r) =>
+          withheld.has(r.team) && r.rank ? [[r.team, r.rank] as const] : [],
+        ),
+      ),
+    [list, withheld],
+  );
   const loading = wanted.length > 0 && (reader ? stored.isPending : sample.isPending);
-  return { ratings, loading };
+  return { ratings, places, loading };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -157,8 +192,21 @@ function allHistories(results: { data?: Histories }[]): Histories {
  * The weekly history of each key named (team ids, or `groupHistoryKey`s), filled week by week
  * up to this week; empty where the store keeps none, as before a deployment that writes them.
  */
-export function useStrengthHistories(keys: string[], now: number): Map<string, StrengthPoint[]> {
+export function useStrengthHistories(
+  keys: string[],
+  now: number,
+  /** On the sample world: the game whose weeks are worked out in the browser for these keys. */
+  sampleGame?: string,
+): Map<string, StrengthPoint[]> {
   const parts = useMemo(() => inParts(keys, HISTORY_KEYS), [keys]);
+  const sample = useQuery({
+    queryKey: ["ratings-history", sampleGame, "half"],
+    queryFn: async () =>
+      (await import("@bearing/domain/sample/rating-history")).sampleRatingHistory(sampleGame!).half,
+    enabled: !reader && !!sampleGame && isRated(sampleGame),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
   const data = useQueries({
     queries: parts.map((part) => ({
       ...convexQuery(api.ratings.history, { keys: part }),
@@ -170,15 +218,18 @@ export function useStrengthHistories(keys: string[], now: number): Map<string, S
   const week = mondayOf(now);
   // A strength moves with every result: not for a team with a result kept to watch later.
   const withheld = useWithheld();
-  return useMemo(
-    () =>
-      new Map(
-        (data ?? [])
-          .filter((h) => !withheld.has(h.key))
-          .map((h) => [h.key, weekly(h.points, week)]),
-      ),
-    [data, week, withheld],
-  );
+  return useMemo(() => {
+    const sampled = sample.data;
+    const stored = sampled
+      ? keys.flatMap((key) => {
+          const points = sampled.get(key);
+          return points?.length ? [{ key, points }] : [];
+        })
+      : (data ?? []);
+    return new Map(
+      stored.filter((h) => !withheld.has(h.key)).map((h) => [h.key, weekly(h.points, week)]),
+    );
+  }, [data, sample.data, keys, week, withheld]);
 }
 
 /** One team's strength over the last half year, week by week; empty where none is kept. */
@@ -218,28 +269,36 @@ export function groupName(key: string, name?: string): string {
   return tier ? `Tier ${tier.toUpperCase()}` : (name ?? "League");
 }
 
+/** The leagues whose best play the Mid-Season Invitational and Worlds, by their names. */
+const TOP_LEAGUES = new Set(["LCK", "LPL", "LEC", "LCS", "LCP", "CBLOL"]);
+
 /**
- * What a game's Leagues view shows (RATINGS.md §11.6): League's own leagues where the store
- * keeps them, by Kiming's strength, each with the chance it stands above the next; elsewhere
- * the level of each tier's events. Tier S is left out for CS2, whose top tier's middle swings as
- * teams' usual tier flips between S and A. Undefined while on its way; empty where the store
- * keeps nothing yet.
+ * League's top leagues, by the keys of their groups: what its table opens on. The leagues under
+ * them meet these too seldom for one table to say much of both. Undefined while on their way,
+ * empty for a game without leagues.
  */
-export function useLeagueView(
-  game: string,
-): { kind: "league" | "tier"; groups: RatingGroup[] } | undefined {
+export function useTopLeagues(game: string): ReadonlySet<string> | undefined {
+  const leagues = useLeagues(game);
+  return useMemo(
+    () =>
+      leagues &&
+      new Set(leagues.flatMap((g) => (TOP_LEAGUES.has(g.name?.trim() ?? "") ? [g.key] : []))),
+    [leagues],
+  );
+}
+
+/**
+ * League's own leagues, by Kiming's strength (RATINGS.md §11.6), where the store keeps them.
+ * Other games have none: their groups are the tiers of the events a team mostly plays, which say
+ * nothing about where the best teams are (they play in several). Undefined while on its way.
+ */
+export function useLeagues(game: string): RatingGroup[] | undefined {
   const groups = useRatingGroups(game);
-  return useMemo(() => {
-    if (!groups) return undefined;
-    const leagues = groups
-      .filter((g) => g.kind === "league")
-      .sort((x, y) => (x.rank ?? 99) - (y.rank ?? 99));
-    if (leagues.length) return { kind: "league", groups: leagues };
-    return {
-      kind: "tier",
-      groups: groups.filter((g) => g.kind === "tier" && !(game === "cs2" && g.key === "tier:s")),
-    };
-  }, [groups, game]);
+  return useMemo(
+    () =>
+      groups?.filter((g) => g.kind === "league").sort((x, y) => (x.rank ?? 99) - (y.rank ?? 99)),
+    [groups],
+  );
 }
 
 /** The names of a game's leagues, by key, for the tags of its tables. */
@@ -270,7 +329,7 @@ export function useRatingGroups(game: string): RatingGroup[] | undefined {
 }
 
 /** The placed teams of one group of a game, best first; undefined while on their way. */
-export function useGroupRatings(game: string, group: string | undefined): Rated[] | undefined {
+export function useGroupRatings(game: string, group: string | undefined): TableRated[] | undefined {
   const rated = isRated(game) && !!group;
   const stored = useQuery({
     ...convexQuery(api.ratings.group, {
@@ -282,10 +341,7 @@ export function useGroupRatings(game: string, group: string | undefined): Rated[
   });
   const withheld = useWithheld();
   const data = stored.isError ? [] : stored.data;
-  return useMemo(
-    () => (data && withheld.size ? data.filter((r) => !withheld.has(r.team)) : data),
-    [data, withheld],
-  );
+  return useMemo(() => markKept(data, withheld), [data, withheld]);
 }
 
 /** A team's latest season against its strength (RATINGS.md §9.3). */
@@ -305,8 +361,8 @@ export interface SeasonRating {
   peak?: { at: number; rating: number };
 }
 
-/** A team's season measured against its strength; undefined where none is kept. */
-export function useSeasonRating(team: string | undefined): SeasonRating | undefined {
+/** A team's season measured against its strength; undefined where none is kept, null on its way. */
+export function useSeasonRating(team: string | undefined): SeasonRating | null | undefined {
   const stored = useQuery({
     ...convexQuery(api.ratings.season, { team: team ?? "" }),
     enabled: !!reader && !!team,
@@ -314,5 +370,5 @@ export function useSeasonRating(team: string | undefined): SeasonRating | undefi
   });
   const withheld = useWithheld();
   if (!team || withheld.has(team)) return undefined;
-  return stored.data ?? undefined;
+  return stored.isLoading ? null : (stored.data ?? undefined);
 }

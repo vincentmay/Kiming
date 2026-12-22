@@ -109,7 +109,7 @@ export function foundOf(raw: LichessFidePlayer): Found | null {
   const country = countryOfFederation(raw.federation);
   return {
     id: raw.id,
-    name: fideNames(raw.name).name,
+    name: fideNames(raw.name, { fed: raw.federation, id: raw.id }).name,
     ...(raw.title && { title: raw.title }),
     ...(country && { country }),
     ...(raw.inactive && { inactive: true }),

@@ -74,6 +74,7 @@ export function initialsOf(name: string): string {
     const letter = /\p{L}/u.exec(w ?? "")?.[0];
     return letter ? letter.toLocaleUpperCase() : "";
   };
-  if (words.length < 2) return first(words[0]) || first(name.trim());
+  // "910" has no letter: its first figure then.
+  if (words.length < 2) return first(words[0]) || first(name.trim()) || (words[0]?.[0] ?? "");
   return `${first(words[0])}${first(words.at(-1))}`;
 }

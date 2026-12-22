@@ -1,6 +1,14 @@
 import type { GameResult, PlayerLine } from "@bearing/domain";
 import { formatPoints, ordinal, raceTime, seriesScore } from "@bearing/domain";
-import { type CSSProperties, type ReactNode, useId } from "react";
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+  createContext,
+  useContext,
+  useId,
+  useState,
+} from "react";
 import {
   type Dot,
   type MatchView,
@@ -11,8 +19,9 @@ import {
 } from "./model";
 import { useAtlas } from "../lib/world";
 import { Go } from "./links";
+import { useWhole } from "./rows";
 import { gameClock } from "./time";
-import { Champ, Clockline, Disc, Dots, Meta, Role } from "./ui";
+import { Champ, Clockline, Disc, Dots, Meta, Role, Segmented } from "./ui";
 
 /** How much of a League game the line shows: thirty-six minutes, or more once a game runs long. */
 function lolSpan(game: GameResult): number {
@@ -45,21 +54,30 @@ function Row({
 }: {
   name: ReactNode;
   score?: ReactNode;
-  line: string;
+  line?: string;
   live?: boolean;
   dim?: boolean;
   /** Something small at the right of the line, such as the goals of a game. */
   aside?: ReactNode;
   children?: ReactNode;
 }) {
+  const tabbed = useContext(Tabbed);
   return (
     <div className="bx-mp-g" data-live={live ? "" : undefined} data-dim={dim ? "" : undefined}>
-      <b>{name}</b>
-      <span className="bx-mp-r">{score}</span>
-      <small>
-        <Meta facts={[line]} />
-      </small>
-      <span className="bx-mp-aside">{aside}</span>
+      {tabbed ? null : (
+        <>
+          <b>{name}</b>
+          <span className="bx-mp-r">{score}</span>
+        </>
+      )}
+      {line || aside ? (
+        <>
+          <small>
+            <Meta facts={[line]} />
+          </small>
+          <span className="bx-mp-aside">{aside}</span>
+        </>
+      ) : null}
       {children}
     </div>
   );
@@ -72,6 +90,7 @@ function Row({
 function Momentum({ game, sides }: { game: GameResult; sides: SideView[] }) {
   const rounds = game.rounds ?? [];
   const slots = Array.from({ length: 24 }, (_, i) => rounds[i]?.winner);
+  const said = (i: number, side: number) => `Round ${i + 1}: ${sides[side]?.label ?? ""}`;
   const row = (side: number) => [
     <span key={`n-${side}`} className="bx-mp-mom-n">
       {sides[side]?.label}
@@ -81,6 +100,7 @@ function Momentum({ game, sides }: { game: GameResult; sides: SideView[] }) {
       <i
         key={`${side}-${i}`}
         data-on={winner === side ? "" : undefined}
+        title={winner === side ? said(i, side) : undefined}
         style={winner === side ? { background: sides[side]?.color } : undefined}
       />,
     ]),
@@ -92,6 +112,26 @@ function Momentum({ game, sides }: { game: GameResult; sides: SideView[] }) {
       <i className="bx-mp-mom-axis" />
       {row(1)}
     </div>
+  );
+}
+
+const TAKEN = [
+  ["tower", "towers"],
+  ["dragon", "dragons"],
+  ["baron", "barons"],
+] as const;
+
+/** What the marks on a League game's clock are, each beside its shape. */
+function Taken({ events }: { events: { kind: string }[] }) {
+  return (
+    <span className="bx-mp-taken">
+      {TAKEN.filter(([k]) => events.some((e) => e.kind === k)).map(([k, many]) => (
+        <span key={k}>
+          <i data-k={k} aria-hidden />
+          {upper(many)}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -108,19 +148,25 @@ function toCome(view: MatchView, index: number): string {
  * Who led in gold through a game of League, minute by minute: above the line the first side
  * is ahead, below it the second, each in its own colour, and at the end by how much.
  */
-function GoldLead({ lead, sides }: { lead: number[]; sides: SideView[] }) {
+function GoldLead({ lead, sides, span }: { lead: number[]; sides: SideView[]; span: number }) {
   const id = useId();
+  // The minute under the pointer; without one, how it stands at the end.
+  const [at, setAt] = useState<number | undefined>();
   const top = Math.max(1500, ...lead.map(Math.abs));
   const last = lead.length - 1;
   const y = (value: number) => 20 - (value / top) * 18;
   const line = lead.map((value, i) => `${i ? "L" : "M"}${i},${y(value).toFixed(2)}`).join("");
   const area = `${line}L${last},20L0,20Z`;
-  const end = lead[last] ?? 0;
+  const end = lead[Math.min(at ?? last, last)] ?? 0;
   const ahead = sides[end >= 0 ? 0 : 1];
+  const point = (e: PointerEvent<SVGSVGElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setAt(Math.max(0, Math.min(last, Math.round(((e.clientX - box.left) / box.width) * last))));
+  };
   return (
     <div className="bx-mp-x bx-mp-gold">
       <span>
-        Gold{" "}
+        {at === undefined ? "Gold" : `Gold at ${at}:00`}{" "}
         {Math.abs(end) >= 100 && ahead ? (
           <b>
             {ahead.label} +{thousands(Math.abs(end))}
@@ -129,7 +175,16 @@ function GoldLead({ lead, sides }: { lead: number[]; sides: SideView[] }) {
           <b>level</b>
         )}
       </span>
-      <svg viewBox={`0 0 ${last} 40`} preserveAspectRatio="none" aria-hidden>
+      {/* As long as the game's clock above it, so that a minute stands under itself. */}
+      <svg
+        viewBox={`0 0 ${last} 40`}
+        preserveAspectRatio="none"
+        aria-hidden
+        style={{ width: `${Math.min(100, (last * 6000) / Math.max(1, span)).toFixed(1)}%` }}
+        onPointerMove={point}
+        onPointerDown={point}
+        onPointerLeave={() => setAt(undefined)}
+      >
         <clipPath id={`${id}a`}>
           <rect x="0" y="0" width={last} height="20" />
         </clipPath>
@@ -138,6 +193,9 @@ function GoldLead({ lead, sides }: { lead: number[]; sides: SideView[] }) {
         </clipPath>
         <path d={area} fill={sides[0]?.color} clipPath={`url(#${id}a)`} />
         <path d={area} fill={sides[1]?.color} clipPath={`url(#${id}b)`} />
+        {at === undefined ? null : (
+          <path d={`M${at},0V40`} className="bx-mp-goldat" vectorEffect="non-scaling-stroke" />
+        )}
       </svg>
     </div>
   );
@@ -208,6 +266,20 @@ function Scoreboard({ game, sides }: { game: GameResult; sides: SideView[] }) {
   };
   return (
     <div className="bx-mp-x bx-mp-sb">
+      {lines?.length ? (
+        <div className="bx-mp-sbr bx-mp-sbt">
+          {[0, 1].map((side) => [
+            side ? <span key="mid" /> : null,
+            <span key={side} className="bx-mp-sbh" data-side={side}>
+              <span className="bx-mp-sbn">{sides[side]?.label}</span>
+              {lines.some((l) => l.gold !== undefined) ? (
+                <small className="bx-mp-sbg">Gold</small>
+              ) : null}
+              <small className="bx-mp-sbk">K–D–A</small>
+            </span>,
+          ])}
+        </div>
+      ) : null}
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="bx-mp-sbr">
           {half(left[row], 0, row)}
@@ -237,7 +309,7 @@ function Scoreboard({ game, sides }: { game: GameResult; sides: SideView[] }) {
  * side banned. Dota's positions are not in the record, so players are not set against one
  * another position by position as League's lanes are.
  */
-function DotaBoard({ game }: { game: GameResult }) {
+function DotaBoard({ game, sides }: { game: GameResult; sides: SideView[] }) {
   const atlas = useAtlas();
   const { draft, lines } = game;
   if (!draft && !lines?.length) return null;
@@ -245,6 +317,7 @@ function DotaBoard({ game }: { game: GameResult }) {
     (lines ?? []).filter((l) => l.side === side).sort((x, y) => (y.gold ?? 0) - (x.gold ?? 0));
   const [left, right] = [of(0), of(1)];
   const rows = Math.max(left.length, right.length, lines?.length ? 0 : 5);
+  const worth = netWorths(game);
   const half = (line: PlayerLine | undefined, side: number, row: number) => {
     const name = line?.champion ?? draft?.picks[side]?.[row]?.name;
     const hero = name ? (draft?.picks[side]?.find((c) => c.name === name) ?? { name }) : undefined;
@@ -265,9 +338,7 @@ function DotaBoard({ game }: { game: GameResult }) {
             ) : (
               <span className="bx-mp-sbn">{who ?? hero?.name}</span>
             )}
-            {line.gold !== undefined ? (
-              <span className="bx-mp-sbg">{thousands(line.gold)}</span>
-            ) : null}
+            {worth ? <span className="bx-mp-sbg">{thousands(line.gold ?? 0)}</span> : null}
             <span className="bx-mp-sbk">
               <b>{line.kills}</b>–{line.deaths}–{line.assists}
             </span>
@@ -278,24 +349,22 @@ function DotaBoard({ game }: { game: GameResult }) {
       </span>
     );
   };
-  // Over the five of each side: which side of the map it played, and its net worth at the end.
-  const worth = netWorths(game);
-  const head = [0, 1].map((side) =>
-    [
-      game.firstSide === undefined ? "" : game.firstSide === side ? "Radiant" : "Dire",
-      worth ? `${thousands(worth[side]!)} net worth` : "",
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  );
+  // Over the five of each side: which side of the map it played, and what the figures are.
+  const team = (side: number) =>
+    game.firstSide === undefined ? "" : game.firstSide === side ? "Radiant" : "Dire";
   return (
     <div className="bx-mp-x bx-mp-sb" data-game="dota2">
-      {head.some(Boolean) ? (
-        <div className="bx-mp-sbr">
-          {head.map((text, side) => [
+      {lines?.length ? (
+        <div className="bx-mp-sbr bx-mp-sbt">
+          {[0, 1].map((side) => [
             side ? <span key="mid" /> : null,
             <span key={side} className="bx-mp-sbh" data-side={side}>
-              <small>{text}</small>
+              <span className="bx-mp-sbn">
+                {sides[side]?.label}
+                <small>{team(side)}</small>
+              </span>
+              {worth ? <small className="bx-mp-sbg">Net worth</small> : null}
+              <small className="bx-mp-sbk">K–D–A</small>
             </span>,
           ])}
         </div>
@@ -345,7 +414,7 @@ const ROCKET: {
   { key: "assists", short: "A", one: "assist", many: "assists" },
   { key: "saves", short: "SV", one: "save", many: "saves" },
   { key: "shots", short: "SH", one: "shot", many: "shots", wide: true },
-  { key: "boost", short: "BPM", one: "boost a minute", many: "boost a minute", wide: true },
+  { key: "boost", short: "Boost/min", one: "boost a minute", many: "boost a minute", wide: true },
 ];
 
 /** A line written out, for whoever holds the pointer over it or reads the page aloud. */
@@ -361,15 +430,41 @@ function rocketWords(line: PlayerLine): string {
     .join(", ");
 }
 
+/** "All 5 games", "Both games": what a table over a whole series counts. */
+export const allOf = (n: number, many: string) => (n === 2 ? `Both ${many}` : `All ${n} ${many}`);
+
+/** Each player's lines over several games as one, everything added up but boost, a rate. */
+function added(games: GameResult[]): PlayerLine[] {
+  const by = new Map<string, PlayerLine[]>();
+  for (const l of games.flatMap((g) => g.lines ?? [])) {
+    const key = `${l.side}${l.playerId ?? l.handle ?? ""}`;
+    by.set(key, [...(by.get(key) ?? []), l]);
+  }
+  return [...by.values()].map((lines) => {
+    const out: PlayerLine = { ...lines[0]! };
+    for (const key of ["goals", "assists", "saves", "shots", "score"] as const)
+      if (lines.some((l) => l[key] !== undefined))
+        out[key] = lines.reduce((sum, l) => sum + (l[key] ?? 0), 0);
+    const boost = lines.flatMap((l) => l.boost ?? []);
+    if (boost.length) out.boost = Math.round(boost.reduce((s, n) => s + n, 0) / boost.length);
+    return out;
+  });
+}
+
 /**
  * A game of Rocket League as each player played it: a small table per side, best score first,
  * with their goals, assists, saves, shots and boost a minute. The game's own score closes each
  * line, and the game's best is marked.
  */
-function RocketBoard({ game, sides }: { game: GameResult; sides: SideView[] }) {
+function RocketBoard({ game, view }: { game: GameResult; view: MatchView }) {
   const atlas = useAtlas();
-  const lines = (game.lines ?? []).filter((l) => l.goals !== undefined);
-  if (!lines.length) return null;
+  const { sides } = view;
+  const [whole, setWhole] = useWhole();
+  const told = view.match.games.filter((g) => g.lines?.some((l) => l.goals !== undefined));
+  const own = (game.lines ?? []).filter((l) => l.goals !== undefined);
+  if (!own.length) return null;
+  const all = whole && told.length > 1;
+  const lines = all ? added(told) : own;
   const idOf = (line: PlayerLine) => {
     if (line.playerId) return line.playerId;
     const team = sides[line.side]?.id;
@@ -410,6 +505,17 @@ function RocketBoard({ game, sides }: { game: GameResult; sides: SideView[] }) {
   };
   return (
     <div className="bx-mp-x bx-mp-rb">
+      {told.length > 1 ? (
+        <Segmented
+          label="Which games are counted"
+          options={[
+            { value: "one", label: game.label },
+            { value: "all", label: allOf(told.length, "games") },
+          ]}
+          value={all ? "all" : "one"}
+          onChange={(v) => setWhole(v === "all")}
+        />
+      ) : null}
       <div className="bx-mp-rbs2">
         {sides.slice(0, 2).map((side, s) => (
           <div key={s} className="bx-mp-rbt">
@@ -451,16 +557,28 @@ function roundLine(game: GameResult, sides: SideView[]): { dots: Dot[]; parts: s
   return { dots, parts };
 }
 
-/** One map or game of a series, in the full form for its game. */
+/**
+ * One map or game of a series, in the full form for its game. Under the tabs of a series
+ * (`tabbed`) its name and score stand on its tab and are not said again.
+ */
 export function GameRow({
-  game,
-  index,
-  view,
+  tabbed = false,
+  ...of
 }: {
   game: GameResult;
   index: number;
   view: MatchView;
+  tabbed?: boolean;
 }) {
+  return <Tabbed value={tabbed}>{told(of, tabbed)}</Tabbed>;
+}
+
+const Tabbed = createContext(false);
+
+function told(
+  { game, index, view }: { game: GameResult; index: number; view: MatchView },
+  tabbed: boolean,
+) {
   const { sides, discipline } = view;
   const d = discipline.id;
   const live = game.status === "live";
@@ -485,7 +603,7 @@ export function GameRow({
         name={game.label}
         live={live}
         line={said(
-          live ? "being played" : winner ? `won by ${winner}${length}` : "played",
+          live ? "Being played" : winner ? `Won by ${winner}${length}` : "Played",
           game.detail,
         )}
       />
@@ -502,20 +620,21 @@ export function GameRow({
         live={live}
         line={
           live
-            ? said(`round ${round}, first to 13`)
+            ? said(!tabbed && `round ${round}`, "first to 13")
             : said(
-                winner && `won by ${winner}`,
+                winner && `Won by ${winner}`,
                 game.detail,
                 parts.length > 1 && `by half ${parts.join(", ")}`,
               )
         }
       >
-        {dots.length ? (
+        {live ? (
+          <Momentum game={game} sides={sides} />
+        ) : dots.length ? (
           <div className="bx-mp-x bx-mp-rounds">
-            <Dots dots={dots} sides={sides} size={live ? 11 : 9} gap={live ? 5 : 4} />
+            <Dots dots={dots} sides={sides} size={9} gap={4} />
           </div>
         ) : null}
-        {live ? <Momentum game={game} sides={sides} /> : null}
       </Row>
     );
   }
@@ -541,12 +660,25 @@ export function GameRow({
         }
         line={
           live
-            ? said(gameClock(game.clock ?? 0))
-            : said(winner && `won by ${winner}`, `${minutes} min`)
+            ? // The top card has the kills and the clock of the game being played.
+              tabbed
+              ? undefined
+              : said(gameClock(game.clock ?? 0))
+            : said(
+                winner && `Won by ${winner}`,
+                tabbed && score && `kills ${score}`,
+                `${minutes} min`,
+              )
         }
       >
         {game.events ? (
           <div className="bx-mp-x bx-mp-clock">
+            <small>
+              <Taken events={game.events} />
+              <span>
+                {sides[0]?.name} above the line, {sides[1]?.name} below
+              </span>
+            </small>
             <Clockline
               events={game.events}
               sides={sides}
@@ -558,13 +690,16 @@ export function GameRow({
             />
           </div>
         ) : null}
-        {game.lead && game.lead.length > 2 ? <GoldLead lead={game.lead} sides={sides} /> : null}
+        {game.lead && game.lead.length > 2 ? (
+          <GoldLead lead={game.lead} sides={sides} span={span} />
+        ) : null}
         <Scoreboard game={game} sides={sides} />
       </Row>
     );
   }
 
   if (d === "dota2") {
+    const worth = netWorths(game);
     // What OpenDota gives of a game that is over: the kills and the length here; who played
     // Radiant, each side's net worth, the draft and every player's line on the board.
     return (
@@ -580,11 +715,12 @@ export function GameRow({
           ) : undefined
         }
         line={said(
-          live ? "being played" : winner && `won by ${winner}`,
+          live ? "Being played" : winner && `Won by ${winner}`,
           game.clock ? `${Math.round(game.clock / 60)} min` : undefined,
+          worth && `net worth ${worth.map(thousands).join("–")}`,
         )}
       >
-        <DotaBoard game={game} />
+        <DotaBoard game={game} sides={sides} />
       </Row>
     );
   }
@@ -597,15 +733,22 @@ export function GameRow({
           name={game.label}
           score={score}
           live
-          line={said(overtime ? `overtime ${rocketClock(game)}` : `${rocketClock(game)} left`)}
+          // The top card has the clock of the game being played.
+          line={
+            tabbed
+              ? undefined
+              : said(overtime ? `overtime ${rocketClock(game)}` : `${rocketClock(game)} left`)
+          }
         >
           <div className="bx-mp-x bx-mp-clock">
+            <small>Goals</small>
             <Clockline
               events={game.events ?? []}
               sides={sides}
               span={rocketSpan(game)}
               at={game.clock ?? 0}
               live
+              down
               labels={[
                 { at: 0, text: "5:00" },
                 { at: 150, text: "2:30" },
@@ -616,20 +759,30 @@ export function GameRow({
         </Row>
       );
     }
-    // The goals in the order they fell, each saying when.
-    const goals: Dot[] = (game.events ?? []).map((e) => ({
-      k: "won",
-      side: e.side,
-      label: `${sides[e.side]?.name ?? ""}, ${e.at > 300 ? "overtime" : gameClock(300 - e.at)}`,
-    }));
+    const goals = game.events ?? [];
+    const overtime = goals.some((e) => e.at > 300);
     return (
-      <Row
-        name={game.label}
-        score={score}
-        line={said(winner && `won by ${winner}`, game.detail)}
-        aside={goals.length ? <Dots dots={goals} sides={sides} size={10} gap={3} fix /> : undefined}
-      >
-        <RocketBoard game={game} sides={sides} />
+      <Row name={game.label} score={score} line={said(winner && `Won by ${winner}`, game.detail)}>
+        {/* The goals where they fell, as on the clock of a game being played. */}
+        {goals.length ? (
+          <div className="bx-mp-x bx-mp-clock">
+            <small>Goals</small>
+            <Clockline
+              events={goals}
+              sides={sides}
+              span={rocketSpan(game)}
+              at={rocketSpan(game)}
+              live={false}
+              down
+              labels={[
+                { at: 0, text: "5:00" },
+                { at: 150, text: "2:30" },
+                { at: 300, text: "0:00", end: !overtime },
+              ]}
+            />
+          </div>
+        ) : null}
+        <RocketBoard game={game} view={view} />
       </Row>
     );
   }
@@ -645,7 +798,7 @@ export function GameRow({
         live={live}
         score={live ? `Move ${game.chess?.move ?? 1}` : done ? result : undefined}
         line={said(
-          done && (game.winner === "draw" ? "draw" : winner && `won by ${winner}`),
+          done && (game.winner === "draw" ? "Draw" : winner && `Won by ${winner}`),
           ...parts,
         )}
       />
@@ -657,7 +810,7 @@ export function GameRow({
       name={game.label}
       live={live}
       score={score}
-      line={said(live ? "being played" : winner && `won by ${winner}`, game.detail)}
+      line={said(live ? "Being played" : winner && `Won by ${winner}`, game.detail)}
     />
   );
 }
@@ -670,11 +823,12 @@ export function CupStandings({ view }: { view: MatchView }) {
   const game = view.game ?? view.match.games.at(-1);
   const rounds = game?.cup?.rounds ?? [];
   const limit = game?.cup?.limit;
-  const atLimit = view.standings.filter((s) => s.finalist).map((s) => s.side.name);
   const race = view.tournament.stages.find((s) => s.id === view.match.stageId)?.rules?.race;
   const times = game?.times;
   const out = view.match.ranking ?? [];
   const left = view.sides.length - out.length;
+  const through = view.tournament.stages.find((s) => s.id === view.match.stageId)?.rules
+    ?.advancePerMatch;
   const valueOf = (index: number, points: number): string => {
     if (times) return raceTime(times[index] ?? -1);
     if (race === "knockout") {
@@ -683,37 +837,51 @@ export function CupStandings({ view }: { view: MatchView }) {
     }
     return formatPoints(points);
   };
+  // Who goes through is not said while the order at the top is open.
+  const open = view.unplaced > 1;
   return (
     <>
       <Row
         name={game?.label ?? "Standings"}
         live={game?.status === "live"}
         score={
-          game?.cup
-            ? `Round ${game.cup.round}`
-            : race === "knockout" && view.live
-              ? `${left} left`
-              : undefined
+          // Which round it is stands in the card over it.
+          race === "knockout" && view.live ? `${left} still in` : undefined
         }
         line={
           limit
-            ? `first to ${limit}, then one round`
+            ? `From ${limit} points on, winning a round wins the match`
             : times
               ? "best time on the track"
               : race === "knockout"
-                ? "the slowest out after each round"
+                ? open
+                  ? `The order of the top ${view.unplaced} is not known yet`
+                  : "the slowest out after each round"
                 : "points"
         }
       />
-      {view.standings.map(({ side, index, points, finalist }) => (
+      {/* What the two columns count, said once above them. */}
+      {rounds.length && !times && race !== "knockout" ? (
+        <div className="bx-mp-lane bx-mp-lh" aria-hidden>
+          <span />
+          <span>Rounds won</span>
+          <span>Points</span>
+        </div>
+      ) : null}
+      {view.standings.map(({ side, index, points, finalist }, i) => (
         <Go
           key={index}
           to={{ kind: "player", id: side.id ?? "" }}
           className={rounds.length ? "bx-mp-li bx-mp-lane" : "bx-mp-li bx-mp-lane bx-mp-plain"}
+          // Under the last place that goes through, a line.
+          data-cut={!view.veiled && !open && i + 1 === through ? "" : undefined}
         >
           <span>
+            {/* A knockout says the place at the end of the row, once it is known. */}
+            {race === "knockout" || view.veiled ? null : <i className="bx-mp-pl">{i + 1}</i>}
             <Disc side={side} size={26} />
             <b>{side.name}</b>
+            {finalist && view.live ? <small className="bx-mp-mpt">Match point</small> : null}
           </span>
           {/* The rounds each won, where they are on record. */}
           {rounds.length ? (
@@ -721,7 +889,7 @@ export function CupStandings({ view }: { view: MatchView }) {
               dots={rounds
                 .filter((order) => order[0] === index)
                 .map((): Dot => ({ k: "won", side: index, label: "Round won" }))}
-              sides={view.sides}
+              sides={view.sides.map((s) => ({ ...s, color: "var(--ink)" }))}
               size={11}
               gap={4}
               fix
@@ -731,12 +899,6 @@ export function CupStandings({ view }: { view: MatchView }) {
           <em data-at={finalist ? "" : undefined}>{valueOf(index, points)}</em>
         </Go>
       ))}
-      {atLimit.length && view.live ? (
-        <p className="bx-mp-foot">
-          {atLimit.join(" and ")} {atLimit.length === 1 ? "is" : "are"} at the limit and{" "}
-          {atLimit.length === 1 ? "wins" : "win"} the match with a round win.
-        </p>
-      ) : null}
     </>
   );
 }
@@ -756,8 +918,8 @@ export function CupPlaces({ view, index }: { view: MatchView; index: number }) {
           {side.name}
         </span>
       }
-      score={`${wins} of ${rounds.length}`}
-      line="place in each round"
+      score={`${wins} of ${rounds.length} won`}
+      line="place in each round, a won round filled"
     >
       <div className="bx-mp-x bx-mp-places">
         <span

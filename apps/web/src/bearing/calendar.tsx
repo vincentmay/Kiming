@@ -473,14 +473,29 @@ function googleEvent(entry: Entry): string | null {
  * never how it went; no account needed. The file is served by the backend where there is one,
  * which an iPhone opens straight into Calendar, and made in the browser where there is none.
  */
-export function MatchCalendar({ atlas, match }: { atlas: Atlas; match: Match }) {
+export function MatchCalendar({
+  atlas,
+  match,
+  sides,
+}: {
+  atlas: Atlas;
+  match: Match;
+  /** The sides as the page names them: a place still open is "Vitality or Aurora". */
+  sides: { id: string | null; name: string }[];
+}) {
   const [open, setOpen] = useState(false);
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), [button, menu]);
   usePlaced(open, button, menu);
-  const entry = matchEntry(match, factsOf(atlas, match), (id) =>
+  const said = {
+    ...match,
+    sides: match.sides.map((s, i) =>
+      s.competitorId ? s : { ...s, placeholder: sides[i]?.name ?? s.placeholder },
+    ),
+  };
+  const entry = matchEntry(said, factsOf(atlas, match), (id) =>
     atlas.competitor(id) ? atlas.name(id) : undefined,
   );
   const google = googleEvent(entry);
@@ -547,5 +562,21 @@ export function MatchCalendar({ atlas, match }: { atlas: Atlas; match: Match }) 
           )
         : null}
     </>
+  );
+}
+
+/**
+ * Where Following says what else following brings: alerts and a calendar of it all. With
+ * accounts, the way to subscribe; without them nothing, as there is nothing to be had.
+ */
+export function FollowingExtras() {
+  const account = useAccount();
+  if (account.state === "loading") return null;
+  if (account.state === "none" || !siteUrl) return null;
+  return (
+    <div className="bx-fx-note">
+      <span>Alerts as your teams play, and every match of theirs in your calendar app.</span>
+      <Subscribe />
+    </div>
   );
 }

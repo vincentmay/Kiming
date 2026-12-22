@@ -1,5 +1,5 @@
 import { Atlas, type Competitor } from "@bearing/domain";
-import { type HostedEvent, hostedEvent, hostsOf } from "@bearing/domain/organizers";
+import { type HostedEvent, hostCountry, hostedEvent, hostsOf } from "@bearing/domain/organizers";
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -30,7 +30,8 @@ export function useOrganizerEvents(
     const here = new Map<string, HostedEvent>();
     for (const t of seen.world.tournaments)
       if ((t.hosts ?? hostsOf(t)).includes(id)) here.set(t.id, hostedEvent(t));
-    const kept = (data?.events ?? []).map((e) => {
+    const kept = (data?.events ?? []).map((stored) => {
+      const e = { ...stored, country: hostCountry(stored.country) };
       if (here.has(e.id)) return here.get(e.id)!;
       if (e.winners?.some((w) => withheld.has(w))) return { ...e, winners: undefined };
       return e;

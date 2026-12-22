@@ -91,14 +91,13 @@ export function ScorecardView({ topic, card }: { topic: Topic; card: Card | unde
             <Calibration all={all} chess={chess} />
           ) : (
             <p className="bx-sc-note">
-              The chart of said against seen is drawn from {MIN_CHART} {unit(2)} on.
+              A chart of the chances against what happened is drawn from {MIN_CHART} {unit(2)} on.
             </p>
           )}
           <p className="bx-sc-note">
-            {all.n.toLocaleString("en-GB")} {unit(all.n)} over {all.weeks}{" "}
-            {all.weeks === 1 ? "week" : "weeks"}
-            {all.unscored ? `, and ${all.unscored} drawn, which are not scored` : ""}. Each ± is a
-            95% interval. Lower log-loss and Brier are better.
+            {all.n.toLocaleString("en-GB")} {unit(all.n)}
+            {all.unscored ? `, and ${all.unscored} drawn, which are not scored` : ""}. ± is how far
+            luck alone may move a figure.
           </p>
         </>
       )}
@@ -142,65 +141,46 @@ function Waiting({
   );
 }
 
+/**
+ * How it has gone, in the words of a chance: how often the favourite won, beside how often the
+ * chances said it would. A model that is right about its chances has the two alike.
+ */
 function Headline({ all, chess }: { all: Summary; chess: boolean }) {
-  const base = chess ? "FIDE table" : "Coin";
-  const g = all.gainLogLoss;
-  const against = chess ? "FIDE's table with one draw rate" : "a coin toss on every map";
-  const verdict =
-    g.mean - g.half > 0
-      ? `Better than ${against}, by ${g.mean.toFixed(3)} ± ${g.half.toFixed(3)} in log-loss.`
-      : g.mean + g.half < 0
-        ? `Worse than ${against}, by ${(-g.mean).toFixed(3)} ± ${g.half.toFixed(3)} in log-loss.`
-        : `Not yet clearly better than ${against}: the difference is within luck.`;
+  // The mean of a favourite's chance, from the bands it is kept in.
+  const n = all.bins.reduce((sum, b) => sum + b.n, 0);
+  const said = n ? all.bins.reduce((sum, b) => sum + b.n * b.said, 0) / n : undefined;
   return (
-    <>
-      <div className="bx-sc-tiles">
+    <div className="bx-sc-tiles">
+      <Tile
+        label={chess ? "Likeliest result came" : "The favourite won"}
+        value={pct(all.accuracy.mean)}
+        note={plusMinus(all.accuracy, 100, 0)}
+      />
+      {/* Chess has three results to a game, so its bands hold more than the likeliest. */}
+      {chess ? (
         <Tile
-          label={chess ? "Likeliest result" : "Favourite won"}
-          value={pct(all.accuracy.mean)}
-          spread={plusMinus(all.accuracy, 100, 0)}
-          base={`${base} ${pct(all.base.accuracy)}`}
+          label="With FIDE's ratings alone"
+          value={pct(all.base.accuracy)}
+          note="of the same games"
         />
-        <Tile
-          label="Log-loss"
-          value={all.logLoss.mean.toFixed(3)}
-          spread={plusMinus(all.logLoss, 1, 3)}
-          base={`${base} ${all.base.logLoss.toFixed(3)}`}
-        />
-        <Tile
-          label="Brier"
-          value={all.brier.mean.toFixed(3)}
-          spread={plusMinus(all.brier, 1, 3)}
-          base={`${base} ${all.base.brier.toFixed(3)}`}
-        />
-      </div>
-      <p className="bx-sc-verdict">{verdict}</p>
-    </>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  spread,
-  base,
-}: {
-  label: string;
-  value: string;
-  spread: string;
-  base: string;
-}) {
-  return (
-    <div className="bx-sc-tile">
-      <small>{label}</small>
-      <b>{value}</b>
-      <span>{spread}</span>
-      <em>{base}</em>
+      ) : said !== undefined ? (
+        <Tile label="Kiming had said" value={pct(said)} note="on average" />
+      ) : null}
     </div>
   );
 }
 
-/** Each team game on a line: how many, how often the favourite won, its log-loss. */
+function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="bx-sc-tile">
+      <small>{label}</small>
+      <b>{value}</b>
+      <span>{note}</span>
+    </div>
+  );
+}
+
+/** Each team game on a line: how many, and how often the favourite won. */
 function PerGame({ card }: { card: Card }) {
   return (
     <table className="bx-sc-games">
@@ -209,7 +189,6 @@ function PerGame({ card }: { card: Card }) {
           <th scope="col">Game</th>
           <th scope="col">Series</th>
           <th scope="col">Favourite won</th>
-          <th scope="col">Log-loss</th>
         </tr>
       </thead>
       <tbody>
@@ -218,18 +197,11 @@ function PerGame({ card }: { card: Card }) {
             <th scope="row">{GAMES[game] ?? game}</th>
             <td>{s.n.toLocaleString("en-GB")}</td>
             {s.n < MIN_SCORED ? (
-              <td colSpan={2} className="bx-sc-few">
-                Too few yet
-              </td>
+              <td className="bx-sc-few">Too few yet</td>
             ) : (
-              <>
-                <td>
-                  {pct(s.accuracy.mean)} <small>{plusMinus(s.accuracy, 100, 0)}</small>
-                </td>
-                <td>
-                  {s.logLoss.mean.toFixed(3)} <small>{plusMinus(s.logLoss, 1, 3)}</small>
-                </td>
-              </>
+              <td>
+                {pct(s.accuracy.mean)} <small>{plusMinus(s.accuracy, 100, 0)}</small>
+              </td>
             )}
           </tr>
         ))}
@@ -305,7 +277,7 @@ function Calibration({ all, chess }: { all: Summary; chess: boolean }) {
       </svg>
       <figcaption>
         {chess ? "Chance said of each result" : "Favourite's chance said"}, across; how often it
-        happened, up. The lines are 95% ranges; bands of fewer than {MIN_BIN} are left out.
+        happened, up. The lines show how far luck alone may move a dot.
       </figcaption>
     </figure>
   );

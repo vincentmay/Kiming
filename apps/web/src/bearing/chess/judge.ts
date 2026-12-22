@@ -58,3 +58,11 @@ export const MARKS: Record<Mark, string> = {
   "?": "Mistake",
   "??": "Blunder",
 };
+
+/**
+ * An opening's name in one spelling. The sources differ ("Grünfeld Defense" in the archive and
+ * on Lichess, "Defence" elsewhere); the app writes British English.
+ */
+export function openingName(name: string): string {
+  return name.replace(/\bDefense\b/g, "Defence");
+}

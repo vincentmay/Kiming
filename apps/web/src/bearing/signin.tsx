@@ -45,9 +45,12 @@ export function SignInPage({ back, why }: { back: string; why?: Reason }) {
         <Link to="/" className="bx-sin-logo" aria-label="Kiming: today">
           <Logo height={20} />
         </Link>
-        <Link to={back} className="bx-sin-x" aria-label="Not now" title="Not now">
-          <X size={20} />
-        </Link>
+        {/* Where there is no form the pane has the way on itself. */}
+        {account.state === "in" || account.state === "none" ? null : (
+          <Link to={back} className="bx-sin-x" aria-label="Not now" title="Not now">
+            <X size={20} />
+          </Link>
+        )}
       </header>
       <main className="bx-sin-main">
         <div className="bx-sin-words">
@@ -71,9 +74,7 @@ export function SignInPage({ back, why }: { back: string; why?: Reason }) {
           ) : account.state === "none" ? (
             <>
               <b>Signing in is not available</b>
-              <p>
-                This copy of Kiming runs without accounts. What you follow is kept on this device.
-              </p>
+              <p>Kiming runs here without accounts. What you follow is kept on this device.</p>
               <Link to={back} className="bx-sin-go">
                 Carry on
               </Link>

@@ -21,8 +21,8 @@ describe("FIDE's top lists on the Rankings", () => {
     });
     // A list with nobody on it is no tab.
     expect(systems.map((s) => [s.id, s.tab, s.title, s.keeper, s.day])).toEqual([
-      ["official", "Standard", "FIDE Standard rating", "FIDE", "2026-12-03"],
-      ["blitz", "Blitz", "FIDE Blitz rating", "FIDE", "2026-12-03"],
+      ["official", "Classical", "FIDE classical rating", "FIDE", "2026-12-03"],
+      ["blitz", "Blitz", "FIDE blitz rating", "FIDE", "2026-12-03"],
     ]);
     // Every player opens their page, whether or not Kiming has them in an event.
     expect(systems[1]!.places[0]).toEqual({

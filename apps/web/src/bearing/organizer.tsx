@@ -2,25 +2,28 @@ import "./pages-event.css";
 import "./pages-people.css";
 import "./pages-org.css";
 import "./pages-organizer.css";
-import { type Atlas, countryName, dateRange, money } from "@bearing/domain";
+import { type Atlas, countryName, dateRange, lastDayOf, money } from "@bearing/domain";
 import {
   type HostedEvent,
   type Organizer,
   lettersOf,
   organizerById,
 } from "@bearing/domain/organizers";
-import { Building2, CalendarDays, ExternalLink, Globe, Trophy } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { ArrowUpRight, ChevronDown, Trophy } from "lucide-react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { useOrganizerEvents } from "../lib/organizers";
+import { usePrefs } from "../lib/prefs";
+import { useFold } from "./rows";
 import { type Board, useBoard } from "./board";
 import { Back, Go } from "./links";
-import { sideOf, standIn } from "./model";
+import { keepsResults, sideOf, standIn } from "./model";
 import { More } from "./roster";
 import { CardSky } from "./sky";
-import { Figures } from "./team";
-import { Disc, EventFace, Flag, Ping, Problem, Segmented, TopCard, Waiting } from "./ui";
+import { Facts, Figures } from "./team";
+import { Disc, EventFace, Flag, Ping, Problem, Segmented, TopCard, WaitingList } from "./ui";
 
-/** Years open at first; the rest behind "All". */
+/** Years open at first; the rest at the end of the list. */
 const YEARS = 3;
 
 /** Today, as the events write their days. */
@@ -58,10 +61,21 @@ function Winner({ atlas, ids }: { atlas: Atlas; ids: string[] }) {
 }
 
 /** One event in the organiser's list: its mark, name, days, tier, and who won it or its state. */
-function EventRow({ e, board }: { e: HostedEvent; board: Board }) {
+function EventRow({
+  e,
+  board,
+  games,
+}: {
+  e: HostedEvent;
+  board: Board;
+  /** The list has events of several games: each says its own. */
+  games: boolean;
+}) {
   const { atlas, now } = board;
   const day = today(now);
-  const live = e.start <= day && day <= e.end;
+  const running = e.start <= day && day <= e.end;
+  // "Live" only while one of its matches is played; between match days it is under way.
+  const live = running && atlas.matchesOf(e.id).some((m) => m.status === "live");
   const soon = e.start > day;
   const place = [e.city, e.country && countryName(e.country)].filter(Boolean).join(", ");
   return (
@@ -70,14 +84,17 @@ function EventRow({ e, board }: { e: HostedEvent; board: Board }) {
       <span className="bx-hz-evt">
         <b>{e.name}</b>
         <span className="bx-pp-evd">
-          <span>{dateRange(e.start, e.end)}</span>
+          {games ? <span>{atlas.discipline(e.discipline).short}</span> : null}
+          <span>{dateRange(e.start, soon || running ? e.end : lastDayOf(atlas, e))}</span>
           {place ? (
             <span className="bx-hz-where">
               <Flag country={e.country} />
-              {place}
+              <span>{place}</span>
             </span>
           ) : null}
-          <em data-t={e.tier}>{e.tier}-tier</em>
+          <em data-t={e.tier} title="Kiming's grade of the event, S the biggest, then A to D">
+            {e.tier}-tier
+          </em>
         </span>
       </span>
       <span className="bx-hz-out">
@@ -86,9 +103,9 @@ function EventRow({ e, board }: { e: HostedEvent; board: Board }) {
             <Ping />
             Live
           </span>
-        ) : soon ? (
-          <small>Upcoming</small>
-        ) : e.winners?.length ? (
+        ) : running ? (
+          <small>Under way</small>
+        ) : !soon && e.winners?.length ? (
           <Winner atlas={atlas} ids={e.winners} />
         ) : null}
         {e.prize ? <small>{money(e.prize.amount, e.prize.currency)}</small> : null}
@@ -97,23 +114,40 @@ function EventRow({ e, board }: { e: HostedEvent; board: Board }) {
   );
 }
 
-/** The teams and players who won the most of the organiser's events. */
-function MostWins({ events, atlas }: { events: HostedEvent[]; atlas: Atlas }) {
-  const top = useMemo(() => {
-    const wins = new Map<string, number>();
-    for (const e of events)
-      for (const w of e.winners ?? []) if (atlas.competitor(w)) wins.set(w, (wins.get(w) ?? 0) + 1);
-    return [...wins.entries()]
-      .filter(([, n]) => n > 1)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8);
-  }, [events, atlas]);
-  if (!top.length) return null;
+/** A way into an event is no title: whoever comes through a qualifier has won nothing yet. */
+const isQualifier = (e: HostedEvent) => /\bqualif|\b(open|closed)\s+q\w*\b/i.test(e.name);
+
+/** The teams and players who won more than one of the organiser's events, the most first. */
+function mostWins(events: HostedEvent[], atlas: Atlas): [string, number][] {
+  const wins = new Map<string, number>();
+  for (const e of events)
+    for (const w of e.winners ?? []) if (atlas.competitor(w)) wins.set(w, (wins.get(w) ?? 0) + 1);
+  return [...wins.entries()]
+    .filter(([, n]) => n > 1)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
+}
+
+function MostWins({
+  top,
+  events,
+  main,
+  atlas,
+}: {
+  top: [string, number][];
+  events: HostedEvent[];
+  /** Whether qualifiers were left out of the count. */
+  main: boolean;
+  atlas: Atlas;
+}) {
   return (
     <>
       <h2 className="bx-h2">
         Most titles
-        <small>{events.filter((e) => e.winners?.length).length} events decided</small>
+        <small>
+          of {events.filter((e) => e.winners?.length).length} {main ? "main events" : "events"} with
+          a known winner
+        </small>
       </h2>
       <div className="bx-hz-champs">
         {top.map(([id, n]) => {
@@ -142,71 +176,47 @@ function MostWins({ events, atlas }: { events: HostedEvent[]; atlas: Atlas }) {
   );
 }
 
-/** The organiser's facts, each on a line: where it is, since when, who owns it, its site. */
-function Facts({ org }: { org: Organizer }) {
-  const lines: { key: string; icon: ReactNode; title: ReactNode; sub: string; href?: string }[] =
-    [];
-  const place = [org.city, org.country].filter(Boolean).join(", ");
-  if (place)
-    lines.push({
-      key: "where",
-      icon: <Flag country={org.country} keep />,
-      title: place,
-      sub: "Based in",
-    });
-  if (org.founded)
-    lines.push({
-      key: "since",
-      icon: <CalendarDays size={15} aria-hidden />,
-      title: String(org.founded),
-      sub: "Founded",
-    });
-  if (org.parent)
-    lines.push({
-      key: "parent",
-      icon: <Building2 size={15} aria-hidden />,
-      title: org.parent,
-      sub: "Part of",
-    });
-  if (org.site)
-    lines.push({
-      key: "site",
-      icon: <Globe size={15} aria-hidden />,
-      title: new URL(org.site).hostname.replace(/^www\./, ""),
-      sub: "Website",
-      href: org.site,
-    });
-  if (!lines.length) return null;
+/** Events of a year shown before the rest. */
+const PER_YEAR = 8;
+
+/**
+ * One year's events, the latest first: the ones that count, with the qualifiers and small
+ * cups (C and D) behind "All" where there are many.
+ */
+function Year({
+  year,
+  list,
+  board,
+  games,
+}: {
+  year: string;
+  list: HostedEvent[];
+  board: Board;
+  games: boolean;
+}) {
+  const [all, setAll] = useFold(year);
+  const big = list.filter((e) => /^[SAB]$/.test(e.tier));
+  const first = (list.length > PER_YEAR && big.length ? big : list).slice(0, PER_YEAR);
   return (
-    <div className="bx-panel bx-hz-facts">
-      {lines.map((l) => {
-        const body = (
-          <>
-            <span className="bx-e-ico">{l.icon}</span>
-            <div>
-              <b>{l.title}</b>
-              <span>{l.sub}</span>
-            </div>
-            {l.href ? <ExternalLink size={14} aria-hidden className="bx-hz-out-i" /> : <span />}
-          </>
-        );
-        return l.href ? (
-          <a key={l.key} href={l.href} target="_blank" rel="noreferrer" className="bx-e-li">
-            {body}
-          </a>
-        ) : (
-          <div key={l.key} className="bx-e-li">
-            {body}
-          </div>
-        );
-      })}
-    </div>
+    <section>
+      <h2 className="bx-h2">
+        {year}
+        {list.length > first.length ? (
+          <More open={all} count={list.length} onClick={() => setAll(!all)} />
+        ) : null}
+      </h2>
+      <div className="bx-panel bx-hz-evs">
+        {(all ? list : first).map((e) => (
+          <EventRow key={e.id} e={e} board={board} games={games} />
+        ))}
+      </div>
+    </section>
   );
 }
 
-/** The events year by year, the latest first; the first few years open. */
-function ByYear({ events, board }: { events: HostedEvent[]; board: Board }) {
-  const [all, setAll] = useState(false);
+/** The events year by year, the latest first; the first few years, then the rest. */
+function ByYear({ events, board, games }: { events: HostedEvent[]; board: Board; games: boolean }) {
+  const [all, setAll] = useFold("byYear");
   const years = useMemo(() => {
     const by = new Map<string, HostedEvent[]>();
     for (const e of events) {
@@ -215,27 +225,17 @@ function ByYear({ events, board }: { events: HostedEvent[]; board: Board }) {
     }
     return [...by.entries()];
   }, [events]);
-  const shown = all ? years : years.slice(0, YEARS);
   return (
     <>
-      {shown.map(([year, list], i) => (
-        <section key={year}>
-          <h2 className="bx-h2">
-            {year}
-            <small>
-              {list.length} {list.length === 1 ? "event" : "events"}
-            </small>
-            {i === 0 && years.length > YEARS ? (
-              <More open={all} count={years.length} onClick={() => setAll(!all)} />
-            ) : null}
-          </h2>
-          <div className="bx-panel bx-hz-evs">
-            {list.map((e) => (
-              <EventRow key={e.id} e={e} board={board} />
-            ))}
-          </div>
-        </section>
+      {(all ? years : years.slice(0, YEARS)).map(([year, list]) => (
+        <Year key={year} year={year} list={list} board={board} games={games} />
       ))}
+      {years.length > YEARS && !all ? (
+        <button type="button" className="bx-rec-more bx-hz-more" onClick={() => setAll(true)}>
+          {years.length - YEARS} earlier {years.length - YEARS === 1 ? "year" : "years"}
+          <ChevronDown size={15} aria-hidden />
+        </button>
+      ) : null}
     </>
   );
 }
@@ -243,9 +243,33 @@ function ByYear({ events, board }: { events: HostedEvent[]; board: Board }) {
 export function OrganizerPage({ organizerId }: { organizerId: string }) {
   const own = useBoard();
   const org = organizerById(organizerId);
-  const { events, atlas, loading } = useOrganizerEvents(own.atlas, organizerId);
+  const { events: hosted, atlas, loading } = useOrganizerEvents(own.atlas, organizerId);
+  const { scores } = usePrefs();
+  // Who won is a result like any other: not said where the viewer has results hidden.
+  const events = useMemo(
+    () =>
+      hosted.map((e) =>
+        scores === "all" ||
+        (scores === "followed" &&
+          (atlas.world.follows.some((f) => f.kind === "tournament" && f.id === e.id) ||
+            keepsResults(atlas.matchesOf(e.id))))
+          ? { ...e, winners: undefined }
+          : e,
+      ),
+    [hosted, scores, atlas],
+  );
   const board: Board = { ...own, atlas };
-  const [game, setGame] = useState("all");
+  // The game picked is kept in the address: back from one of its events, it is still picked.
+  const navigate = useNavigate();
+  const picked = useLocation({ select: (l) => (l.search as { game?: string }).game });
+  const game = picked && events.some((e) => e.discipline === picked) ? picked : "all";
+  const setGame = (next: string) =>
+    void navigate({
+      to: ".",
+      search: { game: next === "all" ? undefined : next } as never,
+      replace: true,
+      resetScroll: false,
+    });
   if (!org)
     return (
       <>
@@ -260,15 +284,16 @@ export function OrganizerPage({ organizerId }: { organizerId: string }) {
   const day = today(own.now);
   const now = listed.filter((e) => e.end >= day).reverse();
   const past = listed.filter((e) => e.end < day);
-  const usd = events.filter((e) => e.prize?.currency === "USD");
-  const prize = usd.reduce((n, e) => n + e.prize!.amount, 0);
-  const first = events
-    .reduce<string | undefined>((min, e) => (!min || e.start < min ? e.start : min), undefined)
-    ?.slice(0, 4);
+  const mixed = game === "all" && games.length > 1;
+  const decided = listed.filter((e) => !isQualifier(e));
+  const top = mostWins(decided, atlas);
+  const place = [org.city, org.country].filter(Boolean).join(", ");
+  // The archive begins somewhere: the figures say from when they count.
+  const since = events.map((e) => e.start.slice(0, 4)).sort()[0];
   const figs = [
-    ...(events.length ? [{ value: events.length.toLocaleString("en"), label: "Events" }] : []),
-    ...(prize ? [{ value: money(prize, "USD"), label: "Prize money" }] : []),
-    ...(first ? [{ value: first, label: "First event" }] : []),
+    ...(events.length
+      ? [{ value: events.length.toLocaleString("en"), label: `Events since ${since}` }]
+      : []),
   ];
   return (
     <>
@@ -282,18 +307,46 @@ export function OrganizerPage({ organizerId }: { organizerId: string }) {
             </span>
             <div>
               <h1>{org.name}</h1>
-              <p>
-                {games.length
-                  ? games.map((g) => atlas.discipline(g).name).join(", ")
-                  : (org.full ?? "Organiser")}
-              </p>
+              <Facts
+                facts={[
+                  games.length > 0 && {
+                    label: games.length > 1 ? "Games" : "Game",
+                    value: games.map((x) => atlas.discipline(x).name).join(", "),
+                  },
+                  !!place && {
+                    label: "Based in",
+                    value: (
+                      <>
+                        <Flag country={org.country} />
+                        {place}
+                      </>
+                    ),
+                  },
+                  !!org.founded && { label: "Founded", value: String(org.founded) },
+                  !!org.parent && { label: "Part of", value: org.parent },
+                ]}
+              />
             </div>
             <Figures figs={figs} />
+            {org.site ? (
+              <div className="bx-eh-acts">
+                <a
+                  href={org.site}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="bx-btn"
+                  data-k="quiet"
+                >
+                  {new URL(org.site).hostname.replace(/^www\./, "")}
+                  <ArrowUpRight size={16} aria-hidden />
+                </a>
+              </div>
+            ) : null}
           </div>
         </div>
       </TopCard>
 
-      <div className="bx-cols2 bx-hz-cols">
+      <div className={top.length ? "bx-cols2 bx-hz-cols" : "bx-hz-cols"}>
         <div>
           {games.length > 1 ? (
             <div className="bx-hz-games">
@@ -313,23 +366,29 @@ export function OrganizerPage({ organizerId }: { organizerId: string }) {
               <h2 className="bx-h2">{now.some((e) => e.start <= day) ? "Now and next" : "Next"}</h2>
               <div className="bx-panel bx-hz-evs">
                 {now.map((e) => (
-                  <EventRow key={e.id} e={e} board={board} />
+                  <EventRow key={e.id} e={e} board={board} games={mixed} />
                 ))}
               </div>
             </>
           ) : null}
           {past.length ? (
-            <ByYear events={past} board={board} />
+            <ByYear events={past} board={board} games={mixed} />
           ) : loading ? (
-            <Waiting inner at="events" />
+            <WaitingList />
           ) : !now.length ? (
             <p className="bx-hz-none">No events of {org.name} yet.</p>
           ) : null}
         </div>
-        <div>
-          <Facts org={org} />
-          <MostWins events={listed} atlas={atlas} />
-        </div>
+        {top.length ? (
+          <div>
+            <MostWins
+              top={top}
+              events={decided}
+              main={decided.length < listed.length}
+              atlas={atlas}
+            />
+          </div>
+        ) : null}
       </div>
     </>
   );

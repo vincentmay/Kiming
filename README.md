@@ -6,10 +6,10 @@ Trackmania. It runs at [kiming.vincentmay.com](https://kiming.vincentmay.com). I
 for the packages and the Pages project, is Bearing.
 
 Four tabs: **Live** (one match in front on the sky of the hour, then what else is on), **Schedule**
-(any day, event by event), **Rankings** (Kiming's own rating beside Valve's and FIDE's) and
-**Following**. Search opens over any page with Ctrl K. Scores can be hidden ("Hide scores"), two
-teams, players or organisations compared, and alerts and calendar feeds taken for anything
-followed.
+(any day or month, event by event), **Rankings** (one game's table at a time: Kiming's own rating
+beside Valve's and FIDE's) and **Following**. Search opens over any page with Ctrl K. Scores, and
+the teams a hidden score would give away, can be hidden; two teams, players or organisations can be
+compared; and alerts and calendar feeds can be taken for anything followed.
 
 | Document                                                                 | What is in it                                                     |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |

@@ -11,6 +11,7 @@ import type {
   Tournament,
 } from "../model.ts";
 import { broadcastOf, orderBroadcasts } from "../broadcasts.ts";
+import { hostCountry } from "../organizers.ts";
 import { teamColors } from "./colors.ts";
 
 /**
@@ -70,6 +71,7 @@ export interface PandaMatch {
   begin_at?: string | null;
   number_of_games: number;
   tournament_id: number;
+  winner_id?: number | null;
   opponents?: { type?: string; opponent: PandaTeam }[];
   games?: PandaGame[];
   results?: { team_id?: number; score: number }[];
@@ -534,30 +536,34 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
   // What is known of the final places: who won the last stage and, in a bracket, who they beat.
   const last = stagesIn.at(-1);
   const placements: Placement[] = [];
-  if (last?.winner_id) {
-    placements.push({ place: "1st", rank: 1, competitorIds: [teamId(last.winner_id)] });
-    // The final leads nowhere and the winner played it; a match for third leads nowhere too.
-    const final = raw
-      .filter((m) => m.tournament_id === last.id && m.status === "finished")
-      .find(
-        (m) =>
-          !raw.some((x) => x.previous_matches?.some((f) => f.match_id === m.id)) &&
-          m.opponents?.some((o) => o.opponent.id === last.winner_id),
-      );
-    const loser = final?.opponents?.find((o) => o.opponent.id !== last.winner_id)?.opponent;
-    if (
-      last.has_bracket &&
-      loser &&
-      final?.opponents?.some((o) => o.opponent.id === last.winner_id)
-    )
+  const lasts = raw.filter((m) => m.tournament_id === last?.id && m.status !== "canceled");
+  // The final leads nowhere; a match for third leads nowhere too.
+  const ends = lasts.filter(
+    (m) =>
+      !(m.previous_matches?.length && m.previous_matches.every((l) => l.type === "loser")) &&
+      !raw.some((x) => x.previous_matches?.some((f) => f.match_id === m.id)),
+  );
+  // Where the source leaves out who won a bracket that is over, its only last match says so.
+  const won =
+    last?.winner_id ??
+    (last?.has_bracket && ends.length === 1 && lasts.every((m) => m.status === "finished")
+      ? ends[0]!.winner_id
+      : undefined);
+  if (last && won) {
+    placements.push({ place: "1st", rank: 1, competitorIds: [teamId(won)] });
+    const final = ends.find(
+      (m) => m.status === "finished" && m.opponents?.some((o) => o.opponent.id === won),
+    );
+    const loser = final?.opponents?.find((o) => o.opponent.id !== won)?.opponent;
+    if (last.has_bracket && loser && final?.opponents?.some((o) => o.opponent.id === won))
       placements.push({ place: "2nd", rank: 2, competitorIds: [teamId(loser.id)] });
   }
 
   const tiers = stagesIn.map((s) => s.tier);
   const begins = stagesIn.flatMap((s) => (s.begin_at ? [s.begin_at] : []));
-  const ends = stagesIn.flatMap((s) => (s.end_at ? [s.end_at] : []));
+  const endings = stagesIn.flatMap((s) => (s.end_at ? [s.end_at] : []));
   const start = serie.begin_at ?? begins.sort()[0] ?? new Date(now).toISOString();
-  const end = serie.end_at ?? ends.sort().at(-1) ?? start;
+  const end = serie.end_at ?? endings.sort().at(-1) ?? start;
   const offline = stagesIn.find((s) => s.type === "offline" && s.country);
   const prizes = stagesIn.flatMap((s) => prizeOf(s.prizepool) ?? []);
   const edition = serie.full_name?.trim();
@@ -570,7 +576,7 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
     image: league.image_url ?? undefined,
     tier: tierOf(tiers),
     organizer: "",
-    location: offline?.country ? { city: "", country: offline.country } : null,
+    location: offline?.country ? { city: "", country: hostCountry(offline.country)! } : null,
     start: day(start),
     end: day(end),
     // Each stage may repeat the pool of the whole event; the largest figure is the pool.

@@ -1,6 +1,7 @@
 import { Check, Contrast } from "lucide-react";
 import { useRef, useState } from "react";
 import { type HideScores, setPrefs, usePrefs } from "../lib/prefs";
+import { useBackCloses } from "./back-closes";
 import { useDismiss } from "./ui";
 
 /**
@@ -16,15 +17,28 @@ export const SCORES = [
   { value: "all", label: "Everything" },
 ] as const satisfies readonly { value: HideScores; label: string }[];
 
+export const TEAMS = [
+  { value: "off", label: "Off" },
+  { value: "on", label: "On" },
+] as const;
+
+/** What each way does, in the menu under the pill. */
+const SAID: Record<HideScores, string> = {
+  off: "Show every score",
+  followed: "Hide results of what you follow and of My games until you tap one",
+  all: "Hide every result until you tap it",
+};
+
 /**
  * In the top bar while any scores are hidden: so that a page without results never looks broken,
  * and the way back to seeing them is one tap away.
  */
 export function ScoresPill() {
-  const { scores } = usePrefs();
+  const { scores, teams } = usePrefs();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   useDismiss(open, () => setOpen(false), [box]);
+  useBackCloses(open, () => setOpen(false));
   if (scores === "off") return null;
   return (
     <span className="bx-account bx-hide" ref={box}>
@@ -38,7 +52,7 @@ export function ScoresPill() {
       >
         <Contrast size={15} aria-hidden />
         {/* A phone's bar has room for one word beside the mark, search and the account. */}
-        <span className="bx-hide-long">Scores hidden</span>
+        <span className="bx-hide-long">{scores === "all" ? "Scores hidden" : "Yours hidden"}</span>
         <span className="bx-hide-short">Hidden</span>
       </button>
       {open ? (
@@ -55,10 +69,25 @@ export function ScoresPill() {
                 setOpen(false);
               }}
             >
-              {o.label}
+              <span>
+                {o.label}
+                <small>{SAID[o.value]}</small>
+              </span>
               {o.value === scores ? <Check size={16} aria-hidden className="bx-menu-on" /> : null}
             </button>
           ))}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={teams}
+            onClick={() => setPrefs({ teams: !teams })}
+          >
+            <span>
+              Hide teams too
+              <small>Later rounds say “Vitality or NAVI”</small>
+            </span>
+            {teams ? <Check size={16} aria-hidden className="bx-menu-on" /> : null}
+          </button>
         </div>
       ) : null}
     </span>

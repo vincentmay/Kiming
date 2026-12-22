@@ -11,7 +11,7 @@ import {
   chessTurn,
   replayChess,
 } from "@bearing/domain";
-import type { HistorySource } from "@bearing/domain/chess-history";
+import type { BlockHeader, HistorySource } from "@bearing/domain/chess-history";
 import { dayOrdinal, gameKeys, positionKeyOfFen, trustedDay } from "@bearing/domain/positions";
 import {
   ArrowUpDown,
@@ -36,14 +36,15 @@ import {
   useRef,
   useState,
 } from "react";
+import { useInAddress } from "../rows";
 import { useGameJudgements, useJudgement } from "../../lib/engine";
 import { type Key, depthOf, useIndexes, useNovelty, useSelfRef } from "../../lib/positions";
 import { BOARDS, PIECES, setPrefs, usePrefs } from "../../lib/prefs";
 import type { SideView } from "../model";
 import { Disc, Flag, Meta, Ping, fact } from "../ui";
 import { Board, type Shape, type Verdict } from "./board";
-import { Explorer } from "./explorer";
-import { MARKS, chances, clock, markOf, said, written } from "./judge";
+import { Explorer, refKey } from "./explorer";
+import { MARKS, chances, clock, markOf, openingName, said, written } from "./judge";
 import { follow, taken } from "./men";
 
 /** Who sits on one side of the board, and what is known of them. */
@@ -63,6 +64,10 @@ export interface ArchiveSelf {
   result: string;
   /** In the position index: a set position is not. */
   indexed: boolean;
+  /** Its players and year (`refKey`), by which other records of the same game are known. */
+  key?: string;
+  /** How long it is, in half-moves. */
+  plies?: number;
 }
 
 const NO_KEYS: Key[] = [];
@@ -124,11 +129,29 @@ export function ChessGame({
   result,
   white,
   black,
-  opening,
+  opening: openingAsGiven,
   name,
   state,
   archive,
+  below,
+  belowLast,
+  beside,
+  start: startAt,
+  onPly,
 }: {
+  /**
+   * Something of the page's that belongs with the board (the chances of the game, the players'
+   * earlier games): under the board, beside what the archive knows. On a phone it follows the
+   * moves, or with `belowLast` comes last.
+   */
+  below?: ReactNode;
+  belowLast?: boolean;
+  /** More of the page's, under what the archive knows, in its column. */
+  beside?: ReactNode;
+  /** The move the board opens on, counted in half moves; without it, the last. */
+  start?: number;
+  /** Told, a moment after, which move the viewer is on; undefined at the end. */
+  onPly?: (ply: number | undefined) => void;
   /** The game is one of the archive's: its novelty is judged as things stood on its day. */
   archive?: ArchiveSelf;
   /** The line over the board: which game it is, and where it stands. */
@@ -147,14 +170,18 @@ export function ChessGame({
   opening?: string;
 }) {
   const prefs = usePrefs();
+  const opening = openingAsGiven ? openingName(openingAsGiven) : undefined;
   const plies = useMemo(() => replayChess(moves), [moves]);
   const sanList = useMemo(() => plies.map((p) => p.san), [plies]);
   const tracks = useMemo(() => follow(plies), [plies]);
-  const [at, setAt] = useState(plies.length);
-  const [following, setFollowing] = useState(true);
+  const opensAt = startAt !== undefined && startAt < plies.length ? startAt : undefined;
+  const [at, setAt] = useState(opensAt ?? plies.length);
+  const [following, setFollowing] = useState(opensAt === undefined);
   const [own, setOwn] = useState<Own>();
   const [playing, setPlaying] = useState(false);
-  const [turned, setTurned] = useState(false);
+  const [turn, setTurn] = useInAddress("turn");
+  const turned = turn === 1;
+  const setTurned = (on: boolean) => setTurn(on ? 1 : undefined);
   const [menu, setMenu] = useState(false);
   const [copied, setCopied] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
@@ -180,6 +207,15 @@ export function ChessGame({
     }, 950);
     return () => clearInterval(timer);
   }, [playing, plies.length]);
+
+  // The address follows the moves once the viewer rests on one, not at every step.
+  const tell = useRef(onPly);
+  tell.current = onPly;
+  useEffect(() => {
+    if (playing) return;
+    const timer = setTimeout(() => tell.current?.(following ? undefined : at), 350);
+    return () => clearTimeout(timer);
+  }, [at, following, playing]);
 
   // ---- Where the board stands ----
   const base = own ? own.from : at;
@@ -209,7 +245,17 @@ export function ChessGame({
   const selfGame = useMemo(
     () =>
       archive?.indexed && typeof selfRef === "number"
-        ? { source: archive.source, ref: selfRef, result: archive.result, start }
+        ? {
+            source: archive.source,
+            ref: selfRef,
+            result: archive.result,
+            start,
+            // The other source's record of this game, however it dates it, is not a game before it.
+            copy: (h: BlockHeader) =>
+              refKey(h) === archive.key &&
+              h[9] === archive.result &&
+              Math.abs(h[16] - (archive.plies ?? 0)) < 2,
+          }
         : undefined,
     // The page makes its `archive` afresh each time: what it says is what counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,8 +333,9 @@ export function ChessGame({
       if (spoken === mine) spoken = undefined;
     };
   }, []);
-  const keys = useRef({ step, go, end: plies.length });
-  keys.current = { step, go, end: plies.length };
+  const turnBoard = () => setTurned(!turned);
+  const keys = useRef({ step, go, end: plies.length, turn: turnBoard });
+  keys.current = { step, go, end: plies.length, turn: turnBoard };
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (spoken !== me.current || event.defaultPrevented) return;
@@ -296,35 +343,19 @@ export function ChessGame({
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable]")) return;
       const now = keys.current;
+      const at = target?.closest(".bx-chess-main, .bx-chess-keys");
       if (event.key === "ArrowLeft") now.step(-1);
       else if (event.key === "ArrowRight") now.step(1);
-      else if (event.key === "ArrowUp" || event.key === "Home") now.go(0);
-      else if (event.key === "ArrowDown" || event.key === "End") now.go(now.end);
-      else if (event.key === "f") setTurned((on) => !on);
+      // Up and Down scroll the page as everywhere, unless the board itself is being used.
+      else if (at && event.key === "ArrowUp") now.go(0);
+      else if (at && event.key === "ArrowDown") now.go(now.end);
+      else if (event.key === "f") now.turn();
       else return;
       event.preventDefault();
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
   }, []);
-
-  // Keep the move being shown in sight within the list, without moving the page.
-  useEffect(() => {
-    const box = list.current;
-    const el = box?.querySelector<HTMLElement>("[aria-current]");
-    if (!el || !box) return;
-    const [inner, outer] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
-    if (inner.top < outer.top || inner.bottom > outer.bottom)
-      box.scrollTo({
-        top: box.scrollTop + inner.top - outer.top - outer.height / 2,
-        behavior: "smooth",
-      });
-    if (inner.left < outer.left || inner.right > outer.right)
-      box.scrollTo({
-        left: box.scrollLeft + inner.left - outer.left - outer.width / 2,
-        behavior: "smooth",
-      });
-  }, [at]);
 
   // The menu closes on a press anywhere else, and on Escape.
   useEffect(() => {
@@ -347,8 +378,8 @@ export function ChessGame({
   const glance = useGameJudgements(fens, prefs.engine);
   /** The judgement after each move of the game: the game's own notes first, then the engine's. */
   const judged = useMemo(
-    () => plies.map((_, i) => evals?.[i] ?? glance[i]),
-    [plies, evals, glance],
+    () => (prefs.engine ? plies.map((_, i) => evals?.[i] ?? glance[i]) : []),
+    [plies, evals, glance, prefs.engine],
   );
   const mated = shown?.mate ? (chessTurn(fen) === 0 ? -MATE : MATE) : undefined;
   const value =
@@ -357,7 +388,7 @@ export function ChessGame({
     judgement?.pawns ??
     (!own && at > 0 ? glance[at - 1] : undefined);
   const now = useHeld(value, 0.2);
-  const judging = prefs.engine || !!evals?.length;
+  const judging = prefs.engine;
   const share = 50 + 50 * chances(now);
   const expected = useMemo(
     () => (judgement && !mated ? chessLine(fen, judgement.line, 7) : []),
@@ -377,16 +408,59 @@ export function ChessGame({
       }),
     [judged],
   );
+  // Keep the move being shown in sight within the list, without moving the page; again when the
+  // list changes its size, as it does once the engine's panel over it is filled.
+  const [listSize, setListSize] = useState(0);
+  useEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const measure = () => setListSize(box.clientHeight + box.clientWidth + box.scrollWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    // The moves grow as the font and the engine's marks arrive, and push the last one out.
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  const marked = marks.filter(Boolean).length;
+  const placed = useRef(false);
+  useEffect(() => {
+    const box = list.current;
+    const el = box?.querySelector<HTMLElement>("[aria-current]");
+    // Before the first move the list stands at its start.
+    if (box && !el && at === 0) box.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+    if (!el || !box) return;
+    const [inner, outer] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
+    // Opened at its move, not on the way to it: only a step taken by the viewer glides.
+    const behavior = placed.current ? "smooth" : "auto";
+    const timer = setTimeout(() => (placed.current = true), 1500);
+    if (inner.top < outer.top || inner.bottom > outer.bottom)
+      box.scrollTo({
+        top: box.scrollTop + inner.top - outer.top - outer.height / 2,
+        behavior,
+      });
+    if (inner.left < outer.left || inner.right > outer.right)
+      box.scrollTo({
+        left: box.scrollLeft + inner.left - outer.left - outer.width / 2,
+        behavior,
+      });
+    return () => clearTimeout(timer);
+  }, [at, listSize, marked, noveltyPly]);
+
+  // The judgement through the game, where most of its moves have one: a move without breaks the
+  // line rather than carry on the last figure. With too few there is no graph.
   const curve = useMemo(() => {
-    if (judged.filter((v) => v !== undefined).length < 2 || judged.length < 3) return undefined;
-    let last = 0.2;
-    const points = judged.map((v, i) => {
-      last = v ?? last;
-      return `${i},${(20 - chances(last) * 19).toFixed(2)}`;
+    const known = judged.filter((v) => v !== undefined).length;
+    if (judged.length < 3 || known < judged.length * 0.6) return undefined;
+    const runs: string[][] = [];
+    judged.forEach((v, i) => {
+      if (v === undefined) return;
+      if (!i || judged[i - 1] === undefined) runs.push([]);
+      runs.at(-1)!.push(`${i},${(20 - chances(v) * 19).toFixed(2)}`);
     });
+    const ends = (run: string[]) => [run[0]!, run.at(-1)!].map((p) => p.split(",")[0]);
     return {
-      line: `M${points.join("L")}`,
-      area: `M0,20L${points.join("L")}L${judged.length - 1},20Z`,
+      line: runs.map((run) => `M${run.join("L")}`).join(""),
+      area: runs.map((run) => `M${ends(run)[0]},20L${run.join("L")}L${ends(run)[1]},20Z`).join(""),
     };
   }, [judged]);
 
@@ -446,7 +520,7 @@ export function ChessGame({
           </b>
           <span className="bx-sub">
             <Flag country={who.country} />
-            {who.rating ?? ""}
+            {who.rating ? <span>{who.rating}</span> : null}
             {mine.length ? (
               <span className="bx-taken" aria-label={`Has taken ${mine.length}`}>
                 {mine.map((piece, i) => (
@@ -477,11 +551,14 @@ export function ChessGame({
     );
   };
 
+  /** The move of the graph the pointer rests on, said beside it before it is pressed. */
+  const [rests, setRests] = useState<number | undefined>(undefined);
   const pick = (event: PointerEvent<SVGSVGElement>) => {
-    if (event.type === "pointermove" && event.buttons !== 1) return;
     const box = event.currentTarget.getBoundingClientRect();
     const part = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
-    go(Math.round(part * (judged.length - 1)) + 1);
+    const index = Math.round(part * (judged.length - 1));
+    if (event.pointerType === "mouse") setRests(index);
+    if (event.type !== "pointermove" || event.buttons === 1) go(index + 1);
   };
 
   const copy = (what: string, text: string) => {
@@ -594,14 +671,14 @@ export function ChessGame({
         {key("One move on", () => step(1), <ChevronRight size={19} />, {
           disabled: own ? own.at >= own.plies.length : at >= plies.length,
         })}
-        {key(
-          live ? "To the move being played" : "To the end",
-          () => go(plies.length),
-          <SkipForward size={15} />,
-          { disabled: atEnd },
-        )}
+        {/* In a game being played the way to its latest move is "Back to live", in words. */}
+        {live
+          ? null
+          : key("To the end", () => go(plies.length), <SkipForward size={15} />, {
+              disabled: atEnd,
+            })}
         <span className="bx-chess-keys-gap" />
-        {key("Turn the board", () => setTurned((on) => !on), <ArrowUpDown size={15} />, {
+        {key("Turn the board", turnBoard, <ArrowUpDown size={15} />, {
           pressed: turned,
         })}
         {key(
@@ -684,13 +761,15 @@ export function ChessGame({
             className="bx-chess-live"
             data-with={atEnd ? "" : undefined}
             onClick={() => go(plies.length)}
-            aria-label={atEnd ? "Following the game as it is played" : "Back to the live move"}
+            aria-label={
+              atEnd
+                ? `Following the game as it is played, ${toMove ? "Black" : "White"} to move`
+                : "Back to the live move"
+            }
           >
             <Ping />
             {atEnd ? (
-              <>
-                Live <span className="bx-hush">{toMove ? "Black" : "White"} to move</span>
-              </>
+              <>Live</>
             ) : (
               <>
                 Back to live
@@ -704,8 +783,8 @@ export function ChessGame({
       </div>
 
       <div className="bx-chess-side">
-        {judging || curve ? (
-          <div className="bx-cap">
+        {judging ? (
+          <div className="bx-cap" data-part="engine">
             <span>The engine</span>
             {judgement && !mated ? (
               <Meta
@@ -717,18 +796,11 @@ export function ChessGame({
             ) : null}
           </div>
         ) : null}
-        {judging || curve ? (
-          <div className="bx-engine" data-ahead={now >= 0 ? "white" : "black"}>
+        {judging ? (
+          <div className="bx-engine" data-part="engine" data-ahead={now >= 0 ? "white" : "black"}>
             <div className="bx-engine-top">
-              <b className="bx-num">{written(now)}</b>
+              {mated === undefined ? <b className="bx-num">{written(now)}</b> : null}
               <span>{said(now)}</span>
-            </div>
-            <div
-              className="bx-engine-bar"
-              style={{ "--w": `${share}%` } as CSSProperties}
-              aria-hidden
-            >
-              <i />
             </div>
             {prefs.engine && !mated && (expected.length || !judgement) ? (
               <span className="bx-engine-line">
@@ -750,37 +822,53 @@ export function ChessGame({
               </span>
             ) : null}
             {curve ? (
-              <svg
-                className="bx-evalgraph"
-                viewBox={`0 0 ${judged.length - 1} 40`}
-                preserveAspectRatio="none"
-                onPointerDown={pick}
-                onPointerMove={pick}
-                role="img"
-                aria-label="The engine's judgement through the game; point at it to go to a move"
-              >
-                <path data-area="" d={curve.area} />
-                <path data-line="" d={curve.line} />
-                {base > 0 ? (
-                  <line
-                    data-at=""
-                    x1={Math.min(base, judged.length) - 1}
-                    x2={Math.min(base, judged.length) - 1}
-                    y1="0"
-                    y2="40"
-                  />
+              <div className="bx-evalwrap">
+                <svg
+                  className="bx-evalgraph"
+                  viewBox={`0 0 ${judged.length - 1} 40`}
+                  preserveAspectRatio="none"
+                  onPointerDown={pick}
+                  onPointerMove={pick}
+                  onPointerLeave={() => setRests(undefined)}
+                  role="img"
+                  aria-label="The engine's judgement through the game; point at it to go to a move"
+                >
+                  <path data-area="" d={curve.area} />
+                  <path data-line="" d={curve.line} />
+                  {base > 0 ? (
+                    <line
+                      data-at=""
+                      x1={Math.min(base, judged.length) - 1}
+                      x2={Math.min(base, judged.length) - 1}
+                      y1="0"
+                      y2="40"
+                    />
+                  ) : null}
+                  {rests !== undefined ? (
+                    <line data-over="" x1={rests} x2={rests} y1="0" y2="40" />
+                  ) : null}
+                </svg>
+                {rests !== undefined && plies[rests] ? (
+                  <span
+                    className="bx-evaltip"
+                    style={{ "--at": rests / Math.max(1, judged.length - 1) } as CSSProperties}
+                    aria-hidden
+                  >
+                    {numbered(rests, true)} {plies[rests].san}
+                    {judged[rests] === undefined ? null : <b>{written(judged[rests])}</b>}
+                  </span>
                 ) : null}
-              </svg>
+              </div>
             ) : null}
           </div>
         ) : null}
         {own ? (
-          <div className="bx-cap">
+          <div className="bx-cap" data-part="own">
             <span>Your line</span>
           </div>
         ) : null}
         {own ? (
-          <div className="bx-ownline">
+          <div className="bx-ownline" data-part="own">
             <div>
               {own.plies.map((ply, i) => (
                 <button
@@ -794,13 +882,16 @@ export function ChessGame({
                 </button>
               ))}
             </div>
-            <button type="button" className="bx-ownline-back" onClick={() => setOwn(undefined)}>
-              <Undo2 size={14} />
-              Back to the game
-            </button>
+            {/* In a game being played, "Back to live" on the board is already the way back. */}
+            {live && own.from >= plies.length ? null : (
+              <button type="button" className="bx-ownline-back" onClick={() => setOwn(undefined)}>
+                <Undo2 size={14} />
+                Back to the game
+              </button>
+            )}
           </div>
         ) : null}
-        <div className="bx-cap">
+        <div className="bx-cap" data-part="moves">
           <span>Moves</span>
           {opening ? (
             <span className="bx-chess-opening" title={opening}>
@@ -809,7 +900,7 @@ export function ChessGame({
             </span>
           ) : null}
         </div>
-        <ol className="bx-moves" ref={list} data-dim={own ? "" : undefined}>
+        <ol className="bx-moves" data-part="moves" ref={list} data-dim={own ? "" : undefined}>
           {pairs.map((n) => (
             <li key={n}>
               <i className="bx-num">{n + 1}</i>
@@ -851,6 +942,9 @@ export function ChessGame({
             </li>
           ))}
         </ol>
+      </div>
+
+      <div className="bx-chess-archive">
         <Explorer
           fen={fen}
           at={hereKey}
@@ -859,13 +953,19 @@ export function ChessGame({
           novelty={novelty.novelty}
           keys={known.keys}
           sans={sanList}
-          day={archive?.day}
           plies={plies.length}
           depth={depth}
+          own={archive?.key}
           onPlay={playUci}
           onGo={go}
         />
+        {beside}
       </div>
+      {below ? (
+        <div className="bx-chess-below" data-last={belowLast ? "" : undefined}>
+          {below}
+        </div>
+      ) : null}
     </div>
   );
 }

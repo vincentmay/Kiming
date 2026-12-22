@@ -393,7 +393,7 @@ export function rankings(world: World): Ranking[] {
   return [
     rank(
       "cs2",
-      "Team ranking",
+      "Valve world ranking",
       [
         "cs2-vitality",
         "cs2-spirit",
@@ -429,7 +429,7 @@ export function rankings(world: World): Ranking[] {
     },
     rank(
       "trackmania",
-      "Player ranking",
+      "Trackmania season points",
       [
         "tm-bren",
         "tm-gwen",

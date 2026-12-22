@@ -37,6 +37,8 @@ export interface Fate {
 export interface TreeRead {
   /** The rounds of the main tree, in the order they are played. */
   upper: Round[];
+  /** The rounds between the two of a triple elimination, for whoever has lost once. */
+  mid?: Round[];
   /** The rounds of the lower bracket, where one defeat is not the end. */
   lower: Round[];
   /** The match for third place, which stands apart from the tree. */
@@ -125,6 +127,8 @@ export interface TableRead {
   rounds: number;
   /** The points and places are the organiser's own, not counted from the games. */
   official?: boolean;
+  /** Which of its groups each plays in, where one table stands over several: "Legend". */
+  groups?: Record<string, string>;
 }
 
 export interface Pool {
@@ -167,11 +171,20 @@ export interface Step {
   through?: number;
   /** How many come into the next step from elsewhere. */
   joins?: number;
+  /** Its winner is in no step after it: what follows is played beside it, not decided by it. */
+  whole?: boolean;
 }
 
 export interface EventRead {
   /** Competitions under one name that are played side by side: Masters, Challengers. */
-  sections: { key: string; name: string; tournamentId: string; current: boolean }[];
+  sections: {
+    key: string;
+    name: string;
+    tournamentId: string;
+    current: boolean;
+    start: string;
+    end: string;
+  }[];
   /** The name of the whole section the steps belong to. */
   name: string;
   steps: Step[];
@@ -210,6 +223,13 @@ function late(name: string): number {
 /** A chess event played by teams, told by its name or by its own description. */
 const TEAM_WORD =
   /\b(teams?|equipos|[ée]quipes|mannschaft\w*|league|liga|bundesliga|meesterklasse|olympiad|nations)\b/i;
+
+/** The tempo a part of a chess event names: a rapid and a blitz of one event are two competitions. */
+const tempoOf = (name: string) => /\b(rapid|blitz|bullet|classical|chess960)\b/i.exec(name)?.[1];
+const sameTempo = (a: string, b: string) => {
+  const [x, y] = [tempoOf(a)?.toLowerCase(), tempoOf(b)?.toLowerCase()];
+  return !x || !y || x === y;
+};
 
 /** What a part of an event is called once the event's own name is taken off it. */
 export function partName(part: Tournament): string {
@@ -337,7 +357,7 @@ function chain(units: Unit[]): Unit[][][] {
         ? shared(u.field, before) >= 0.6 * u.field.length
         : STAGE_WORD.test(u.name);
       const after = last.every((o) => u.stage.start >= o.stage.start) && gap <= 45;
-      if (staged && from && after) {
+      if (staged && from && after && last.every((o) => sameTempo(o.name, u.name))) {
         steps.push([u]);
         placed = true;
         break;
@@ -358,9 +378,16 @@ function emptyTree(): TreeRead {
 const lowerName = (name: string) =>
   /lower|loser|elimination|decider/i.test(name) && !/3rd|third|bronze|place/i.test(name);
 /** "Upper Bracket Semifinals" is "Semifinals" under a heading that says which bracket it is. */
+/** Every round of a tree: the upper bracket's, the middle one's, the lower one's. */
+export const roundsOf = (tree: TreeRead): Round[] => [
+  ...tree.upper,
+  ...(tree.mid ?? []),
+  ...tree.lower,
+];
+
 function plainRound(name: string): string {
   const rest = name
-    .replace(/^(upper|lower|winners?'?|losers?'?)\s+bracket\s*/i, "")
+    .replace(/^(upper|mid(?:dle)?|lower|winners?'?|losers?'?)\s+bracket\s*/i, "")
     .replace(/\s+match(es)?$/i, "")
     .trim();
   return rest ? rest[0]!.toUpperCase() + rest.slice(1) : name;
@@ -381,12 +408,29 @@ function treeFromLinks(stage: Stage, matches: Match[]): TreeRead {
       if (to && byId.has(to)) feeders.set(to, [...(feeders.get(to) ?? []), { from: m.id, type }]);
     }
   }
+  // A link the source left out is known once it is played: whoever came out of a match goes on
+  // to the next one they play here.
+  if (feeders.size) {
+    const played = matches.filter(paired).sort(byTime);
+    played.forEach((m, i) => {
+      const w = m.status === "finished" ? wonBy(m) : undefined;
+      if (w === undefined) return;
+      for (const type of ["winner", "loser"] as const) {
+        const id = m.sides[type === "winner" ? w : 1 - w]?.competitorId;
+        if (!id || tree.links[m.id]?.[type]) continue;
+        const to = played.slice(i + 1).find((n) => n.sides.some((s) => s.competitorId === id));
+        if (!to || (feeders.get(to.id)?.length ?? 0) > 1) continue;
+        tree.links[m.id] = { ...tree.links[m.id], [type]: to.id };
+        feeders.set(to.id, [...(feeders.get(to.id) ?? []), { from: m.id, type }]);
+      }
+    });
+  }
   // The match for third place: fed only by losers, leading nowhere, beside a final fed by the
   // winners of the same matches.
   for (const m of matches) {
     const fed = feeders.get(m.id) ?? [];
-    if (fed.length < 2 || m.next || !fed.every((f) => f.type === "loser")) continue;
-    const finals = fed.map((f) => byId.get(f.from)?.next?.winner);
+    if (fed.length < 2 || tree.links[m.id] || !fed.every((f) => f.type === "loser")) continue;
+    const finals = fed.map((f) => tree.links[f.from]?.winner);
     // In a group played as a bracket the same shape is the elimination match; its name says so.
     if (finals[0] && finals.every((id) => id === finals[0]) && !lowerName(named.get(m.id) ?? ""))
       tree.third = m.id;
@@ -398,7 +442,8 @@ function treeFromLinks(stage: Stage, matches: Match[]): TreeRead {
     const fed = feeders.get(m.id) ?? [];
     if (fed.some((f) => f.type === "loser" && f.from !== tree.third)) lower.add(m.id);
     // Where the source links nothing, the round's name is all there is to go on.
-    else if (!fed.length && !m.next && /lower/i.test(named.get(m.id) ?? "")) lower.add(m.id);
+    else if (!fed.length && !tree.links[m.id] && /lower/i.test(named.get(m.id) ?? ""))
+      lower.add(m.id);
   }
   // And a match whose winner goes on below the line: the winner of an upper match never does.
   // RLCS starts its lower bracket with teams from the groups, in rounds that take in no loser
@@ -408,7 +453,7 @@ function treeFromLinks(stage: Stage, matches: Match[]): TreeRead {
     for (const m of matches) {
       if (lower.has(m.id) || m.id === tree.third) continue;
       const fed = feeders.get(m.id) ?? [];
-      const on = m.next?.winner;
+      const on = tree.links[m.id]?.winner;
       if ((fed.length && fed.every((f) => lower.has(f.from))) || (on && lower.has(on))) {
         lower.add(m.id);
         grew = true;
@@ -417,24 +462,29 @@ function treeFromLinks(stage: Stage, matches: Match[]): TreeRead {
   }
   // An unlinked match in a round named for the lower bracket belongs there too.
   for (const m of matches)
-    if (!feeders.has(m.id) && !m.next && lowerName(named.get(m.id) ?? "") && lower.size)
+    if (!feeders.has(m.id) && !tree.links[m.id] && lowerName(named.get(m.id) ?? "") && lower.size)
       lower.add(m.id);
+
+  // Triple elimination: between the two stands a bracket for whoever has lost once. Its rounds
+  // are told by their name, as nothing in the links sets them apart from the lower one's.
+  const middle = new Set([...lower].filter((id) => /^mid(dle)?\b/i.test(named.get(id) ?? "")));
+  const halfOf = (id: string) => (middle.has(id) ? "mid" : lower.has(id) ? "lower" : "upper");
 
   const depth = new Map<string, number>();
   const depthOf = (id: string): number => {
     const known = depth.get(id);
     if (known !== undefined) return known;
     depth.set(id, 0);
-    const fed = (feeders.get(id) ?? []).filter((f) => lower.has(f.from) === lower.has(id));
+    const fed = (feeders.get(id) ?? []).filter((f) => halfOf(f.from) === halfOf(id));
     const d = fed.length ? 1 + Math.max(...fed.map((f) => depthOf(f.from))) : 0;
     depth.set(id, d);
     return d;
   };
-  const half = (below: boolean): Round[] => {
+  const half = (which: "upper" | "mid" | "lower"): Round[] => {
     const rounds = stage.rounds
       .map((r, index) => {
         const ids = r.matchIds.filter(
-          (id) => byId.has(id) && lower.has(id) === below && id !== tree.third,
+          (id) => byId.has(id) && halfOf(id) === which && id !== tree.third,
         );
         return { r, ids, index, depth: Math.min(...ids.map(depthOf)) };
       })
@@ -442,12 +492,13 @@ function treeFromLinks(stage: Stage, matches: Match[]): TreeRead {
       .sort((x, y) => x.depth - y.depth || x.index - y.index);
     return rounds.map(({ r, ids }) => ({
       ...r,
-      name: lower.size ? plainRound(r.name) : r.name,
+      name: lower.size ? plainRound(r.name) : r.name.replace(/\s+match(es)?$/i, ""),
       matchIds: ids,
     }));
   };
-  tree.upper = half(false);
-  tree.lower = half(true);
+  tree.upper = half("upper");
+  if (middle.size) tree.mid = half("mid");
+  tree.lower = half("lower");
   return tree;
 }
 
@@ -861,19 +912,36 @@ function tableOf(matches: Match[], field: string[], team: boolean): TableRow[] {
  * organiser's order. Only where the table is the organiser's whole field: a group of a larger
  * event is not ranked by the event's table.
  */
-function officialRows(rows: TableRow[], standings?: OfficialStanding[]): TableRow[] | undefined {
+function officialRows(
+  rows: TableRow[],
+  standings: OfficialStanding[] | undefined,
+  over: boolean,
+): TableRow[] | undefined {
   if (!standings?.length) return undefined;
   const line = new Map(standings.map((s) => [s.competitorId, s]));
   if (!rows.every((r) => line.has(r.competitorId))) return undefined;
+  // The table is read less often than the games: what was won since it was read counts on.
+  let behind = false;
   const out = rows.map((r) => {
     const s = line.get(r.competitorId)!;
-    return { ...r, points: s.score, played: Math.max(s.played, r.played), rank: s.rank ?? 0 };
+    const since = r.results
+      .filter((x) => x.result === "W" || x.result === "D" || x.result === "L")
+      .slice(s.played);
+    if (since.length) behind = true;
+    const points = since.reduce(
+      (sum, x) => sum + (x.result === "W" ? 1 : x.result === "D" ? 0.5 : 0),
+      s.score,
+    );
+    return { ...r, points, played: Math.max(s.played, r.played), rank: s.rank ?? 0 };
   });
+  // Its places are of the round it was read after.
+  if (behind) for (const r of out) r.rank = 0;
   out.sort((x, y) => (x.rank || Infinity) - (y.rank || Infinity) || y.points - x.points);
   // A source that gives no places yet: level on points share one.
   out.forEach((r, i) => {
-    if (r.rank) return;
     const above = out[i - 1];
+    // While rounds are still to be played nothing has been decided on a tie-break either.
+    if (r.rank && (over || above?.points !== r.points)) return;
     r.rank = above && above.points === r.points ? above.rank : i + 1;
   });
   return out;
@@ -972,8 +1040,10 @@ function asTree(pool: Pool, trees: TreeRead[], team: boolean): Pool {
   const first = trees.reduce((n, t) => n + (t.upper[0]?.matchIds.length ?? 0), 0);
   const size = pool.field.length || first * 2;
   const who = team ? "teams" : "players";
-  // A group of four played as a bracket: two go on, two go out.
-  const small = double && size <= 4;
+  // A group of four played as a bracket, five matches: two go on, two go out. With a grand
+  // final it is a bracket like any other.
+  const small =
+    double && size <= 4 && trees.every((t) => roundsOf(t).flatMap((r) => r.matchIds).length <= 5);
   return {
     ...pool,
     shape: "tree",
@@ -984,13 +1054,21 @@ function asTree(pool: Pool, trees: TreeRead[], team: boolean): Pool {
       trees.length > 1
         ? `${trees.length} brackets of ${count(Math.round(size / trees.length))}`
         : double
-          ? "double elimination"
+          ? trees[0]?.mid
+            ? "triple elimination, out after three defeats"
+            : "double elimination"
           : trees[0]?.upper.length === 1 && first > 1
             ? `${first} matches, the winners go on`
             : size
               ? `${size} ${who}, single elimination`
               : "single elimination",
   };
+}
+
+/** The days from the first of some matches to the last. */
+function spanOf(matches: Match[]): number {
+  const at = matches.map((m) => Date.parse(m.scheduledAt));
+  return at.length ? (Math.max(...at) - Math.min(...at)) / 86_400_000 : 0;
 }
 
 function asTable(
@@ -1004,11 +1082,17 @@ function asTable(
   const counted = tableOf(matches, field, team);
   // Where the organiser publishes a table, its points and places are the ones that stand: it
   // decides what a game is worth and how level players are told apart.
-  const official = !team ? officialRows(counted, pool.tournament.standings) : undefined;
+  const official = !team
+    ? officialRows(counted, pool.tournament.standings, pool.state === "done")
+    : undefined;
   const rows = official ?? counted;
   const rounds = Math.max(
     ...rows.map((r) => r.results.length),
-    kind === "round-robin" ? (field.length - 1) * times : pool.stage.rounds.length,
+    // A play-off the source keeps ready for a tie is no round until it is needed.
+    kind === "round-robin"
+      ? (field.length - 1) * times
+      : pool.stage.rounds.filter((r) => r.matchIds.length || !/play.?off|tie.?break/i.test(r.name))
+          .length,
   );
   const who = team ? "teams" : "players";
   return {
@@ -1018,13 +1102,74 @@ function asTable(
     field,
     size: field.length,
     table: { kind, times, by: team ? "wins" : "points", rows, rounds, official: !!official },
-    kind: kind === "round-robin" ? "Round robin" : kind === "swiss" ? "Swiss" : "League",
+    kind:
+      kind === "round-robin"
+        ? "Round robin"
+        : kind === "swiss"
+          ? "Swiss"
+          : // A Swiss is told by its results where the source does not say it is one: with them
+            // kept back a few days of rounds are no more than that.
+            matches.some((m) => m.veiled) && spanOf(matches) < 14
+            ? "Rounds"
+            : "League",
     how:
       kind === "round-robin"
         ? `${field.length} ${who}, everyone plays everyone${times === 2 ? " twice" : times > 2 ? ` ${count(times)} times` : ""}`
         : kind === "swiss"
           ? `${field.length} ${who}, ${pool.stage.rounds.length} rounds`
           : `${field.length} ${who}`,
+  };
+}
+
+/**
+ * Groups whose results count on from an earlier stage, as one table: the LCK's Rounds 3–4 are
+ * played in two groups, but every team keeps its record of Rounds 1–2 and all ten are placed in
+ * one order. The records are of both stages; the results shown are the groups' own.
+ */
+function carriedOn(pools: Pool[], units: Unit[], from: Unit[], team: boolean): Pool {
+  const first = pools[0]!;
+  const field = [...new Set(pools.flatMap((p) => p.field))];
+  const own = pools.flatMap((p) => p.matches).sort(byTime);
+  const earlier = from.flatMap((u) => u.matches);
+  const results = new Map(tableOf(own, field, team).map((r) => [r.competitorId, r.results]));
+  const rows = tableOf([...earlier, ...own], field, team).map((r) => ({
+    ...r,
+    results: results.get(r.competitorId) ?? [],
+  }));
+  // Groups of one long round each are one long round.
+  const all = pools.flatMap((p) => p.stage.rounds);
+  const rounds =
+    all.length === pools.length ? [{ ...all[0]!, matchIds: own.map((m) => m.id) }] : all;
+  const groups = pools.length > 1 ? `, in ${count(pools.length)} groups` : "";
+  const name = commonName(units.map((u) => u.name)) || first.name;
+  // "Round 3-4 Rise Group" beside "Round 3-4 Legend Group": what is left of each is its group.
+  const called = (p: Pool) =>
+    p.stage.name
+      .slice(p.stage.name.startsWith(name) ? name.length : 0)
+      .replace(/\bgroup\b/i, "")
+      .trim();
+  return {
+    ...first,
+    key: pools.map((p) => p.key).join(","),
+    name,
+    stage: { ...first.stage, rounds },
+    matches: own,
+    field,
+    size: field.length,
+    table: {
+      kind: "league",
+      times: 1,
+      by: team ? "wins" : "points",
+      rows,
+      rounds: Math.max(...rows.map((r) => r.results.length)),
+      ...(pools.length > 1 && pools.every(called)
+        ? {
+            groups: Object.fromEntries(pools.flatMap((p) => p.field.map((id) => [id, called(p)]))),
+          }
+        : {}),
+    },
+    kind: "League",
+    how: `${field.length} ${team ? "teams" : "players"}${groups}, with the results of ${from[0]!.name}`,
   };
 }
 
@@ -1169,8 +1314,8 @@ function entry(pool: Pool, id: string): string | undefined {
   if (pool.shape !== "tree") return undefined;
   const first = pool.matches.find((m) => sidesOf(m).includes(id));
   for (const tree of pool.trees)
-    for (const half of [tree.upper, tree.lower])
-      for (const round of half) if (first && round.matchIds.includes(first.id)) return round.name;
+    for (const round of roundsOf(tree))
+      if (first && round.matchIds.includes(first.id)) return round.name;
   return undefined;
 }
 
@@ -1181,7 +1326,7 @@ function whereIn(next: Step, id: string): string {
     if (pool.trees.length > 1) {
       const mine = new Set(pool.matches.filter((m) => sidesOf(m).includes(id)).map((m) => m.id));
       const tree = pool.trees.find((t) =>
-        [...t.upper, ...t.lower].some((r) => r.matchIds.some((mid) => mine.has(mid))),
+        roundsOf(t).some((r) => r.matchIds.some((mid) => mine.has(mid))),
       );
       if (tree?.title) return tree.title;
     }
@@ -1209,8 +1354,8 @@ function within(pool: Pool, last: boolean): Record<string, Fate> {
   let base = 0;
   for (const tree of pool.trees) {
     const byId = new Map(pool.matches.map((m) => [m.id, m]));
-    const lower = new Set(tree.lower.flatMap((r) => r.matchIds));
-    const own = new Set([...tree.upper, ...tree.lower].flatMap((r) => r.matchIds));
+    const lower = new Set([...(tree.mid ?? []), ...tree.lower].flatMap((r) => r.matchIds));
+    const own = new Set(roundsOf(tree).flatMap((r) => r.matchIds));
     if (tree.third) own.add(tree.third);
     const before = base;
     base += new Set(pool.matches.filter((m) => own.has(m.id)).flatMap(sidesOf)).size;
@@ -1248,12 +1393,27 @@ function within(pool: Pool, last: boolean): Record<string, Fate> {
           fates[lost] = { state: "out", place: "2nd" };
       }
     });
+    // Out of the lower bracket goes a place a round, from the third up: its final's loser is
+    // third, the two of the round before fourth and fifth or, as they never meet, both.
+    const placeOf = new Map<string, string>();
+    if (last && ends && !single) {
+      let next = before + 3;
+      for (const round of [...tree.lower].reverse()) {
+        const gone = round.matchIds.filter((id) => !tree.links[id]?.loser);
+        const to = next + gone.length - 1;
+        const place = to > next ? `${ordinal(next)}–${ordinal(to)}` : ordinal(next);
+        for (const id of gone) placeOf.set(id, place);
+        next += gone.length;
+      }
+      // Only where they add up to everyone in it: a team out some other way has a place too.
+      if (next !== base + 1) placeOf.clear();
+    }
     for (const mid of lower) {
       const m = byId.get(mid);
       const w = m && m.status === "finished" ? treeWinner(tree, m) : undefined;
       if (!m || w === undefined) continue;
       const [won, lost] = [m.sides[w]?.competitorId, m.sides[1 - w]?.competitorId];
-      if (lost && !tree.links[mid]?.loser) fates[lost] = { state: "out" };
+      if (lost && !tree.links[mid]?.loser) fates[lost] = { state: "out", place: placeOf.get(mid) };
       // The lower bracket's last match, leading nowhere: its winner is through as well.
       if (won && mid === lowerEnd && !joins) fates[won] = { state: "through" };
     }
@@ -1332,15 +1492,24 @@ function filled(pools: Pool[]): boolean {
  * An event read whole: its competitions, the steps of the one asked for, and what became of
  * everyone in each. `now` in milliseconds.
  */
-export function readEvent(atlas: Atlas, tournamentId: string, now: number): EventRead | undefined {
+export function readEvent(
+  atlas: Atlas,
+  tournamentId: string,
+  now: number,
+  /** The stages whose results count on in another's table, by that other's id (`carriedInto`). */
+  carried?: ReadonlyMap<string, readonly string[]>,
+): EventRead | undefined {
   const asked = atlas.tournament(tournamentId);
   if (!asked) return undefined;
   const team = atlas.discipline(asked.discipline).competitor === "team";
-  const family = asked.series
-    ? atlas.world.tournaments.filter(
-        (t) => t.series === asked.series && t.discipline === asked.discipline,
-      )
-    : [asked];
+  // In chess the series is the event itself, which its source keeps in parts. In a team game it
+  // is the league: "VCT EMEA Kickoff 2027" is no part of one event with last year's Champions.
+  const family =
+    asked.series && !team
+      ? atlas.world.tournaments.filter(
+          (t) => t.series === asked.series && t.discipline === asked.discipline,
+        )
+      : [asked];
   const units = withoutCopies(
     family.flatMap((t) => t.stages.map((s) => unitOf(atlas, t, s, family.length === 1))),
   );
@@ -1401,6 +1570,12 @@ export function readEvent(atlas: Atlas, tournamentId: string, now: number): Even
     merged.push(step);
   }
   readSteps = merged;
+  for (const step of readSteps) {
+    const from = new Set(step.units.flatMap((u) => carried?.get(u.stage.id) ?? []));
+    const before = mine.flat().filter((u) => from.has(u.stage.id) && u.matches.length);
+    if (before.length && step.pools.every((p) => p.table))
+      step.pools = [carriedOn(step.pools, step.units, before, team)];
+  }
 
   // Brackets that play for places are named for where their players stood in the groups before.
   readSteps.forEach((step, i) => {
@@ -1468,8 +1643,18 @@ export function readEvent(atlas: Atlas, tournamentId: string, now: number): Even
     const settled = later.length > 0 && later.every((s) => filled(s.pools));
     const here = step.pools.filter((p) => !p.opaque).flatMap((p) => p.field);
     const through = here.filter((id) => where(id)).length;
+    // Chess broadcasts put a playoff beside an open (for a title, for a place): where the first of
+    // a finished table is in no step after, the table was the decision, and nobody is out by it.
+    if (asked.discipline === "chess" && settled && step.state === "done" && through > 0)
+      step.whole = step.pools.some((p) => {
+        const top = p.table?.rows.filter((r) => r.rank === p.table!.rows[0]!.rank) ?? [];
+        return top.length > 0 && !top.some((r) => where(r.competitorId));
+      });
     // The whole field in the step after is no selection: a stage played for seeding.
-    const sifts = through < here.length;
+    const sifts = through < here.length && !step.whole;
+    // Into steps of their own (the first six into one, the rest into another): the step is what
+    // is said, not the round of it.
+    const apart = new Set(here.map((id) => where(id)?.key).filter(Boolean)).size > 1;
     for (const pool of step.pools) {
       const own = within(pool, last);
       if (pool.opaque) {
@@ -1479,7 +1664,8 @@ export function readEvent(atlas: Atlas, tournamentId: string, now: number): Even
       for (const id of pool.field) {
         const fate = own[id] ?? { state: "in" };
         const to = where(id);
-        if (to) own[id] = { state: "through", to: whereIn(to, id) };
+        if (step.whole) own[id] = { state: "in" };
+        else if (to) own[id] = { state: "through", to: apart ? to.name : whereIn(to, id) };
         else if (next && settled && pool.state === "done" && sifts)
           own[id] = { ...fate, state: "out" };
         else if (next && fate.state === "through") own[id] = { state: "through", to: next.name };
@@ -1487,11 +1673,12 @@ export function readEvent(atlas: Atlas, tournamentId: string, now: number): Even
       }
       pool.fates = own;
     }
-    if (!next || !here.length) return;
+    if (!next || !here.length || step.whole) return;
     const nextIds = new Set(next.pools.flatMap((p) => p.field));
     if (filled(next.pools) && step.state === "done" && sifts) {
-      step.through = through;
+      // Into the very next step; some may be seeded past it.
       const direct = here.filter((id) => nextIds.has(id)).length;
+      if (direct) step.through = direct;
       if (nextIds.size > direct && direct > 0) step.joins = nextIds.size - direct;
     } else if (step.pools.every((p) => p.records)) {
       // Not known yet: a Swiss still says how many it sends on.
@@ -1517,6 +1704,11 @@ export function readEvent(atlas: Atlas, tournamentId: string, now: number): Even
         key: first.tournament.id,
         name: nameOf(all, units.length, family.length),
         tournamentId: (tours.has(asked.id) ? asked : first.tournament).id,
+        start: all.map((u) => u.tournament.start).sort()[0]!,
+        end: all
+          .map((u) => u.tournament.end)
+          .sort()
+          .at(-1)!,
         current: s === mine,
       };
     }),
@@ -1575,7 +1767,8 @@ export function stakesOf(event: EventRead, matchId: string): Stakes {
     const { wins, losses, columns } = pool.records;
     const column = columns.find((c) => c.buckets.some((b) => b.matchIds.includes(matchId)));
     const bucket = column?.buckets.find((b) => b.matchIds.includes(matchId));
-    if (!column || !bucket) return {};
+    // With results kept back nobody's record so far is known, nor what a win made of it.
+    if (!column || !bucket || pool.matches.some((m) => m.veiled)) return {};
     return {
       where: `Round ${column.round} of ${step.name}, at ${bucket.wins}–${bucket.losses}`,
       win: bucket.wins + 1 >= wins ? on : `Moves to ${bucket.wins + 1}–${bucket.losses}`,
@@ -1583,7 +1776,7 @@ export function stakesOf(event: EventRead, matchId: string): Stakes {
     };
   }
   for (const tree of pool.trees) {
-    const rounds = [...tree.upper, ...tree.lower];
+    const rounds = roundsOf(tree);
     const roundOf = (id?: string) => rounds.find((r) => id && r.matchIds.includes(id));
     if (tree.third === matchId)
       return next ? {} : { where: "For third place", win: "Third place", lose: "Fourth place" };
@@ -1591,6 +1784,7 @@ export function stakesOf(event: EventRead, matchId: string): Stakes {
     if (!here) continue;
     const link = tree.links[matchId];
     const lowerIds = new Set(tree.lower.flatMap((r) => r.matchIds));
+    const midIds = new Set(tree.mid?.flatMap((r) => r.matchIds));
     const to = roundOf(link?.winner);
     const last = tree.upper.at(-1);
     const final = !link?.winner && !!last?.matchIds.includes(matchId) && last.matchIds.length === 1;
@@ -1605,7 +1799,7 @@ export function stakesOf(event: EventRead, matchId: string): Stakes {
     const lose = link?.loser
       ? link.loser === tree.third
         ? "Plays for third place"
-        : "Drops to the lower bracket"
+        : `Drops to the ${midIds.has(link.loser) ? "middle" : "lower"} bracket`
       : final && !next
         ? "Second place"
         : tree.lower.length && !lowerIds.has(matchId)
@@ -1640,14 +1834,34 @@ export function routeOf(event: EventRead, competitorId: string): Leg[] {
         const mine = pool.matches.filter((m) => sidesOf(m).includes(competitorId)).sort(byTime);
         const lastOne = mine.at(-1);
         const round = pool.trees
-          .flatMap((t) => [...t.upper, ...t.lower])
+          .flatMap(roundsOf)
           .find((r) => lastOne && r.matchIds.includes(lastOne.id));
         // A lower bracket's round is often only called "Round": said with which bracket it is of.
         const lower =
           !!round &&
           pool.trees.some((t) => t.lower.includes(round)) &&
           !/lower|loser/i.test(round.name);
-        said = fate.place ?? (lower ? `Lower ${round.name.toLowerCase()}` : (round?.name ?? ""));
+        // Through by winning the last match there is here: that, and not the round it was.
+        const won =
+          !!lastOne &&
+          fate.state === "through" &&
+          lastOne.status === "finished" &&
+          !pool.trees.some((t) => t.links[lastOne.id]?.winner) &&
+          lastOne.sides[wonBy(lastOne) ?? -1]?.competitorId === competitorId;
+        // Where several come through, each of their last matches is only the way out of it.
+        const ends = pool.trees.reduce(
+          (n, t) =>
+            n +
+            roundsOf(t)
+              .flatMap((r) => r.matchIds)
+              .filter((id) => id !== t.third && !t.links[id]?.winner).length,
+          0,
+        );
+        said = won
+          ? ends > 1
+            ? "Through"
+            : "Won"
+          : (fate.place ?? (lower ? `Lower ${round.name.toLowerCase()}` : (round?.name ?? "")));
       }
       legs.push({ step, pool, fate, said });
     }

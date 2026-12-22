@@ -1691,7 +1691,9 @@ The five most dominant 12-month spans per game (mean chance per map against the 
 **Recommendation**: show per game an **"Eras" page**: the best 12-month spans by dominance, the
 longest runs at #1, the largest leads, each with its dates, computed monthly from the two-sided
 fit and versioned with the model. No cross-game "greatest ever", and no absolute peak ratings
-compared across years (§3.5).
+compared across years (§3.5). Since 2026-12-22 the page shows only who was #1 in each year and the
+longest runs at #1 (`docs/REQUIREMENTS.md` R6): dominance and leads were measures a fan had to be
+taught.
 
 **Build (phase 3, 2026-12).** The app's code reproduces these tables: `nowMonths` and `erasOf`
 (`packages/domain/src/predict/history.ts`) on the shipped model with region parts (0.5), run by
@@ -1975,10 +1977,11 @@ Hikaru Nakamura (FIDE 2016192), broadcast game days per year (classical / rapid 
 **[Build]** The live rating is in `packages/domain/src/predict/chess-live.ts` (model, update,
 activity, overall view), stored per player in Convex (`chessLive`, `chessLiveTop`), and shown
 on the chess Rankings tab and the player page. Rules as studied: K = 45 (halved at a list rating
-of 2400 or more), the delta resets when a new list base arrives, rapid and blitz =
-½ own list + ½ classical + own delta, the Davidson model with White's edge 33, scale 314, draw
-by level and speed. Fed only by FIDE-rated events (§8.6): board games between two FIDE ids, and
-not online by the event's name (`online`, `chess.com`, `Titled Tuesday`, `Lichess Titled`).
+of 2400 or more), the delta resets when a new list base arrives, the Davidson model with White's edge 33, scale 314, draw
+by level and speed. A forecast of a rapid or blitz game rests on ½ own list + ½ classical + own
+delta; the screens show own list + own delta, which is what a live rapid or blitz rating means
+to chess fans (the mix read as gains nobody had made). Fed only by FIDE-rated events (§8.6): board games between two FIDE ids, each
+game of a longer match on its own, and not online by the event's name (`online`, `chess.com`, `Titled Tuesday`, `Lichess Titled`).
 Active: a game in the control within 365 days, or on FIDE's current top list (via Lichess) in
 the last 45 days. Overall: 1 / ½ / ¼ over the active lists only.
 
@@ -2117,8 +2120,7 @@ recent weeks). Sizes do not change with the blend (one more number a point).
   index shard and a shard per year: Astralis's 2016–2026 is 13 requests and 223 KB unzipped.
 - **Shown.** The team page draws the files' years and the store's weeks after them as one line
   with its band, the peak year as a column (§7.3), and its last ten series and season against
-  what the rating expected. The Eras page (§7.5) and the Rankings tab's "how close the top is"
-  read the same files and the store's current table.
+  what the rating expected. The history page (§7.5) reads the same files.
 
 ## 10. Races and head-to-head speedruns
 

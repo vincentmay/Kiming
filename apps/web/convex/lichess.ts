@@ -1073,6 +1073,8 @@ export const store = internalMutation({
     // has its games written twice: alone, and inside the matches. The ones alone belong to a
     // stage the event no longer has; left in the store they would stay "being played" for ever.
     const stages = new Set(doc.stages.map((stage) => stage.id));
+    /** The games that stood alone until now: over, they have been counted already. */
+    const stoodAlone = new Map<string, Infer<typeof match>>();
     for (const stage of before?.doc.stages ?? []) {
       if (stages.has(stage.id)) continue;
       for (const id of stage.rounds.flatMap((r) => r.matchIds)) {
@@ -1080,7 +1082,10 @@ export const store = internalMutation({
           .query("matches")
           .withIndex("by_key", (q) => q.eq("key", id))
           .first();
-        if (row && row.doc.stageId === stage.id) await deleteShown(ctx, "matches", row);
+        if (row && row.doc.stageId === stage.id) {
+          stoodAlone.set(row.key, row.doc);
+          await deleteShown(ctx, "matches", row);
+        }
       }
     }
 
@@ -1090,8 +1095,7 @@ export const store = internalMutation({
     const now = Date.now();
     const fed: LiveGame[] = [];
     const feed = (before: Infer<typeof match> | undefined, after: Infer<typeof match>) => {
-      const game = fedOf(before, after, event, ratings, now);
-      if (game) fed.push(game);
+      fed.push(...fedOf(before, after, event, ratings, now));
     };
     for (const m of args.matches) {
       const row = await ctx.db
@@ -1104,7 +1108,10 @@ export const store = internalMutation({
         await insertShown(ctx, "matches", { key: m.id, live, at, minor, doc: m });
         // A game first seen being played has its chance kept (`forecasts.ts`).
         await noteMatch(ctx, undefined, m, event);
-        feed(undefined, m);
+        const known = m.games.filter(
+          (one) => stoodAlone.get(`lichess-${one.ref?.split("/")[1]}`)?.status === "finished",
+        );
+        feed(known.length ? { ...m, games: known } : undefined, m);
         continue;
       }
       // An event moved to another tier takes its games with it.
@@ -1141,6 +1148,7 @@ export const store = internalMutation({
             minor,
             doc: whole,
           });
+        feed(row.doc, whole);
         continue;
       }
       // A run that could not read the moves knows neither the opening nor the length: what an

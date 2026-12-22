@@ -108,3 +108,21 @@ export function feedsOf(all: Placed[], tree: TreeRead, thirdId: string | undefin
   }
   return { into, flipped };
 }
+
+/** The code of a round of the upper bracket as anyone writes it: "QF", not "UBQ". */
+const CODES: Record<string, string> = {
+  UBR: "R",
+  UBQ: "QF",
+  UBS: "SF",
+  UBF: "Final",
+  MBR: "Mid R",
+  MBQ: "Mid QF",
+  MBS: "Mid SF",
+  MBF: "Mid final",
+  LBQ: "Lower QF",
+  LBS: "Lower SF",
+  LBF: "Lower final",
+  LBR: "Lower R",
+};
+export const plainCode = (short: string) =>
+  short.replace(/^([UML]B[RQSF])(?=\d|$)/, (code) => CODES[code] ?? code);

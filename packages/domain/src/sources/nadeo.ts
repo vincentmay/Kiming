@@ -180,17 +180,31 @@ export function tierOf(type: CupType, cup: NadeoCup): Tournament["tier"] {
   return cup.edition === 1 ? "B" : "C";
 }
 
-/** "COTD 2026-11-28 #1" is "Cup of the Day 2026-11-28 #1". */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-11-28" as people write it: "28 Nov 2026". */
+const spoken = (iso: string) =>
+  iso.replace(
+    /\b(\d{4})-(\d{2})-(\d{2})\b/,
+    (_, y: string, m: string, d: string) => `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`,
+  );
+
+/**
+ * "COTD 2026-11-28 #1" is "Cup of the Day, 28 Nov 2026": the evening's main cup needs no number;
+ * the night and morning reruns keep theirs ("Cup of the Day, 28 Nov 2026 #2").
+ */
 function nameOf(type: CupType, cup: NadeoCup): string {
   const name = cup.competition.name.trim();
   const long = type === "cotd" ? "Cup of the Day" : "Cup of the Week";
-  const expanded = name.replace(/^(COTD|COTW|Cup of the Day|Cup of the Week)\b/i, long);
-  return expanded === name && !name.startsWith(long) ? `${long} ${day(cup.startDate)}` : expanded;
+  const expanded = name.replace(/^(COTD|COTW|Cup of the Day|Cup of the Week)\b\s*/i, `${long}, `);
+  const named =
+    expanded === name && !name.startsWith(long) ? `${long}, ${day(cup.startDate)}` : expanded;
+  return spoken(named).replace(/\s+#1$/, "");
 }
 
 function shortOf(type: CupType, cup: NadeoCup): string {
-  if (type === "cotw") return elite(cup) ? "Elite Cup" : "COTW";
-  return `COTD #${cup.edition}`;
+  if (type === "cotw") return elite(cup) ? "Elite Cup" : "Cup of the Week";
+  return cup.edition === 1 ? "Cup of the Day" : `Cup of the Day #${cup.edition}`;
 }
 
 let names: Map<string, string> | undefined;

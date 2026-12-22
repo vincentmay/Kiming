@@ -96,7 +96,8 @@ test("the tab bar goes to each tab", async ({ page }) => {
   const tabs = page.getByRole("navigation", { name: "Main" });
   for (const [label, path] of [
     ["Schedule", "/schedule"],
-    ["Rankings", "/rankings"],
+    // The tab has no page of its own: it opens a game's table, the first game's at first.
+    ["Rankings", "/ranking/cs2"],
     ["Following", "/following"],
     ["Live", "/"],
   ] as const) {
@@ -148,8 +149,9 @@ test("the multi-view: in from Live, a game in focus and back, one taken off", as
   await page.getByRole("link", { name: "Multi-view" }).first().click();
   await expect(page).toHaveURL("/watch");
   await standing(page);
-  const count = page.locator(".wv-acts").getByRole("button", { name: /games?$|of \d+$/ });
-  const all = (await count.textContent())?.match(/\d+/)?.[0];
+  const tiles = page.locator(".wv-wall .wv-tile");
+  await expect(tiles.first()).toBeVisible();
+  const all = await tiles.count();
   await page
     .getByRole("button", { name: /^Focus / })
     .first()
@@ -165,7 +167,7 @@ test("the multi-view: in from Live, a game in focus and back, one taken off", as
     .first()
     .click();
   await expect(page).toHaveURL(/[?&]x=/);
-  await expect(count).toHaveText(`${Number(all) - 1} of ${all}`);
+  await expect(tiles).toHaveCount(all - 1);
   expect(await sideways(page), "the page scrolls sideways").toBeLessThanOrEqual(1);
   expect(problems).toEqual([]);
 });
@@ -387,7 +389,7 @@ test("a chess player's games on record: filters, and a game on the board", async
   await history.locator("a.bx-hx-row").click();
   await expect(page).toHaveURL("/game/game0001");
   await standing(page);
-  await expect(page.locator(".bx-ag-res")).toHaveText("0–1");
+  await expect(page.locator(".bx-ag-res")).toContainText("0–1");
   await expect(page.locator(".bx-seat")).toHaveCount(2);
   // Carlsen's picture is Wikidata's; the other player, without one, wears a monogram.
   await expect(page.locator('.bx-ag-seat[data-at="b"] .bx-disc img')).toHaveAttribute(

@@ -25,14 +25,24 @@ import {
 import { lichessId, roundOf, useRoundsGames, withLive } from "../lib/chess-live";
 import { rawOf } from "../lib/later";
 import { acrossOf, fit } from "../lib/wall";
+import { bundle } from "../lib/view";
 import { useVeiled } from "../lib/world";
 import { type Board, useBoard } from "./board";
 import { Back } from "./links";
+import { usePrevious } from "./trail";
 import { type MatchView, summarize } from "./model";
-import { MatchRow } from "./rows";
+import { ListedRow } from "./rows";
 import { Sheet } from "./sheet";
 import { Disc, EventMark, Flag, GameIcon, Ping, Waiting } from "./ui";
-import { ChessFocus, ChessTile, MatchFocus, MatchTile, chessResult, gameOf } from "./watch-tiles";
+import {
+  ChessFocus,
+  ChessTile,
+  MatchFocus,
+  MatchTile,
+  chessResult,
+  gameOf,
+  leadOf,
+} from "./watch-tiles";
 
 /**
  * Many games at once: every board of a round of chess, the matches of a Major's swiss round,
@@ -53,6 +63,21 @@ export interface WatchSearch {
   x?: string;
   /** The game in focus. */
   f?: string;
+  /** "live": the games that are over are left out. */
+  only?: "live";
+}
+
+/** The games last chosen for the wall of everything, for as long as the tab is open. */
+const WALL = "kiming.wall.v1";
+type Wall = Pick<WatchSearch, "m" | "a" | "x" | "only">;
+
+function readWall(): Wall | undefined {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(WALL) ?? "null") as Wall | null;
+    return kept && Object.values(kept).some(Boolean) ? kept : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A list without one of its entries, as an address writes it. */
@@ -77,6 +102,8 @@ interface Section {
   /** The round, for chess; otherwise empty. */
   round: string;
   matches: Match[];
+  /** Every game of the round, for chess, shown here or not: what the count of it goes by. */
+  whole: Match[];
   /** Games of the same round that are not shown here. */
   more: number;
 }
@@ -120,6 +147,7 @@ function sectionsOf(atlas: Atlas, matches: Match[], all: Match[]): Section[] {
       t: atlas.tournamentOf(m),
       round: chess ? (atlas.roundOf(m)?.name ?? "") : "",
       matches: [],
+      whole: chess ? (atlas.roundOf(m)?.matchIds ?? []).flatMap((id) => atlas.match(id) ?? []) : [],
       more: 0,
     };
     section.matches.push(m);
@@ -127,12 +155,13 @@ function sectionsOf(atlas: Atlas, matches: Match[], all: Match[]): Section[] {
   }
   for (const s of by.values()) {
     const chess = s.t.discipline === "chess";
-    s.matches.sort((x, y) =>
-      chess
-        ? boardOf(atlas, x) - boardOf(atlas, y)
-        : Number(y.status === "live") - Number(x.status === "live") ||
-          x.scheduledAt.localeCompare(y.scheduledAt) ||
-          x.id.localeCompare(y.id),
+    s.matches.sort(
+      (x, y) =>
+        // What is being played comes before what has ended, in a round of chess as anywhere.
+        Number(y.status === "live") - Number(x.status === "live") ||
+        (chess
+          ? boardOf(atlas, x) - boardOf(atlas, y)
+          : x.scheduledAt.localeCompare(y.scheduledAt) || x.id.localeCompare(y.id)),
     );
     const shown = new Set(s.matches.map((m) => m.id));
     s.more = all.filter(
@@ -235,8 +264,9 @@ function RoundBar({ matches }: { matches: Match[] }) {
   let draw = 0;
   let black = 0;
   let live = 0;
+  let hidden = false;
   for (const m of matches) {
-    if (m.veiled) continue;
+    if (m.veiled) hidden = true;
     const { game } = gameOf(m);
     const result = chessResult(game);
     if (result === "1–0") white++;
@@ -245,8 +275,8 @@ function RoundBar({ matches }: { matches: Match[] }) {
     else if (m.status === "live") live++;
   }
   const done = white + draw + black;
-  const all = done + live;
-  if (!all || !done) return live ? <span className="wv-count">{`${live} live`}</span> : null;
+  const all = matches.length;
+  if (!done || hidden) return live ? <span className="wv-count">{`${live} live`}</span> : null;
   const part = (n: number) => `${(n / all) * 100}%`;
   return (
     <span
@@ -288,8 +318,9 @@ function SectionHead({
       )}
       {round ? <span className="wv-sh-round">{round}</span> : null}
       {t.discipline === "chess" ? (
-        <RoundBar matches={matches} />
-      ) : live ? (
+        <RoundBar matches={section.whole} />
+      ) : live && matches.length > 1 ? (
+        // One game under its event's name needs no count: its tile says it is live.
         <span className="wv-count">
           <Ping />
           <span>{`${live} live`}</span>
@@ -305,8 +336,8 @@ function SectionHead({
   );
 }
 
-/** What the list of games is narrowed to: everything, what is live, what the viewer follows… */
-type Filter = "all" | "live" | "following" | "shown" | `game:${string}`;
+/** What the list of games is narrowed to: everything, what the viewer follows, or one game. */
+type Filter = "all" | "following" | `game:${string}`;
 
 /** Text as a search compares it: no case, no accents ("Ding Liren" for "ding", "Gukesh" for "gukesh"). */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -326,7 +357,6 @@ function Picker({
   shown,
   onChoose,
   onAll,
-  onOnly,
   board,
 }: {
   open: boolean;
@@ -334,8 +364,8 @@ function Picker({
   sections: Section[];
   shown: Set<string>;
   onChoose: (ids: string[], on: boolean) => void;
-  onAll: () => void;
-  onOnly: (ids: string[]) => void;
+  /** Back to what is shown by itself; undefined while nothing was changed. */
+  onAll?: () => void;
   board: Board;
 }) {
   const total = sections.reduce((n, s) => n + s.matches.length, 0);
@@ -343,8 +373,8 @@ function Picker({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Games on screen"
-      line={`${shown.size} of ${total} on screen. Pick the ones you want to watch.`}
+      title="Choose matches"
+      line={`${shown.size} of ${total} on screen`}
       className={total > 6 ? "wv-pick wv-pick-tall" : "wv-pick"}
     >
       <PickerBody
@@ -352,7 +382,6 @@ function Picker({
         shown={shown}
         onChoose={onChoose}
         onAll={onAll}
-        onOnly={onOnly}
         onDone={onClose}
         board={board}
       />
@@ -365,50 +394,51 @@ function PickerBody({
   shown,
   onChoose,
   onAll,
-  onOnly,
   onDone,
   board,
 }: {
   sections: Section[];
   shown: Set<string>;
   onChoose: (ids: string[], on: boolean) => void;
-  onAll: () => void;
-  onOnly: (ids: string[]) => void;
+  onAll?: () => void;
   onDone: () => void;
   board: Board;
 }) {
   const { atlas } = board;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const groups = useMemo(
-    () =>
-      sections.map((s) => ({
-        s,
-        rows: s.matches.map((match): PickRow => {
-          const view = board.view(match);
-          const names = view.sides.flatMap((x) => [x.name, x.label, x.full ?? ""]);
-          return {
-            match,
-            view,
-            followed: atlas.isFollowed(match),
-            text: fold([s.t.name, s.round, view.where, ...names].join(" ")),
-          };
-        }),
-      })),
-    [sections, board, atlas],
-  );
+  const groups = useMemo(() => {
+    // A game in My games is the viewer's too, as on the schedule.
+    const own = new Set(
+      atlas.world.follows.filter((f) => f.kind === "discipline").map((f) => f.id),
+    );
+    return sections.map((s) => ({
+      s,
+      rows: s.matches.map((match): PickRow => {
+        const view = board.view(match);
+        const names = view.sides.flatMap((x) => [x.name, x.label, x.full ?? ""]);
+        return {
+          match,
+          view,
+          followed: atlas.isFollowed(match) || own.has(atlas.tournamentOf(match).discipline),
+          text: fold(
+            [
+              s.t.name,
+              s.round,
+              view.where,
+              view.discipline.name,
+              view.discipline.short,
+              ...names,
+            ].join(" "),
+          ),
+        };
+      }),
+    }));
+  }, [sections, board, atlas]);
   const every = groups.flatMap((g) => g.rows);
   const games = [...new Map(every.map((r) => [r.view.discipline.id, r.view.discipline])).values()];
   const passes = (r: PickRow, k: Filter) =>
-    k === "all"
-      ? true
-      : k === "live"
-        ? r.view.live
-        : k === "following"
-          ? r.followed
-          : k === "shown"
-            ? shown.has(r.match.id)
-            : r.view.discipline.id === k.slice(5);
+    k === "all" ? true : k === "following" ? r.followed : r.view.discipline.id === k.slice(5);
   const count = (k: Filter) => every.filter((r) => passes(r, k)).length;
   const words = fold(query).split(/\s+/).filter(Boolean);
   const found = groups
@@ -417,12 +447,10 @@ function PickerBody({
       rows: g.rows.filter((r) => passes(r, filter) && words.every((w) => r.text.includes(w))),
     }))
     .filter((g) => g.rows.length);
-  const followed = every.filter((r) => r.followed).map((r) => r.match.id);
+  const followed = every.filter((r) => r.followed);
   const filters: { k: Filter; label: ReactNode; title?: string }[] = [
     { k: "all", label: "All" },
-    { k: "live", label: "Live" },
     ...(followed.length ? [{ k: "following" as const, label: "Following" }] : []),
-    { k: "shown", label: "On screen" },
     ...(games.length > 1
       ? games.map((d) => ({
           k: `game:${d.id}` as const,
@@ -481,6 +509,25 @@ function PickerBody({
           // Taking every game of the section off the screen is refused if it would leave it empty.
           const stuck = all && shown.size <= on;
           const t = s.t;
+          const named = (
+            <>
+              <span className="wv-pick-mark">
+                {t.image ? (
+                  <EventMark image={t.image} size={28} game={t.discipline} />
+                ) : (
+                  <GameIcon game={t.discipline} size={16} />
+                )}
+              </span>
+              <span className="wv-pick-ht">
+                <b>{t.name}</b>
+                <small>
+                  {ids.length > 1
+                    ? [s.round, `${on} of ${ids.length} shown`].filter(Boolean).join(" · ")
+                    : (rows[0]?.view.discipline.name ?? "")}
+                </small>
+              </span>
+            </>
+          );
           return (
             <section key={s.key} className="wv-pick-sec">
               <div className="wv-pick-h" data-one={ids.length === 1 ? "" : undefined}>
@@ -489,7 +536,7 @@ function PickerBody({
                     type="button"
                     role="checkbox"
                     aria-checked={all ? true : on ? "mixed" : false}
-                    aria-label={`All games of ${t.name}${s.round ? `, ${s.round}` : ""}`}
+                    aria-label={`All matches of ${t.name}${s.round ? `, ${s.round}` : ""}`}
                     className="wv-pick-every"
                     disabled={stuck}
                     onClick={() => onChoose(ids, !all)}
@@ -501,35 +548,11 @@ function PickerBody({
                         <Minus size={13} strokeWidth={3} aria-hidden />
                       ) : null}
                     </span>
+                    {named}
                   </button>
-                ) : null}
-                <span className="wv-pick-mark">
-                  {t.image ? (
-                    <EventMark image={t.image} size={28} game={t.discipline} />
-                  ) : (
-                    <GameIcon game={t.discipline} size={16} />
-                  )}
-                </span>
-                <span className="wv-pick-ht">
-                  <b>{t.name}</b>
-                  <small>
-                    {ids.length > 1
-                      ? [s.round, `${on} of ${ids.length} shown`].filter(Boolean).join(" · ")
-                      : (rows[0]?.view.discipline.name ?? "")}
-                  </small>
-                </span>
-                {ids.length > 1 ? (
-                  <button
-                    type="button"
-                    className="wv-pick-only"
-                    onClick={() => {
-                      onOnly(ids);
-                      onDone();
-                    }}
-                  >
-                    Only these
-                  </button>
-                ) : null}
+                ) : (
+                  named
+                )}
               </div>
               <ul>
                 {rows.map((r) => (
@@ -566,22 +589,10 @@ function PickerBody({
       </div>
 
       <div className="wv-pick-foot">
-        <button type="button" className="bx-btn" data-k="quiet" onClick={onAll}>
-          <RotateCcw size={15} aria-hidden />
-          Start over
-        </button>
-        {followed.length ? (
-          <button
-            type="button"
-            className="bx-btn"
-            data-k="quiet"
-            onClick={() => {
-              onOnly(followed);
-              onDone();
-            }}
-          >
-            <Star size={15} aria-hidden />
-            Only mine
+        {onAll ? (
+          <button type="button" className="bx-btn" data-k="quiet" onClick={onAll}>
+            <RotateCcw size={15} aria-hidden />
+            Reset
           </button>
         ) : null}
         <button type="button" className="bx-btn" data-k="main" onClick={onDone}>
@@ -620,13 +631,15 @@ function PickLine({
   const { game, index } = gameOf(match);
   const first = chess ? (game?.firstSide ?? 0) : 0;
   const seats = chess ? [first, 1 - first] : view.sides.map((_, i) => i);
+  // The series, as on the tile.
+  const lead = leadOf(view);
   const scores = seats.map((i) =>
     hidden
       ? undefined
       : chess
         ? pointsOf(match, i)
-        : view.headline.length === view.sides.length
-          ? view.headline[i]
+        : lead.length === view.sides.length
+          ? lead[i]
           : undefined,
   );
   const numbers = scores.map((x) => (x === "½" ? 0.5 : Number(x)));
@@ -642,10 +655,10 @@ function PickLine({
           ? `${unit[0]!.toUpperCase()}${unit.slice(1)} ${index + 1}`
           : "Live"
       : match.status === "finished"
-        ? "Final"
+        ? "Ended"
         : "";
   const at = chess ? boardOf(board.atlas, match) : 999;
-  const name = view.solo ? view.where : view.sides.map((x) => x.name).join(" v ");
+  const name = view.solo ? view.where : view.sides.map((x) => x.name).join(" vs ");
   return (
     <li>
       <button
@@ -707,11 +720,11 @@ function PickLine({
 
 const listOf = (s: string | undefined) => (s ? s.split(",").filter(Boolean) : []);
 
-export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
+export function WatchPage({ e, m, a, x: hidden, f, only }: WatchSearch) {
   const base = useBoard(undefined, e ? { event: e } : undefined);
   const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
-  const [hideDone, setHideDone] = useState(false);
+  const hideDone = only === "live";
   const [playing, setPlaying] = useState<Set<string>>(() => new Set());
   const [sound, setSound] = useState<string>();
 
@@ -729,6 +742,30 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
     return [...now, ...ended];
   }, [first, e]);
   const chosen = !!(m || a || hidden);
+  // Coming back to the wall by its plain address finds it as it was left. Of games that are gone
+  // by then nothing is asked: an exact list of which none is left is dropped.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (e || !candidates.length) return;
+    if (!settled.current) {
+      settled.current = true;
+      const kept = chosen || only ? undefined : readWall();
+      const left = kept?.m ? listOf(kept.m).filter((id) => first.match(id)) : [];
+      if (kept && (!kept.m || left.length)) {
+        void navigate({
+          to: "/watch",
+          search: (s: WatchSearch) => ({ ...s, ...kept, ...(kept.m && { m: left.join(",") }) }),
+          replace: true,
+        });
+        return;
+      }
+    }
+    try {
+      sessionStorage.setItem(WALL, JSON.stringify({ m, a, x: hidden, only }));
+    } catch {
+      // Private windows keep nothing: the wall then starts over.
+    }
+  }, [e, m, a, hidden, only, chosen, candidates.length, first, navigate]);
   const defaults = useMemo(() => defaultsOf(first, candidates, e), [first, candidates, e]);
   const shownFirst = useMemo(() => {
     if (m) return listOf(m).flatMap((id) => first.match(id) ?? []);
@@ -759,7 +796,12 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
   const shown = hideDone ? shownAll.filter((x) => !done(x) || x.id === f) : shownAll;
   const shownIds = useMemo(() => new Set(shownAll.map((x) => x.id)), [shownAll]);
   const sections = useMemo(() => sectionsOf(atlas, shown, all), [atlas, shown, all]);
-  const pickable = useMemo(() => sectionsOf(atlas, all, all), [atlas, all]);
+  // The list holds what the wall may show: with the finished ones hidden, those are not in it.
+  const pickable = useMemo(
+    () => sectionsOf(atlas, hideDone ? all.filter((x) => x.status !== "finished") : all, all),
+    [atlas, all, hideDone],
+  );
+  const visible = useMemo(() => new Set(shown.map((x) => x.id)), [shown]);
   const ordered = sections.flatMap((s) => s.matches);
   const focus = f ? ordered.find((x) => x.id === f) : undefined;
   // One game on the screen is in focus by itself.
@@ -778,7 +820,9 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
       replace: true,
     });
   const router = useRouter();
+  const previous = usePrevious();
   const stepped = useRef(false);
+  const gone = useRef<string>(undefined);
   const act = useRef({
     focus: (_id: string | undefined) => {},
     hide: (_id: string) => {},
@@ -801,6 +845,8 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
     // The address keeps what changed from what is shown by itself, so that it stays short.
     hide: (id) => {
       if (shownAll.length <= 1) return;
+      const at = ordered.findIndex((x) => x.id === id);
+      gone.current = (ordered[at + 1] ?? ordered[at - 1])?.id;
       const out = f === id ? undefined : f;
       if (m) return set({ m: without(listOf(m), id), f: out });
       if (listOf(a).includes(id)) return set({ a: without(listOf(a), id), f: out });
@@ -825,16 +871,12 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
       f: out,
     });
   };
-  const only = (ids: string[]) => {
-    if (!ids.length) return;
-    set({
-      m: ids.join(","),
-      a: undefined,
-      x: undefined,
-      f: f && ids.includes(f) ? f : undefined,
-    });
+  const choice = useRef<HTMLButtonElement>(null);
+  const reset = () => {
+    set({ m: undefined, a: undefined, x: undefined });
+    // The button pressed goes with the choice: a keyboard goes on from the one beside it.
+    choice.current?.focus({ preventScroll: true });
   };
-  const reset = () => set({ m: undefined, a: undefined, x: undefined });
   const play = (id: string, on: boolean) => {
     setPlaying((was) => {
       const next = new Set(was);
@@ -846,6 +888,29 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
     if (on && !sound) setSound(id);
     if (!on && sound === id) setSound(undefined);
   };
+
+  // A tile that is pressed goes, and another view comes: the keyboard goes on from the way back
+  // out of the focus, and after it from the tile it came from.
+  const out = useRef<HTMLButtonElement>(null);
+  const last = useRef<string>(undefined);
+  // A game taken off the screen by the keyboard leaves it on the next one.
+  useEffect(() => {
+    const next = gone.current;
+    gone.current = undefined;
+    if (!next || (document.activeElement && document.activeElement !== document.body)) return;
+    document
+      .querySelector<HTMLElement>(`.wv-hit[data-match="${CSS.escape(next)}"]`)
+      ?.focus({ preventScroll: true });
+  }, [shownIds]);
+  useEffect(() => {
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (f && lost) out.current?.focus({ preventScroll: true });
+    if (!f && last.current && lost)
+      document
+        .querySelector<HTMLElement>(`.wv-hit[data-match="${CSS.escape(last.current)}"]`)
+        ?.focus();
+    last.current = f;
+  }, [f]);
 
   // Escape lets go of the game in focus, where no sheet or menu is open.
   useEffect(() => {
@@ -908,15 +973,15 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
 
   // ---- The page ----
   const t = e ? atlas.tournament(e) : undefined;
-  const title = t ? t.name : "Live now";
+  const title = t ? t.name : "Multi-view";
   const liveCount = shownAll.filter((x) => x.status === "live").length;
+  const doneCount = shownAll.length - liveCount;
 
   if (!candidates.length && !shownFirst.length) {
     if (base.loading) return <Waiting inner at="watch" />;
     const soon = (e ? atlas.matchesOf(e) : atlas.upcoming())
       .filter((x) => x.status === "scheduled")
-      .sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt))
-      .slice(0, 6);
+      .sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt));
     return (
       <>
         <Back />
@@ -943,21 +1008,23 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
                 {t.short || t.name}
                 <ChevronRight size={15} aria-hidden />
               </Link>
-            ) : (
-              <Link to="/schedule" className="bx-btn" data-k="quiet">
-                Schedule
-                <ChevronRight size={15} aria-hidden />
-              </Link>
-            )}
+            ) : null}
           </div>
         </div>
         {soon.length ? (
           <>
             <h2 className="bx-h2">Next</h2>
             <div className="bx-rows">
-              {soon.map((x) => (
-                <MatchRow key={x.id} match={x} board={board} day />
-              ))}
+              {/* A round of many boards is one line, not the whole of what is next. */}
+              {bundle(atlas, soon)
+                .slice(0, 6)
+                .map((item) => (
+                  <ListedRow
+                    key={item.kind === "match" ? item.match.id : item.key}
+                    item={item}
+                    board={board}
+                  />
+                ))}
             </div>
           </>
         ) : null}
@@ -972,39 +1039,49 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
           type="button"
           className="wv-chip"
           aria-pressed={hideDone}
-          onClick={() => setHideDone((h) => !h)}
+          onClick={() => set({ only: hideDone ? undefined : "live" })}
         >
           Hide finished
         </button>
       ) : null}
-      {focused ? (
+      {/* The card of a match in focus has its own way to the match's page; a board, or a
+          broadcast that plays, has none. */}
+      {focused && (isChess(atlas, focused) || playing.has(focused.id)) ? (
         <Link to="/match/$matchId" params={{ matchId: focused.id }} className="wv-chip">
-          Match page
+          Open match
           <ChevronRight size={15} aria-hidden />
         </Link>
       ) : null}
       {focus ? (
-        <button type="button" className="wv-chip" onClick={() => act.current.focus(undefined)}>
-          <LayoutGrid size={15} aria-hidden />
-          All games
-        </button>
-      ) : null}
-      <button type="button" className="wv-chip" onClick={() => setPicking(true)}>
-        <ListChecks size={15} aria-hidden />
-        {shownAll.length === all.length
-          ? `${all.length} ${all.length === 1 ? "game" : "games"}`
-          : `${shownAll.length} of ${all.length}`}
-      </button>
-      {chosen ? (
         <button
           type="button"
+          ref={out}
           className="wv-chip"
-          onClick={reset}
-          aria-label="Show every game again"
-          title="Show every game again"
+          onClick={() => act.current.focus(undefined)}
         >
+          <LayoutGrid size={15} aria-hidden />
+          Back to all matches
+        </button>
+      ) : null}
+      {/* From the whole Multi-view the way back leads there already. */}
+      {/* Beside a match in focus the way back to this event's others is enough. */}
+      {e &&
+      !focus &&
+      !previous?.startsWith("/watch") &&
+      atlas.live().some((x) => x.tournamentId !== e) ? (
+        <Link to="/watch" className="wv-chip">
+          <LayoutGrid size={15} aria-hidden />
+          All live matches
+        </Link>
+      ) : null}
+      <button type="button" className="wv-chip" ref={choice} onClick={() => setPicking(true)}>
+        <ListChecks size={15} aria-hidden />
+        Choose matches
+      </button>
+      {chosen ? (
+        <button type="button" className="wv-chip" onClick={reset}>
           <X size={15} aria-hidden />
-          Reset
+          Clear choice
         </button>
       ) : null}
     </div>
@@ -1020,7 +1097,7 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
   const railList = (list: Section[]) =>
     list.map((s) => (
       <section key={s.key} className="wv-sec">
-        {list.length > 1 || !scoped ? <SectionHead section={s} scoped={scoped} compact /> : null}
+        {list.length > 1 || !scoped ? <SectionHead section={s} scoped={!!e} compact /> : null}
         <div className="wv-grid" data-mini="">
           {s.matches.map((x) => tile(x, true, rail))}
         </div>
@@ -1049,7 +1126,8 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
 
   return (
     <div className="wv-root">
-      <Back />
+      {/* The way to the event is the way back; its title is no second one. */}
+      <Back parent={t ? { kind: "tournament", id: t.id } : undefined} />
       <header className="wv-head">
         <div>
           <h1>
@@ -1057,17 +1135,23 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
             {title}
           </h1>
           <p>
-            {liveCount ? (
+            {/* Of everything being played, each event's heading says how many it has. */}
+            {!t && focused && isChess(atlas, focused) ? (
+              <span>{atlas.tournamentOf(focused).name}</span>
+            ) : null}
+            {t && liveCount ? (
               <span className="wv-live">
                 <Ping />
-                {liveCount} live
+                {`${liveCount} live`}
               </span>
-            ) : (
-              "Nothing live"
+            ) : liveCount ? null : (
+              <span>Nothing live</span>
             )}
-            {scoped && sections[0]?.round ? ` · ${sections[0].round}` : ""}
+            {t && doneCount && t.discipline !== "chess" ? <span>{doneCount} ended</span> : null}
+            {all.length > shown.length ? <span>{all.length - shown.length} not shown</span> : null}
+            {scoped && sections[0]?.round ? <span>{sections[0].round}</span> : null}
             {scoped && sections[0] && sections[0].t.discipline === "chess" ? (
-              <RoundBar matches={sections[0].matches} />
+              <RoundBar matches={sections[0].whole} />
             ) : null}
           </p>
         </div>
@@ -1096,7 +1180,7 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
               type="button"
               className="bx-btn"
               data-k="quiet"
-              onClick={() => setHideDone(false)}
+              onClick={() => set({ only: undefined })}
             >
               Show the finished games
             </button>
@@ -1112,12 +1196,11 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
               <section
                 key={s.key}
                 className="wv-sec"
-                data-narrow={wallSpan(s) < 2 ? "" : undefined}
+                // In one column of several; alone in a phone's one column its heading may wrap.
+                data-narrow={wallSpan(s) < 2 && grid.cols > 1 ? "" : undefined}
                 style={{ gridColumn: `span ${wallSpan(s)}` }}
               >
-                {sections.length > 1 || !scoped ? (
-                  <SectionHead section={s} scoped={scoped} />
-                ) : null}
+                {sections.length > 1 || !scoped ? <SectionHead section={s} scoped={!!e} /> : null}
                 {s.matches.map((x) => {
                   const span = spanOf(x);
                   return span > 1 ? (
@@ -1138,10 +1221,9 @@ export function WatchPage({ e, m, a, x: hidden, f }: WatchSearch) {
         open={picking}
         onClose={() => setPicking(false)}
         sections={pickable}
-        shown={shownIds}
+        shown={visible}
         onChoose={choose}
-        onAll={reset}
-        onOnly={only}
+        onAll={chosen ? reset : undefined}
         board={board}
       />
     </div>

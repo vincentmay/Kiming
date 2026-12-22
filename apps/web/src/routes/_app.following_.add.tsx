@@ -1,5 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { FollowMore } from "../bearing/welcome";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-/** More to follow: the top of each game and what is on, with search beside it. */
-export const Route = createFileRoute("/_app/following_/add")({ component: FollowMore });
+/** What there is to follow used to be a page of its own; it stands on Following now. */
+export const Route = createFileRoute("/_app/following_/add")({
+  beforeLoad: () => {
+    throw redirect({ to: "/following", replace: true });
+  },
+});
