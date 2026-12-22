@@ -410,7 +410,7 @@ game and year, `X-Total` of `/{game}/matches/past?filter[status]=finished&range[
   PandaScore." and, while the backfill reads, "It is still filling in 2019 and earlier."; the
   head-to-head says how far back the game's series are complete (`backfill.coverage`).
 - **Not done here.** Rating history and seasons over past years (the weekly walk still writes 26
-  weeks; a walk over ten years would write millions of `ratingHistory` rows: a decision of its
+  weeks; a walk over ten years would write millions of points into the store: a decision of its
   own). Editions whole (phase 2) resume in the same slot when phase 1 is done. The backtest of
   Valorant, Dota 2 and Siege on the longer history (`scripts/research/ratings/gate.ts`,
   RATINGS.md §5.4) waits for the backfill.

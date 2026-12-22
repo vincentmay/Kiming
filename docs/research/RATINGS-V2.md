@@ -2052,8 +2052,8 @@ four times that.
      (§7.3). This is what peaks, eras and "best ever" use.
 2. **Version every derived row** with the model's version (`model: "bt-2026-12"`), write a new
    version beside the old one, switch reads when it is complete, then delete the old. That
-   makes a model change safe and reversible. Storage: where the current `ratingHistory` table
-   (26 weekly points per team, `ratingsWalk.ts`) lives, or as one JSON file per game and year on
+   makes a model change safe and reversible. Storage: in the store's table of recent weeks
+   (26 weeks per team, `ratingsWalk.ts`), or as one JSON file per game and year on
    R2 (`ratings/<model>/<game>/<year>.json`, 0.2–3 MB each), which the history importer already
    writes for chess. R2 is the cheaper home for all years: Convex's free plan counts every row
    read, and a team page reading one file per year costs nothing there.
@@ -2097,11 +2097,11 @@ recent weeks). Sizes do not change with the blend (one more number a point).
 
 - **Store.** The daily job (`ratingsNode.rate`, `walkDays` in
   `packages/domain/src/predict/history.ts`) writes a point per team at the end of each day it
-  played and a Monday point while idle, with the blended rating, the deviation, both parts and
-  the model's version on every row (`ratingHistory`), keeps 26 weeks, and keeps each team's last
-  ten series with the chance it was given (`ratingRecent`). A new model version drops the old
-  rows and walks the half year again. No new cron: the daily job reads and writes as before,
-  plus up to ten small rows for the teams that played.
+  played and a Monday point while idle, with the blended rating, the deviation and both parts,
+  into the team's one row (`ratingLines`), which bears the model's version and keeps 26 weeks,
+  and keeps each team's last ten series with the chance it was given (`ratingRecent`). A new
+  model version drops the old row and walks the half year again. No new cron: the daily job
+  reads and writes as before, plus up to ten small rows for the teams that played.
 - **Files.** `history ratings-build` (`scripts/history`) builds every year of both histories
   for every game, offline, from a copy of the results and line-ups, under `ratings/v1/<game>/`
   (the contract is `packages/domain/src/ratings-history.ts`): a manifest, an index of teams in

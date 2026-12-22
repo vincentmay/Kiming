@@ -209,7 +209,7 @@ export function teamModelOf(strength: boolean, options: Partial<StrengthOptions>
 }
 
 /**
- * The version of a game's kept history (`ratingHistory`, RATINGS-V2.md §9.3): a new one walks
+ * The version of a game's kept history (`ratingLines`, RATINGS-V2.md §9.3): a new one walks
  * half a year afresh. The ratings' own settings only: a change of how unsure a chance is
  * (`SPREAD`) leaves the ratings as they were, and is not worth that walk (§4.12).
  */
