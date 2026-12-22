@@ -1,4 +1,4 @@
-import { type Follow, type Mark, keepsBack, takesIn } from "@bearing/domain";
+import { type Follow, type Mark, keepsBack } from "@bearing/domain";
 import {
   type Calendar,
   type EventFacts,
@@ -31,11 +31,10 @@ import { markOf, marksOf } from "./watchLater";
  * account. The app offers them no more, but their addresses keep working for whoever
  * subscribed to one.
  *
- * A calendar app asks again every hour or so for as long as it is subscribed, so every read
- * here is kept small and shared. The matches of the weeks around today are read by one query
- * whose arguments are the same for every calendar all day long, so that Convex answers most
- * requests from its cache; it reads only the matches that are not being played, which change
- * seldom, and the few that are being played are read apart.
+ * A calendar app asks again every half hour or so for as long as it is subscribed, so a calendar
+ * reads its own entries and nobody else's: the matches of its events, its teams and its players,
+ * each through an index of the short rows (`fixtures.ts`). Until one of those changes, Convex
+ * answers from its cache.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -44,9 +43,10 @@ const BACK = 14 * DAY;
 /** How far ahead: a schedule is seldom known further than this. */
 const AHEAD = 60 * DAY;
 
-/** More matches than any feed holds in its weeks; a ceiling for when the store is unusually full. */
-const WINDOW_LIMIT = 4000;
-const LIVE_LIMIT = 1000;
+/** The most matches one calendar holds: a busy game followed whole, over three months. */
+const ENTRIES = 600;
+/** The most teams, players and events a calendar asks for: each is two reads of the 4,096 there are. */
+const ASKED = 1500;
 
 export const fixture = match
   .pick("id", "tournamentId", "stageId", "roundId", "scheduledAt", "bestOf", "sides", "status")
@@ -74,21 +74,6 @@ function fixtureOf(doc: Doc<"matches">["doc"]): Infer<typeof fixture> {
 }
 
 /**
- * The matches not being played, from two weeks before `today` to two months after it. `today`
- * is the start of the day in real time; the sample's own clock is worked out from it here.
- * Null while the store is being loaded.
- */
-export const fixtures = internalQuery({
-  args: { today: v.number() },
-  returns: v.union(v.null(), v.array(fixture)),
-  handler: async (ctx, { today }) => {
-    const source = await ctx.db.query("source").first();
-    if (!source || source.loading) return null;
-    return await windowOf(ctx, dayOf(source, today), WINDOW_LIMIT);
-  },
-});
-
-/**
  * The day it is in the store when `today` begins in real time: the sample lives at its pinned
  * instant, moved on by the time since it was loaded.
  */
@@ -98,39 +83,78 @@ function dayOf(source: Doc<"source"> | null, today: number): number {
   return Math.floor(now / DAY) * DAY;
 }
 
-/**
- * The matches not being played from two weeks before `day` to two months after it, `most` at
- * the most. What is still to come is read first and whole; the past fills what room is left,
- * its latest days first. Read in one piece from the oldest on, two weeks of lower-tier chess
- * alone were more than the room there is, and no calendar had anything still to come.
- */
-export async function windowOf(
-  ctx: QueryCtx,
-  day: number,
-  most: number,
-): Promise<Infer<typeof fixture>[]> {
-  const ahead = await ctx.db
-    .query("fixtures")
-    .withIndex("by_at", (q) => q.gte("at", day).lt("at", day + AHEAD + DAY))
-    .take(most);
-  const back = await ctx.db
-    .query("fixtures")
-    .withIndex("by_at", (q) => q.gte("at", day - BACK).lt("at", day))
-    .order("desc")
-    .take(Math.max(0, most - ahead.length));
-  return [...back.reverse(), ...ahead].filter((row) => row.status !== "live").map(kept);
+/** The rows of several queries, each in the order of time, as one; read no further than asked. */
+async function* merged<T extends { at: number }>(queries: AsyncIterable<T>[], order: Order) {
+  const streams = queries.map((q) => q[Symbol.asyncIterator]());
+  const heads = await Promise.all(streams.map((s) => s.next()));
+  for (;;) {
+    let first: { i: number; row: T } | null = null;
+    for (const [i, head] of heads.entries())
+      if (!head.done && (!first || (order === "asc") === head.value.at < first.row.at))
+        first = { i, row: head.value };
+    if (!first) return;
+    yield first.row;
+    heads[first.i] = await streams[first.i]!.next();
+  }
 }
+type Order = "asc" | "desc";
 
-/** The matches being played now. Few, and changed every minute: kept out of `fixtures`. */
-export const playing = internalQuery({
-  args: {},
-  returns: v.array(fixture),
-  handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("fixtures")
-      .withIndex("by_status_and_at", (q) => q.eq("status", "live"))
-      .take(LIVE_LIMIT);
-    return rows.map(kept);
+/**
+ * The matches of these teams, players and events from two weeks before today to two months after
+ * it, `ENTRIES` at the most, in the order of their time. What is still to come goes first, the
+ * soonest before the rest; the past fills what room is left, its latest matches first. `today`
+ * is the start of the day in real time; the sample's own clock is worked out from it here. Null
+ * while the store is being loaded.
+ */
+export const matches = internalQuery({
+  args: { competitors: v.array(v.string()), tournaments: v.array(v.string()), today: v.number() },
+  returns: v.union(v.null(), v.array(fixture)),
+  handler: async (ctx, { competitors, tournaments, today }) => {
+    const source = await ctx.db.query("source").first();
+    if (!source || source.loading) return null;
+    const day = dayOf(source, today);
+    const people = competitors.slice(0, ASKED);
+    const events = tournaments.slice(0, ASKED - people.length);
+    const picked = new Map<string, Doc<"fixtures">>();
+    for (const [from, to, order] of [
+      [day, day + AHEAD + DAY, "asc"],
+      [day - BACK, day, "desc"],
+    ] as const) {
+      if (picked.size === ENTRIES) break;
+      const ofEvents = events.map((id) =>
+        ctx.db
+          .query("fixtures")
+          .withIndex("by_tournamentId_and_at", (q) =>
+            q.eq("tournamentId", id).gte("at", from).lt("at", to),
+          )
+          .order(order),
+      );
+      const ofPeople = people.map((id) =>
+        ctx.db
+          .query("fixtureSides")
+          .withIndex("by_competitorId_and_at_and_key", (q) =>
+            q.eq("competitorId", id).gte("at", from).lt("at", to),
+          )
+          .order(order),
+      );
+      for await (const row of merged<Doc<"fixtures"> | Doc<"fixtureSides">>(
+        [...ofEvents, ...ofPeople],
+        order,
+      )) {
+        if (picked.size === ENTRIES) break;
+        if (picked.has(row.key)) continue;
+        const match =
+          "status" in row
+            ? row
+            : await ctx.db
+                .query("fixtures")
+                .withIndex("by_key", (q) => q.eq("key", row.key))
+                .first();
+        // A game its organiser took out of the event stays "scheduled" for good.
+        if (match && !match.withdrawn) picked.set(row.key, match);
+      }
+    }
+    return [...picked.values()].sort((a, b) => a.at - b.at).map(kept);
   },
 });
 
@@ -187,11 +211,18 @@ async function competitorByKey(ctx: QueryCtx, id: string) {
     .first();
 }
 
-async function tournamentByKey(ctx: QueryCtx, id: string) {
-  return ctx.db
+/** What is said of an event: from its short row, or from the event itself once it is long over. */
+async function factsBy(ctx: QueryCtx, id: string): Promise<EventFacts | null> {
+  const row = await ctx.db
+    .query("eventFacts")
+    .withIndex("by_key", (q) => q.eq("key", id))
+    .first();
+  if (row) return row.facts;
+  const event = await ctx.db
     .query("tournaments")
     .withIndex("by_key", (q) => q.eq("key", id))
     .first();
+  return event && factsOf(event.doc);
 }
 
 /** The team a player is on now, where the store knows. */
@@ -248,25 +279,29 @@ async function scopeOf(
       }
       case "tournament": {
         tournaments.add(f.id);
-        const row = await tournamentByKey(ctx, f.id);
-        if (row) events.push(factsOf(row.doc));
+        const event = await factsBy(ctx, f.id);
+        if (event) events.push(event);
         break;
       }
       case "discipline": {
         // The game's events that can have a match in the calendar: those over for longer than
         // it looks back, and a day for an event that ran over its last one, are not read.
         const since = new Date(day - BACK - DAY).toISOString().slice(0, 10);
-        const rows = await ctx.db
-          .query("tournaments")
-          .withIndex("by_doc_discipline_and_end", (q) =>
-            q.eq("doc.discipline", f.id as Infer<typeof disciplineId>).gte("end", since),
-          )
-          .order("desc")
-          .take(GAME_EVENTS);
         // Its big events (`takesIn`), or every match where the calendar says so. A game's own
         // "every tier" is no longer offered, so one saved before is not read.
-        const all = options.games === "all";
-        for (const t of rows) if (all || takesIn({}, t.doc.tier)) tournaments.add(t.key);
+        for (const minor of options.games === "all" ? [undefined, true] : [undefined]) {
+          const rows = await ctx.db
+            .query("eventFacts")
+            .withIndex("by_facts_discipline_and_minor_and_end", (q) =>
+              q
+                .eq("facts.discipline", f.id as Infer<typeof disciplineId>)
+                .eq("minor", minor)
+                .gte("end", since),
+            )
+            .order("desc")
+            .take(GAME_EVENTS);
+          for (const row of rows) tournaments.add(row.key);
+        }
         break;
       }
     }
@@ -286,7 +321,7 @@ export const scope = internalQuery({
       v.object({ kind: v.literal("me"), token: v.string() }),
       v.object({ kind: follow.fields.kind, id: v.string() }),
     ),
-    /** The start of the day in real time, as for `fixtures`. */
+    /** The start of the day in real time, as for `matches`. */
     today: v.number(),
   },
   returns: v.union(v.null(), reach),
@@ -352,26 +387,22 @@ export const details = internalQuery({
   }),
   handler: async (ctx, args) => {
     const names = [];
-    for (const id of args.competitors.slice(0, 800)) {
+    for (const id of args.competitors.slice(0, 2 * ENTRIES)) {
       const doc = (await competitorByKey(ctx, id))?.doc;
       if (doc) names.push({ id, name: doc.kind === "team" ? doc.name : doc.handle });
     }
     const events = [];
-    for (const id of args.tournaments.slice(0, 200)) {
-      const row = await tournamentByKey(ctx, id);
-      if (row) events.push(factsOf(row.doc));
+    for (const id of args.tournaments.slice(0, ENTRIES)) {
+      const event = await factsBy(ctx, id);
+      if (event) events.push(event);
     }
     return { names, events };
   },
 });
 
-/** The most matches one calendar holds: a busy game followed whole, over three months. */
-const ENTRIES = 600;
-
 /**
- * Puts a calendar together from what the queries above read: the matches of the scope, each
- * once (one being played is taken as it is now), and the events of the scope. `lookup` is
- * asked for the names it needs.
+ * Puts a calendar together from what the queries above read: the matches and the events of the
+ * scope. `lookup` is asked for the names it needs.
  */
 export async function assemble(
   scope: Scope,
@@ -382,26 +413,14 @@ export async function assemble(
   ) => Promise<{ names: { id: string; name: string }[]; events: EventFacts[] }>,
   stamp: number,
 ): Promise<Calendar> {
-  const competitors = new Set(scope.competitors);
-  const tournaments = new Set(scope.tournaments);
-  const seen = new Set<string>();
-  const picked: Fixture[] = [];
-  for (const m of matches) {
-    if (seen.has(m.id)) continue;
-    seen.add(m.id);
-    const touches =
-      tournaments.has(m.tournamentId) ||
-      m.sides.some((s) => s.competitorId !== null && competitors.has(s.competitorId));
-    if (touches) picked.push(m);
-    if (picked.length === ENTRIES) break;
-  }
   const ids = new Set<string>();
   const events = new Set<string>();
-  for (const m of picked) {
+  for (const m of matches) {
     events.add(m.tournamentId);
-    for (const s of m.sides) if (s.competitorId) ids.add(s.competitorId);
+    // A match of more than two is called by its round, not by who is in it (`matchEntry`).
+    if (m.sides.length === 2) for (const s of m.sides) if (s.competitorId) ids.add(s.competitorId);
   }
-  const known = picked.length ? await lookup([...ids], [...events]) : { names: [], events: [] };
+  const known = matches.length ? await lookup([...ids], [...events]) : { names: [], events: [] };
   const names = new Map(known.names.map((n) => [n.id, n.name]));
   const eventsById = new Map([...known.events, ...scope.events].map((e) => [e.id, e]));
   const marks = scope.marks ?? [];
@@ -415,7 +434,7 @@ export async function assemble(
     stamp,
     reminder: scope.reminder,
     entries: [
-      ...picked.map((m) =>
+      ...matches.map((m) =>
         matchEntry(m, eventsById.get(m.tournamentId), (id) => names.get(id), said(m)),
       ),
       ...scope.events.map(eventEntry),
@@ -440,7 +459,7 @@ export const single = internalQuery({
       .withIndex("by_key", (q) => q.eq("key", id))
       .first();
     if (!row) return null;
-    const event = await tournamentByKey(ctx, row.doc.tournamentId);
+    const event = await factsBy(ctx, row.doc.tournamentId);
     const names = [];
     for (const side of row.doc.sides) {
       const doc = side.competitorId ? (await competitorByKey(ctx, side.competitorId))?.doc : null;
@@ -449,7 +468,7 @@ export const single = internalQuery({
     }
     // Who played, never how it went: a file added once does not change with the result.
     const plain = fixtureOf(row.doc);
-    return { fixture: plain, event: event ? factsOf(event.doc) : null, names };
+    return { fixture: plain, event, names };
   },
 });
 

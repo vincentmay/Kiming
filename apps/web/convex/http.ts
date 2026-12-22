@@ -94,18 +94,20 @@ http.route({
     const feed = kind === "me" ? { kind, token: id } : ({ kind: KINDS[kind], id } as const);
 
     const now = Date.now();
-    // The same for every calendar all day: the matches are read once and kept in the cache.
+    // The day and not the moment, so that an answer is good for the day unless something changes.
     const today = Math.floor(now / DAY) * DAY;
-    const [fixtures, playing, scope] = await Promise.all([
-      ctx.runQuery(internal.calendars.fixtures, { today }),
-      ctx.runQuery(internal.calendars.playing, {}),
-      ctx.runQuery(internal.calendars.scope, { feed, today }),
-    ]);
+    const scope = await ctx.runQuery(internal.calendars.scope, { feed, today });
     if (!scope)
       return plain(404, "There is no calendar here. It may have been replaced by a new one.");
+    const { competitors, tournaments } = scope;
+    const matches = await ctx.runQuery(internal.calendars.matches, {
+      competitors,
+      tournaments,
+      today,
+    });
     // While the store is being reloaded it reads as empty; an app that is told to come back
     // later keeps what it has, where an empty calendar would wipe it.
-    if (!fixtures) {
+    if (!matches) {
       return new Response("Kiming is being updated. Ask again in a few minutes.", {
         status: 503,
         headers: { "Retry-After": "300", "Content-Type": "text/plain; charset=utf-8" },
@@ -113,7 +115,7 @@ http.route({
     }
     const calendar = await assemble(
       scope,
-      [...playing, ...fixtures],
+      matches,
       (competitors, tournaments) =>
         ctx.runQuery(internal.calendars.details, { competitors, tournaments }),
       now,
@@ -123,7 +125,7 @@ http.route({
       headers: {
         "Content-Type": "text/calendar; charset=utf-8",
         "Content-Disposition": `inline; filename="kiming.ics"`,
-        // Calendar apps ask every hour at most; a quarter of an hour in between is plenty. An
+        // Calendar apps ask every half hour at most; a quarter of an hour in between is plenty. An
         // account's calendar is its own and is not kept by anything shared along the way.
         "Cache-Control": `${kind === "me" ? "private" : "public"}, max-age=900`,
       },
