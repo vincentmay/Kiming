@@ -33,6 +33,7 @@ import type * as ingest from "../ingest.js";
 import type * as leaguepedia from "../leaguepedia.js";
 import type * as lichess from "../lichess.js";
 import type * as lolesports from "../lolesports.js";
+import type * as looks from "../looks.js";
 import type * as meetings from "../meetings.js";
 import type * as nadeo from "../nadeo.js";
 import type * as nadeoHistory from "../nadeoHistory.js";
@@ -103,6 +104,7 @@ declare const fullApi: ApiFromModules<{
   leaguepedia: typeof leaguepedia;
   lichess: typeof lichess;
   lolesports: typeof lolesports;
+  looks: typeof looks;
   meetings: typeof meetings;
   nadeo: typeof nadeo;
   nadeoHistory: typeof nadeoHistory;

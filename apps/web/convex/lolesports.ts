@@ -98,15 +98,20 @@ const mark = (ms: number) =>
 const lately = (now: number) => new Date(now - BACKFILL - DAY).toISOString().slice(0, 10);
 
 /**
- * The League matches being played, by key. Whether an event is one of League's top tiers is told
- * by its id alone (`pandascore.store`): the events themselves are large and are not read. Tiers
- * C and D keep the series and no more.
+ * Of the matches being played (`underWay`), those of League, by key. Whether an event is one of
+ * League's top tiers is told by its id alone (`pandascore.store`): the events themselves are
+ * large and are not read. Tiers C and D keep the series and no more.
  */
-export async function leagueLive(ctx: QueryCtx, now: number): Promise<string[]> {
+export async function leagueOf(
+  ctx: QueryCtx,
+  live: Doc<"fixtures">[],
+  now: number,
+): Promise<string[]> {
   const since = lately(now);
   const league = new Map<string, boolean>();
   const keys: string[] = [];
-  for (const { key, tournamentId } of await underWay(ctx, "ps-", undefined).take(500)) {
+  for (const { key, tournamentId, minor } of live) {
+    if (minor) continue;
     if (!league.has(tournamentId)) {
       const row = await ctx.db
         .query("digests")
@@ -128,7 +133,8 @@ export const targets = internalQuery({
   },
   handler: async (ctx, { now, live: liveOnly }) => {
     const live: Doc<"matches">[] = [];
-    for (const key of await leagueLive(ctx, now)) {
+    const playing = await underWay(ctx, "ps-", undefined).take(500);
+    for (const key of await leagueOf(ctx, playing, now)) {
       const row = await ctx.db
         .query("matches")
         .withIndex("by_key", (q) => q.eq("key", key))
@@ -315,7 +321,8 @@ export const enrich = internalAction({
   },
   handler: async (ctx, args) => {
     const k = key();
-    if (!k || !(await ctx.runQuery(internal.ingest.enabled, {}))) return;
+    // The live tick has seen to it that the store is on real data.
+    if (!k || !(args.live || (await ctx.runQuery(internal.ingest.enabled, {})))) return;
     const now = Date.now();
     const wanted = await ctx.runQuery(internal.lolesports.targets, {
       now,

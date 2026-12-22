@@ -399,11 +399,15 @@ export const syncAll = internalAction({
 
 /** The matches under way, and those the store still thinks are under way but are not. */
 export const refresh = internalAction({
-  args: {},
+  /**
+   * The matches the store has as under way, as `ingest.tick` read them. One that ends at the
+   * first of a minute's two looks is asked about once more by the second.
+   */
+  args: { live: v.array(v.string()) },
   returns: v.null(),
-  handler: async (ctx) => {
+  handler: async (ctx, { live }) => {
     const key = token();
-    if (!key || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    if (!key) return null;
     const running = (await get<Listed[]>("/matches/running?per_page=100", key)) ?? [];
     const fresh: Match[] = [];
     const seen = new Set<string>();
@@ -418,7 +422,7 @@ export const refresh = internalAction({
     };
     for (const m of running) take(m);
     // A match that has dropped out of the running list has ended: read its result.
-    const before = await ctx.runQuery(internal.ingest.liveKeys, { prefix: "ps-match-" });
+    const before = live.filter((k) => k.startsWith("ps-match-"));
     for (const id of before.filter((k) => !seen.has(k)).slice(0, 20)) {
       const m = await get<Listed>(`/matches/${id.slice("ps-match-".length)}`, key);
       if (m) take(m);

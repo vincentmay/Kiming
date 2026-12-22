@@ -940,6 +940,13 @@ the weeks around now, written only when what it says changes (`convex/fixtures.t
 place of four indexes on `matches`, each of which was a full copy of the table and was written
 with every move.
 
+The job of every minute reads what is due and nothing else: a chess event whose next round begins
+and a start.gg event while it is on stand in `looks` with the time they are due
+(`convex/looks.ts`), and what the job has read goes along to the reader it starts, which so asks
+the store nothing before it asks the source. A game of chess still under way after half a day was
+not seen to end; the hourly look reads its round once more (`lichess.left`), three events an hour,
+instead of the minute's look chasing it for good.
+
 In December 2026 crawlers reading page after page became the largest reader: each page asked the
 store about ten questions, and had a picture drawn that was then kept for good. Since 2026-12-22 a
 page and its preview are one question (`seo.page`), a team's or a player's coming matches come from

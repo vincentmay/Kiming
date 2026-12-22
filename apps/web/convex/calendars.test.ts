@@ -295,10 +295,12 @@ describe("an account's calendar, as it chose", () => {
         ["league", "B"],
         ["cup", "C"],
         ["qualifier", "D"],
+        // Over since before the calendar's two weeks: no match of it can be in there.
+        ["over", "S"],
       ] as const)
         await ctx.db.insert("tournaments", {
           key: id,
-          end: "2026-11-30",
+          end: id === "over" ? "2026-11-12" : "2026-11-30",
           ...(tier === "C" || tier === "D" ? { minor: true } : {}),
           doc: event(id, tier),
         });
@@ -308,6 +310,7 @@ describe("an account's calendar, as it chose", () => {
     const reach = async () =>
       (await t.query(internal.calendars.scope, {
         feed: { kind: "me", token },
+        today: Date.parse("2026-11-28T00:00:00Z"),
       }))!.tournaments.sort();
     const options = { competitors: true, events: true, results: false, reminder: 15 } as const;
 

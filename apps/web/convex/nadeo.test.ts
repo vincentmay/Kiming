@@ -263,7 +263,7 @@ describe("Trackmania's cups from Nadeo", () => {
     // The look: one request, and the knockout is over.
     results = fixture.results;
     asked.length = 0;
-    await settle(t.action(internal.nadeo.refresh, {}));
+    await settle(t.action(internal.nadeo.refresh, { live: ["nadeo-41890-d1"] }));
     // (Once it is over the whole cup is read again, by the sync the look books: its requests
     // may follow.)
     expect(new URL(cupRequests(asked)[0]!.url).pathname).toBe("/api/matches/384490/results");
