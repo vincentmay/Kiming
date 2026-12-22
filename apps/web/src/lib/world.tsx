@@ -804,19 +804,21 @@ export function useReveal(): (which: string | string[]) => void {
         .filter((m) => m.kind === "match" && m.watched && !fresh.includes(m.id))
         .sort((a, b) => a.since.localeCompare(b.since))
         .slice(0, marks.length + fresh.length - ROOM);
-      for (const m of oldest) writer.remove("match", m.id);
+      if (oldest.length)
+        writer.remove(
+          "match",
+          oldest.map((m) => m.id),
+        );
     }
     const since = new Date(nowMs()).toISOString();
-    for (const x of fresh) writer.set({ kind: "match", id: x, since, watched: true });
+    writer.set(fresh.map((id) => ({ kind: "match", id, since, watched: true })));
   };
 }
 
 /** Results shown again, hidden once more: the way back from `useReveal`. */
 export function useHideAgain(): (ids: string[]) => void {
   const writer = useMarkWriter();
-  return (ids) => {
-    for (const id of ids) writer.remove("match", id);
-  };
+  return (ids) => writer.remove("match", ids);
 }
 
 export function useFollow(f: Follow): [boolean, () => void] {

@@ -234,6 +234,42 @@ describe("a single-elimination bracket with a match for third place", () => {
   });
 });
 
+describe("who won, where the source does not say", () => {
+  const day = (d: number) => `2026-12-${d}T12:00:00Z`;
+  const team = (id: number) => ({ opponent: { id, name: `Team ${id}` } });
+  const only: PandaMatch = {
+    id: 1,
+    name: "Opening match",
+    status: "finished",
+    scheduled_at: day(10),
+    number_of_games: 5,
+    tournament_id: 9,
+    winner_id: 11,
+    opponents: [team(11), team(12)],
+    games: [],
+  };
+  const placed = (now: number) =>
+    mapSerie(
+      {
+        league: { id: 1, name: "LCK" },
+        serie: { id: 2, full_name: "Spring 2027", begin_at: day(10), end_at: null },
+        tournaments: [
+          { id: 9, name: "Playoffs", tier: "a", has_bracket: true, end_at: day(20), teams: [] },
+        ],
+        matches: [only],
+        brackets: { 9: [only] },
+        rosters: {},
+      },
+      "lol",
+      now,
+    ).tournament.placements?.map((p) => p.competitorIds);
+
+  test("nobody while the bracket still runs, though its next match is not listed yet", () => {
+    expect(placed(Date.parse(day(12)))).toBeUndefined();
+    expect(placed(Date.parse(day(21)))).toEqual([["ps-team-11"], ["ps-team-12"]]);
+  });
+});
+
 describe("results for the ratings", () => {
   const base: PandaPast = {
     id: 1201,

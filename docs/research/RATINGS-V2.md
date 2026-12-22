@@ -1981,7 +1981,7 @@ of 2400 or more), the delta resets when a new list base arrives, the Davidson mo
 by level and speed. A forecast of a rapid or blitz game rests on ½ own list + ½ classical + own
 delta; the screens show own list + own delta, which is what a live rapid or blitz rating means
 to chess fans (the mix read as gains nobody had made). Fed only by FIDE-rated events (§8.6): board games between two FIDE ids, each
-game of a longer match on its own, and not online by the event's name (`online`, `chess.com`, `Titled Tuesday`, `Lichess Titled`).
+game of a longer match on its own but not its tie-breaks, and not online by the event's name (`online`, `chess.com`, `Titled Tuesday`, `Lichess Titled`).
 Active: a game in the control within 365 days, or on FIDE's current top list (via Lichess) in
 the last 45 days. Overall: 1 / ½ / ¼ over the active lists only.
 

@@ -97,6 +97,8 @@ export interface TableResult {
   opponent: string;
   /** "hidden": over, with a result the viewer keeps back to watch later. */
   result: "W" | "D" | "L" | "live" | "next" | "hidden";
+  /** What it added to the row's points, once it is over. */
+  points?: number;
 }
 
 export interface TableRow {
@@ -878,7 +880,7 @@ function tableOf(matches: Match[], field: string[], team: boolean): TableRow[] {
       else if (result === "L") row.losses++;
       else row.draws++;
       // A single game counts what it gave; a match of several counts as won, drawn or lost.
-      row.points += team
+      const points = team
         ? result === "W"
           ? 1
           : 0
@@ -889,7 +891,8 @@ function tableOf(matches: Match[], field: string[], team: boolean): TableRow[] {
             : result === "D"
               ? 0.5
               : 0;
-      row.results.push({ matchId: m.id, opponent: other.competitorId, result });
+      row.points += points;
+      row.results.push({ matchId: m.id, opponent: other.competitorId, result, points });
     }
   }
   const list = [...rows.values()];
@@ -928,10 +931,7 @@ function officialRows(
       .filter((x) => x.result === "W" || x.result === "D" || x.result === "L")
       .slice(s.played);
     if (since.length) behind = true;
-    const points = since.reduce(
-      (sum, x) => sum + (x.result === "W" ? 1 : x.result === "D" ? 0.5 : 0),
-      s.score,
-    );
+    const points = since.reduce((sum, x) => sum + (x.points ?? 0), s.score);
     return { ...r, points, played: Math.max(s.played, r.played), rank: s.rank ?? 0 };
   });
   // Its places are of the round it was read after.

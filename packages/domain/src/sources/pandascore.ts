@@ -543,10 +543,12 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
       !(m.previous_matches?.length && m.previous_matches.every((l) => l.type === "loser")) &&
       !raw.some((x) => x.previous_matches?.some((f) => f.match_id === m.id)),
   );
-  // Where the source leaves out who won a bracket that is over, its only last match says so.
+  // Where the source leaves out who won a bracket that is over, its only last match says so. Over
+  // by its dates too: a match of the next round may not be listed yet.
+  const over = !!last?.end_at && Date.parse(last.end_at) < now;
   const won =
     last?.winner_id ??
-    (last?.has_bracket && ends.length === 1 && lasts.every((m) => m.status === "finished")
+    (last?.has_bracket && over && ends.length === 1 && lasts.every((m) => m.status === "finished")
       ? ends[0]!.winner_id
       : undefined);
   if (last && won) {

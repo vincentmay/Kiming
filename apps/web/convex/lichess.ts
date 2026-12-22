@@ -397,6 +397,8 @@ async function hand(
   await ctx.runMutation(internal.lichess.store, {
     tournament: mapped.tournament,
     competitors: people ? mapped.competitors : [],
+    // Unchanged players are not written again, but the games over count at their ratings.
+    ratings: people ? undefined : ratingsIn(mapped.competitors, matches),
     matches,
     notes: fresh,
   });
@@ -978,11 +980,32 @@ export function timeControlKept(
   return Object.keys(whole).length ? { timeControl: whole } : {};
 }
 
+/** The FIDE ratings of those who have a game over among these matches. */
+function ratingsIn(
+  competitors: readonly Infer<typeof competitor>[],
+  matches: readonly Infer<typeof match>[],
+) {
+  const over = new Set(
+    matches
+      .filter((m) => m.games.some((g) => g.winner !== undefined))
+      .flatMap((m) => m.sides.flatMap((s) => s.competitorId ?? [])),
+  );
+  return [...ratingsOf(competitors)]
+    .filter(([id]) => over.has(id))
+    .map(([id, value]) => ({ id, value }));
+}
+
+/** The source's id of a game: of a match by where it is kept, of a board by the row's own. */
+const gameIdOf = (row: Infer<typeof match>, game: Infer<typeof match>["games"][number]) =>
+  game.ref?.split("/")[1] ?? row.id.replace(/^lichess-/, "");
+
 /** Write one mapped broadcast into the store. */
 export const store = internalMutation({
   args: {
     tournament,
     competitors: v.array(competitor),
+    /** The FIDE ratings of the players, where they are not handed over because none changed. */
+    ratings: v.optional(v.array(v.object({ id: v.string(), value: v.number() }))),
     matches: v.array(match),
     /** The fingerprints of what is handed over here, kept for the next time. */
     notes: v.optional(v.array(v.object({ key: v.string(), hash: v.string() }))),
@@ -1073,8 +1096,15 @@ export const store = internalMutation({
     // has its games written twice: alone, and inside the matches. The ones alone belong to a
     // stage the event no longer has; left in the store they would stay "being played" for ever.
     const stages = new Set(doc.stages.map((stage) => stage.id));
-    /** The games that stood alone until now: over, they have been counted already. */
-    const stoodAlone = new Map<string, Infer<typeof match>>();
+    // Or the other way about. A game over was counted for the live rating under the row that
+    // goes, and is not counted again under its new one, be that read now or at a later look.
+    const countedKey = `${doc.id}:counted`;
+    const note = await ctx.db
+      .query("digests")
+      .withIndex("by_key", (q) => q.eq("key", countedKey))
+      .first();
+    const counted = new Set(note?.hash.split(" ") ?? []);
+    const were = counted.size;
     for (const stage of before?.doc.stages ?? []) {
       if (stages.has(stage.id)) continue;
       for (const id of stage.rounds.flatMap((r) => r.matchIds)) {
@@ -1083,19 +1113,25 @@ export const store = internalMutation({
           .withIndex("by_key", (q) => q.eq("key", id))
           .first();
         if (row && row.doc.stageId === stage.id) {
-          stoodAlone.set(row.key, row.doc);
+          for (const one of row.doc.games)
+            if (one.winner !== undefined) counted.add(gameIdOf(row.doc, one));
           await deleteShown(ctx, "matches", row);
         }
       }
     }
 
+    if (counted.size > were) await remember(ctx, { key: countedKey, hash: [...counted].join(" ") });
+
     const event = doc;
     // The games over since the last read, for Kiming's live rating (`chessLive.ts`).
-    const ratings = ratingsOf(args.competitors);
+    const ratings = args.ratings
+      ? new Map(args.ratings.map((r) => [r.id, r.value]))
+      : ratingsOf(args.competitors);
     const now = Date.now();
     const fed: LiveGame[] = [];
     const feed = (before: Infer<typeof match> | undefined, after: Infer<typeof match>) => {
-      fed.push(...fedOf(before, after, event, ratings, now));
+      const games = after.games.filter((one) => !counted.has(gameIdOf(after, one)));
+      if (games.length) fed.push(...fedOf(before, { ...after, games }, event, ratings, now));
     };
     for (const m of args.matches) {
       const row = await ctx.db
@@ -1108,10 +1144,7 @@ export const store = internalMutation({
         await insertShown(ctx, "matches", { key: m.id, live, at, minor, doc: m });
         // A game first seen being played has its chance kept (`forecasts.ts`).
         await noteMatch(ctx, undefined, m, event);
-        const known = m.games.filter(
-          (one) => stoodAlone.get(`lichess-${one.ref?.split("/")[1]}`)?.status === "finished",
-        );
-        feed(known.length ? { ...m, games: known } : undefined, m);
+        feed(undefined, m);
         continue;
       }
       // An event moved to another tier takes its games with it.
