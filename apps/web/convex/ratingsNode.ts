@@ -208,7 +208,7 @@ async function renamesOf(ctx: ActionCtx, game: string, metas: Meta[]): Promise<T
 /**
  * RATINGS-V2.md §9.3: a game's kept history taken out before the walk of a new model writes it
  * afresh, key by key (its rated teams, its tiers and its leagues). Runs once per change of the
- * model: it reads the game's ratings rows and its history rows once.
+ * model: it reads the game's ratings rows and its histories once.
  */
 async function dropHistoryOf(
   ctx: ActionCtx,
@@ -216,12 +216,7 @@ async function dropHistoryOf(
   groups: string[],
   season: string,
 ): Promise<void> {
-  const drop = async (keys: string[], season?: string) => {
-    while (await ctx.runMutation(internal.ratings.dropHistory, { keys, season })) {
-      // A key with more rows than one call takes: again.
-    }
-  };
-  await drop(groups);
+  await ctx.runMutation(internal.ratings.dropHistory, { keys: groups });
   let cursor: string | null = null;
   do {
     const found: { teams: string[]; isDone: boolean; continueCursor: string } = await ctx.runQuery(
@@ -231,7 +226,7 @@ async function dropHistoryOf(
         paginationOpts: { numItems: 100, cursor },
       },
     );
-    await drop(found.teams, season);
+    await ctx.runMutation(internal.ratings.dropHistory, { keys: found.teams, season });
     cursor = found.isDone ? null : found.continueCursor;
   } while (cursor);
 }

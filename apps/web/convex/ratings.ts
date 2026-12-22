@@ -541,11 +541,6 @@ const point = v.object({
 /** How long a point is kept: the store's half year, and a week to spare. */
 const KEPT = (HISTORY_WEEKS + 1) * 7 * DAY;
 
-/** Rows of a key read at most where its history is still a row a point. */
-const ROWS = 400;
-
-type Line = { model?: string; points: number[][] };
-
 const packed = (p: Omit<Infer<typeof point>, "key">): ThenRow => [
   Math.round(p.at / DAY),
   p.rating,
@@ -553,18 +548,6 @@ const packed = (p: Omit<Infer<typeof point>, "key">): ThenRow => [
   p.smoother ?? 0,
   p.elo ?? 0,
 ];
-
-/** A key's history as it was kept before, a row a point, as one line; null where it has none. */
-async function rowsAsLine(ctx: QueryCtx, key: string): Promise<Line | null> {
-  const rows = await ctx.db
-    .query("ratingHistory")
-    .withIndex("by_key_and_at", (q) => q.eq("key", key))
-    .order("desc")
-    .take(ROWS);
-  if (!rows.length) return null;
-  const model = rows[0]!.model;
-  return { ...(model && { model }), points: rows.reverse().map(packed) };
-}
 
 const lineOf = (ctx: QueryCtx, key: string) =>
   ctx.db
@@ -587,9 +570,8 @@ export const putHistory = internalMutation({
     for (const p of points) byKey.set(p.key, [...(byKey.get(p.key) ?? []), packed(p)]);
     for (const [key, added] of byKey) {
       const row = await lineOf(ctx, key);
-      const kept = row ?? (await rowsAsLine(ctx, key));
       // Points of another model say something else: a line never mixes two.
-      const line = kept && kept.model === model ? [...kept.points] : [];
+      const line = row && row.model === model ? [...row.points] : [];
       const had = line.length;
       for (const p of added) {
         const last = line.at(-1);
@@ -616,13 +598,12 @@ export const putHistory = internalMutation({
  * A model's change (RATINGS-V2.md §9.3): the kept history of the teams and groups named goes,
  * so that the walk of the new model writes it afresh, and with `season` their row of that
  * season, which the walk counts again from its first week (`putSeasons` would add the new count
- * to the old). A page of keys at a time; returns whether a key had more rows than one call takes.
+ * to the old). A page of keys at a time.
  */
 export const dropHistory = internalMutation({
   args: { keys: v.array(v.string()), season: v.optional(v.string()) },
-  returns: v.boolean(),
+  returns: v.null(),
   handler: async (ctx, { keys, season }) => {
-    let more = false;
     for (const key of keys) {
       if (season) {
         const row = await ctx.db
@@ -633,64 +614,8 @@ export const dropHistory = internalMutation({
       }
       const line = await lineOf(ctx, key);
       if (line) await ctx.db.delete("ratingLines", line._id);
-      const rows = await ctx.db
-        .query("ratingHistory")
-        .withIndex("by_key_and_at", (q) => q.eq("key", key))
-        .take(ROWS);
-      for (const row of rows) await ctx.db.delete("ratingHistory", row._id);
-      if (rows.length === ROWS) more = true;
     }
-    return more;
-  },
-});
-
-/** Keys one step of `packHistory` takes: about two thousand rows. */
-const PACKED = 40;
-
-/**
- * Once, by hand: every key's history written as one row (`ratingLines`), and with `clear`, in a
- * second run, the rows it was made of taken out, for those keys whose line says the same as they
- * do. It carries on by itself from the last key it did, and can be started again from any.
- */
-export const packHistory = internalMutation({
-  args: { after: v.optional(v.string()), clear: v.optional(v.boolean()) },
-  returns: v.object({ keys: v.number(), last: v.string(), differ: v.array(v.string()) }),
-  handler: async (ctx, { after = "", clear }) => {
-    let last = after;
-    let keys = 0;
-    const differ: string[] = [];
-    while (keys < PACKED) {
-      const next = await ctx.db
-        .query("ratingHistory")
-        .withIndex("by_key_and_at", (q) => q.gt("key", last))
-        .first();
-      if (!next) break;
-      keys++;
-      last = next.key;
-      const line = await lineOf(ctx, last);
-      const was = (await rowsAsLine(ctx, last))!;
-      if (!line) {
-        if (clear) differ.push(last);
-        else await ctx.db.insert("ratingLines", { key: last, game: next.game, ...was });
-        continue;
-      }
-      // A line written to since it was made holds the same points and later ones.
-      const held = new Set(line.points.map(String));
-      const since = line.points[0]![0]!;
-      if (!was.points.every((p) => p[0]! < since || held.has(String(p)))) differ.push(last);
-      else if (clear) {
-        const rows = await ctx.db
-          .query("ratingHistory")
-          .withIndex("by_key_and_at", (q) => q.eq("key", last))
-          .take(ROWS);
-        for (const row of rows) await ctx.db.delete("ratingHistory", row._id);
-      }
-    }
-    if (differ.length) console.error(`ratings: ${differ.join(", ")} differ from their rows`);
-    if (keys === PACKED)
-      await ctx.scheduler.runAfter(0, internal.ratings.packHistory, { after: last, clear });
-    else console.log(`ratings: the last key was ${last}`);
-    return { keys, last, differ };
+    return null;
   },
 });
 
@@ -1048,7 +973,7 @@ export const history = query({
   handler: async (ctx, { keys }) => {
     const out = [];
     for (const key of [...new Set(keys)].slice(0, NAMED)) {
-      const line = (await lineOf(ctx, key)) ?? (await rowsAsLine(ctx, key));
+      const line = await lineOf(ctx, key);
       if (!line?.points.length) continue;
       const since = line.points.at(-1)![0]! - HISTORY_WEEKS * 7;
       out.push({
