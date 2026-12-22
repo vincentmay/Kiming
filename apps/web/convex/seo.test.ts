@@ -175,11 +175,13 @@ describe("the sitemaps' lists", () => {
         before.match!.includes(m.key),
       )!;
       const { _id, _creationTime, ...row } = like;
-      for (const key of round)
+      for (const [i, key] of round.entries())
         await ctx.db.insert("matches", {
           ...row,
           key,
           at,
+          // Of both tiers, which the job reads side by side.
+          minor: i % 3 ? true : undefined,
           doc: { ...row.doc, id: key, scheduledAt: new Date(at).toISOString() },
         });
     });

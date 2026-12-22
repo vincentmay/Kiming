@@ -624,11 +624,16 @@ export const SHARD = 5000;
  * How many steps the job takes in one day. The first filling reads every match there is, each
  * whole; all at once that would be a day's reading of everything else many times over. So it
  * goes on from where it stopped, day after day, until it has caught up; from then on a day's
- * new rows are a step or two.
+ * new rows are a handful of steps.
  */
-const STEPS_A_RUN = 200;
-/** Matches looked at in one step of the daily job; a match with all its games is a large row. */
-const STEP = 50;
+const STEPS_A_RUN = 60;
+/**
+ * Matches looked at in one step of the daily job. Each step that finds some writes the last list
+ * anew, with up to `SHARD` ids in it, so a day's matches (some 1,500) are few steps. A match with
+ * all its games is up to 14 kB: were they all that large, a step would still read a sixth of what
+ * one may.
+ */
+const STEP = 200;
 /** A match is listed for good once it is this long past: by then it is over or never was. */
 const SETTLED = 14 * 24 * 60 * 60 * 1000;
 
@@ -735,23 +740,35 @@ type AtRange = IndexRangeBuilder<
   2
 >;
 
-/** The first `most` matches not being played in a range of time, of every tier, in order. */
+/**
+ * The first `most` matches not being played in a range of time, of every tier, in order. The
+ * tiers lie apart in the index; they are read side by side, each no further than it is needed.
+ */
 async function settled(
   ctx: QueryCtx,
   most: number,
   range: (q: AtRange) => IndexRange,
 ): Promise<Matches> {
+  const [main, lower] = ([undefined, true] as const).map((minor) =>
+    ctx.db
+      .query("matches")
+      .withIndex("by_minor_and_live_and_at", (q) => range(q.eq("minor", minor).eq("live", false)))
+      [Symbol.asyncIterator](),
+  );
   const rows: Matches = [];
-  // The tiers are kept apart in the index: the first of each, and of those the first of all.
-  for (const minor of [undefined, true])
-    rows.push(
-      ...(await ctx.db
-        .query("matches")
-        .withIndex("by_minor_and_live_and_at", (q) => range(q.eq("minor", minor).eq("live", false)))
-        .take(most)),
-    );
-  rows.sort((a, b) => a.at - b.at || a._creationTime - b._creationTime);
-  return rows.slice(0, most);
+  let a = await main!.next();
+  let b = await lower!.next();
+  while (!(a.done && b.done)) {
+    const first =
+      b.done ||
+      (!a.done && (a.value.at - b.value.at || a.value._creationTime - b.value._creationTime) <= 0);
+    rows.push((first ? a : b).value);
+    if (rows.length === most) break;
+    if (first) a = await main!.next();
+    else b = await lower!.next();
+  }
+  await Promise.all([main!.return?.(), lower!.return?.()]);
+  return rows;
 }
 
 /** A match with a page of its own worth finding: over, and between two that are known. */
@@ -832,7 +849,7 @@ export const index = internalMutation({
       if (rows.length) state.created.competitors = rows.at(-1)!._creationTime;
       more = left;
     } else if (phase === 1) {
-      const { rows, more: left } = await made(ctx, "tournaments", state.created.tournaments, 40);
+      const { rows, more: left } = await made(ctx, "tournaments", state.created.tournaments, 200);
       await list(
         ctx,
         state,
@@ -842,13 +859,16 @@ export const index = internalMutation({
       if (rows.length) state.created.tournaments = rows.at(-1)!._creationTime;
       more = left;
     } else if (phase === 2) {
-      // New to the store, but played before the edge the lists had already reached.
+      // New to the store, but played before the place the lists had already reached (below).
+      const { at, tie = 0 } = state;
       const { rows, more: left } = await made(ctx, "matches", state.created.matches, STEP);
       await list(
         ctx,
         state,
         "match",
-        rows.filter((r) => r.at <= state.at && listed(r.doc)).map((r) => r.key),
+        rows
+          .filter((r) => (r.at < at || (r.at === at && r._creationTime <= tie)) && listed(r.doc))
+          .map((r) => r.key),
       );
       if (rows.length) state.created.matches = rows.at(-1)!._creationTime;
       more = left;
