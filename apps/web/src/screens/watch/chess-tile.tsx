@@ -10,7 +10,8 @@ import {
 import { CHESS_START, type GameResult, type Match, MATE, replayChess } from "@bearing/domain";
 import { useNow } from "~/data/clock";
 import { Board as ChessBoard } from "~/parts/chess/board";
-import { ChessGame, type Seat } from "~/parts/chess/game";
+import { ChessGame } from "~/parts/chess/game";
+import type { Seat } from "~/parts/chess/seat";
 import { chances, clock } from "~/parts/chess/judge";
 import { follow, type Man, setUp } from "~/parts/chess/men";
 import { Flag } from "~/parts/marks/flag";
