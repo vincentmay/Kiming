@@ -5,10 +5,10 @@ import { api, internal } from "./_generated/api";
 import { breadthPicks } from "./lichess";
 import { Allowance, lowTurn, nextUp, yearOf } from "./pandascore";
 import schema from "./schema";
+import { DAY } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 28, 12);
-const DAY = 24 * 60 * 60 * 1000;
 
 /** A store on real data, as the jobs that read the sources need. */
 async function live() {

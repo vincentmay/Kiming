@@ -17,18 +17,8 @@ import { conditionOf } from "~/view/upcoming";
 import { putWelcomeAside, welcomed } from "~/viewer/welcomed";
 import { Picked } from "./picked";
 import { EventLine, LiveRow, Row } from "./rows";
-import {
-  DAY,
-  HOUR,
-  latestOf,
-  matchesOf,
-  nameOf,
-  nextOf,
-  partOf,
-  reason,
-  resultsOf,
-  timeOf,
-} from "./sections";
+import { latestOf, matchesOf, nameOf, nextOf, partOf, reason, resultsOf, timeOf } from "./sections";
+import { DAY, HOUR, noonOf } from "@bearing/domain/days";
 
 /**
  * The match the page puts on top by itself. When it ends it stays a moment, saying so, before
@@ -362,7 +352,7 @@ export function Today({ focus }: { focus?: string }) {
                           >
                             <EventFace image={t.image} game={t.discipline} size={18} />
                             <b>{nameParts(t).head}</b>
-                            <small>{times.day(`${t.start}T12:00:00Z`, now)}</small>
+                            <small>{times.day(noonOf(t.start), now)}</small>
                             <ChevronRight size={16} aria-hidden />
                           </Link>
                         </div>

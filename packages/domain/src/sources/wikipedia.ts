@@ -1,4 +1,5 @@
 import type { GameResult, MatchStatus } from "../model.ts";
+import { DAY } from "../days.ts";
 
 /**
  * Wikipedia's articles on the Counter-Strike Majors, read for what PandaScore's free plan
@@ -258,7 +259,6 @@ function isSide(wiki: string, side: { name: string; short?: string }): boolean {
   return sameTeam(key, teamKey(side.name)) || (!!side.short && key === teamKey(side.short));
 }
 
-const DAY = 24 * 60 * 60 * 1000;
 /** How far apart the article's day and the store's time may be: a day either way, for zones. */
 const SLACK = 1;
 

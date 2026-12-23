@@ -11,10 +11,11 @@ import { More } from "~/ui/more";
 import { Ping } from "~/ui/ping";
 import type { Board } from "~/view/board";
 import { sideOf, standIn } from "~/view/side";
+import { isoDay } from "@bearing/domain/days";
 
 /** Today, as the events write their days. */
 export function today(now: number): string {
-  return new Date(now).toISOString().slice(0, 10);
+  return isoDay(now);
 }
 
 /** Years open at first; the rest at the end of the list. */

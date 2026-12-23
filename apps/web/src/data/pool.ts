@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { askEdge, json } from "./edge";
+import { HOUR } from "@bearing/domain/days";
 
 /**
  * The champions a League player has played this year, with games and wins: counted by
@@ -45,7 +46,7 @@ export function useChampionPool(
   const { data } = useQuery({
     queryKey: ["champion-pool", handle, team, year],
     enabled: !!handle && !!team,
-    staleTime: 6 * 60 * 60_000,
+    staleTime: 6 * HOUR,
     queryFn: async (): Promise<Played[]> => {
       if (!handle || !team) return [];
       const edge = await askEdge(

@@ -45,6 +45,7 @@ import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
 import { recordKey } from "./world";
+import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 
 /**
  * The first real source: chess broadcasts from Lichess, which are open and free to use.
@@ -550,8 +551,6 @@ export const sync = internalAction({
   },
 });
 
-const HOUR = 60 * 60_000;
-const DAY = 24 * HOUR;
 /** No game of chess takes this long: one under way since before then was not seen to end. */
 const LONG = 12 * HOUR;
 /** Events with such games asked about in one hourly run. */
@@ -761,7 +760,7 @@ export const backfill = internalAction({
       ctx,
       async () => {
         if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return;
-        const since = new Date(Date.now() - (days ?? 3) * DAY).toISOString().slice(0, 10);
+        const since = isoDay(Date.now() - (days ?? 3) * DAY);
         const events: {
           tour: string;
           end: string;
@@ -769,7 +768,7 @@ export const backfill = internalAction({
           rounds: { id: string; whole: boolean }[];
         }[] = await ctx.runQuery(internal.lichess.gaps, { since });
         const tabled: Record<string, string> = await readDigests(ctx, "table");
-        const today = new Date().toISOString().slice(0, 10);
+        const today = isoDay(Date.now());
         let looked = 0;
         let tables = 0;
         for (const event of events) {
@@ -789,7 +788,7 @@ export const backfill = internalAction({
           const over =
             detail.rounds.length > 0 &&
             detail.rounds.every((r) => r.finished) &&
-            event.end < new Date().toISOString().slice(0, 10);
+            event.end < isoDay(Date.now());
           if (lacking.length && looked < BACKFILL_EVENTS) {
             looked++;
             const broadcast = event.asMatches
@@ -1510,7 +1509,7 @@ export const faces = internalAction({
         // asked about then. Some round is being played nearly always, so none at all would
         // leave the best-known players without a face for good.
         const playing = await ctx.runQuery(internal.lichess.liveTours, {});
-        const since = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
+        const since = isoDay(Date.now() - 30 * DAY);
         const all: string[] = await ctx.runQuery(internal.lichess.faceless, {
           since,
           now: Date.now(),
@@ -1565,7 +1564,7 @@ export const faces = internalAction({
 const BREADTH_EVENTS = 3;
 const BREADTH_BREATH = 2_000;
 /** A broadcast under way is read again after this long, for the rounds that are over since. */
-const BREADTH_AGAIN = 12 * 60 * 60_000;
+const BREADTH_AGAIN = 12 * HOUR;
 /** Lichess lists past broadcasts back to about its fifth page; later ones are "too old". */
 const BREADTH_PAGES = 5;
 /** A broadcast that runs for longer than this is a league of engines, not an event. */
@@ -1750,9 +1749,9 @@ const MINOR_ROUNDS = 4;
 /** While a round is being played, its event is looked at again after this long. */
 const MINOR_AGAIN = 40 * 60_000;
 /** Lichess's list of what is under way is read at most this often for them. */
-const MINOR_LIST = 60 * 60_000;
+const MINOR_LIST = HOUR;
 /** A round over for longer than this before it was seen over is the breadth's to read. */
-const MINOR_LATE = 3 * 60 * 60_000;
+const MINOR_LATE = 3 * HOUR;
 /** Between two requests of this look: it is never urgent. */
 const MINOR_BREATH = 1_000;
 
@@ -1856,7 +1855,7 @@ export const minor = internalAction({
           // Not answered: tried again in two hours; the breadth reads it once it is over anyway.
           if (!detail) {
             await ctx.runMutation(internal.ingest.put, {
-              digest: { key: `minor:${id}`, hash: String(now + 2 * 60 * 60_000) },
+              digest: { key: `minor:${id}`, hash: String(now + 2 * HOUR) },
             });
             continue;
           }

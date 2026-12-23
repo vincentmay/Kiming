@@ -39,6 +39,7 @@ import {
   startggOnly,
   walkWeeks,
 } from "./ratingsWalk";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /**
  * The heavy part of Kiming's ratings (`ratings.ts` keeps the queries and mutations): the daily
@@ -47,7 +48,6 @@ import {
  * at the most in the study), which the default runtime could not be sure to hold.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 /** Results read at once, and ratings, seasons or groups written at once. */
 const READ = 2000;
 const WRITE = 200;
@@ -55,11 +55,11 @@ const WRITE = 200;
 const LINEUPS_READ = 1000;
 const POINTS = 400;
 /** Each look for changed line-ups reaches back a little, for a write that was still under way. */
-const LINEUPS_OVERLAP = 60 * 60 * 1000;
+const LINEUPS_OVERLAP = HOUR;
 /** The same for changed results. */
-const RESULTS_OVERLAP = 60 * 60 * 1000;
+const RESULTS_OVERLAP = HOUR;
 /** The ratings' copy of a game's results is built afresh from the table this often. */
-const REBUILD = 30 * 24 * 60 * 60 * 1000;
+const REBUILD = 30 * DAY;
 /** The games are rated half a minute apart (`rate`). */
 const GAP = 30_000;
 /**

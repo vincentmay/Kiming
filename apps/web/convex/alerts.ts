@@ -15,6 +15,7 @@ import { fingerprint } from "./ingest";
 import { alertSwitches, follow } from "./validators";
 import { markOf, marksOf } from "./watchLater";
 import { type VapidKeys, pushRequest } from "./webpush";
+import { DAY, MINUTE } from "@bearing/domain/days";
 
 /**
  * Alerts: a push message to the devices of whoever follows a match's team, player or event, or
@@ -52,8 +53,6 @@ const VERSION = 2;
 /** The matches one account can ask for at a time, beside what it follows. */
 const ASK_LIMIT = 100;
 
-const MINUTE = 60_000;
-const DAY = 24 * 60 * MINUTE;
 /** How long before its time a match is announced. */
 const SOON = 15 * MINUTE;
 /**

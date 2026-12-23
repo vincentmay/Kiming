@@ -5,10 +5,10 @@ import { api, internal } from "./_generated/api";
 import { faceDue, timeControlKept } from "./lichess";
 import schema from "./schema";
 import { orgMark, orgSearchText, teamOfOrg } from "./seasons";
+import { DAY } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 29, 12);
-const DAY = 24 * 60 * 60_000;
 
 async function live() {
   const t = convexTest(schema, modules);

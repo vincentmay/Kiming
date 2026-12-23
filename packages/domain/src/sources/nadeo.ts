@@ -1,6 +1,7 @@
 import { ordinal } from "../format.ts";
 import { countryOfFederation } from "./lichess.ts";
 import type { Match, MatchStatus, Placement, Player, Stage, Tournament } from "../model.ts";
+import { HOUR } from "../days.ts";
 
 /**
  * Trackmania's official in-game cups, from Nadeo's own web services (the Meet API, documented by
@@ -314,7 +315,7 @@ export function webAddress(text: string | null | undefined): string | undefined 
  * 2026-11-29 with 59 of 64 placed. Past this, it is over with only the places known
  * (`fieldPlaces` in derive.ts says the rest are not confirmed).
  */
-export const OVERRUN = 2 * 60 * 60_000;
+export const OVERRUN = 2 * HOUR;
 
 /**
  * A match's state from the clock and what is known of it. A race (`placing`) is over when its

@@ -1,5 +1,6 @@
 import type { Atlas, Match } from "@bearing/domain";
 import { isTopEvent, matchProminence, seriesScore, winnerOf } from "@bearing/domain";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 export interface Upcoming {
   match: Match;
@@ -172,7 +173,7 @@ export function leadMatch(
   const tops = live.filter(top).sort(byWeight(atlas));
   const ours = tops.find(ourGame);
   if (ours) return ours;
-  const soon = now + 12 * 60 * 60 * 1000;
+  const soon = now + 12 * HOUR;
   const next = mine.find((u) => !u.conditional)?.match;
   if (next && Date.parse(next.scheduledAt) <= soon) return next;
   // A game asked for by name comes first with whatever it has on, however small.
@@ -201,7 +202,7 @@ export function leadMatch(
   const coming = atlas.upcoming().filter((m) => m.sides.every((s) => s.competitorId));
   const first = coming[0];
   if (!first) return undefined;
-  const until = Date.parse(first.scheduledAt) + 24 * 60 * 60 * 1000;
+  const until = Date.parse(first.scheduledAt) + DAY;
   return coming.filter((m) => Date.parse(m.scheduledAt) <= until).sort(byWeight(atlas))[0];
 }
 
@@ -282,7 +283,7 @@ export function boardOf(atlas: Atlas, match: Match): number {
  * comes before a group-stage series today, and a league in a month does not crowd out the week.
  */
 export function soonWeight(atlas: Atlas, m: Match, now = Date.parse(atlas.world.now)): number {
-  const hours = (Date.parse(m.scheduledAt) - now) / 3_600_000;
+  const hours = (Date.parse(m.scheduledAt) - now) / HOUR;
   return matchProminence(atlas, m) - 4 * Math.max(0, hours - 12);
 }
 

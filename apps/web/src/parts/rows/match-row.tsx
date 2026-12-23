@@ -13,6 +13,7 @@ import { scoreLine } from "~/view/live";
 import type { SideView } from "~/view/side";
 import { type Times, until } from "~/view/time";
 import { capital } from "~/view/words";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /** The first few of a field, each with its place where the order is one. */
 function firstOf(names: string[], placed: boolean): string {
@@ -23,7 +24,7 @@ function firstOf(names: string[], placed: boolean): string {
 }
 
 /** How far ahead a start is also told as "in 5 h": today's and tomorrow's. Further off, the day says it. */
-const NEAR = 36 * 60 * 60 * 1000;
+const NEAR = 36 * HOUR;
 
 /** "in 20 min" under a time that is near; nothing where the day over the list says when. */
 export function soonSaid(at: string, now: number): string {
@@ -50,7 +51,7 @@ export function Sign({ children }: { children: ReactNode }) {
 /** A day in a list's first column: "Wed 18" within the week or the month, else "18 Nov". */
 export function dayIn(times: Times, at: string, now: number): string {
   const near =
-    Math.abs(Date.parse(at) - now) < 6 * 24 * 60 * 60 * 1000 ||
+    Math.abs(Date.parse(at) - now) < 6 * DAY ||
     times.dayKey(at).slice(0, 7) === times.dayKey(now).slice(0, 7);
   return near
     ? `${times.weekday(at)} ${times.dayOfMonth(at)}`
@@ -148,7 +149,7 @@ export function MatchRow({
       ];
   const left = Date.parse(match.scheduledAt) - now;
   // Starting within the hour is one of Sunrise's jobs.
-  const soon = !live && !done && !match.withdrawn && left <= 3_600_000 && left > -900_000;
+  const soon = !live && !done && !match.withdrawn && left <= HOUR && left > -900_000;
   const state = live
     ? "live"
     : done || match.lapsed || match.withdrawn

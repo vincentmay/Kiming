@@ -19,6 +19,7 @@ import {
 import { factsOf } from "./fixtures";
 import { calendarOptions, disciplineId, eventFacts, follow, mark, match } from "./validators";
 import { markOf, marksOf } from "./watchLater";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * Calendars: everything an account follows, as one address a calendar app subscribes to, and
@@ -37,7 +38,6 @@ import { markOf, marksOf } from "./watchLater";
  * answers from its cache.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 /** How far back a calendar reaches: last week's matches stay where they were. */
 const BACK = 14 * DAY;
 /** How far ahead: a schedule is seldom known further than this. */
@@ -286,7 +286,7 @@ async function scopeOf(
       case "discipline": {
         // The game's events that can have a match in the calendar: those over for longer than
         // it looks back, and a day for an event that ran over its last one, are not read.
-        const since = new Date(day - BACK - DAY).toISOString().slice(0, 10);
+        const since = isoDay(day - BACK - DAY);
         // Its big events (`takesIn`), or every match where the calendar says so. A game's own
         // "every tier" is no longer offered, so one saved before is not read.
         for (const minor of options.games === "all" ? [undefined, true] : [undefined]) {

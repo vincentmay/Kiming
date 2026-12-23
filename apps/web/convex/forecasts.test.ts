@@ -17,6 +17,7 @@ import { api, internal } from "./_generated/api";
 import { endOf } from "./forecasts";
 import { mondayOf } from "./ratingsWalk";
 import schema from "./schema";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * The chances kept as matches begin and scored once they end (`forecasts.ts`): kept once and
@@ -26,7 +27,6 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 30, 18);
-const DAY = 24 * 60 * 60 * 1000;
 
 afterEach(() => {
   vi.useRealTimers();

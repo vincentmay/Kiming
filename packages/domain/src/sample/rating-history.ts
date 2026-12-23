@@ -11,6 +11,7 @@ import {
 import { buildRatingFiles, quickHash } from "../ratings-history.ts";
 import { SAMPLE_NOW } from "./kit.ts";
 import { sampleSeries } from "./ratings.ts";
+import { DAY } from "../days.ts";
 
 /**
  * The sample's rating history (RATINGS-V2.md §9.3–9.4), worked out in the browser by the same
@@ -18,8 +19,6 @@ import { sampleSeries } from "./ratings.ts";
  * eight invented years (`sampleSeries`): the files R2 would serve, by name, and each team's last
  * ten series and season against what its rating said, as the store keeps them.
  */
-
-const DAY = 24 * 60 * 60 * 1000;
 
 /** One series of a team against what its rating said (as `ratings.recent` gives it). */
 export interface SampleRecent {

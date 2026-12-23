@@ -3,6 +3,7 @@ import { seasonById } from "../seasons/index.ts";
 import type { Season } from "../seasons/types.ts";
 import { SAMPLE_PROVENANCE, rng, scheduled, series } from "./kit.ts";
 import { gameScore } from "./lol.ts";
+import { DAY, HOUR, addDays } from "../days.ts";
 
 /**
  * A season for the sample world: the LCK's 2026 season with its real rules and its real results
@@ -14,12 +15,10 @@ import { gameScore } from "./lol.ts";
  * the sample's usual way: each team wins about as often as its strength says.
  */
 
-const DAY = 86_400_000;
 /** How far the sample's season is moved: twenty-six weeks, so that weekdays stay the same. */
 export const SAMPLE_SHIFT = 182;
 
-const later = (date: string) =>
-  new Date(Date.parse(`${date}T12:00:00Z`) + SAMPLE_SHIFT * DAY).toISOString().slice(0, 10);
+const later = (date: string) => addDays(date, SAMPLE_SHIFT);
 
 /** A season moved along the calendar by the sample's shift. */
 function shifted(season: Season): Season {
@@ -177,8 +176,8 @@ export function buildSeason(now: number): { tournaments: Tournament[]; matches: 
   const stageRounds = rounds.map((pairs, round) => {
     const day = start + Math.floor((round * 60) / 18) * DAY;
     const ids = pairs.map(([a, b], i) => {
-      const at = day + (i % 2) * 3 * 3_600_000 + Math.floor(i / 2) * DAY;
-      const done = at + 3 * 3_600_000 < now;
+      const at = day + (i % 2) * 3 * HOUR + Math.floor(i / 2) * DAY;
+      const done = at + 3 * HOUR < now;
       const mid = `${tid}-r${round + 1}-m${i + 1}`;
       const played = series(r, {
         bestOf: 3,

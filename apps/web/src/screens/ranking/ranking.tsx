@@ -29,17 +29,18 @@ import {
   type SystemId,
 } from "~/view/ranking/system";
 import { rankedGames, useSystems } from "~/view/ranking/systems";
-import { DAY, monthOf } from "./columns";
+import { monthOf } from "./columns";
 import { keepRanking, lastRanking } from "./last";
 import { LeaguePicks, regionOf } from "./leagues";
 import { PlaceRows } from "./place-rows";
 import { firstSystem, SystemTabs } from "./system-tabs";
+import { DAY, noonOf } from "@bearing/domain/days";
 
 export { KIMING_RATING };
 
 /** A day the way every day in Kiming is written, with its year. */
 function dayOf(day: string, board: Board): string {
-  return `${board.times.date(`${day}T12:00:00Z`)} ${day.slice(0, 4)}`;
+  return `${board.times.date(noonOf(day))} ${day.slice(0, 4)}`;
 }
 
 /** The visits whose table has been opened at the row asked for already. */

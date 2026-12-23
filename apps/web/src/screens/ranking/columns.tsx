@@ -2,12 +2,11 @@ import { EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Spark } from "~/parts/ratings/spark";
 import type { Place, System } from "~/view/ranking/system";
-
-export const DAY = 24 * 60 * 60 * 1000;
+import { DAY, noonOf } from "@bearing/domain/days";
 
 /** The month of a day, for a list that comes out once a month: "December 2026". */
 export function monthOf(day: string): string {
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
+  return new Date(noonOf(day)).toLocaleDateString("en-GB", {
     month: "long",
     year: "numeric",
     timeZone: "UTC",

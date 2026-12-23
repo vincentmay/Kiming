@@ -8,6 +8,7 @@ import { More } from "~/ui/more";
 import { memberOf, type SideView } from "~/view/side";
 import { teamSide } from "~/view/team-side";
 import { dayOf, verb } from "~/view/tenure";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /** The mark of a join (in) or a leave (out), on the player's face. */
 export function Mark({ kind }: { kind: Move["kind"] }) {
@@ -121,7 +122,7 @@ export function TeamMoves({
 }) {
   const [all, setAll] = useFold("teamMoves");
   // The news of this transfer window: who came and left in the years before is the chart's.
-  const lately = new Date(now - WINDOW * 86_400_000).toISOString().slice(0, 10);
+  const lately = isoDay(now - WINDOW * DAY);
   const known = moves.filter(
     (m) =>
       m.date >= lately &&

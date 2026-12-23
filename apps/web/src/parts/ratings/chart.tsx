@@ -11,6 +11,8 @@ import { useLocation } from "@tanstack/react-router";
 import type { HistoryPoint } from "~/data/rating-history";
 import { useKeptValue } from "~/ui/kept";
 import { Segmented } from "~/ui/segmented";
+import { DAY } from "@bearing/domain/days";
+import { FULL_DAY, MON } from "~/view/dates";
 
 /**
  * A team's Kiming rating over its whole history (RATINGS-V2.md §9.3): the rating as it was
@@ -20,7 +22,6 @@ import { Segmented } from "~/ui/segmented";
  * at, touched or reached by keyboard takes its place: that day's rating, and its two parts.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 const YEAR = 365.25 * DAY;
 /** Points further apart than this are a stretch without results. */
 const GAP = 15 * DAY;
@@ -28,17 +29,6 @@ const GAP = 15 * DAY;
 const MOST = 520;
 
 type Span = "1y" | "5y" | "all";
-
-const DAY_FMT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const MONTH_FMT = new Intl.DateTimeFormat("en-GB", {
-  month: "short",
-  timeZone: "UTC",
-});
 
 /** A long history thinned to about `most` points, keeping each bucket's last. */
 function thin(points: readonly HistoryPoint[], most: number): HistoryPoint[] {
@@ -153,7 +143,7 @@ export function RatingChart({
       if (month % every === 0)
         marks.push({
           at: t,
-          label: month === 0 ? String(new Date(t).getUTCFullYear()) : MONTH_FMT.format(t),
+          label: month === 0 ? String(new Date(t).getUTCFullYear()) : MON.format(t),
         });
     }
   }
@@ -194,11 +184,11 @@ export function RatingChart({
               <b data-up={change > 0 ? "" : undefined}>
                 {change > 0 ? `+${change}` : change < 0 ? `−${-change}` : "±0"}
               </b>{" "}
-              since {DAY_FMT.format(t0)}
+              since {FULL_DAY.format(t0)}
             </span>
           ) : (
             <span className="bx-rc-since">
-              {DAY_FMT.format(cur.at)}
+              {FULL_DAY.format(cur.at)}
               {cur.smoother !== undefined ? (
                 <span>
                   as a team <b>{cur.smoother}</b>
@@ -231,7 +221,7 @@ export function RatingChart({
           preserveAspectRatio="none"
           role="img"
           tabIndex={0}
-          aria-label={`Rating from ${shown[0]!.rating} on ${DAY_FMT.format(t0)} to ${shown.at(-1)!.rating} on ${DAY_FMT.format(shown.at(-1)!.at)}`}
+          aria-label={`Rating from ${shown[0]!.rating} on ${FULL_DAY.format(t0)} to ${shown.at(-1)!.rating} on ${FULL_DAY.format(shown.at(-1)!.at)}`}
           onPointerMove={pick}
           onPointerDown={pick}
           onPointerLeave={(event) => event.pointerType === "mouse" && setAt(undefined)}

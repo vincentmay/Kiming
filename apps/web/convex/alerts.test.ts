@@ -14,6 +14,7 @@ import {
   toBase64Url,
   vapidAuthorization,
 } from "./webpush";
+import { MINUTE } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const encoder = new TextEncoder();
@@ -146,7 +147,6 @@ describe("web push", () => {
 // ---------------------------------------------------------------------------------------------
 
 const NOW = Date.parse("2026-11-28T18:00:00Z");
-const MINUTE = 60_000;
 const iso = (at: number) => new Date(at).toISOString();
 
 type Event = Infer<typeof tournament>;

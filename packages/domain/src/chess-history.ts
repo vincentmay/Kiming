@@ -1,3 +1,5 @@
+import { DAY } from "./days.ts";
+
 /**
  * Chess history as files: what the importer (`scripts/history`) writes to R2 and what the
  * player and game pages read back. This file is the contract between the two.
@@ -436,7 +438,7 @@ function daysOf(day: string): [number, number] {
   const [y, m, d] = day.split("-").map(Number) as [number, number?, number?];
   const from = Date.UTC(y, (m || 1) - 1, d || 1);
   const to = d && m ? from : m ? Date.UTC(y, m, 0) : Date.UTC(y, 11, 31);
-  return [from / 86_400_000, to / 86_400_000];
+  return [from / DAY, to / DAY];
 }
 
 /** How many days two written days are apart at the least: 0 where they can be the same. */

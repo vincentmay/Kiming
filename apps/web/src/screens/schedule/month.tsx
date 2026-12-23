@@ -6,8 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { sideOf } from "~/view/side";
 import { Disc } from "~/parts/marks/disc";
 import { GameIcon } from "~/parts/marks/game";
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY, isoDay, noonOf } from "@bearing/domain/days";
 
 /** The weeks opened in full: they are open still on the way back from an event. */
 let FULL: ReadonlySet<string> = new Set();
@@ -42,8 +41,6 @@ export interface EventSpan {
   days?: string[];
 }
 
-const noon = (key: string) => Date.parse(`${key}T12:00:00Z`);
-const keyOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 /** The words of a name that fit in so many letters: "Rift" of "Rift Invitational" over two days. */
 function fit(name: string, letters: number): string {
   let out = "";
@@ -55,7 +52,7 @@ function fit(name: string, letters: number): string {
   return out;
 }
 
-const daysFrom = (key: string, from: string) => Math.round((noon(key) - noon(from)) / DAY);
+const daysFrom = (key: string, from: string) => Math.round((noonOf(key) - noonOf(from)) / DAY);
 
 /** The day a week begins with where the viewer lives: 0 is Sunday, 1 Monday. */
 function weekStart(): number {
@@ -130,13 +127,13 @@ export function Month({
     };
   }, []);
   // From the first day of the week the month begins in to the last of the week it ends in.
-  const start = noon(`${month}-01`);
+  const start = noonOf(`${month}-01`);
   const lead = (new Date(start).getUTCDay() - first + 7) % 7;
   const [y, m] = month.split("-").map(Number) as [number, number];
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const count = Math.ceil((lead + days) / 7);
   const weeks = Array.from({ length: count }, (_, w) =>
-    Array.from({ length: 7 }, (_, i) => keyOf(start + (w * 7 + i - lead) * DAY)),
+    Array.from({ length: 7 }, (_, i) => isoDay(start + (w * 7 + i - lead) * DAY)),
   );
 
   return (
@@ -161,7 +158,7 @@ export function Month({
       <div className="bx-mon-g" role="group" aria-label={names.title.format(start)}>
         <div className="bx-mon-wk" data-k="names" aria-hidden>
           {weeks[0]!.map((k) => (
-            <span key={k}>{names.day.format(noon(k))}</span>
+            <span key={k}>{names.day.format(noonOf(k))}</span>
           ))}
         </div>
         {weeks.map((week) => {
@@ -205,7 +202,7 @@ export function Month({
                     className="bx-mon-d"
                     style={{ gridColumn: i + 1 }}
                     aria-pressed={k === chosen}
-                    aria-label={`${names.full.format(noon(k))}, ${n || "no"} ${n === 1 ? "match" : "matches"}${n ? "" : " known"}`}
+                    aria-label={`${names.full.format(noonOf(k))}, ${n || "no"} ${n === 1 ? "match" : "matches"}${n ? "" : " known"}`}
                     data-out={k.startsWith(month) ? undefined : ""}
                     data-today={k === today ? "" : undefined}
                     data-none={n ? undefined : ""}
@@ -247,8 +244,8 @@ export function Month({
                       data-on={(span.days?.at(-1) ?? span.end) > to ? "" : undefined}
                       title={`${span.name}${span.part ? `: ${span.part}` : ""}, ${
                         span.start === span.end
-                          ? names.short.format(noon(span.start))
-                          : `${names.short.format(noon(span.start))} – ${names.short.format(noon(span.end))}`
+                          ? names.short.format(noonOf(span.start))
+                          : `${names.short.format(noonOf(span.start))} – ${names.short.format(noonOf(span.end))}`
                       }`}
                     >
                       <GameIcon game={span.t.discipline} size={11} />

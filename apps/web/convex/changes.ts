@@ -8,7 +8,7 @@
 // change that is not noted is not seen until the next day. They also keep the short rows of the
 // matches and the events in step with them (`fixtures.ts`).
 import type { WorldPart } from "@bearing/domain/freshness";
-import { DAY, eventsSince, matchesSince } from "@bearing/domain/freshness";
+import { eventsSince, matchesSince } from "@bearing/domain/freshness";
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -16,6 +16,7 @@ import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, internalMutation, internalQuery } from "./_generated/server";
 import { follow, followEvent } from "./fixtures";
 import { boardless, light, peopleOf } from "./world";
+import { DAY } from "@bearing/domain/days";
 
 /** The tables the snapshot is made of. */
 type Shown =

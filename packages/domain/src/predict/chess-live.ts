@@ -26,8 +26,7 @@
  */
 
 import { CHESS_MODEL, type Speed } from "./chess.ts";
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY } from "../days.ts";
 
 /**
  * The chances of a game from two live ratings: the Davidson model of `chess.ts`, its six numbers

@@ -50,6 +50,7 @@ import { FiguresHead, ownFigures, OwnRow } from "./figures";
 import { OneMatch } from "./match-run";
 import { PerformanceBlock } from "./performance";
 import { Stretches } from "./stretches";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 const TIERS = ["S", "A", "B", "C", "D"];
 
@@ -224,7 +225,7 @@ export function PlayerPage({ playerId }: { playerId: string }) {
   // Leaguepedia has it (League only).
   const place = team ? career.places.find((p) => p.team === team.id) : undefined;
   const contract = place?.member ? contractChip(place.member, now) : undefined;
-  const lately = new Date(now - 120 * 86_400_000).toISOString().slice(0, 10);
+  const lately = isoDay(now - 120 * DAY);
   const news = career.places
     .flatMap((p) => p.moves.map((m) => ({ ...m, team: p.team })))
     .filter((m) => m.date >= lately)

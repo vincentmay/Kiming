@@ -16,10 +16,8 @@ import { sideOf } from "~/view/side";
 import { teamSide as namedSide } from "~/view/team-side";
 import { careerSeasons, leading, short, spanOf, type CareerSeason } from "./career-seasons";
 import { SEASON_EVENTS } from "./career-seasons";
-
-const MON = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
-
-const noon = (day: string) => new Date(`${day.slice(0, 10)}T12:00:00Z`);
+import { noonOf } from "@bearing/domain/days";
+import { MON } from "~/view/dates";
 
 const STANDING: Record<string, string> = { sub: "Sub", loan: "On loan", inactive: "Inactive" };
 
@@ -40,8 +38,8 @@ function CareerTeam({
   const known = team.team && atlas.team(team.team) ? team.team : undefined;
   const side = known ? sideOf(atlas, known) : namedSide(atlas, undefined, team.teamName)!;
   const marks: string[] = [];
-  if (span?.from?.startsWith(year)) marks.push(`Joined ${MON.format(noon(span.from))}`);
-  if (span?.to?.startsWith(year)) marks.push(`Left ${MON.format(noon(span.to))}`);
+  if (span?.from?.startsWith(year)) marks.push(`Joined ${MON.format(noonOf(span.from))}`);
+  if (span?.to?.startsWith(year)) marks.push(`Left ${MON.format(noonOf(span.to))}`);
   if (span?.status && STANDING[span.status]) marks.push(STANDING[span.status]!);
   // A team renamed while the player was in it: the name it had then, and the one it took.
   if (span && span.teamName !== team.teamName) marks.push(`later ${span.teamName}`);

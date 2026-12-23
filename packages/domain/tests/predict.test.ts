@@ -21,8 +21,7 @@ import {
   type SeriesPlayed,
 } from "../src/predict/index.ts";
 import { rng } from "../src/sample/kit.ts";
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY } from "../src/days.ts";
 
 describe("from a map to a series (RATINGS.md §4.2)", () => {
   test("a best of three and a best of five, by hand", () => {

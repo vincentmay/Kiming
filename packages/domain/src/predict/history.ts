@@ -20,9 +20,8 @@ import { RECENT, SCALE } from "./forecast.ts";
 import { type Outcome, bestOfScore, seriesOutcome } from "./series.ts";
 import { blendOutcome, blendedRating } from "./shown.ts";
 import { SETTLED, type SeriesPlayed, type StrengthOptions, Strengths } from "./strength.ts";
+import { DAY, WEEK } from "../days.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
-export const WEEK = 7 * DAY;
 /**
  * How far back the strengths' daily fit reads: two years, the window the study tuned the model
  * on (RATINGS.md §3.1). The player Elo reads every year (RATINGS-V2.md §11.1).

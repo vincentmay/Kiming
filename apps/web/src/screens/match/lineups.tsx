@@ -19,6 +19,7 @@ import type { MatchView } from "~/view/match";
 import { positionOf } from "~/view/position";
 import { memberOf, type SideView } from "~/view/side";
 import { usePrefs } from "~/viewer/prefs";
+import { DAY } from "@bearing/domain/days";
 
 /** A side's colour as a small dot, beside its name over a panel. */
 function Mark({ side }: { side: SideView }) {
@@ -232,7 +233,7 @@ function fielded(
     lines: [],
   });
   if (!over) return people.map(of);
-  if (now - Date.parse(since) > 3 * 86_400_000) return undefined;
+  if (now - Date.parse(since) > 3 * DAY) return undefined;
   const day = since.slice(0, 10);
   const there = people.filter((r) => !r.stint.from || r.stint.from.slice(0, 10) <= day);
   const need = SQUAD[atlas.team(teamId)?.discipline ?? ""];

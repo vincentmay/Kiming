@@ -25,6 +25,7 @@ import {
 import { patchShown } from "./changes";
 import { matchesOf, underWay } from "./fixtures";
 import { game, recording } from "./validators";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * What happens inside a League of Legends game: kills, towers, dragons, barons and gold through
@@ -55,7 +56,6 @@ import { game, recording } from "./validators";
 
 const API = "https://esports-api.lolesports.com/persisted/gw";
 const FEED = "https://feed.lolesports.com/livestats/v1";
-const DAY = 24 * 60 * 60 * 1000;
 /** Finished games are filled in for this long after they were played. */
 const BACKFILL = 5 * DAY;
 /** Games read whole in one run: each is about forty requests. */
@@ -95,7 +95,7 @@ const mark = (ms: number) =>
   new Date(Math.floor(ms / 10_000) * 10_000).toISOString().replace(".000Z", "Z");
 
 /** The day an event's last day must not lie before for its games to be filled in still. */
-const lately = (now: number) => new Date(now - BACKFILL - DAY).toISOString().slice(0, 10);
+const lately = (now: number) => isoDay(now - BACKFILL - DAY);
 
 /**
  * Of the matches being played (`underWay`), those of League, by key. Whether an event is one of

@@ -1,8 +1,6 @@
 import { dayPrecision } from "@bearing/domain/chess-history";
-
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-
-const MON = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+import { DAY_MONTH, MON } from "./dates";
+import { noonOf } from "@bearing/domain/days";
 
 const LONG = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
@@ -19,8 +17,7 @@ const LONG_MONTH = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** Noon of a day, of the first of a month where only the month is known, for formatting. */
-export const at = (day: string) =>
-  new Date(`${day.length >= 10 ? day.slice(0, 10) : `${day.slice(0, 7)}-01`}T12:00:00Z`);
+export const at = (day: string) => noonOf(day.length >= 10 ? day : `${day.slice(0, 7)}-01`);
 
 /**
  * A game's day as precise as the record is, never more: "11 Jul" (and the year beside it),
@@ -31,7 +28,7 @@ export function dayLabel(day: string): { day: string; year: string } {
   if (p === "none") return { day: "–", year: "Undated" };
   const year = day.slice(0, 4);
   if (p === "year") return { day: year, year: "" };
-  return { day: p === "day" ? DAY.format(at(day)) : MON.format(at(day)), year };
+  return { day: p === "day" ? DAY_MONTH.format(at(day)) : MON.format(at(day)), year };
 }
 
 /** A day in full, as precise as the record is: "Tue, 11 July 1972", "July 1972", "1858". */

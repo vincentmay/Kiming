@@ -3,6 +3,8 @@ import type { useHistory } from "~/data/meetings";
 import type { Board } from "./board";
 import { achievements, didWin } from "./live";
 import { fieldPlace } from "./match";
+import { noonOf } from "@bearing/domain/days";
+import { DAY_MONTH, MON } from "./dates";
 
 export type Past = ReturnType<typeof useHistory>[number];
 
@@ -91,7 +93,7 @@ export function eventsOf(
       if (at) return { t, kind: at === 1 ? "won" : "done", big: at === 1 ? "Won" : ordinal(at) };
       const status = tournamentStatus(atlas, t, now);
       if (status === "upcoming" && !mine.some((m) => m.status !== "scheduled"))
-        return { t, kind: "later", big: times.date(`${t.start}T12:00:00Z`), small: "Starts" };
+        return { t, kind: "later", big: times.date(noonOf(t.start)), small: "Starts" };
       // Results of two sides; a field of many has no won or lost.
       const finished = mine.filter((m) => m.status === "finished" && m.sides.length === 2);
       const names = [plain(t.name), plain(t.short)];
@@ -134,32 +136,24 @@ export function eventsOf(
   );
 }
 
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-
 /** An event's days: "12–18 Oct", "28 Sept – 8 Nov", with the year where it is not this one. */
 export function daysOf(start: string, end: string, now: number): string {
-  const a = new Date(`${start}T12:00:00Z`);
-  const b = new Date(`${end}T12:00:00Z`);
+  const a = new Date(noonOf(start));
+  const b = new Date(noonOf(end));
   const year = new Date(now).getUTCFullYear();
   const tail = b.getUTCFullYear() === year ? "" : ` ${b.getUTCFullYear()}`;
-  if (start === end) return SHORT_DAY.format(a) + tail;
+  if (start === end) return DAY_MONTH.format(a) + tail;
   if (a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear())
-    return `${a.getUTCDate()}–${SHORT_DAY.format(b)}${tail}`;
-  return `${SHORT_DAY.format(a)} – ${SHORT_DAY.format(b)}${tail}`;
+    return `${a.getUTCDate()}–${DAY_MONTH.format(b)}${tail}`;
+  return `${DAY_MONTH.format(a)} – ${DAY_MONTH.format(b)}${tail}`;
 }
-
-const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
 
 /** The months of a stretch of days: "Aug 2026", "Aug–Sept 2026", "Dec 2025 – Jan 2026". */
 export function monthsOf(start: string, end: string): string {
-  const [a, b] = [new Date(`${start}T12:00:00Z`), new Date(`${end}T12:00:00Z`)];
-  const till = `${MONTH.format(b)} ${end.slice(0, 4)}`;
+  const [a, b] = [new Date(noonOf(start)), new Date(noonOf(end))];
+  const till = `${MON.format(b)} ${end.slice(0, 4)}`;
   if (start.slice(0, 7) === end.slice(0, 7)) return till;
   return start.slice(0, 4) === end.slice(0, 4)
-    ? `${MONTH.format(a)}–${till}`
-    : `${MONTH.format(a)} ${start.slice(0, 4)} – ${till}`;
+    ? `${MON.format(a)}–${till}`
+    : `${MON.format(a)} ${start.slice(0, 4)} – ${till}`;
 }

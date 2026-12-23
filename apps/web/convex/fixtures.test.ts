@@ -1,11 +1,11 @@
 /// <reference types="vite/client" />
-import { DAY } from "@bearing/domain/freshness";
 import { convexTest } from "convex-test";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import { deleteShown } from "./changes";
 import { KEPT } from "./fixtures";
 import schema from "./schema";
+import { DAY } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 28, 12);

@@ -8,6 +8,7 @@ import {
 } from "../performance.ts";
 import { positionIndex } from "../squad.ts";
 import { rng } from "./kit.ts";
+import { DAY } from "../days.ts";
 
 /**
  * The sample's "How they played" (`performance.ts`): a year of made-up League and Dota 2 maps for
@@ -18,7 +19,6 @@ import { rng } from "./kit.ts";
  * players come in for fewer maps: their pages show the count instead of the statistics.
  */
 
-const DAY = 86_400_000;
 /** Teams in a game, the sample's and made-up ones together. */
 const TEAMS = 14;
 /** Maps each team plays in the year, about. */

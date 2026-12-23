@@ -1,5 +1,6 @@
 import type { PlayerLine, Tournament } from "./model.ts";
 import { positionIndex } from "./squad.ts";
+import { DAY, isoDay } from "./days.ts";
 
 /**
  * "How they played": per-role performance statistics of League and Dota 2 players, as
@@ -37,7 +38,6 @@ export type PerfGame = "lol" | "dota2";
 export type PerfLevel = 1 | 2;
 
 export const WINDOW_DAYS = 365;
-const DAY = 86_400_000;
 /** Maps in a role and level before a player's statistics are shown (D7). */
 export const MIN_MAPS = 30;
 /** Players with `MIN_MAPS` in a role and level before anyone in it is compared. */
@@ -472,8 +472,6 @@ export interface PlayerPerformance {
   measures: MeasureResult[];
 }
 
-const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
 /**
  * Names tied to exactly one player by lines that carry both (the store linked them), so that lines
  * of the same name with no player (from the history, or a roster that did not match) join them.
@@ -629,8 +627,8 @@ export function performanceOf(
       maps: cell.maps,
       total: totals.get(who) ?? cell.maps,
       pool: size,
-      from: dayOf(fromMs),
-      to: dayOf(now - DAY),
+      from: isoDay(fromMs),
+      to: isoDay(now - DAY),
       measures,
     });
   }

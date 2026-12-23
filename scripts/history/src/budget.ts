@@ -10,6 +10,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 
 /** Writes a period, the whole account's: the rest of the million is for others and for mistakes. */
 export const WRITES = 900_000;
@@ -21,11 +22,9 @@ export const STORAGE_GB = 9.5;
 /** How long Cloudflare may take to count a write (seen: under five minutes). */
 const LAG = 15 * 60_000;
 /** How long a run may take: started late, its peak falls on two days. */
-const RUN = 6 * 3_600_000;
-const DAY = 86_400_000;
+const RUN = 6 * HOUR;
 const GB = 1e9;
 
-const iso = (at: number) => new Date(at).toISOString().slice(0, 10);
 const gb = (bytes: number) => `${(bytes / GB).toFixed(2)} GB`;
 
 /** From the first day of a billing period to the first of the next, both at midnight UTC. */
@@ -125,12 +124,12 @@ export class Budget {
   when(writes: number): string {
     return this.used + writes <= WRITES
       ? "whenever it suits"
-      : `after ${iso(this.period.end)}, in the next billing period`;
+      : `after ${isoDay(this.period.end)}, in the next billing period`;
   }
 
   private hold(bytes: number, at: number): void {
     this.held += bytes;
-    this.peaks[iso(at)] = Math.max(this.peaks[iso(at)] ?? 0, this.held);
+    this.peaks[isoDay(at)] = Math.max(this.peaks[isoDay(at)] ?? 0, this.held);
   }
 
   /** Note what is about to be sent, or has been taken away: at once, so a stopped run has it. */
@@ -151,8 +150,8 @@ export class Budget {
     let sum = 0;
     let days = 0;
     for (let day = this.period.start; day < this.period.end; day += DAY, days++) {
-      if (day + DAY <= now) sum += this.peaks[iso(day)] ?? this.held;
-      else if (day <= now) sum += Math.max(this.peaks[iso(day)] ?? 0, this.held + add);
+      if (day + DAY <= now) sum += this.peaks[isoDay(day)] ?? this.held;
+      else if (day <= now) sum += Math.max(this.peaks[isoDay(day)] ?? 0, this.held + add);
       else sum += this.held + add - (day < now + RUN ? 0 : freed);
     }
     return sum / days;
@@ -170,7 +169,7 @@ export class Budget {
     throw new NoRoom(
       `Not started (${what}): no room on R2. The account holds ${gb(this.held)}; this upload adds ${gb(add)}` +
         `${freed ? ` and lets ${gb(freed)} go once it is up` : ""}. That leaves ${gb(after)}, and ${gb(average)}` +
-        ` on average for the billing period to ${iso(this.period.end)}. The importer stops at ${STORAGE_GB} of the free 10 GB.`,
+        ` on average for the billing period to ${isoDay(this.period.end)}. The importer stops at ${STORAGE_GB} of the free 10 GB.`,
     );
   }
 
@@ -178,7 +177,7 @@ export class Budget {
   report(): string {
     const biggest = [...this.usage.buckets].sort((a, b) => b.bytes - a.bytes);
     return [
-      `Billing period ${iso(this.period.start)} to ${iso(this.period.end)}.`,
+      `Billing period ${isoDay(this.period.start)} to ${isoDay(this.period.end)}.`,
       `Writes: ${this.used.toLocaleString("en")} of ${WRITES.toLocaleString("en")}; ${this.writesLeft.toLocaleString("en")} left for this run.`,
       `Storage: ${gb(this.held)} now (${biggest.map((b) => `${b.name} ${gb(b.bytes)}`).join(", ")});` +
         ` ${gb(this.average())} on average for the period if nothing changes, of ${STORAGE_GB} GB.`,
@@ -214,7 +213,7 @@ export async function openBudget(o: {
   const billingDay = readBillingDay(o.state);
   const now = (o.clock ?? Date.now)();
   const period = periodOf(billingDay, now);
-  if (iso(now) === iso(period.start))
+  if (isoDay(now) === isoDay(period.start))
     throw new Error("R2's billing period turns over today: run it tomorrow (UTC).");
   return new Budget({ ...o, billingDay, usage: await o.usage(period) });
 }

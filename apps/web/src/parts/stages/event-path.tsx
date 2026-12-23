@@ -7,13 +7,13 @@ import { Meta } from "~/ui/facts";
 import { Ping } from "~/ui/ping";
 import type { Board } from "~/view/board";
 import { inSentence, roundLabel } from "~/view/rounds";
+import { noonOf } from "@bearing/domain/days";
 
 /** Where a step stands, in the small line over its name: "Now, round 4", "From Mon 30 Nov". */
 function stepWhen(board: Board, step: Step): string {
   const { times } = board;
   if (step.state === "done") return "Finished";
-  if (step.state === "later")
-    return `From ${times.date(`${step.start}T12:00:00Z`).replace(",", "")}`;
+  if (step.state === "later") return `From ${times.date(noonOf(step.start)).replace(",", "")}`;
   const byId = new Map(step.pools.flatMap((p) => p.matches).map((m) => [m.id, m]));
   // A Swiss by record says its round; a bracket the round of the match being played.
   for (const pool of step.pools) {

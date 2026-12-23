@@ -1,4 +1,5 @@
 import type { DisciplineId } from "./model.ts";
+import { DAY, addDays } from "./days.ts";
 
 /**
  * Roster history: who was in which team, and when, put together from every source that says
@@ -126,7 +127,6 @@ export interface Move {
   minor?: boolean;
 }
 
-const DAY = 86_400_000;
 /** A dated stretch takes in the runs that begin or end this close to it. */
 const SLACK = 45;
 /** A run is broken by at least this many events or matches missed… */
@@ -139,8 +139,6 @@ const SAME_START = 120;
 const NEAR = 365;
 
 const ms = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const shift = (day: string, days: number) =>
-  new Date(ms(day) + days * DAY).toISOString().slice(0, 10);
 const apart = (a: string, b: string) => Math.abs(ms(b) - ms(a)) / DAY;
 const later = (a: string | undefined, b: string | undefined) =>
   a === undefined ? b : b === undefined ? a : a > b ? a : b;
@@ -201,8 +199,8 @@ export function runsOf(played: Played[], today: string): Map<string, Run[]> {
       const { events, valve } = open;
       const first = events?.[0];
       const last = events?.[1];
-      const startByValve = valve && (!first || valve[0] <= shift(first.to, 3));
-      const endByValve = valve && (!last || valve[1] >= shift(last.from, -3));
+      const startByValve = valve && (!first || valve[0] <= addDays(first.to, 3));
+      const endByValve = valve && (!last || valve[1] >= addDays(last.from, -3));
       runs.push({
         first: startByValve ? valve[0] : first!.from,
         firstBy: startByValve ? "valve" : "events",
@@ -250,7 +248,9 @@ function joined(spans: Dated[]): Dated[] {
     const prev = out.at(-1);
     const touches =
       prev &&
-      (prev.open || prev.to === undefined || (d.from !== undefined && d.from <= shift(prev.to, 3)));
+      (prev.open ||
+        prev.to === undefined ||
+        (d.from !== undefined && d.from <= addDays(prev.to, 3)));
     if (!prev || !touches) {
       out.push({ ...d });
       continue;
@@ -328,8 +328,8 @@ export function mergeTenures(input: {
     const mine = runs.get(player) ?? [];
     const used = new Set<Run>();
     for (const d of joined(dated.get(player) ?? [])) {
-      const lo = d.from ? shift(d.from, -SLACK) : "0000";
-      const hi = d.to ? shift(d.to, SLACK) : "9999";
+      const lo = d.from ? addDays(d.from, -SLACK) : "0000";
+      const hi = d.to ? addDays(d.to, SLACK) : "9999";
       const inside = mine.filter((r) => r.first <= hi && r.to >= lo);
       for (const r of inside) used.add(r);
       const first = inside[0];
@@ -496,7 +496,7 @@ export function movesOf(main: Tenure[], around: Tenure[] = []): Move[] {
           : undefined;
     if (join) {
       const before = others
-        .filter((o) => o.to && o.to <= shift(join.date, SLACK) && apart(o.to, join.date) <= NEAR)
+        .filter((o) => o.to && o.to <= addDays(join.date, SLACK) && apart(o.to, join.date) <= NEAR)
         .sort((a, b) => b.to!.localeCompare(a.to!))[0];
       moves.push({
         id: `${t.id}|join`,
@@ -511,7 +511,7 @@ export function movesOf(main: Tenure[], around: Tenure[] = []): Move[] {
       const after = others
         .filter((o) => {
           const start = startOf(o);
-          return !!start && start >= shift(t.to!, -SLACK) && apart(start, t.to!) <= NEAR;
+          return !!start && start >= addDays(t.to!, -SLACK) && apart(start, t.to!) <= NEAR;
         })
         .sort((a, b) => startOf(a)!.localeCompare(startOf(b)!))[0];
       moves.push({

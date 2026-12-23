@@ -5,11 +5,10 @@ import { Go } from "~/parts/go";
 import { Role } from "~/parts/marks/champion";
 import { Disc } from "~/parts/marks/disc";
 import { useFold } from "~/ui/kept";
-import { DAY } from "~/view/dates";
 import { memberOf, plainName } from "~/view/side";
 import { once, spanWords, spells, startDay } from "~/view/tenure";
-
-const MON = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+import { DAY } from "@bearing/domain/days";
+import { MON } from "~/view/dates";
 
 /** The marks along the top of the chart: years over a long stretch, months over a short one. */
 function ticksOf(start: number, now: number, at: (day: string) => number) {

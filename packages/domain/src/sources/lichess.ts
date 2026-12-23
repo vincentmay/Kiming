@@ -9,6 +9,7 @@ import type {
   TeamStanding,
   Tournament,
 } from "../model.ts";
+import { MINUTE, isoDay } from "../days.ts";
 
 /**
  * Lichess broadcasts, mapped into the canonical model. This is the whole of what Bearing knows
@@ -494,7 +495,6 @@ export interface Mapped {
   matches: Match[];
 }
 
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const instant = (ms: number) => new Date(ms).toISOString().replace(".000", "");
 
 function slug(text: string): string {
@@ -746,7 +746,6 @@ export function playOf(source: LichessBroadcast): LichessPlay | undefined {
 
 /** A round that settles a tie, which is played only where there is one. */
 const TIEBREAK = /armageddon|tie.?break|play.?off|sudden death/i;
-const MINUTE = 60_000;
 
 /**
  * Matches, where a broadcast is played as matches: one for each two players who meet, with
@@ -940,8 +939,8 @@ export function mapBroadcast(
     tier: chessTier(tour.tier, tour.name, source.group?.name),
     organizer: "",
     location: city ? { city, country: country ?? "" } : null,
-    start: day(start),
-    end: day(end),
+    start: isoDay(start),
+    end: isoDay(end),
     colors: { primary: "#000000", secondary: "#ffffff" },
     participantIds: [...competitors.keys()],
     stages: [
@@ -950,8 +949,8 @@ export function mapBroadcast(
             id: "rounds",
             name: format === "round-robin" ? "Round robin" : "Rounds",
             format,
-            start: day(start),
-            end: day(end),
+            start: isoDay(start),
+            end: isoDay(end),
             // The broadcast's own words, not a description made up for it.
             explainer: [tour.info?.format, tour.info?.tc].filter(Boolean).join(". "),
             rounds: stageRounds,
@@ -960,8 +959,8 @@ export function mapBroadcast(
             id: "matches",
             name: "Matches",
             format: "rounds",
-            start: day(start),
-            end: day(end),
+            start: isoDay(start),
+            end: isoDay(end),
             explainer: [tour.info?.format, tour.info?.tc].filter(Boolean).join(". "),
             rounds: stageRounds,
           },

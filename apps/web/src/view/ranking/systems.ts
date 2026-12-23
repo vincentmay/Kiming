@@ -19,6 +19,7 @@ import type { Board } from "~/view/board";
 import { withheldOf } from "~/viewer/hidden-scores";
 import { entrantsOf, FIDE_EVENTS_ABOUT, fidePlaces, fideSystems, liveSystems } from "./fide";
 import { DAY_AT_END, KIMING_RATING, NONE, type System } from "./system";
+import { DAY } from "@bearing/domain/days";
 
 /** Where a team or player stands in its game's ranking, if it is in one. */
 export function rankOf(atlas: Atlas, discipline: string, id: string): number | undefined {
@@ -123,7 +124,7 @@ export function useSystems(
           isStrength(r) &&
           (!league || r.league === league) &&
           (!among || (!!r.league && among.has(r.league))) &&
-          own.now - r.lastPlayed < LISTED_DAYS * 86_400_000,
+          own.now - r.lastPlayed < LISTED_DAYS * DAY,
       )
       .sort((a, b) => b.rating - a.rating);
   }, [named, top, game, league, among, own.now]);

@@ -10,6 +10,7 @@ import {
   replayOf,
 } from "@bearing/domain";
 import { playing, tell } from "./playing";
+import { HOUR } from "@bearing/domain/days";
 
 /** How many pages of each match are on screen; those draw their match's player. */
 const present = new Map<string, number>();
@@ -87,5 +88,5 @@ export function mainOf(match: Match, prefer: string): string | undefined {
 export function offersWatch(match: Match, now: number): boolean {
   if (match.status === "finished" && !match.veiled)
     return match.games.filter((g) => g.vods?.length).length < 2;
-  return match.status !== "scheduled" || Date.parse(match.scheduledAt) - now < 2 * 60 * 60 * 1000;
+  return match.status !== "scheduled" || Date.parse(match.scheduledAt) - now < 2 * HOUR;
 }

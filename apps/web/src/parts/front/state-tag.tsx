@@ -1,6 +1,7 @@
 import { Ping } from "~/ui/ping";
 import type { MatchView } from "~/view/match";
 import { until } from "~/view/time";
+import { HOUR } from "@bearing/domain/days";
 
 /** The state of a match as a small tag: live, starting within the hour, later, or over. */
 export function StateTag({ view, now }: { view: MatchView; now: number }) {
@@ -31,7 +32,7 @@ export function StateTag({ view, now }: { view: MatchView; now: number }) {
         Result pending
       </span>
     );
-  const soon = Date.parse(match.scheduledAt) - now < 60 * 60_000;
+  const soon = Date.parse(match.scheduledAt) - now < HOUR;
   return (
     <span className="bx-tag" data-k={soon ? "soon" : "later"}>
       {view.resumes ? "Continues" : "Starts"} {until(match.scheduledAt, now)}

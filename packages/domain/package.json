@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./calendar": "./src/calendar.ts",
+    "./days": "./src/days.ts",
     "./rating": "./src/rating.ts",
     "./predict": "./src/predict/index.ts",
     "./seasons": "./src/seasons/index.ts",

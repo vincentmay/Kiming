@@ -1,6 +1,5 @@
 import { countryOfFederation } from "@bearing/domain/lichess";
 import { searchTerms, searchText } from "@bearing/domain";
-import { DAY } from "@bearing/domain/freshness";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -16,6 +15,7 @@ import {
   stint,
   tournament,
 } from "./validators";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * The world is read in three parts so that what changes often is small. A goal in a live match
@@ -779,7 +779,7 @@ export const recent = query({
   handler: async (ctx, { from, to }) => {
     if (!(await usable(ctx))) return [];
     // A window wider than a day is not what this is for.
-    const start = Math.max(from, to - 24 * 60 * 60 * 1000);
+    const start = Math.max(from, to - DAY);
     const rows = await ctx.db
       .query("matches")
       .withIndex("by_minor_and_live_and_at", (q) =>

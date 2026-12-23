@@ -26,6 +26,7 @@ import { standing, type Watch } from "~/parts/follow/standing";
 import { useSuggestions } from "./suggested";
 import { Suggestions } from "./suggestions";
 import { target } from "~/parts/follow/targets";
+import { HOUR } from "@bearing/domain/days";
 
 function watch(board: Board, item: Target): Watch {
   const { atlas, now } = board;
@@ -48,7 +49,7 @@ function watch(board: Board, item: Target): Watch {
   const state = live.length
     ? "live"
     : next[0]
-      ? left <= 3_600_000
+      ? left <= HOUR
         ? "soon"
         : "next"
       : item.follow.kind === "tournament" && last

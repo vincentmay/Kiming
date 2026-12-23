@@ -13,6 +13,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type QueryCtx, internalMutation, internalQuery } from "./_generated/server";
 import { Reader, type ShareCard, cardOf, drawn, fingerprint, waiting } from "./shareCard";
+import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 
 /** The kinds of page a picture is drawn for: a comparison, of any two, always shows the standing one. */
 export const drawnKind = v.union(
@@ -88,8 +89,8 @@ type Item = typeof item.type;
 
 /** How far around now the matches drawn ahead reach: those of the next day, and what has just
  * been played, whose picture then says how it went. */
-const SOON = 24 * 3_600_000;
-const JUST = 36 * 3_600_000;
+const SOON = DAY;
+const JUST = 36 * HOUR;
 /** What an address in the bucket may hold: a page called anything else shows its standing picture. */
 const PLAIN = /^[A-Za-z0-9_-]{1,120}$/;
 /**
@@ -143,7 +144,7 @@ export const wanted = internalQuery({
       for (const m of all) if (!m.key.startsWith("lichess-")) add("match", m.key);
     } else {
       for (const d of await ctx.db.query("disciplines").take(20)) add("ranking", d.doc.id);
-      const today = new Date(now).toISOString().slice(0, 10);
+      const today = isoDay(now);
       for (const s of SEASONS) if ((s.steps.at(-1)?.end ?? "") >= today) add("season", s.id);
       for (const f of await ctx.db.query("follows").order("desc").take(FOLLOWS)) {
         if (f.kind === "team" || f.kind === "player") add(f.kind, f.target);

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { dateRange } from "@bearing/domain";
 import type { Lead, Status, StepRead } from "@bearing/domain/seasons";
+import { noonOf } from "@bearing/domain/days";
 
 /**
  * A season and what it leads to: the steps in order with the one being played lit, its table
@@ -17,15 +18,13 @@ const MONTH = new Intl.DateTimeFormat(undefined, {
 
 const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
 
-const at = (date: string) => new Date(`${date.slice(0, 10)}T12:00:00Z`);
-
 /** A step's days: exact where they are known, the month where they are only planned. */
 export function whenOf(step: StepRead): string {
   if (step.rule.roughly && !step.events.length) {
-    const [a, b] = [MONTH.format(at(step.start)), MONTH.format(at(step.end))];
+    const [a, b] = [MONTH.format(noonOf(step.start)), MONTH.format(noonOf(step.end))];
     return a === b ? a : `${a} – ${b}`;
   }
-  return step.start === step.end ? DAY.format(at(step.start)) : dateRange(step.start, step.end);
+  return step.start === step.end ? DAY.format(noonOf(step.start)) : dateRange(step.start, step.end);
 }
 
 /** What a place leads to, in the words of a tag: "MSI", "Worlds" with a quieter "Play-In". */

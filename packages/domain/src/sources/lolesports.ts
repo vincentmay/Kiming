@@ -1,5 +1,6 @@
 import { recordingOf } from "../broadcasts.ts";
 import type { Champion, GameEvent, GameResult, PlayerLine, Recording } from "../model.ts";
+import { HOUR } from "../days.ts";
 
 /**
  * What happens inside a League of Legends game, from the feed behind lolesports.com: kills,
@@ -88,7 +89,7 @@ export interface LolVod {
   endMillis?: number | null;
 }
 
-const HOURS = 60 * 60 * 1000;
+const HOURS = HOUR;
 
 function key(text: string): string {
   return text

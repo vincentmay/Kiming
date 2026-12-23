@@ -13,6 +13,7 @@ import {
 } from "./_generated/server";
 import { underWay } from "./fixtures";
 import { type TeamSeries, seriesOfSide } from "./results";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * How two sides have done against each other before, for any two the screens ask about: two
@@ -33,7 +34,6 @@ import { type TeamSeries, seriesOfSide } from "./results";
  */
 
 const BASE = "https://api.pandascore.co";
-const DAY = 24 * 60 * 60 * 1000;
 /** Pairs looked up in one run. */
 const PAIRS_PER_RUN = 8;
 /** A pair's history is asked for again after this long, so that a new meeting gets in. */
@@ -233,7 +233,7 @@ export const want = mutation({
         .first();
       if (row?.doc.kind !== "team") return false;
     }
-    const day = `h2h-day:${new Date(now).toISOString().slice(0, 10)}`;
+    const day = `h2h-day:${isoDay(now)}`;
     const spent = await note(day);
     const count = Number(spent?.hash ?? 0);
     if (count >= WANTS_A_DAY) return false;

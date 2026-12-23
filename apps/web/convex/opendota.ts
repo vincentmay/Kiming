@@ -19,6 +19,7 @@ import { patchShown } from "./changes";
 import { matchesOf } from "./fixtures";
 import { keepPerfMaps } from "./performance";
 import { game, perfMap } from "./validators";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * What happened in each finished Dota 2 game of the top tiers, from OpenDota
@@ -39,7 +40,6 @@ import { game, perfMap } from "./validators";
  * player's lane and minute-10 values, which the match itself does not keep. No request of its own.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 /** Series looked at in one run. */
 const SERIES_PER_RUN = 12;
 /** Requests one run may make, all told. */
@@ -80,7 +80,7 @@ export const targets = internalQuery({
       .query("digests")
       .withIndex("by_key", (q) => q.gte("key", "dota:").lt("key", "dota:￿"))
       .take(2000);
-    const since = new Date(from).toISOString().slice(0, 10);
+    const since = isoDay(from);
     const events = new Set(
       named.filter((row) => row.hash >= since).map((row) => row.key.slice("dota:".length)),
     );

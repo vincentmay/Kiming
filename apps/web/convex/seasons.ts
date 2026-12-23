@@ -24,6 +24,7 @@ import {
 import { insertShown, patchShown } from "./changes";
 import { ask } from "./leaguepedia";
 import { disciplineId, type tournament } from "./validators";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * Seasons: which step of a season each event is, and what the sources say of places that are
@@ -51,7 +52,6 @@ import { disciplineId, type tournament } from "./validators";
  * at most for a season's boards, through `get`; nothing of it is in `world.frame`.
  */
 
-const DAY = 86_400_000;
 const AGENT = { "User-Agent": "Bearing (esports schedule viewer)" };
 /**
  * The games whose events the daily run marks. Chess is left to the hourly job that writes its
@@ -140,12 +140,9 @@ async function put(ctx: MutationCtx, key: string, change: Partial<Omit<Infer<typ
 }
 
 /** The first day any step of a season begins, less what a source's days may stray (`placeEvent`). */
-const FIRST_DAY = new Date(
-  Math.min(...SEASONS.flatMap((s) => s.steps.map((step) => Date.parse(step.start)))) -
-    7 * 86_400_000,
-)
-  .toISOString()
-  .slice(0, 10);
+const FIRST_DAY = isoDay(
+  Math.min(...SEASONS.flatMap((s) => s.steps.map((step) => Date.parse(step.start)))) - 7 * DAY,
+);
 
 /**
  * Mark every event of one game with its step, and list each season's events in its row: the

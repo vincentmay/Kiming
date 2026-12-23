@@ -1,9 +1,9 @@
+import { DAY, WEEK } from "../src/days.ts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   type NowMonth,
   type SeriesPlayed,
   type ThenPoint,
-  WEEK,
   erasOf,
   mondayOf,
   monthEnds,
@@ -27,7 +27,6 @@ import {
 } from "../src/ratings-history.ts";
 import { sampleRatingHistory } from "../src/sample/rating-history.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
 /** A Monday. */
 const START = Date.UTC(2024, 0, 1);
 

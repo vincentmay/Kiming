@@ -27,6 +27,7 @@ import { patchShown } from "./changes";
 import { matchesOf } from "./fixtures";
 import { keepPerfMaps } from "./performance";
 import { game, tournament } from "./validators";
+import { DAY, HOUR, isoDay, noonOf } from "@bearing/domain/days";
 
 /**
  * The draft and every player's line of a League of Legends game, added to matches the store
@@ -39,8 +40,6 @@ import { game, tournament } from "./validators";
  * game's own public files (Data Dragon); only the name they are filed under is kept.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
-const HOUR = 60 * 60 * 1000;
 /** Series looked at in one run; the run carries on further back while it finds something. */
 const SERIES_PER_RUN = 12;
 /** Leaguepedia is asked one question at a time, with a breath between. */
@@ -159,7 +158,7 @@ export const targets = internalQuery({
       .query("digests")
       .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
       .take(4000);
-    const since = new Date(from).toISOString().slice(0, 10);
+    const since = isoDay(from);
     const league = new Set(
       named.filter((row) => row.hash >= since).map((row) => row.key.slice("league:".length)),
     );
@@ -437,7 +436,7 @@ export const unplaced = internalQuery({
       .withIndex("by_key", (q) => q.gte("key", "placed:").lt("key", "placed:\uffff"))
       .take(1000);
     const done = new Set(asked.map((row) => row.key.slice("placed:".length)));
-    const today = new Date(now - DAY).toISOString().slice(0, 10);
+    const today = isoDay(now - DAY);
     // League events the hourly sync has followed, by id and last day (`pandascore.store`):
     // only the few still to be asked about are read.
     const named = await ctx.db
@@ -514,7 +513,7 @@ export const places = internalAction({
     }[] = await ctx.runQuery(internal.leaguepedia.unplaced, { now: Date.now() });
     for (const event of events) {
       await pause(BREATH);
-      const end = Date.parse(`${event.end}T12:00:00Z`);
+      const end = noonOf(event.end);
       // First which of the wiki's pages is this event, from the places decided on its last
       // days; then every place on that page, since a team that went out early has an early date.
       const last = await ask<LpPlace>(placesUrl(end - 3 * DAY, end + 3 * DAY));
@@ -581,7 +580,7 @@ export const undated = internalQuery({
       .query("digests")
       .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:\uffff"))
       .take(4000);
-    const since = new Date(now - 60 * DAY).toISOString().slice(0, 10);
+    const since = isoDay(now - 60 * DAY);
     const teamIds = new Set<string>();
     for (const { key } of named.filter((row) => row.hash >= since).slice(0, 60)) {
       const event = await ctx.db

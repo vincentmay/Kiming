@@ -56,6 +56,7 @@ import { stored } from "./meetings";
 import { drawnKind, pictureOf } from "./share";
 import { Reader, type ShareCard, cardOf, matchesAhead } from "./shareCard";
 import { disciplineId, match as matchDoc } from "./validators";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /**
  * What is known of a page: the page; that the store has no such thing; that it has none, but the
@@ -78,7 +79,6 @@ type Answer =
 const LOADING = { state: "loading" } as const;
 const MISSING = { state: "missing" } as const;
 
-const DAY = 24 * 60 * 60 * 1000;
 /** A week: how long after its end the page of a match or an event is taken as settled. */
 const CORRECTED = 7 * DAY;
 
@@ -552,7 +552,7 @@ export const coming = internalQuery({
 });
 
 /** Two hours: a page asked for later than this after the last look has the matches read anew. */
-export const LOOK_AGAIN = 2 * 60 * 60 * 1000;
+export const LOOK_AGAIN = 2 * HOUR;
 
 /**
  * Read the matches still to come afresh and keep them, unless somebody just has. Those being
@@ -635,7 +635,7 @@ const STEPS_A_RUN = 60;
  */
 const STEP = 200;
 /** A match is listed for good once it is this long past: by then it is over or never was. */
-const SETTLED = 14 * 24 * 60 * 60 * 1000;
+const SETTLED = 14 * DAY;
 
 const KINDS = ["match", "team", "player", "tournament"] as const;
 type Kind = (typeof KINDS)[number];

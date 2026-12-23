@@ -15,6 +15,7 @@
  */
 
 import type { DisciplineId } from "./model.ts";
+import { DAY, WEEK } from "./days.ts";
 
 /** The games Kiming rates: those whose results it reads from PandaScore, all played by teams. */
 export const RATED: readonly DisciplineId[] = [
@@ -72,8 +73,6 @@ const SCALE = 173.7178;
 /** When the search for the new volatility is close enough. */
 const EPSILON = 0.000001;
 
-const DAY = 24 * 60 * 60 * 1000;
-export const WEEK = 7 * DAY;
 /** 1970-01-01 was a Thursday; rating periods begin on Mondays, four days later. */
 const MONDAY = 4 * DAY;
 

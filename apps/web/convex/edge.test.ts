@@ -6,11 +6,10 @@ import { api, internal } from "./_generated/api";
 import { type WorldSnapshot, shareOut } from "./edge";
 import schema from "./schema";
 import { boardless } from "./world";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 28, 12);
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
 
 afterEach(() => {
   vi.useRealTimers();

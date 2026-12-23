@@ -1,6 +1,7 @@
 import type { Atlas, Match } from "@bearing/domain";
 import type { Upcoming } from "./live";
 import { plainName } from "./side";
+import { HOUR } from "@bearing/domain/days";
 
 /** "If Vitality beat Aurora": a match that only happens for the viewer if something else goes their way. */
 export function conditionOf(atlas: Atlas, item: Upcoming): string | undefined {
@@ -17,6 +18,6 @@ export function conditionOf(atlas: Atlas, item: Upcoming): string | undefined {
 export function isStale(m: Match, now: number): boolean {
   return (
     m.status === "scheduled" &&
-    (!!m.lapsed || !!m.withdrawn || now - Date.parse(m.scheduledAt) > 12 * 60 * 60 * 1000)
+    (!!m.lapsed || !!m.withdrawn || now - Date.parse(m.scheduledAt) > 12 * HOUR)
   );
 }

@@ -12,6 +12,7 @@ import { usePlayerHistory } from "~/data/history";
 import { isStrength } from "~/data/ratings";
 import { Go } from "~/parts/go";
 import type { Board } from "~/view/board";
+import { DAY, noonOf } from "@bearing/domain/days";
 
 /** Where the team went, as a chip that leads there: its core's new team, or its new id. */
 function MovedTag({ kind, to }: { kind: "left" | "into"; to: { team: string; name: string } }) {
@@ -54,7 +55,7 @@ export function TableMark({ rating, board }: { rating: Rated; board: Board }) {
   if (rating.rank === undefined && isStrength(rating))
     return (
       <span className="bx-rt" data-k="idle">
-        {board.now - last > LISTED_DAYS * 86_400_000
+        {board.now - last > LISTED_DAYS * DAY
           ? `Last played ${board.times.date(last)}`
           : `Not ranked yet: the rating may be off by ${rating.deviation}`}
       </span>
@@ -104,7 +105,7 @@ export function ChessIdle({ pid }: { pid: string }) {
       {idle.map(({ list, word }) => (
         <span key={list} className="bx-rt" data-k="idle">
           <Moon size={12} aria-hidden />
-          Inactive in {word} since {MONTH.format(Date.parse(`${last[list]}T12:00:00Z`))}
+          Inactive in {word} since {MONTH.format(noonOf(last[list]!))}
         </span>
       ))}
     </div>

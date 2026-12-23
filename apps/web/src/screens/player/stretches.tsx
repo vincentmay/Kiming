@@ -6,6 +6,7 @@ import { useFold } from "~/ui/kept";
 import { More } from "~/ui/more";
 import { sideOf } from "~/view/side";
 import { startDay, startUnknown } from "~/view/tenure";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * A player's career as its stretches, the latest first: the team, the role there, and the years
@@ -26,9 +27,7 @@ export function Stretches({ atlas, tenures }: { atlas: Atlas; tenures: Tenure[] 
     const start = startDay(t);
     return (
       !!t.to &&
-      (startUnknown(t, came(t)) ||
-        !start ||
-        Date.parse(t.to) - Date.parse(start) < 60 * 86_400_000) &&
+      (startUnknown(t, came(t)) || !start || Date.parse(t.to) - Date.parse(start) < 60 * DAY) &&
       tenures.some(
         (o) =>
           o.team !== t.team &&

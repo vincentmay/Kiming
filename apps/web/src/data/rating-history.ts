@@ -17,6 +17,7 @@ import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
 import { isRated } from "./ratings";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * Kiming's rating history (RATINGS-V2.md §9.3–9.4): every year before the store's recent weeks
@@ -33,8 +34,6 @@ const SERVED: string | undefined = import.meta.env.VITE_HISTORY_URL;
 const HOST: string = SERVED || HISTORY_HOST;
 /** The sample world reads files built in the browser unless a server of them is named. */
 const BUILT_HERE = !reader && !SERVED;
-
-const DAY = 24 * 60 * 60 * 1000;
 
 class Missing extends Error {}
 

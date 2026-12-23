@@ -14,13 +14,12 @@ import {
   tableStatuses,
 } from "./engine.ts";
 import type { Board, Lead, Season, SeasonMark, StepRule } from "./types.ts";
+import { DAY, HOUR, noonOf } from "../days.ts";
 
 /**
  * A season as it stands: each step with Kiming's own events for it, who finished where, the
  * table of the step being played and where each team stands in it.
  */
-
-const DAY = 86_400_000;
 
 /** A step as it stands. */
 export interface StepRead {
@@ -84,7 +83,7 @@ export function marks(t: Pick<Tournament, "season">, ref: string): boolean {
   return partsOf(t, ref) !== undefined;
 }
 
-const day = (text: string) => Date.parse(`${text.slice(0, 10)}T12:00:00Z`);
+const day = (text: string) => noonOf(text);
 /** How far a source's days for a step may stray from the rules' before it is another step. */
 const SLACK = 3 * DAY;
 
@@ -241,7 +240,7 @@ function readStep(
   const whole = parts.filter((p) => !partsOf(p.t, ref));
   const statuses = whole.map((p) => tournamentStatus(atlas, p.t, now));
   const byDays: StepRead["state"] =
-    now < day(start) - 12 * 3_600_000 ? "later" : now > day(end) + 12 * 3_600_000 ? "done" : "now";
+    now < day(start) - 12 * HOUR ? "later" : now > day(end) + 12 * HOUR ? "done" : "now";
   const state: StepRead["state"] = pools.length
     ? pools.every((p) => p.state === "done") && statuses.every((s) => s === "completed")
       ? "done"
@@ -291,7 +290,7 @@ function readStep(
       }
     const cut = cutOf(rule);
     // Played to its end the table is no longer "as it stands": who went on is settled.
-    const settled = !fixtures.length && now > day(end) + 12 * 3_600_000;
+    const settled = !fixtures.length && now > day(end) + 12 * HOUR;
     table = {
       lines,
       fixtures,

@@ -1,6 +1,7 @@
 import { isStaff } from "../career.ts";
 import type { Squad, SquadMember, SquadMove, SquadMoveKind } from "../squad.ts";
 import { isTeam, plainPlayer, plainTeam } from "./leaguepedia.ts";
+import { addDays } from "../days.ts";
 
 /**
  * A League team's roster as it stands now, from Leaguepedia (lol.fandom.com, CC BY-SA 3.0): who
@@ -169,8 +170,6 @@ const dayOf = (text: string | undefined) => (text ?? "").slice(0, 10);
 /** The day of a news item by its id: "News/2026-07-07_10" is 2026-07-07. */
 const newsDay = (id: string) => /(\d{4}-\d{2}-\d{2})/.exec(id)?.[1];
 const key = (page: string) => page.trim().toLowerCase();
-const shift = (day: string, days: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** A role as the wiki writes it, without what goes beside it: "Mid/Part-Owner" is "Mid". */
 function roleOf(role: string | undefined): string | undefined {
@@ -259,9 +258,9 @@ const PAIRED: Record<string, SquadMoveKind | null> = {
  * few days after their contract ran out (the wiki then starts a new stretch) did not come back.
  */
 function cameBack(contracts: { end: string; day: string }[], since: string): boolean {
-  const earlier = contracts.filter((c) => c.day && c.day < shift(since, -60));
+  const earlier = contracts.filter((c) => c.day && c.day < addDays(since, -60));
   if (!earlier.length) return false;
-  return !earlier.some((c) => isDay(c.end) && c.end >= shift(since, -30));
+  return !earlier.some((c) => isDay(c.end) && c.end >= addDays(since, -30));
 }
 
 /**
@@ -299,7 +298,7 @@ export function readSquad(
     // A contract of an earlier stretch in the team is not this one's: the news of a contract
     // comes at the earliest a little before the join it goes with.
     const all = contractsOf(r.player);
-    const own = all.filter((c) => !since || !c.day || c.day >= shift(since, -60));
+    const own = all.filter((c) => !since || !c.day || c.day >= addDays(since, -60));
     const latest = own[0];
     const end = latest && latest.removal !== "1" && isDay(latest.end) ? latest.end : undefined;
     const text = latest && latest.removal !== "1" ? latest.text.trim() : "";
@@ -400,5 +399,5 @@ export function readSquad(
 
 /** The day from which changes and departures are read: some six months back. */
 export function squadSince(today: string): string {
-  return shift(today, -180);
+  return addDays(today, -180);
 }

@@ -1,5 +1,6 @@
 import { api } from "../../convex/_generated/api";
 import { reader } from "~/data/backend";
+import { isoDay } from "@bearing/domain/days";
 
 /**
  * Errors in the app, sent to the store so that someone can see what goes wrong in browsers
@@ -88,7 +89,7 @@ const sent = new Set<string>();
 /** Whether this device may send another today; counted as it says yes. */
 function todayAllows(): boolean {
   try {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = isoDay(Date.now());
     const kept = JSON.parse(localStorage.getItem(KEY) ?? "{}") as { day?: string; count?: number };
     const count = kept.day === day ? (kept.count ?? 0) : 0;
     if (count >= PER_DAY) return false;

@@ -2,6 +2,7 @@ import { disagreements } from "@bearing/domain/grid";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type QueryCtx, internalAction, internalQuery } from "./_generated/server";
+import { HOUR, isoDay } from "@bearing/domain/days";
 
 /**
  * What the store says that cannot be right, found by rules that hold for every game: a match
@@ -15,8 +16,6 @@ import { type QueryCtx, internalAction, internalQuery } from "./_generated/serve
  * Once a day it is also written to the deployment's log, where a finding stands out as a
  * warning. Some findings mend themselves: the chess backfill reads again what a round lacks.
  */
-
-const HOUR = 60 * 60_000;
 
 const finding = v.object({ rule: v.string(), what: v.string(), id: v.string() });
 
@@ -74,7 +73,7 @@ export const report = internalQuery({
         });
 
     // Events under way: looked at lately, and every match they list is in the store.
-    const today = new Date(now).toISOString().slice(0, 10);
+    const today = isoDay(now);
     const events = await ctx.db
       .query("tournaments")
       .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).gte("end", today))

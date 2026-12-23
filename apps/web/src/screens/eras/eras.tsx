@@ -10,7 +10,8 @@ import { CardSky } from "~/ui/sky/sky";
 import { TopCard } from "~/ui/sky/top-card";
 import { usePickInSight } from "~/ui/tabs";
 import { useBoard } from "~/view/board";
-import { DAY, eraGames, Eras, ErasWaiting } from "./table";
+import { eraGames, Eras, ErasWaiting } from "./table";
+import { DAY } from "@bearing/domain/days";
 
 export function ErasPage({ discipline }: { discipline: string }) {
   const board = useBoard();

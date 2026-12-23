@@ -8,6 +8,8 @@ import { Mark, nameOfPlace } from "~/parts/ratings/places";
 import { WaitingList } from "~/ui/waiting";
 import type { Board } from "~/view/board";
 import { rankedGames } from "~/view/ranking/systems";
+import { DAY } from "@bearing/domain/days";
+import { MONTH } from "~/view/dates";
 
 /**
  * A game's history: who led Kiming's rating in each year, and who stayed at #1 the longest. Both
@@ -16,15 +18,7 @@ import { rankedGames } from "~/view/ranking/systems";
  * greatest across games.
  */
 
-export const DAY = 24 * 60 * 60 * 1000;
-
 const NONE: string[] = [];
-
-const MONTH = new Intl.DateTimeFormat("en-GB", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 const monthOf = (day: number) => MONTH.format(day * DAY);
 

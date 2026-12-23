@@ -1,3 +1,5 @@
+import { HOUR } from "@bearing/domain/days";
+
 /**
  * The world as it was on the last visit, kept in the browser so that the next visit has
  * something to draw at once. It is shown only until the store answers, which takes a moment,
@@ -16,7 +18,7 @@ const KEY = "world";
  */
 const VERSION = __BUILD__;
 /** Older than this, the last visit says too little about now. */
-const FRESH = 12 * 60 * 60 * 1000;
+const FRESH = 12 * HOUR;
 
 interface Kept<T> {
   world: T;

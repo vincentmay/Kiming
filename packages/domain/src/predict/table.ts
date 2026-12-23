@@ -19,8 +19,7 @@
 
 import type { Rated } from "../rating.ts";
 import type { SeriesPlayed } from "./strength.ts";
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY } from "../days.ts";
 
 /**
  * §5.6: days since its last series within which a team is placed, per game: 90 where breaks are

@@ -19,6 +19,7 @@ import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, internalMutation, query } from "./_generated/server";
 import { endOf, isBoard } from "./forecasts";
 import { type competitor, fidePlayer, livePlace, liveState, type match } from "./validators";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * Kiming's live chess rating (docs/research/RATINGS-V2.md §8; the owner's decisions 13b, 14b,
@@ -51,7 +52,6 @@ type Event = Doc<"tournaments">["doc"];
 type Row = Doc<"chessLive">;
 type Player = Infer<typeof fidePlayer>;
 
-const DAY = 24 * 60 * 60 * 1000;
 /** Places the tables show, and keep: the rest makes room for whoever climbs between two days. */
 const SHOWN = 100;
 const KEPT = 120;

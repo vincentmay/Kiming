@@ -42,6 +42,7 @@ import { fingerprint, readDigests } from "./ingest";
 import { followWatch } from "./looks";
 import { dropResult, result, writeResult } from "./results";
 import { recording } from "./validators";
+import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 
 /**
  * Rocket League from start.gg: the RLCS open qualifiers and the largest community events, read
@@ -72,8 +73,6 @@ import { recording } from "./validators";
  * (`digests`) and handed over only when it changed.
  */
 
-const HOUR = 60 * 60_000;
-const DAY = 24 * HOUR;
 /** Between two requests: start.gg allows about eighty a minute. */
 const BREATH = 800;
 /** Requests one run may spend. */
@@ -562,9 +561,6 @@ async function make(ctx: ActionCtx, mapped: NonNullable<ReturnType<typeof mapEve
   return written;
 }
 
-/** Days as the store writes them. */
-const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
 /**
  * One event read whole and handed over: its goals into Kiming's own matches where Kiming has
  * the event, the event itself where it does not. Returns the event's watch as it now stands,
@@ -595,8 +591,8 @@ async function follow(
   };
   if (!begun(event, now)) return watch;
 
-  const span = { name: tournament?.name ?? event.name, start: dayOf(startMs), end: dayOf(endMs) };
-  const known = await knownOf(dayOf(startMs - DAY), dayOf(endMs + DAY));
+  const span = { name: tournament?.name ?? event.name, start: isoDay(startMs), end: isoDay(endMs) };
+  const known = await knownOf(isoDay(startMs - DAY), isoDay(endMs + DAY));
   const pairs = pairSets(sets, known.matches);
   const ours = known.events.filter((e) => !e.key.startsWith("sgg-"));
   const named = ours.filter((e) => sameEvent(span, e));
@@ -681,8 +677,8 @@ async function rate(
     const startMs = (tournament.startAt ?? event.startAt ?? 0) * 1000;
     const endMs = Math.max((tournament.endAt ?? 0) * 1000, startMs);
     const teams: RosterTeam[] = await ctx.runQuery(internal.startgg.rosters, {
-      from: dayOf(startMs - ROSTER_REACH),
-      to: dayOf(endMs),
+      from: isoDay(startMs - ROSTER_REACH),
+      to: isoDay(endMs),
     });
     const sides = new Map<number, string>();
     for (const entrant of entrants) {
@@ -946,9 +942,9 @@ export const history = internalAction({
           const { event, sets } = read;
           const startMs = (p.tournament.startAt ?? event.startAt ?? 0) * 1000;
           const endMs = Math.max((p.tournament.endAt ?? 0) * 1000, startMs + DAY);
-          const known = await knownOf(dayOf(startMs - DAY), dayOf(endMs + DAY));
+          const known = await knownOf(isoDay(startMs - DAY), isoDay(endMs + DAY));
           const pairs = pairSets(sets, known.matches);
-          const span = { name: p.tournament.name, start: dayOf(startMs), end: dayOf(endMs) };
+          const span = { name: p.tournament.name, start: isoDay(startMs), end: isoDay(endMs) };
           const named = known.events.some((e) => !e.key.startsWith("sgg-") && sameEvent(span, e));
           // As the daily run does: PandaScore's phases are its own; an event it has under the
           // same name but in which no set was found gives nothing, its coverage not being known.

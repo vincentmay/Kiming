@@ -23,6 +23,7 @@ import {
 import { insertShown, patchShown } from "./changes";
 import { ranking } from "./validators";
 import { readDigests } from "./ingest";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * Counter-Strike's world ranking, from the repository Valve publishes it to about once a month.
@@ -39,7 +40,7 @@ const AGENT = { "User-Agent": "Bearing (esports schedule viewer)" };
 const DEPTH = 60;
 
 /** How recently a team must have played a series to be the one a ranked name means. */
-const ACTIVE = 180 * 24 * 60 * 60 * 1000;
+const ACTIVE = 180 * DAY;
 
 /**
  * The Counter-Strike teams the store has, and the day of the ranking it holds. A team is

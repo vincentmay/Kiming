@@ -13,28 +13,20 @@ import { Role } from "~/parts/marks/champion";
 import { Disc } from "~/parts/marks/disc";
 import { useFold } from "~/ui/kept";
 import { More } from "~/ui/more";
-import { MONTH, noon } from "~/view/dates";
+import { FULL_DAY, MONTH } from "~/view/dates";
 import type { Form } from "~/view/form";
 import { memberOf } from "~/view/side";
 import { teamSide } from "~/view/team-side";
 import { dayOf, orEarlier } from "~/view/tenure";
 import { Mark } from "./team-moves";
+import { isoDay, noonOf } from "@bearing/domain/days";
 
 // ---------------------------------------------------------------------------------------------
 // The roster now, as Leaguepedia has it
 
-const LONG = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-const isoDay = (now: number) => new Date(now).toISOString().slice(0, 10);
-
 /** A join, in words: "since 2019", "since Mar 2026". */
 function sinceText(day: string, now: number): string {
-  return `since ${day.startsWith(String(new Date(now).getUTCFullYear())) ? MONTH.format(noon(day)) : day.slice(0, 4)}${orEarlier(day)}`;
+  return `since ${day.startsWith(String(new Date(now).getUTCFullYear())) ? MONTH.format(noonOf(day)) : day.slice(0, 4)}${orEarlier(day)}`;
 }
 
 /** The address of the wiki's page. */
@@ -51,20 +43,20 @@ export function contractChip(
   if (c.kind === "until")
     return {
       k: c.kind,
-      text: `Until ${MONTH.format(noon(c.day))}`,
-      title: `Contract until ${LONG.format(noon(c.day))}`,
+      text: `Until ${MONTH.format(noonOf(c.day))}`,
+      title: `Contract until ${FULL_DAY.format(noonOf(c.day))}`,
     };
   if (c.kind === "expired")
     return {
       k: c.kind,
       text: "Contract expired",
-      title: `Contract ran until ${LONG.format(noon(c.day))}; no extension announced since`,
+      title: `Contract ran until ${FULL_DAY.format(noonOf(c.day))}; no extension announced since`,
     };
   if (c.kind === "extended")
     return {
       k: c.kind,
       text: "Extended",
-      title: `Contract extended on ${LONG.format(noon(c.day))}; no new end announced`,
+      title: `Contract extended on ${FULL_DAY.format(noonOf(c.day))}; no new end announced`,
     };
   return { k: c.kind, text: c.text, title: `Contract: ${c.text}` };
 }

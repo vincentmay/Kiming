@@ -20,6 +20,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { fingerprint, readDigests } from "./ingest";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /**
  * Counter-Strike 2, League of Legends, Rocket League, Valorant, Dota 2 and Rainbow Six Siege
@@ -97,8 +98,6 @@ const LOW_PER_RUN = 4;
 /** Below this many requests left in the hour, as PandaScore counts them, tiers C and D wait. */
 const LOW_RESERVE = 300;
 const CHUNK = 60;
-const HOUR = 60 * 60_000;
-const DAY = 24 * HOUR;
 
 /** Drop `undefined` fields, which the database has no word for. */
 function plain<T>(value: T): T {

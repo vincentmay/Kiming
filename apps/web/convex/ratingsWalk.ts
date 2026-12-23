@@ -3,11 +3,11 @@ import {
   RECENT,
   type SeriesPlayed,
   type Strengths,
-  WEEK,
   mondayOf,
   strengthOptionsFor,
   walkDays,
 } from "@bearing/domain/predict";
+import { DAY, WEEK } from "@bearing/domain/days";
 
 /**
  * The pure part of Kiming's ratings jobs (`ratingsNode.ts`, `ratings.ts`): weeks, line-ups in
@@ -15,7 +15,6 @@ import {
  * here, so that both the Node actions and the queries may import it.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 export { REACH, WEEK, mondayOf };
 /** Weeks of history the store keeps and a chart reads from it; the years before are on R2. */
 export const HISTORY_WEEKS = 26;

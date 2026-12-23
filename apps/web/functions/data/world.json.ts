@@ -21,7 +21,8 @@
 // wrong name: an address that is not this function's is never answered with a snapshot, and a
 // snapshot's address is never answered with anything else that would be kept.
 
-import { BUCKET, DAY, bucketOf, snapshotKey } from "@bearing/domain/freshness";
+import { DAY } from "@bearing/domain/days";
+import { BUCKET, bucketOf, snapshotKey } from "@bearing/domain/freshness";
 import { type Context, byPerson, kept, noteViewer, storeOf } from "../_edge.js";
 
 const SECONDS = BUCKET / 1000;

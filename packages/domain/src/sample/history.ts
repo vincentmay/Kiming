@@ -3,6 +3,7 @@ import { MAP_POOL, mapScore } from "./cs2.ts";
 import { cet, rng, shuffle, type Rand } from "./kit.ts";
 import { gameScore } from "./lol.ts";
 import { rlGame } from "./rocket-league.ts";
+import { addDays } from "../days.ts";
 
 /**
  * The events that are over were only a name and a list of who finished where. Here each of them
@@ -17,13 +18,6 @@ const FINALS: Record<string, { bestOf: number; score: [number, number] }> = {
   "lol-summer-showdown-2026": { bestOf: 5, score: [3, 1] },
   "rl-spring-major-2026": { bestOf: 7, score: [4, 2] },
 };
-
-/** The day `back` days before a date, as a date. */
-function before(date: string, back: number): string {
-  const day = new Date(`${date}T12:00:00Z`);
-  day.setUTCDate(day.getUTCDate() - back);
-  return day.toISOString().slice(0, 10);
-}
 
 /** The games of a series that ended `won`–`lost` for side `winner`, in an order that fits. */
 function gamesOf(
@@ -87,8 +81,8 @@ export function playHistory(events: Tournament[]): Match[] {
       });
     };
     const any = (): [number, number] => [short, Math.floor(r() * short)];
-    const qf = before(t.end, 2);
-    const sf = before(t.end, 1);
+    const qf = addDays(t.end, -2);
+    const sf = addDays(t.end, -1);
     // The top half leads to the winner, the bottom half to the runner-up.
     play(id("qf", 1), "po-qf", cet(qf, "14:00"), a, quarters[0]!, early, any(), id("sf", 1));
     play(

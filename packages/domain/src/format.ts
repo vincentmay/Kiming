@@ -1,5 +1,6 @@
 import { type Atlas, fieldPlaces, seriesScore, winnerOf } from "./derive.ts";
 import type { Match, OfficialStanding, Round, Stage, Tournament } from "./model.ts";
+import { DAY } from "./days.ts";
 
 /**
  * How a competition is played, read from what is known of it.
@@ -353,7 +354,7 @@ function chain(units: Unit[]): Unit[][][] {
         break;
       }
       const before = new Set(steps.flatMap((step) => step.flatMap((o) => o.field)));
-      const gap = (Date.parse(u.stage.start) - Date.parse(last[0]!.stage.end)) / 86_400_000;
+      const gap = (Date.parse(u.stage.start) - Date.parse(last[0]!.stage.end)) / DAY;
       const staged = STAGE_WORD.test(u.name) || last.some((o) => STAGE_WORD.test(o.name));
       const from = u.field.length
         ? shared(u.field, before) >= 0.6 * u.field.length
@@ -988,7 +989,7 @@ function groupsOf(
 // One pool
 
 /** How long after its last day a stage still counts as being played, for games late to end. */
-const LATE = 2 * 86_400_000;
+const LATE = 2 * DAY;
 const HALF_DAY = 43_200_000;
 
 function stateOf(matches: Match[], stage: Stage, now: number): Pool["state"] {
@@ -1068,7 +1069,7 @@ function asTree(pool: Pool, trees: TreeRead[], team: boolean): Pool {
 /** The days from the first of some matches to the last. */
 function spanOf(matches: Match[]): number {
   const at = matches.map((m) => Date.parse(m.scheduledAt));
-  return at.length ? (Math.max(...at) - Math.min(...at)) / 86_400_000 : 0;
+  return at.length ? (Math.max(...at) - Math.min(...at)) / DAY : 0;
 }
 
 function asTable(

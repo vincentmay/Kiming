@@ -1,5 +1,6 @@
 import type { Champion, GameResult, Placement, PlayerLine } from "../model.ts";
 import { sameTeam } from "./lolesports.ts";
+import { HOUR, isoDay } from "../days.ts";
 
 /**
  * League of Legends games as Leaguepedia records them (lol.fandom.com): who picked and banned
@@ -12,7 +13,7 @@ import { sameTeam } from "./lolesports.ts";
  */
 
 const API = "https://lol.fandom.com/api.php";
-const HOURS = 60 * 60 * 1000;
+const HOURS = HOUR;
 
 /** One row of the table of games, with the names asked for in `gamesUrl`. */
 export interface LpGame {
@@ -343,15 +344,12 @@ const PLACE_FIELDS: Record<keyof LpPlace, string> = {
   unit: "PrizeUnit",
 };
 
-/** `2026-11-14`, the way the table writes a day. */
-const dayStamp = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
 /** Every final place decided between two moments, whatever the event. */
 export function placesUrl(from: number, to: number): string {
   return url(
     "TournamentResults",
     PLACE_FIELDS,
-    `Date >= ${quoted(dayStamp(from))} AND Date <= ${quoted(dayStamp(to))}`,
+    `Date >= ${quoted(isoDay(from))} AND Date <= ${quoted(isoDay(to))}`,
     "OverviewPage,Place_Number",
   );
 }

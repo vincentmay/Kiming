@@ -14,6 +14,7 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 import { patchShown } from "./changes";
 import { fingerprint, numbered, readDigests } from "./ingest";
 import { match } from "./validators";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * The maps of the Counter-Strike Majors, from Wikipedia: which map each game was played on and
@@ -28,7 +29,6 @@ import { match } from "./validators";
  * the last run causes no write at all.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 /** Wikipedia is asked one question at a time, with a breath between. */
 const BREATH = 1500;
 /** Search results looked at, one article each, before an event is said to have none. */
@@ -256,7 +256,7 @@ export const sync = internalAction({
   handler: async (ctx) => {
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const now = Date.now();
-    const today = new Date(now).toISOString().slice(0, 10);
+    const today = isoDay(now);
     const list: Event[] = await ctx.runQuery(internal.wikipedia.events, {});
     // What was found and handed over before, for every event at once.
     const held: Record<string, string> = await readDigests(ctx, SCOPE);

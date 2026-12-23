@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, internalMutation } from "./_generated/server";
+import { HOUR, MINUTE } from "@bearing/domain/days";
 
 /**
  * What happens when a Rocket League match ends: the jobs that fill in its games are booked,
@@ -12,9 +13,6 @@ import { type MutationCtx, internalMutation } from "./_generated/server";
  * - ballchasing.com, for every player's line (`ballchasing.enrich`): three hours on, once the
  *   replays are likely uploaded, then not again for three hours.
  */
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
 
 /** Book a job at `at` unless one is booked from `since` on; returns whether it was booked. */
 async function book(ctx: MutationCtx, key: string, at: number, since: number) {

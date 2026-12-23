@@ -6,6 +6,7 @@ import { assemble } from "./calendars";
 import { webhook as clerkWebhook } from "./clerk";
 import { worldChanges, worldSnapshot } from "./edge";
 import { page as seoPage, sitemap } from "./seoHttp";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * What the backend answers at plain addresses, outside the app: calendars, as iCalendar files.
@@ -27,7 +28,6 @@ import { page as seoPage, sitemap } from "./seoHttp";
  */
 
 const http = httpRouter();
-const DAY = 24 * 60 * 60 * 1000;
 
 const KINDS = { team: "team", player: "player", event: "tournament" } as const;
 const PATH = /^\/ics\/(team|player|event|me|match)\/([^/]+)\.ics$/;

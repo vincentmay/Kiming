@@ -15,6 +15,7 @@ import { type MatchView, sidesKnown } from "~/view/match";
 import { orgById } from "~/view/orgs";
 import { plainName } from "~/view/side";
 import { capital } from "~/view/words";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /*
  * Live answers three questions, in this order: what is on now, what is next, and what just
@@ -22,10 +23,6 @@ import { capital } from "~/view/words";
  * row of tiles that put their match on the card. Then the matches still to come, a day at a
  * time, with the latest results beside them.
  */
-
-export const HOUR = 60 * 60_000;
-
-export const DAY = 24 * HOUR;
 
 export const matchesOf = (item: Listed): Match[] =>
   item.kind === "match" ? [item.match] : item.matches;

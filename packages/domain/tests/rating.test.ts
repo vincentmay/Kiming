@@ -1,9 +1,9 @@
+import { WEEK } from "../src/days.ts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   GLICKO_START,
   Ladder,
   RECENT,
-  WEEK,
   type SeriesResult,
   confident,
   idle,

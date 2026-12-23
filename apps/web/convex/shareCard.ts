@@ -22,6 +22,7 @@ import { CLUB_ORGS, SEASONS, type Season, clubKey, seasonById } from "@bearing/d
 import { type ShareKind, pictureUrl, standingUrl } from "@bearing/domain/share";
 import type { QueryCtx } from "./_generated/server";
 import { stored } from "./meetings";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /** One side of a match, or the one a page is about. */
 export interface ShareFace {
@@ -98,9 +99,9 @@ export const LOOK = "jpeg-3";
 export const TICK = 10 * 60_000;
 
 /** Three hours: a match still marked as to come this long after its time is taken as delayed. */
-export const LATE = 3 * 3_600_000;
+export const LATE = 3 * HOUR;
 /** How far ahead a team's next match is looked for. */
-const AHEAD = 21 * 86_400_000;
+const AHEAD = 21 * DAY;
 const STAFF = /coach|manager|analyst/i;
 /** League's positions, top to support: how its line-ups are written. */
 const POSITIONS = ["top", "jun", "jng", "mid", "bot", "adc", "sup"];
@@ -660,11 +661,7 @@ async function tournamentCard(r: Reader, id: string): Promise<ShareCard | null> 
   if (!t) return null;
   const discipline = await r.discipline(t.discipline);
   const state =
-    r.now < Date.parse(t.start)
-      ? "upcoming"
-      : r.now > Date.parse(t.end) + 86_400_000
-        ? "final"
-        : "live";
+    r.now < Date.parse(t.start) ? "upcoming" : r.now > Date.parse(t.end) + DAY ? "final" : "live";
   const place = t.location
     ? [...new Set([t.location.city, countryName(t.location.country) ?? t.location.country])]
         .filter(Boolean)
@@ -1036,7 +1033,7 @@ async function rankingCard(r: Reader, id: string): Promise<ShareCard | null> {
 function seasonNow(season: Season, now: number) {
   const steps = season.steps.filter((s) => !s.hidden);
   const at = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
-  const current = steps.find((s) => at(s.start) <= now && now < at(s.end) + 86_400_000);
+  const current = steps.find((s) => at(s.start) <= now && now < at(s.end) + DAY);
   const next = steps.find((s) => at(s.start) > now);
   return { steps, current, next };
 }

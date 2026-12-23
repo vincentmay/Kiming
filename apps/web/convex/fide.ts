@@ -29,6 +29,7 @@ import {
 } from "./_generated/server";
 import { Refused, pause, politely } from "./lichess";
 import { fideFound, fidePlace, fidePlayer } from "./validators";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * FIDE's top chess players by standard, rapid and blitz rating: the three lists the Rankings
@@ -75,7 +76,7 @@ const WHILE_PLAYING = 8;
 /** Between two turns, so that the other chess jobs get theirs. */
 const GAP = 15_000;
 /** A refresh that has not finished in this long is let go, and the next one starts afresh. */
-const STALE = 3 * 24 * 60 * 60_000;
+const STALE = 3 * DAY;
 /** A list shorter than this does not replace a longer one: something went wrong. */
 const ENOUGH = 50;
 
@@ -364,7 +365,7 @@ export const note = internalMutation({
  * much shorter than the one before it means the refresh went wrong: the old lists stay.
  */
 async function settle(ctx: MutationCtx, found: Found[], asked: number) {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = isoDay(Date.now());
   const [standard, rapid, blitz] = LISTS.map((list) => rankOf(found, list, Date.now())) as [
     Place[],
     Place[],

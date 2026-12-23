@@ -1,13 +1,12 @@
 import { isDated, type Move, type Tenure } from "@bearing/domain";
-import { DAY, MONTH, noon } from "./dates";
-
-const SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+import { DAY_MONTH, MONTH } from "./dates";
+import { DAY, noonOf } from "@bearing/domain/days";
 
 /** "12 Mar" in the current year, "Mar 2024" before it. */
 export function dayOf(day: string, now: number): string {
   return day.startsWith(String(new Date(now).getUTCFullYear()))
-    ? SHORT.format(noon(day))
-    : MONTH.format(noon(day));
+    ? DAY_MONTH.format(noonOf(day))
+    : MONTH.format(noonOf(day));
 }
 
 /**
@@ -164,10 +163,10 @@ export function spanWords(t: Tenure, open = false): string {
   const from = !day
     ? ""
     : open
-      ? `since at least ${MONTH.format(noon(day))}`
-      : `${joinDated(t) ? "joined" : "first match"} ${MONTH.format(noon(day))}${t.fromBy === "leaguepedia" ? orEarlier(day) : ""}`;
+      ? `since at least ${MONTH.format(noonOf(day))}`
+      : `${joinDated(t) ? "joined" : "first match"} ${MONTH.format(noonOf(day))}${t.fromBy === "leaguepedia" ? orEarlier(day) : ""}`;
   const to = t.to
-    ? `${isDated(t.toBy) ? "left" : "last match"} ${MONTH.format(noon(t.to))}`
+    ? `${isDated(t.toBy) ? "left" : "last match"} ${MONTH.format(noonOf(t.to))}`
     : "still in the team";
   return [t.role, from, to].filter(Boolean).join(", ");
 }

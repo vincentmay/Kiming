@@ -49,6 +49,7 @@ import { putLineups, sameShape } from "./ingest";
 import { ask } from "./leaguepedia";
 import { placesOf, squadOf, squadPlace, squadView, squadsFromWiki } from "./squads";
 import { careerEvent, careerSpan, competitor, lineupFields, tenure } from "./validators";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * Roster history: who was in which team and when, and the moves that follow from it.
@@ -88,7 +89,6 @@ import { careerEvent, careerSpan, competitor, lineupFields, tenure } from "./val
  *                   own line-ups (a few kilobytes) and writes only stretches that changed
  */
 
-const DAY = 86_400_000;
 /** Teams worked out in one transaction. */
 const TEAMS_PER_RUN = 10;
 /** A day's chain of transactions stops here, and carries on the next day. */
@@ -118,7 +118,6 @@ const CAREER = "lpcareer:";
 const BREATH = 3000;
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 async function digestOf(ctx: QueryCtx | MutationCtx, key: string) {
   return ctx.db
@@ -251,7 +250,7 @@ export async function rebuild(ctx: MutationCtx, team: string, today: string): Pr
     .take(2000);
   const old = new Map(before.map((r) => [r.id, r]));
   const keep = new Set(fresh.map((t) => t.id));
-  const recent = dayOf(Date.parse(`${today}T00:00:00Z`) - FRESH_DAYS * DAY);
+  const recent = isoDay(Date.parse(`${today}T00:00:00Z`) - FRESH_DAYS * DAY);
   const news: Move[] = [];
   for (const t of fresh) {
     const was = old.get(t.id);
@@ -301,7 +300,7 @@ export const derive = internalMutation({
       until = row.at;
       used++;
     }
-    const today = dayOf(Date.now());
+    const today = isoDay(Date.now());
     const news: Move[] = [];
     for (const team of teams) news.push(...(await rebuild(ctx, team, today)));
     await setDigest(ctx, CURSOR, String(until));
@@ -481,9 +480,9 @@ const touchedTeam = v.object({
 async function fromWiki(
   ctx: ActionCtx,
 ): Promise<{ pages: string[]; teams: Infer<typeof touchedTeam>[] }> {
-  const today = dayOf(Date.now());
+  const today = isoDay(Date.now());
   const state = await ctx.runQuery(internal.rosters.wikiState, {});
-  const since = state.since ?? dayOf(Date.now() - 30 * DAY);
+  const since = state.since ?? isoDay(Date.now() - 30 * DAY);
   const changes = await ask<LpChange>(changesUrl(since));
   // The wiki did not answer: another day.
   if (!changes) return { pages: [], teams: [] };
@@ -545,7 +544,7 @@ export const careerState = internalQuery({
       .withIndex("by_key", (q) => q.gte("key", CAREER).lt("key", `${CAREER}￿`))
       .take(4000);
     const when = new Map(asked.map((r) => [r.key.slice(CAREER.length), r.hash]));
-    const stale = dayOf(Date.parse(`${today}T00:00:00Z`) - CAREER_DAYS * DAY);
+    const stale = isoDay(Date.parse(`${today}T00:00:00Z`) - CAREER_DAYS * DAY);
     const touched = new Set(moved);
     const order = (p: { player: string; page: string }) => {
       const day = when.get(p.player);
@@ -613,7 +612,7 @@ async function askAll<T>(address: (offset: number) => string): Promise<T[] | nul
  * left for another day; the others are written.
  */
 async function careersFromWiki(ctx: ActionCtx, moved: string[], count: number): Promise<void> {
-  const today = dayOf(Date.now());
+  const today = isoDay(Date.now());
   const wanted = await ctx.runQuery(internal.rosters.careerState, { moved, count, today });
   if (!wanted.length) return;
   const pages = wanted.map((w) => w.page);

@@ -1,6 +1,7 @@
 import type { Champion, GameResult, PlayerLine } from "../model.ts";
 import { type DotaPerfInput, whoOf } from "../performance.ts";
 import { isTeam } from "./leaguepedia.ts";
+import { HOUR } from "../days.ts";
 
 /**
  * Dota 2's professional games as OpenDota records them (api.opendota.com): who picked and
@@ -20,7 +21,7 @@ import { isTeam } from "./leaguepedia.ts";
  */
 
 export const OPENDOTA = "https://api.opendota.com/api";
-const HOURS = 60 * 60 * 1000;
+const HOURS = HOUR;
 /** How long before the series' scheduled start its first map may begin: a start moved forward. */
 const EARLY = 2 * HOURS;
 /** How long after it the first map may begin: a day's schedule running late. */

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * Invitations to make an account, at the moments an account is worth something, and never as a
@@ -16,7 +17,6 @@ export type Reason = "calendar" | "alerts" | "sync";
 /** What is open: an invitation for a reason, or the offer of alerts on this device. */
 type Asked = { kind: "invite"; reason: Reason } | { kind: "alerts" } | null;
 
-const DAY = 24 * 60 * 60 * 1000;
 /** Put aside, the invitation that follows the third follow stays away at least this long. */
 const QUIET = 30 * DAY;
 /** How many things followed on this device bring the invitation to keep them everywhere. */

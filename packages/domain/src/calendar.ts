@@ -1,4 +1,5 @@
 import type { DisciplineId, Match, Round, Stage, Tournament } from "./model.ts";
+import { DAY } from "./days.ts";
 
 /**
  * Matches as a calendar: the text of an iCalendar file (RFC 5545) that a calendar app
@@ -206,7 +207,7 @@ function day(date: string): string {
 
 /** The day after a calendar date: the end of an all-day entry is the first day it is not on. */
 function dayAfter(date: string): string {
-  const next = new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + 86_400_000);
+  const next = new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + DAY);
   return day(next.toISOString());
 }
 

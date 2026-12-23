@@ -3,6 +3,7 @@ import { type Light, type NebulaView, nebulaPicture, whenNebulaReady } from "./n
 import { usePrefs } from "~/viewer/prefs";
 import { type SkyForm, hourIn, skyCard, skyForm, skyScene } from "./drawing";
 import { useMinute } from "~/data/clock";
+import { DAY } from "@bearing/domain/days";
 
 /** The viewer's hour, in steps of five minutes: the sky changes slowly. */
 function useSkyHour(): number {
@@ -45,7 +46,7 @@ export function CardSky({
   // Gradients and filters are found by id, so each drawing on the page needs its own.
   const id = `bxc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   // Clouds and stars stand somewhere else each day.
-  const seed = 5 + (Math.floor(useMinute() / 86_400_000) % 23);
+  const seed = 5 + (Math.floor(useMinute() / DAY) % 23);
   const svg = useMemo(() => skyCard(step, { id, seed }), [step, id, seed]);
   const form = useMemo(() => skyForm(step), [step]);
   const box = useRef<HTMLDivElement>(null);

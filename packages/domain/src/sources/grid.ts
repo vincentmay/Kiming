@@ -9,6 +9,7 @@ import type {
 } from "../model.ts";
 import { isTeam } from "./leaguepedia.ts";
 import { sameTeam } from "./lolesports.ts";
+import { HOUR } from "../days.ts";
 
 /**
  * League of Legends, and since 2026-11-30 Valorant, as Riot's official esports data has them,
@@ -357,7 +358,7 @@ export interface Candidate {
 }
 
 /** How far apart a series and its match in the store may be scheduled and still be the same. */
-export const NEAR = 3 * 60 * 60 * 1000;
+export const NEAR = 3 * HOUR;
 
 /**
  * The match in the store that a GRID series is: the same two teams, scheduled closest to the

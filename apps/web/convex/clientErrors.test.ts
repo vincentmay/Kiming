@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import { KEEP_DAYS, LIMITS, NEW_PER_HOUR, REPORTS_PER_HOUR, hashOf, scrub } from "./clientErrors";
 import schema from "./schema";
+import { DAY } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 
@@ -17,7 +18,6 @@ const crash = {
 } as const;
 
 const AT = Date.parse("2026-11-30T12:00:00Z");
-const DAY = 24 * 3_600_000;
 
 afterEach(() => {
   vi.useRealTimers();

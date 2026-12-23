@@ -20,8 +20,8 @@ import {
   withTable,
 } from "../src/predict/index.ts";
 import type { Rated } from "../src/rating.ts";
+import { DAY } from "../src/days.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 1);
 
 /** Five (or `n`) players of a team, `p1`…: `squad("a", 1, 2, 3)` is a-p1, a-p2, a-p3. */

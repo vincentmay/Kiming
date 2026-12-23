@@ -1,18 +1,12 @@
 import type { Stint, Tenure } from "@bearing/domain";
 import { joinDated, startDay } from "./tenure";
-
-const MONTH_YEAR = new Intl.DateTimeFormat("en-GB", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+import { noonOf } from "@bearing/domain/days";
+import { MONTH } from "./dates";
 
 /** A month, or a year alone where it is not this one: "Mar 2026", "2019". */
 function monthOf(day: string): string {
   const year = day.slice(0, 4);
-  return year === String(new Date().getUTCFullYear())
-    ? MONTH_YEAR.format(new Date(`${day.slice(0, 10)}T12:00:00Z`))
-    : year;
+  return year === String(new Date().getUTCFullYear()) ? MONTH.format(noonOf(day)) : year;
 }
 
 /** A join a source dates, in words: "since 2019", "since Mar 2026". */

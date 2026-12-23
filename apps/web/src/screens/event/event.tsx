@@ -56,11 +56,12 @@ import { useVisit } from "~/viewer/visit";
 import { FollowEvent } from "./follow-event";
 import { hostIds, hostOf, Hosts } from "./hosts";
 import { NowStrip } from "./now-strip";
-import { byWeek, DAY, Past } from "./past";
+import { byWeek, Past } from "./past";
 import { Field, Places, placesOf } from "./places";
 import { useEventColour } from "./tint";
 import { Way } from "./way";
 import { fateOf, Line, Yours } from "./yours";
+import { DAY, noonOf } from "@bearing/domain/days";
 
 /** "Group Stage: A" under the heading "Group Stage" is "Group A". */
 function groupName(name: string, step: string): string {
@@ -244,11 +245,8 @@ export function TournamentPage({
         </span>
       )
     ) : status === "upcoming" ? (
-      <span
-        className="bx-tag"
-        data-k={Date.parse(`${start}T12:00:00Z`) - now < DAY ? "soon" : "later"}
-      >
-        Starts {until(`${start}T12:00:00Z`, now)}
+      <span className="bx-tag" data-k={noonOf(start) - now < DAY ? "soon" : "later"}>
+        Starts {until(noonOf(start), now)}
       </span>
     ) : (
       <span className="bx-tag" data-k="done">
@@ -644,7 +642,7 @@ export function TournamentPage({
               <p className="bx-e-empty">
                 {/* The last round is played on the last day; of the others no time is known. */}
                 {unpaired.id === step?.pools[0]?.stage.rounds.at(-1)?.id
-                  ? `${unpaired.name}, ${times.day(`${end}T12:00:00Z`, now)}`
+                  ? `${unpaired.name}, ${times.day(noonOf(end), now)}`
                   : unpaired.name}
                 : the pairings are not out yet.
               </p>

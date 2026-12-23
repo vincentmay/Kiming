@@ -4,12 +4,7 @@ import { dayPrecision, type PlayerStats, type Tally } from "@bearing/domain/ches
 import { Sheet } from "~/ui/sheet";
 import { at } from "~/view/history-days";
 import { count } from "~/view/words";
-
-const MONTH = new Intl.DateTimeFormat("en-GB", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+import { MONTH } from "~/view/dates";
 
 /** A month and year, or the year alone where the record has no month. */
 const monthOf = (day: string) =>

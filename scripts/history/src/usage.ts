@@ -7,6 +7,7 @@
  */
 import type { Period, Usage } from "./budget.ts";
 import { wrangler } from "./upload.ts";
+import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 
 const API = "https://api.cloudflare.com/client/v4";
 
@@ -31,7 +32,7 @@ const QUERY = `query ($account: String!, $start: Time!, $from: Date!, $lately: T
 }`;
 
 /** A bucket not measured for so long while others were is gone: they are, every half hour. */
-const GONE = 3 * 3_600_000;
+const GONE = 3 * HOUR;
 
 interface Size {
   max: { payloadSize: number; metadataSize: number };
@@ -95,8 +96,8 @@ export async function accountUsage(period: Period, cwd: string): Promise<Usage> 
     variables: {
       account,
       start: new Date(period.start).toISOString(),
-      from: new Date(period.start).toISOString().slice(0, 10),
-      lately: new Date(Date.now() - 86_400_000).toISOString(),
+      from: isoDay(period.start),
+      lately: new Date(Date.now() - DAY).toISOString(),
     },
   });
   const answer = data?.viewer.accounts[0];

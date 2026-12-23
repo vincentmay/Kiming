@@ -1,10 +1,10 @@
 import type { Tournament } from "@bearing/domain";
 import type { Times } from "./time";
+import { DAY, noonOf } from "@bearing/domain/days";
 
 /** What every list of events says of one: its name in its parts, its festival, where it stands. */
 
-const DAY = 24 * 60 * 60 * 1000;
-export const dayNumber = (date: string) => Math.round(Date.parse(`${date}T12:00:00Z`) / DAY);
+export const dayNumber = (date: string) => Math.round(noonOf(date) / DAY);
 
 /**
  * An event's name in two parts where it is one section of a series: "London Chess Classic 2026"
@@ -68,7 +68,7 @@ export function dayOf(t: Tournament, key: string, times: Times): string | undefi
   const days = dayNumber(t.end) - dayNumber(t.start) + 1;
   if (days < 2) return undefined;
   if (isSeason(t)) {
-    const end = `${t.end}T12:00:00Z`;
+    const end = noonOf(t.end);
     const year = t.end.slice(0, 4) === key.slice(0, 4) ? "" : ` ${t.end.slice(0, 4)}`;
     return `Until ${times.dayOfMonth(end)} ${times.month(end).slice(0, 3)}${year}`;
   }

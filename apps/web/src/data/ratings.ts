@@ -8,6 +8,7 @@ import { api } from "../../convex/_generated/api";
 import { inParts, reader } from "./backend";
 import { withheldOf } from "~/viewer/hidden-scores";
 import { useAtlas } from "~/data/world/atlas";
+import { DAY, WEEK } from "@bearing/domain/days";
 
 /**
  * Kiming's own team ratings: from the store, or on the sample world from the sample's own,
@@ -144,7 +145,6 @@ export function useRatingsOf(ids: string[]): {
 // what the store has today: no history, no groups, no season, and chances worked out from the
 // old ratings the way they were meant to be read.
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
 /** Weeks a strength's history reaches back on a chart. */
 const HISTORY_WEEKS = 26;
 
@@ -154,8 +154,8 @@ export { chanceOf, isStrength } from "@bearing/domain/predict";
 
 /** Monday 00:00 UTC of the week `t` falls in, as the history's points are dated. */
 function mondayOf(t: number): number {
-  const day = Math.floor(t / (24 * 60 * 60 * 1000));
-  return (day - ((day + 3) % 7)) * 24 * 60 * 60 * 1000;
+  const day = Math.floor(t / DAY);
+  return (day - ((day + 3) % 7)) * DAY;
 }
 
 /**

@@ -5,7 +5,6 @@ import type { Match, World } from "@bearing/domain";
 import { HISTORY_HOST } from "@bearing/domain/chess-history";
 import {
   bucketOf,
-  DAY,
   eventsSince,
   matchesSince,
   nextBucketAt,
@@ -19,6 +18,7 @@ import { nowMs, pinned, setClock } from "~/data/clock";
 import { askEdge, json } from "~/data/edge";
 import { readSnapshot, writeSnapshot } from "~/data/snapshot";
 import { api } from "../../../convex/_generated/api";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * The world every screen reads. It comes through TanStack Query from one of two places: the

@@ -24,6 +24,7 @@ import {
 import { sameShape } from "./ingest";
 import { ask } from "./leaguepedia";
 import { squad, squadMember, squadMove } from "./validators";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * A League team's roster as it stands now, from Leaguepedia: who is in it, in what role and
@@ -45,7 +46,6 @@ import { squad, squadMember, squadMove } from "./validators";
  *     Convex        one query, and one mutation per batch, which writes only teams that changed
  */
 
-const DAY = 86_400_000;
 const BREATH = 3000;
 /** Batches of `SQUAD_TEAMS` teams asked in one run. */
 const BATCHES = 3;
@@ -55,7 +55,6 @@ const STALE_DAYS = 7;
 const ASKED = "lpsquad:";
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 const teamRef = v.object({ id: v.string(), name: v.string(), short: v.string(), wiki: v.string() });
 type TeamRef = Infer<typeof teamRef>;
@@ -104,7 +103,7 @@ export const squadState = internalQuery({
       .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
       .take(4000);
     const events = named.sort((a, b) => b.hash.localeCompare(a.hash)).slice(0, 40);
-    const stale = dayOf(Date.parse(`${today}T00:00:00Z`) - STALE_DAYS * DAY);
+    const stale = isoDay(Date.parse(`${today}T00:00:00Z`) - STALE_DAYS * DAY);
     const waiting: { t: TeamRef; day: string }[] = [];
     for (const { key } of events) {
       const event = await ctx.db
@@ -213,7 +212,7 @@ async function askAll<T>(address: (offset: number) => string): Promise<T[] | nul
  * (`touched`). A batch whose three answers did not all come is left for another day.
  */
 export async function squadsFromWiki(ctx: ActionCtx, touched: TeamRef[]): Promise<void> {
-  const today = dayOf(Date.now());
+  const today = isoDay(Date.now());
   const since = squadSince(today);
   const queue: TeamRef[] = await ctx.runQuery(internal.squads.squadState, {
     touched,

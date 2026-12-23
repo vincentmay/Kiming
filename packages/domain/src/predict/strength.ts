@@ -36,8 +36,8 @@ import {
   forecastOf,
   tierOf,
 } from "./forecast.ts";
+import { DAY } from "../days.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
 /** How far either way a two-sided fit (`twoSided`) reads: the daily fit's own reach. */
 const TWO_SIDED_REACH = 730 * DAY;
 

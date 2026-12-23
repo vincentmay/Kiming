@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /**
  * The app's own errors, as browsers report them (src/app/errors.ts): what was thrown, where,
@@ -22,9 +23,6 @@ export const NEW_PER_HOUR = 20;
 export const KEEP_DAYS = 30;
 /** How long each part of a report may be; what is longer is cut. */
 export const LIMITS = { message: 300, frame: 200, release: 40, path: 120, agent: 40 } as const;
-
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
 
 const kind = v.union(v.literal("error"), v.literal("rejection"), v.literal("render"));
 

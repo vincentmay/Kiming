@@ -24,6 +24,7 @@ import { patchResult, result, writeResult } from "./results";
 import { disciplineId } from "./validators";
 import { HISTORY_WEEKS, REACH } from "./ratingsWalk";
 import { readDigests } from "./ingest";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * Kiming's own team ratings, from every finished series PandaScore lists for the rated games
@@ -46,7 +47,6 @@ import { readDigests } from "./ingest";
  */
 
 const BASE = "https://api.pandascore.co";
-const DAY = 24 * 60 * 60 * 1000;
 /** Requests one run of the backfill may spend, across every game. */
 const BUDGET = 120;
 /** Between two requests. */

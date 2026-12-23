@@ -4,10 +4,10 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { HOUR } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 28, 13, 10);
-const HOUR = 60 * 60 * 1000;
 
 afterEach(() => {
   vi.useRealTimers();

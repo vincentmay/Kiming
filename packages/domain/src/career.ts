@@ -1,4 +1,5 @@
 import type { Match, Tournament } from "./model.ts";
+import { DAY } from "./days.ts";
 
 /**
  * A player's whole career, as far as a source has it: every team with its dated days and the
@@ -139,7 +140,6 @@ export function isStaff(role: string | undefined): boolean {
   return !!role && !ON_STAGE.has(role.toLowerCase().trim());
 }
 
-const DAY = 86_400_000;
 const ms = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
 /**

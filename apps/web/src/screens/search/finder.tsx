@@ -21,6 +21,7 @@ import { fold, namesIn, rankOf } from "~/view/find";
 import { standIn } from "~/view/side";
 import { defined, GROUPS, type Target } from "~/parts/follow/targets";
 import { useRecents } from "~/viewer/recents";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /** Where a followable thing's page is; a game's is its rankings. */
 function hrefOf(follow: Pick<Follow, "kind" | "id">): string | undefined {
@@ -42,7 +43,7 @@ const SECOND =
 
 /** How far off an event is, in days: one under way is at hand. */
 function awayOf(t: Tournament, now: number): number {
-  const day = 24 * 60 * 60 * 1000;
+  const day = DAY;
   const from = (Date.parse(t.start) - now) / day;
   const to = (now - Date.parse(t.end) - day) / day;
   // One long over is further than one as long ahead: what is coming is looked for more.
@@ -411,8 +412,7 @@ export function Finder({
     const soon = new Map<string, number>();
     for (const m of atlas.world.matches) {
       const off = Date.parse(m.scheduledAt) - board.now;
-      if (m.status !== "live" && (m.status !== "scheduled" || off < 0 || off > 36 * 3_600_000))
-        continue;
+      if (m.status !== "live" && (m.status !== "scheduled" || off < 0 || off > 36 * HOUR)) continue;
       if (soon.get(m.tournamentId) !== 0) soon.set(m.tournamentId, m.status === "live" ? 0 : 1);
     }
     const events = of(

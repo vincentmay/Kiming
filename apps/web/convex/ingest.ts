@@ -20,6 +20,7 @@ import { hostsPart } from "@bearing/domain/organizers";
 import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
 import { competitor, lineup, match, stint, tournament } from "./validators";
+import { HOUR, MINUTE } from "@bearing/domain/days";
 
 /**
  * Where every real source writes. A source maps its answers into the canonical model and hands
@@ -29,7 +30,7 @@ import { competitor, lineup, match, stint, tournament } from "./validators";
  */
 
 /** How often an event that has not changed has the time it was last checked written. */
-export const CHECKED_EVERY = 6 * 60 * 60_000;
+export const CHECKED_EVERY = 6 * HOUR;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -430,8 +431,6 @@ export const refreshMatches = internalMutation({
     }
   },
 });
-
-const MINUTE = 60_000;
 
 /** One match of a source being played, told by the start of its id: `ps-`, `lichess-`. */
 async function oneOf(ctx: MutationCtx, prefix: string) {

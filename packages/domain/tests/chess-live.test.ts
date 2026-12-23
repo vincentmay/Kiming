@@ -15,6 +15,7 @@ import {
 } from "../src/predict/chess-live.ts";
 import { CHESS_LIVE_MODEL_NAME, CHESS_MODEL_NAME, chessChance } from "../src/predict/shown.ts";
 import { sampleChessLive } from "../src/sample/chess-live.ts";
+import { DAY } from "../src/days.ts";
 
 test("the sample: every player in the classical, rapid and overall tables, an idle one out of blitz", () => {
   const { rows, top } = sampleChessLive();
@@ -28,7 +29,6 @@ test("the sample: every player in the classical, rapid and overall tables, an id
 
 /** Kiming's live chess rating (RATINGS-V2.md §8.2–8.3, §8.6–8.7). */
 
-const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 4);
 const E = (d: number) => 1 / (1 + 10 ** (-d / 400));
 

@@ -15,7 +15,7 @@
 // from a small row of their own (`seo.coming`). Both hold the events every screen reads at once
 // (tiers S to B); a team that plays only below them has its page without its coming matches.
 import type { Match } from "@bearing/domain";
-import { DAY, eventsSince, matchSpans, matchesSince } from "@bearing/domain/freshness";
+import { eventsSince, matchSpans, matchesSince } from "@bearing/domain/freshness";
 import { SEASONS } from "@bearing/domain/seasons";
 import {
   type FrontData,
@@ -39,6 +39,7 @@ import { api, internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { LOOK_AGAIN, clockOf, isPage } from "./seo";
 import { LATE, type ShareCard, TICK, previewOf } from "./shareCard";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * Where the site answered from, as it says: the address it is known by, or a copy of it on
@@ -168,7 +169,7 @@ async function openEvents(ctx: ActionCtx, sample: number | null, now: number) {
   if (sample !== null) return [];
   return ctx.runQuery(internal.world.frameEvents, {
     since: eventsSince(now),
-    today: new Date(Math.floor(now / DAY) * DAY).toISOString().slice(0, 10),
+    today: isoDay(Math.floor(now / DAY) * DAY),
     open: true,
   });
 }
@@ -231,7 +232,7 @@ async function front(ctx: ActionCtx, path: "/" | "/schedule"): Promise<Response>
   const playing = all.live.slice(0, 40);
   const games = gamesOf(base.disciplines);
   const lines = await rows(ctx, [...playing, ...next], games, open);
-  const today = new Date(clock).toISOString().slice(0, 10);
+  const today = isoDay(clock);
   const data: FrontData = {
     disciplines: base.disciplines,
     live: lines.slice(0, playing.length),

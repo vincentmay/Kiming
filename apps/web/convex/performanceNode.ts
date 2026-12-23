@@ -13,6 +13,7 @@ import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, internalAction } from "./_generated/server";
 import { META } from "./performance";
 import type { performanceRow } from "./validators";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /**
  * "How they played", worked out once a day (PLAYER-RATINGS.md §7.2, §8.1 phase 3): every League
@@ -32,9 +33,8 @@ import type { performanceRow } from "./validators";
  * reads every map of the window once (some 10,000–25,000 rows) and writes every row.
  */
 
-const DAY = 86_400_000;
 /** Each look for new maps reaches back a little, for a write still under way at the last run. */
-const OVERLAP = 60 * 60 * 1000;
+const OVERLAP = HOUR;
 const PAGE = 400;
 const WRITE = 200;
 

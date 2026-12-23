@@ -9,7 +9,6 @@
 //
 // Beside them, kept the same way: who is in which of these matches (`fixtureSides`), and the
 // events of these weeks in short (`eventFacts`).
-import { DAY } from "@bearing/domain/freshness";
 import { seriesScore } from "@bearing/domain";
 import type { EventFacts } from "@bearing/domain/calendar";
 import type { WithoutSystemFields } from "convex/server";
@@ -17,6 +16,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, type QueryCtx, internalMutation } from "./_generated/server";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /** How far back the rows reach: past the two weeks of the calendars, which look back furthest. */
 export const KEPT = 17 * DAY;
@@ -124,7 +124,7 @@ export function factsOf(doc: Event["doc"]): EventFacts {
 }
 
 /** The first day whose events have a row. */
-const firstDay = () => new Date(Date.now() - KEPT).toISOString().slice(0, 10);
+const firstDay = () => isoDay(Date.now() - KEPT);
 
 /** An event in short, or null where it has no row: over since before the day `since`. */
 function shortEvent(

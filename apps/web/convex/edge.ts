@@ -1,15 +1,10 @@
-import {
-  DAY,
-  type WorldPart,
-  eventsSince,
-  matchSpans,
-  matchesSince,
-} from "@bearing/domain/freshness";
+import { type WorldPart, eventsSince, matchSpans, matchesSince } from "@bearing/domain/freshness";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import type { FunctionReturnType } from "convex/server";
 import { api, internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import { boardless } from "./world";
+import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
  * The snapshot of the world that Cloudflare keeps at its edge for a few minutes and hands to
@@ -57,7 +52,7 @@ export async function worldSnapshot(ctx: ActionCtx, now: number): Promise<WorldS
   }
 
   const since = eventsSince(now);
-  const today = new Date(Math.floor(now / DAY) * DAY).toISOString().slice(0, 10);
+  const today = isoDay(Math.floor(now / DAY) * DAY);
   const [events, spans] = await Promise.all([
     Promise.all([
       ctx.runQuery(internal.world.frameEvents, { since, today, open: false }),

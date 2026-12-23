@@ -1,11 +1,12 @@
 /// <reference types="vite/client" />
-import { DAY, type WorldPart, withChanges } from "@bearing/domain/freshness";
+import { type WorldPart, withChanges } from "@bearing/domain/freshness";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import { deleteShown } from "./changes";
 import type { WorldSnapshot } from "./edge";
 import schema from "./schema";
+import { DAY, MINUTE } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const sources = import.meta.glob<string>("./*.ts", {
@@ -14,7 +15,6 @@ const sources = import.meta.glob<string>("./*.ts", {
   eager: true,
 });
 const NOW = Date.UTC(2026, 10, 28, 0, 5);
-const MINUTE = 60_000;
 /** Teams, and players, the test's store may have: more than it has at first. */
 const PEOPLE = 25;
 

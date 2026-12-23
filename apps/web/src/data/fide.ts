@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
 import { askEdge, json } from "./edge";
+import { HOUR } from "@bearing/domain/days";
 
 /**
  * Chess players Bearing does not have in an event right now, from the list FIDE keeps of every
@@ -107,7 +108,7 @@ export function useFidePlayer(id: string): { player: FidePlayer | null; waiting:
     queryKey: ["fide-player", number],
     queryFn: async () => ask<Raw>(`/data/fide/player/${number}`, `${BASE}/${number}`),
     enabled: /^\d+$/.test(number),
-    staleTime: 60 * 60_000,
+    staleTime: HOUR,
   });
   return { player: data ? read(data) : null, waiting: /^\d+$/.test(number) && isPending };
 }

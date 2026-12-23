@@ -4,6 +4,7 @@ import { Disc } from "~/parts/marks/disc";
 import type { Fact } from "~/parts/people/facts";
 import { light } from "~/ui/sky/sky";
 import type { SideView } from "~/view/side";
+import { DAY, noonOf } from "@bearing/domain/days";
 
 /** The player's picture, large, lighting the card's sky in their colour. */
 /**
@@ -72,11 +73,11 @@ const BORN = new Intl.DateTimeFormat("en-GB", {
 /** A player's age as a fact that turns to the day they were born. */
 export function ageFact(born: string | undefined, now: number): Fact | undefined {
   if (!born) return undefined;
-  const years = Math.floor((now - Date.parse(born)) / (365.25 * 24 * 60 * 60 * 1000));
+  const years = Math.floor((now - Date.parse(born)) / (365.25 * DAY));
   if (!Number.isFinite(years)) return undefined;
   return {
     label: "Age",
     value: String(years),
-    alt: { label: "Born", value: BORN.format(new Date(`${born.slice(0, 10)}T12:00:00Z`)) },
+    alt: { label: "Born", value: BORN.format(noonOf(born)) },
   };
 }

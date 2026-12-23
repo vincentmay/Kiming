@@ -10,6 +10,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
 import { disciplineId } from "./validators";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * Kiming Rating v2's calibration check (RATINGS-V2.md §11.1, §12 phase 1): once a month, each
@@ -23,7 +24,6 @@ import { disciplineId } from "./validators";
  * small rows over all games) and a write of six rows.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
 /** The chances it reads: a year's. */
 const SPAN = 365 * DAY;
 const PAGE = 2000;

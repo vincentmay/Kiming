@@ -3,6 +3,7 @@ import type { Broadcast, GameResult, Match, Recording, Stage, Team, Tournament }
 import { winnerOf } from "../derive.ts";
 import { teamColors } from "./colors.ts";
 import { isTeam } from "./leaguepedia.ts";
+import { HOUR } from "../days.ts";
 
 /**
  * Rocket League brackets from start.gg, mapped into the canonical model. Nothing here fetches
@@ -361,7 +362,7 @@ export interface KnownMatch {
   games: { status: string; winner?: number; scores?: number[] }[];
 }
 
-const HOURS = 60 * 60 * 1000;
+const HOURS = HOUR;
 
 /**
  * The sets that are matches Kiming already has: the same two teams, played within twelve hours

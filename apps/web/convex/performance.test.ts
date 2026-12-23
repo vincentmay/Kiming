@@ -4,6 +4,7 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * "How they played" (`performance.ts`, `performanceNode.ts`): maps kept once, each player's row
@@ -11,7 +12,6 @@ import schema from "./schema";
  */
 
 const modules = import.meta.glob("./**/*.ts");
-const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1, 6);
 
 afterEach(() => {

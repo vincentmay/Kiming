@@ -11,6 +11,7 @@ import type { Board } from "~/view/board";
 import { AboutRatings } from "./about";
 import { RatingChart } from "./chart";
 import { TableMark } from "./marks";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * A team's Kiming rating on its page (RATINGS-V2.md §7.4, §9.3, §11.4): the rating now with how
@@ -153,7 +154,7 @@ function Against({
               : `Highest in ${new Date(high.at).getUTCFullYear()}`,
             value: String(high.rating),
             // The day it reads today is no day to name.
-            note: board.now - high.at < 86_400_000 ? "now" : day(high.at),
+            note: board.now - high.at < DAY ? "now" : day(high.at),
           },
         ]
       : []),

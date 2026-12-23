@@ -23,8 +23,8 @@ import {
 } from "~/view/live";
 import { until } from "~/view/time";
 import { counted } from "~/view/words";
-import { HOUR } from "./sections";
 import { nowIn, partOf } from "./sections";
+import { HOUR } from "@bearing/domain/days";
 
 /** When a match is, on the left of its row: live and what is being played, its time, or its day. */
 function When({ board, match }: { board: Board; match: Match }) {

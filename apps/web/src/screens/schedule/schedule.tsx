@@ -23,8 +23,7 @@ import { conditionOf, isStale } from "~/view/upcoming";
 import { counted } from "~/view/words";
 import { usePrefs } from "~/viewer/prefs";
 import { type DayFacts, type EventSpan, Month } from "./month";
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY, isoDay, noonOf } from "@bearing/domain/days";
 
 // ---------------------------------------------------------------------------------------------
 // Schedule
@@ -131,8 +130,7 @@ export function Schedule({
   const scope: (typeof SCOPES)[number]["value"] = showing === "mine" ? "mine" : "all";
   const todayKey = times.dayKey(now);
   /** The date so many days from today, as a day's key. */
-  const keyAt = (i: number) =>
-    new Date(Date.parse(`${todayKey}T12:00:00Z`) + i * DAY).toISOString().slice(0, 10);
+  const keyAt = (i: number) => isoDay(noonOf(todayKey) + i * DAY);
   const offset = asked ? dayNumber(asked) - dayNumber(todayKey) : 0;
   // Back from another day returns to today, however many days were looked at on the way there:
   // the first step away from it is kept, the next ones take its place. The month is a place of
@@ -267,8 +265,8 @@ export function Schedule({
       atlas.world.follows.filter((f) => f.kind === "tournament").map((f) => f.id),
     );
     // The month and the ends of its neighbours that the grid shows.
-    const from = new Date(at.getTime() - 24 * DAY).toISOString().slice(0, 10);
-    const to = new Date(at.getTime() + 24 * DAY).toISOString().slice(0, 10);
+    const from = isoDay(at.getTime() - 24 * DAY);
+    const to = isoDay(at.getTime() + 24 * DAY);
     const playing = new Set<string>();
     const daysOf = new Map<string, Set<string>>();
     for (const m of wanted) {
@@ -537,7 +535,7 @@ export function Schedule({
 
   // "Tomorrow" is tomorrow only while today is the day looked at: any other day gets dates.
   const startsOf = (t: Tournament) => {
-    const at = `${t.start}T12:00:00Z`;
+    const at = noonOf(t.start);
     const day = key === todayKey ? times.day(at, now) : times.date(at);
     const begun =
       t.start < todayKey ||
@@ -954,13 +952,13 @@ export function Schedule({
               agenda.size ? (
                 <>
                   {[...agenda].map(([k, list]) => {
-                    const at = `${k}T12:00:00Z`;
+                    const at = noonOf(k);
                     const said = times.day(at, now);
                     const near = /^(Today|Tomorrow|Yesterday)$/.test(said);
                     return (
                       <section key={k} className="bx-agd">
                         <h2 className="bx-agd-h">
-                          <b>{near ? said : longDay.format(Date.parse(at))}</b>
+                          <b>{near ? said : longDay.format(at)}</b>
                           <span>
                             {times.dayOfMonth(at)} {times.month(at)}
                           </span>
@@ -1034,7 +1032,7 @@ export function Schedule({
                     <div className="bx-none">
                       <p>
                         {before
-                          ? `The schedule goes back to ${times.date(`${heldFrom}T12:00:00Z`)}. Older results are on the pages of events, teams and players.`
+                          ? `The schedule goes back to ${times.date(noonOf(heldFrom))}. Older results are on the pages of events, teams and players.`
                           : untimed
                             ? "No match times are known for this day yet."
                             : game
@@ -1048,7 +1046,7 @@ export function Schedule({
                           data-k="quiet"
                           onClick={() => setOffset(dayNumber(goes) - dayNumber(todayKey), false)}
                         >
-                          {`${before ? "Go to" : last ? "Last matches:" : later ? "Next matches:" : "Next:"} ${times.day(`${goes}T12:00:00Z`, now)}`}
+                          {`${before ? "Go to" : last ? "Last matches:" : later ? "Next matches:" : "Next:"} ${times.day(noonOf(goes), now)}`}
                           <ChevronRight size={16} strokeWidth={2.4} aria-hidden />
                         </button>
                       ) : null}

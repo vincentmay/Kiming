@@ -23,6 +23,7 @@ import {
 } from "./_generated/server";
 import { patchShown } from "./changes";
 import { game } from "./validators";
+import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 
 /**
  * Every player's line of the Rocket League games Kiming shows, from the replays uploaded to
@@ -48,8 +49,6 @@ import { game } from "./validators";
  * A 429 is waited out as its `Retry-After` says, once; a second ends the run.
  */
 
-const DAY = 24 * 60 * 60_000;
-const HOUR = 60 * 60_000;
 /** Series looked at in one run. */
 const SERIES_PER_RUN = 10;
 /** Lists (group searches, a group's replays) and single replays one run may ask for. */
@@ -134,9 +133,7 @@ export const targets = internalQuery({
     const events = await ctx.db
       .query("tournaments")
       .withIndex("by_doc_discipline_and_end", (q) =>
-        q
-          .eq("doc.discipline", "rocket-league")
-          .gte("end", new Date(from).toISOString().slice(0, 10)),
+        q.eq("doc.discipline", "rocket-league").gte("end", isoDay(from)),
       )
       .take(60);
     const wanted: Doc<"matches">[] = [];

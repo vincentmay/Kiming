@@ -34,6 +34,7 @@ import {
 } from "./_generated/server";
 import { patchShown } from "./changes";
 import { fingerprint, readDigests } from "./ingest";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /**
  * Trackmania's official cups, from Nadeo's web services: Cup of the Day, Cup of the Week and the
@@ -157,7 +158,7 @@ function sessionOf(body: unknown, now: number): Session | undefined {
     access: b.accessToken,
     refresh: b.refreshToken,
     accessUntil: expiry(b.accessToken) ?? now + 55 * 60_000,
-    refreshUntil: expiry(b.refreshToken) ?? now + 23 * 60 * 60_000,
+    refreshUntil: expiry(b.refreshToken) ?? now + 23 * HOUR,
   };
 }
 
@@ -467,7 +468,7 @@ async function readCup(
   // Over and read with every driver placed; or over for a day, with what is known by then,
   // which it then stays. A division whose results still leave some without a place is read
   // again on every hourly run until then: the clock alone does not end it (`stateAt`).
-  const long = now > cup.competition.endDate * 1000 + 24 * 60 * 60_000;
+  const long = now > cup.competition.endDate * 1000 + DAY;
   next.done = placedAll(d1) || long;
   return next;
 }
@@ -538,11 +539,11 @@ const TMIO_GAP = 2000;
 /** Nadeo requests one run spends on the professional events at most. */
 const PRO_REQUESTS = 60;
 /** Events that ended longer ago than this are not read: `nadeo:pros` reads them by hand. */
-const PRO_BACK = 60 * 24 * 60 * 60_000;
+const PRO_BACK = 60 * DAY;
 /** Events that begin later than this are listed when they come closer. */
-const PRO_AHEAD = 14 * 24 * 60 * 60_000;
+const PRO_AHEAD = 14 * DAY;
 /** An event not begun is listed again after this long, for its rounds and matches. */
-const PRO_RELIST = 24 * 60 * 60_000;
+const PRO_RELIST = DAY;
 
 let tmioLast = 0;
 
@@ -660,7 +661,7 @@ async function readPro(
     drivers: mapped.tournament.participantIds.map((id) => id.replace(/^nadeo-/, "")),
     at: now,
     // Over and every match read complete; or over for a week, whatever is still missing.
-    done: (over && complete) || now > competition.endDate * 1000 + 7 * 24 * 60 * 60_000,
+    done: (over && complete) || now > competition.endDate * 1000 + 7 * DAY,
   };
 }
 
@@ -727,7 +728,7 @@ export const pros = internalAction({
     let read = 0;
     try {
       read = await readPros(ctx, run, notes, {
-        back: Math.max(1, Math.min(730, days ?? 60)) * 24 * 60 * 60_000,
+        back: Math.max(1, Math.min(730, days ?? 60)) * DAY,
         most: 200,
       });
     } catch (e) {

@@ -9,6 +9,7 @@ import type {
   Stint,
   Tournament,
 } from "./model.ts";
+import { DAY, HOUR, MINUTE, isoDay } from "./days.ts";
 
 /**
  * How the world reaches a screen, and how old each part of it may be.
@@ -25,10 +26,6 @@ import type {
  * The rules are here, apart from the app, the edge and the store, so that all three agree and
  * the tests can hold them to it.
  */
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-export const DAY = 24 * HOUR;
 
 /**
  * How long one snapshot serves. Five minutes, because:
@@ -69,7 +66,7 @@ export const MATCH_WEEKS = 45 * DAY;
 
 /** The first day whose events are read at once: the same all day, so that everyone asks alike. */
 export function eventsSince(now: number): string {
-  return new Date(Math.floor(now / DAY) * DAY - EVENT_WEEKS).toISOString().slice(0, 10);
+  return isoDay(Math.floor(now / DAY) * DAY - EVENT_WEEKS);
 }
 
 /** The first instant whose matches are read at once: the start of a day, some weeks back. */

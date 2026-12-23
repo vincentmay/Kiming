@@ -33,6 +33,7 @@ import {
 } from "./_generated/server";
 import { fingerprint, sameShape } from "./ingest";
 import { game } from "./validators";
+import { DAY, HOUR } from "@bearing/domain/days";
 
 /**
  * Riot's official League of Legends esports data, served by GRID under its Open Access
@@ -92,8 +93,6 @@ const TITLES: { game: "lol" | "valorant"; title?: string; name?: RegExp; on: () 
   { game: "valorant", name: /^valorant$/i, on: () => process.env.GRID_VALORANT === "on" },
 ];
 
-const HOUR = 60 * 60_000;
-const DAY = 24 * HOUR;
 /** Central Data allows twenty requests a minute: one every three seconds and a bit. */
 const BREATH = 3_500;
 /** A run reads at most this many pages of series. */

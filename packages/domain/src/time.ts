@@ -1,8 +1,6 @@
-/** Time helpers. All display goes through the viewer's own zone via Intl. */
+import { DAY, HOUR, MINUTE, noonOf } from "./days.ts";
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
+/** Time helpers. All display goes through the viewer's own zone via Intl. */
 
 export function ms(iso: string): number {
   return Date.parse(iso);
@@ -75,8 +73,8 @@ export function longDate(iso: string | number): string {
 }
 
 export function dateRange(start: string, end: string): string {
-  const s = new Date(`${start}T12:00:00Z`);
-  const e = new Date(`${end}T12:00:00Z`);
+  const s = new Date(noonOf(start));
+  const e = new Date(noonOf(end));
   // formatRange collapses shared parts per locale: "Nov 5 – 16", "5.–16. Nov.", "5–16 Nov".
   return new Intl.DateTimeFormat(undefined, {
     day: "numeric",

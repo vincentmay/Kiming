@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { reader } from "~/data/backend";
+import { FULL_DAY } from "~/view/dates";
 
 /**
  * How Kiming's chances have done since they began to be kept (`convex/forecasts.ts`): each
@@ -52,13 +53,6 @@ const GAMES: Record<string, string> = {
   chess: "Chess",
 };
 
-const day = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const plusMinus = (e: Estimate, scale: number, digits: number) =>
   `± ${(e.half * scale).toFixed(digits)}`;
@@ -72,7 +66,9 @@ function ScorecardView({ topic, card }: { topic: Topic; card: Card | undefined }
     <section className="bx-sc" aria-labelledby={`bx-sc-${topic}`}>
       <h3 id={`bx-sc-${topic}`}>
         Scored as it happens
-        {card?.since ? <span className="bx-sc-since">since {day.format(card.since)}</span> : null}
+        {card?.since ? (
+          <span className="bx-sc-since">since {FULL_DAY.format(card.since)}</span>
+        ) : null}
       </h3>
       <p>
         Every chance shown before a {chess ? "game" : "match"} is kept as it stood when it began,

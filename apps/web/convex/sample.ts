@@ -23,6 +23,7 @@ import {
   tenure,
   tournament,
 } from "./validators";
+import { HOUR } from "@bearing/domain/days";
 
 /**
  * The sample world, kept in the database and played forward on the server, so every open screen
@@ -41,11 +42,10 @@ const BEAT = 7200;
 const STEPS = 3;
 /** Every so many beats the whole sample is looked at, in case something was missed between. */
 const WHOLE_EVERY = 40;
-const HOUR = 60 * 60 * 1000;
 /** How long the loop keeps going after the last screen asked for it. */
 const WATCH = 90_000;
 /** After this long the sample has played itself out and starts again. */
-const STALE = 3 * 60 * 60 * 1000;
+const STALE = 3 * HOUR;
 /** A load that has not finished after this long is taken to have failed, and is started again. */
 const STUCK = 2 * 60 * 1000;
 const BATCH = 100;

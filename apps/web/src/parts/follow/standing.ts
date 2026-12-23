@@ -12,6 +12,7 @@ import { plainName } from "~/view/side";
 import type { Target } from "./targets";
 import type { Times } from "~/view/time";
 import { isStale } from "~/view/upcoming";
+import { DAY, noonOf } from "@bearing/domain/days";
 
 export function when(times: Times, at: string, now: number): string {
   const day = times.day(at, now);
@@ -67,7 +68,7 @@ export function standing(board: Board, follow: Follow): string {
   if (follow.kind === "tournament") {
     const t = atlas.tournament(follow.id);
     if (!t) return "";
-    const day = 24 * 60 * 60 * 1000;
+    const day = DAY;
     if (tournamentStatus(atlas, t, now) === "completed" || Date.parse(t.end) + day < now) {
       const won = champion(t);
       const winner = won && plainName(atlas, won) !== "TBD" ? won : undefined;
@@ -78,15 +79,15 @@ export function standing(board: Board, follow: Follow): string {
       });
       return winner ? `${month}, won by ${plainName(atlas, winner)}` : `Finished ${month}`;
     }
-    if (Date.parse(t.start) <= now) return `On now, until ${times.date(`${t.end}T12:00:00Z`)}`;
-    return `Starts ${times.date(`${t.start}T12:00:00Z`)}`;
+    if (Date.parse(t.start) <= now) return `On now, until ${times.date(noonOf(t.end))}`;
+    return `Starts ${times.date(noonOf(t.start))}`;
   }
   const last = relevant
     .filter((m) => m.status === "finished")
     .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt))[0];
   const event = last && atlas.tournamentOf(last);
   // The event is over: where they came in it, or against whom they played last.
-  if (single && last && event && Date.parse(event.end) + 24 * 60 * 60 * 1000 < now) {
+  if (single && last && event && Date.parse(event.end) + DAY < now) {
     const own = last.sides.find(
       (s) => s.competitorId && atlas.touches({ ...last, sides: [s] }, follow),
     )?.competitorId;

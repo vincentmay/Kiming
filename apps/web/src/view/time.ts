@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { type Prefs, usePrefs } from "~/viewer/prefs";
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY } from "@bearing/domain/days";
 
 function at(when: string | number): number {
   return typeof when === "number" ? when : Date.parse(when);

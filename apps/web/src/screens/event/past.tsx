@@ -3,8 +3,7 @@ import { RoundLine } from "~/parts/rows/round-line";
 import { useFold } from "~/ui/kept";
 import { ShowAll } from "~/ui/show-all";
 import type { Board } from "~/view/board";
-
-export const DAY = 86_400_000;
+import { DAY } from "@bearing/domain/days";
 
 /** Rounds played that are listed before the rest is asked for. */
 const PAST = 5;

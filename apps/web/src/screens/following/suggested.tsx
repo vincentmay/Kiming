@@ -7,8 +7,7 @@ import type { Board } from "~/view/board";
 import { dayOf } from "~/view/events";
 import { rankingLabel } from "~/view/ranking/systems";
 import { plainName, sideOf } from "~/view/side";
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY } from "@bearing/domain/days";
 
 export interface Pick {
   follow: Follow;
