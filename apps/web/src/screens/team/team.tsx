@@ -23,12 +23,13 @@ import { ShowResults } from "~/screens/event/event";
 import { rankingLabel } from "~/view/ranking-systems";
 import { useTeamHistory } from "~/data/rosters";
 import { didWin, nearest, scoreLine } from "~/view/live";
-import { useAtlas, useFollow } from "~/data/world";
+import { useAtlas, useFollow } from "~/data/world/atlas";
 import { type Board, useBoard, useWide } from "~/view/board";
 import { CompareLink } from "~/screens/compare/compare";
 import { ShowTeams, StateTag } from "~/parts/front/front";
 import { Back, Go, useVisit } from "~/parts/links";
-import { type Dot, type SideView, memberOf, sideOf } from "~/view/model";
+import type { Dot } from "~/view/dots";
+import { memberOf, sideOf, type SideView } from "~/view/side";
 import {
   SquadSection,
   TeamMoves,
@@ -46,20 +47,15 @@ import { YearByYear } from "./years";
 import { EventResults, eventsOf } from "~/parts/record/record";
 import { CardSky, light } from "~/ui/sky/sky";
 import { broadcastOf, platformOf } from "~/parts/streams/streams";
-import {
-  Disc,
-  Dots,
-  Flag,
-  Later,
-  Meta,
-  Problem,
-  Role,
-  fact,
-  positionOf,
-  revealed,
-  TopCard,
-  Waiting,
-} from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Dots } from "~/parts/score/dots";
+import { Flag } from "~/parts/marks/flag";
+import { Later, revealed } from "~/parts/score/score";
+import { fact, Meta } from "~/ui/facts";
+import { Problem } from "~/ui/problem";
+import { positionOf, Role } from "~/parts/marks/champion";
+import { TopCard } from "~/ui/sky/top-card";
+import { Waiting } from "~/ui/waiting";
 
 /** Follow or stop, in words, on a top card. Followed through the organisation: shown, not changed. */
 export function FollowButton({ follow, name }: { follow: Follow; name: string }) {

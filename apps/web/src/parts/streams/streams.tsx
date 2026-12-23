@@ -23,10 +23,10 @@ import {
 } from "react";
 import { Link } from "@tanstack/react-router";
 import { setPrefs, usePrefs } from "~/viewer/prefs";
-import { useAtlas } from "~/data/world";
+import { useAtlas } from "~/data/world/atlas";
 import { ShowAll } from "~/parts/stages/grids";
 import { nameOf as pageName } from "~/view/trail";
-import { Meta, fact } from "~/ui/ui";
+import { Meta, fact } from "~/ui/facts";
 
 /**
  * Where a match can be watched: its broadcasts while it is to come or under way, the

@@ -1,9 +1,9 @@
 import { Atlas, type Discipline } from "@bearing/domain";
 import { Check, Plus, X } from "lucide-react";
 import { useState } from "react";
-import { useAtlas, useFollow } from "~/data/world";
+import { useAtlas, useFollow } from "~/data/world/atlas";
 import { usePickInSight } from "~/parts/rows/match-row";
-import { GameIcon } from "~/ui/ui";
+import { GameIcon } from "~/parts/marks/game";
 
 /** The game the viewer narrowed Live and the schedule to, kept on this device. */
 const GAME = "kiming.live.game";

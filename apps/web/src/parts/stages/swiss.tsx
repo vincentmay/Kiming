@@ -4,8 +4,11 @@ import { ArrowUp, Check, X } from "lucide-react";
 import { scoreLine } from "~/view/live";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "~/view/board";
-import { sideOf } from "~/view/model";
-import { Disc, Later, Ping, Tick, revealed } from "~/ui/ui";
+import { sideOf } from "~/view/side";
+import { Disc } from "~/parts/marks/disc";
+import { Later, revealed } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
+import { Tick } from "~/ui/tick";
 
 /** The width an element has been given, kept up to date. Zero until it has been measured. */
 export function useWidth(ref: RefObject<HTMLElement | null>): number {

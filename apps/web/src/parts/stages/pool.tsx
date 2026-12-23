@@ -15,12 +15,18 @@ import { TreeDrawing } from "./bracket";
 import { Duel } from "~/parts/chess/duel";
 import { SeriesList } from "~/parts/chess/series";
 import { Go } from "~/parts/links";
-import { heat, keepsResults, plainName, sideOf } from "~/view/model";
+import { heat } from "~/view/rounds";
+import { keepsResults } from "~/view/match";
+import { plainName, sideOf } from "~/view/side";
 import { MatchRow, useKept, useKeptValue } from "~/parts/rows/match-row";
 import { Heat, ShowAll } from "./grids";
 import { RecordsGrid } from "./swiss";
 import { StandingsTable, boardPoints, repeated } from "./standings";
-import { Disc, Flag, Later, Ping, Waiting } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Flag } from "~/parts/marks/flag";
+import { Later } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
+import { Waiting } from "~/ui/waiting";
 import { FateMark } from "~/screens/event/way";
 
 /** A pairing on one line, for rounds with many games: who played whom, and how it stands. */

@@ -15,7 +15,7 @@ import {
   useTopRatings,
 } from "~/data/ratings";
 import { withheldOf } from "~/viewer/hidden-scores";
-import { useArchived } from "~/data/world";
+import { useArchived } from "~/data/world/archive";
 import type { Board } from "./board";
 
 /**

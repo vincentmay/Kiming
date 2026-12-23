@@ -3,8 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { Fragment, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "~/view/board";
-import { inSentence, roundLabel } from "~/view/model";
-import { Meta, Ping } from "~/ui/ui";
+import { inSentence, roundLabel } from "~/view/rounds";
+import { Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
 
 /** Where a step stands, in the small line over its name: "Now, round 4", "From Mon 30 Nov". */
 export function stepWhen(board: Board, step: Step): string {

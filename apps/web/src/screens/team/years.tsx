@@ -5,9 +5,11 @@ import { reachWords, useRecord, useYear } from "~/data/results";
 import { useFold } from "~/parts/rows/match-row";
 import type { Board } from "~/view/board";
 import { Go } from "~/parts/links";
-import { type SideView, sideOf, standIn } from "~/view/model";
+import { type SideView, sideOf, standIn } from "~/view/side";
 import { More } from "~/parts/roster/roster";
-import { Disc, Later, Meta } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Later } from "~/parts/score/score";
+import { Meta } from "~/ui/facts";
 
 /** One earlier series of a team, from its side: as the team's page lists it. */
 export interface PastSeries {

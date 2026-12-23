@@ -3,8 +3,10 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { lichessId, roundOf, useRoundGames, useWrittenGame, withLive } from "~/data/chess-live";
 import { rawOf } from "~/viewer/hidden-scores";
 import { useOfficial } from "~/data/official";
-import { useArchived, useAtlas, useDetailed, useListed, useMinute, useVeiled } from "~/data/world";
-import { type MatchView, summarize } from "./model";
+import { useArchived, useDetailed, useListed } from "~/data/world/archive";
+import { useAtlas, useVeiled } from "~/data/world/atlas";
+import { useMinute } from "~/data/clock";
+import { type MatchView, summarize } from "./match";
 import { type Times, useTimes } from "./time";
 
 export interface Board {

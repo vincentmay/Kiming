@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useMemo } from "react";
 import { useEras } from "~/data/rating-history";
 import { isRated } from "~/data/ratings";
-import { useArchived } from "~/data/world";
+import { useArchived } from "~/data/world/archive";
 import { AboutRatings } from "~/parts/ratings/about";
 import { type Board, useBoard } from "~/view/board";
 import { Mark, nameOfPlace } from "~/parts/ratings/places";
@@ -12,7 +12,10 @@ import { Back, Go } from "~/parts/links";
 import { usePickInSight } from "~/parts/rows/match-row";
 import { CardSky } from "~/ui/sky/sky";
 import { rankedGames } from "~/view/ranking-systems";
-import { GameIcon, Problem, TopCard, WaitingList } from "~/ui/ui";
+import { GameIcon } from "~/parts/marks/game";
+import { Problem } from "~/ui/problem";
+import { TopCard } from "~/ui/sky/top-card";
+import { WaitingList } from "~/ui/waiting";
 
 /**
  * A game's history: who led Kiming's rating in each year, and who stayed at #1 the longest. Both

@@ -24,14 +24,19 @@ import { lichessId, roundOf, useRoundsGames, withLive } from "~/data/chess-live"
 import { rawOf } from "~/viewer/hidden-scores";
 import { acrossOf, fit } from "./wall";
 import { bundle } from "~/view/live";
-import { useVeiled } from "~/data/world";
+import { useVeiled } from "~/data/world/atlas";
 import { type Board, useBoard } from "~/view/board";
 import { Back } from "~/parts/links";
 import { usePrevious } from "~/view/trail";
-import { type MatchView, summarize } from "~/view/model";
+import { type MatchView, summarize } from "~/view/match";
 import { ListedRow } from "~/parts/rows/match-row";
 import { Sheet } from "~/ui/sheet";
-import { Disc, EventMark, Flag, GameIcon, Ping, Waiting } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { EventMark } from "~/parts/marks/event";
+import { Flag } from "~/parts/marks/flag";
+import { GameIcon } from "~/parts/marks/game";
+import { Ping } from "~/ui/ping";
+import { Waiting } from "~/ui/waiting";
 import { ChessFocus, ChessTile, MatchFocus, MatchTile, chessResult, gameOf, leadOf } from "./tiles";
 
 /**

@@ -21,7 +21,8 @@ import { hintGame, roundWord, shownName, usePlayerHistory } from "~/data/history
 import { fideSide } from "~/screens/schedule/schedule";
 import { Sheet } from "~/ui/sheet";
 import { useKeptValue } from "~/parts/rows/match-row";
-import { Disc, Segmented } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Segmented } from "~/ui/segmented";
 
 /** Games shown at first, and added by each press of "more". */
 const PAGE = 40;

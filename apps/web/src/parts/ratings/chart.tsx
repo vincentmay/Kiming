@@ -10,7 +10,7 @@ import {
 import { useLocation } from "@tanstack/react-router";
 import type { HistoryPoint } from "~/data/rating-history";
 import { useKeptValue } from "~/parts/rows/match-row";
-import { Segmented } from "~/ui/ui";
+import { Segmented } from "~/ui/segmented";
 
 /**
  * A team's Kiming rating over its whole history (RATINGS-V2.md §9.3): the rating as it was

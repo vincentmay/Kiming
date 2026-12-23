@@ -2,7 +2,7 @@ import { Check, Contrast } from "lucide-react";
 import { useRef, useState } from "react";
 import { type HideScores, setPrefs, usePrefs } from "~/viewer/prefs";
 import { useBackCloses } from "~/ui/back-closes";
-import { useDismiss } from "~/ui/ui";
+import { useDismiss } from "~/ui/dismiss";
 
 /**
  * Hidden scores, where the viewer chooses them: the three ways (none, what they follow, all),

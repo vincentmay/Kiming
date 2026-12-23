@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { inParts, reader } from "./backend";
 import { withheldOf } from "~/viewer/hidden-scores";
-import { useAtlas } from "./world";
+import { useAtlas } from "~/data/world/atlas";
 
 /**
  * Kiming's own team ratings: from the store, or on the sample world from the sample's own,

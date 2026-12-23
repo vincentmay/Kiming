@@ -34,16 +34,18 @@ import {
 import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef } from "react";
 import { hostsOf, organizerById } from "@bearing/domain/organizers";
 import { boardOf, scoreLine } from "~/view/live";
-import { useToggleFollow } from "~/viewer/account";
+import { useToggleFollow } from "~/viewer/account/follows";
 import { isFollowing } from "~/viewer/follows";
-import { useFollow, useWorld } from "~/data/world";
+import { useFollow } from "~/data/world/atlas";
+import { useWorld } from "~/data/world/world";
 import { type Board, useBoard, useWide } from "~/view/board";
 import { leadOf } from "~/parts/front/front";
 import { Back, Go, useVisit } from "~/parts/links";
 import { Source, timeControlOf } from "~/screens/match/match";
 import { usePrefs } from "~/viewer/prefs";
-import { useHideAgain, useMarks, useReveal } from "~/data/world";
-import { type MatchView, keepsResults, plainName, sideOf } from "~/view/model";
+import { useHideAgain, useMarks, useReveal } from "~/data/world/atlas";
+import { keepsResults, type MatchView } from "~/view/match";
+import { plainName, sideOf } from "~/view/side";
 import { LeadsOfPlace } from "~/parts/stages/leads";
 import { EventParts, EventPath } from "~/parts/stages/path";
 import { ShowAll } from "~/parts/stages/grids";
@@ -55,20 +57,15 @@ import { TeamTable, boardsMissing } from "~/parts/stages/standings";
 import { until } from "~/view/time";
 import { useEventColour } from "./tint";
 import { broadcastOf, platformOf } from "~/parts/streams/streams";
-import {
-  Disc,
-  EventMark,
-  type FactIn,
-  Flag,
-  Later,
-  Meta,
-  Ping,
-  Problem,
-  TopCard,
-  Waiting,
-  fact,
-  revealed,
-} from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { EventMark } from "~/parts/marks/event";
+import { fact, type FactIn, Meta } from "~/ui/facts";
+import { Flag } from "~/parts/marks/flag";
+import { Later, revealed } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
+import { Problem } from "~/ui/problem";
+import { TopCard } from "~/ui/sky/top-card";
+import { Waiting } from "~/ui/waiting";
 import { Way } from "./way";
 
 const DAY = 86_400_000;

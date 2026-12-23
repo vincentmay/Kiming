@@ -42,15 +42,9 @@ import { FollowingExtras, Subscribe } from "~/parts/alerts/calendar";
 import { type Board, useBoard, useWide } from "~/view/board";
 import { dayNumber, dayOf, families, familyOf, isSeason, nameParts, undated } from "~/view/events";
 import { Go } from "~/parts/links";
-import {
-  type Dot,
-  type SideView,
-  fieldPlace,
-  heat,
-  inSentence,
-  plainName,
-  sideOf,
-} from "~/view/model";
+import type { Dot } from "~/view/dots";
+import { fieldPlace, plainName, sideOf, type SideView } from "~/view/side";
+import { heat, inSentence } from "~/view/rounds";
 import { orgById, orgSide, teamsOf } from "~/view/orgs";
 import { GameFollows, GamePicks, onlyGame, useGame } from "~/parts/game-picks";
 import { type DayFacts, type EventSpan, Month } from "./month";
@@ -58,21 +52,17 @@ import { MatchRow, RoundLine, conditionOf, isStale, tabSet } from "~/parts/rows/
 import { Suggestions, useSuggestions } from "~/screens/following/suggestions";
 import { CardSky } from "~/ui/sky/sky";
 import { type Times, until } from "~/view/time";
-import {
-  Disc,
-  Dots,
-  EventFace,
-  GameIcon,
-  Flag,
-  FollowStar,
-  Later,
-  type FactIn,
-  Meta,
-  Ping,
-  Tick,
-  TopCard,
-  fact,
-} from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Dots } from "~/parts/score/dots";
+import { EventFace } from "~/parts/marks/event";
+import { GameIcon } from "~/parts/marks/game";
+import { Flag } from "~/parts/marks/flag";
+import { FollowStar } from "~/parts/follow/star";
+import { Later } from "~/parts/score/score";
+import { fact, type FactIn, Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
+import { Tick } from "~/ui/tick";
+import { TopCard } from "~/ui/sky/top-card";
 import { MoveRow } from "~/parts/roster/roster";
 import { useFidePlayer } from "~/data/fide";
 

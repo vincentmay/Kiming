@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Backend } from "~/viewer/account";
+import { Backend } from "~/viewer/account/backend";
 import { reportError, watchErrors } from "~/app/errors";
 import { convexQueryClient, worldQueryFn } from "~/data/backend";
 import { routeTree } from "./routeTree.gen";

@@ -24,7 +24,7 @@ import { usePrefs } from "~/viewer/prefs";
 import { forYou, gamesOf, liveNow } from "~/view/live";
 import { useSamplePlayer } from "./sample-player";
 import { storedFollows } from "~/viewer/follows";
-import { useAtlas } from "~/data/world";
+import { useAtlas } from "~/data/world/atlas";
 import { PLACES, homeOf, moveOf, placeOf } from "./moves";
 import { sayHead } from "~/view/head";
 import { useTrail } from "~/view/trail";
@@ -35,7 +35,8 @@ import { ScoresPill } from "./scores-pill";
 import { Invitations } from "./invitations";
 import { Farewell } from "~/screens/settings/delete-account";
 import { Logo } from "~/ui/logo";
-import { AccountLink, Waiting } from "~/ui/ui";
+import { AccountLink } from "./account-link";
+import { Waiting } from "~/ui/waiting";
 
 const TABS = [
   { to: "/", label: "Live", icon: Radio },

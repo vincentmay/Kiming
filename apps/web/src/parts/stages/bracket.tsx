@@ -11,10 +11,13 @@ import { ArrowDownRight, ArrowRight } from "lucide-react";
 import { scoreLine } from "~/view/live";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Board } from "~/view/board";
-import type { SideView } from "~/view/model";
+import type { SideView } from "~/view/side";
 import { type Feed, type Placed, decided, feedsOf, plainCode } from "./bracket-feeds";
 import { useWidth } from "./swiss";
-import { Disc, Later, Ping, Tick, revealed } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Later, revealed } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
+import { Tick } from "~/ui/tick";
 import { FateMark } from "~/screens/event/way";
 
 /**

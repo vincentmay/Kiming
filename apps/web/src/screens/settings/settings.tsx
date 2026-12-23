@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, LogIn, Settings as Gear, Share, UserRound } from "lucide-react";
 import { type ReactNode, useContext, useState } from "react";
-import { type Account, useAccount, useDeleteAccount } from "~/viewer/account";
+import { type Account, useAccount } from "~/viewer/account/account";
+import { useDeleteAccount } from "~/viewer/account/delete";
 import {
   type Alerts,
   type DeviceState,
@@ -20,7 +21,8 @@ import {
   setPrefs,
   usePrefs,
 } from "~/viewer/prefs";
-import { pinned, useAtlas, useMinute } from "~/data/world";
+import { pinned, useMinute } from "~/data/clock";
+import { useAtlas } from "~/data/world/atlas";
 import { Switch, kindsFor } from "~/parts/alerts/alerts";
 import { DeleteAccountRow } from "./delete-account";
 import { HomeScreenSteps } from "~/app/invitations";
@@ -30,7 +32,8 @@ import { Sheet } from "~/ui/sheet";
 import { Back, NoData } from "~/parts/links";
 import { CardSky } from "~/ui/sky/sky";
 import { useTimes } from "~/view/time";
-import { Segmented, TopCard } from "~/ui/ui";
+import { Segmented } from "~/ui/segmented";
+import { TopCard } from "~/ui/sky/top-card";
 
 const THEMES = [
   { value: "system", label: "System" },

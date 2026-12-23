@@ -14,9 +14,13 @@ import { ChevronDown } from "lucide-react";
 import { type CSSProperties, type ReactNode, useRef } from "react";
 import type { Board } from "~/view/board";
 import { Go } from "~/parts/links";
-import { heat } from "~/view/model";
+import { heat } from "~/view/rounds";
 import { until } from "~/view/time";
-import { Disc, Flag, Later, Meta, Ping, fact } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Flag } from "~/parts/marks/flag";
+import { Later } from "~/parts/score/score";
+import { fact, Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
 
 /**
  * The end of a list that shows its first few: a press opens the rest in place, and another

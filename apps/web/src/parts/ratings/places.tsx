@@ -1,9 +1,9 @@
 import { inkFor, signatureOf } from "@bearing/domain";
 import type { Board } from "~/view/board";
-import { plainName, sideOf, standIn } from "~/view/model";
+import { plainName, sideOf, standIn } from "~/view/side";
 
 import type { Place } from "~/view/ranking-systems";
-import { Disc } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
 
 /** "The MongolZ" → "TM", "1win" → "1W": two letters for a disc. */
 function initials(name: string): string {

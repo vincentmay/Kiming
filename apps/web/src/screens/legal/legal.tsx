@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { OPERATOR, isPlaceholder } from "./operator";
 import { Back } from "~/parts/links";
 import { CardSky } from "~/ui/sky/sky";
-import { TopCard } from "~/ui/ui";
+import { TopCard } from "~/ui/sky/top-card";
 
 /** The version of the privacy policy: change it with every change to what the page says. */
 export const PRIVACY_VERSION = "22 December 2026";

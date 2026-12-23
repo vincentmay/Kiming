@@ -34,7 +34,7 @@ import { CompareLink } from "~/screens/compare/compare";
 import { ChessRatings, useRatingStrip } from "./chess-ratings";
 import { ChessHistory } from "./chess-history";
 import { Back, Go, useVisit } from "~/parts/links";
-import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "~/view/model";
+import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "~/view/side";
 import {
   More,
   SquadMoveRow,
@@ -66,7 +66,14 @@ import {
   sinceOf,
   withStintDates,
 } from "~/screens/team/team";
-import { Champ, Disc, Later, Meta, Ping, Problem, Role, TopCard, Waiting, fact } from "~/ui/ui";
+import { Champ, Role } from "~/parts/marks/champion";
+import { Disc } from "~/parts/marks/disc";
+import { Later } from "~/parts/score/score";
+import { fact, Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
+import { Problem } from "~/ui/problem";
+import { TopCard } from "~/ui/sky/top-card";
+import { Waiting } from "~/ui/waiting";
 import { rankingLabel } from "~/view/ranking-systems";
 
 /**

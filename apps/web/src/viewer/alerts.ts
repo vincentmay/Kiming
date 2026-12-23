@@ -2,7 +2,7 @@ import type { Follow } from "@bearing/domain";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
-import { accounts } from "./account";
+import { accounts } from "~/viewer/account/backend";
 
 /**
  * Alerts: push messages about what an account follows, on the devices it switches them on for

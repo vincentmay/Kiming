@@ -2,9 +2,12 @@ import { type Match, formatPoints, seriesScore } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Board } from "~/view/board";
-import type { SideView } from "~/view/model";
+import type { SideView } from "~/view/side";
 import { ShowAll } from "~/parts/stages/grids";
-import { Disc, Flag, Later, Ping } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Flag } from "~/parts/marks/flag";
+import { Later } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
 
 /** "Game 6 | Rapid" is game 6, a rapid game. */
 export function gameName(label: string, index: number): { number: string; kind?: string } {

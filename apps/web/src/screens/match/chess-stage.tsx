@@ -1,15 +1,16 @@
 import type { Match } from "@bearing/domain";
 import { Eye } from "lucide-react";
 import type { ReactNode } from "react";
-import { useAtlas, useReveal } from "~/data/world";
+import { useAtlas, useReveal } from "~/data/world/atlas";
 import type { Board } from "~/view/board";
-import type { MatchView, SideView } from "~/view/model";
+import type { MatchView } from "~/view/match";
+import type { SideView } from "~/view/side";
 import { useWrittenGame } from "~/data/chess-live";
 import { ChessGame, type Seat } from "~/parts/chess/game";
 import { openingName } from "~/parts/chess/judge";
 import { SeriesTable } from "~/parts/chess/series";
 import { useInAddress } from "~/parts/rows/match-row";
-import { Meta, fact } from "~/ui/ui";
+import { Meta, fact } from "~/ui/facts";
 
 /**
  * Chess on a match's page: one board, as large as the page allows, for the game being

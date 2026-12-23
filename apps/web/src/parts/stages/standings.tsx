@@ -14,10 +14,13 @@ import { useFold, useKeptValue } from "~/parts/rows/match-row";
 import type { Board } from "~/view/board";
 import { LeadsOfPlace } from "./leads";
 import { Go } from "~/parts/links";
-import { plainName, sideOf } from "~/view/model";
+import { plainName, sideOf } from "~/view/side";
 import { CrossTable, ShowAll } from "./grids";
 import { useWidth } from "./swiss";
-import { Disc, Flag, Ping, Segmented } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Flag } from "~/parts/marks/flag";
+import { Ping } from "~/ui/ping";
+import { Segmented } from "~/ui/segmented";
 import { FateMark } from "~/screens/event/way";
 
 /** How many rows of a long table are shown before the rest is asked for. */

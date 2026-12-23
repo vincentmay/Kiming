@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "~/data/backend";
-import { nowMs, pinned, worldQuery } from "~/data/world";
+import { nowMs, pinned } from "~/data/clock";
+import { worldQuery } from "~/data/world/load";
 
 declare global {
   interface Window {

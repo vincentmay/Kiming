@@ -4,10 +4,15 @@ import { ChevronDown, Rows3, Users } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useReducer, useState } from "react";
 import { type Listed, type Upcoming, scoreLine } from "~/view/live";
 import { type Board, useWide } from "~/view/board";
-import { type SideView, heat, plainName } from "~/view/model";
+import { plainName, type SideView } from "~/view/side";
+import { heat } from "~/view/rounds";
 import type { Times } from "~/view/time";
 import { until } from "~/view/time";
-import { Disc, Later, Meta, Ping, Tick, fact, revealed } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Later, revealed } from "~/parts/score/score";
+import { fact, Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
+import { Tick } from "~/ui/tick";
 
 /** "If Vitality beat Aurora": a match that only happens for the viewer if something else goes their way. */
 export function conditionOf(atlas: Atlas, item: Upcoming): string | undefined {

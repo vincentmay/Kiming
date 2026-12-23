@@ -17,7 +17,8 @@ import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
 import { chanceOf } from "./ratings";
-import { useArchived, pinned } from "./world";
+import { useArchived } from "~/data/world/archive";
+import { pinned } from "./clock";
 
 /**
  * Seasons on the screens: Kiming's own rules (`@bearing/domain/seasons`), the events the store

@@ -6,7 +6,9 @@ import { nameSides, prefsNow, usePrefs } from "~/viewer/prefs";
 import type { Board } from "~/view/board";
 import { MainWatch, type Watching, offersWatch, watch as play } from "~/parts/streams/streams";
 import { Go } from "~/parts/links";
-import { type MatchView, type SideView, roundNamed } from "~/view/model";
+import type { MatchView } from "~/view/match";
+import type { SideView } from "~/view/side";
+import { roundNamed } from "~/view/rounds";
 import { CardSky, light } from "~/ui/sky/sky";
 import { said } from "~/parts/chess/judge";
 import { until } from "~/view/time";
@@ -14,19 +16,13 @@ import { usePrevious } from "~/view/trail";
 import { timeControlOf } from "~/screens/match/match";
 import { MatchCalendar } from "~/parts/alerts/calendar";
 import { MatchNotify } from "~/parts/alerts/alerts";
-import {
-  Disc,
-  EventMark,
-  type FactIn,
-  Later,
-  Meta,
-  Ping,
-  Score,
-  Tick,
-  TopCard,
-  fact,
-  revealed,
-} from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { EventMark } from "~/parts/marks/event";
+import { fact, type FactIn, Meta } from "~/ui/facts";
+import { Later, revealed, Score } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
+import { Tick } from "~/ui/tick";
+import { TopCard } from "~/ui/sky/top-card";
 
 const ROOM = "(min-width: 1100px) and (min-height: 720px)";
 

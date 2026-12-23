@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { type HTMLAttributes, type ReactNode, createContext, useContext, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { visit } from "~/viewer/recents";
-import { useAtlas } from "~/data/world";
+import { useAtlas } from "~/data/world/atlas";
 import { useBarSlot } from "~/app/shell";
 import { nameOf, usePrevious } from "~/view/trail";
 

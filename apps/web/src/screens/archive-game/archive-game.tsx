@@ -12,7 +12,11 @@ import { fideSide } from "~/screens/schedule/schedule";
 import { Back } from "~/parts/links";
 import { useInAddress } from "~/parts/rows/match-row";
 import { CardSky } from "~/ui/sky/sky";
-import { Disc, Meta, Problem, TopCard, Waiting, fact } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { fact, Meta } from "~/ui/facts";
+import { Problem } from "~/ui/problem";
+import { TopCard } from "~/ui/sky/top-card";
+import { Waiting } from "~/ui/waiting";
 
 const SPEEDS: Record<string, string> = { s: "Classical", r: "Rapid", b: "Blitz" };
 

@@ -9,7 +9,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { type DeleteAccount, DeleteFailed, useFarewell } from "~/viewer/account";
+import { type DeleteAccount, DeleteFailed, useFarewell } from "~/viewer/account/delete";
 import { Sheet } from "~/ui/sheet";
 
 /** What goes with the account, in the order the viewer would miss it. */

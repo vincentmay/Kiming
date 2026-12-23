@@ -32,7 +32,12 @@ import {
   rankedGames,
   useSystems,
 } from "~/view/ranking-systems";
-import { GameIcon, Meta, Problem, Segmented, TopCard, Waiting, fact } from "~/ui/ui";
+import { GameIcon } from "~/parts/marks/game";
+import { fact, Meta } from "~/ui/facts";
+import { Problem } from "~/ui/problem";
+import { Segmented } from "~/ui/segmented";
+import { TopCard } from "~/ui/sky/top-card";
+import { Waiting } from "~/ui/waiting";
 
 export { KIMING_RATING };
 

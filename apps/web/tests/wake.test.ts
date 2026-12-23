@@ -49,7 +49,7 @@ async function loadOnce() {
   vi.resetModules();
   // By a name the type checker does not follow: the tests are checked without JSX, and the
   // world module is a .tsx file.
-  const world = "../src/data/world.js";
+  const world = "../src/data/world/load.js";
   const { loadWorld } = (await import(/* @vite-ignore */ world)) as {
     loadWorld: (client: QueryClient) => Promise<void>;
   };

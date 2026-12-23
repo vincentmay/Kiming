@@ -21,7 +21,7 @@ import {
   useState,
 } from "react";
 import { usePrefs } from "~/viewer/prefs";
-import { useNow } from "~/data/world";
+import { useNow } from "~/data/clock";
 import type { Board } from "~/view/board";
 import { Front, sideLights, useRoom } from "~/parts/front/front";
 import { CardSky } from "~/ui/sky/sky";
@@ -30,9 +30,17 @@ import { ChessGame, type Seat } from "~/parts/chess/game";
 import { chances, clock } from "~/parts/chess/judge";
 import { type Man, follow, setUp } from "~/parts/chess/men";
 import { HowItGoes } from "~/screens/match/match";
-import type { MatchView, SideView } from "~/view/model";
+import type { MatchView } from "~/view/match";
+import type { SideView } from "~/view/side";
 import { broadcastOf, platformOf } from "~/parts/streams/streams";
-import { Disc, Dots, Flag, GameIcon, Later, OnSky, Ping, Tick } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Dots } from "~/parts/score/dots";
+import { Flag } from "~/parts/marks/flag";
+import { GameIcon } from "~/parts/marks/game";
+import { Later } from "~/parts/score/score";
+import { OnSky } from "~/ui/sky/top-card";
+import { Ping } from "~/ui/ping";
+import { Tick } from "~/ui/tick";
 
 /*
  * The pieces of the multi-view: a board of chess or a match of a team game as a tile, small

@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
 import { rawOf } from "~/viewer/hidden-scores";
-import { useVeiled } from "./world";
+import { useVeiled } from "~/data/world/atlas";
 
 /**
  * The official record of League matches, from GRID (`convex/grid.ts`), laid over what the page

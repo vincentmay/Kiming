@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
 import { withheldOf } from "~/viewer/hidden-scores";
-import { pinned } from "./world";
+import { pinned } from "./clock";
 
 /**
  * An organiser's events (`hosted.ts` in the backend), with the ones the screens hold laid over

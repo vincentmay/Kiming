@@ -39,12 +39,18 @@ import { families, nameParts, undated } from "~/view/events";
 import { conditionOf, counted, pairingsOf, useKept } from "~/parts/rows/match-row";
 import { GameFollows, GamePicks, onlyGame, useGame } from "~/parts/game-picks";
 import { Go } from "~/parts/links";
-import type { MatchView } from "~/view/model";
-import { plainName, sidesKnown } from "~/view/model";
+import type { MatchView } from "~/view/match";
+import { plainName } from "~/view/side";
+import { sidesKnown } from "~/view/match";
 import { orgById } from "~/view/orgs";
 import { Moment } from "~/ui/sky/sky";
 import { until } from "~/view/time";
-import { Disc, EventFace, Later, Ping, Tick, factsOf, revealed } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { EventFace } from "~/parts/marks/event";
+import { Later, revealed } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
+import { Tick } from "~/ui/tick";
+import { factsOf } from "~/ui/facts";
 import { putWelcomeAside, welcomed } from "~/viewer/welcomed";
 
 /*

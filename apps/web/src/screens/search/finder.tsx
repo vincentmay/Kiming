@@ -7,9 +7,10 @@ import { ORGANIZERS, lettersOf } from "@bearing/domain/organizers";
 import { SEASONS } from "@bearing/domain/seasons";
 import { useFideSearch } from "~/data/fide";
 import { useRecents } from "~/viewer/recents";
-import { notableOf, useFollow, useFound } from "~/data/world";
+import { notableOf, useFound } from "~/data/world/archive";
+import { useFollow } from "~/data/world/atlas";
 import { type Board, useBoard } from "~/view/board";
-import { standIn } from "~/view/model";
+import { standIn } from "~/view/side";
 import {
   GROUPS,
   type Target,
@@ -19,7 +20,9 @@ import {
   standing,
   target,
 } from "~/screens/schedule/schedule";
-import { Disc, type FactIn, GameIcon, Meta, fact } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { fact, type FactIn, Meta } from "~/ui/facts";
+import { GameIcon } from "~/parts/marks/game";
 
 /** Where a followable thing's page is; a game's is its rankings. */
 function hrefOf(follow: Pick<Follow, "kind" | "id">): string | undefined {

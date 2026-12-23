@@ -9,19 +9,19 @@ import {
   useId,
   useState,
 } from "react";
-import {
-  type Dot,
-  type MatchView,
-  type SideView,
-  rocketClock,
-  roundDots,
-  roundSlots,
-} from "~/view/model";
-import { useAtlas } from "~/data/world";
+import { type Dot, roundDots, roundSlots } from "~/view/dots";
+import { type MatchView, rocketClock } from "~/view/match";
+import type { SideView } from "~/view/side";
+import { useAtlas } from "~/data/world/atlas";
 import { Go } from "~/parts/links";
 import { useWhole } from "~/parts/rows/match-row";
 import { gameClock } from "~/view/time";
-import { Champ, Clockline, Disc, Dots, Meta, Role, Segmented } from "~/ui/ui";
+import { Champ, Role } from "~/parts/marks/champion";
+import { Clockline } from "~/parts/score/clockline";
+import { Disc } from "~/parts/marks/disc";
+import { Dots } from "~/parts/score/dots";
+import { Meta } from "~/ui/facts";
+import { Segmented } from "~/ui/segmented";
 
 /** How much of a League game the line shows: thirty-six minutes, or more once a game runs long. */
 function lolSpan(game: GameResult): number {

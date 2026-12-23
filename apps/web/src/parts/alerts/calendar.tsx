@@ -14,18 +14,15 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  type CalendarOptions,
-  type OwnCalendar,
-  useAccount,
-  useOwnCalendar,
-} from "~/viewer/account";
+import { type CalendarOptions, type OwnCalendar, useOwnCalendar } from "~/viewer/account/calendar";
+import { useAccount } from "~/viewer/account/account";
 import { useAlerts } from "~/viewer/alerts";
 import { siteUrl } from "~/data/backend";
 import { invite } from "~/viewer/invite";
 import { Switch } from "./alerts";
 import { Sheet } from "~/ui/sheet";
-import { Segmented, useDismiss } from "~/ui/ui";
+import { Segmented } from "~/ui/segmented";
+import { useDismiss } from "~/ui/dismiss";
 
 /**
  * Calendars. An account has one: everything it follows, at one address that a calendar app

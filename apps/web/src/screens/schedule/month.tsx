@@ -3,8 +3,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type CSSProperties, useMemo, useState } from "react";
 import type { Board } from "~/view/board";
 import { Link } from "@tanstack/react-router";
-import { sideOf } from "~/view/model";
-import { Disc, GameIcon } from "~/ui/ui";
+import { sideOf } from "~/view/side";
+import { Disc } from "~/parts/marks/disc";
+import { GameIcon } from "~/parts/marks/game";
 
 const DAY = 24 * 60 * 60 * 1000;
 

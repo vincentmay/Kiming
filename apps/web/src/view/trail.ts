@@ -1,7 +1,7 @@
 import type { Atlas } from "@bearing/domain";
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { plainName } from "./model";
+import { plainName } from "./side";
 import { orgById } from "./orgs";
 import { historyName } from "~/data/history";
 

@@ -56,7 +56,7 @@ import { usePrefs } from "~/viewer/prefs";
 import { gameReachWords, useCoverage } from "~/data/results";
 import { FIRST, useRatings, useRatingsOf, useTopRatings } from "~/data/ratings";
 import { useSeasonBook, useSeasons } from "~/data/seasons";
-import { useArchived, useDetailed, useFound } from "~/data/world";
+import { useArchived, useDetailed, useFound } from "~/data/world/archive";
 import { useFold } from "~/parts/rows/match-row";
 import { AboutRatings } from "~/parts/ratings/about";
 import { type Board, useBoard } from "~/view/board";
@@ -64,7 +64,8 @@ import { fold } from "~/screens/search/finder";
 import { longDay } from "~/screens/player/chess-history";
 import { Back, Go } from "~/parts/links";
 import { fideSide } from "~/screens/schedule/schedule";
-import { type SideView, fieldPlace, memberOf, sideOf, summarize } from "~/view/model";
+import { fieldPlace, memberOf, sideOf, type SideView } from "~/view/side";
+import { summarize } from "~/view/match";
 import {
   type Org,
   answersTo,
@@ -78,19 +79,14 @@ import { More } from "~/parts/roster/roster";
 import { CardSky } from "~/ui/sky/sky";
 import { type EventLine, eventsOf, PastEvent, plain } from "~/parts/record/record";
 import { type Person, lineupOf, peopleOf, rankOf } from "~/screens/team/team";
-import {
-  Champ,
-  Disc,
-  EventFace,
-  Later,
-  Meta,
-  Ping,
-  Role,
-  TopCard,
-  Waiting,
-  fact,
-  positionOf,
-} from "~/ui/ui";
+import { Champ, positionOf, Role } from "~/parts/marks/champion";
+import { Disc } from "~/parts/marks/disc";
+import { EventFace } from "~/parts/marks/event";
+import { Later } from "~/parts/score/score";
+import { fact, Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
+import { TopCard } from "~/ui/sky/top-card";
+import { Waiting } from "~/ui/waiting";
 import { rankingLabel } from "~/view/ranking-systems";
 
 /**

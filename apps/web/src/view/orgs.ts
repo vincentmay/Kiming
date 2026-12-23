@@ -1,8 +1,8 @@
 import type { Atlas, Colors, Player, Team } from "@bearing/domain";
 import { CLUB_ORGS, SEASONS, clubKey } from "@bearing/domain/seasons";
 import { useMemo } from "react";
-import { useArchived, useFound } from "~/data/world";
-import { type SideView, inkOn, sideOf } from "./model";
+import { useArchived, useFound } from "~/data/world/archive";
+import { type SideView, inkOn, sideOf } from "./side";
 
 /**
  * Organisations across games. The store knows a few by name (`organizations`: the clubs whose

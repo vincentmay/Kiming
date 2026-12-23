@@ -9,8 +9,9 @@ import { ShellProblem, ShellWaiting } from "~/app/shell";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { NoData } from "~/parts/links";
 import { Moment } from "~/ui/sky/sky";
-import { Problem, Waiting } from "~/ui/ui";
-import { loadWorld } from "~/data/world";
+import { Problem } from "~/ui/problem";
+import { Waiting } from "~/ui/waiting";
+import { loadWorld } from "~/data/world/load";
 
 /** What a page shows, by the first part of its address, for saying what could not be loaded. */
 const THINGS: Record<string, string> = {

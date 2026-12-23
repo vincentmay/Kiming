@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef } fr
 import { type Light, type NebulaView, nebulaPicture, whenNebulaReady } from "./nebula";
 import { usePrefs } from "~/viewer/prefs";
 import { type SkyForm, hourIn, skyCard, skyForm, skyScene } from "./drawing";
-import { useMinute } from "~/data/world";
+import { useMinute } from "~/data/clock";
 
 /** The viewer's hour, in steps of five minutes: the sky changes slowly. */
 function useSkyHour(): number {

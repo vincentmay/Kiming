@@ -65,12 +65,18 @@ import { MatchRow, useFold } from "~/parts/rows/match-row";
 import { type Board, useBoard, useWide } from "~/view/board";
 import { Back, Go } from "~/parts/links";
 import { Nudges, useEdges } from "~/parts/stages/path";
-import { plainName, sideOf, standIn } from "~/view/model";
+import { plainName, sideOf, standIn } from "~/view/side";
 import { orgById, orgIdOfName } from "~/view/orgs";
 import { PoolDrawing } from "~/parts/stages/pool";
 import { ShowResults } from "~/screens/event/event";
 import { CardSky, light } from "~/ui/sky/sky";
-import { Disc, EventFace, Meta, Ping, Problem, TopCard, Waiting, WaitingList, fact } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { EventFace } from "~/parts/marks/event";
+import { fact, Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
+import { Problem } from "~/ui/problem";
+import { TopCard } from "~/ui/sky/top-card";
+import { Waiting, WaitingList } from "~/ui/waiting";
 
 /**
  * A season and what it leads to: the steps in order with the one being played lit, its table

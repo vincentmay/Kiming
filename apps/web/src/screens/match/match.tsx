@@ -33,7 +33,7 @@ import {
   teamChance,
 } from "@bearing/domain/predict";
 import { reader } from "~/data/backend";
-import { useAtlas } from "~/data/world";
+import { useAtlas } from "~/data/world/atlas";
 import { useChessLive } from "~/data/live-rating";
 import { type Rated, isPredicted } from "@bearing/domain/rating";
 import type { HistoryGame } from "@bearing/domain/chess-history";
@@ -58,33 +58,21 @@ import { ShowAll } from "~/parts/stages/grids";
 
 import { lineupOf, onBench, peopleOf } from "~/screens/team/team";
 import { CupPlaces, CupStandings, GameRow, allOf } from "./games";
-import {
-  type Dot,
-  type MatchView,
-  type SideView,
-  bestOf,
-  memberOf,
-  plainName,
-  sideOf,
-  keepsResults,
-  roundNamed,
-} from "~/view/model";
+import type { Dot } from "~/view/dots";
+import { bestOf, keepsResults, type MatchView } from "~/view/match";
+import { memberOf, plainName, sideOf, type SideView } from "~/view/side";
+import { roundNamed } from "~/view/rounds";
 import type { Times } from "~/view/time";
-import {
-  Disc,
-  Dots,
-  type FactIn,
-  FollowStar,
-  Later,
-  Meta,
-  Ping,
-  Problem,
-  Role,
-  Segmented,
-  Waiting,
-  fact,
-  positionOf,
-} from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Dots } from "~/parts/score/dots";
+import { fact, type FactIn, Meta } from "~/ui/facts";
+import { FollowStar } from "~/parts/follow/star";
+import { Later } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
+import { Problem } from "~/ui/problem";
+import { positionOf, Role } from "~/parts/marks/champion";
+import { Segmented } from "~/ui/segmented";
+import { Waiting } from "~/ui/waiting";
 
 /**
  * Where a fact comes from and when it was last checked, for every match and event: one quiet

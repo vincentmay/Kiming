@@ -11,14 +11,18 @@ import { ChevronDown, ChevronRight, Trophy } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { useHistory } from "~/data/meetings";
 import { achievements, didWin, scoreLine } from "~/view/live";
-import { useEventNamed } from "~/data/world";
+import { useEventNamed } from "~/data/world/archive";
 import { useFold } from "~/parts/rows/match-row";
 import { type Board, useWide } from "~/view/board";
 import { nameParts } from "~/view/events";
 import { Go } from "~/parts/links";
-import { fieldPlace, sideOf, standIn } from "~/view/model";
+import { fieldPlace, sideOf, standIn } from "~/view/side";
 import { More } from "~/parts/roster/roster";
-import { Disc, EventFace, Later, Meta, Ping, revealed } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { EventFace } from "~/parts/marks/event";
+import { Later, revealed } from "~/parts/score/score";
+import { Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
 
 type Past = ReturnType<typeof useHistory>[number];
 

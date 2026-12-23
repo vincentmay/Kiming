@@ -13,11 +13,19 @@ import { usePrefs } from "~/viewer/prefs";
 import { useFold } from "~/parts/rows/match-row";
 import { type Board, useBoard } from "~/view/board";
 import { Back, Go } from "~/parts/links";
-import { keepsResults, sideOf, standIn } from "~/view/model";
+import { keepsResults } from "~/view/match";
+import { sideOf, standIn } from "~/view/side";
 import { More } from "~/parts/roster/roster";
 import { CardSky } from "~/ui/sky/sky";
 import { Facts, Figures } from "~/screens/team/team";
-import { Disc, EventFace, Flag, Ping, Problem, Segmented, TopCard, WaitingList } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { EventFace } from "~/parts/marks/event";
+import { Flag } from "~/parts/marks/flag";
+import { Ping } from "~/ui/ping";
+import { Problem } from "~/ui/problem";
+import { Segmented } from "~/ui/segmented";
+import { TopCard } from "~/ui/sky/top-card";
+import { WaitingList } from "~/ui/waiting";
 
 /** Years open at first; the rest at the end of the list. */
 const YEARS = 3;

@@ -2,7 +2,7 @@ import { type Speed, SPEEDS, isActive, overallRating, ownLive } from "@bearing/d
 import { useChessLive, useChessLiveTop } from "~/data/live-rating";
 import { useFidePlayer } from "~/data/fide";
 import { withheldOf } from "~/viewer/hidden-scores";
-import { useAtlas } from "~/data/world";
+import { useAtlas } from "~/data/world/atlas";
 import { AboutRatings } from "~/parts/ratings/about";
 
 /**

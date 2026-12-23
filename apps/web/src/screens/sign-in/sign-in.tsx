@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { SignInForm, useAccount } from "~/viewer/account";
+import { SignInForm } from "~/viewer/account/sign-in-form";
+import { useAccount } from "~/viewer/account/account";
 import type { Reason } from "~/viewer/invite";
 import { useWide } from "~/view/board";
 import { Logo } from "~/ui/logo";
 import { SkyScene } from "~/ui/sky/sky";
-import { GameIcon } from "~/ui/ui";
+import { GameIcon } from "~/parts/marks/game";
 
 /** The page's sentence, for the feature the viewer came from. */
 const HEADS: Record<Reason, string> = {

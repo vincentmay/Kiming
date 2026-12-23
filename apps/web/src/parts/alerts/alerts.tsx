@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Bell, BellOff, BellRing, Clock3, Radio, Trophy } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useAccount } from "~/viewer/account";
+import { useAccount } from "~/viewer/account/account";
 import {
   type Alerts,
   type Switches,
@@ -13,9 +13,9 @@ import {
 } from "~/viewer/alerts";
 import { invite } from "~/viewer/invite";
 import { usePrefs } from "~/viewer/prefs";
-import { useFollow } from "~/data/world";
+import { useFollow } from "~/data/world/atlas";
 import { usePlaced } from "./calendar";
-import { useDismiss } from "~/ui/ui";
+import { useDismiss } from "~/ui/dismiss";
 
 /**
  * The alerts a follow can send, in the order they come. Roster moves are for teams, players and

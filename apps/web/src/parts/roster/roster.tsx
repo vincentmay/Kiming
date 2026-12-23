@@ -17,9 +17,10 @@ import { useMoves } from "~/data/rosters";
 import { useFold } from "~/parts/rows/match-row";
 import type { Board } from "~/view/board";
 import { Go } from "~/parts/links";
-import { type SideView, memberOf, plainName, sideOf } from "~/view/model";
+import { type SideView, memberOf, plainName, sideOf } from "~/view/side";
 import type { Form } from "~/screens/team/team";
-import { Disc, Role } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Role } from "~/parts/marks/champion";
 
 /**
  * Roster history on the pages: a team's moves and who played when, a player's career, and the

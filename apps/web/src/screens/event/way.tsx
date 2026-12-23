@@ -18,8 +18,10 @@ import { scoreLine } from "~/view/live";
 import type { Board } from "~/view/board";
 import { plainCode } from "~/parts/stages/bracket-feeds";
 import { Go } from "~/parts/links";
-import { plainName, sideOf } from "~/view/model";
-import { Disc, Later, Ping } from "~/ui/ui";
+import { plainName, sideOf } from "~/view/side";
+import { Disc } from "~/parts/marks/disc";
+import { Later } from "~/parts/score/score";
+import { Ping } from "~/ui/ping";
 
 /** What became of someone in a stage, as a mark: through, out, the winner. */
 export function FateMark({ fate, size = 12 }: { fate: Fate | undefined; size?: number }) {

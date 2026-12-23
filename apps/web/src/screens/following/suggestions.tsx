@@ -2,14 +2,16 @@ import { type Atlas, type Follow, tournamentStatus } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight, Plus, Star } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
-import { useFollow } from "~/data/world";
+import { useFollow } from "~/data/world/atlas";
 import type { Board } from "~/view/board";
 import { dayOf } from "~/view/events";
 import { Go } from "~/parts/links";
-import { plainName, sideOf } from "~/view/model";
+import { plainName, sideOf } from "~/view/side";
 import { useKept } from "~/parts/rows/match-row";
 import { rankingLabel } from "~/view/ranking-systems";
-import { Disc, EventFace, type FactIn, Meta, fact } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { EventFace } from "~/parts/marks/event";
+import { fact, type FactIn, Meta } from "~/ui/facts";
 
 const DAY = 24 * 60 * 60 * 1000;
 

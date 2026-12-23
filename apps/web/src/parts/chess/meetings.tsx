@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { hintGame, shownName, usePlayerHistory } from "~/data/history";
 import type { Meeting } from "~/data/meetings";
 import { eventName, longDay } from "~/screens/player/chess-history";
-import { Meta } from "~/ui/ui";
+import { Meta } from "~/ui/facts";
 
 const MAX = 5;
 const SPEEDS: Record<string, string> = { r: "Rapid", b: "Blitz" };

@@ -2,7 +2,11 @@ import { type Match, formatPoints, seriesScore, winnerOf } from "@bearing/domain
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import type { Board } from "~/view/board";
-import { Disc, Flag, Later, Meta, Ping, fact, factsOf } from "~/ui/ui";
+import { Disc } from "~/parts/marks/disc";
+import { Flag } from "~/parts/marks/flag";
+import { Later } from "~/parts/score/score";
+import { fact, factsOf, Meta } from "~/ui/facts";
+import { Ping } from "~/ui/ping";
 import { gameName } from "./series";
 
 /**

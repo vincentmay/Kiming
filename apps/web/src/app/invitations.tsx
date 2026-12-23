@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { BellRing, LogIn, Share, Star } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { accounts } from "~/viewer/account";
+import { accounts } from "~/viewer/account/backend";
 import { type Alerts, useAlerts, useDevice } from "~/viewer/alerts";
 import { type Reason, alertsOffered, dismiss, useAsked } from "~/viewer/invite";
 import { HideScoresSync } from "~/parts/alerts/alerts";
