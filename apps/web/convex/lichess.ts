@@ -37,7 +37,6 @@ import {
   unread,
   withPicture,
   readDigests,
-  sameShape,
 } from "./ingest";
 import { dueLooks, lookOf } from "./looks";
 import { hostsPart } from "@bearing/domain/organizers";
@@ -46,6 +45,10 @@ import { seasonPart } from "./seasons";
 import { competitor, match, tournament } from "./validators";
 import { recordKey } from "./world";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
+import { plain, same, sameShape } from "./lib/compare";
+import { digestOf, digestsUnder, setDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * The first real source: chess broadcasts from Lichess, which are open and free to use.
@@ -122,34 +125,19 @@ export const begin = internalMutation({
 
 async function takeTurn(ctx: MutationCtx, span: number): Promise<boolean> {
   const now = Date.now();
-  const quiet = await noteOf(ctx, QUIET);
+  const quiet = await digestOf(ctx, QUIET);
   if (Number((quiet ?? "0").split(":")[0]) > now) return false;
-  if (Number((await noteOf(ctx, BUSY)) ?? 0) > now) return false;
-  await remember(ctx, { key: BUSY, hash: String(now + span) });
+  if (Number((await digestOf(ctx, BUSY)) ?? 0) > now) return false;
+  await setDigest(ctx, BUSY, String(now + span));
   return true;
 }
 
 /** How a match stands: from its short row, or, over for longer than those reach, from itself. */
 async function statusOf(ctx: QueryCtx, id: string) {
-  const row = await ctx.db
-    .query("fixtures")
-    .withIndex("by_key", (q) => q.eq("key", id))
-    .first();
+  const row = await rowOf(ctx, "fixtures", id);
   if (row) return row.status;
-  const match = await ctx.db
-    .query("matches")
-    .withIndex("by_key", (q) => q.eq("key", id))
-    .first();
+  const match = await rowOf(ctx, "matches", id);
   return match?.doc.status;
-}
-
-/** What is noted under a key (`digests`). */
-async function noteOf(ctx: QueryCtx, key: string): Promise<string | undefined> {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  return row?.hash;
 }
 
 /** Give the turn back; after a refusal nothing is asked for a little over a minute. */
@@ -157,15 +145,15 @@ export const end = internalMutation({
   args: { refused: v.boolean() },
   returns: v.null(),
   handler: async (ctx, { refused }) => {
-    await remember(ctx, { key: BUSY, hash: "0" });
+    await setDigest(ctx, BUSY, "0");
     if (!refused) return null;
     // Turned away again soon after the last pause: Lichess is still counting, so the pause
     // doubles, up to five minutes. Otherwise a little over the minute it asks for.
     const now = Date.now();
-    const [until = 0, span = 0] = ((await noteOf(ctx, QUIET)) ?? "0").split(":").map(Number);
+    const [until = 0, span = 0] = ((await digestOf(ctx, QUIET)) ?? "0").split(":").map(Number);
     // At most five minutes: games being played are what the pause holds back.
     const next = now - until < 5 * 60_000 && span ? Math.min(span * 2, 5 * 60_000) : 70_000;
-    await remember(ctx, { key: QUIET, hash: `${now + next}:${next}` });
+    await setDigest(ctx, QUIET, `${now + next}:${next}`);
     return null;
   },
 });
@@ -178,8 +166,6 @@ async function get<T>(path: string): Promise<T | null> {
   if (!response.ok) return null;
   return (await response.json()) as T;
 }
-
-export const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
  * The written games of a round. They are an extra: a board to replay is good to have, but a
@@ -422,10 +408,7 @@ export const keepRecords = internalMutation({
   returns: v.null(),
   handler: async (ctx, { records }) => {
     for (const record of records) {
-      const row = await ctx.db
-        .query("records")
-        .withIndex("by_key", (q) => q.eq("key", record.key))
-        .first();
+      const row = await rowOf(ctx, "records", record.key);
       if (!row) await ctx.db.insert("records", record);
       else if (
         !same([row.moves, row.evals, row.clocks], [record.moves, record.evals, record.clocks])
@@ -590,20 +573,14 @@ export const left = internalQuery({
           rounds.add(roundId.slice("lichess-".length));
           continue;
         }
-        const row = await ctx.db
-          .query("matches")
-          .withIndex("by_key", (q) => q.eq("key", key))
-          .first();
+        const row = await rowOf(ctx, "matches", key);
         const games = row?.doc.games ?? [];
         const open = games.filter((game) => game.status !== "finished");
         for (const { ref } of open) if (ref) refs.push({ key, ref });
         for (const { ref } of open.length ? open : games.slice(-1))
           if (ref) rounds.add(ref.split("/")[0]!);
       }
-      const event = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const event = await rowOf(ctx, "tournaments", id);
       out.push({
         tour: id.slice("lichess-".length),
         tier: event?.doc.tier,
@@ -656,10 +633,7 @@ export const drop = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     for (const key of new Set(args.games.map((game) => game.key))) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "matches", key);
       if (!row) continue;
       const gone = new Set(args.games.filter((game) => game.key === key).map((game) => game.ref));
       const games = row.doc.games.filter((game) => !game.ref || !gone.has(game.ref));
@@ -708,10 +682,7 @@ export const gaps = internalQuery({
     }),
   ),
   handler: async (ctx, { since }) => {
-    const filled = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "filled:").lt("key", "filled:￿"))
-      .take(2000);
+    const filled = await digestsUnder(ctx, "filled:", 2000);
     const done = new Set(filled.map((row) => row.key.slice("filled:".length)));
     const events = await ctx.db
       .query("tournaments")
@@ -859,7 +830,7 @@ export async function lookAtChess(ctx: MutationCtx, looks: Doc<"looks">[]): Prom
     const look = looks.find((row) => row.key === scope) ?? (await lookOf(ctx, scope));
     const notes = [];
     for (const key of [`${scope}:play`, `${scope}:play-whole`]) {
-      const hash = await noteOf(ctx, key);
+      const hash = await digestOf(ctx, key);
       if (hash !== undefined) notes.push({ key, hash });
     }
     tours.push({ tour, rounds, from: look?.from, notes });
@@ -960,13 +931,6 @@ async function toursToLook(ctx: QueryCtx, looks: Doc<"looks">[], now: number) {
   return [...tours].map(([tour, rounds]) => ({ tour, rounds: [...rounds] }));
 }
 
-/** Drop `undefined` fields, which the database has no word for. */
-function plain<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 type TimeControl = Infer<typeof tournament>["timeControl"];
 
 /** The event's time control as read now, with the games' clock read before where this look has none. */
@@ -1010,13 +974,10 @@ export const store = internalMutation({
     notes: v.optional(v.array(v.object({ key: v.string(), hash: v.string() }))),
   },
   handler: async (ctx, args) => {
-    for (const note of args.notes ?? []) await remember(ctx, note);
+    for (const note of args.notes ?? []) await setDigest(ctx, note.key, note.hash);
     // Rewriting a row that has not changed would wake every screen for nothing.
     for (const doc of args.competitors) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", doc.id))
-        .first();
+      const row = await rowOf(ctx, "competitors", doc.id);
       if (!row) {
         await insertShown(ctx, "competitors", { key: doc.id, doc });
         await putTerms(ctx, doc);
@@ -1039,10 +1000,7 @@ export const store = internalMutation({
       }
     }
     // Pairings of rounds fetched earlier are kept: this run may have fetched other rounds.
-    const before = await ctx.db
-      .query("tournaments")
-      .withIndex("by_key", (q) => q.eq("key", args.tournament.id))
-      .first();
+    const before = await rowOf(ctx, "tournaments", args.tournament.id);
     const known = new Map(
       (before?.doc.stages[0]?.rounds ?? []).map((r) => [r.id, r.matchIds] as const),
     );
@@ -1098,19 +1056,12 @@ export const store = internalMutation({
     // Or the other way about. A game over was counted for the live rating under the row that
     // goes, and is not counted again under its new one, be that read now or at a later look.
     const countedKey = `${doc.id}:counted`;
-    const note = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", countedKey))
-      .first();
-    const counted = new Set(note?.hash.split(" ") ?? []);
+    const counted = new Set((await digestOf(ctx, countedKey))?.split(" ") ?? []);
     const were = counted.size;
     for (const stage of before?.doc.stages ?? []) {
       if (stages.has(stage.id)) continue;
       for (const id of stage.rounds.flatMap((r) => r.matchIds)) {
-        const row = await ctx.db
-          .query("matches")
-          .withIndex("by_key", (q) => q.eq("key", id))
-          .first();
+        const row = await rowOf(ctx, "matches", id);
         if (row && row.doc.stageId === stage.id) {
           for (const one of row.doc.games)
             if (one.winner !== undefined) counted.add(gameIdOf(row.doc, one));
@@ -1119,7 +1070,7 @@ export const store = internalMutation({
       }
     }
 
-    if (counted.size > were) await remember(ctx, { key: countedKey, hash: [...counted].join(" ") });
+    if (counted.size > were) await setDigest(ctx, countedKey, [...counted].join(" "));
 
     const event = doc;
     // The games over since the last read, for Kiming's live rating (`chessLive.ts`).
@@ -1133,10 +1084,7 @@ export const store = internalMutation({
       if (games.length) fed.push(...fedOf(before, { ...after, games }, event, ratings, now));
     };
     for (const m of args.matches) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", m.id))
-        .first();
+      const row = await rowOf(ctx, "matches", m.id);
       const live = m.status === "live";
       const at = Date.parse(m.scheduledAt);
       if (!row) {
@@ -1254,19 +1202,13 @@ export function droppedGames(
  */
 async function settleDropped(ctx: MutationCtx, tournamentId: string, ids: string[]) {
   if (!ids.length) return;
-  const event = await ctx.db
-    .query("tournaments")
-    .withIndex("by_key", (q) => q.eq("key", tournamentId))
-    .first();
+  const event = await rowOf(ctx, "tournaments", tournamentId);
   const listed = new Set(
     (event?.doc.stages ?? []).flatMap((stage) => stage.rounds.flatMap((r) => r.matchIds)),
   );
   for (const id of ids.slice(0, ORPHANS_AT_ONCE)) {
     if (listed.has(id)) continue;
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", id))
-      .first();
+    const row = await rowOf(ctx, "matches", id);
     if (!row || row.doc.tournamentId !== tournamentId) continue;
     let replaced = false;
     for (const sides of [row.doc.sides, [...row.doc.sides].reverse()]) {
@@ -1328,10 +1270,7 @@ export const orphans = internalMutation({
     }
     let settled = 0;
     for (const [tournamentId, ids] of byEvent) {
-      const event = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", tournamentId))
-        .first();
+      const event = await rowOf(ctx, "tournaments", tournamentId);
       // An event the store does not have cannot say which of its games it lists.
       if (!event) continue;
       const listed = new Set(event.doc.stages.flatMap((s) => s.rounds.flatMap((r) => r.matchIds)));
@@ -1348,15 +1287,6 @@ export const orphans = internalMutation({
  * better known a photograph with the name of who took it and its licence. Each player is asked
  * about once; the strongest first, a few dozen a run, one request at a time.
  */
-async function remember(ctx: MutationCtx, note: { key: string; hash: string }) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", note.key))
-    .first();
-  if (!row) await ctx.db.insert("digests", note);
-  else if (row.hash !== note.hash) await ctx.db.patch("digests", row._id, { hash: note.hash });
-}
-
 /** Nothing new, but looked at: the event says when its facts were last confirmed. */
 export const checked = internalMutation({
   args: {
@@ -1366,11 +1296,8 @@ export const checked = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { key, at, note }) => {
-    await remember(ctx, note);
-    const row = await ctx.db
-      .query("tournaments")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    await setDigest(ctx, note.key, note.hash);
+    const row = await rowOf(ctx, "tournaments", key);
     if (row)
       await patchShown(ctx, "tournaments", row, {
         doc: { ...row.doc, provenance: { ...row.doc.provenance, checkedAt: at } },
@@ -1386,11 +1313,8 @@ export const noteRounds = internalMutation({
   handler: async (ctx, { ids }) => {
     for (const id of ids) {
       const key = `round2:${id}`;
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
-      if (!row) await ctx.db.insert("digests", { key, hash: "over" });
+      if ((await digestOf(ctx, key)) === undefined)
+        await ctx.db.insert("digests", { key, hash: "over" });
     }
     return null;
   },
@@ -1448,15 +1372,9 @@ export const faceless = internalQuery({
     );
     const out: { key: string; rating: number }[] = [];
     for (const key of [...keys].slice(0, FACES_READS)) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       if (row?.doc.kind !== "player" || row.doc.image) continue;
-      const asked = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", `face:${key}`))
-        .first();
+      const asked = await rowOf(ctx, "digests", `face:${key}`);
       if (now === undefined ? !asked : faceDue(asked, now))
         out.push({ key, rating: row.doc.rating?.value ?? 0 });
     }
@@ -1471,18 +1389,9 @@ export const setFace = internalMutation({
   args: { key: v.string(), image: v.optional(v.string()), credit: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, { key, image, credit }) => {
-    const note = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", `face:${key}`))
-      .first();
-    const hash = image ? "found" : `none:${Date.now()}`;
-    if (!note) await ctx.db.insert("digests", { key: `face:${key}`, hash });
-    else await ctx.db.patch("digests", note._id, { hash });
+    await setDigest(ctx, `face:${key}`, image ? "found" : `none:${Date.now()}`);
     if (!image) return null;
-    const row = await ctx.db
-      .query("competitors")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const row = await rowOf(ctx, "competitors", key);
     if (row?.doc.kind !== "player") return null;
     const doc = withPicture(row.doc, image, credit);
     await patchShown(ctx, "competitors", row, { doc });
@@ -1638,22 +1547,13 @@ export const breadthNoted = internalQuery({
     const out: Record<string, string> = {};
     for (const id of ids.slice(0, 200))
       for (const key of [`tour:${id}`, `breadth:${id}`]) {
-        const row = await ctx.db
-          .query("digests")
-          .withIndex("by_key", (q) => q.eq("key", key))
-          .first();
-        if (row) out[key] = row.hash;
+        const hash = await digestOf(ctx, key);
+        if (hash !== undefined) out[key] = hash;
       }
-    const page = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", "breadth-page"))
-      .first();
-    if (page) out["breadth-page"] = page.hash;
-    const written = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", "historybytes"))
-      .first();
-    if (written) out.historybytes = written.hash;
+    for (const key of ["breadth-page", "historybytes"]) {
+      const hash = await digestOf(ctx, key);
+      if (hash !== undefined) out[key] = hash;
+    }
     return out;
   },
 });

@@ -23,6 +23,7 @@ import { type ShareKind, pictureUrl, standingUrl } from "@bearing/domain/share";
 import type { QueryCtx } from "./_generated/server";
 import { stored } from "./meetings";
 import { DAY, HOUR } from "@bearing/domain/days";
+import { rowOf } from "./lib/rows";
 
 /** One side of a match, or the one a page is about. */
 export interface ShareFace {
@@ -155,30 +156,21 @@ export class Reader {
 
   competitor(id: string): Promise<Competitor | undefined> {
     return this.once(`c:${id}`, async () => {
-      const row = await this.ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(this.ctx, "competitors", id);
       return row?.doc as Competitor | undefined;
     });
   }
 
   tournament(id: string): Promise<Tournament | undefined> {
     return this.once(`t:${id}`, async () => {
-      const row = await this.ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(this.ctx, "tournaments", id);
       return row?.doc as Tournament | undefined;
     });
   }
 
   match(id: string): Promise<Match | undefined> {
     return this.once(`m:${id}`, async () => {
-      const row = await this.ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(this.ctx, "matches", id);
       return row?.doc as Match | undefined;
     });
   }
@@ -207,10 +199,7 @@ export class Reader {
   /** A league's name, by PandaScore's id: "LCK". */
   league(key: string): Promise<string | undefined> {
     return this.once(`l:${key}`, async () => {
-      const row = await this.ctx.db
-        .query("leagues")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(this.ctx, "leagues", key);
       return row?.name;
     });
   }

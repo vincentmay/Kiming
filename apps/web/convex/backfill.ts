@@ -4,7 +4,6 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
   type ActionCtx,
-  type MutationCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -14,6 +13,8 @@ import { Allowance, Spent } from "./pandascore";
 import { leagueRow, putLeagueRows } from "./ratings";
 import { type Fresh, reachOf, result, writeResult } from "./results";
 import { disciplineId } from "./validators";
+import { digestOf, digestsUnder, setDigest } from "./lib/digests";
+import { pause } from "./lib/wait";
 
 /**
  * Every finished series of the six team games PandaScore covers, every year and every tier,
@@ -57,7 +58,6 @@ const PACE = 1_200;
 const RESERVE = 300;
 /** One action reads for this long, then hands what is left of the hour's share to the next. */
 const SPAN = 4 * 60_000;
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** A calendar year as PandaScore's range filter takes it. */
 export function yearRange(year: number): string {
@@ -126,10 +126,7 @@ export const cursors = internalQuery({
   args: {},
   returns: v.object({ cursors: v.record(v.string(), v.string()), census: v.optional(v.string()) }),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "backfill:").lt("key", "backfill:￿"))
-      .take(20);
+    const rows = await digestsUnder(ctx, "backfill:", 20);
     const out: Record<string, string> = {};
     let census: string | undefined;
     for (const r of rows) {
@@ -140,15 +137,6 @@ export const cursors = internalQuery({
     return { cursors: out, ...(census && { census }) };
   },
 });
-
-async function note(ctx: MutationCtx, key: string, hash: string) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  if (!row) await ctx.db.insert("digests", { key, hash });
-  else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
-}
 
 /**
  * One page of results, and the game's cursor after it, in one transaction. Without a cursor
@@ -174,17 +162,13 @@ export const putPage = internalMutation({
     if (leagues.length) await putLeagueRows(ctx, leagues);
     if (cursor !== undefined) {
       const key = `backfill:${game}`;
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
-      const was = cursorOf(row?.hash, new Date(now).getUTCFullYear());
+      const was = cursorOf(await digestOf(ctx, key), new Date(now).getUTCFullYear());
       const c: Cursor = {
         ...(JSON.parse(cursor) as Cursor),
         written: (was.written ?? 0) + added + changed,
         at: now,
       };
-      await note(ctx, key, JSON.stringify(c));
+      await setDigest(ctx, key, JSON.stringify(c));
     }
     return { added, changed };
   },
@@ -196,13 +180,9 @@ export const putFailed = internalMutation({
   returns: v.null(),
   handler: async (ctx, { game, cursor }) => {
     const key = `backfill:${game}`;
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
-    const was = cursorOf(row?.hash, new Date().getUTCFullYear());
+    const was = cursorOf(await digestOf(ctx, key), new Date().getUTCFullYear());
     const c = JSON.parse(cursor) as Cursor;
-    await note(ctx, key, JSON.stringify({ ...c, written: was.written, at: was.at }));
+    await setDigest(ctx, key, JSON.stringify({ ...c, written: was.written, at: was.at }));
     return null;
   },
 });
@@ -401,10 +381,7 @@ export const state = internalQuery({
     hoursLeft: v.optional(v.number()),
   }),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "backfill:").lt("key", "backfill:￿"))
-      .take(20);
+    const rows = await digestsUnder(ctx, "backfill:", 20);
     const census = parseCensus(rows.find((r) => r.key === "backfill:census")?.hash);
     const thisYear = new Date().getUTCFullYear();
     let sum = 0;
@@ -460,11 +437,7 @@ export const coverage = query({
   args: { game: disciplineId },
   returns: v.union(v.null(), v.object({ from: v.number(), done: v.boolean() })),
   handler: async (ctx, { game }) => {
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", `backfill:${game}`))
-      .first();
-    return reachOf(row?.hash) ?? null;
+    return reachOf(await digestOf(ctx, `backfill:${game}`)) ?? null;
   },
 });
 
@@ -473,7 +446,7 @@ export const putCensus = internalMutation({
   args: { census: v.string() },
   returns: v.null(),
   handler: async (ctx, { census }) => {
-    await note(ctx, "backfill:census", census);
+    await setDigest(ctx, "backfill:census", census);
     return null;
   },
 });

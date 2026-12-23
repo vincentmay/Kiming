@@ -12,6 +12,10 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { patchShown } from "./changes";
 import { unread, withPicture } from "./ingest";
+import { AGENT } from "./lib/agent";
+import { digestOf, setDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * Pictures of players that no other source has, from Wikidata and Wikimedia Commons: chess
@@ -23,16 +27,11 @@ import { unread, withPicture } from "./ingest";
  * Wikidata asks for one query at a time and a User-Agent that names the tool; Commons the same.
  */
 
-const AGENT = {
-  "User-Agent": "Kiming/1.0 (https://kiming.vincentmay.com; non-commercial)",
-  Accept: "application/json",
-};
+const HEADERS = { ...AGENT, Accept: "application/json" };
 /** People asked about in one query, and in one run. */
 const BATCH = 200;
 const PER_RUN = 1200;
 const ASKED = "wd:";
-
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Players of one game read in one run, onwards from where the last run stopped. */
 const SCAN = 3000;
@@ -64,11 +63,7 @@ export const wanting = internalQuery({
       "r6siege",
     ] as const) {
       if (out.length >= PER_RUN) break;
-      const held = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", `${CURSOR}${game}`))
-        .first();
-      const from = Number(held?.hash ?? 0);
+      const from = Number((await digestOf(ctx, `${CURSOR}${game}`)) ?? 0);
       const rows = ctx.db
         .query("competitors")
         .withIndex("by_doc_discipline", (q) =>
@@ -90,10 +85,7 @@ export const wanting = internalQuery({
                 return page ? { key, kind: "liquipedia", id: page } : null;
               })();
         if (!wanted) continue;
-        const asked = await ctx.db
-          .query("digests")
-          .withIndex("by_key", (q) => q.eq("key", `${ASKED}${key}`))
-          .first();
+        const asked = await rowOf(ctx, "digests", `${ASKED}${key}`);
         if (!asked) out.push(wanted);
       }
       if (reached !== from) cursors.push({ game, at: reached });
@@ -114,30 +106,15 @@ export const setPictures = internalMutation({
   handler: async (ctx, { found, asked, cursors }) => {
     for (const { game, at } of cursors ?? []) {
       const key = `${CURSOR}${game}`;
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
-      if (!row) await ctx.db.insert("digests", { key, hash: String(at) });
-      else await ctx.db.patch("digests", row._id, { hash: String(at) });
+      await setDigest(ctx, key, String(at));
     }
     const hit = new Map(found.map((f) => [f.key, f]));
     for (const key of asked) {
-      const note = `${ASKED}${key}`;
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", note))
-        .first();
-      const hash = hit.has(key) ? "found" : "none";
-      if (!row) await ctx.db.insert("digests", { key: note, hash });
-      else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
+      await setDigest(ctx, `${ASKED}${key}`, hit.has(key) ? "found" : "none");
     }
     const fresh: string[] = [];
     for (const { key, image, credit } of found) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       // A picture another source found is kept: Lichess's, PandaScore's.
       if (row?.doc.kind !== "player" || row.doc.image) continue;
       const doc = withPicture(row.doc, image, credit);
@@ -180,7 +157,7 @@ export const pictures = internalAction({
       const names = [...byFile.keys()];
       for (let j = 0; j < names.length; j += 50) {
         await pause(1000);
-        const info = await fetch(commonsInfoUrl(names.slice(j, j + 50)), { headers: AGENT })
+        const info = await fetch(commonsInfoUrl(names.slice(j, j + 50)), { headers: HEADERS })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null);
         if (!info?.query) return null;

@@ -14,13 +14,16 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
   type ActionCtx,
-  type MutationCtx,
   internalAction,
   internalMutation,
   internalQuery,
 } from "./_generated/server";
 import { fingerprint, readDigests } from "./ingest";
 import { DAY, HOUR } from "@bearing/domain/days";
+import { plain } from "./lib/compare";
+import { digestOf, digestsUnder, setDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * Counter-Strike 2, League of Legends, Rocket League, Valorant, Dota 2 and Rainbow Six Siege
@@ -99,16 +102,9 @@ const LOW_PER_RUN = 4;
 const LOW_RESERVE = 300;
 const CHUNK = 60;
 
-/** Drop `undefined` fields, which the database has no word for. */
-function plain<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
 function token(): string | undefined {
   return process.env.PANDASCORE_TOKEN || undefined;
 }
-
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** PandaScore has said: not now. */
 class Refused extends Error {
@@ -528,22 +524,13 @@ export const historyState = internalQuery({
     written: v.number(),
   }),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "historyq:").lt("key", "historyq:￿"))
-      .take(200);
-    const followed = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "followed:").lt("key", "followed:￿"))
-      .take(20);
-    const written = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", "historybytes"))
-      .first();
+    const rows = await digestsUnder(ctx, "historyq:", 200);
+    const followed = await digestsUnder(ctx, "followed:", 20);
+    const written = await digestOf(ctx, "historybytes");
     return {
       years: Object.fromEntries(rows.map((r) => [r.key.slice("historyq:".length), r.hash])),
       followed: followed.flatMap((r) => r.hash.split(",").filter(Boolean).map(Number)),
-      written: Number(written?.hash ?? 0),
+      written: Number(written ?? 0),
     };
   },
 });
@@ -555,31 +542,19 @@ export const historyRead = internalQuery({
   handler: async (ctx, { ids }) => {
     const out: number[] = [];
     for (const id of ids.slice(0, 4000)) {
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", `history:${id}`))
-        .first();
+      const row = await rowOf(ctx, "digests", `history:${id}`);
       if (row) out.push(id);
     }
     return out;
   },
 });
 
-async function note(ctx: MutationCtx, key: string, hash: string) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  if (!row) await ctx.db.insert("digests", { key, hash });
-  else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
-}
-
 /** A game's year, as listed afresh. */
 export const setYear = internalMutation({
   args: { year: v.string(), hash: v.string() },
   returns: v.null(),
   handler: async (ctx, { year, hash }) => {
-    await note(ctx, `historyq:${year}`, hash);
+    await setDigest(ctx, `historyq:${year}`, hash);
     return null;
   },
 });
@@ -589,21 +564,14 @@ export const historyDone = internalMutation({
   args: { year: v.string(), id: v.number(), size: v.number() },
   returns: v.null(),
   handler: async (ctx, { year, id, size }) => {
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", `historyq:${year}`))
-      .first();
-    const list = parseYear(row?.hash);
-    if (row && list)
-      await ctx.db.patch("digests", row._id, {
-        hash: JSON.stringify({ ...list, items: list.items.filter(([x]) => x !== id) }),
-      });
-    await note(ctx, `history:${id}`, "read");
-    const written = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", "historybytes"))
-      .first();
-    await note(ctx, "historybytes", String(Number(written?.hash ?? 0) + size));
+    const list = parseYear(await digestOf(ctx, `historyq:${year}`));
+    if (list) {
+      const items = list.items.filter(([x]) => x !== id);
+      await setDigest(ctx, `historyq:${year}`, JSON.stringify({ ...list, items }));
+    }
+    await setDigest(ctx, `history:${id}`, "read");
+    const written = Number((await digestOf(ctx, "historybytes")) ?? 0);
+    await setDigest(ctx, "historybytes", String(written + size));
     return null;
   },
 });

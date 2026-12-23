@@ -35,6 +35,10 @@ import {
 import { patchShown } from "./changes";
 import { fingerprint, readDigests } from "./ingest";
 import { DAY, HOUR } from "@bearing/domain/days";
+import { plain } from "./lib/compare";
+import { digestOf, digestsUnder, setDigest, dropDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * Trackmania's official cups, from Nadeo's web services: Cup of the Day, Cup of the Week and the
@@ -118,8 +122,6 @@ export function credentials() {
   return login && password ? { login, password } : undefined;
 }
 
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
 /** Wait for the gap since the last request, then send this one. */
 async function send(
   run: Run,
@@ -127,7 +129,7 @@ async function send(
   init: { method?: string; headers?: Record<string, string>; body?: string } = {},
 ): Promise<Response> {
   const wait = run.last + GAP - Date.now();
-  if (wait > 0) await sleep(wait);
+  if (wait > 0) await pause(wait);
   run.requests++;
   try {
     return await fetch(url, {
@@ -222,11 +224,7 @@ export const session = internalQuery({
   args: {},
   returns: v.union(v.string(), v.null()),
   handler: async (ctx) => {
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", SESSION))
-      .first();
-    return row?.hash ?? null;
+    return (await digestOf(ctx, SESSION)) ?? null;
   },
 });
 
@@ -305,10 +303,7 @@ export const notes = internalQuery({
   args: { kind: v.string() },
   returns: v.array(v.object({ key: v.string(), hash: v.string() })),
   handler: async (ctx, { kind }) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", `nadeo:${kind}:`).lt("key", `nadeo:${kind}:￿`))
-      .take(4000);
+    const rows = await digestsUnder(ctx, `nadeo:${kind}:`, 4000);
     return rows.map((r) => ({ key: r.key, hash: r.hash }));
   },
 });
@@ -327,18 +322,13 @@ export const named = internalQuery({
   handler: async (ctx, { keys }) => {
     const out: Record<string, string> = {};
     for (const key of keys.slice(0, 2 * DIVISION)) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       if (row?.doc.kind === "player" && !isUnnamed(row.doc.handle))
         out[key.replace(/^nadeo-/, "")] = row.doc.handle;
     }
     return out;
   },
 });
-
-const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /**
  * A cup handed to the store, piece by piece, each only where it differs from what was handed
@@ -551,7 +541,7 @@ let tmioLast = 0;
 async function tmio<T>(path: string): Promise<T | null> {
   // Never longer than the gap itself, whatever the clock did since the last request.
   const wait = Math.min(TMIO_GAP, tmioLast + TMIO_GAP - Date.now());
-  if (wait > 0) await sleep(wait);
+  if (wait > 0) await pause(wait);
   try {
     const response = await fetch(`${TMIO}${path}`, {
       headers: { "User-Agent": AGENT, Accept: "application/json" },
@@ -758,11 +748,7 @@ export const countryless = internalQuery({
   args: {},
   returns: v.object({ keys: v.array(v.string()), cursor: v.number() }),
   handler: async (ctx) => {
-    const held = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", COUNTRY_CURSOR))
-      .first();
-    const from = Number(held?.hash ?? 0) || 0;
+    const from = Number((await digestOf(ctx, COUNTRY_CURSOR)) ?? 0) || 0;
     const rows = await ctx.db
       .query("competitors")
       .withIndex("by_doc_discipline", (q) =>
@@ -774,10 +760,7 @@ export const countryless = internalQuery({
     for (const row of rows) {
       if (row.doc.kind === "player" && !row.doc.country) {
         if (keys.length >= COUNTRIES_PER_RUN) break;
-        const asked = await ctx.db
-          .query("digests")
-          .withIndex("by_key", (q) => q.eq("key", `nadeo:tmio:${row.key}`))
-          .first();
+        const asked = await rowOf(ctx, "digests", `nadeo:tmio:${row.key}`);
         if (!asked) keys.push(row.key);
       }
       cursor = row._creationTime;
@@ -792,25 +775,14 @@ export const setCountry = internalMutation({
   returns: v.null(),
   handler: async (ctx, { key, country, cursor }) => {
     if (cursor !== undefined) {
-      const held = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", COUNTRY_CURSOR))
-        .first();
-      if (!held) await ctx.db.insert("digests", { key: COUNTRY_CURSOR, hash: String(cursor) });
-      else await ctx.db.patch("digests", held._id, { hash: String(cursor) });
+      await setDigest(ctx, COUNTRY_CURSOR, String(cursor));
     }
     if (!key) return null;
     const note = `nadeo:tmio:${key}`;
-    const asked = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", note))
-      .first();
+    const asked = await rowOf(ctx, "digests", note);
     if (!asked) await ctx.db.insert("digests", { key: note, hash: country ?? "none" });
     if (!country) return null;
-    const row = await ctx.db
-      .query("competitors")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const row = await rowOf(ctx, "competitors", key);
     if (row?.doc.kind !== "player" || row.doc.country) return null;
     await patchShown(ctx, "competitors", row, { doc: { ...row.doc, country } });
     return null;
@@ -1006,11 +978,7 @@ export const forget = internalMutation({
   args: { competition: v.number() },
   returns: v.null(),
   handler: async (ctx, { competition }) => {
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", `nadeo:cup:${competition}`))
-      .first();
-    if (row) await ctx.db.delete("digests", row._id);
+    await dropDigest(ctx, `nadeo:cup:${competition}`);
     return null;
   },
 });

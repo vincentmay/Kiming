@@ -10,12 +10,13 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { caller, signedIn } from "./follows";
 import { fingerprint } from "./ingest";
 import { alertSwitches, follow } from "./validators";
 import { markOf, marksOf } from "./watchLater";
 import { type VapidKeys, pushRequest } from "./webpush";
 import { DAY, MINUTE } from "@bearing/domain/days";
+import { caller, signedIn } from "./lib/caller";
+import { rowOf } from "./lib/rows";
 
 /**
  * Alerts: a push message to the devices of whoever follows a match's team, player or event, or
@@ -317,10 +318,7 @@ export const setNotify = mutation({
       return null;
     }
     if (had.length) return null;
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", match))
-      .first();
+    const row = await rowOf(ctx, "matches", match);
     if (!row) throw new ConvexError("This match could not be found.");
     if (row.doc.status === "finished") throw new ConvexError("This match is over.");
     const now = Date.now();
@@ -332,10 +330,7 @@ export const setNotify = mutation({
     await ctx.db.insert("matchNotify", { user, key: match, at: row.at });
     // A match already under way, or late, is outside the job's window: it is looked at again
     // from now on, for what is still to come. One that has not begun is found by its time.
-    const mark = await ctx.db
-      .query("alertMatches")
-      .withIndex("by_key", (q) => q.eq("key", match))
-      .first();
+    const mark = await rowOf(ctx, "alertMatches", match);
     if (mark) {
       if (mark.next === undefined && !mark.result)
         await ctx.db.patch("alertMatches", mark._id, { next: now });
@@ -407,20 +402,14 @@ class Reader {
 
   competitor(id: string) {
     return this.once(`c:${id}`, async () => {
-      const row = await this.ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(this.ctx, "competitors", id);
       return row?.doc ?? null;
     });
   }
 
   tournament(id: string) {
     return this.once(`t:${id}`, async () => {
-      const row = await this.ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(this.ctx, "tournaments", id);
       return row?.doc ?? null;
     });
   }
@@ -686,18 +675,6 @@ export async function alertAwaited(ctx: MutationCtx, now: number): Promise<boole
   return mark !== null;
 }
 
-const fixtureByKey = (ctx: QueryCtx, key: string) =>
-  ctx.db
-    .query("fixtures")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-
-const matchByKey = (ctx: QueryCtx, key: string) =>
-  ctx.db
-    .query("matches")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-
 /**
  * Which matches are about to begin, have begun or are over, and who wants to hear it. When no
  * device has alerts switched on this is one read of one row; when nothing is about to begin and
@@ -740,7 +717,7 @@ export async function check(ctx: MutationCtx): Promise<null> {
   for (const mark of waiting) {
     marks.set(mark.key, mark);
     if (found.has(mark.key)) continue;
-    const row = await fixtureByKey(ctx, mark.key);
+    const row = await rowOf(ctx, "fixtures", mark.key);
     if (row) found.set(row.key, row);
     else await ctx.db.delete("alertMatches", mark._id);
   }
@@ -748,12 +725,7 @@ export async function check(ctx: MutationCtx): Promise<null> {
   const reader = new Reader(ctx);
   const dues: Due[] = [];
   for (const row of found.values()) {
-    const mark =
-      marks.get(row.key) ??
-      (await ctx.db
-        .query("alertMatches")
-        .withIndex("by_key", (q) => q.eq("key", row.key))
-        .first());
+    const mark = marks.get(row.key) ?? (await rowOf(ctx, "alertMatches", row.key));
     const status = row.status;
     const over = now > row.at + GIVE_UP;
     const kinds: Kind[] = [];
@@ -771,7 +743,7 @@ export async function check(ctx: MutationCtx): Promise<null> {
     }
     // First seen, or something new: who hears it, and what is still to be waited for.
     const listeners = await reader.listeners(row);
-    const match = listeners.size && kinds.length ? await matchByKey(ctx, row.key) : null;
+    const match = listeners.size && kinds.length ? await rowOf(ctx, "matches", row.key) : null;
     for (const kind of match ? kinds : [])
       for (const [user, l] of listeners) {
         if (!l.switches[kind]) continue;
@@ -813,7 +785,7 @@ export async function check(ctx: MutationCtx): Promise<null> {
     .query("matchNotify")
     .withIndex("by_at", (q) => q.lt("at", now - KEEP_MARKS))
     .take(100)) {
-    const match = await fixtureByKey(ctx, row.key);
+    const match = await rowOf(ctx, "fixtures", row.key);
     if (match && match.status !== "finished" && match.at >= now - KEEP_MARKS)
       await ctx.db.patch("matchNotify", row._id, { at: match.at });
     else await ctx.db.delete("matchNotify", row._id);

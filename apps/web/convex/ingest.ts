@@ -21,6 +21,9 @@ import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
 import { competitor, lineup, match, stint, tournament } from "./validators";
 import { HOUR, MINUTE } from "@bearing/domain/days";
+import { same, sameShape } from "./lib/compare";
+import { digestOf, digestsUnder, setDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
 
 /**
  * Where every real source writes. A source maps its answers into the canonical model and hands
@@ -31,23 +34,6 @@ import { HOUR, MINUTE } from "@bearing/domain/days";
 
 /** How often an event that has not changed has the time it was last checked written. */
 export const CHECKED_EVERY = 6 * HOUR;
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** A value with the keys of every object in it sorted, and those left undefined dropped. */
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([, x]) => x !== undefined)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, x]) => [k, canonical(x)]),
-  );
-}
-
-/** Whether two values say the same, whatever order their keys were written in. */
-export const sameShape = (a: unknown, b: unknown) => same(canonical(a), canonical(b));
 
 type Doc = Infer<typeof match>;
 
@@ -100,10 +86,7 @@ export function keepFound(
  * goes by stay among them.
  */
 export async function putTerms(ctx: MutationCtx, doc: Infer<typeof competitor>) {
-  const row = await ctx.db
-    .query("finds")
-    .withIndex("by_key", (q) => q.eq("key", doc.id))
-    .first();
+  const row = await rowOf(ctx, "finds", doc.id);
   // A person of note keeps the other names they go by (`history:loadPlayers`).
   const terms = searchTerms(doc, row?.person?.aka);
   if (!row) await ctx.db.insert("finds", { key: doc.id, terms });
@@ -203,10 +186,7 @@ export const digestList = internalQuery({
   args: { scope: v.string() },
   returns: v.array(v.object({ key: v.string(), hash: v.string() })),
   handler: async (ctx, { scope }) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", `${scope}:`).lt("key", `${scope}:\uffff`))
-      .take(8000);
+    const rows = await digestsUnder(ctx, `${scope}:`, 8000);
     // Notes past the cap read as never written: what they stand for is fetched again.
     if (rows.length === 8000) console.warn(`digests: ${scope} holds 8000 notes or more`);
     return rows.map((r) => ({ key: r.key, hash: r.hash }));
@@ -220,11 +200,8 @@ export const digestsOf = internalQuery({
   handler: async (ctx, { keys }) => {
     const out = [];
     for (const key of new Set(keys)) {
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
-      if (row) out.push({ key, hash: row.hash });
+      const hash = await digestOf(ctx, key);
+      if (hash !== undefined) out.push({ key, hash });
     }
     return out;
   },
@@ -274,19 +251,11 @@ export const put = internalMutation({
     const minor = args.minor || undefined;
     if (args.digest) {
       const { key, hash } = args.digest;
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
-      if (!row) await ctx.db.insert("digests", { key, hash });
-      else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
+      await setDigest(ctx, key, hash);
     }
     const fresh: string[] = [];
     for (const doc of args.competitors ?? []) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", doc.id))
-        .first();
+      const row = await rowOf(ctx, "competitors", doc.id);
       // A picture another source found for a player (Wikidata, Lichess) is kept when this
       // source has none, and so is the colour read from the picture.
       const found = keepFound(doc, row?.doc);
@@ -307,10 +276,7 @@ export const put = internalMutation({
     if (fresh.length)
       await ctx.scheduler.runAfter(0, internal.photoColoursRead.read, { keys: fresh });
     for (const doc of args.stints ?? []) {
-      const row = await ctx.db
-        .query("stints")
-        .withIndex("by_key", (q) => q.eq("key", doc.id))
-        .first();
+      const row = await rowOf(ctx, "stints", doc.id);
       // Since when, where another source has found it out, is kept.
       const kept =
         row && !doc.from && row.doc.from
@@ -321,10 +287,7 @@ export const put = internalMutation({
         await patchShown(ctx, "stints", row, { doc: kept });
     }
     for (const fresh of args.matches ?? []) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", fresh.id))
-        .first();
+      const row = await rowOf(ctx, "matches", fresh.id);
       const doc = keepDetail(row?.doc, fresh);
       const live = doc.status === "live";
       const at = Date.parse(doc.scheduledAt);
@@ -337,10 +300,7 @@ export const put = internalMutation({
     await putLineups(ctx, args.lineups ?? []);
     const doc = args.tournament;
     if (doc) {
-      const row = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", doc.id))
-        .first();
+      const row = await rowOf(ctx, "tournaments", doc.id);
       // The step of a season the event is, or the one it was given before (`seasons.ts`).
       Object.assign(doc, seasonPart(doc, row?.doc));
       // Who runs it: Kiming's own rules (`organizers.ts`).
@@ -386,10 +346,7 @@ export const put = internalMutation({
 export async function putLineups(ctx: MutationCtx, rows: Infer<typeof lineup>[]) {
   const now = Date.now();
   for (const fresh of rows) {
-    const row = await ctx.db
-      .query("lineups")
-      .withIndex("by_key", (q) => q.eq("key", fresh.key))
-      .first();
+    const row = await rowOf(ctx, "lineups", fresh.key);
     if (!row) await ctx.db.insert("lineups", { ...fresh, at: now });
     else {
       const { _id, _creationTime, at: _at, ...held } = row;
@@ -407,10 +364,7 @@ export const refreshMatches = internalMutation({
   args: { matches: v.array(match) },
   handler: async (ctx, args) => {
     for (const fresh of args.matches) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", fresh.id))
-        .first();
+      const row = await rowOf(ctx, "matches", fresh.id);
       if (!row) continue;
       const doc = {
         ...keepDetail(row.doc, fresh),

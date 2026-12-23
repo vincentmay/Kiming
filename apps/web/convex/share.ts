@@ -10,10 +10,10 @@ import { NAMED, REDRAWN, type ShareKind } from "@bearing/domain/share";
 import { SEASONS } from "@bearing/domain/seasons";
 import { RATED } from "@bearing/domain/rating";
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
 import { type QueryCtx, internalMutation, internalQuery } from "./_generated/server";
 import { Reader, type ShareCard, cardOf, drawn, fingerprint, waiting } from "./shareCard";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
+import { rowOf } from "./lib/rows";
 
 /** The kinds of page a picture is drawn for: a comparison, of any two, always shows the standing one. */
 export const drawnKind = v.union(
@@ -28,13 +28,6 @@ export const drawnKind = v.union(
 
 const keyOf = (kind: ShareKind, id: string) => `${kind}:${id}`;
 
-async function rowOf(ctx: QueryCtx, key: string): Promise<Doc<"shareImages"> | null> {
-  return ctx.db
-    .query("shareImages")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-}
-
 /**
  * The picture a page has at `now`, by its fingerprint; undefined where the standing one is shown.
  * A match's has to say what is true of it now: how it went, or who plays and when. One drawn for
@@ -47,7 +40,7 @@ export async function pictureOf(
   card: ShareCard,
   now: number,
 ): Promise<string | undefined> {
-  const row = await rowOf(ctx, keyOf(kind, id));
+  const row = await rowOf(ctx, "shareImages", keyOf(kind, id));
   if (!row || row.at <= now - NAMED * 1000) return undefined;
   const holds =
     kind !== "match" || [drawn(card), waiting(card)].some((c) => fingerprint(c) === row.hash);
@@ -60,7 +53,7 @@ export const keep = internalMutation({
   returns: v.null(),
   handler: async (ctx, { kind, id, hash }) => {
     const key = keyOf(kind, id);
-    const row = await rowOf(ctx, key);
+    const row = await rowOf(ctx, "shareImages", key);
     if (row) await ctx.db.patch("shareImages", row._id, { hash, at: Date.now() });
     else await ctx.db.insert("shareImages", { key, hash, at: Date.now() });
     return null;
@@ -161,7 +154,7 @@ export const wanted = internalQuery({
     }
     const dated = [];
     for (const [key, one] of [...found].slice(0, what === "pages" ? PAGES : undefined)) {
-      const row = await rowOf(ctx, key);
+      const row = await rowOf(ctx, "shareImages", key);
       const at = row?.at ?? 0;
       if (what === "matches" || one.kind === "season" || at <= now - REDRAWN * 1000)
         dated.push({ at, one });
@@ -193,7 +186,7 @@ export const stale = internalQuery({
       if (!found) continue;
       const card = drawn(found);
       const hash = fingerprint(card);
-      const row = await rowOf(ctx, keyOf(kind, id));
+      const row = await rowOf(ctx, "shareImages", keyOf(kind, id));
       const good = row && row.at > now - REDRAWN * 1000 && row.hash === hash;
       if (!good) out.push({ kind, id, hash, card });
     }

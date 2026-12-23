@@ -17,6 +17,8 @@ import { type MutationCtx, internalMutation, internalQuery } from "./_generated/
 import { follow, followEvent } from "./fixtures";
 import { boardless, light, peopleOf } from "./world";
 import { DAY } from "@bearing/domain/days";
+import { same } from "./lib/compare";
+import { rowOf } from "./lib/rows";
 
 /** The tables the snapshot is made of. */
 type Shown =
@@ -65,8 +67,6 @@ function shownMatch(row: Fields<"matches"> | null, since: number) {
 function shownEvent(row: Fields<"tournaments"> | null, since: string) {
   return row && !row.minor && (row.end ?? row.doc.end) >= since ? row.doc : null;
 }
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Notes a change where the snapshot says something else because of it. */
 async function note(ctx: MutationCtx, table: Shown, was: object | null, is: object | null) {
@@ -154,29 +154,20 @@ export const since = internalQuery({
       gone: { tournaments: [], stints: [], matches: [] },
     };
     for (const key of keys("match")) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "matches", key);
       const doc = shownMatch(row, matchesSince(now));
       if (doc) part.matches.push(boardless(doc, now));
       else part.gone.matches.push(key);
     }
     for (const key of keys("event")) {
-      const row = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "tournaments", key);
       const doc = shownEvent(row, eventsSince(now));
       if (doc) part.tournaments.push(doc);
       else part.gone.tournaments.push(key);
     }
     const others = keys("person");
     for (const key of keys("stint")) {
-      const row = await ctx.db
-        .query("stints")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "stints", key);
       if (row && !row.doc.to) {
         part.stints.push(row.doc);
         others.add(row.doc.playerId);

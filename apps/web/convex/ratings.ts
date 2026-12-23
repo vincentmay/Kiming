@@ -25,6 +25,10 @@ import { disciplineId } from "./validators";
 import { HISTORY_WEEKS, REACH } from "./ratingsWalk";
 import { readDigests } from "./ingest";
 import { DAY } from "@bearing/domain/days";
+import { same } from "./lib/compare";
+import { setDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * Kiming's own team ratings, from every finished series PandaScore lists for the rated games
@@ -57,7 +61,6 @@ const PER_PAGE = 100;
  * that ended in the meantime but were listed late.
  */
 const OVERLAP = DAY;
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** A league as kept beside the results (`leagues`). */
 export const leagueRow = v.object({
@@ -70,10 +73,7 @@ export const leagueRow = v.object({
 /** Leagues as the results name them, each written only where it is new or changed. */
 export async function putLeagueRows(ctx: MutationCtx, leagues: Infer<typeof leagueRow>[]) {
   for (const doc of leagues) {
-    const row = await ctx.db
-      .query("leagues")
-      .withIndex("by_key", (q) => q.eq("key", doc.key))
-      .first();
+    const row = await rowOf(ctx, "leagues", doc.key);
     if (!row) await ctx.db.insert("leagues", doc);
     else {
       const { _id, _creationTime, ...was } = row;
@@ -102,8 +102,6 @@ export const rated = v.object({
   rebuilt: v.optional(v.boolean()),
   into: v.optional(v.object({ team: v.string(), name: v.string() })),
 });
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Where a game's reading stands. A pass reads pages from the newest until it reaches `mark`,
@@ -166,13 +164,7 @@ export const putResults = internalMutation({
       // again, as the overlap between looks does, is written only if it changed.
       if ((await writeResult(ctx, fresh, now)) === "new") await settleResult(ctx, fresh);
     if (leagues?.length) await putLeagueRows(ctx, leagues);
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", digest.key))
-      .first();
-    if (!row) await ctx.db.insert("digests", digest);
-    else if (row.hash !== digest.hash)
-      await ctx.db.patch("digests", row._id, { hash: digest.hash });
+    await setDigest(ctx, digest.key, digest.hash);
     return null;
   },
 });
@@ -400,10 +392,7 @@ export const putMeta = internalMutation({
   args: metaRow.fields,
   returns: v.null(),
   handler: async (ctx, doc) => {
-    const row = await ctx.db
-      .query("ratingMeta")
-      .withIndex("by_key", (q) => q.eq("key", doc.key))
-      .first();
+    const row = await rowOf(ctx, "ratingMeta", doc.key);
     if (!row) {
       await ctx.db.insert("ratingMeta", doc);
       return null;
@@ -420,10 +409,7 @@ export const dropMeta = internalMutation({
   args: { key: v.string() },
   returns: v.null(),
   handler: async (ctx, { key }) => {
-    const row = await ctx.db
-      .query("ratingMeta")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const row = await rowOf(ctx, "ratingMeta", key);
     if (!row) return null;
     if (row.file) await ctx.storage.delete(row.file);
     await ctx.db.delete("ratingMeta", row._id);
@@ -549,11 +535,7 @@ const packed = (p: Omit<Infer<typeof point>, "key">): ThenRow => [
   p.elo ?? 0,
 ];
 
-const lineOf = (ctx: QueryCtx, key: string) =>
-  ctx.db
-    .query("ratingLines")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
+const lineOf = (ctx: QueryCtx, key: string) => rowOf(ctx, "ratingLines", key);
 
 /**
  * Points, oldest first, of one model (`historyModelOf`). A point is added only after the key's
@@ -785,10 +767,7 @@ export const fillResults = internalMutation({
   handler: async (ctx, { items, leagues }) => {
     let written = 0;
     for (const item of items) {
-      const row = await ctx.db
-        .query("results")
-        .withIndex("by_key", (q) => q.eq("key", item.key))
-        .first();
+      const row = await rowOf(ctx, "results", item.key);
       if (!row) continue;
       const patch = {
         ...(row.league === undefined && item.league !== undefined && { league: item.league }),

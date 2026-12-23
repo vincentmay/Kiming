@@ -4,6 +4,9 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, internalMutation, internalQuery, query } from "./_generated/server";
 import { disciplineId } from "./validators";
+import { sameShape } from "./lib/compare";
+import { digestOf } from "./lib/digests";
+import { rowOf } from "./lib/rows";
 
 /**
  * Every finished series of the six team games, as far back as PandaScore has them
@@ -41,19 +44,6 @@ export type Fresh = Infer<typeof result>;
 
 type Stored = Doc<"results">;
 type Side = Omit<Doc<"teamResults">, "_id" | "_creationTime">;
-
-/** A value as text with its fields in order and `undefined` left out, so that two compare equal. */
-function stable(x: unknown): string {
-  if (Array.isArray(x)) return `[${x.map(stable).join(",")}]`;
-  if (x && typeof x === "object")
-    return `{${Object.keys(x)
-      .filter((k) => (x as Record<string, unknown>)[k] !== undefined)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${stable((x as Record<string, unknown>)[k])}`)
-      .join(",")}}`;
-  return JSON.stringify(x ?? null);
-}
-export const same = (a: unknown, b: unknown) => stable(a) === stable(b);
 
 /** The calendar year (UTC) of a moment. */
 export const yearOf = (at: number) => new Date(at).getUTCFullYear();
@@ -159,10 +149,7 @@ export async function writeResult(
   fresh: Fresh,
   now: number,
 ): Promise<"new" | "changed" | "same"> {
-  const row = await ctx.db
-    .query("results")
-    .withIndex("by_key", (q) => q.eq("key", fresh.key))
-    .first();
+  const row = await rowOf(ctx, "results", fresh.key);
   if (!row) {
     await ctx.db.insert("results", { ...fresh, seen: now });
     await addSides(ctx, fresh);
@@ -177,10 +164,10 @@ export async function writeResult(
     ...(fresh.label === undefined && was.label !== undefined && { label: was.label }),
   };
   const legacy = row.seen === undefined;
-  if (!legacy && same(was, doc)) return "same";
+  if (!legacy && sameShape(was, doc)) return "same";
   await ctx.db.replace("results", row._id, { ...doc, seen: now });
   if (legacy) await addSides(ctx, doc);
-  else if (!same(sidesOf(was), sidesOf(doc))) {
+  else if (!sameShape(sidesOf(was), sidesOf(doc))) {
     await removeSides(ctx, was);
     await addSides(ctx, doc);
   }
@@ -198,7 +185,7 @@ export async function patchResult(
   const was = freshOf(row);
   const doc = { ...was, ...patch };
   if (row.seen === undefined) await addSides(ctx, doc);
-  else if (!same(sidesOf(was), sidesOf(doc))) {
+  else if (!sameShape(sidesOf(was), sidesOf(doc))) {
     await removeSides(ctx, was);
     await addSides(ctx, doc);
   }
@@ -211,10 +198,7 @@ export async function patchResult(
 export async function dropResult(ctx: MutationCtx, row: Stored) {
   await ctx.db.delete("results", row._id);
   if (row.seen !== undefined) await removeSides(ctx, freshOf(row));
-  const meta = await ctx.db
-    .query("ratingMeta")
-    .withIndex("by_key", (q) => q.eq("key", `history:${row.game}`))
-    .first();
+  const meta = await rowOf(ctx, "ratingMeta", `history:${row.game}`);
   if (meta) await ctx.db.patch("ratingMeta", meta._id, { at: 0 });
 }
 
@@ -313,11 +297,7 @@ export const record = query({
       .withIndex("by_team_and_at", (q) => q.eq("team", team))
       .first();
     const game = rows[0]!.game;
-    const state = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", `backfill:${game}`))
-      .first();
-    const reach = reachOf(state?.hash);
+    const reach = reachOf(await digestOf(ctx, `backfill:${game}`));
     return {
       years: rows.map(({ year, played, won, lost, drawn }) => ({
         year,

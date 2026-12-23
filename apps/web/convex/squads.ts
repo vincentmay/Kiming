@@ -21,10 +21,13 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { sameShape } from "./ingest";
 import { ask } from "./leaguepedia";
 import { squad, squadMember, squadMove } from "./validators";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { sameShape } from "./lib/compare";
+import { digestsUnder, setDigest } from "./lib/digests";
+import { rowOf, competitorOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * A League team's roster as it stands now, from Leaguepedia: who is in it, in what role and
@@ -54,25 +57,8 @@ const STALE_DAYS = 7;
 /** The day each team was last asked, by Kiming's id. */
 const ASKED = "lpsquad:";
 
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
 const teamRef = v.object({ id: v.string(), name: v.string(), short: v.string(), wiki: v.string() });
 type TeamRef = Infer<typeof teamRef>;
-
-async function digestOf(ctx: QueryCtx | MutationCtx, key: string) {
-  return ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-}
-
-async function competitorOf(ctx: QueryCtx | MutationCtx, key: string) {
-  const row = await ctx.db
-    .query("competitors")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  return row?.doc ?? null;
-}
 
 /**
  * The League teams to ask about, `count` at most: those the wiki's latest changes touched
@@ -83,10 +69,7 @@ export const squadState = internalQuery({
   args: { touched: v.array(teamRef), count: v.number(), today: v.string() },
   returns: v.array(teamRef),
   handler: async (ctx, { touched, count, today }) => {
-    const asked = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", ASKED).lt("key", `${ASKED}￿`))
-      .take(4000);
+    const asked = await digestsUnder(ctx, ASKED, 4000);
     const when = new Map(asked.map((r) => [r.key.slice(ASKED.length), r.hash]));
     const out: TeamRef[] = [];
     const seen = new Set<string>();
@@ -98,18 +81,12 @@ export const squadState = internalQuery({
     // Touched today already asked today are not asked again.
     for (const t of touched) if (when.get(t.id) !== today) add(t);
     // League events of the top tiers followed lately (`pandascore.store`), the latest first.
-    const named = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
-      .take(4000);
+    const named = await digestsUnder(ctx, "league:", 4000);
     const events = named.sort((a, b) => b.hash.localeCompare(a.hash)).slice(0, 40);
     const stale = isoDay(Date.parse(`${today}T00:00:00Z`) - STALE_DAYS * DAY);
     const waiting: { t: TeamRef; day: string }[] = [];
     for (const { key } of events) {
-      const event = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", key.slice("league:".length)))
-        .first();
+      const event = await rowOf(ctx, "tournaments", key.slice("league:".length));
       for (const id of event?.doc.participantIds ?? []) {
         if (seen.has(id) || waiting.some((w) => w.t.id === id)) continue;
         const day = when.get(id) ?? "";
@@ -186,9 +163,7 @@ export const putSquads = internalMutation({
     }
     for (const team of asked) {
       const key = `${ASKED}${team}`;
-      const row = await digestOf(ctx, key);
-      if (!row) await ctx.db.insert("digests", { key, hash: today });
-      else if (row.hash !== today) await ctx.db.patch("digests", row._id, { hash: today });
+      await setDigest(ctx, key, today);
     }
     return null;
   },

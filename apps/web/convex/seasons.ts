@@ -25,6 +25,8 @@ import { insertShown, patchShown } from "./changes";
 import { ask } from "./leaguepedia";
 import { disciplineId, type tournament } from "./validators";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { digestOf, setDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
 
 /**
  * Seasons: which step of a season each event is, and what the sources say of places that are
@@ -104,10 +106,7 @@ export const get = query({
   handler: async (ctx, { ids }) => {
     const out = [];
     for (const key of [...new Set(ids)].slice(0, 8)) {
-      const found = await ctx.db
-        .query("seasons")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const found = await rowOf(ctx, "seasons", key);
       if (found) {
         const { _id, _creationTime, ...rest } = found;
         out.push(rest);
@@ -119,10 +118,7 @@ export const get = query({
 
 /** Write a season's row, only where something in it changed. */
 async function put(ctx: MutationCtx, key: string, change: Partial<Omit<Infer<typeof row>, "key">>) {
-  const found = await ctx.db
-    .query("seasons")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
+  const found = await rowOf(ctx, "seasons", key);
   const next = {
     events: found?.events ?? [],
     listed: found?.listed ?? [],
@@ -185,12 +181,9 @@ export const tag = internalMutation({
     )) {
       const kept =
         season.game === "multi"
-          ? ((
-              await ctx.db
-                .query("seasons")
-                .withIndex("by_key", (q) => q.eq("key", season.id))
-                .first()
-            )?.events.filter((e) => !ofGame(season, e.step)) ?? [])
+          ? ((await rowOf(ctx, "seasons", season.id))?.events.filter(
+              (e) => !ofGame(season, e.step),
+            ) ?? [])
           : [];
       const events = [...kept, ...(bySeason.get(season.id) ?? [])].sort((x, y) =>
         (x.step + x.tournament).localeCompare(y.step + y.tournament),
@@ -224,10 +217,7 @@ export const invited = internalQuery({
   handler: async (ctx) => {
     const out: string[] = [];
     for (const { season } of INVITATION_FILES) {
-      const found = await ctx.db
-        .query("seasons")
-        .withIndex("by_key", (q) => q.eq("key", season))
-        .first();
+      const found = await rowOf(ctx, "seasons", season);
       if (found?.places.length) out.push(season);
     }
     return out;
@@ -292,11 +282,7 @@ export const setClubs = internalMutation({
   args: { members: v.array(member), hash: v.string() },
   returns: v.number(),
   handler: async (ctx, { members, hash }) => {
-    const digest = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", "clubs:chess"))
-      .first();
-    if (digest?.hash === hash) return 0;
+    if ((await digestOf(ctx, "clubs:chess")) === hash) return 0;
     let written = 0;
     const orgs = await ctx.db.query("organizations").take(2000);
     for (const org of CLUB_ORGS) {
@@ -307,10 +293,7 @@ export const setClubs = internalMutation({
     const byPlayer = new Map<number, Infer<typeof member>[]>();
     for (const m of members) byPlayer.set(m.fide, [...(byPlayer.get(m.fide) ?? []), m]);
     for (const [fide, list] of byPlayer) {
-      const found = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", `fide-${fide}`))
-        .first();
+      const found = await rowOf(ctx, "competitors", `fide-${fide}`);
       if (found?.doc.kind !== "player") continue;
       const orgs = list
         .map(({ orgId, from, to }) => ({ orgId, ...(from && { from }), ...(to && { to }) }))
@@ -322,8 +305,7 @@ export const setClubs = internalMutation({
       await patchShown(ctx, "competitors", found, { doc });
       written++;
     }
-    if (digest) await ctx.db.patch("digests", digest._id, { hash });
-    else await ctx.db.insert("digests", { key: "clubs:chess", hash });
+    await setDigest(ctx, "clubs:chess", hash);
     return written;
   },
 });
@@ -421,13 +403,7 @@ export const setOrgMark = internalMutation({
   returns: v.null(),
   handler: async (ctx, { id, image, imageDark }) => {
     const key = `orgmark:${id}`;
-    const note = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
-    const hash = String(Date.now());
-    if (!note) await ctx.db.insert("digests", { key, hash });
-    else await ctx.db.patch("digests", note._id, { hash });
+    await setDigest(ctx, key, String(Date.now()));
     if (!image) return null;
     const orgs = await ctx.db.query("organizations").take(200);
     const org = orgs.find((o) => o.doc.id === id);
@@ -446,10 +422,7 @@ export const orgMarksAsked = internalQuery({
   handler: async (ctx, { ids }) => {
     const out: Record<string, number> = {};
     for (const id of ids.slice(0, 200)) {
-      const note = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", `orgmark:${id}`))
-        .first();
+      const note = await rowOf(ctx, "digests", `orgmark:${id}`);
       if (note) out[id] = Number(note.hash) || note._creationTime;
     }
     return out;

@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, internalMutation } from "./_generated/server";
 import { HOUR, MINUTE } from "@bearing/domain/days";
+import { digestOf, setDigest } from "./lib/digests";
 
 /**
  * What happens when a Rocket League match ends: the jobs that fill in its games are booked,
@@ -16,13 +17,9 @@ import { HOUR, MINUTE } from "@bearing/domain/days";
 
 /** Book a job at `at` unless one is booked from `since` on; returns whether it was booked. */
 async function book(ctx: MutationCtx, key: string, at: number, since: number) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  if (row && Number(row.hash) > since) return false;
-  if (row) await ctx.db.patch("digests", row._id, { hash: String(at) });
-  else await ctx.db.insert("digests", { key, hash: String(at) });
+  const last = await digestOf(ctx, key);
+  if (last !== undefined && Number(last) > since) return false;
+  await setDigest(ctx, key, String(at));
   return true;
 }
 

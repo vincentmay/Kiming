@@ -32,6 +32,8 @@ import {
   listed,
 } from "./nadeo";
 import { HOUR, isoDay } from "@bearing/domain/days";
+import { digestOf } from "./lib/digests";
+import { rowOf } from "./lib/rows";
 
 /**
  * Every Trackmania cup since July 2020, for the drivers' rating (RATINGS-V2.md §10.1, build plan
@@ -86,7 +88,7 @@ const raceRow = v.object({
   field: v.string(),
 });
 
-const rowOf = (race: Race) => ({
+const packed = (race: Race) => ({
   key: race.key,
   type: race.type,
   edition: race.edition,
@@ -99,11 +101,7 @@ export const state = internalQuery({
   args: {},
   returns: v.union(v.string(), v.null()),
   handler: async (ctx) => {
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", STATE))
-      .first();
-    return row?.hash ?? null;
+    return (await digestOf(ctx, STATE)) ?? null;
   },
 });
 
@@ -112,11 +110,7 @@ export const status = internalQuery({
   args: {},
   returns: v.any(),
   handler: async (ctx) => {
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", STATE))
-      .first();
-    const s = parse(row?.hash ?? null);
+    const s = parse((await digestOf(ctx, STATE)) ?? null);
     return {
       ...s,
       ...(s.earliest && { earliestDay: isoDay(s.earliest) }),
@@ -132,10 +126,7 @@ export const known = internalQuery({
   handler: async (ctx, { keys }) => {
     const out: string[] = [];
     for (const key of keys.slice(0, 100)) {
-      const row = await ctx.db
-        .query("races")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "races", key);
       if (row) out.push(key);
     }
     return out;
@@ -148,10 +139,7 @@ export const put = internalMutation({
   handler: async (ctx, { races }) => {
     let added = 0;
     for (const race of races) {
-      const row = await ctx.db
-        .query("races")
-        .withIndex("by_key", (q) => q.eq("key", race.key))
-        .first();
+      const row = await rowOf(ctx, "races", race.key);
       if (row) continue;
       await ctx.db.insert("races", race);
       added++;
@@ -233,7 +221,7 @@ async function take(
       break;
     }
     const race = await raceRead(run, type, cup);
-    if (race) rows.push(rowOf(race));
+    if (race) rows.push(packed(race));
   }
   if (rows.length) {
     state.stored =

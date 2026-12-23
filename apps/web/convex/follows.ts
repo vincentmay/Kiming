@@ -2,6 +2,7 @@ import type { Follow } from "@bearing/domain";
 import { ConvexError, v } from "convex/values";
 import { type MutationCtx, type QueryCtx, mutation, query } from "./_generated/server";
 import { follow } from "./validators";
+import { caller, signedIn } from "./lib/caller";
 
 /**
  * What a signed-in viewer follows. This is all an account holds here, with the address of its
@@ -11,16 +12,6 @@ import { follow } from "./validators";
 
 /** More than anyone follows by hand; a ceiling so that an account cannot be used as storage. */
 const LIMIT = 500;
-
-export async function caller(ctx: QueryCtx | MutationCtx): Promise<string | null> {
-  return (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
-}
-
-export async function signedIn(ctx: MutationCtx): Promise<string> {
-  const user = await caller(ctx);
-  if (!user) throw new ConvexError("Sign in to keep what you follow on every device.");
-  return user;
-}
 
 async function rowsOf(ctx: QueryCtx | MutationCtx, user: string) {
   return ctx.db

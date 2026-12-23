@@ -27,6 +27,7 @@ import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, query } from "./_generated/server";
 import { mondayOf } from "./ratingsWalk";
 import { disciplineId, type match } from "./validators";
+import { rowOf } from "./lib/rows";
 
 /**
  * Kiming's chances, scored as matches are played (docs/research/RATINGS.md, §2.7 and §3.3).
@@ -130,21 +131,13 @@ async function keep(ctx: MutationCtx, doc: MatchDoc, wasScheduled: boolean, give
   const event =
     given?.id === doc.tournamentId
       ? given
-      : (
-          await ctx.db
-            .query("tournaments")
-            .withIndex("by_key", (q) => q.eq("key", doc.tournamentId))
-            .first()
-        )?.doc;
+      : (await rowOf(ctx, "tournaments", doc.tournamentId))?.doc;
   if (!event) return;
   const chess = event.discipline === "chess";
   // A team match's page shows its chance only while it is scheduled; a game of chess's also
   // while it is played.
   if (chess ? !isBoard(doc) : !wasScheduled || !isPredicted(event.discipline)) return;
-  const kept = await ctx.db
-    .query("forecasts")
-    .withIndex("by_key", (q) => q.eq("key", doc.id))
-    .first();
+  const kept = await rowOf(ctx, "forecasts", doc.id);
   if (kept) return;
   const now = Date.now();
   const row = chess
@@ -163,10 +156,7 @@ async function teamForecast(
   now: number,
 ): Promise<ForecastRow | undefined> {
   // A result the ratings already hold could be in the ratings the chance comes from.
-  const known = await ctx.db
-    .query("results")
-    .withIndex("by_key", (q) => q.eq("key", doc.id))
-    .first();
+  const known = await rowOf(ctx, "results", doc.id);
   if (known) return undefined;
   const [ra, rb] = await Promise.all(
     ids.map(async (team) => {
@@ -229,10 +219,7 @@ async function chessForecast(
 ): Promise<ForecastRow | undefined> {
   const [fa, fb] = await Promise.all(
     ids.map(async (id) => {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(ctx, "competitors", id);
       const c = row?.doc;
       return c?.kind === "player" && c.rating?.system === "FIDE" ? c.rating.value : undefined;
     }),
@@ -283,10 +270,7 @@ export async function settle(
   key: string,
   endFor: (sides: string[]) => End | undefined,
 ): Promise<void> {
-  const row = await ctx.db
-    .query("forecasts")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
+  const row = await rowOf(ctx, "forecasts", key);
   if (!row || row.end) return;
   const end = endFor(row.sides);
   if (!end) return;

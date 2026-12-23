@@ -15,6 +15,9 @@ import { patchShown } from "./changes";
 import { fingerprint, numbered, readDigests } from "./ingest";
 import { match } from "./validators";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { digestsUnder, setDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * The maps of the Counter-Strike Majors, from Wikipedia: which map each game was played on and
@@ -38,7 +41,6 @@ const SCOPE = "wikipedia";
 /** Who the maps are credited to on a match's page. */
 const SOURCE = "Wikipedia";
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Events whose article is looked for in one run; each is a search and a page or two. */
 const SEARCHES = 4;
 
@@ -53,10 +55,7 @@ export const events = internalQuery({
     v.object({ key: v.string(), name: v.string(), start: v.string(), end: v.string() }),
   ),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "major:").lt("key", "major:￿"))
-      .take(2000);
+    const rows = await digestsUnder(ctx, "major:", 2000);
     return rows.flatMap(({ key, hash }) => {
       try {
         const { name, start, end } = JSON.parse(hash) as {
@@ -95,10 +94,7 @@ export const stored = internalQuery({
     }),
   ),
   handler: async (ctx, { key }) => {
-    const event = await ctx.db
-      .query("tournaments")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .unique();
+    const event = await rowOf(ctx, "tournaments", key);
     if (!event) return [];
     const ids = new Set(event.doc.stages.flatMap((s) => s.rounds.flatMap((r) => r.matchIds)));
     const teams = new Map<string, { name: string; short?: string }>();
@@ -106,10 +102,7 @@ export const stored = internalQuery({
       if (!id) return { name: "" };
       const known = teams.get(id);
       if (known) return known;
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .unique();
+      const row = await rowOf(ctx, "competitors", id);
       const found =
         row?.doc.kind === "team" ? { name: row.doc.name, short: row.doc.short } : { name: "" };
       teams.set(id, found);
@@ -117,10 +110,7 @@ export const stored = internalQuery({
     };
     const out: StoredMatch[] = [];
     for (const id of ids) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .unique();
+      const row = await rowOf(ctx, "matches", id);
       // Only a finished game can be given its map, so a match without one is not looked at.
       if (!row || !row.doc.games.some((g) => g.status === "finished")) continue;
       const doc = row.doc;
@@ -165,10 +155,7 @@ export const apply = internalMutation({
   returns: v.null(),
   handler: async (ctx, { fills, digest }) => {
     for (const fill of fills) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", fill.id))
-        .unique();
+      const row = await rowOf(ctx, "matches", fill.id);
       if (!row) continue;
       let shown = false;
       const games = row.doc.games.map((game, i) => {
@@ -187,13 +174,7 @@ export const apply = internalMutation({
       if (JSON.stringify(doc) !== JSON.stringify(row.doc))
         await patchShown(ctx, "matches", row, { doc });
     }
-    const held = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", digest.key))
-      .unique();
-    if (!held) await ctx.db.insert("digests", digest);
-    else if (held.hash !== digest.hash)
-      await ctx.db.patch("digests", held._id, { hash: digest.hash });
+    await setDigest(ctx, digest.key, digest.hash);
     return null;
   },
 });

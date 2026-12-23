@@ -24,6 +24,8 @@ import { insertShown, patchShown } from "./changes";
 import { ranking } from "./validators";
 import { readDigests } from "./ingest";
 import { DAY } from "@bearing/domain/days";
+import { digestsUnder } from "./lib/digests";
+import { rowOf } from "./lib/rows";
 
 /**
  * Counter-Strike's world ranking, from the repository Valve publishes it to about once a month.
@@ -81,10 +83,7 @@ export const state = internalQuery({
       .take(400);
     for (const r of rated) {
       if (r.lastPlayed < since) continue;
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", r.team))
-        .unique();
+      const row = await rowOf(ctx, "competitors", r.team);
       if (row?.doc.kind === "team") await add(row.doc, true);
     }
     // The ranked teams, found by name: the store holds thousands of teams of every year.
@@ -229,10 +228,7 @@ export const resetLineups = internalMutation({
       .withIndex("by_key", (q) => q.gte("key", "valve|").lt("key", "valve|￿"))
       .take(1000);
     for (const row of rows) await ctx.db.delete("lineups", row._id);
-    const marks = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "valve:").lt("key", "valve:￿"))
-      .take(100);
+    const marks = await digestsUnder(ctx, "valve:", 100);
     const read = marks.filter((m) => m.key === "valve:files" || m.key.startsWith("valve:past:"));
     for (const mark of read) await ctx.db.delete("digests", mark._id);
     return { lineups: rows.length, digests: read.length };
@@ -259,10 +255,7 @@ export const setSince = internalMutation({
       const since = wanted.get(row.doc.teamId);
       // A day another source dates (a join) stands; Valve's own day is read again with its file.
       if (!since || row.doc.to || row.doc.fromBy === "leaguepedia") continue;
-      const player = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", row.doc.playerId))
-        .first();
+      const player = await rowOf(ctx, "competitors", row.doc.playerId);
       const name = player?.doc.kind === "player" ? player.doc.handle.toLowerCase() : undefined;
       const from = name ? since[name] : undefined;
       // The first match of the unbroken run in Valve's files: a day played, not a join.

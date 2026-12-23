@@ -16,6 +16,7 @@ import {
   tournament,
 } from "./validators";
 import { DAY } from "@bearing/domain/days";
+import { rowOf, usable } from "./lib/rows";
 
 /**
  * The world is read in three parts so that what changes often is small. A goal in a live match
@@ -28,12 +29,6 @@ import { DAY } from "@bearing/domain/days";
  * at once is the last few weeks (`since`); an older event, its players and its matches are read
  * by the page that shows them (`archive`, `detail`).
  */
-
-/** The store can be read: it has been loaded, and is not in the middle of being reloaded. */
-async function usable(ctx: QueryCtx) {
-  const source = await ctx.db.query("source").first();
-  return source && !source.loading ? source : null;
-}
 
 export const ready = query({
   args: {},
@@ -183,10 +178,7 @@ export async function peopleOf(
   const read = async (key: string) => {
     if (had.has(key) || had.size >= PEOPLE) return;
     had.add(key);
-    const row = await ctx.db
-      .query("competitors")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const row = await rowOf(ctx, "competitors", key);
     if (row) competitors.push(row.doc);
   };
   for (const key of keys) await read(key);
@@ -351,10 +343,7 @@ export const archive = query({
     if (!(await usable(ctx))) return { tournaments: [], competitors: [], stints: [] };
     const tournaments: Tournament[] = [];
     for (const key of args.tournaments.slice(0, 20)) {
-      const row = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "tournaments", key);
       if (row) tournaments.push(row.doc);
     }
     const competitors: Competitor[] = [];
@@ -362,10 +351,7 @@ export const archive = query({
     const read = async (key: string) => {
       if (had.has(key) || had.size >= 1200) return null;
       had.add(key);
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       if (row) competitors.push(row.doc);
       return row?.doc ?? null;
     };
@@ -536,10 +522,7 @@ export const search = query({
     const keys = new Set<string>();
     const finds = [...people0, ...terms0].filter((f) => !keys.has(f.key) && keys.add(f.key));
     for (const find of finds) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", find.key))
-        .first();
+      const row = await rowOf(ctx, "competitors", find.key);
       if (row) terms.push({ key: row.key, doc: pictured(row.doc, find.person) });
       // A chess player of the archive or of Wikidata alone: their page reads the files.
       else if (find.chess)
@@ -587,10 +570,7 @@ export const fillTerms = internalMutation({
       .paginate({ numItems: FILL, cursor: cursor ?? null });
     let written = 0;
     for (const row of page.page) {
-      const find = await ctx.db
-        .query("finds")
-        .withIndex("by_key", (q) => q.eq("key", row.key))
-        .first();
+      const find = await rowOf(ctx, "finds", row.key);
       const terms = searchTerms(row.doc, find?.person?.aka);
       if (find?.terms === terms) continue;
       if (!find) await ctx.db.insert("finds", { key: row.key, terms });
@@ -690,10 +670,7 @@ export const listed = query({
     if (!(await usable(ctx))) return [];
     const out: Doc[] = [];
     for (const id of ids.slice(0, LISTED)) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(ctx, "matches", id);
       if (row) out.push(light(row.doc));
     }
     return out;
@@ -714,22 +691,14 @@ export const detail = query({
     if (!(await usable(ctx))) return [];
     const out: Doc[] = [];
     for (const id of ids.slice(0, 200)) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(ctx, "matches", id);
       if (!row) continue;
       // A game of chess keeps its moves apart; a page that asks for the match whole has them put
       // back.
       const games = [];
       for (const game of row.doc.games) {
         const apart = id.startsWith("lichess-") && game.status === "finished" && !game.moves;
-        const record = apart
-          ? await ctx.db
-              .query("records")
-              .withIndex("by_key", (q) => q.eq("key", recordKey(id, game)))
-              .first()
-          : null;
+        const record = apart ? await rowOf(ctx, "records", recordKey(id, game)) : null;
         games.push(
           record
             ? { ...game, moves: record.moves, evals: record.evals, clocks: record.clocks }

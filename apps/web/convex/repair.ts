@@ -2,6 +2,8 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
 import { deleteShown } from "./changes";
+import { digestsUnder, dropDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
 
 /**
  * Until 2026-11-28 matches were removed sixty days after they were played, even while their
@@ -27,27 +29,17 @@ export const forgetLost = internalMutation({
     const ids = row.doc.stages.flatMap((s) => s.rounds.flatMap((r) => r.matchIds));
     let lost = 0;
     for (const id of ids) {
-      const match = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const match = await rowOf(ctx, "matches", id);
       if (!match) lost++;
     }
     if (lost) {
       const scope = row.key;
-      const held = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.gte("key", `${scope}:`).lt("key", `${scope}:￿`))
-        .take(4000);
+      const held = await digestsUnder(ctx, `${scope}:`, 4000);
       // Chess: only what was handed over of matches and rounds; how it is played stays known.
       for (const digest of held)
         if (!digest.key.endsWith(":play")) await ctx.db.delete("digests", digest._id);
       // And Lichess's note that the event was found whole, so the backfill looks at it again.
-      const filled = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", `filled:${scope}`))
-        .first();
-      if (filled) await ctx.db.delete("digests", filled._id);
+      await dropDigest(ctx, `filled:${scope}`);
       console.log(`${row.doc.name}: ${lost} of ${ids.length} matches missing; handed over afresh`);
     }
     await ctx.scheduler.runAfter(0, internal.repair.forgetLost, { after: row.key });
@@ -68,10 +60,7 @@ export const forgetUnplaced = internalMutation({
   args: { tournament: v.string(), ats: v.array(v.number()) },
   returns: v.number(),
   handler: async (ctx, { tournament, ats }) => {
-    const event = await ctx.db
-      .query("tournaments")
-      .withIndex("by_key", (q) => q.eq("key", tournament))
-      .first();
+    const event = await rowOf(ctx, "tournaments", tournament);
     if (!event) return 0;
     const stages = new Set(event.doc.stages.map((s) => s.id));
     let gone = 0;

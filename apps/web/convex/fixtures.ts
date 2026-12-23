@@ -17,6 +17,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, type QueryCtx, internalMutation } from "./_generated/server";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { rowOf } from "./lib/rows";
 
 /** How far back the rows reach: past the two weeks of the calendars, which look back furthest. */
 export const KEPT = 17 * DAY;
@@ -63,10 +64,7 @@ export async function follow(
 
 /** Puts a match's row right, and with it who is in the match. */
 async function write(ctx: MutationCtx, key: string, fresh: Short | null) {
-  const row = await ctx.db
-    .query("fixtures")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
+  const row = await rowOf(ctx, "fixtures", key);
   if (!row && !fresh) return;
   if (!fresh) await ctx.db.delete("fixtures", row!._id);
   else if (!row) await ctx.db.insert("fixtures", fresh);
@@ -146,10 +144,7 @@ export async function followEvent(
   const fresh = shortEvent(is, since);
   if (JSON.stringify(shortEvent(was, "")) === JSON.stringify(fresh)) return;
   const key = (is ?? was)!.key;
-  const row = await ctx.db
-    .query("eventFacts")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
+  const row = await rowOf(ctx, "eventFacts", key);
   if (row && fresh) await ctx.db.replace("eventFacts", row._id, fresh);
   else if (row) await ctx.db.delete("eventFacts", row._id);
   else if (fresh) await ctx.db.insert("eventFacts", fresh);
@@ -199,10 +194,7 @@ export async function* matchesOf(
         .take(1000)),
     );
   for (const { key } of rows.filter((row) => row.status !== "live").sort((a, b) => b.at - a.at)) {
-    const match = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const match = await rowOf(ctx, "matches", key);
     if (match) yield match;
   }
 }

@@ -10,6 +10,8 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { digestsUnder } from "./lib/digests";
+import { rowOf } from "./lib/rows";
 
 /** Asked for this long before its time, as the job comes by once a minute. */
 const EARLY = 30_000;
@@ -24,11 +26,7 @@ export async function dueLooks(ctx: QueryCtx, now: number): Promise<Doc<"looks">
 }
 
 /** When one thing is to be looked at, or null where it is not on the list. */
-export const lookOf = (ctx: QueryCtx, key: string) =>
-  ctx.db
-    .query("looks")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
+export const lookOf = (ctx: QueryCtx, key: string) => rowOf(ctx, "looks", key);
 
 /** Puts one thing on the list from a moment on, or takes it off (null). */
 export async function setLook(
@@ -75,11 +73,7 @@ export const move = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const notes = (prefix: string) =>
-      ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.gte("key", prefix).lt("key", `${prefix}\uffff`))
-        .take(1000);
+    const notes = (prefix: string) => digestsUnder(ctx, prefix, 1000);
     for (const row of await notes("watch:lichess-")) {
       const from = Number(row.hash);
       if (from > 0) await setLook(ctx, row.key.slice("watch:".length), { from });

@@ -2,8 +2,8 @@ import type { Mark } from "@bearing/domain";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, type QueryCtx, mutation, query } from "./_generated/server";
-import { caller, signedIn } from "./follows";
 import { mark } from "./validators";
+import { caller, signedIn } from "./lib/caller";
 
 /**
  * What a signed-in viewer keeps to watch later: a match, or a team, a player or an event from a

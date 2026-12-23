@@ -57,6 +57,8 @@ import { drawnKind, pictureOf } from "./share";
 import { Reader, type ShareCard, cardOf, matchesAhead } from "./shareCard";
 import { disciplineId, match as matchDoc } from "./validators";
 import { DAY, HOUR } from "@bearing/domain/days";
+import { digestOf, setDigest } from "./lib/digests";
+import { rowOf, usable } from "./lib/rows";
 
 /**
  * What is known of a page: the page; that the store has no such thing; that it has none, but the
@@ -81,11 +83,6 @@ const MISSING = { state: "missing" } as const;
 
 /** A week: how long after its end the page of a match or an event is taken as settled. */
 const CORRECTED = 7 * DAY;
-
-async function usable(ctx: QueryCtx) {
-  const source = await ctx.db.query("source").first();
-  return source && !source.loading ? source : null;
-}
 
 async function games(ctx: QueryCtx): Promise<Discipline[]> {
   return (await ctx.db.query("disciplines").take(50)).map((d) => d.doc);
@@ -151,10 +148,7 @@ async function aTeam(r: Reader, id: string): Promise<Answer> {
   const doc = await r.competitor(id);
   if (!doc || doc.kind !== "team") return MISSING;
   const [history, rating, rankings] = await Promise.all([
-    r.ctx.db
-      .query("histories")
-      .withIndex("by_key", (q) => q.eq("key", id))
-      .first(),
+    rowOf(r.ctx, "histories", id),
     r.rating(id),
     r.rankings(),
   ]);
@@ -390,10 +384,7 @@ async function anOrg(r: Reader, id: string): Promise<Answer> {
 async function aSeason(r: Reader, id: string): Promise<Answer> {
   const rules = seasonById(id);
   if (!rules) return MISSING;
-  const row = await r.ctx.db
-    .query("seasons")
-    .withIndex("by_key", (q) => q.eq("key", id))
-    .first();
+  const row = await rowOf(r.ctx, "seasons", id);
   const events = [];
   for (const { tournament: key } of (row?.events ?? []).slice(-12)) {
     const t = await r.tournament(key);
@@ -663,26 +654,16 @@ interface Progress {
 const STATE = "sitemap";
 
 async function progress(ctx: QueryCtx): Promise<Progress | null> {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", STATE))
-    .first();
+  const kept = await digestOf(ctx, STATE);
   try {
-    return row ? (JSON.parse(row.hash) as Progress) : null;
+    return kept ? (JSON.parse(kept) as Progress) : null;
   } catch {
     return null;
   }
 }
 
-async function setProgress(ctx: MutationCtx, next: Progress) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", STATE))
-    .first();
-  const hash = JSON.stringify(next);
-  if (row) await ctx.db.patch("digests", row._id, { hash });
-  else await ctx.db.insert("digests", { key: STATE, hash });
-}
+const setProgress = (ctx: MutationCtx, next: Progress) =>
+  setDigest(ctx, STATE, JSON.stringify(next));
 
 /** Add ids to a kind's lists: the last one until it is full, then a new one. */
 async function list(ctx: MutationCtx, state: Progress, what: Kind, ids: string[]) {

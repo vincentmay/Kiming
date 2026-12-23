@@ -10,14 +10,13 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { start } from "./shareDraw";
+import { pause } from "./lib/wait";
+import { AGENT } from "./lib/agent";
 
-const AGENT = { "User-Agent": "Kiming/1.0 (https://kiming.vincentmay.com; non-commercial)" };
 /** A picture larger than this is not a thumbnail, and is not read. */
 const LARGEST = 3_000_000;
 /** Answers written at once, so that the screens are not woken for every player. */
 const GROUP = 25;
-
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** The kind of picture, by its first bytes; undefined for one resvg cannot read. */
 function kindOf(bytes: Buffer): string | undefined {

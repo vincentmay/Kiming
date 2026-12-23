@@ -40,6 +40,7 @@ import {
   walkWeeks,
 } from "./ratingsWalk";
 import { DAY, HOUR } from "@bearing/domain/days";
+import { same } from "./lib/compare";
 
 /**
  * The heavy part of Kiming's ratings (`ratings.ts` keeps the queries and mutations): the daily
@@ -67,8 +68,6 @@ const GAP = 30_000;
  * time an action has, with the fit and the writes before and after it.
  */
 const BUDGET = 3.5 * 60_000;
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 interface Meta {
   key: string;

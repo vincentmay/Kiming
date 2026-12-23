@@ -20,6 +20,10 @@ import { matchesOf } from "./fixtures";
 import { keepPerfMaps } from "./performance";
 import { game, perfMap } from "./validators";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { digestsUnder } from "./lib/digests";
+import { AGENT } from "./lib/agent";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * What happened in each finished Dota 2 game of the top tiers, from OpenDota
@@ -48,11 +52,8 @@ const PER_RUN = 60;
 const PAGES = 12;
 /** Between two requests: OpenDota allows sixty a minute without a key. */
 const BREATH = 1100;
-const AGENT = { "User-Agent": "Kiming/1.0 (https://kiming.vincentmay.com; non-commercial)" };
 /** What a match names when OpenDota filled in its games, for the page's credit. */
 export const SOURCE = "OpenDota";
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Finished Dota 2 series of the top tiers that still lack OpenDota's record, the latest first. */
 export const targets = internalQuery({
@@ -76,10 +77,7 @@ export const targets = internalQuery({
   ),
   handler: async (ctx, { from, to }) => {
     // Dota 2 events of the top tiers, by id (`pandascore.store`); tiers C and D are left alone.
-    const named = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "dota:").lt("key", "dota:￿"))
-      .take(2000);
+    const named = await digestsUnder(ctx, "dota:", 2000);
     const since = isoDay(from);
     const events = new Set(
       named.filter((row) => row.hash >= since).map((row) => row.key.slice("dota:".length)),
@@ -101,10 +99,7 @@ export const targets = internalQuery({
     const byId = new Map<string, Doc<"competitors">["doc"]>();
     const read = async (key: string) => {
       if (byId.has(key)) return;
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       if (row) byId.set(key, row.doc);
     };
     const rosters = new Map<string, string[]>();
@@ -124,10 +119,7 @@ export const targets = internalQuery({
     }
     const tiers = new Map<string, string>();
     for (const id of new Set(wanted.map((row) => row.doc.tournamentId))) {
-      const event = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const event = await rowOf(ctx, "tournaments", id);
       if (event) tiers.set(id, event.doc.tier);
     }
     return wanted.map((row) => ({
@@ -186,10 +178,7 @@ export const apply = internalMutation({
   },
   returns: v.boolean(),
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", args.key))
-      .first();
+    const row = await rowOf(ctx, "matches", args.key);
     if (!row) return false;
     let n = 0;
     let changed = false;

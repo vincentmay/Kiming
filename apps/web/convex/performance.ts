@@ -3,6 +3,7 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internalMutation, internalQuery, type MutationCtx, query } from "./_generated/server";
 import { perfGame, perfMap, performanceRow } from "./validators";
+import { rowOf } from "./lib/rows";
 
 /**
  * "How they played" (PLAYER-RATINGS.md §7.2): the stored maps of League and Dota 2 with their
@@ -26,10 +27,7 @@ export async function keepPerfMaps(
   let added = 0;
   const seen = Date.now();
   for (const map of maps) {
-    const had = await ctx.db
-      .query("perfMaps")
-      .withIndex("by_key", (q) => q.eq("key", map.key))
-      .first();
+    const had = await rowOf(ctx, "perfMaps", map.key);
     if (had) continue;
     await ctx.db.insert("perfMaps", { ...map, seen });
     added++;

@@ -32,7 +32,6 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
   type ActionCtx,
-  type MutationCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -43,6 +42,10 @@ import { followWatch } from "./looks";
 import { dropResult, result, writeResult } from "./results";
 import { recording } from "./validators";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
+import { plain } from "./lib/compare";
+import { digestsUnder, setDigest, dropDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * Rocket League from start.gg: the RLCS open qualifiers and the largest community events, read
@@ -97,8 +100,6 @@ function token(): string | undefined {
   return process.env.STARTGG_TOKEN || undefined;
 }
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** start.gg has said: not now. */
 class Refused extends Error {}
 
@@ -136,10 +137,7 @@ export const watches = internalQuery({
   args: {},
   returns: v.array(v.string()),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", WATCH).lt("key", `${WATCH}￿`))
-      .take(200);
+    const rows = await digestsUnder(ctx, WATCH, 200);
     return rows.map((r) => r.hash);
   },
 });
@@ -174,16 +172,9 @@ export const known = internalQuery({
   }),
   handler: async (ctx, { from, to, keys }) => {
     const rows = keys
-      ? (
-          await Promise.all(
-            keys.slice(0, 10).map((key) =>
-              ctx.db
-                .query("tournaments")
-                .withIndex("by_key", (q) => q.eq("key", key))
-                .first(),
-            ),
-          )
-        ).flatMap((row) => (row ? [row] : []))
+      ? (await Promise.all(keys.slice(0, 10).map((key) => rowOf(ctx, "tournaments", key)))).flatMap(
+          (row) => (row ? [row] : []),
+        )
       : (
           await ctx.db
             .query("tournaments")
@@ -197,10 +188,7 @@ export const known = internalQuery({
       if (!id) return undefined;
       const had = teams.get(id);
       if (had) return had;
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(ctx, "competitors", id);
       if (row?.doc.kind !== "team") return undefined;
       const found = { id, name: row.doc.name, short: row.doc.short };
       teams.set(id, found);
@@ -215,10 +203,7 @@ export const known = internalQuery({
       if (event.key.startsWith("sgg-")) continue;
       for (const id of event.doc.stages.flatMap((s) => s.rounds.flatMap((r) => r.matchIds))) {
         if (read++ >= 2500) break;
-        const row = await ctx.db
-          .query("matches")
-          .withIndex("by_key", (q) => q.eq("key", id))
-          .first();
+        const row = await rowOf(ctx, "matches", id);
         if (!row || row.at < lo || row.at > hi || row.doc.sides.length !== 2) continue;
         const sides = [];
         for (const side of row.doc.sides) {
@@ -258,15 +243,6 @@ export const known = internalQuery({
   },
 });
 
-async function upsert(ctx: MutationCtx, key: string, hash: string) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  if (!row) await ctx.db.insert("digests", { key, hash });
-  else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
-}
-
 /**
  * The goals of games of matches Kiming already has. A game keeps the goals it has; a game the
  * store has finished with another winner is left alone. A match is rewritten only if it
@@ -289,10 +265,7 @@ export const scores = internalMutation({
   handler: async (ctx, { fills, digest }) => {
     let written = 0;
     for (const fill of fills) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", fill.key))
-        .first();
+      const row = await rowOf(ctx, "matches", fill.key);
       if (!row) continue;
       let shown = false;
       const games = row.doc.games.map((game, i) => {
@@ -317,7 +290,7 @@ export const scores = internalMutation({
       await patchShown(ctx, "matches", row, { doc });
       written++;
     }
-    await upsert(ctx, digest.key, digest.hash);
+    await setDigest(ctx, digest.key, digest.hash);
     return written;
   },
 });
@@ -327,7 +300,7 @@ export const watch = internalMutation({
   args: { id: v.number(), hash: v.string() },
   returns: v.null(),
   handler: async (ctx, { id, hash }) => {
-    await upsert(ctx, `${WATCH}${id}`, hash);
+    await setDigest(ctx, `${WATCH}${id}`, hash);
     await followWatch(ctx, hash);
     return null;
   },
@@ -338,7 +311,7 @@ export const mark = internalMutation({
   args: { key: v.string(), hash: v.string() },
   returns: v.null(),
   handler: async (ctx, { key, hash }) => {
-    await upsert(ctx, key, hash);
+    await setDigest(ctx, key, hash);
     return null;
   },
 });
@@ -379,13 +352,7 @@ export const rosters = internalQuery({
       );
     }
     const handles = new Map<string, string[]>();
-    const doc = async (key: string) =>
-      (
-        await ctx.db
-          .query("competitors")
-          .withIndex("by_key", (q) => q.eq("key", key))
-          .first()
-      )?.doc;
+    const doc = async (key: string) => (await rowOf(ctx, "competitors", key))?.doc;
     const players = new Map<string, string | undefined>();
     for (const s of stretches) {
       if ((s.first ?? s.from ?? "") > to) continue;
@@ -446,7 +413,7 @@ export const putResults = internalMutation({
       if ((await writeResult(ctx, fresh, Date.now())) === "same") continue;
       written++;
     }
-    if (digest) await upsert(ctx, digest.key, digest.hash);
+    if (digest) await setDigest(ctx, digest.key, digest.hash);
     return written;
   },
 });
@@ -460,52 +427,31 @@ export const retire = internalMutation({
   args: { key: v.string() },
   returns: v.number(),
   handler: async (ctx, { key }) => {
-    const row = await ctx.db
-      .query("tournaments")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const row = await rowOf(ctx, "tournaments", key);
     if (!row) return 0;
     let gone = 0;
     for (const id of row.doc.stages.flatMap((s) => s.rounds.flatMap((r) => r.matchIds))) {
       if (gone >= 300) return gone;
-      const doc = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const doc = await rowOf(ctx, "matches", id);
       if (doc) {
         await deleteShown(ctx, "matches", doc);
         gone++;
       }
       // The ratings' copy of the set: PandaScore's own result of the series takes its place.
-      const counted = await ctx.db
-        .query("results")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const counted = await rowOf(ctx, "results", id);
       if (counted?.source === SOURCE) {
         await dropResult(ctx, counted);
         gone++;
       }
     }
     // The event's sets may still give the ratings the phases PandaScore has none of.
-    const rated = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", `sgg:${key.replace("sgg-event-", "")}:results`))
-      .first();
-    if (rated) await ctx.db.delete("digests", rated._id);
-    const pieces = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", `${key}:`).lt("key", `${key}:￿`))
-      .take(300);
+    await dropDigest(ctx, `sgg:${key.replace("sgg-event-", "")}:results`);
+    const pieces = await digestsUnder(ctx, `${key}:`, 300);
     for (const piece of pieces) await ctx.db.delete("digests", piece._id);
     await deleteShown(ctx, "tournaments", row);
     return gone + pieces.length + 1;
   },
 });
-
-/** Drop `undefined` fields, which the database has no word for. */
-function plain<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
 
 /** Every page of an event's sets, or of those changed since a moment. Null where start.gg failed. */
 async function readSets(
@@ -990,10 +936,7 @@ export const state = internalQuery({
     }),
   ),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", WATCH).lt("key", `${WATCH}￿`))
-      .take(200);
+    const rows = await digestsUnder(ctx, WATCH, 200);
     return rows.flatMap((row) => {
       const w = readWatch(row.hash);
       return w

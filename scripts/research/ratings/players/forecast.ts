@@ -22,7 +22,6 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import {
-  DAY,
   type PGame,
   type PMap,
   TEST_FROM,

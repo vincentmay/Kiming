@@ -1,8 +1,9 @@
 import { disagreements } from "@bearing/domain/grid";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { type QueryCtx, internalAction, internalQuery } from "./_generated/server";
+import { internalAction, internalQuery } from "./_generated/server";
 import { HOUR, isoDay } from "@bearing/domain/days";
+import { rowOf } from "./lib/rows";
 
 /**
  * What the store says that cannot be right, found by rules that hold for every game: a match
@@ -19,12 +20,6 @@ import { HOUR, isoDay } from "@bearing/domain/days";
 
 const finding = v.object({ rule: v.string(), what: v.string(), id: v.string() });
 
-const matchByKey = (ctx: QueryCtx, key: string) =>
-  ctx.db
-    .query("matches")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-
 export const report = internalQuery({
   args: {},
   returns: v.object({ checkedAt: v.string(), findings: v.array(finding) }),
@@ -40,7 +35,7 @@ export const report = internalQuery({
       .withIndex("by_status_and_at", (q) => q.eq("status", "live").lt("at", now - 12 * HOUR))
       .take(200);
     for (const { key } of live) {
-      const doc = (await matchByKey(ctx, key))?.doc;
+      const doc = (await rowOf(ctx, "matches", key))?.doc;
       if (!doc) continue;
       // A chess match of several games is played over days, and stands "under way" between
       // them; what counts there is that its latest game began within the last two days.
@@ -90,11 +85,8 @@ export const report = internalQuery({
         .flatMap((s) => s.rounds.flatMap((r) => r.matchIds))
         .slice(0, 600)) {
         // Its short row says that it is there; only a match of weeks ago has none.
-        const row = await ctx.db
-          .query("fixtures")
-          .withIndex("by_key", (q) => q.eq("key", id))
-          .first();
-        if (!row && !(await matchByKey(ctx, id))) lost++;
+        const row = await rowOf(ctx, "fixtures", id);
+        if (!row && !(await rowOf(ctx, "matches", id))) lost++;
       }
       if (lost)
         findings.push({
@@ -111,7 +103,7 @@ export const report = internalQuery({
       .withIndex("by_at", (q) => q.gte("at", now - 72 * HOUR).lte("at", now + 24 * HOUR))
       .take(400);
     for (const row of official) {
-      const match = await matchByKey(ctx, row.key);
+      const match = await rowOf(ctx, "matches", row.key);
       if (!match) continue;
       for (const what of disagreements(match.doc, row))
         findings.push({ rule: "sources disagree", what: `GRID: ${what}`, id: row.key });

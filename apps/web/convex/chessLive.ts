@@ -20,6 +20,8 @@ import { type MutationCtx, internalMutation, query } from "./_generated/server";
 import { endOf, isBoard } from "./forecasts";
 import { type competitor, fidePlayer, livePlace, liveState, type match } from "./validators";
 import { DAY } from "@bearing/domain/days";
+import { same } from "./lib/compare";
+import { rowOf } from "./lib/rows";
 
 /**
  * Kiming's live chess rating (docs/research/RATINGS-V2.md §8; the owner's decisions 13b, 14b,
@@ -132,14 +134,12 @@ export function ratingsOf(competitors: readonly Competitor[]): Map<string, numbe
   return out;
 }
 
-async function rowOf(ctx: MutationCtx, player: string): Promise<Row | null> {
+async function liveOf(ctx: MutationCtx, player: string): Promise<Row | null> {
   return ctx.db
     .query("chessLive")
     .withIndex("by_player", (q) => q.eq("player", player))
     .first();
 }
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Write a player's state where it changed; says whether it did. */
 async function put(
@@ -194,7 +194,7 @@ export async function noteLive(
     const stateOf = async (player: string) => {
       let s = states.get(player);
       if (!s) {
-        const row = await rowOf(ctx, player);
+        const row = await liveOf(ctx, player);
         s = { row, state: (row?.lists as LiveState | undefined) ?? {} };
         states.set(player, s);
       }
@@ -241,10 +241,7 @@ async function moveTables(
     let p = known.get(id) ?? playerOf(docs.get(id), id);
     if (!p) {
       // New to the tables, in a broadcast whose players were the same as at the last read.
-      const c = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const c = await rowOf(ctx, "competitors", id);
       p = playerOf(c?.doc, id);
     }
     if (p) players.push(p);
@@ -285,7 +282,7 @@ export const rebuild = internalMutation({
         for (const place of lists[speed]) {
           let s = seeded.get(place.id);
           if (!s) {
-            const row = await rowOf(ctx, place.id);
+            const row = await liveOf(ctx, place.id);
             s = { row, state: (row?.lists as LiveState | undefined) ?? {} };
             seeded.set(place.id, s);
           }
@@ -312,10 +309,7 @@ export const rebuild = internalMutation({
     const fromFide = new Map((lists?.players ?? []).map((p) => [p.id, p]));
     const players: Player[] = [];
     for (const id of on) {
-      const c = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const c = await rowOf(ctx, "competitors", id);
       const p = playerOf(c?.doc, id) ?? fromFide.get(id);
       if (p) players.push(p);
     }

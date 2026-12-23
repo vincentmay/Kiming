@@ -7,7 +7,7 @@ import {
   matchEntry,
 } from "@bearing/domain/calendar";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
-import { ConvexError, type Infer, v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import {
   type MutationCtx,
@@ -20,6 +20,8 @@ import { factsOf } from "./fixtures";
 import { calendarOptions, disciplineId, eventFacts, follow, mark, match } from "./validators";
 import { markOf, marksOf } from "./watchLater";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { caller, signedIn } from "./lib/caller";
+import { rowOf } from "./lib/rows";
 
 /**
  * Calendars: everything an account follows, as one address a calendar app subscribes to, and
@@ -143,13 +145,7 @@ export const matches = internalQuery({
       )) {
         if (picked.size === ENTRIES) break;
         if (picked.has(row.key)) continue;
-        const match =
-          "status" in row
-            ? row
-            : await ctx.db
-                .query("fixtures")
-                .withIndex("by_key", (q) => q.eq("key", row.key))
-                .first();
+        const match = "status" in row ? row : await rowOf(ctx, "fixtures", row.key);
         // A game its organiser took out of the event stays "scheduled" for good.
         if (match && !match.withdrawn) picked.set(row.key, match);
       }
@@ -205,23 +201,14 @@ const GAME_EVENTS = 300;
 const FOLLOWS = 500;
 
 async function competitorByKey(ctx: QueryCtx, id: string) {
-  return ctx.db
-    .query("competitors")
-    .withIndex("by_key", (q) => q.eq("key", id))
-    .first();
+  return rowOf(ctx, "competitors", id);
 }
 
 /** What is said of an event: from its short row, or from the event itself once it is long over. */
 async function factsBy(ctx: QueryCtx, id: string): Promise<EventFacts | null> {
-  const row = await ctx.db
-    .query("eventFacts")
-    .withIndex("by_key", (q) => q.eq("key", id))
-    .first();
+  const row = await rowOf(ctx, "eventFacts", id);
   if (row) return row.facts;
-  const event = await ctx.db
-    .query("tournaments")
-    .withIndex("by_key", (q) => q.eq("key", id))
-    .first();
+  const event = await rowOf(ctx, "tournaments", id);
   return event && factsOf(event.doc);
 }
 
@@ -454,10 +441,7 @@ export const single = internalQuery({
     }),
   ),
   handler: async (ctx, { id }) => {
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", id))
-      .first();
+    const row = await rowOf(ctx, "matches", id);
     if (!row) return null;
     const event = await factsBy(ctx, row.doc.tournamentId);
     const names = [];
@@ -474,15 +458,7 @@ export const single = internalQuery({
 
 // ---- The account's own calendar ----
 
-async function caller(ctx: QueryCtx | MutationCtx): Promise<string | null> {
-  return (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
-}
-
-async function signedIn(ctx: MutationCtx): Promise<string> {
-  const user = await caller(ctx);
-  if (!user) throw new ConvexError("Sign in to have what you follow in your calendar.");
-  return user;
-}
+const SIGN_IN = "Sign in to have what you follow in your calendar.";
 
 /**
  * A new secret: 24 random bytes, written as 48 hexadecimal digits. Made from nothing about
@@ -494,7 +470,7 @@ function newToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function rowOf(ctx: QueryCtx | MutationCtx, user: string) {
+async function calendarOf(ctx: QueryCtx | MutationCtx, user: string) {
   return ctx.db
     .query("calendars")
     .withIndex("by_user", (q) => q.eq("user", user))
@@ -511,7 +487,7 @@ export const mine = query({
   handler: async (ctx) => {
     const user = await caller(ctx);
     if (!user) return null;
-    return (await rowOf(ctx, user))?.token ?? null;
+    return (await calendarOf(ctx, user))?.token ?? null;
   },
 });
 
@@ -528,7 +504,7 @@ export const settings = query({
   handler: async (ctx) => {
     const user = await caller(ctx);
     if (!user) return null;
-    const row = await rowOf(ctx, user);
+    const row = await calendarOf(ctx, user);
     if (!row) return null;
     // A calendar from before this was kept was made to be subscribed to.
     return { token: row.token, options: row.options ?? EARLIER, added: row.added ?? true };
@@ -540,8 +516,8 @@ export const open = mutation({
   args: {},
   returns: v.string(),
   handler: async (ctx) => {
-    const user = await signedIn(ctx);
-    const row = await rowOf(ctx, user);
+    const user = await signedIn(ctx, SIGN_IN);
+    const row = await calendarOf(ctx, user);
     if (row) return row.token;
     const token = newToken();
     await ctx.db.insert("calendars", { user, token, options: DEFAULT_OPTIONS, added: false });
@@ -557,8 +533,8 @@ export const configure = mutation({
   args: { options: calendarOptions },
   returns: v.null(),
   handler: async (ctx, { options }) => {
-    const user = await signedIn(ctx);
-    const row = await rowOf(ctx, user);
+    const user = await signedIn(ctx, SIGN_IN);
+    const row = await calendarOf(ctx, user);
     if (row) await ctx.db.patch("calendars", row._id, { options });
     else await ctx.db.insert("calendars", { user, token: newToken(), options, added: false });
     return null;
@@ -570,8 +546,8 @@ export const added = mutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const user = await signedIn(ctx);
-    const row = await rowOf(ctx, user);
+    const user = await signedIn(ctx, SIGN_IN);
+    const row = await calendarOf(ctx, user);
     if (row && row.added === false) await ctx.db.patch("calendars", row._id, { added: true });
     return null;
   },
@@ -585,8 +561,8 @@ export const rotate = mutation({
   args: {},
   returns: v.string(),
   handler: async (ctx) => {
-    const user = await signedIn(ctx);
-    const row = await rowOf(ctx, user);
+    const user = await signedIn(ctx, SIGN_IN);
+    const row = await calendarOf(ctx, user);
     const token = newToken();
     if (row) await ctx.db.patch("calendars", row._id, { token });
     else await ctx.db.insert("calendars", { user, token, options: DEFAULT_OPTIONS, added: false });

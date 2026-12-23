@@ -24,16 +24,19 @@ import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
-  type MutationCtx,
   type QueryCtx,
   internalAction,
   internalMutation,
   internalQuery,
   query,
 } from "./_generated/server";
-import { fingerprint, sameShape } from "./ingest";
+import { fingerprint } from "./ingest";
 import { game } from "./validators";
 import { DAY, HOUR } from "@bearing/domain/days";
+import { plain, sameShape } from "./lib/compare";
+import { digestOf, setDigest } from "./lib/digests";
+import { rowOf, usable } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * Riot's official League of Legends esports data, served by GRID under its Open Access
@@ -112,8 +115,6 @@ function key(): string | undefined {
   return process.env.GRID_API_KEY || undefined;
 }
 
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
 /** GRID has refused: a wrong key, or too many requests. The run ends where it is. */
 class Refused extends Error {}
 
@@ -168,10 +169,7 @@ async function candidates(
           const id = side.competitorId;
           if (!id) break;
           if (!teams.has(id)) {
-            const found = await ctx.db
-              .query("competitors")
-              .withIndex("by_key", (q) => q.eq("key", id))
-              .first();
+            const found = await rowOf(ctx, "competitors", id);
             teams.set(id, found?.doc ?? null);
           }
           const team = teams.get(id);
@@ -192,11 +190,8 @@ export const prints = internalQuery({
   handler: async (ctx, { keys }) => {
     const out: Record<string, string> = {};
     for (const k of keys.slice(0, 1000)) {
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", k))
-        .first();
-      if (row) out[k] = row.hash;
+      const hash = await digestOf(ctx, k);
+      if (hash !== undefined) out[k] = hash;
     }
     return out;
   },
@@ -223,21 +218,12 @@ export const keep = internalMutation({
   args: { key: v.string(), hash: v.string() },
   returns: v.null(),
   handler: async (ctx, { key: k, hash }) => {
-    await put(ctx, k, hash);
+    await setDigest(ctx, k, hash);
     return null;
   },
 });
 
 /** A digest, written only where it says something new. */
-async function put(ctx: MutationCtx, k: string, hash: string) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", k))
-    .first();
-  if (!row) await ctx.db.insert("digests", { key: k, hash });
-  else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
-}
-
 /**
  * New or changed series of GRID's, matched to the matches the store has. A series already
  * matched has its start time brought up to date; one not yet matched is looked for among the
@@ -271,7 +257,7 @@ export const link = internalMutation({
       const at = Date.parse(s.scheduledAt);
       if (row.scheduledAt !== s.scheduledAt)
         await ctx.db.patch("official", row._id, { at, scheduledAt: s.scheduledAt });
-      await put(ctx, `grid:${s.id}`, s.hash);
+      await setDigest(ctx, `grid:${s.id}`, s.hash);
       linked++;
     }
     if (!waiting.length) return { linked, missed };
@@ -293,24 +279,16 @@ export const link = internalMutation({
     for (const s of waiting)
       for (const t of s.teams) {
         if (t.id in links) continue;
-        const row = await ctx.db
-          .query("digests")
-          .withIndex("by_key", (q) => q.eq("key", teamKey(t.id)))
-          .first();
-        if (row) links[t.id] = row.hash;
+        const team = await digestOf(ctx, teamKey(t.id));
+        if (team !== undefined) links[t.id] = team;
       }
 
     for (const s of waiting) {
       const found = pickMatch(s as GridSeries, pool, links);
-      const taken =
-        found &&
-        (await ctx.db
-          .query("official")
-          .withIndex("by_key", (q) => q.eq("key", found.key))
-          .first());
+      const taken = found && (await rowOf(ctx, "official", found.key));
       if (!found || taken) {
         // Tried again in six hours, or as soon as GRID changes the series.
-        await put(ctx, `grid:${s.id}`, `miss:${Math.floor(now / RETRY)}:${s.hash}`);
+        await setDigest(ctx, `grid:${s.id}`, `miss:${Math.floor(now / RETRY)}:${s.hash}`);
         missed++;
         continue;
       }
@@ -331,10 +309,10 @@ export const link = internalMutation({
       for (const [side, i] of found.order.entries()) {
         const theirs = s.teams[i]!.id;
         links[theirs] = match.sides[side]!.id;
-        await put(ctx, teamKey(theirs), match.sides[side]!.id);
+        await setDigest(ctx, teamKey(theirs), match.sides[side]!.id);
       }
-      await put(ctx, `grid-event:${s.tournament.id}`, match.event);
-      await put(ctx, `grid:${s.id}`, s.hash);
+      await setDigest(ctx, `grid-event:${s.tournament.id}`, match.event);
+      await setDigest(ctx, `grid:${s.id}`, s.hash);
       linked++;
     }
     return { linked, missed };
@@ -365,10 +343,7 @@ export const due = internalQuery({
       .take(60);
     const out = [];
     for (const row of rows) {
-      const match = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", row.key))
-        .first();
+      const match = await rowOf(ctx, "matches", row.key);
       const last = !match || row.at < now - GIVE_UP;
       // An hour and a quarter a game, and an hour more for pauses.
       const played = row.at + (match?.doc.bestOf ?? 1) * 75 * 60_000 + HOUR < now;
@@ -402,10 +377,7 @@ export const settle = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { key: k, status, score, games, done, now }) => {
-    const row = await ctx.db
-      .query("official")
-      .withIndex("by_key", (q) => q.eq("key", k))
-      .first();
+    const row = await rowOf(ctx, "official", k);
     if (!row) return null;
     const fresh = { status, score, games: games ?? row.games, done };
     const before = { status: row.status, score: row.score, games: row.games, done: row.done };
@@ -431,9 +403,6 @@ async function art(): Promise<{ patch: string; keys: Map<string, string> } | und
     .catch(() => null);
   return list ? { patch, keys: championKeys(list) } : undefined;
 }
-
-/** Drop `undefined` fields, which the database has no word for. */
-const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 export const sync = internalAction({
   args: {},
@@ -670,11 +639,6 @@ const record = v.object({
   games: v.optional(v.array(game)),
 });
 
-async function usable(ctx: QueryCtx) {
-  const source = await ctx.db.query("source").first();
-  return source?.kind === "live" && !source.loading;
-}
-
 const shown = (row: Doc<"official">) => ({
   key: row.key,
   scheduledAt: row.scheduledAt,
@@ -691,11 +655,8 @@ export const match = query({
   args: { id: v.string() },
   returns: v.union(record, v.null()),
   handler: async (ctx, { id }) => {
-    if (!(await usable(ctx))) return null;
-    const row = await ctx.db
-      .query("official")
-      .withIndex("by_key", (q) => q.eq("key", id))
-      .first();
+    if ((await usable(ctx))?.kind !== "live") return null;
+    const row = await rowOf(ctx, "official", id);
     return row ? shown(row) : null;
   },
 });
@@ -708,7 +669,7 @@ export const event = query({
   args: { id: v.string() },
   returns: v.array(record),
   handler: async (ctx, { id }) => {
-    if (!(await usable(ctx))) return [];
+    if ((await usable(ctx))?.kind !== "live") return [];
     const rows = await ctx.db
       .query("official")
       .withIndex("by_event", (q) => q.eq("event", id))

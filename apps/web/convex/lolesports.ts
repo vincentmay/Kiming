@@ -26,6 +26,8 @@ import { patchShown } from "./changes";
 import { matchesOf, underWay } from "./fixtures";
 import { game, recording } from "./validators";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { digestOf, digestsUnder } from "./lib/digests";
+import { rowOf } from "./lib/rows";
 
 /**
  * What happens inside a League of Legends game: kills, towers, dragons, barons and gold through
@@ -113,11 +115,8 @@ export async function leagueOf(
   for (const { key, tournamentId, minor } of live) {
     if (minor) continue;
     if (!league.has(tournamentId)) {
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", `league:${tournamentId}`))
-        .first();
-      league.set(tournamentId, !!row && row.hash >= since);
+      const seen = await digestOf(ctx, `league:${tournamentId}`);
+      league.set(tournamentId, seen !== undefined && seen >= since);
     }
     if (league.get(tournamentId)) keys.push(key);
   }
@@ -135,20 +134,14 @@ export const targets = internalQuery({
     const live: Doc<"matches">[] = [];
     const playing = await underWay(ctx, "ps-", undefined).take(500);
     for (const key of await leagueOf(ctx, playing, now)) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "matches", key);
       if (row) live.push(row);
     }
     // Looking through the days behind is the costly part, and is left to the three-hourly run.
     const recent: Doc<"matches">[] = [];
     if (!liveOnly) {
       const since = lately(now);
-      const named = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:\uffff"))
-        .take(4000);
+      const named = await digestsUnder(ctx, "league:", 4000);
       const events = named
         .filter((row) => row.hash >= since)
         .map((row) => row.key.slice("league:".length));
@@ -187,10 +180,7 @@ export const targets = internalQuery({
     for (const row of filled.slice(0, 40)) {
       const sides = [];
       for (const side of row.doc.sides) {
-        const team = await ctx.db
-          .query("competitors")
-          .withIndex("by_key", (q) => q.eq("key", side.competitorId ?? ""))
-          .first();
+        const team = await rowOf(ctx, "competitors", side.competitorId ?? "");
         sides.push({
           name: team?.doc.kind === "team" ? team.doc.name : "",
           short: team?.doc.kind === "team" ? team.doc.short : "",
@@ -236,10 +226,7 @@ export const recordings = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", args.key))
-      .first();
+    const row = await rowOf(ctx, "matches", args.key);
     if (!row) return null;
     let changed = false;
     const games = row.doc.games.map((g, i) => {
@@ -273,10 +260,7 @@ export const apply = internalMutation({
     draft: game.fields.draft,
   },
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", args.key))
-      .first();
+    const row = await rowOf(ctx, "matches", args.key);
     const game = row?.doc.games[args.index];
     if (!row || !game) return;
     const events: GameEvent[] = args.append

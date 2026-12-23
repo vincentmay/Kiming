@@ -4,6 +4,8 @@ import { internal } from "./_generated/api";
 import { type MutationCtx, internalMutation, query } from "./_generated/server";
 import { patchShown } from "./changes";
 import { competitor, hostedEvent, type tournament } from "./validators";
+import { sameShape } from "./lib/compare";
+import { rowOf } from "./lib/rows";
 
 /**
  * Organisers' pages: each event made small, once for each of its organisers (`hosted` table).
@@ -19,21 +21,6 @@ import { competitor, hostedEvent, type tournament } from "./validators";
  */
 
 type Doc = Infer<typeof tournament>;
-
-/** A value with its keys sorted and the undefined ones dropped, to compare by. */
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([, x]) => x !== undefined)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, x]) => [k, canonical(x)]),
-  );
-}
-
-const sameShape = (a: unknown, b: unknown) =>
-  JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
 /** Write the event's rows for its organisers, and remove the rows of organisers it lost. */
 export async function putHosted(ctx: MutationCtx, doc: Doc) {
@@ -133,10 +120,7 @@ export const get = query({
     const keys = [...wins.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     const competitors = [];
     for (const key of keys.slice(0, WINNERS)) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       if (row) competitors.push(row.doc);
     }
     return { events, competitors };

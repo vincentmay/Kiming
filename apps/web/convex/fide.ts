@@ -27,9 +27,12 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { Refused, pause, politely } from "./lichess";
+import { Refused, politely } from "./lichess";
+import { pause } from "./lib/wait";
+import { AGENT } from "./lib/agent";
 import { fideFound, fidePlace, fidePlayer } from "./validators";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { rowOf } from "./lib/rows";
 
 /**
  * FIDE's top chess players by standard, rapid and blitz rating: the three lists the Rankings
@@ -79,8 +82,6 @@ const GAP = 15_000;
 const STALE = 3 * DAY;
 /** A list shorter than this does not replace a longer one: something went wrong. */
 const ENOUGH = 50;
-
-const AGENT = "Kiming/1.0 (https://kiming.vincentmay.com; non-commercial)";
 
 type Found = Infer<typeof fideFound>;
 type Place = Infer<typeof fidePlace>;
@@ -285,7 +286,7 @@ const RECORD = [historyRoot("lichess-broadcast"), historyRoot("lumbra")] as cons
 /** A file of the record: undefined where it is not there, null where it could not be read. */
 async function recordFile<T>(key: string): Promise<T | null | undefined> {
   const response = await fetch(`${HISTORY_HOST}/${key}`, {
-    headers: { Accept: "application/json", "User-Agent": AGENT },
+    headers: { Accept: "application/json", ...AGENT },
   }).catch(() => null);
   if (response?.status === 404) return undefined;
   if (!response?.ok) return null;
@@ -373,20 +374,14 @@ async function settle(ctx: MutationCtx, found: Found[], asked: number) {
   ];
   const players = playersOf(found, [standard, rapid, blitz]);
   for (const player of players) {
-    const competitor = await ctx.db
-      .query("competitors")
-      .withIndex("by_key", (q) => q.eq("key", player.id))
-      .first();
+    const competitor = await rowOf(ctx, "competitors", player.id);
     const own = competitor?.doc.kind === "player" ? competitor.doc.image : undefined;
     if (own) {
       player.image = own;
       continue;
     }
     if (player.image) continue;
-    const find = await ctx.db
-      .query("finds")
-      .withIndex("by_key", (q) => q.eq("key", player.id))
-      .first();
+    const find = await rowOf(ctx, "finds", player.id);
     if (find?.person?.image) player.image = find.person.image;
   }
   const old = await row(ctx, "top");
@@ -487,7 +482,7 @@ export const ask = internalAction({
           for (const id of ids) {
             await pause(1000);
             const response = await fetch(`https://lichess.org/api/fide/player/${id}`, {
-              headers: { Accept: "application/json", "User-Agent": AGENT },
+              headers: { Accept: "application/json", ...AGENT },
             }).catch(() => null);
             if (response?.status === 429) {
               refused = true;

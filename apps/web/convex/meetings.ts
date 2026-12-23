@@ -14,6 +14,9 @@ import {
 import { underWay } from "./fixtures";
 import { type TeamSeries, seriesOfSide } from "./results";
 import { DAY, isoDay } from "@bearing/domain/days";
+import { digestOf, digestsUnder, setDigest, dropDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * How two sides have done against each other before, for any two the screens ask about: two
@@ -65,8 +68,6 @@ const meeting = v.object({
 export type Meeting = typeof meeting.type;
 /** A meeting as kept for a pair that was looked up (`meetings`). */
 const looked = meeting.omit("eventId");
-
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** The two ids in a fixed order, so that a pair has one name whoever is named first. */
 export function pairKey(a: string, b: string): string {
@@ -128,10 +129,7 @@ export async function stored(
       if (m) played.push(m);
     }
   }
-  const row = await ctx.db
-    .query("meetings")
-    .withIndex("by_key", (q) => q.eq("key", pairKey(a, b)))
-    .first();
+  const row = await rowOf(ctx, "meetings", pairKey(a, b));
   const turned = a > b;
   const cached: Meeting[] = (row?.games ?? []).map((g) =>
     turned
@@ -147,10 +145,7 @@ export async function stored(
     [a, b, false],
     [b, a, true],
   ] as const) {
-    const history = await ctx.db
-      .query("histories")
-      .withIndex("by_key", (q) => q.eq("key", team))
-      .first();
+    const history = await rowOf(ctx, "histories", team);
     for (const g of history?.games ?? []) {
       if (g.opponentId !== other) continue;
       const won = g.won === undefined ? undefined : g.won !== flip;
@@ -215,35 +210,21 @@ export const want = mutation({
     if (a === b || !isTeam(a) || !isTeam(b)) return false;
     const key = pairKey(a, b);
     const now = Date.now();
-    const held = await ctx.db
-      .query("meetings")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const held = await rowOf(ctx, "meetings", key);
     if (held && now - held.checkedAt < WANT_FRESH) return false;
-    const note = (k: string) =>
-      ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", k))
-        .first();
-    if (await note(`h2h-q:${key}`)) return false;
+    if ((await digestOf(ctx, `h2h-q:${key}`)) !== undefined) return false;
     for (const id of [a, b]) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(ctx, "competitors", id);
       if (row?.doc.kind !== "team") return false;
     }
     const day = `h2h-day:${isoDay(now)}`;
-    const spent = await note(day);
-    const count = Number(spent?.hash ?? 0);
+    const count = Number((await digestOf(ctx, day)) ?? 0);
     if (count >= WANTS_A_DAY) return false;
-    if (spent) await ctx.db.patch("digests", spent._id, { hash: String(count + 1) });
-    else await ctx.db.insert("digests", { key: day, hash: "1" });
+    await setDigest(ctx, day, String(count + 1));
     await ctx.db.insert("digests", { key: `h2h-q:${key}`, hash: String(now) });
     // One run at a time works through what waits (`h2h-drain`: when the run booked began, or 0
     // for none). A run that never said it was done is taken as gone after ten minutes.
-    const drain = await note("h2h-drain");
-    const booked = Number(drain?.hash ?? 0);
+    const booked = Number((await digestOf(ctx, "h2h-drain")) ?? 0);
     if (!booked || booked < now - 10 * 60_000) await book(ctx, 0);
     return true;
   },
@@ -251,13 +232,7 @@ export const want = mutation({
 
 /** Book the next run of `drain`, and note that one is booked. */
 async function book(ctx: MutationCtx, after: number) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", "h2h-drain"))
-    .first();
-  const hash = String(Date.now() + after);
-  if (row) await ctx.db.patch("digests", row._id, { hash });
-  else await ctx.db.insert("digests", { key: "h2h-drain", hash });
+  await setDigest(ctx, "h2h-drain", String(Date.now() + after));
   await ctx.scheduler.runAfter(after, internal.meetings.drain, {});
 }
 
@@ -278,11 +253,7 @@ export const drained = internalMutation({
       await book(ctx, pause ? 15 * 60_000 : 5_000);
       return null;
     }
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", "h2h-drain"))
-      .first();
-    if (row) await ctx.db.patch("digests", row._id, { hash: "0" });
+    if ((await digestOf(ctx, "h2h-drain")) !== undefined) await setDigest(ctx, "h2h-drain", "0");
     return null;
   },
 });
@@ -292,10 +263,7 @@ export const waiting = internalQuery({
   args: {},
   returns: v.array(v.string()),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "h2h-q:").lt("key", "h2h-q:\uffff"))
-      .take(200);
+    const rows = await digestsUnder(ctx, "h2h-q:", 200);
     return rows
       .sort((x, y) => Number(x.hash) - Number(y.hash))
       .slice(0, DRAIN)
@@ -308,11 +276,7 @@ export const unqueue = internalMutation({
   args: { key: v.string() },
   returns: v.null(),
   handler: async (ctx, { key }) => {
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", `h2h-q:${key}`))
-      .first();
-    if (row) await ctx.db.delete("digests", row._id);
+    await dropDigest(ctx, `h2h-q:${key}`);
     return null;
   },
 });
@@ -413,10 +377,7 @@ export const wanted = internalQuery({
       const key = pairKey(x, y);
       if (seen.has(key)) continue;
       seen.add(key);
-      const held = await ctx.db
-        .query("meetings")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const held = await rowOf(ctx, "meetings", key);
       // A pair is settled once their meetings are fresh and each has its own history.
       if (held?.own && now - held.checkedAt < FRESH) continue;
       const [a, b] = key.split("|") as [string, string];
@@ -451,10 +412,7 @@ export const history = query({
   args: { team: v.string() },
   returns: v.union(v.null(), v.array(past)),
   handler: async (ctx, { team }) => {
-    const row = await ctx.db
-      .query("histories")
-      .withIndex("by_key", (q) => q.eq("key", team))
-      .first();
+    const row = await rowOf(ctx, "histories", team);
     const sides = await ctx.db
       .query("teamResults")
       .withIndex("by_team_and_at", (q) => q.eq("team", team))
@@ -492,10 +450,7 @@ export const historyFresh = internalQuery({
   args: { team: v.string(), now: v.number() },
   returns: v.boolean(),
   handler: async (ctx, { team, now }) => {
-    const row = await ctx.db
-      .query("histories")
-      .withIndex("by_key", (q) => q.eq("key", team))
-      .first();
+    const row = await rowOf(ctx, "histories", team);
     return !!row && now - row.checkedAt < DAY;
   },
 });
@@ -504,10 +459,7 @@ export const putHistory = internalMutation({
   args: { team: v.string(), games: v.array(past) },
   returns: v.null(),
   handler: async (ctx, { team, games }) => {
-    const row = await ctx.db
-      .query("histories")
-      .withIndex("by_key", (q) => q.eq("key", team))
-      .first();
+    const row = await rowOf(ctx, "histories", team);
     const doc = { key: team, checkedAt: Date.now(), games };
     if (row) await ctx.db.replace("histories", row._id, doc);
     else await ctx.db.insert("histories", doc);
@@ -520,10 +472,7 @@ export const put = internalMutation({
   returns: v.null(),
   handler: async (ctx, { a, b, games, own }) => {
     const key = pairKey(a, b);
-    const row = await ctx.db
-      .query("meetings")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const row = await rowOf(ctx, "meetings", key);
     const doc = { key, checkedAt: Date.now(), own: own ?? row?.own, games };
     if (row) await ctx.db.replace("meetings", row._id, doc);
     else await ctx.db.insert("meetings", doc);
