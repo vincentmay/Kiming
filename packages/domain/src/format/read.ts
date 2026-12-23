@@ -16,6 +16,12 @@ import {
   withoutCopies,
 } from "./units.ts";
 
+/** A step as it is read: its stages, and the pools they play in. */
+interface Reading {
+  units: Unit[];
+  pools: Pool[];
+}
+
 /**
  * An event read whole: its competitions, the steps of the one asked for, and what became of
  * everyone in each. `now` in milliseconds.
@@ -53,15 +59,59 @@ export function readEvent(
     sections[0];
   if (!mine) return undefined;
 
-  // Read every step; two steps of one round each, the second played by the first's field, are
-  // one knockout that its source keeps in two parts.
-  let readSteps: { units: Unit[]; pools: Pool[] }[] = [];
+  let readSteps: Reading[] = [];
   for (const [i, step] of mine.entries()) {
     const like = readSteps.at(-1)?.pools[0];
     const last = i === mine.length - 1 && step.length === 1;
     readSteps.push({ units: step, pools: step.flatMap((u) => readUnit(u, team, now, like, last)) });
   }
-  const merged: typeof readSteps = [];
+  readSteps = joined(readSteps, team, now);
+  for (const step of readSteps) {
+    const from = new Set(step.units.flatMap((u) => carried?.get(u.stage.id) ?? []));
+    const before = mine.flat().filter((u) => from.has(u.stage.id) && u.matches.length);
+    if (before.length && step.pools.every((p) => p.table))
+      step.pools = [carriedOn(step.pools, step.units, before, team)];
+  }
+
+  namePlaces(readSteps);
+  const steps = readSteps.map(stepOf);
+  settle(steps, asked.discipline === "chess");
+
+  const at = Math.max(
+    0,
+    steps.findIndex((s) =>
+      s.pools.some((p) => p.key.includes(asked.id) || p.tournament.id === asked.id),
+    ),
+  );
+  return {
+    sections: sections.map((s) => {
+      const all = s.flat();
+      const first = all[0]!;
+      const tours = new Set(all.map((u) => u.tournament.id));
+      return {
+        key: first.tournament.id,
+        name: nameOf(all, units.length, family.length),
+        tournamentId: (tours.has(asked.id) ? asked : first.tournament).id,
+        start: all.map((u) => u.tournament.start).sort()[0]!,
+        end: all
+          .map((u) => u.tournament.end)
+          .sort()
+          .at(-1)!,
+        current: s === mine,
+      };
+    }),
+    name: nameOf(mine.flat(), units.length, family.length),
+    steps,
+    at,
+  };
+}
+
+/**
+ * Two steps of one round each, the second played by the first's field, are one knockout that its
+ * source keeps in two parts: read as one.
+ */
+function joined(readSteps: Reading[], team: boolean, now: number): Reading[] {
+  const merged: Reading[] = [];
   for (const step of readSteps) {
     const before = merged.at(-1);
     const [a, b] = [before?.pools[0], step.pools[0]];
@@ -97,15 +147,11 @@ export function readEvent(
     }
     merged.push(step);
   }
-  readSteps = merged;
-  for (const step of readSteps) {
-    const from = new Set(step.units.flatMap((u) => carried?.get(u.stage.id) ?? []));
-    const before = mine.flat().filter((u) => from.has(u.stage.id) && u.matches.length);
-    if (before.length && step.pools.every((p) => p.table))
-      step.pools = [carriedOn(step.pools, step.units, before, team)];
-  }
+  return merged;
+}
 
-  // Brackets that play for places are named for where their players stood in the groups before.
+/** Brackets that play for places, named for where their players stood in the groups before. */
+function namePlaces(readSteps: Reading[]): void {
   readSteps.forEach((step, i) => {
     const before = readSteps[i - 1];
     const pool = step.pools[0];
@@ -130,38 +176,41 @@ export function readEvent(
       place += n;
     }
   });
+}
 
-  const steps: Step[] = readSteps.map(({ units: us, pools }, i) => {
-    const names = [...new Set(us.map((u) => u.name))];
-    // "Group A" and "Group B" together are "Groups"; "Group Stage: A" and its sisters "Group Stage".
-    const name =
-      us.length === 1 || pools.length === 1
-        ? pools[0]?.name || names[0] || ""
-        : names.every((n) => /^(group|pool)\s+\w+$/i.test(n))
-          ? "Groups"
-          : (names[0]?.replace(/[\s:|–-]+\w+$/, "") ?? "Groups");
-    const state: Step["state"] = pools.some((p) => p.state === "now")
-      ? "now"
-      : pools.every((p) => p.state === "done")
-        ? "done"
-        : pools.some((p) => p.state === "done")
-          ? "now"
-          : "later";
-    return {
-      key: `${i}:${pools.map((p) => p.key).join(",")}`,
-      name,
-      pools,
-      start: us.map((u) => u.stage.start).sort()[0]!,
-      end: us
-        .map((u) => u.stage.end)
-        .sort()
-        .at(-1)!,
-      state,
-      size: pools.reduce((n, p) => n + p.size, 0),
-    };
-  });
+/** A step as it is said: its name, when it is played, and how far it is. */
+function stepOf({ units: us, pools }: Reading, i: number): Step {
+  const names = [...new Set(us.map((u) => u.name))];
+  // "Group A" and "Group B" together are "Groups"; "Group Stage: A" and its sisters "Group Stage".
+  const name =
+    us.length === 1 || pools.length === 1
+      ? pools[0]?.name || names[0] || ""
+      : names.every((n) => /^(group|pool)\s+\w+$/i.test(n))
+        ? "Groups"
+        : (names[0]?.replace(/[\s:|–-]+\w+$/, "") ?? "Groups");
+  const state: Step["state"] = pools.some((p) => p.state === "now")
+    ? "now"
+    : pools.every((p) => p.state === "done")
+      ? "done"
+      : pools.some((p) => p.state === "done")
+        ? "now"
+        : "later";
+  return {
+    key: `${i}:${pools.map((p) => p.key).join(",")}`,
+    name,
+    pools,
+    start: us.map((u) => u.stage.start).sort()[0]!,
+    end: us
+      .map((u) => u.stage.end)
+      .sort()
+      .at(-1)!,
+    state,
+    size: pools.reduce((n, p) => n + p.size, 0),
+  };
+}
 
-  // What became of everyone: said by the pool itself, and by who is in a step after.
+/** What became of everyone: said by the pool itself, and by who is in a step after. */
+function settle(steps: Step[], chess: boolean): void {
   steps.forEach((step, i) => {
     const later = steps.slice(i + 1);
     const next = later[0];
@@ -173,7 +222,7 @@ export function readEvent(
     const through = here.filter((id) => where(id)).length;
     // Chess broadcasts put a playoff beside an open (for a title, for a place): where the first of
     // a finished table is in no step after, the table was the decision, and nobody is out by it.
-    if (asked.discipline === "chess" && settled && step.state === "done" && through > 0)
+    if (chess && settled && step.state === "done" && through > 0)
       step.whole = step.pools.some((p) => {
         const top = p.table?.rows.filter((r) => r.rank === p.table!.rows[0]!.rank) ?? [];
         return top.length > 0 && !top.some((r) => where(r.competitorId));
@@ -216,34 +265,6 @@ export function readEvent(
       );
     }
   });
-
-  const at = Math.max(
-    0,
-    steps.findIndex((s) =>
-      s.pools.some((p) => p.key.includes(asked.id) || p.tournament.id === asked.id),
-    ),
-  );
-  return {
-    sections: sections.map((s) => {
-      const all = s.flat();
-      const first = all[0]!;
-      const tours = new Set(all.map((u) => u.tournament.id));
-      return {
-        key: first.tournament.id,
-        name: nameOf(all, units.length, family.length),
-        tournamentId: (tours.has(asked.id) ? asked : first.tournament).id,
-        start: all.map((u) => u.tournament.start).sort()[0]!,
-        end: all
-          .map((u) => u.tournament.end)
-          .sort()
-          .at(-1)!,
-        current: s === mine,
-      };
-    }),
-    name: nameOf(mine.flat(), units.length, family.length),
-    steps,
-    at,
-  };
 }
 
 /** What a competition is called: the event, or the part of it that it is. */
