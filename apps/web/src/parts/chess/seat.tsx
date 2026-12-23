@@ -7,6 +7,7 @@ import { usePrefs } from "~/viewer/prefs";
 import { clock } from "./judge";
 import { taken } from "./men";
 import type { Walk } from "./walk";
+import { pictureOf } from "./board/piece";
 
 /** Who sits on one side of the board, and what is known of them. */
 export interface Seat {
@@ -84,7 +85,7 @@ export function SeatOf({
                 <img
                   key={i}
                   data-new={piece !== mine[i - 1] ? "" : undefined}
-                  src={`/chessmen/${pieces}/${colour ? "w" : "b"}${piece.toUpperCase()}.svg`}
+                  src={pictureOf(pieces, piece, !!colour)}
                   alt=""
                 />
               ))}

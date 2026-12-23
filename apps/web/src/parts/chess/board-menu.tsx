@@ -1,6 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BOARDS, PIECES, setPrefs, usePrefs } from "~/viewer/prefs";
+import { pictureOf } from "./board/piece";
 
 const BOARD_NAMES: Record<string, string> = {
   indigo: "Indigo",
@@ -108,7 +109,7 @@ export function BoardMenu({
             aria-pressed={prefs.pieces === name}
             onClick={() => setPrefs({ pieces: name })}
           >
-            <img src={`/chessmen/${name}/wN.svg`} alt="" />
+            <img src={pictureOf(name, "n", true)} alt="" />
             {PIECE_NAMES[name]}
           </button>
         ))}

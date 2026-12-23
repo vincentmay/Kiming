@@ -4,7 +4,7 @@ import { type ChessPly, chessDests } from "@bearing/domain";
 import { fact, Meta } from "~/ui/facts";
 import { useInAddress } from "~/ui/in-address";
 import { usePrefs } from "~/viewer/prefs";
-import { Board, type Verdict } from "./board";
+import { Board, type Verdict } from "./board/board";
 import { EnginePanel, EvalBar } from "./engine-panel";
 import { Explorer } from "./explorer";
 import { openingName } from "./judge";
