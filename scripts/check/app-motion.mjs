@@ -62,7 +62,7 @@ async function until(page, test, limit = 400) {
   await page.screenshot({ path: `${out}/landed.png` });
 
   // 3. The match ends: it says so, then the next one takes its place.
-  const way = ".bx-stage a.bx-btn[href^='/match/']";
+  const way = ".bx-stage a.bx-stretch[href^='/match/']";
   const first = await page.locator(way).first().getAttribute("href");
   const ended = await until(
     page,
@@ -111,6 +111,7 @@ for (const [name, path] of [
   ]) {
     const { page, errors } = await open({ viewport });
     await page.goto(APP + path, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => window.bearing);
     await page.evaluate(() => window.bearing.pause());
     await page.evaluate(() => window.bearing.step(25));
     await page.waitForTimeout(500);

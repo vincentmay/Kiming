@@ -41,7 +41,7 @@ const text = () => page.locator("main").innerText();
 // Search opens over the page; what it says is in its own box, not in the page.
 const finder = page.locator(".bx-pal");
 const find = async (query) => {
-  if (!(await finder.count())) await page.locator(".bx-bar .bx-find").click();
+  if (!(await finder.count())) await page.locator(".bx-bar button.bx-find").click();
   await page.locator(".bx-pal-inp input").fill(query);
   await page.waitForTimeout(300);
   if (!(await finder.count()))
@@ -64,7 +64,7 @@ await step(
     await chip.click();
     await page.waitForTimeout(200);
     expect((await chip.getAttribute("aria-pressed")) === "false", "the game did not let go");
-    await offer.locator(".lv-yours-x").click();
+    await offer.locator(".lv-yours-acts button").click();
     await page.waitForTimeout(300);
     expect((await page.locator(".lv-yours").count()) === 0, "closing did not put it aside");
   },
@@ -121,7 +121,7 @@ await step("schedule: choose another day, and what I follow", async () => {
     /Nothing you follow is on this day|of yours|follow no one yet/.test(await text()),
     "no answer for what I follow",
   );
-  await page.locator(".bx-scope button", { hasText: "Everything" }).click();
+  await page.locator(".bx-scope button", { hasText: "All" }).click();
   return heading;
 });
 
@@ -181,12 +181,14 @@ await step("a follow survives a reload", async () => {
   expect(await text().then((t) => t.includes(team)), "the follow was lost on reload");
 });
 await step("unfollow from the list", async () => {
-  // The first tap asks, the second lets go.
-  await page.locator("main .bx-unf").first().click();
-  await page.waitForTimeout(300);
-  await page.locator("main .bx-unf", { hasText: "Unfollow" }).first().click();
+  await page.locator("main .bx-star[aria-pressed=true]").first().click();
   await page.waitForTimeout(400);
-  expect(/tap the star/i.test(await text()), "still following after Unfollow");
+  // The card stays until the page is left, so that the same press takes the follow back.
+  await tab("Live");
+  await page.waitForTimeout(400);
+  await tab("Following");
+  await page.waitForTimeout(400);
+  expect((await page.locator("main .bx-fc").count()) === 0, "still following after letting go");
 });
 
 await step("search: a chess player in no event", async () => {
@@ -328,7 +330,7 @@ await step("settings: light and dark take effect", async () => {
   await page.locator(".bx-seg button", { hasText: "Dark" }).click();
   await page.waitForTimeout(200);
   expect((await page.locator(".bx").getAttribute("data-theme")) === "dark", "dark did not apply");
-  await page.locator(".bx-seg button", { hasText: "As the device" }).first().click();
+  await page.locator(".bx-seg button", { hasText: "System" }).first().click();
 });
 await step("settings: twelve and twenty-four hours", async () => {
   await page.locator(".bx-seg button", { hasText: "12 hours" }).click();
@@ -337,7 +339,7 @@ await step("settings: twelve and twenty-four hours", async () => {
   await page.locator(".bx-seg button", { hasText: "24 hours" }).click();
   await page.waitForTimeout(200);
   expect(!/\d\s?(am|pm)\b/i.test((await text()).split("Time zone")[0]), "still twelve-hour");
-  await page.locator(".bx-seg button", { hasText: "As the device" }).nth(1).click();
+  await page.locator(".bx-seg button", { hasText: "System" }).nth(1).click();
 });
 await step("settings: another time zone moves the clock", async () => {
   const before = await text();
