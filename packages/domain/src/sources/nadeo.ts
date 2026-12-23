@@ -1,4 +1,4 @@
-import { ordinal } from "../format.ts";
+import { ordinal } from "../words.ts";
 import { countryOfFederation } from "./lichess.ts";
 import type { Match, MatchStatus, Placement, Player, Stage, Tournament } from "../model.ts";
 import { HOUR } from "../days.ts";

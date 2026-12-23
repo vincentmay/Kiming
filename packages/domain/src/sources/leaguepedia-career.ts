@@ -1,5 +1,6 @@
 import { type CareerEvent, type CareerSpan, isStaff, joinRenamed } from "../career.ts";
-import { type LpSpan, bestTeam, joinedUrl, plainTeam } from "./leaguepedia.ts";
+import { type LpSpan, bestTeam, joinedUrl, plainTeam, placeWords } from "./leaguepedia.ts";
+import { among, cargoUrl } from "./cargo.ts";
 
 /**
  * A League player's whole career from Leaguepedia (lol.fandom.com, CC BY-SA 3.0), by the
@@ -18,23 +19,9 @@ import { type LpSpan, bestTeam, joinedUrl, plainTeam } from "./leaguepedia.ts";
  *   (`TournamentPlayers` with `TournamentResults`): the roster of each event too.
  */
 
-const API = "https://lol.fandom.com/api.php";
-const quoted = (text: string) => `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
-const list = (names: string[]) => names.map(quoted).join(",");
-
-function cargo(params: Record<string, string>, offset = 0): string {
-  const query = new URLSearchParams({
-    action: "cargoquery",
-    format: "json",
-    limit: "500",
-    ...params,
-  });
-  return `${API}?${query.toString()}${offset ? `&offset=${offset}` : ""}`;
-}
-
 /** Every team these players were in, the earliest first, with role and standing. */
 export function careerSpansUrl(pages: string[], offset = 0): string {
-  return joinedUrl(`T.Player IN (${list(pages)})`, "T.Player,T.DateJoin", offset);
+  return joinedUrl(`T.Player ${among(pages)}`, "T.Player,T.DateJoin", offset);
 }
 
 /** One row of the table of renames. */
@@ -51,10 +38,10 @@ export interface LpRename {
  * 2026): what Kiming Rating v2 joins a renamed team's two ids by (RATINGS-V2.md §5.5).
  */
 export function allRenamesUrl(offset = 0): string {
-  return cargo(
+  return cargoUrl(
     {
       tables: "TeamRenames",
-      fields: "Date=day,OriginalName=oldName,NewName=newName,Verb=verb",
+      fields: { day: "Date", oldName: "OriginalName", newName: "NewName", verb: "Verb" },
       order_by: "Date,OriginalName",
     },
     offset,
@@ -63,11 +50,11 @@ export function allRenamesUrl(offset = 0): string {
 
 /** Every rename from or to these teams. */
 export function renamesUrl(teams: string[]): string {
-  return cargo({
+  return cargoUrl({
     tables: "TeamRenames",
     // "from" and "to" are words of the wiki's query language, and cannot name a field.
-    fields: "Date=day,OriginalName=oldName,NewName=newName",
-    where: `OriginalName IN (${list(teams)}) OR NewName IN (${list(teams)})`,
+    fields: { day: "Date", oldName: "OriginalName", newName: "NewName" },
+    where: `OriginalName ${among(teams)} OR NewName ${among(teams)}`,
     order_by: "Date",
   });
 }
@@ -127,14 +114,12 @@ export function careerStatsUrl(pages: string[], offset = 0): string {
     damageGames: "COUNT(SP.DamageToChampions)",
     teamKills: "SUM(SP.TeamKills)",
   };
-  return cargo(
+  return cargoUrl(
     {
       tables: "ScoreboardPlayers=SP,Tournaments=T",
       join_on: "SP.OverviewPage=T.OverviewPage",
-      fields: Object.entries(fields)
-        .map(([as, field]) => `${field}=${as}`)
-        .join(","),
-      where: `SP.Link IN (${list(pages)})`,
+      fields,
+      where: `SP.Link ${among(pages)}`,
       group_by: "SP.Link,SP.OverviewPage,SP.Team",
       order_by: "SP.Link,MIN(SP.DateTime_UTC)",
     },
@@ -158,13 +143,20 @@ export const PLACES_PLAYERS = 5;
 
 /** Every event these players were entered for, and where their team finished. */
 export function careerPlacesUrl(pages: string[], offset = 0): string {
-  return cargo(
+  return cargoUrl(
     {
       tables: "TournamentPlayers=TP,TournamentResults=TR",
       join_on: "TP.PageAndTeam=TR.PageAndTeam",
-      fields:
-        "TP.Link=player,TP.OverviewPage=page,TP.Team=team,TP.Role=role,TR.Place=place,TR.Place_Number=rank,TR.Date=date",
-      where: `TP.Link IN (${list(pages)})`,
+      fields: {
+        player: "TP.Link",
+        page: "TP.OverviewPage",
+        team: "TP.Team",
+        role: "TP.Role",
+        place: "TR.Place",
+        rank: "TR.Place_Number",
+        date: "TR.Date",
+      },
+      where: `TP.Link ${among(pages)}`,
       order_by: "TP.Link,TP.OverviewPage",
     },
     offset,
@@ -223,16 +215,6 @@ export function readCareerSpans(
   }));
   for (const [key, spans] of byPlayer) byPlayer.set(key, joinRenamed(spans, named));
   return byPlayer;
-}
-
-const ORDINAL = ["th", "st", "nd", "rd"];
-const ordinal = (n: number) => `${n}${ORDINAL[n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
-
-/** "3-4" is "3rd–4th"; anything else (a "Q" for qualified, a "DQ") is left as the wiki writes it. */
-export function placeWords(place: string): string {
-  const [from, to] = place.split("-").map((part) => Number(part.trim()));
-  if (!from) return place;
-  return to && to !== from ? `${ordinal(from)}–${ordinal(to)}` : ordinal(from);
 }
 
 /**

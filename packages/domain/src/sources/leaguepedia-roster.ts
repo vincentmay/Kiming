@@ -2,6 +2,7 @@ import { isStaff } from "../career.ts";
 import type { Squad, SquadMember, SquadMove, SquadMoveKind } from "../squad.ts";
 import { isTeam, plainPlayer, plainTeam } from "./leaguepedia.ts";
 import { addDays } from "../days.ts";
+import { among, cargoUrl, quoted } from "./cargo.ts";
 
 /**
  * A League team's roster as it stands now, from Leaguepedia (lol.fandom.com, CC BY-SA 3.0): who
@@ -20,25 +21,8 @@ import { addDays } from "../days.ts";
  * Nothing here fetches anything.
  */
 
-const API = "https://lol.fandom.com/api.php";
-
 /** Teams asked about in one question: some forty rows each, past players and staff included. */
 export const SQUAD_TEAMS = 6;
-
-const quoted = (text: string) => `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
-
-function cargo(params: Record<string, string>, fields: Record<string, string>, offset = 0) {
-  const query = new URLSearchParams({
-    action: "cargoquery",
-    format: "json",
-    ...params,
-    fields: Object.entries(fields)
-      .map(([as, field]) => `${field}=${as}`)
-      .join(","),
-    limit: "500",
-  });
-  return `${API}?${query.toString()}${offset ? `&offset=${offset}` : ""}`;
-}
 
 /** One stretch in a team, now or lately, with the names asked for in `nowUrl`. */
 export interface LpNow {
@@ -76,21 +60,19 @@ const NOW_FIELDS: Record<keyof LpNow, string> = {
  * `Tenures` within it that is current, or that ended when the unbroken one did.
  */
 export function nowUrl(teams: string[], since: string): string {
-  return cargo(
-    {
-      tables: "TenuresUnbroken=TU,Tenures=T,RosterChanges=RC",
-      join_on: "TU.Player=T.Player,T.RosterChangeIdJoin=RC.RosterChangeId",
-      where: [
-        `TU.Team IN (${teams.map(quoted).join(",")})`,
-        "T.Team=TU.Team",
-        "T.DateJoin>=TU.DateJoin",
-        `(TU.IsCurrent='1' OR TU.DateLeave>=${quoted(since)})`,
-        "(T.IsCurrent='1' OR T.DateLeave=TU.DateLeave)",
-      ].join(" AND "),
-      order_by: "TU.Team,TU.Player",
-    },
-    NOW_FIELDS,
-  );
+  return cargoUrl({
+    tables: "TenuresUnbroken=TU,Tenures=T,RosterChanges=RC",
+    join_on: "TU.Player=T.Player,T.RosterChangeIdJoin=RC.RosterChangeId",
+    where: [
+      `TU.Team ${among(teams)}`,
+      "T.Team=TU.Team",
+      "T.DateJoin>=TU.DateJoin",
+      `(TU.IsCurrent='1' OR TU.DateLeave>=${quoted(since)})`,
+      "(T.IsCurrent='1' OR T.DateLeave=TU.DateLeave)",
+    ].join(" AND "),
+    order_by: "TU.Team,TU.Player",
+    fields: NOW_FIELDS,
+  });
 }
 
 /** One contract, with the names asked for in `contractsUrl`. */
@@ -105,19 +87,19 @@ export interface LpContract {
 
 /** Every contract the wiki has of these teams; `offset` reads on past 500. */
 export function contractsUrl(teams: string[], offset = 0): string {
-  return cargo(
+  return cargoUrl(
     {
       tables: "Contracts",
-      where: `Team IN (${teams.map(quoted).join(",")})`,
+      where: `Team ${among(teams)}`,
       order_by: "Team,NewsId",
-    },
-    {
-      player: "Player",
-      team: "Team",
-      end: "ContractEnd",
-      text: "ContractEndText",
-      removal: "IsRemoval",
-      news: "NewsId",
+      fields: {
+        player: "Player",
+        team: "Team",
+        end: "ContractEnd",
+        text: "ContractEndText",
+        removal: "IsRemoval",
+        news: "NewsId",
+      },
     },
     offset,
   );
@@ -143,13 +125,11 @@ export interface LpNowChange {
 
 /** Every change of these teams dated on or after a day, the latest first. */
 export function changesUrl(teams: string[], since: string): string {
-  return cargo(
-    {
-      tables: "RosterChanges",
-      where: `Team IN (${teams.map(quoted).join(",")}) AND Date_Sort>=${quoted(since)}`,
-      order_by: "Date_Sort DESC",
-    },
-    {
+  return cargoUrl({
+    tables: "RosterChanges",
+    where: `Team ${among(teams)} AND Date_Sort>=${quoted(since)}`,
+    order_by: "Date_Sort DESC",
+    fields: {
       id: "RosterChangeId",
       date: "Date_Sort",
       player: "Player",
@@ -162,7 +142,7 @@ export function changesUrl(teams: string[], since: string): string {
       news: "NewsId",
       source: "Source",
     },
-  );
+  });
 }
 
 const isDay = (text: string | undefined) => !!text && /^\d{4}-\d{2}-\d{2}$/.test(text);

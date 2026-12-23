@@ -10,7 +10,7 @@ import {
   spansByDate,
 } from "../src/career.ts";
 import type { Match, PlayerLine } from "../src/model.ts";
-import { bestTeam, rowsOf } from "../src/sources/leaguepedia.ts";
+import { bestTeam, placeWords, rowsOf } from "../src/sources/leaguepedia.ts";
 import {
   type LpCareerPlace,
   type LpCareerStats,
@@ -18,7 +18,6 @@ import {
   careerSpansUrl,
   careerStatsUrl,
   pageKey,
-  placeWords,
   readCareerEvents,
   readCareerSpans,
   renamesUrl,

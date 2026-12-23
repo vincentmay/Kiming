@@ -1,5 +1,6 @@
 import { type Atlas, lastDayOf, tournamentStatus } from "../derive.ts";
-import { type Pool, readEvent } from "../format.ts";
+import type { Pool } from "../format/types.ts";
+import { readEvent } from "../format/read.ts";
 import type { Tournament } from "../model.ts";
 import {
   type FilledSlot,

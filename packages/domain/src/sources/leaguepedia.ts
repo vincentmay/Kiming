@@ -1,6 +1,8 @@
 import type { Champion, GameResult, Placement, PlayerLine } from "../model.ts";
 import { sameTeam } from "./lolesports.ts";
 import { HOUR, isoDay } from "../days.ts";
+import { among, cargoUrl, quoted } from "./cargo.ts";
+import { ordinal } from "../words.ts";
 
 /**
  * League of Legends games as Leaguepedia records them (lol.fandom.com): who picked and banned
@@ -11,9 +13,6 @@ import { HOUR, isoDay } from "../days.ts";
  * once someone has entered it, usually within hours of its end; until then the match shows what
  * the other sources give.
  */
-
-const API = "https://lol.fandom.com/api.php";
-const HOURS = HOUR;
 
 /** One row of the table of games, with the names asked for in `gamesUrl`. */
 export interface LpGame {
@@ -99,43 +98,27 @@ const PLAYER_FIELDS: Record<keyof LpPlayer, string> = {
   role: "Role",
 };
 
-function url(tables: string, fields: Record<string, string>, where: string, order: string) {
-  const query = new URLSearchParams({
-    action: "cargoquery",
-    format: "json",
-    tables,
-    fields: Object.entries(fields)
-      .map(([as, field]) => `${field}=${as}`)
-      .join(","),
-    where,
-    order_by: order,
-    limit: "500",
-  });
-  return `${API}?${query.toString()}`;
-}
-
 /** A moment the way the tables write it: `2026-11-14 23:18:00`, in UTC. */
 const stamp = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
-const quoted = (text: string) => `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 
 /** Every game that began between two moments, oldest first. One request holds up to 500. */
 export function gamesUrl(from: number, to: number): string {
-  return url(
-    "ScoreboardGames",
-    GAME_FIELDS,
-    `DateTime_UTC >= ${quoted(stamp(from))} AND DateTime_UTC <= ${quoted(stamp(to))}`,
-    "DateTime_UTC",
-  );
+  return cargoUrl({
+    tables: "ScoreboardGames",
+    fields: GAME_FIELDS,
+    where: `DateTime_UTC >= ${quoted(stamp(from))} AND DateTime_UTC <= ${quoted(stamp(to))}`,
+    order_by: "DateTime_UTC",
+  });
 }
 
 /** The ten lines of each of these games. Fifty games fill one request. */
 export function playersUrl(gameIds: string[]): string {
-  return url(
-    "ScoreboardPlayers",
-    PLAYER_FIELDS,
-    `GameId IN (${gameIds.map(quoted).join(",")})`,
-    "GameId,Side,Role_Number",
-  );
+  return cargoUrl({
+    tables: "ScoreboardPlayers",
+    fields: PLAYER_FIELDS,
+    where: `GameId ${among(gameIds)}`,
+    order_by: "GameId,Side,Role_Number",
+  });
 }
 
 /** The rows of an answer, or nothing if it is not one. */
@@ -215,7 +198,7 @@ export function findGames(
   const bySeries = new Map<string, LpGame[]>();
   for (const g of theirs) bySeries.set(g.series, [...(bySeries.get(g.series) ?? []), g]);
   let best: LpGame[] = [];
-  let off = 6 * HOURS;
+  let off = 6 * HOUR;
   for (const list of bySeries.values()) {
     list.sort((x, y) => Number(x.n) - Number(y.n));
     const distance = Math.abs(instant(list[0]!.at) - at);
@@ -346,17 +329,22 @@ const PLACE_FIELDS: Record<keyof LpPlace, string> = {
 
 /** Every final place decided between two moments, whatever the event. */
 export function placesUrl(from: number, to: number): string {
-  return url(
-    "TournamentResults",
-    PLACE_FIELDS,
-    `Date >= ${quoted(isoDay(from))} AND Date <= ${quoted(isoDay(to))}`,
-    "OverviewPage,Place_Number",
-  );
+  return cargoUrl({
+    tables: "TournamentResults",
+    fields: PLACE_FIELDS,
+    where: `Date >= ${quoted(isoDay(from))} AND Date <= ${quoted(isoDay(to))}`,
+    order_by: "OverviewPage,Place_Number",
+  });
 }
 
 /** Every final place of one event, by the wiki's page for it. */
 export function placesOfUrl(page: string): string {
-  return url("TournamentResults", PLACE_FIELDS, `OverviewPage = ${quoted(page)}`, "Place_Number");
+  return cargoUrl({
+    tables: "TournamentResults",
+    fields: PLACE_FIELDS,
+    where: `OverviewPage = ${quoted(page)}`,
+    order_by: "Place_Number",
+  });
 }
 
 /**
@@ -383,11 +371,8 @@ export function placePage(
   return best;
 }
 
-const ORDINAL = ["th", "st", "nd", "rd"];
-const ordinal = (n: number) => `${n}${ORDINAL[n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
-
-/** "3-4" is "3rd–4th". */
-function placeName(place: string): string {
+/** "3-4" is "3rd–4th"; anything else (a "Q" for qualified, a "DQ") is left as the wiki writes it. */
+export function placeWords(place: string): string {
   const [from, to] = place.split("-").map((part) => Number(part.trim()));
   if (!from) return place;
   return to && to !== from ? `${ordinal(from)}–${ordinal(to)}` : ordinal(from);
@@ -427,7 +412,7 @@ export function readPlaces(
     .map(([place, list]): Placement => {
       const prize = amount(list[0]!);
       return {
-        place: placeName(place),
+        place: placeWords(place),
         rank: count(list[0]!.rank) ?? 99,
         prize: prize && prize > 0 ? prize : undefined,
         competitorIds: list.flatMap((row) => idOf(row.team) ?? []),
@@ -452,12 +437,12 @@ export interface LpTenure {
  * where the unbroken table has the day they came (2022-06-01, 2019-12-08).
  */
 export function tenuresUrl(teams: string[]): string {
-  return url(
-    "TenuresUnbroken",
-    { player: "Player", team: "Team", joined: "DateJoin" },
-    `IsCurrent='1' AND Team IN (${teams.map(quoted).join(",")})`,
-    "Team,DateJoin",
-  );
+  return cargoUrl({
+    tables: "TenuresUnbroken",
+    fields: { player: "Player", team: "Team", joined: "DateJoin" },
+    where: `IsCurrent='1' AND Team ${among(teams)}`,
+    order_by: "Team,DateJoin",
+  });
 }
 
 /** The day a player joined a team, as the wiki's unbroken stretches have it. */
@@ -486,12 +471,12 @@ export interface LpRoster {
  * once it is drawn up, which confirms the slot each holds. One request holds every page.
  */
 export function rostersUrl(pages: string[]): string {
-  return url(
-    "TournamentRosters",
-    { team: "Team", region: "Region", page: "OverviewPage" },
-    `OverviewPage IN (${pages.map(quoted).join(",")})`,
-    "OverviewPage",
-  );
+  return cargoUrl({
+    tables: "TournamentRosters",
+    fields: { team: "Team", region: "Region", page: "OverviewPage" },
+    where: `OverviewPage ${among(pages)}`,
+    order_by: "OverviewPage",
+  });
 }
 
 /** A team's name without the wiki's note on which team of that name it is: "LYON (2024 American Team)". */
@@ -511,12 +496,18 @@ export interface LpChange {
 
 /** Every join and leave the wiki has dated on or after a day, newest first. */
 export function changesUrl(since: string): string {
-  return url(
-    "RosterChanges",
-    { date: "Date_Sort", player: "Player", team: "Team", direction: "Direction", role: "Role" },
-    `Date_Sort >= ${quoted(since)}`,
-    "Date_Sort DESC",
-  );
+  return cargoUrl({
+    tables: "RosterChanges",
+    fields: {
+      date: "Date_Sort",
+      player: "Player",
+      team: "Team",
+      direction: "Direction",
+      role: "Role",
+    },
+    where: `Date_Sort >= ${quoted(since)}`,
+    order_by: "Date_Sort DESC",
+  });
 }
 
 /** One row of the table of stretches, with the names asked for in `spansUrl`. */
@@ -546,21 +537,17 @@ export const SPAN_FIELDS = {
 };
 
 /** `TenuresUnbroken` joined to the change that began each stretch, for its role. */
-export function joinedUrl(where: string, order: string, offset = 0): string {
-  const query = new URLSearchParams({
-    action: "cargoquery",
-    format: "json",
-    tables: "TenuresUnbroken=T,RosterChanges=RC",
-    join_on: "T.RosterChangeIdJoin=RC.RosterChangeId",
-    fields: Object.entries(SPAN_FIELDS)
-      .map(([as, field]) => `${field}=${as}`)
-      .join(","),
-    where,
-    order_by: order,
-    limit: "500",
-  });
-  return `${API}?${query.toString()}${offset ? `&offset=${offset}` : ""}`;
-}
+export const joinedUrl = (where: string, order_by: string, offset = 0) =>
+  cargoUrl(
+    {
+      tables: "TenuresUnbroken=T,RosterChanges=RC",
+      join_on: "T.RosterChangeIdJoin=RC.RosterChangeId",
+      fields: SPAN_FIELDS,
+      where,
+      order_by,
+    },
+    offset,
+  );
 
 /**
  * Every stretch the wiki has of anyone in these teams, ever: when each joined and left, in what
@@ -568,7 +555,7 @@ export function joinedUrl(where: string, order: string, offset = 0): string {
  * start a new stretch. Ordered so that a team's rows come together; `offset` reads on past 500.
  */
 export function spansUrl(teams: string[], offset = 0): string {
-  return joinedUrl(`T.Team IN (${teams.map(quoted).join(",")})`, "T.Team,T.DateJoin", offset);
+  return joinedUrl(`T.Team ${among(teams)}`, "T.Team,T.DateJoin", offset);
 }
 
 /** The name a player goes by, without the wiki's note on which player of that name it is. */

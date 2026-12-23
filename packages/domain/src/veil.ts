@@ -1,5 +1,5 @@
 import { fieldPlaces, winnerOf } from "./derive.ts";
-import { ordinal } from "./format.ts";
+import { ordinal } from "./words.ts";
 import type { Match, Stage, Tournament, World } from "./model.ts";
 
 /**

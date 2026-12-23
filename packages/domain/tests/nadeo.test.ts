@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { Atlas } from "../src/derive.ts";
-import { readEvent } from "../src/format.ts";
+import { readEvent } from "../src/format/read.ts";
 import type { World } from "../src/model.ts";
 import { disciplines } from "../src/sample/disciplines.ts";
 import {
