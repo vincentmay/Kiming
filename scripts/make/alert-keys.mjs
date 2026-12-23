@@ -3,11 +3,11 @@
 // forgotten. A deployment keeps its pair for good, since a new one cuts off every device that
 // said yes to the old one.
 //
-//   node scripts/alert-keys.mjs
+//   node scripts/make/alert-keys.mjs
 //
 // Run the printed commands in apps/web; add --prod to each for the production deployment.
 
-import { generateVapidKeys } from "../apps/web/convex/webpush.ts";
+import { generateVapidKeys } from "../../apps/web/convex/webpush.ts";
 
 const keys = await generateVapidKeys();
 console.log(`npx convex env set KIMING_VAPID_PUBLIC_KEY ${keys.publicKey}

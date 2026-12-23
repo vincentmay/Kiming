@@ -1,14 +1,10 @@
 // How far behind Lichess the page of a chess game being played is. It finds a broadcast round
 // under way, opens Bearing's page of each game still going, and for a while compares the
 // number of moves on the page with what Lichess says at the same moment.
-// Usage: node scripts/site-chess-live.mjs [base] [seconds]
-import { chromium } from "@playwright/test";
-const base = process.argv[2]?.startsWith("http")
-  ? process.argv[2]
-  : "https://kiming.vincentmay.com";
+// Usage: node scripts/check/site-chess-live.mjs [base] [seconds]
+import { SITE, UA, launch } from "./browser.mjs";
+const base = process.argv[2]?.startsWith("http") ? process.argv[2] : SITE;
 const seconds = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 60);
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const ask = async (path) => {
   const response = await fetch(`https://lichess.org/api/broadcast${path}`, {
     headers: { Accept: "application/json", "User-Agent": "Bearing (site check)" },
@@ -32,7 +28,7 @@ const going = round.games.filter((g) => g.status === "*").slice(0, 3);
 console.log(`${entry.tour.name}, ${entry.round.name}: ${going.length} games compared`);
 if (!going.length) process.exit(0);
 
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await launch();
 const pages = [];
 for (const game of going) {
   // Each in a window of its own: a page in the background lets go of its line, as it should.

@@ -290,11 +290,9 @@ export function OrganizerPage({ organizerId }: { organizerId: string }) {
   const place = [org.city, org.country].filter(Boolean).join(", ");
   // The archive begins somewhere: the figures say from when they count.
   const since = events.map((e) => e.start.slice(0, 4)).sort()[0];
-  const figs = [
-    ...(events.length
-      ? [{ value: events.length.toLocaleString("en"), label: `Events since ${since}` }]
-      : []),
-  ];
+  const figs = events.length
+    ? [{ value: events.length.toLocaleString("en"), label: `Events since ${since}` }]
+    : [];
   return (
     <>
       <Back />

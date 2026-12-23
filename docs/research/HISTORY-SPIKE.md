@@ -91,7 +91,7 @@ buckets]. That is a DNS change for the owner to make (§10, step 1).
 | "Kasparov" stand-in | The broadcasts have no player with ~3,000 games (the most is 823). Four top players (Praggnanandhaa, Abdusattorov, Erigaisi, Caruana) were merged into one **synthetic 3,151-game player**, the size of Kasparov's career. The head-to-head is this player against Carlsen: **111 games**                                                                                                                                                                  |
 | Phone profile       | Playwright 1.65 with Chrome 158, iPhone 13 viewport and user agent. **CPU ×4 slower**, and DevTools "Fast 4G": 9 Mb/s × 0.9 down, 1.5 Mb/s × 0.9 up, 60 ms × 2.75 = **165 ms** latency. Every run uses a fresh context, so the HTTP cache is cold. Three runs, median shown. I checked that the throttling also applies to the workers' requests: B's 42 requests took 188 ms each. I did **not** check that the ×4 CPU limit applies to workers too [ran] |
 | CDN                 | A temporary bucket `kiming-history-spike` with its `r2.dev` URL, from Düsseldorf. Unthrottled `curl` took **90–155 ms** to the first byte of a whole object and **140–190 ms** for a 4 KB range [ran]. `r2.dev` is the uncached origin, so these are worst-case numbers. A cached custom domain answers hits from the nearest data centre [assume: ~20–40 ms]                                                                                              |
-| Scripts             | `scripts/spike/history/` (§11). They ran from a scratch folder outside the workspace that had its own `package.json` (`lab-package.json`)                                                                                                                                                                                                                                                                                                                  |
+| Scripts             | `scripts/spike/history/`, in git up to `c494c3a` (§11). They ran from a scratch folder outside the workspace that had its own `package.json` (`lab-package.json`)                                                                                                                                                                                                                                                                                          |
 
 ## 2. Measurements per candidate (1.19 M games)
 
@@ -340,7 +340,7 @@ same columns. The app then needs an API (a Worker or Convex action) in front of 
 
 ## 11. What ran, and what did not
 
-- Scripts in `scripts/spike/history/`: `src/parse.mjs` (PGN → canonical NDJSON), `build.mjs` (A
+- Scripts in `scripts/spike/history/` (removed since; in git up to `c494c3a`): `src/parse.mjs` (PGN → canonical NDJSON), `build.mjs` (A
   and the flat rows), `build-b-sqlite.mjs`, `build-c-parquet.mjs`, `build-d-convex.mjs`,
   `build-gh.mjs`, `posindex.mjs` + `zobrist.mjs` + `lookup.mjs`, `measure.mjs` (Playwright phone
   profile), `server.mjs`, `upload.sh`, `reimport.mjs`, `increment.mjs`, `chunkdiff.mjs`,

@@ -1,16 +1,12 @@
 // Checks the app against its backend (vp dev on :5810 with VITE_CONVEX_URL set and
 // `npx convex dev` running): the world arrives from the store, it moves without the browser
 // doing anything, and two separate browsers see the same moment.
-// Usage: node scripts/app-backend.mjs [out-dir]
-import { chromium } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+// Usage: node scripts/check/app-backend.mjs [out-dir]
 
-const out = process.argv[2] ?? ".local/backend";
-const base = "http://localhost:5810";
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ channel: "chrome" });
-const results = [];
-const check = (name, ok, detail = "") => results.push(`${ok ? "ok  " : "FAIL"} ${name} ${detail}`);
+import { APP, checks, folder, launch } from "./browser.mjs";
+const out = folder(process.argv[2] ?? ".local/backend");
+const browser = await launch();
+const { check, finish } = checks();
 
 async function open() {
   const context = await browser.newContext({
@@ -22,7 +18,7 @@ async function open() {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+  await page.goto(APP + "/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".bx-card", { timeout: 30_000 });
   return { page, errors };
 }
@@ -51,7 +47,7 @@ await b.page.waitForTimeout(1500);
 const [one, two] = await Promise.all([state(a.page), state(b.page)]);
 check("two browsers see the same moment", one === two, one === two ? "" : `\n  ${one}\n  ${two}`);
 
-await a.page.goto(base + "/tournament/cs2-copenhagen-masters-2026", {
+await a.page.goto(APP + "/tournament/cs2-copenhagen-masters-2026", {
   waitUntil: "domcontentloaded",
 });
 await a.page.waitForSelector(".bx-bracket");
@@ -62,6 +58,4 @@ check(
   [...a.errors, ...b.errors].slice(0, 2).join(" | "),
 );
 
-console.log(results.join("\n"));
-await browser.close();
-process.exit(results.some((r) => r.startsWith("FAIL")) ? 1 : 0);
+await finish(browser);

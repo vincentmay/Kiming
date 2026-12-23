@@ -2,7 +2,7 @@
 // current it is: per game, what share of matches carry each kind of detail, which matches look
 // stale, which rounds have holes. Read-only, no network.
 //
-//   node scripts/research/audit-store.mjs <path/to/world.json> [<now as ISO>]
+//   node scripts/store/audit-store.mjs <path/to/world.json> [<now as ISO>]
 //
 // `now` defaults to the file's modification time, which is when the dump was taken.
 
@@ -10,7 +10,7 @@ import { readFileSync, statSync } from "node:fs";
 
 const path = process.argv[2];
 if (!path) {
-  console.error("usage: node scripts/research/audit-store.mjs <world.json> [now]");
+  console.error("usage: node scripts/store/audit-store.mjs <world.json> [now]");
   process.exit(1);
 }
 const world = JSON.parse(readFileSync(path, "utf8"));

@@ -1,7 +1,7 @@
 // Takes a read-only snapshot of the store in the shape of `world.json` (what lists read: the
 // frame, the settled matches of the last 120 days, the live ones) and writes it to a path.
 //
-//   node scripts/research/snapshot.mjs <file with VITE_CONVEX_URL=...> <out.json>
+//   node scripts/store/snapshot.mjs <file with VITE_CONVEX_URL=...> <out.json>
 
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";

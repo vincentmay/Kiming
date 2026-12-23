@@ -1,22 +1,12 @@
 // Checks that the live behaviour works in the running app (vp dev on :5810): the score in the
 // top card ticks when something is won, the next match takes its place when one ends, and
 // nothing animates when the device asks for reduced motion.
-// Usage: node scripts/app-motion.mjs [out-dir]
-import { chromium } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+// Usage: node scripts/check/app-motion.mjs [out-dir]
 
-const out = process.argv[2] ?? ".local/motion";
-const base = "http://localhost:5810";
-mkdirSync(out, { recursive: true });
-// These checks drive the sample by hand, so they keep the app on the sample in the browser even
-// when a backend is configured.
-const keepLocal = () => localStorage.setItem("bearing.source", "local");
-const browser = await chromium.launch({ channel: "chrome" });
-// Without a backend configured, React Query says "No queryFn" for the queries the sample does
-// not need; that is this machine's setup, not something the page did.
-const real = (m) => m.type() === "error" && !m.text().includes("No queryFn");
-const results = [];
-const check = (name, ok, detail = "") => results.push(`${ok ? "ok  " : "FAIL"} ${name} ${detail}`);
+import { APP, checks, folder, isError, keepLocal, launch } from "./browser.mjs";
+const out = folder(process.argv[2] ?? ".local/motion");
+const browser = await launch();
+const { check, finish } = checks();
 
 async function open(options = {}) {
   const page = await browser.newPage({
@@ -28,8 +18,8 @@ async function open(options = {}) {
   await page.addInitScript(keepLocal);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => real(m) && errors.push(m.text()));
-  await page.goto(base + "/", { waitUntil: "networkidle" });
+  page.on("console", (m) => isError(m) && errors.push(m.text()));
+  await page.goto(APP + "/", { waitUntil: "networkidle" });
   await page.waitForSelector(".bx-stage");
   await page.waitForFunction(() => window.bearing);
   await page.evaluate(() => window.bearing.pause());
@@ -120,7 +110,7 @@ for (const [name, path] of [
     { size: "wide", viewport: { width: 1440, height: 900 } },
   ]) {
     const { page, errors } = await open({ viewport });
-    await page.goto(base + path, { waitUntil: "networkidle" });
+    await page.goto(APP + path, { waitUntil: "networkidle" });
     await page.evaluate(() => window.bearing.pause());
     await page.evaluate(() => window.bearing.step(25));
     await page.waitForTimeout(500);
@@ -149,6 +139,4 @@ for (const [name, path] of [
   await page.close();
 }
 
-console.log(results.join("\n"));
-await browser.close();
-process.exit(results.some((r) => r.startsWith("FAIL")) ? 1 : 0);
+await finish(browser);

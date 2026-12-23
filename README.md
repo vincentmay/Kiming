@@ -41,7 +41,7 @@ so there is always something to follow.
 | `apps/web/src/lib`     | Where the world comes from, follows, accounts, ratings, hidden scores, the sky, settings on the device                                                      |
 | `apps/web/convex`      | The backend: Kiming's own store, one job per source, health, ratings, alerts, calendars, shared pictures, the edge snapshot                                 |
 | `apps/web/functions`   | The Pages Functions: the shared snapshot (`/data/`), pages written out for search engines and link previews                                                 |
-| `scripts`              | Browser checks against the dev server or the public site; icon, picture and key makers; `research/` for the studies                                         |
+| `scripts`              | `check/` in a browser, against the dev server or the public site; `make/` icons, pictures and keys; `store/` checks; `history/`, the importer; `research/`  |
 | `docs`                 | The documents above                                                                                                                                         |
 
 ## Checks
@@ -57,36 +57,37 @@ Against the dev server (the first three keep the app on the browser's own sample
 the same result whether or not a backend is configured):
 
 ```sh
-node scripts/app-shots.mjs   # every screen, light and dark, phone and wide
-node scripts/app-motion.mjs  # plays the sample forward and checks the live behaviour
-node scripts/app-states.mjs  # waiting, could not load, nothing followed, nothing found
-node scripts/app-backend.mjs # the app against its backend, while it is on the sample
-node scripts/app-account.mjs # signing in and follows in the account; needs a Clerk test user
+node scripts/check/app-shots.mjs   # every screen, light and dark, phone and wide
+node scripts/check/app-motion.mjs  # plays the sample forward and checks the live behaviour
+node scripts/check/app-states.mjs  # waiting, could not load, nothing followed, nothing found
+node scripts/check/app-backend.mjs # the app against its backend, while it is on the sample
+node scripts/check/app-account.mjs # signing in and follows in the account; needs a Clerk test user
 ```
 
 Against the public site (or any address given as the first argument):
 
 ```sh
-node scripts/site-sweep.mjs       # every kind of page, both themes, both sizes; follows every link
-node scripts/site-features.mjs    # every feature used as a person would, each with a check
-node scripts/site-load.mjs        # what a first and a second visit cost, and when things appear
-node scripts/site-tabs.mjs        # what moving between tabs shows and transfers
-node scripts/site-parts.mjs       # moving between the parts of one event keeps the page
-node scripts/site-chess-live.mjs  # a game being played, move for move against Lichess
+node scripts/check/site-sweep.mjs       # every kind of page, both themes, both sizes; follows every link
+node scripts/check/site-features.mjs    # every feature used as a person would, each with a check
+node scripts/check/site-load.mjs        # what a first and a second visit cost, and when things appear
+node scripts/check/site-tabs.mjs        # what moving between tabs shows and transfers
+node scripts/check/site-parts.mjs       # moving between the parts of one event keeps the page
+node scripts/check/site-chess-live.mjs  # a game being played, move for move against Lichess
 ```
 
 Makers, run by hand when what they draw from changes:
 
 ```sh
-node scripts/icons.mjs         # every app icon, from the mark in logo.tsx
-node scripts/share-assets.mjs  # the fonts and lockup the backend draws link pictures with
+node scripts/make/icons.mjs         # every app icon, from the mark in logo.tsx
+node scripts/make/share-assets.mjs  # the fonts and lockup the backend draws link pictures with
 (cd apps/web && pnpm dlx tsx share/og.ts)  # the standing link pictures and the emails' header
 pnpm alert-keys                # a key pair for push alerts, with the commands that set it
 ```
 
-`scripts/research/` holds the read-only checks of the store against its sources
-(`snapshot.mjs`, `audit-store.mjs`, `chess-check.mjs`, `wiki-major.mjs`) and the ratings study
-(`ratings/run.ts`, see [docs/research/RATINGS.md](docs/research/RATINGS.md)).
+`scripts/store/` holds the read-only checks of the store against its sources (`snapshot.mjs` takes
+the copy that `audit-store.mjs`, `audit-detail.mjs`, `chess-check.mjs` and `wiki-major.mjs` read),
+`scripts/research/ratings/` the ratings study, whose harness is run again once a year
+([docs/research/RATINGS-V2.md](docs/research/RATINGS-V2.md)).
 
 In development, `window.bearing.pause()` and `window.bearing.step(n)` drive the browser's sample
 by hand, and `?world=slow` or `?world=fail` on any address shows the waiting and the failed state.

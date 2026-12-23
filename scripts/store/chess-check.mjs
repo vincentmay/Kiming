@@ -2,7 +2,7 @@
 // for the organiser's own standings (`/broadcast/{id}/players`, and for team events
 // `/broadcast/{id}/teams/standings`) and compares them with what the store's matches add up to.
 //
-//   node scripts/research/chess-check.mjs <world.json>
+//   node scripts/store/chess-check.mjs <world.json>
 //
 // One request at a time, three seconds apart; on 429 it waits a full minute, as Lichess asks.
 // These addresses send no CORS header, so in Bearing they would be read by the backend.

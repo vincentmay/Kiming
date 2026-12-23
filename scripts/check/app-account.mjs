@@ -3,24 +3,20 @@
 // and signing out. It needs a Clerk test user, given through the environment and never written
 // down in the repository:
 //
-//   BEARING_TEST_EMAIL=...+clerk_test@example.com BEARING_TEST_PASSWORD=... node scripts/app-account.mjs
+//   BEARING_TEST_EMAIL=...+clerk_test@example.com BEARING_TEST_PASSWORD=... node scripts/check/app-account.mjs
 //
 // An address containing "+clerk_test" is a Clerk test address: its verification code is 424242.
-import { chromium } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 
-const out = process.argv[2] ?? ".local/account";
-const base = "http://localhost:5810";
+import { APP, checks, folder, launch } from "./browser.mjs";
+const out = folder(process.argv[2] ?? ".local/account");
 const email = process.env.BEARING_TEST_EMAIL;
 const password = process.env.BEARING_TEST_PASSWORD;
 if (!email || !password) {
   console.error("Set BEARING_TEST_EMAIL and BEARING_TEST_PASSWORD.");
   process.exit(2);
 }
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ channel: "chrome" });
-const results = [];
-const check = (name, ok, detail = "") => results.push(`${ok ? "ok  " : "FAIL"} ${name} ${detail}`);
+const browser = await launch();
+const { check, finish } = checks();
 
 async function open(colorScheme = "light") {
   const context = await browser.newContext({
@@ -36,7 +32,7 @@ async function open(colorScheme = "light") {
 }
 
 async function go(page, path) {
-  await page.goto(base + path, { waitUntil: "domcontentloaded" });
+  await page.goto(APP + path, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".bx-tabs");
   await page.waitForTimeout(600);
 }
@@ -117,12 +113,10 @@ check("unfollowing in one browser reaches the other without a reload", !after.in
 await go(a.page, "/settings");
 await a.page.getByRole("button", { name: "Sign out" }).click();
 // Signing out leads to Today.
-await a.page.waitForURL(base + "/", { timeout: 20_000 });
+await a.page.waitForURL(APP + "/", { timeout: 20_000 });
 await a.page.waitForTimeout(1500);
 const device = await following(a.page);
 check("after signing out the device's own follows are shown", device.includes("MOUZ"));
 check("no errors", a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors][0] ?? "");
 
-console.log(results.join("\n"));
-await browser.close();
-process.exit(results.some((r) => r.startsWith("FAIL")) ? 1 : 0);
+await finish(browser);

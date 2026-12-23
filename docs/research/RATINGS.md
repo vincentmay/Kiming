@@ -5,7 +5,9 @@ the store or the pages (§10 lists the exact changes). Written 2026-11-30.
 
 Everything below can be reproduced from Kiming's own data with the scripts in
 `scripts/research/ratings/` (§3.5). Every number in the tables comes from those scripts; none
-was typed in by hand.
+was typed in by hand. This study is finished: RATINGS-V2.md goes on from it with its own harness
+(`v2/`), and this one's own runners (`run`, `check`, `faces`, `chess`, `gate`, `change`, `dynamic`,
+`events`, `roster` and `startgg.ts`) are in git up to `c494c3a`.
 
 ## 0. In short
 

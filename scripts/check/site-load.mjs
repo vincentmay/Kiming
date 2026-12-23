@@ -1,12 +1,11 @@
 // What a load of the live site costs: when things appear, and what is transferred.
-// Usage: node scripts/site-load.mjs [path] [base]
-import { chromium } from "@playwright/test";
-const [path = "/", base = "https://kiming.vincentmay.com"] = process.argv.slice(2);
-const browser = await chromium.launch({ channel: "chrome" });
+// Usage: node scripts/check/site-load.mjs [path] [base]
+import { SITE, UA, launch } from "./browser.mjs";
+const [path = "/", base = SITE] = process.argv.slice(2);
+const browser = await launch();
 const context = await browser.newContext({
   viewport: { width: 1280, height: 860 },
-  userAgent:
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+  userAgent: UA,
 });
 for (const run of ["cold", "warm"]) {
   const page = await context.newPage();

@@ -1,15 +1,14 @@
 // Every feature of the live site, used the way a person would, each with a check that it did
-// what it should. Usage: node scripts/site-features.mjs [base]
-import { chromium } from "@playwright/test";
-const base = process.argv[2] ?? "https://kiming.vincentmay.com";
-const browser = await chromium.launch({ channel: "chrome" });
+// what it should. Usage: node scripts/check/site-features.mjs [base]
+import { SITE, UA, launch } from "./browser.mjs";
+const base = process.argv[2] ?? SITE;
+const browser = await launch();
 const context = await browser.newContext({
   viewport: { width: 1280, height: 860 },
   colorScheme: "dark",
   locale: "en-GB",
   timezoneId: "Europe/Berlin",
-  userAgent:
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+  userAgent: UA,
 });
 const page = await context.newPage();
 const thrown = [];

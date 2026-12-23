@@ -2,16 +2,11 @@
 // notes what threw, what scrolls sideways, pictures that did not arrive, controls without a
 // name, pages that say they could not be found, and pages where something broke. Then it
 // follows every internal link once.
-// Usage: node scripts/site-sweep.mjs [base] [--shots]
-import { chromium } from "@playwright/test";
-import { mkdirSync } from "node:fs";
-const base = process.argv[2]?.startsWith("http")
-  ? process.argv[2]
-  : "https://kiming.vincentmay.com";
+// Usage: node scripts/check/site-sweep.mjs [base] [--shots]
+import { SITE, UA, folder, launch } from "./browser.mjs";
+const base = process.argv[2]?.startsWith("http") ? process.argv[2] : SITE;
 const shots = process.argv.includes("--shots");
-mkdirSync(".local/sweep", { recursive: true });
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+folder(".local/sweep");
 const PAGES = [
   ["today", "/"],
   ["schedule", "/schedule"],
@@ -43,7 +38,7 @@ const MODES = [
   { mode: "phone-dark", viewport: { width: 390, height: 844 }, scheme: "dark", scale: 2 },
   { mode: "phone-light", viewport: { width: 390, height: 844 }, scheme: "light", scale: 2 },
 ];
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await launch();
 const links = new Set();
 const findings = [];
 for (const { mode, viewport, scheme, scale } of MODES) {

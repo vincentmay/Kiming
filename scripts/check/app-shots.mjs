@@ -1,14 +1,11 @@
 // Screenshots of every Bearing screen in the running app (vp dev on :5810): light and dark, at
 // phone and wide width. It also checks each one for sideways scrolling and console errors.
 // The sample is paused first so that every run shows the same moment.
-// Usage: node scripts/app-shots.mjs [out-dir] [only] (APP_URL for a dev server on another port)
-import { chromium } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+// Usage: node scripts/check/app-shots.mjs [out-dir] [only] (APP_URL for a dev server on another port)
 
-const out = process.argv[2] ?? ".local/app";
+import { APP, folder, isError, keepLocal, launch } from "./browser.mjs";
+const out = folder(process.argv[2] ?? ".local/app");
 const only = process.argv[3];
-const base = process.env.APP_URL ?? "http://localhost:5810";
-mkdirSync(out, { recursive: true });
 
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1440, height: 900 } };
 const LIVE = {
@@ -45,13 +42,7 @@ const PAGES = [
   ["watch-none", "/watch?e=chess-winter-classic-2027"],
 ].filter(([name]) => !only || name.startsWith(only));
 
-// These checks drive the sample by hand, so they keep the app on the sample in the browser even
-// when a backend is configured.
-const keepLocal = () => localStorage.setItem("bearing.source", "local");
-const browser = await chromium.launch({ channel: "chrome" });
-// Without a backend configured, React Query says "No queryFn" for the queries the sample does
-// not need; that is this machine's setup, not something the page did.
-const real = (m) => m.type() === "error" && !m.text().includes("No queryFn");
+const browser = await launch();
 const problems = [];
 for (const [size, viewport] of Object.entries(SIZES)) {
   for (const scheme of ["light", "dark"]) {
@@ -64,9 +55,9 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     });
     await page.addInitScript(keepLocal);
     page.on("pageerror", (e) => problems.push(`${size} ${scheme}: ${e}`));
-    page.on("console", (m) => real(m) && problems.push(`${size} ${scheme}: ${m.text()}`));
+    page.on("console", (m) => isError(m) && problems.push(`${size} ${scheme}: ${m.text()}`));
     for (const [name, path] of PAGES) {
-      await page.goto(base + path, { waitUntil: "networkidle" });
+      await page.goto(APP + path, { waitUntil: "networkidle" });
       await page.waitForSelector(".bx-tabs");
       await page.evaluate(() => window.bearing?.pause());
       if (name === "search") await page.locator(".bx-pal-inp input").fill("vit");
@@ -85,7 +76,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
 const narrow = await browser.newPage({ viewport: { width: 320, height: 700 } });
 await narrow.addInitScript(keepLocal);
 for (const [name, path] of PAGES) {
-  await narrow.goto(base + path, { waitUntil: "networkidle" });
+  await narrow.goto(APP + path, { waitUntil: "networkidle" });
   await narrow.waitForSelector(".bx-tabs");
   await narrow.evaluate(() => document.fonts.ready);
   const overflow = await narrow.evaluate(

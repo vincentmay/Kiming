@@ -1,15 +1,13 @@
 // What happens on screen, and on the wire, when a tab is switched.
-// Usage: node scripts/site-tabs.mjs [base]
-import { chromium } from "@playwright/test";
-import { mkdirSync } from "node:fs";
-const [base = "https://kiming.vincentmay.com"] = process.argv.slice(2);
-mkdirSync(".local/look/tabs", { recursive: true });
-const browser = await chromium.launch({ channel: "chrome" });
+// Usage: node scripts/check/site-tabs.mjs [base]
+import { SITE, UA, folder, launch } from "./browser.mjs";
+const [base = SITE] = process.argv.slice(2);
+folder(".local/look/tabs");
+const browser = await launch();
 const page = await browser.newPage({
   viewport: { width: 1280, height: 860 },
   colorScheme: "dark",
-  userAgent:
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+  userAgent: UA,
 });
 // The first visit's question would stand where Live is; it has been answered here.
 await page.addInitScript(() => localStorage.setItem("bearing.welcome.v1", "1"));

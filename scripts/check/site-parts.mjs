@@ -1,15 +1,11 @@
 // Moving between the parts of one event (group stage, semifinals, final) must change what the
 // page shows without replacing the page: the same page element, the scroll where it was, the
 // row of parts where it was, and "back" leading out of the event.
-// Usage: node scripts/site-parts.mjs [base] [path]
-import { chromium } from "@playwright/test";
-const base = process.argv[2]?.startsWith("http")
-  ? process.argv[2]
-  : "https://kiming.vincentmay.com";
+// Usage: node scripts/check/site-parts.mjs [base] [path]
+import { SITE, UA, launch } from "./browser.mjs";
+const base = process.argv[2]?.startsWith("http") ? process.argv[2] : SITE;
 const path = process.argv.find((a) => a.startsWith("/")) ?? "/tournament/lichess-qEXour3L";
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, userAgent: UA });
 const thrown = [];
 page.on("pageerror", (e) => thrown.push(String(e).slice(0, 160)));

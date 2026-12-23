@@ -1,5 +1,5 @@
 // Every icon the app is known by, drawn from the mark in apps/web/src/bearing/logo.tsx.
-// Usage (repo root): node scripts/icons.mjs
+// Usage (repo root): node scripts/make/icons.mjs
 //
 // Out, in apps/web/public:
 //   favicon.svg            the mark on nothing, in the colours of the viewer's theme
@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const pub = join(root, "apps/web/public");
 
 // The paths, as the app draws them.

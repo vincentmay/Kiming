@@ -2,7 +2,7 @@
 // (`world:detail`, in batches) and reports what share of games carry each kind of detail.
 // The dump from `world:settled` leaves the inside of games out, so this is the way to see it.
 //
-//   node scripts/research/audit-detail.mjs <world.json> <file with VITE_CONVEX_URL=...>
+//   node scripts/store/audit-detail.mjs <world.json> <file with VITE_CONVEX_URL=...>
 
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";

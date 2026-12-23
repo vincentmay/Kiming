@@ -55,8 +55,8 @@ Before calling a feature done, say which of these applied:
 | Dev server                | `vp run @bearing/web#dev` (http://localhost:5810)          |
 | Checks, tests, build      | `pnpm ready` (`vp check`, `vp run -r test`, `vp run -r build`) |
 | Smoke test (CI's 2nd job) | `pnpm --filter @bearing/web run smoke` (Playwright, built app) |
-| Every screen, both themes | `node scripts/app-shots.mjs <folder>` (against the dev server) |
-| Live behaviour, states    | `node scripts/app-motion.mjs`, `node scripts/app-states.mjs` |
+| Every screen, both themes | `node scripts/check/app-shots.mjs <folder>` (against the dev server) |
+| Live behaviour, states    | `node scripts/check/app-motion.mjs`, `node scripts/check/app-states.mjs` |
 
 The README lists the rest (backend, account and public-site checks, makers).
 
@@ -99,7 +99,7 @@ The README lists the rest (backend, account and public-site checks, makers).
     world as "after". Every "after" has its "before" (write "new" for a screen that did not exist).
     Show the screens the change touches, at phone and wide size when both look different.
   - Save the files to a folder outside the repo: your harness's browser screenshot (in T3 Code,
-    `preview_snapshot` with `save=true`), Playwright, or `node scripts/app-shots.mjs <folder>`.
+    `preview_snapshot` with `save=true`), Playwright, or `node scripts/check/app-shots.mjs <folder>`.
   - Write the body to `<folder>/body.md` with a before/after table that names the local files, in
     Verification:
     `| ![Live, 1440 light, before](before-live.png) | ![Live, 1440 light, after](after-live.png) |`

@@ -3,7 +3,7 @@
 // store's matches of the same event. Reports which matches both have, whether the winners
 // agree, and what Wikipedia adds (map names, map scores) that the store lacks.
 //
-//   node scripts/research/wiki-major.mjs <world.json> "<Wikipedia title>" "<store event name>"
+//   node scripts/store/wiki-major.mjs <world.json> "<Wikipedia title>" "<store event name>"
 //
 // One request to the Wikipedia API. Article text is CC BY-SA 4.0; the facts are not anyone's.
 

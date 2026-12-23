@@ -90,7 +90,7 @@ for the design on top):
   accent (Soon, Following, the first light) and the mark. Kiming's amber accent ("Sunrise") was
   removed on 2026-11-28 on the owner's word; a second brand colour needs asking.
 - **I2 (Agreed).** The mark is three indigo discs (`apps/web/src/bearing/logo.tsx`); every app
-  icon is drawn from it by `scripts/icons.mjs`. A link shows a picture on the sky: of the page
+  icon is drawn from it by `scripts/make/icons.mjs`. A link shows a picture on the sky: of the page
   itself where one has been drawn ahead (the day's matches and their events, what accounts follow,
   each rated game's best teams, the rankings, the seasons under way), else the standing one of its
   kind of page. Nothing is drawn because somebody asks for an address
@@ -575,8 +575,8 @@ Proposed, in no fixed order: the history of every game back to its start
 - **Y5.** `vp check` (format, lint, types) and `vp run -r test` pass before anything is called
   done.
 - **Y6.** Every screen is looked at in a real browser, in light and dark, at phone and wide width,
-  before it is shown to the owner. `scripts/app-shots.mjs` does this on the sample;
-  `scripts/site-*.mjs` check the public site (see the README).
+  before it is shown to the owner. `scripts/check/app-shots.mjs` does this on the sample;
+  `scripts/check/site-*.mjs` check the public site (see the README).
 - **Y7.** Diagrams and drawings are checked against their own guides before they are shown.
 - **Y8 (Agreed on 2026-11-29).** Any model (rating, chance, ranking) is studied before it is
   built: literature, a fixed evaluation protocol, a backtest with intervals, limitations, written
