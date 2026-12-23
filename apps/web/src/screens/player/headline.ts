@@ -1,11 +1,9 @@
 import { type Match, type Player, playerTotals } from "@bearing/domain";
-import type { Figures } from "~/parts/people/figures";
+import type { Figure } from "~/parts/people/figures";
 import type { Board } from "~/view/board";
 import { FORM_FROM, formOf } from "~/view/form";
 import { rankingLabel } from "~/view/ranking/systems";
 import type { CareerSeason } from "./career-seasons";
-
-type Figure = Parameters<typeof Figures>[0]["figs"][number];
 
 /** The place in the game's ranking. A chess place is a place by the rating beside it, and says
     whose. */

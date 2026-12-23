@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Player } from "@bearing/domain";
 import { CLUB_ORGS, orgOfPlayer } from "@bearing/domain/seasons";
 import { CompareLink } from "~/parts/compare-link";
@@ -8,7 +8,7 @@ import { Go } from "~/parts/go";
 import { Role } from "~/parts/marks/champion";
 import { Disc } from "~/parts/marks/disc";
 import { countryFact, Facts } from "~/parts/people/facts";
-import { Figures } from "~/parts/people/figures";
+import { type Figure, Figures } from "~/parts/people/figures";
 import { NowStrip } from "~/parts/people/now-strip";
 import { ChessIdle } from "~/parts/ratings/marks";
 import { contractChip } from "~/parts/roster/squad";
@@ -31,7 +31,7 @@ export function PlayerCard({
   player: Player;
   place: Place;
   matches: Matches;
-  figs: ComponentProps<typeof Figures>["figs"];
+  figs: Figure[];
   board: Board;
 }) {
   const { atlas, now } = board;

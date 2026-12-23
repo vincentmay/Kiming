@@ -2,23 +2,21 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
+export interface Figure {
+  value: ReactNode;
+  label: string;
+  /** The ranking the place is in, opened at the row of `at`. */
+  to?: { discipline: string; kiming?: boolean; at?: string };
+  /** A state under the label, as a chip (`TableMark`); `dim` greys the figure with it. */
+  mark?: ReactNode;
+  dim?: boolean;
+}
+
 /**
  * The large figures on a top card. A place in a ranking leads to the ranking: Kiming's rating
  * opens on Kiming's table where the game has another.
  */
-export function Figures({
-  figs,
-}: {
-  figs: {
-    value: ReactNode;
-    label: string;
-    /** The ranking the place is in, opened at the row of `at`. */
-    to?: { discipline: string; kiming?: boolean; at?: string };
-    /** A state under the label, as a chip (`TableMark`); `dim` greys the figure with it. */
-    mark?: ReactNode;
-    dim?: boolean;
-  }[];
-}) {
+export function Figures({ figs }: { figs: Figure[] }) {
   if (!figs.length) return null;
   return (
     <div className="bx-figs">
