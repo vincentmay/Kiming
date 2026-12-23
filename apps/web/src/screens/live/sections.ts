@@ -1,6 +1,7 @@
 import { type Atlas, type Follow, type Match, prominence, type Tournament } from "@bearing/domain";
 import { factsOf } from "~/ui/facts";
 import type { Board } from "~/view/board";
+import { families, undated } from "~/view/events";
 import {
   bundle,
   byWeight,
@@ -288,6 +289,44 @@ export function resultsOf(
       ),
     );
   return topOf(rest(atlas, done, skip), own, weigh, (a, b) => timeOf(b).localeCompare(timeOf(a)));
+}
+
+/**
+ * With nothing within the day and a half: the events that begin before the next known match,
+ * those that matter most, in the order they begin.
+ */
+export function beginningOf(
+  { atlas, now, times }: Pick<Board, "atlas" | "now" | "times">,
+  next: Listed[],
+  game: string | undefined,
+): Tournament[] {
+  const first = next[0] ? timeOf(next[0]) : undefined;
+  if (first && Date.parse(first) <= now + 36 * HOUR) return [];
+  const [today, until] = [times.dayKey(now), first ? times.dayKey(first) : undefined];
+  // Those whose first matches are listed right under them are not said twice.
+  const listed = new Set(next.map((item) => matchesOf(item)[0]!.tournamentId));
+  const begins = atlas.world.tournaments
+    .filter((t) => (!game || t.discipline === game) && !listed.has(t.id))
+    .filter((t) => t.start > today && (!until || t.start <= until))
+    .filter((t) => Date.parse(t.start) <= now + 21 * DAY)
+    .sort((x, y) => x.start.localeCompare(y.start))
+    .filter((t, i, all) => all.findIndex((o) => undated(o.name) === undated(t.name)) === i);
+  return families(begins, (t) => t)
+    .map((group) => group[0]!)
+    .sort((x, y) => prominence(atlas, y) - prominence(atlas, x))
+    .slice(0, 5)
+    .sort((x, y) => x.start.localeCompare(y.start));
+}
+
+/** What the viewer follows that has nothing on and nothing coming. */
+export function idleOf(atlas: Atlas, now: number): Follow[] {
+  const busy = (f: Follow) =>
+    atlas.world.matches.some(
+      (m) =>
+        (m.status === "live" || (m.status === "scheduled" && Date.parse(m.scheduledAt) > now)) &&
+        (f.kind === "discipline" ? atlas.tournamentOf(m).discipline === f.id : atlas.touches(m, f)),
+    );
+  return atlas.world.follows.filter((f) => f.kind !== "tournament" && !busy(f) && nameOf(atlas, f));
 }
 
 /** What a followed thing is called in a sentence; a game by its short name. */
