@@ -1,6 +1,7 @@
+import type { Player } from "@bearing/domain";
 import { type Speed, SPEEDS, isActive, overallRating, ownLive } from "@bearing/domain/predict";
 import { useChessLive, useChessLiveTop } from "~/data/live-rating";
-import { useFidePlayer } from "~/data/fide";
+import { useFidePlayer, useFideTop } from "~/data/fide";
 import { withheldOf } from "~/viewer/hidden-scores";
 import { useAtlas } from "~/data/world/atlas";
 import { AboutRatings } from "~/parts/ratings/about";
@@ -65,8 +66,28 @@ function useSpeeds(id: string, now: number) {
   return { rows, lives, state, kept, loading, shown: loading || lives || rows.length > 1 };
 }
 
-/** Whether a player's ratings have a strip of their own, under the top card. */
-export const useRatingStrip = (id: string, now: number) => useSpeeds(id, now).shown;
+/**
+ * What the top card says of a rating, and the place in FIDE's classical list: an event says only
+ * the rating it is played on.
+ */
+export function useChessFigures(player: Player, now: number) {
+  const chess = player.discipline === "chess";
+  const id = chess ? player.id : "";
+  const strip = useSpeeds(id, now).shown;
+  const fide = useFidePlayer(id);
+  const top = useFideTop(chess);
+  const classical = fide.player?.ratings.find((r) => r.label === "Classical")?.value;
+  const figs =
+    // Where there is more than one, they have their own strip right under the card.
+    strip
+      ? []
+      : classical !== undefined
+        ? [{ value: classical, label: "FIDE classical rating" }]
+        : player.rating && !fide.waiting
+          ? [{ value: player.rating.value, label: `${player.rating.system} rating` }]
+          : [];
+  return { figs, rank: top?.standard.find((p) => p.id === player.id)?.rank };
+}
 
 export function ChessRatings({ id, now }: { id: string; now: number }) {
   const { rows, state, kept, loading, shown } = useSpeeds(id, now);
