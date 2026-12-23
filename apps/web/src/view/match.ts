@@ -234,6 +234,187 @@ function wins(side: SideView | undefined): string {
   return side ? `${side.name} ${side.plural ? "win" : "wins"}` : "";
 }
 
+type Race = NonNullable<MatchView["race"]>;
+type Standing = MatchView["standings"][number];
+
+/** What a list or a card needs of a match, and what its status and its score are said from. */
+interface Read {
+  atlas: Atlas;
+  match: Match;
+  discipline: Discipline;
+  sides: SideView[];
+  /** A field of more than two. */
+  solo: boolean;
+  /** The game being played. */
+  game: GameResult | undefined;
+  gameIndex: number;
+  race: Race | undefined;
+  /** How many are still without a place. */
+  left: number;
+  /** Over, with more than one without a place (`fieldPlaces` in the domain). */
+  unplaced: boolean;
+  standings: Standing[];
+}
+
+/** What is being played now, in words, results not hidden. */
+function liveStatus({
+  match,
+  discipline,
+  sides,
+  solo,
+  game,
+  gameIndex,
+  race,
+  left,
+  standings,
+}: Read) {
+  if (solo && race === "knockout") return `Live · ${left} of ${sides.length} still in`;
+  if (solo && race === "time-attack") return "Live · setting times";
+  if (solo) return `Live · ${standings[0]?.side.name ?? ""} leads`;
+  if (!game) {
+    // Between two games: say what has just been decided.
+    const done = match.games.findLast((g) => g.status === "finished");
+    if (!done) return "Live";
+    if (done.winner === "draw" || done.winner === undefined) return `${done.label} drawn`;
+    return `${done.label} to ${sides[done.winner]?.name ?? ""}`;
+  }
+  const d = discipline.id;
+  const n = gameIndex + 1;
+  if (d === "cs2" && game.rounds) return `Live · map ${n} · round ${game.rounds.length + 1}`;
+  if (d === "lol" && game.clock !== undefined)
+    return `Live · game ${n} · ${gameClock(game.clock)} played`;
+  if (d === "rocket-league" && game.clock !== undefined)
+    return `Live · game ${n} · ${rocketLeft(game)}`;
+  if (d === "chess") {
+    const move = `move ${game.chess?.move ?? 1}`;
+    return match.bestOf === 1 ? `Live · ${move}` : `Live · game ${n} · ${move}`;
+  }
+  return `Live · ${discipline.unit.one} ${n}`;
+}
+
+/** Where a match stands, in a few words: when it is, what is being played, or how it went. */
+function statusOf(read: Read, resumes: boolean, now: number, times: Times): string {
+  const { match, sides, solo, race, unplaced } = read;
+  if (match.status === "live") return match.veiled ? "Live" : liveStatus(read);
+  // The organiser took it out of the event before it was over (`lichess.store`).
+  if (match.withdrawn) return "Withdrawn by the organiser";
+  // Said to be under way long past when it can have ended: how it went is not known.
+  if (match.lapsed) return "Result pending";
+  if (match.status === "scheduled") {
+    const when = `${times.day(match.scheduledAt, now)} · ${times.clock(match.scheduledAt)}`;
+    return resumes ? `Continues ${when.replace(/^[A-Z]/, (c) => c.toLowerCase())}` : when;
+  }
+  // A field whose source stopped before the last were placed: who won is not known.
+  if (solo && unplaced) return "Ended, winner not known yet";
+  const w = winnerOf(match);
+  // "Ended", never "Final": a final is a round of an event.
+  if (w === undefined) return "Ended";
+  if (w === "draw") return "Drawn";
+  // A time attack is not won: its first is the fastest.
+  return `${sides[w]?.name ?? ""} ${race === "time-attack" ? "fastest" : "won"}`;
+}
+
+type Subs = [string, string, string];
+
+/** A field: what leads it now or who won, and under it the first few with what they have. */
+function fieldLead(read: Read, status: string): { headline: string[]; subs: Subs } {
+  const { match, sides, game, race, left, unplaced, standings } = read;
+  const live = match.status === "live";
+  const veiled = !!match.veiled;
+  const headline = game?.cup
+    ? `Round ${game.cup.round}`
+    : live && race === "knockout"
+      ? `${left} of ${sides.length} still in`
+      : live
+        ? "Live"
+        : race === "time-attack" && standings[0] && !veiled
+          ? `${standings[0].side.name} fastest`
+          : unplaced
+            ? "Winner not known yet"
+            : wins(standings[0]?.side) || status;
+  // Each with what they have: points, a time, or in a knockout nothing but their place.
+  const times = (game ?? match.games.at(-1))?.times;
+  const placed = race === "knockout" || match.status === "scheduled";
+  const withValue = (s: Standing) =>
+    times
+      ? `${s.side.name} ${raceTime(times[s.index] ?? -1)}`
+      : placed
+        ? s.side.name
+        : `${s.side.name} ${s.points}`;
+  // A field of many names the first few and counts the rest.
+  const rest = standings.slice(2);
+  return {
+    headline: [headline],
+    subs: [
+      standings[0]
+        ? `${withValue(standings[0])}${!times && !placed && !veiled ? " points" : ""}`
+        : "",
+      standings[1] ? withValue(standings[1]) : "",
+      rest.length > 4
+        ? // Of a knockout being raced, the ones still in it are counted, not everyone who began.
+          `${rest.slice(0, 2).map(withValue).join(" · ")} · ${(live && race === "knockout" ? left - 2 : rest.length) - 2} more`
+        : rest.map(withValue).join(" · "),
+    ],
+  };
+}
+
+/**
+ * The score a match is led with, the smallest thing that has a real one, and what stands under
+ * it: something for each side, and something between the two.
+ */
+function leadOf(read: Read, status: string): { headline: string[]; subs: Subs } {
+  const { atlas, match, discipline, game, gameIndex } = read;
+  const d = discipline.id;
+  const live = match.status === "live";
+  const single = match.bestOf === 1;
+  const length = single ? "" : bestOf(match.bestOf);
+  // Kept to watch later: nothing that the games would say.
+  if (match.veiled) return { headline: [], subs: ["", length, ""] };
+  if (read.solo) return fieldLead(read, status);
+  const series = seriesScore(match);
+  const headline = series.map(formatPoints);
+  if (live && (d === "cs2" || d === "rocket-league") && game?.scores) {
+    const count = (n: number) =>
+      `${formatPoints(n)} ${n === 1 ? discipline.unit.one : discipline.unit.many}`;
+    return {
+      headline: game.scores.map(String),
+      subs: [
+        count(series[0] ?? 0),
+        d === "cs2" ? game.label : bestOf(match.bestOf),
+        count(series[1] ?? 0),
+      ],
+    };
+  }
+  if (d === "lol" && game?.scores)
+    return {
+      headline,
+      subs: [`${game.scores[0] ?? 0} kills`, bestOf(match.bestOf), `${game.scores[1] ?? 0} kills`],
+    };
+  if (d === "chess") {
+    // In a match of several games the colours change; they are said for the game being
+    // played, or the one that is next. Once it is over there is nothing to say.
+    const next = game ?? match.games.find((g) => g.status === "scheduled");
+    const first = (single ? match.games[0] : next)?.firstSide;
+    const begun = match.games.filter((g) => g.status !== "scheduled").length;
+    const middle = single
+      ? (roundNamed(atlas, match)?.name ?? "")
+      : match.status === "finished"
+        ? `${begun} games`
+        : `Game ${Math.max(1, game ? gameIndex + 1 : begun + 1)} of ${match.bestOf}`;
+    return {
+      // A single game in progress has no score yet; its move count leads instead.
+      headline: single && game ? [`Move ${game.chess?.move ?? 1}`] : headline,
+      subs:
+        first === undefined
+          ? ["", middle, ""]
+          : [first === 0 ? "White" : "Black", middle, first === 0 ? "Black" : "White"],
+    };
+  }
+  const last = match.games.at(-1);
+  if (single && last?.status === "finished") return { headline, subs: ["", last.label, ""] };
+  return { headline, subs: ["", length, ""] };
+}
+
 export function summarize(
   atlas: Atlas,
   match: Match,
@@ -248,11 +429,7 @@ export function summarize(
   const solo = sides.length > 2;
   const series = seriesScore(match);
   const game = liveGame(match);
-  const gameIndex = game ? match.games.indexOf(game) : -1;
   const unit = capital(discipline.unit.one);
-  const live = match.status === "live";
-  const d = discipline.id;
-  const single = match.bestOf === 1;
   const resumes =
     !match.lapsed &&
     !match.withdrawn &&
@@ -285,131 +462,27 @@ export function summarize(
   // Over, with more than one without a place (`fieldPlaces` in the domain).
   const unplaced = match.status === "finished" && !!order && left > 1;
 
-  let status: string;
-  if (live && veiled) status = "Live";
-  else if (live) {
-    if (solo && race === "knockout") status = `Live · ${left} of ${sides.length} still in`;
-    else if (solo && race === "time-attack") status = "Live · setting times";
-    else if (solo) status = `Live · ${standings[0]?.side.name ?? ""} leads`;
-    else if (!game) {
-      // Between two games: say what has just been decided.
-      const done = match.games.findLast((g) => g.status === "finished");
-      if (!done) status = "Live";
-      else if (done.winner === "draw" || done.winner === undefined) status = `${done.label} drawn`;
-      else status = `${done.label} to ${sides[done.winner]?.name ?? ""}`;
-    } else if (d === "cs2" && game.rounds)
-      status = `Live · map ${gameIndex + 1} · round ${game.rounds.length + 1}`;
-    else if (d === "lol" && game.clock !== undefined)
-      status = `Live · game ${gameIndex + 1} · ${gameClock(game.clock)} played`;
-    else if (d === "rocket-league" && game.clock !== undefined)
-      status = `Live · game ${gameIndex + 1} · ${rocketLeft(game)}`;
-    else if (d === "chess")
-      status = single
-        ? `Live · move ${game.chess?.move ?? 1}`
-        : `Live · game ${gameIndex + 1} · move ${game.chess?.move ?? 1}`;
-    else status = `Live · ${discipline.unit.one} ${gameIndex + 1}`;
-  } else if (match.withdrawn) {
-    // The organiser took it out of the event before it was over (`lichess.store`).
-    status = "Withdrawn by the organiser";
-  } else if (match.lapsed) {
-    // Said to be under way long past when it can have ended: how it went is not known.
-    status = "Result pending";
-  } else if (match.status === "scheduled") {
-    status = `${times.day(match.scheduledAt, now)} · ${times.clock(match.scheduledAt)}`;
-    if (resumes) status = `Continues ${status.replace(/^[A-Z]/, (c) => c.toLowerCase())}`;
-  } else {
-    const w = winnerOf(match);
-    // "Ended", never "Final": a final is a round of an event.
-    status = w === "draw" ? "Drawn" : w === undefined ? "Ended" : `${sides[w]?.name ?? ""} won`;
-    // A time attack is not won: its first is the fastest.
-    if (race === "time-attack" && typeof w === "number") status = `${sides[w]?.name ?? ""} fastest`;
-    // A field whose source stopped before the last were placed: who won is not known.
-    if (solo && unplaced) status = "Ended, winner not known yet";
-  }
-
-  // The score to lead with is the smallest thing that has a real score.
-  const inGame = live && (d === "cs2" || d === "rocket-league") && game?.scores;
-  let headline = inGame ? game.scores!.map(String) : series.map(formatPoints);
-  let subs: [string, string, string] = ["", single ? "" : bestOf(match.bestOf), ""];
-  const many = discipline.unit.many;
-  const count = (n: number) => `${formatPoints(n)} ${n === 1 ? discipline.unit.one : many}`;
-  if (solo) {
-    headline = [
-      game?.cup
-        ? `Round ${game.cup.round}`
-        : live && race === "knockout"
-          ? `${left} of ${sides.length} still in`
-          : live
-            ? "Live"
-            : race === "time-attack" && standings[0] && !veiled
-              ? `${standings[0].side.name} fastest`
-              : unplaced
-                ? "Winner not known yet"
-                : wins(standings[0]?.side) || status,
-    ];
-    // Each with what they have: points, a time, or in a knockout nothing but their place.
-    const times = (game ?? last)?.times;
-    const withValue = (s: (typeof standings)[number]) =>
-      times
-        ? `${s.side.name} ${raceTime(times[s.index] ?? -1)}`
-        : race === "knockout" || match.status === "scheduled"
-          ? s.side.name
-          : `${s.side.name} ${s.points}`;
-    // A field of many names the first few and counts the rest.
-    const rest = standings.slice(2);
-    subs = [
-      standings[0]
-        ? `${withValue(standings[0])}${!times && race !== "knockout" && !veiled && match.status !== "scheduled" ? " points" : ""}`
-        : "",
-      standings[1] ? withValue(standings[1]) : "",
-      rest.length > 4
-        ? // Of a knockout being raced, the ones still in it are counted, not everyone who began.
-          `${rest.slice(0, 2).map(withValue).join(" · ")} · ${(live && race === "knockout" ? left - 2 : rest.length) - 2} more`
-        : rest.map(withValue).join(" · "),
-    ];
-  } else if (inGame) {
-    subs = [
-      count(series[0] ?? 0),
-      d === "cs2" ? game.label : bestOf(match.bestOf),
-      count(series[1] ?? 0),
-    ];
-  } else if (d === "lol" && game?.scores) {
-    subs = [
-      `${game.scores?.[0] ?? 0} kills`,
-      bestOf(match.bestOf),
-      `${game.scores?.[1] ?? 0} kills`,
-    ];
-  } else if (d === "chess") {
-    // In a match of several games the colours change; they are said for the game being
-    // played, or the one that is next. Once it is over there is nothing to say.
-    const next = game ?? match.games.find((g) => g.status === "scheduled");
-    const first = (single ? match.games[0] : next)?.firstSide;
-    const begun = match.games.filter((g) => g.status !== "scheduled").length;
-    const middle = single
-      ? (roundNamed(atlas, match)?.name ?? "")
-      : match.status === "finished"
-        ? `${begun} games`
-        : `Game ${Math.max(1, game ? gameIndex + 1 : begun + 1)} of ${match.bestOf}`;
-    subs =
-      first === undefined
-        ? ["", middle, ""]
-        : [first === 0 ? "White" : "Black", middle, first === 0 ? "Black" : "White"];
-    // A single game in progress has no score yet; its move count leads instead.
-    if (single && game) headline = [`Move ${game.chess?.move ?? 1}`];
-  } else if (single && last?.status === "finished") {
-    subs = ["", last.label, ""];
-  }
-  // Kept to watch later: nothing that the games would say.
-  if (veiled) {
-    headline = [];
-    subs = ["", single ? "" : bestOf(match.bestOf), ""];
-  }
+  const read: Read = {
+    atlas,
+    match,
+    discipline,
+    sides,
+    solo,
+    game,
+    gameIndex: game ? match.games.indexOf(game) : -1,
+    race,
+    left,
+    unplaced,
+    standings,
+  };
+  const status = statusOf(read, resumes, now, times);
+  const { headline, subs } = leadOf(read, status);
 
   const games = match.games.map((g, i) => gameDot(g, i, sides, unit));
   const seriesDots = match.status === "finished" ? games.filter((x) => x.k !== "open") : games;
   let rows: Dot[][];
   if (solo) rows = [cupDots(game ?? last, sides)];
-  else if (d === "cs2" && game?.rounds) rows = roundRows(game, sides);
+  else if (discipline.id === "cs2" && game?.rounds) rows = roundRows(game, sides);
   else rows = [seriesDots];
 
   return {
@@ -422,7 +495,7 @@ export function summarize(
     solo,
     headline,
     status,
-    live,
+    live: match.status === "live",
     resumes,
     game,
     subs,
