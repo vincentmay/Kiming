@@ -1,6 +1,7 @@
 import type { Atlas, Competitor, Match } from "@bearing/domain";
 import type { Rated } from "@bearing/domain/rating";
 import { CLUB_ORGS } from "@bearing/domain/seasons";
+import { FIRST, useTopRatings } from "~/data/ratings";
 import { lineupOf } from "~/view/lineup";
 import { type Org, orgById, orgSide, teamsOf } from "~/view/orgs";
 import { positionOf } from "~/view/position";
@@ -54,6 +55,19 @@ export function orgOption(atlas: Atlas, org: Org): Option {
     line: games.length ? games.join(", ") : "Organisation",
     side: orgSide(atlas, org, teams),
   };
+}
+
+/**
+ * The first places of Kiming's ratings, to offer: the chosen team's game, or with nothing chosen
+ * the three games with most to compare. Always three asks, so the hooks stay in order; a game
+ * Kiming does not rate asks nothing.
+ */
+export function useTop(offer: boolean, a: string | undefined, A: Subject | undefined): Rated[] {
+  const rated = A?.game && A.game !== "chess" && A.game !== "trackmania" ? A.game : undefined;
+  const first = useTopRatings(!offer ? "" : (rated ?? (a ? "" : "cs2")), FIRST);
+  const second = useTopRatings(offer && !a ? "lol" : "", FIRST);
+  const third = useTopRatings(offer && !a ? "rocket-league" : "", FIRST);
+  return [...(first ?? []), ...(second ?? []), ...(third ?? [])].filter((r) => !r.kept);
 }
 
 const FOLLOWED = "You follow";

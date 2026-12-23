@@ -18,21 +18,12 @@ import { lineupOf, onBench, peopleOf } from "~/view/lineup";
 import type { MatchView } from "~/view/match";
 import { positionOf } from "~/view/position";
 import { memberOf, type SideView } from "~/view/side";
-import { usePrefs } from "~/viewer/prefs";
+import { useHidesPast } from "~/viewer/hidden-scores";
 import { DAY } from "@bearing/domain/days";
 
 /** A side's colour as a small dot, beside its name over a panel. */
 function Mark({ side }: { side: SideView }) {
   return <i className="bx-mp-dot" style={{ background: side.color }} aria-hidden />;
-}
-
-/**
- * Whether the viewer's choice hides the results of someone's matches from before the weeks at
- * hand: those come from the store's history and the archive, which carry no veil of their own.
- */
-export function useHidesPast(atlas: Atlas): (id: string | null | undefined) => boolean {
-  const { scores } = usePrefs();
-  return (id) => scores === "all" || (scores === "followed" && !!id && atlas.followsCompetitor(id));
 }
 
 /** How each side has done lately, with the way to follow it, and the two side by side. */

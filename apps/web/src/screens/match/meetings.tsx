@@ -15,7 +15,8 @@ import type { Board } from "~/view/board";
 import { dayLabel } from "~/view/history-days";
 import type { MatchView } from "~/view/match";
 import { counted } from "~/view/words";
-import { inked, useHidesPast } from "./lineups";
+import { useHidesPast } from "~/viewer/hidden-scores";
+import { inked } from "./lineups";
 
 /** How many meetings are listed before the rest is asked for. */
 const SOME = 6;

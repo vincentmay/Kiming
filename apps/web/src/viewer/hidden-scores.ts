@@ -1,6 +1,6 @@
 import { Atlas, type Covers, type Mark, type Tournament, veil } from "@bearing/domain";
 import { useSyncExternalStore } from "react";
-import type { HideScores } from "./prefs";
+import { type HideScores, usePrefs } from "./prefs";
 
 /**
  * Hidden scores: the results the viewer keeps from themselves until they reveal them, one match
@@ -205,6 +205,22 @@ export function rawOf(atlas: Atlas): Atlas {
  */
 export function withheldOf(atlas: Atlas): Set<string> {
   return whole.get(atlas)?.seen.withheld ?? NO_ONE;
+}
+
+/**
+ * Whether the viewer's choice hides the results of someone's matches from before the weeks at
+ * hand: those come from the store's history and the archive, which carry no veil of their own.
+ */
+export function useHidesPast(atlas: Atlas): (id: string | null | undefined) => boolean {
+  const { scores } = usePrefs();
+  return (id) => scores === "all" || (scores === "followed" && !!id && atlas.followsCompetitor(id));
+}
+
+/** Whether nothing may be said that adds up the results of any of these. */
+export function useKeepsBack(atlas: Atlas): (ids: string[]) => boolean {
+  const hides = useHidesPast(atlas);
+  const withheld = withheldOf(atlas);
+  return (ids) => hides(null) || ids.some((id) => withheld.has(id) || hides(id));
 }
 
 // ---- Shown again ----
