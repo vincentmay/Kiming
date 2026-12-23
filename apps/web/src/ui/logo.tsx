@@ -1,20 +1,3 @@
-// Generated from brand/assets/v1-2 by brand/assets/v1-2/app-logo.mjs; do not edit by hand.
-// The Kiming mark: three exposures of one sunrise over one horizon, all three indigo, the lowest
-// faintest; the line and the word take the ink. Colours come from CSS
-// (.bx-m1, .bx-m2, .bx-m3), so the mark follows the theme.
-
-const MARK = [
-  "M7.76 40.73A7.45 7.45 0 0 1 22.67 40.73Z",
-  "M24.55 33.28A7.45 7.45 0 1 1 39.45 33.28A7.45 7.45 0 1 1 24.55 33.28Z",
-  "M41.33 25.82A7.45 7.45 0 1 1 56.24 25.82A7.45 7.45 0 1 1 41.33 25.82Z",
-  "M4 42.61H60V45.63H4Z",
-] as const;
-const SMALL = [
-  "M0 44A10 10 0 0 1 20 44Z",
-  "M22 34A10 10 0 1 1 42 34A10 10 0 1 1 22 34Z",
-  "M44 24A10 10 0 1 1 64 24A10 10 0 1 1 44 24Z",
-  "M0 48H64V56H0Z",
-] as const;
 const LOCKUP_VIEW = [-1904.8, -769.47, 5883, 973.47] as const;
 const LOCKUP = [
   "M-1792.8 -56A222 222 0 0 1 -1348.8 -56Z",
@@ -25,26 +8,6 @@ const LOCKUP = [
 ] as const;
 /** The height of the word's capital K in the lockup's own units. */
 const CAP = 714;
-
-/** The mark alone. Up to 24 px it is drawn from the small master, which sits on the pixel grid. */
-export function Mark({ size = 24, label = "Kiming" }: { size?: number; label?: string }) {
-  const d = size <= 24 ? SMALL : MARK;
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      role="img"
-      aria-label={label}
-      className="bx-mark"
-    >
-      <path className="bx-m1" d={d[0]} />
-      <path className="bx-m2" d={d[1]} />
-      <path className="bx-m3" d={d[2]} />
-      <path fill="currentColor" d={d[3]} />
-    </svg>
-  );
-}
 
 /** The lockup: the mark and the word, drawn as one. `height` is the height of the word's capitals. */
 export function Logo({ height = 20, label = "Kiming" }: { height?: number; label?: string }) {

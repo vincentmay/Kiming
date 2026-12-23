@@ -1,5 +1,5 @@
 import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
-import { useFirstRanking } from "~/screens/ranking/ranking";
+import { useFirstRanking } from "~/screens/ranking/last";
 
 /** The Rankings tab, on the viewer's first game; each game's table is an address of its own. */
 export const Route = createFileRoute("/_app/rankings")({

@@ -3,7 +3,7 @@ import { dayOrdinal } from "@bearing/domain/positions";
 import { Link } from "@tanstack/react-router";
 import { hintGame, shownName, usePlayerHistory } from "~/data/history";
 import type { Meeting } from "~/data/meetings";
-import { eventName, longDay } from "~/screens/player/chess-history";
+import { eventName, longDay } from "~/view/history-days";
 import { Meta } from "~/ui/facts";
 
 const MAX = 5;

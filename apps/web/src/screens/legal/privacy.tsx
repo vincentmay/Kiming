@@ -1,97 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { Ban, ChevronRight, HardDrive, Landmark, ShieldCheck, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
-import { OPERATOR, isPlaceholder } from "./operator";
-import { Back } from "~/parts/back";
-import { CardSky } from "~/ui/sky/sky";
-import { TopCard } from "~/ui/sky/top-card";
+import { Ban, HardDrive, ShieldCheck, UserRound } from "lucide-react";
+import { Address, Item, LegalPage, Mail, Section } from "./page";
 
 /** The version of the privacy policy: change it with every change to what the page says. */
 export const PRIVACY_VERSION = "22 December 2026";
-
-/** One value of the operator's, marked plainly while it is still a placeholder. */
-function Fill({ value }: { value: string }) {
-  return isPlaceholder(value) ? <mark className="bx-legal-fill">{value}</mark> : <>{value}</>;
-}
-
-/** The operator's email, as a link once it is known. */
-function Mail() {
-  const email = OPERATOR.EMAIL;
-  return isPlaceholder(email) ? <Fill value={email} /> : <a href={`mailto:${email}`}>{email}</a>;
-}
-
-/** The operator's name and postal address, as a letter has it. */
-function Address() {
-  return (
-    <address className="bx-legal-address">
-      <Fill value={OPERATOR.NAME} />
-      <br />
-      <Fill value={OPERATOR.STREET} />
-      <br />
-      <Fill value={OPERATOR.POSTCODE_CITY} />
-      <br />
-      <Fill value={OPERATOR.COUNTRY} />
-    </address>
-  );
-}
-
-/** A legal page: the way back, the sky card with its title, then its sections. */
-function LegalPage({
-  icon,
-  title,
-  line,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  line: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="bx-page-set bx-set bx-legal">
-      <Back />
-      <TopCard className="bx-stage">
-        <CardSky />
-        <div className="bx-ent-in">
-          <div className="bx-eh">
-            <span className="bx-set-av" aria-hidden>
-              {icon}
-            </span>
-            <div>
-              <h1>{title}</h1>
-              <p>{line}</p>
-            </div>
-          </div>
-        </div>
-      </TopCard>
-      {children}
-    </div>
-  );
-}
-
-function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id ? `${id}-h` : undefined}>
-      <h2 className="bx-h2" id={id ? `${id}-h` : undefined}>
-        {title}
-      </h2>
-      <div className="bx-panel bx-legal-text">{children}</div>
-    </section>
-  );
-}
-
-/** What is kept: its name, what it is and why, and for how long. */
-function Item({ name, keep, children }: { name: string; keep: string; children: ReactNode }) {
-  return (
-    <div className="bx-legal-item">
-      <dt>{name}</dt>
-      <dd>
-        {children}
-        <span className="bx-legal-keep">{keep}</span>
-      </dd>
-    </div>
-  );
-}
 
 const BASIS = {
   b: "Art. 6(1)(b) GDPR",
@@ -326,55 +238,5 @@ export function Privacy() {
         </p>
       </Section>
     </LegalPage>
-  );
-}
-
-export function Imprint() {
-  return (
-    <LegalPage
-      icon={<Landmark size={30} />}
-      title="Imprint"
-      line="Impressum. Who runs Kiming, and how to reach them."
-    >
-      <Section title="Operator" id="operator">
-        <p>Information under § 5 DDG:</p>
-        <Address />
-        <p>
-          Email: <Mail />
-        </p>
-      </Section>
-      <Section title="About Kiming" id="about">
-        <p>
-          Kiming is a private, non-commercial project. Its match data comes from the sources named
-          at the foot of each match and event; it can be late or wrong. Links to other sites lead to
-          content their operators are responsible for.
-        </p>
-      </Section>
-      <nav className="bx-panel bx-legal-links" aria-label="Legal">
-        <Link to="/privacy">
-          <ShieldCheck size={18} aria-hidden />
-          <span>Privacy policy</span>
-          <ChevronRight size={18} aria-hidden />
-        </Link>
-      </nav>
-    </LegalPage>
-  );
-}
-
-/** The two legal pages, as a panel of links: at the foot of Settings. */
-export function LegalLinks() {
-  return (
-    <nav className="bx-panel bx-legal-links" aria-label="Legal">
-      <Link to="/privacy">
-        <ShieldCheck size={18} aria-hidden />
-        <span>Privacy policy</span>
-        <ChevronRight size={18} aria-hidden />
-      </Link>
-      <Link to="/imprint">
-        <Landmark size={18} aria-hidden />
-        <span>Imprint</span>
-        <ChevronRight size={18} aria-hidden />
-      </Link>
-    </nav>
   );
 }

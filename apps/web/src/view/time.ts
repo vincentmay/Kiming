@@ -30,7 +30,7 @@ export interface Times {
   zone: string;
 }
 
-export function timesFor(prefs: Pick<Prefs, "hours" | "zone">): Times {
+function timesFor(prefs: Pick<Prefs, "hours" | "zone">): Times {
   const timeZone = prefs.zone ?? undefined;
   const f = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(undefined, { ...options, timeZone });

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { HideScoresSync } from "~/parts/alerts/hide-scores-sync";
 import { HomeScreenSteps } from "~/parts/home-screen-steps";
 import { Sheet } from "~/ui/sheet";
-import { accounts } from "~/viewer/account/backend";
+import { accounts } from "~/viewer/account/accounts";
 import { type Alerts, useAlerts, useDevice } from "~/viewer/alerts";
 import { alertsOffered, dismiss, type Reason, useAsked } from "~/viewer/invite";
 

@@ -5,7 +5,7 @@ import type { Follow } from "@bearing/domain";
 import { storedFollows, toggleFollow } from "~/viewer/follows";
 import { storedMarks } from "~/viewer/hidden-scores";
 import { api } from "../../../convex/_generated/api";
-import { accounts } from "./backend";
+import { accounts } from "./accounts";
 
 /**
  * Follows and marks to watch later made on this device before signing in are carried into the

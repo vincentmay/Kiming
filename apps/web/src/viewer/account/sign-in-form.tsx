@@ -1,6 +1,6 @@
 import { SignIn, useClerk } from "@clerk/react";
 import { type ReactNode, useEffect, useState } from "react";
-import { accounts } from "./backend";
+import { accounts } from "./accounts";
 import { FACE, OPTIONS, socialOrder } from "./clerk-look";
 
 /**

@@ -209,8 +209,6 @@ function mix(a: Oklch, b: Oklch, t: number): Oklch {
   if (dh < -180) dh += 360;
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + dh * t];
 }
-
-export type SkyTheme = "dark" | "light";
 /** "sky": the whole sky in full colour; "dim": the dark theme's band; "paper": tints on white. */
 type SkyKey = "sky" | "dim" | "paper";
 
@@ -486,29 +484,6 @@ ${dots}${sparks}
 ${horizon < 1 ? `<rect x="${x0}" y="${f1(fadeFrom)}" width="${ww}" height="${f1(h - fadeFrom + h * 0.03)}" fill="url(#${p}f)"/><rect x="${x0}" y="${f1(H - 0.5)}" width="${ww}" height="${f1(h - H + h * 0.03 + 1)}" fill="${ground}"/>` : ""}
 ${o.grain ? `<rect width="${w}" height="${h}" filter="url(#${p}gr)" opacity=".08"/>` : ""}
 </svg>`;
-}
-
-/**
- * The band behind the top of Today: sky only, made to be faded into the page with a CSS mask.
- * `id` must be unique on the page (it prefixes the gradients and filters).
- */
-export function skyBand(
-  hour: number,
-  { theme = "dark" as SkyTheme, width = 1400, height = 220, id = "sky" } = {},
-): string {
-  return draw(hour, {
-    key: theme === "dark" ? "dim" : "paper",
-    width,
-    height,
-    horizon: 1,
-    band: true,
-    stars: theme === "dark" ? 110 : 70,
-    seed: 5,
-    cloudLift: 0.3,
-    ground: theme === "dark" ? "#020307" : "#FFFFFF",
-    id,
-    grain: false,
-  });
 }
 
 /** What the sky is made of at an hour: each from 0 to 1, and together 1. */

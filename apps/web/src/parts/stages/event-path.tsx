@@ -9,7 +9,7 @@ import type { Board } from "~/view/board";
 import { inSentence, roundLabel } from "~/view/rounds";
 
 /** Where a step stands, in the small line over its name: "Now, round 4", "From Mon 30 Nov". */
-export function stepWhen(board: Board, step: Step): string {
+function stepWhen(board: Board, step: Step): string {
   const { times } = board;
   if (step.state === "done") return "Finished";
   if (step.state === "later")

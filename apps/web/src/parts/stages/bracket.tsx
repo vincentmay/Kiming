@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { type Match, type Pool, type TreeRead, treeWinner } from "@bearing/domain";
 import { Disc } from "~/parts/marks/disc";
 import { Later, revealed } from "~/parts/score/score";
-import { FateMark } from "~/screens/event/way";
+import { FateMark } from "./fate-mark";
 import { Ping } from "~/ui/ping";
 import { Tick } from "~/ui/tick";
 import { useWidth } from "~/ui/width";

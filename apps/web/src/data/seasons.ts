@@ -57,7 +57,7 @@ export interface SeasonRow {
 }
 
 /** The daily job's rows for these seasons; none on the sample world, which has every event. */
-export function useSeasonRows(ids: string[]): SeasonRow[] {
+function useSeasonRows(ids: string[]): SeasonRow[] {
   const wanted = useMemo(() => [...new Set(ids)].sort(), [ids]);
   const { data } = useQuery({
     ...convexQuery(api.seasons.get, { ids: wanted }),

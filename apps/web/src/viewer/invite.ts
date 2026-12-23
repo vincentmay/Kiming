@@ -14,13 +14,13 @@ import { useSyncExternalStore } from "react";
 export type Reason = "calendar" | "alerts" | "sync";
 
 /** What is open: an invitation for a reason, or the offer of alerts on this device. */
-export type Asked = { kind: "invite"; reason: Reason } | { kind: "alerts" } | null;
+type Asked = { kind: "invite"; reason: Reason } | { kind: "alerts" } | null;
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Put aside, the invitation that follows the third follow stays away at least this long. */
-export const QUIET = 30 * DAY;
+const QUIET = 30 * DAY;
 /** How many things followed on this device bring the invitation to keep them everywhere. */
-export const ENOUGH = 3;
+const ENOUGH = 3;
 
 const SYNC_KEY = "bearing.invite.sync.v1";
 const ALERTS_KEY = "bearing.offer.alerts.v1";
@@ -63,7 +63,7 @@ export function dismiss() {
 }
 
 /** Whether the invitation that follows the third follow may come now: never put aside, or long ago. */
-export function syncDue(now: number, aside: string | null): boolean {
+function syncDue(now: number, aside: string | null): boolean {
   const at = aside === null ? Number.NaN : Number(aside);
   return !Number.isFinite(at) || now - at >= QUIET;
 }

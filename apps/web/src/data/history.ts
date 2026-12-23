@@ -146,7 +146,7 @@ function useRootHistory(source: HistorySource, pid: string): RootHistory {
   };
 }
 
-export interface PlayerHistory {
+interface PlayerHistory {
   /** Loading, nothing on record, or the games. */
   state: "waiting" | "none" | "failed" | "ready";
   player?: HistoryPlayer;
@@ -234,7 +234,7 @@ export function hintGame(game: HistoryGame): void {
   hints.set(game.id, { round: game.round.id, hash: game.round.hash });
 }
 
-export interface ArchivedGame {
+interface ArchivedGame {
   id: string;
   source: HistorySource;
   header?: BlockHeader;
@@ -292,7 +292,7 @@ export function useArchivedGame(gid: string): ArchivedGame {
   };
 }
 
-export interface Person {
+interface Person {
   state: "waiting" | "none" | "failed" | "ready";
   card?: PersonCard;
   /** The picture's whole address, where Commons has one. */

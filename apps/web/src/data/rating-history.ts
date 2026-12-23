@@ -85,13 +85,13 @@ export interface HistoryPoint extends StrengthPoint {
 }
 
 /** A team's peak: the best one-year average as known now, with its span (RATINGS-V2.md §7.3). */
-export interface TeamPeak {
+interface TeamPeak {
   from: number;
   to: number;
   rating: number;
 }
 
-export interface TeamRatingHistory {
+interface TeamRatingHistory {
   /** As known then, oldest first: the files' years and the store's recent weeks. */
   points: HistoryPoint[];
   /** As known now: month-ends, oldest first. */
@@ -257,6 +257,3 @@ export function useSampleSeason(game: string | undefined, team: string | undefin
   });
   return sample.isLoading ? null : sample.data?.get(team ?? "");
 }
-
-/** Whether the history is worked out in the browser (the sample world). */
-export const historyBuiltHere = BUILT_HERE;

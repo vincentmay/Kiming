@@ -275,7 +275,7 @@ export interface SelfGame extends Omit<Self, "next"> {
   copy?: (header: BlockHeader) => boolean;
 }
 
-export interface NextView {
+interface NextView {
   uci: string;
   games: number;
   white: number;

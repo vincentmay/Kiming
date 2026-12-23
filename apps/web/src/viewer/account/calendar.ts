@@ -1,7 +1,7 @@
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
-import { accounts } from "./backend";
+import { accounts } from "./accounts";
 
 /** What an account's calendar holds and how it looks (`convex/calendars.ts`). */
 export type CalendarOptions = NonNullable<

@@ -33,7 +33,7 @@ export interface Prefs {
   spoken: string;
 }
 
-export const HIDES = ["off", "followed", "all"] as const;
+const HIDES = ["off", "followed", "all"] as const;
 export type HideScores = (typeof HIDES)[number];
 
 export const BOARDS = ["indigo", "ink", "slate", "green", "walnut"] as const;

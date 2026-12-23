@@ -6,7 +6,7 @@ import { Atlas, type Match, type World } from "@bearing/domain";
 import { inParts, reader } from "~/data/backend";
 import { rawOf } from "~/viewer/hidden-scores";
 import { api } from "../../../convex/_generated/api";
-import { useVeiled } from "./atlas";
+import { useVeiled } from "./veil";
 
 /**
  * The same world with older events, teams and players read in. A screen reads the last few
@@ -137,7 +137,7 @@ function withRead(
  * Chess players of note as search found them: the other names they go by ("Bobby Fischer",
  * "Michail Tal") and how well known they are, by player id. Kept for the visit.
  */
-export interface Notable {
+interface Notable {
   aka: string[];
   fame: number;
   born?: number;

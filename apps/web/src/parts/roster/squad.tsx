@@ -143,7 +143,7 @@ function Person({
  * Someone in the team now: face, name and real name, role and since when, a chip for how their
  * contract stands (and their standing, off the line-up), and their form where Kiming has it.
  */
-export function SquadRow({
+function SquadRow({
   atlas,
   team,
   member,

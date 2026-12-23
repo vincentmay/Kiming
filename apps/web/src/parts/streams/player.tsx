@@ -31,7 +31,7 @@ function useWidth<T extends HTMLElement>(): [(el: T | null) => void, number] {
  * A player in the page, 16 by 9, loaded the moment it is shown. Nothing is laid over it: the
  * platforms ask that their controls stay uncovered, so what closes it sits below.
  */
-export function Player({
+function Player({
   watching,
   onClose,
   width,

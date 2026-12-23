@@ -1,232 +1,27 @@
-import { CompareLink } from "~/screens/compare/compare";
-import { type Follow, type Match, type Player, type Team, ordinal } from "@bearing/domain";
-import { type ClubLine, clubTable } from "@bearing/domain/seasons";
-import { Link } from "@tanstack/react-router";
-import { ChevronRight, Star, Trophy } from "lucide-react";
-import { type CSSProperties, useMemo } from "react";
-import { useToggleFollow } from "~/viewer/account/follows";
+import { Star } from "lucide-react";
+import { useMemo } from "react";
+import type { Follow, Match, Team } from "@bearing/domain";
 import { useRatingsOf } from "~/data/ratings";
-import { useSeasonBook, useSeasons } from "~/data/seasons";
-import { mayPlay } from "~/view/live";
 import { useAtlas } from "~/data/world/atlas";
-import { type Board, useBoard } from "~/view/board";
 import { Back } from "~/parts/back";
-import { Go } from "~/parts/go";
-import { useVisit } from "~/viewer/visit";
-import { memberOf, sideOf } from "~/view/side";
-import { type Org, answersTo, orgSide, signedTo, useOrgWorld } from "~/view/orgs";
+import { CompareLink } from "~/parts/compare-link";
+import { Disc } from "~/parts/marks/disc";
+import { NowStrip } from "~/parts/people/now-strip";
 import { MatchRow } from "~/parts/rows/match-row";
 import { useFold } from "~/ui/kept";
-import { CardSky, light } from "~/ui/sky/sky";
-import { useTeamHistory } from "~/data/rosters";
 import { More } from "~/ui/more";
-import { NowStrip } from "~/parts/people/now-strip";
-import { lineupOf, onBench, peopleOf } from "~/view/lineup";
-import { rankOf } from "~/view/ranking-systems";
-import { Disc } from "~/parts/marks/disc";
-import { fact, Meta } from "~/ui/facts";
 import { Problem } from "~/ui/problem";
+import { CardSky, light } from "~/ui/sky/sky";
 import { TopCard } from "~/ui/sky/top-card";
 import { Waiting, WaitingList } from "~/ui/waiting";
-import { rankingLabel } from "~/view/ranking-systems";
-
-const MONEY = new Intl.NumberFormat("en", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-
-/**
- * Where a team stands in its game: Kiming's rating first (R1), the same measure for every team
- * of the organisation; else the ranking somebody else keeps.
- */
-function standingOf(board: Board, team: Team, place: number | undefined) {
-  if (place) return { n: place, label: "Kiming rating", kiming: true };
-  const rank = rankOf(board.atlas, team.discipline, team.id);
-  if (rank) return { n: rank, label: rankingLabel(board.atlas, team.discipline), kiming: false };
-  return undefined;
-}
-
-/** A team of the organisation as a card: its game, and where it stands there. */
-function TeamCard({ team, board, at }: { team: Team; board: Board; at?: number }) {
-  const { atlas } = board;
-  const side = sideOf(atlas, team.id);
-  const d = atlas.discipline(team.discipline);
-  const place = standingOf(board, team, at);
-  return (
-    <Go
-      to={{ kind: "team", id: team.id }}
-      className="bx-og-card"
-      style={{ "--og-c": side.color } as CSSProperties}
-    >
-      <Disc side={side} size={48} />
-      <span className="bx-og-ct">
-        <b>{d.name}</b>
-        <Meta facts={[fact.lead(team.name), team.region]} />
-      </span>
-      {place ? (
-        <span className="bx-pp-out">
-          <b>#{place.n}</b>
-          <small>{place.label}</small>
-        </span>
-      ) : (
-        <ChevronRight size={18} aria-hidden className="bx-og-chev" />
-      )}
-    </Go>
-  );
-}
-
-/** A player as a chip: face and handle, the way to their page. */
-function PlayerChip({ board, player, team }: { board: Board; player: Player; team?: string }) {
-  return (
-    <Go to={{ kind: "player", id: player.id }} className="bx-og-pl">
-      <Disc side={memberOf(board.atlas, player.id, team)} size={30} />
-      <span>{player.handle}</span>
-    </Go>
-  );
-}
-
-/** One team's line-up as its own page has it, under its game's name. */
-function LineUp({ board, team }: { board: Board; team: Team }) {
-  const lol = team.discipline === "lol";
-  const { squad, atlas } = useTeamHistory(board.atlas, lol ? team.id : undefined);
-  const { playing } = lineupOf(
-    peopleOf(atlas, team.id, squad).filter((p) => !onBench(squad, p.player.id)),
-    board.atlas.matchesFor(team.id),
-  );
-  return (
-    <Players
-      board={{ ...board, atlas }}
-      game={atlas.discipline(team.discipline).name}
-      team={team.id}
-      players={playing.map((p) => p.player)}
-    />
-  );
-}
-
-function Players({
-  board,
-  game,
-  team,
-  players,
-}: {
-  board: Board;
-  game: string;
-  team?: string;
-  players: Player[];
-}) {
-  if (!players.length) return null;
-  return (
-    <div className="bx-og-lu">
-      <small>{game}</small>
-      <div>
-        {players.map((p) => (
-          <PlayerChip key={p.id} board={board} player={p} team={team} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Each team's line-up, game by game, and the chess players the organisation has signed. */
-function LineUps({ board, teams, org }: { board: Board; teams: Team[]; org: Org }) {
-  const { atlas } = board;
-  const known = teams.filter((team) => atlas.roster(team.id).length);
-  const chess = signedTo(atlas, org);
-  if (!known.length && !chess.length) return null;
-  return (
-    <>
-      <h2 className="bx-h2">Players</h2>
-      <div className="bx-panel bx-og-lus">
-        {known.map((team) => (
-          <LineUp key={team.id} board={board} team={team} />
-        ))}
-        <Players board={board} game={atlas.discipline("chess").name} players={chess} />
-      </div>
-    </>
-  );
-}
-
-/** One Club Championship the organisation has a place in: Kiming's count and the official order. */
-interface Cup {
-  season: string;
-  name: string;
-  line?: ClubLine;
-  final?: { rank: number; prize: number };
-  of: number;
-}
-
-/** The Club Championships across games, and where the organisation stands in each. */
-function useCups(board: Board, org: Org | undefined): Cup[] {
-  const book = useSeasonBook();
-  const seasons = useMemo(() => (book ?? []).filter((s) => s.clubs), [book]);
-  const { reads, atlas, kept } = useSeasons(board.atlas, seasons, board.now);
-  return useMemo(() => {
-    // A place in it is a result like any other.
-    if (!org || kept) return [];
-    return reads.flatMap((read): Cup[] => {
-      const rules = read.season.clubs!;
-      const line = clubTable(read, atlas).find(
-        (l) => l.key === org.id || answersTo(org, l.name) || answersTo(org, l.key),
-      );
-      const final = rules.final?.find((f) => answersTo(org, f.club));
-      if (!line && !final) return [];
-      return [
-        {
-          season: read.season.id,
-          name: read.season.name,
-          line,
-          final: final ?? line?.final,
-          of: rules.final?.length ?? 0,
-        },
-      ];
-    });
-  }, [reads, atlas, org, kept]);
-}
-
-/** Where the organisation stands in a Club Championship: its place, its prize, its games. */
-function CupCard({ cup, board }: { cup: Cup; board: Board }) {
-  const { atlas } = board;
-  return (
-    <>
-      <h2 className="bx-h2">
-        {cup.name}
-        <small>Club Championship</small>
-      </h2>
-      <Link to="/season/$seasonId" params={{ seasonId: cup.season }} className="bx-og-cup">
-        <span className="bx-og-cup-n" data-k={cup.final?.rank === 1 ? "won" : undefined}>
-          {cup.final?.rank === 1 ? <Trophy size={22} aria-hidden /> : null}
-          <b>{cup.final ? ordinal(cup.final.rank) : "–"}</b>
-          <small>{cup.final ? `of ${cup.of} clubs` : "No final place"}</small>
-        </span>
-        {cup.final?.prize ? (
-          <span className="bx-og-cup-f">
-            <b>{MONEY.format(cup.final.prize)}</b>
-            <small>Prize money</small>
-          </span>
-        ) : null}
-        {/* Kiming's partial points only until the official place is out (see the season). */}
-        {cup.line && !cup.final ? (
-          <span className="bx-og-cup-f">
-            <b className="bx-num">{cup.line.points.toLocaleString("en")}</b>
-            <small>Points in Kiming's games</small>
-          </span>
-        ) : null}
-        {cup.line?.results.length ? (
-          <span className="bx-og-cup-g" title="Its places in the games Kiming follows">
-            {cup.line.results.map((r) => (
-              <span key={r.step} className="bx-og-chip" data-k={r.place === 1 ? "won" : undefined}>
-                {atlas.discipline(r.game).short}{" "}
-                {r.to > r.place ? `${ordinal(r.place)}–${ordinal(r.to)}` : ordinal(r.place)}
-              </span>
-            ))}
-          </span>
-        ) : null}
-        <ChevronRight size={18} aria-hidden className="bx-og-chev" />
-      </Link>
-    </>
-  );
-}
+import { type Board, useBoard } from "~/view/board";
+import { mayPlay } from "~/view/live";
+import { type Org, orgSide, signedTo, useOrgWorld } from "~/view/orgs";
+import { useToggleFollow } from "~/viewer/account/follows";
+import { useVisit } from "~/viewer/visit";
+import { CupCard, useCups } from "./cup-card";
+import { LineUps } from "./players";
+import { TeamCard } from "./team-card";
 
 /**
  * Follow the organisation: every one of its teams, in every game. A follow of the organisation

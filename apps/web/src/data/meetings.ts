@@ -100,7 +100,7 @@ export function useMeetings(atlas: Atlas, a: string | null, b: string | null, no
 }
 
 /** One earlier series of a team, as far back as was looked up. */
-export interface Past {
+interface Past {
   id: string;
   at: string;
   event: string;

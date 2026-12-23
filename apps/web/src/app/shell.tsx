@@ -7,22 +7,12 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { CalendarDays, Radio, Search, Star, Trophy } from "lucide-react";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Atlas } from "@bearing/domain";
 import { useAtlas } from "~/data/world/atlas";
 import { WatchDock } from "~/parts/streams/player";
 import { FinderOver } from "~/screens/search/finder";
-import { Farewell } from "~/screens/settings/delete-account";
+import { Farewell } from "./farewell";
 import { useBackCloses } from "~/ui/back-closes";
 import { BarSlot } from "~/ui/bar-slot";
 import { Logo } from "~/ui/logo";
@@ -46,24 +36,8 @@ const TABS = [
   { to: "/following", label: "Following", icon: Star },
 ] as const;
 
-type Tab = (typeof TABS)[number];
-
 /** Pages that belong to no tab: none is lit while they are open. */
 const LOOSE = /^\/(settings|privacy|imprint|sign-in)\b/;
-
-/** The tab the viewer is in, which is also where "back" leads from a page further in. */
-const Origin = createContext<Tab>(TABS[0]);
-
-export function useOrigin(): Tab {
-  return useContext(Origin);
-}
-
-const Find = createContext<() => void>(() => {});
-
-/** Opens search over the page, as its button in the frame and Ctrl K do. */
-export function useFind(): () => void {
-  return useContext(Find);
-}
 
 /** Which tab an address belongs to, or none for a page further in. */
 const tabOf = placeOf;
@@ -146,7 +120,6 @@ function Chrome({
   const { theme } = usePrefs();
   const at = useRouterState({ select: (s) => s.location.pathname });
   const [finding, setFinding] = useFinder(find === "ready");
-  const open = useCallback(() => setFinding(true), [setFinding]);
   const leave = useBackCloses(finding && find === "ready", () => setFinding(false));
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const navigate = useNavigate();
@@ -238,9 +211,7 @@ function Chrome({
           <AccountLink />
         </div>
       </header>
-      <Find value={open}>
-        <BarSlot value={slot}>{children}</BarSlot>
-      </Find>
+      <BarSlot value={slot}>{children}</BarSlot>
       {finding && find === "ready" ? (
         <FinderOver onClose={() => setFinding(false)} onOpen={leave} />
       ) : null}
@@ -413,17 +384,15 @@ export function Shell() {
   }, [atlas]);
   return (
     <Chrome active={active} inner={inner} live={live} own={atlas.world.follows.length > 0}>
-      <Origin value={TABS[active] ?? TABS[0]}>
-        <main id="main" key={pageOf(atlas, shown)} className={`bx-page ${move.how}`}>
-          <Outlet />
-        </main>
-        {/* What the viewer is watching keeps playing in a small player while they browse on. */}
-        <WatchDock />
-        {/* An account offered where it is worth something, and alerts once something is followed. */}
-        <Invitations />
-        {/* Once an account is deleted, a word that it is gone. */}
-        <Farewell />
-      </Origin>
+      <main id="main" key={pageOf(atlas, shown)} className={`bx-page ${move.how}`}>
+        <Outlet />
+      </main>
+      {/* What the viewer is watching keeps playing in a small player while they browse on. */}
+      <WatchDock />
+      {/* An account offered where it is worth something, and alerts once something is followed. */}
+      <Invitations />
+      {/* Once an account is deleted, a word that it is gone. */}
+      <Farewell />
     </Chrome>
   );
 }

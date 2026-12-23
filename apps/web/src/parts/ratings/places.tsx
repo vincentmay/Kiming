@@ -1,7 +1,7 @@
 import { inkFor, signatureOf } from "@bearing/domain";
 import { Disc } from "~/parts/marks/disc";
 import type { Board } from "~/view/board";
-import type { Place } from "~/view/ranking-systems";
+import type { Place } from "~/view/ranking/system";
 import { plainName, sideOf, standIn } from "~/view/side";
 
 /** "The MongolZ" → "TM", "1win" → "1W": two letters for a disc. */

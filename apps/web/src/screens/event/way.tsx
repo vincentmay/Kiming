@@ -1,50 +1,27 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, ChevronRight, Route, Star, X } from "lucide-react";
+import { Fragment } from "react";
 import {
   type EventRead,
-  type Fate,
-  type Match,
-  type Pool,
   formatPoints,
+  type Match,
   ordinal,
+  type Pool,
   roundsOf,
   routeOf,
   seriesScore,
   treeWinner,
   winnerOf,
 } from "@bearing/domain";
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, ChevronRight, Route, Star, Trophy, X } from "lucide-react";
-import { Fragment } from "react";
-import { scoreLine } from "~/view/live";
-import type { Board } from "~/view/board";
-import { plainCode } from "~/parts/stages/bracket-feeds";
 import { Go } from "~/parts/go";
-import { plainName, sideOf } from "~/view/side";
 import { Disc } from "~/parts/marks/disc";
 import { Later } from "~/parts/score/score";
+import { plainCode } from "~/parts/stages/bracket-feeds";
+import { FateMark } from "~/parts/stages/fate-mark";
 import { Ping } from "~/ui/ping";
-
-/** What became of someone in a stage, as a mark: through, out, the winner. */
-export function FateMark({ fate, size = 12 }: { fate: Fate | undefined; size?: number }) {
-  if (fate?.state === "through")
-    return (
-      <i className="bx-fate" data-k="go" aria-label="Through">
-        <Check size={size} strokeWidth={3} aria-hidden />
-      </i>
-    );
-  if (fate?.state === "won")
-    return (
-      <i className="bx-fate" data-k="won" aria-label="Winner">
-        <Trophy size={size} strokeWidth={2.6} aria-hidden />
-      </i>
-    );
-  if (fate?.state === "out" && !fate.place)
-    return (
-      <i className="bx-fate" data-k="out" aria-label="Out">
-        <X size={size} strokeWidth={3} aria-hidden />
-      </i>
-    );
-  return null;
-}
+import type { Board } from "~/view/board";
+import { scoreLine } from "~/view/live";
+import { plainName, sideOf } from "~/view/side";
 
 /** As many matches of a stage as are told one to a line; a league's eighteen become marks. */
 const LINES = 7;

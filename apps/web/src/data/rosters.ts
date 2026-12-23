@@ -35,7 +35,7 @@ interface Bundle {
 }
 
 /** One person's place in a team's squad: in it now, and what was announced of them. */
-export interface SquadPlace {
+interface SquadPlace {
   team: string;
   page: string;
   member?: SquadMember;
@@ -76,7 +76,7 @@ function sampleBundle(all: Tenure[] | undefined, pick: (t: Tenure) => boolean): 
   };
 }
 
-export interface TeamHistory {
+interface TeamHistory {
   /** Every stretch of every player in the team, the earliest first. */
   tenures: Tenure[];
   /** The team's joins and leaves, the latest first. */

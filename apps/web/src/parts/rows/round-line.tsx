@@ -12,14 +12,6 @@ import { isStale } from "~/view/upcoming";
 import { counted } from "~/view/words";
 import { dayIn, MatchRow, Sign, soonSaid, Yours } from "./match-row";
 
-/** The first few of a field, each with its place where the order is one. */
-export function firstOf(names: string[], placed: boolean): string {
-  return names
-    .slice(0, 4)
-    .map((n, i) => (placed ? `${i + 1} ${n}` : n))
-    .join(", ");
-}
-
 /**
  * Who plays whom in a round, and how the games that are over ended: its first three boards. While
  * it is on, the ones being played come first and the finished ones last.

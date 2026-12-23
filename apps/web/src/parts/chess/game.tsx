@@ -58,7 +58,7 @@ export interface Seat {
 }
 
 /** A game of the archive on the board: where its own numbers are, and its day. */
-export interface ArchiveSelf {
+interface ArchiveSelf {
   source: HistorySource;
   id: string;
   day: string;

@@ -2,7 +2,7 @@ import type { Follow } from "@bearing/domain";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
-import { accounts } from "~/viewer/account/backend";
+import { accounts } from "~/viewer/account/accounts";
 
 /**
  * Alerts: push messages about what an account follows, on the devices it switches them on for
@@ -19,10 +19,10 @@ export interface Switches {
 }
 
 /** Which defaults a follow takes: teams, players and organisations, or events. */
-export type Group = "people" | "events";
+type Group = "people" | "events";
 
 /** What a follow of a kind sends; null for a game, which is interest and sends nothing. */
-export function groupOf(kind: Follow["kind"]): Group | null {
+function groupOf(kind: Follow["kind"]): Group | null {
   return kind === "discipline" ? null : kind === "tournament" ? "events" : "people";
 }
 
@@ -160,7 +160,7 @@ function bytes(base64url: string): Uint8Array<ArrayBuffer> {
 /** The service worker that shows the alerts. Registered only once someone asks for alerts. */
 const register = () => navigator.serviceWorker.register("/sw.js", { scope: "/" });
 
-export interface Device {
+interface Device {
   state: DeviceState;
   /** On for this account: the browser has a subscription, and the server has it for this account. */
   on: boolean;

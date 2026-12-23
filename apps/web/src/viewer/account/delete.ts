@@ -4,7 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { forgetDeviceFollows } from "~/viewer/follows";
 import { forgetDeviceMarks, keepAccountCopy } from "~/viewer/hidden-scores";
 import { api } from "../../../convex/_generated/api";
-import { accounts } from "./backend";
+import { accounts } from "./accounts";
 
 // ---- Deleting the account ----
 

@@ -22,7 +22,7 @@ export interface Performance {
   measures: MeasureResult[];
 }
 
-export const isPerfGame = (game: string | undefined): game is PerfGame =>
+const isPerfGame = (game: string | undefined): game is PerfGame =>
   game === "lol" || game === "dota2";
 
 export function usePerformance(atlas: Atlas, player: Player | undefined): Performance | undefined {

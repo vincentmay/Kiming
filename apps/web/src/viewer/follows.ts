@@ -73,10 +73,6 @@ export function toggleFollow(f: Follow) {
   );
 }
 
-export function resetFollows(defaults: Follow[]) {
-  set(defaults);
-}
-
 /**
  * Forgets what this device follows, as if it had never followed anything: once an account is
  * deleted, whatever was carried into it from here goes too.

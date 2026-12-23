@@ -1,28 +1,24 @@
-import { type DisciplineId, type Follow, type Tournament, tournamentStatus } from "@bearing/domain";
 import { useIsFetching } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { Check, Plus, Search as SearchIcon, Star, Trophy } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ORGANIZERS, lettersOf } from "@bearing/domain/organizers";
+import { type DisciplineId, type Follow, type Tournament, tournamentStatus } from "@bearing/domain";
+import { lettersOf, ORGANIZERS } from "@bearing/domain/organizers";
 import { SEASONS } from "@bearing/domain/seasons";
 import { useFideSearch } from "~/data/fide";
-import { useRecents } from "~/viewer/recents";
 import { notableOf, useFound } from "~/data/world/archive";
 import { useFollow } from "~/data/world/atlas";
-import { type Board, useBoard } from "~/view/board";
-import { standIn } from "~/view/side";
-import {
-  GROUPS,
-  type Target,
-  defined,
-  everything,
-  fideSide,
-  standing,
-  target,
-} from "~/screens/schedule/schedule";
 import { Disc } from "~/parts/marks/disc";
-import { fact, type FactIn, Meta } from "~/ui/facts";
 import { GameIcon } from "~/parts/marks/game";
+import { standing } from "~/parts/follow/standing";
+import { everything, target } from "~/parts/follow/targets";
+import { fact, type FactIn, Meta } from "~/ui/facts";
+import { type Board, useBoard } from "~/view/board";
+import { fideSide } from "~/view/fide-side";
+import { fold, namesIn, rankOf } from "~/view/find";
+import { standIn } from "~/view/side";
+import { defined, GROUPS, type Target } from "~/parts/follow/targets";
+import { useRecents } from "~/viewer/recents";
 
 /** Where a followable thing's page is; a game's is its rankings. */
 function hrefOf(follow: Pick<Follow, "kind" | "id">): string | undefined {
@@ -49,66 +45,6 @@ function awayOf(t: Tournament, now: number): number {
   const to = (now - Date.parse(t.end) - day) / day;
   // One long over is further than one as long ahead: what is coming is looked for more.
   return Math.max(from, to * 2, 0);
-}
-
-/**
- * A name as search compares it: small letters without accents, and the marks between the
- * parts of a handle ("G2.huNter-", "Marius89..") as spaces.
- */
-export function fold(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
-
-/**
- * Two names typed together ("carlsen nakamura", "vitality vs aurora"): each on its own, or none
- * where what was typed is one name or a sentence.
- */
-function namesIn(typed: string): string[] {
-  const sides = typed.split(/ (?:vs|v|versus|against|gegen) /);
-  const names = sides.length === 2 ? sides : typed.split(" ");
-  return names.length === 2 && names.every((n) => n.trim().length > 1) ? names : [];
-}
-
-/** Whether two words are at most one edit apart: a letter more, less, other or swapped. */
-function near(a: string, b: string): boolean {
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  if (i === a.length || i === b.length) return Math.abs(a.length - b.length) <= 1;
-  const swapped = a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
-  return (
-    swapped ||
-    a.slice(i + 1) === b.slice(i + 1) ||
-    a.slice(i + 1) === b.slice(i) ||
-    a.slice(i) === b.slice(i + 1)
-  );
-}
-
-/**
- * How well a name answers what was typed, both folded: 0 best, 4 not at all. Several words may
- * stand anywhere in the name and in any order ("singapore pgl"), and one of them may be the game
- * ("cs2 vitality").
- */
-function rankOf(words: string, typed: string, game = ""): number {
-  if (!typed) return 4;
-  if (words.startsWith(typed)) return 0;
-  if (words.includes(` ${typed}`)) return 1;
-  if (typed.includes(" ")) {
-    const own = `${words} ${game}`.split(" ");
-    if (typed.split(" ").every((t) => own.some((w) => w.startsWith(t)))) return 1;
-  }
-  if (words.includes(typed) || words.replace(/ /g, "").includes(typed.replace(/ /g, ""))) return 2;
-  // One slip of the finger, in a word long enough for that to be likely.
-  if (typed.length >= 4 && !typed.includes(" "))
-    for (const word of words.split(" ")) {
-      if (near(word, typed) || near(word.slice(0, typed.length), typed)) return 3;
-    }
-  return 4;
 }
 
 /** The name with what was typed picked out in it. */
@@ -235,6 +171,7 @@ function entryOf(board: Board, item: Target): Entry {
  * Arrow keys move, Enter opens, Escape closes. `page` sets it into the page instead of over it.
  */
 const NO_NAMES: string[] = [];
+
 /** The queries search waits for: the store's own and FIDE's list. */
 const SEARCHES = /fide-search|world:search/;
 

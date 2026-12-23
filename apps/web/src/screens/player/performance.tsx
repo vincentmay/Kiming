@@ -10,6 +10,7 @@ import {
 import { ArrowUpRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { Performance } from "~/data/performance";
+import { counted } from "~/view/words";
 
 /**
  * "How they played" on a League or Dota 2 player's page (PLAYER-RATINGS.md §7.2): each measure as
@@ -24,8 +25,6 @@ const SOURCE = {
   lol: { name: "Leaguepedia", url: "https://lol.fandom.com/" },
   dota2: { name: "OpenDota", url: "https://www.opendota.com/" },
 } as const;
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function Row({ m, game }: { m: MeasureResult; game: Performance["game"] }) {
   const label = MEASURES.find((x) => x.key === m.key)!.label[game];
@@ -76,7 +75,7 @@ export function PerformanceBlock({ perf }: { perf: Performance }) {
         {heading}
         <div className="bx-panel bx-pf bx-pf-few">
           <p>
-            <b>{plural(perf.maps, unit)}</b>
+            <b>{counted(perf.maps, unit)}</b>
             {role ? ` as ${role.name}` : ""} at {level} in the last 12 months.{" "}
             {perf.maps < MIN_MAPS
               ? `The statistics appear from ${MIN_MAPS}.`
@@ -93,7 +92,7 @@ export function PerformanceBlock({ perf }: { perf: Performance }) {
       {heading}
       <section className="bx-panel bx-pf" aria-label="How they played">
         <p className="bx-pf-lede">
-          {plural(perf.maps, unit)} over the last 12 months, against{" "}
+          {counted(perf.maps, unit)} over the last 12 months, against{" "}
           <b>
             {perf.pool - 1} other {many}
           </b>{" "}

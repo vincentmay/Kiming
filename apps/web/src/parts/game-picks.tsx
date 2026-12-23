@@ -111,13 +111,7 @@ function KeepGame({ game }: { game: Discipline }) {
  * or in full, beside its mark, where nothing around the chip says which game it is; otherwise "My games".
  * In My games it is the filled chip, as whatever is chosen is.
  */
-export function FollowGame({
-  game,
-  named = false,
-}: {
-  game: Discipline;
-  named?: boolean | "full";
-}) {
+function FollowGame({ game, named = false }: { game: Discipline; named?: boolean | "full" }) {
   const [on, toggle] = useFollow({ kind: "discipline", id: game.id });
   return (
     <button

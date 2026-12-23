@@ -12,7 +12,7 @@ import { Later } from "~/parts/score/score";
 import { Meta } from "~/ui/facts";
 
 /** One earlier series of a team, from its side: as the team's page lists it. */
-export interface PastSeries {
+interface PastSeries {
   id: string;
   at: string;
   event: string;
@@ -27,7 +27,7 @@ export interface PastSeries {
  * One earlier series on a team's page: the other side (a link where Kiming has its page), when
  * and at which event, and how it ended; with the scores hidden, how it ended is not said.
  */
-export function PastRow({
+function PastRow({
   p,
   board,
   hide,

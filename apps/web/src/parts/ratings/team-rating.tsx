@@ -1,4 +1,3 @@
-import { ArrowRight, ChevronRight, UserRoundX } from "lucide-react";
 import { useMemo } from "react";
 import type { Rated } from "@bearing/domain/rating";
 import {
@@ -8,30 +7,10 @@ import {
   useTeamRatingHistory,
 } from "~/data/rating-history";
 import { groupName, isStrength, useLeagueNames } from "~/data/ratings";
-import { Go } from "~/parts/go";
 import type { Board } from "~/view/board";
 import { AboutRatings } from "./about";
 import { RatingChart } from "./chart";
 import { TableMark } from "./marks";
-
-/** Where the team went, as a chip that leads there: its core's new team, or its new id. */
-export function MovedTag({
-  kind,
-  to,
-}: {
-  kind: "left" | "into";
-  to: { team: string; name: string };
-}) {
-  return (
-    <Go to={{ kind: "team", id: to.team }} className="bx-rt" data-k={kind}>
-      {kind === "left" ? <UserRoundX size={12} aria-hidden /> : null}
-      <span>{kind === "left" ? "Roster left" : "Now"}</span>
-      {kind === "left" ? <ArrowRight size={12} aria-label="to" /> : null}
-      <b>{to.name || "another team"}</b>
-      <ChevronRight size={12} aria-hidden />
-    </Go>
-  );
-}
 
 /**
  * A team's Kiming rating on its page (RATINGS-V2.md §7.4, §9.3, §11.4): the rating now with how

@@ -4,7 +4,7 @@ import { formatPoints, type Pool, type TableResult, type TableRow } from "@beari
 import { Go } from "~/parts/go";
 import { Disc } from "~/parts/marks/disc";
 import { Flag } from "~/parts/marks/flag";
-import { FateMark } from "~/screens/event/way";
+import { FateMark } from "./fate-mark";
 import { useFold } from "~/ui/kept";
 import { Ping } from "~/ui/ping";
 import { Segmented } from "~/ui/segmented";

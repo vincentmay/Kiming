@@ -13,7 +13,7 @@
  * "Tom Clancy's Rainbow Six logo.svg" on Wikimedia Commons (public domain), the figure in its bowl
  * included, without the rest of the lettering. Added 2026-11-30.
  */
-export interface GameMark {
+interface GameMark {
   /** The part of the drawing that is shown: "x y width height". */
   box: string;
   paths: string[];

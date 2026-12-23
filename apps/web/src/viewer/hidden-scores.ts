@@ -127,8 +127,6 @@ interface Seen {
 const seen = new WeakMap<Atlas, Seen>();
 /** By what the viewer sees: the whole world it came from, and the rest. */
 const whole = new WeakMap<Atlas, { raw: Atlas; seen: Seen }>();
-
-const NO_CAUSES = new Map<string, string[]>();
 const NO_ONE = new Set<string>();
 
 /** The viewer's games (My games): what they chose there is theirs as much as a team is. */
@@ -199,11 +197,6 @@ export function veilAtlas(
 /** The whole world behind what the viewer sees: for reading more into it, never for showing. */
 export function rawOf(atlas: Atlas): Atlas {
   return whole.get(atlas)?.raw ?? atlas;
-}
-
-/** The matches kept back from the viewer, each with the marked matches that keep it back. */
-export function causesOf(atlas: Atlas): Map<string, string[]> {
-  return whole.get(atlas)?.seen.causes ?? NO_CAUSES;
 }
 
 /**

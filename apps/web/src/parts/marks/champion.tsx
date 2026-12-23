@@ -44,7 +44,7 @@ export function Role({ role, bare }: { role: string | undefined; bare?: boolean 
  * version; Dota 2's on Valve's own servers, where the game's client takes them from. Kiming
  * keeps only the name each is filed under, never the picture.
  */
-export function championArt(
+function championArt(
   champion: Champion,
   patch: string | undefined,
   game?: string,

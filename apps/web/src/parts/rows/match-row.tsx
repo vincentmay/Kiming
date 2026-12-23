@@ -12,7 +12,15 @@ import type { Board } from "~/view/board";
 import { scoreLine } from "~/view/live";
 import type { SideView } from "~/view/side";
 import { type Times, until } from "~/view/time";
-import { firstOf } from "./round-line";
+import { capital } from "~/view/words";
+
+/** The first few of a field, each with its place where the order is one. */
+function firstOf(names: string[], placed: boolean): string {
+  return names
+    .slice(0, 4)
+    .map((n, i) => (placed ? `${i + 1} ${n}` : n))
+    .join(", ");
+}
 
 /** How far ahead a start is also told as "in 5 h": today's and tomorrow's. Further off, the day says it. */
 const NEAR = 36 * 60 * 60 * 1000;
@@ -120,7 +128,7 @@ export function MatchRow({
   // "Map 2 · round 17": the first word starts the line, as everywhere else.
   // A phone says which map is on and leaves its clock to the match's page.
   const told = wide ? status : status.split(" · ")[0]!;
-  const detail = told.charAt(0).toUpperCase() + told.slice(1);
+  const detail = capital(told);
   // The page's own side first: the order of the sides, and of the figures with them.
   const flip = !!subject && view.sides.length === 2 && view.sides[1]?.id === subject;
   const [a, b] = flip ? [view.sides[1], view.sides[0]] : view.sides;

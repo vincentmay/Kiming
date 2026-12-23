@@ -22,7 +22,7 @@ const DEEP = { depth: 24, ms: 6000 };
 /** Every other position of the game: a glance. */
 const GLANCE = 13;
 
-export interface Judgement {
+interface Judgement {
   /** In pawns from White's side; a forced mate is `MATE` less the moves to it. */
   pawns: number;
   depth: number;

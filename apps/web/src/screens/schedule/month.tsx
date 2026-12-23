@@ -58,7 +58,7 @@ function fit(name: string, letters: number): string {
 const daysFrom = (key: string, from: string) => Math.round((noon(key) - noon(from)) / DAY);
 
 /** The day a week begins with where the viewer lives: 0 is Sunday, 1 Monday. */
-export function weekStart(): number {
+function weekStart(): number {
   try {
     const locale = new Intl.Locale(navigator.language) as Intl.Locale & {
       getWeekInfo?: () => { firstDay: number };

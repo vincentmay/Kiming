@@ -18,7 +18,7 @@ import { useCallback, useRef, useSyncExternalStore } from "react";
 const API = "https://lichess.org/api";
 
 /** One game as the stream last sent it, and when its latest move was made (0: not known). */
-export interface LiveGame extends WrittenGame {
+interface LiveGame extends WrittenGame {
   movedAt: number;
 }
 

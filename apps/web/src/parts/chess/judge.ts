@@ -39,7 +39,7 @@ export function clock(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-export type Mark = "?!" | "?" | "??";
+type Mark = "?!" | "?" | "??";
 
 /**
  * The mark a move earns by what it gave away, in the mover's chances of winning: an

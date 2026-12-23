@@ -16,7 +16,7 @@ const PER_PAGE = 3;
 const PER_DAY = 20;
 const KEY = "bearing.errors.v1";
 
-export type ErrorKind = "error" | "rejection" | "render";
+type ErrorKind = "error" | "rejection" | "render";
 
 /** The top line of a stack that says where: the file, without the site's address. */
 export function topFrame(stack: string | undefined): string {

@@ -1,43 +1,19 @@
 import { useMemo } from "react";
-import { Atlas, type Follow, type Mark, type World } from "@bearing/domain";
+import { Atlas, type Follow, type World } from "@bearing/domain";
 import { nowMs } from "~/data/clock";
 import { useAccountFollows, useToggleFollow } from "~/viewer/account/follows";
-import { useAccountMarks, useMarkWriter } from "~/viewer/account/marks";
+import { useMarkWriter } from "~/viewer/account/marks";
 import { isFollowing, useFollows } from "~/viewer/follows";
-import { reveal, useDeviceMarks, veilAtlas } from "~/viewer/hidden-scores";
+import { reveal } from "~/viewer/hidden-scores";
 import { noteFollow } from "~/viewer/invite";
-import { usePrefs } from "~/viewer/prefs";
 import { useArchived } from "./archive";
+import { useMarks, useVeiled } from "./veil";
 import { useWorld } from "./world";
 
 /** What the viewer follows: their account's list when signed in, this device's otherwise. */
 function useMine(world: World): Follow[] {
   const device = useFollows(world.follows);
   return useAccountFollows() ?? device;
-}
-
-/**
- * The viewer's marks on matches: those revealed, and any still kept from "Watch later". Their
- * account's when signed in, this device's otherwise.
- */
-export function useMarks(): Mark[] {
-  const device = useDeviceMarks();
-  return useAccountMarks() ?? device;
-}
-
-/**
- * The world as the viewer sees it: with the scores they hide taken out (all, or those of what
- * they follow, except the matches they revealed), and everything those results decided.
- * Whatever is read into the world later goes through here again, so that nothing comes back by
- * another way.
- */
-export function useVeiled(raw: Atlas): Atlas {
-  const marks = useMarks();
-  const { scores, teams, named } = usePrefs();
-  return useMemo(
-    () => veilAtlas(raw, marks, scores, teams, named),
-    [raw, marks, scores, teams, named],
-  );
 }
 
 /**

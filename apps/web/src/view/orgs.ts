@@ -24,7 +24,7 @@ export interface Org {
 const NOISE = /\b(team|esports?|e-sports|gaming|club|estar|clan|gg)\b/g;
 
 /** The address of an organisation known only by its teams' name: "Karmine Corp" is karmine-corp. */
-export function orgSlug(name: string): string {
+function orgSlug(name: string): string {
   return name
     .toLowerCase()
     .normalize("NFD")
@@ -76,7 +76,7 @@ export function orgIdOfTeam(atlas: Atlas, team: Team): string | undefined {
 }
 
 /** Whether a team plays for this organisation. */
-export function playsFor(team: Team, org: Org): boolean {
+function playsFor(team: Team, org: Org): boolean {
   if (team.orgId) return team.orgId === org.id;
   return keysOf(org).has(clubKey(team.name));
 }
@@ -120,7 +120,7 @@ export function orgById(atlas: Atlas, id: string): Org | undefined {
  * The team whose mark stands for the organisation, which has none of its own: one with a mark,
  * best one made for dark grounds too, in the first game listed.
  */
-export function flagship(teams: Team[]): Team | undefined {
+function flagship(teams: Team[]): Team | undefined {
   const score = (t: Team) => (t.image ? 2 : 0) + (t.imageDark ? 1 : 0);
   return [...teams].sort((x, y) => score(y) - score(x))[0];
 }

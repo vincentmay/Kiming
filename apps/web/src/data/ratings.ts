@@ -146,14 +146,14 @@ export function useRatingsOf(ids: string[]): {
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 /** Weeks a strength's history reaches back on a chart. */
-export const HISTORY_WEEKS = 26;
+const HISTORY_WEEKS = 26;
 
 // The chance a match's page shows is worked out in the domain package, where the backend works
 // out the same one to keep for scoring (`convex/forecasts.ts`).
 export { chanceOf, isStrength } from "@bearing/domain/predict";
 
 /** Monday 00:00 UTC of the week `t` falls in, as the history's points are dated. */
-export function mondayOf(t: number): number {
+function mondayOf(t: number): number {
   const day = Math.floor(t / (24 * 60 * 60 * 1000));
   return (day - ((day + 3) % 7)) * 24 * 60 * 60 * 1000;
 }
@@ -162,7 +162,7 @@ export function mondayOf(t: number): number {
  * A history's points, one a week up to this week: a week the store has no point for kept what
  * the week before had (the store writes a point only where it changed). The last `weeks`.
  */
-export function weekly(
+function weekly(
   points: readonly StrengthPoint[],
   now: number,
   weeks = HISTORY_WEEKS,
@@ -232,14 +232,6 @@ export function useStrengthHistories(
   }, [data, sample.data, keys, week, withheld]);
 }
 
-/** One team's strength over the last half year, week by week; empty where none is kept. */
-export function useStrengthHistory(team: string | undefined, now: number): StrengthPoint[] {
-  const keys = useMemo(() => (team ? [team] : []), [team]);
-  return useStrengthHistories(keys, now).get(team ?? "") ?? NO_POINTS;
-}
-
-const NO_POINTS: StrengthPoint[] = [];
-
 /** A group of teams a game's strengths are measured against: a tier, later a league. */
 export interface RatingGroup {
   key: string;
@@ -259,9 +251,6 @@ export interface RatingGroup {
   cross?: number;
   above?: number;
 }
-
-/** The history key of a group of a game. */
-export const groupHistoryKey = (game: string, group: string) => `group:${game}:${group}`;
 
 /** A group's name for the screens: "Tier S" for PandaScore's tiers. */
 export function groupName(key: string, name?: string): string {
@@ -345,7 +334,7 @@ export function useGroupRatings(game: string, group: string | undefined): TableR
 }
 
 /** A team's latest season against its strength (RATINGS.md §9.3). */
-export interface SeasonRating {
+interface SeasonRating {
   season: string;
   /** The Monday up to which its series are counted. */
   through: number;

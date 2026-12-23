@@ -11,7 +11,7 @@ import { revealed, Score } from "~/parts/score/score";
 import { MainWatch } from "~/parts/streams/main-watch";
 import { watch as play, type Watching } from "~/parts/streams/playing";
 import { offersWatch } from "~/parts/streams/stream";
-import { timeControlOf } from "~/screens/match/match";
+import { timeControlOf } from "~/view/time-control";
 import { fact, type FactIn, Meta } from "~/ui/facts";
 import { Ping } from "~/ui/ping";
 import { CardSky, light } from "~/ui/sky/sky";

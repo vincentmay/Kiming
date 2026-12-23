@@ -4,7 +4,7 @@ import { SeriesList } from "~/parts/chess/series";
 import { Go } from "~/parts/go";
 import { Disc } from "~/parts/marks/disc";
 import { MatchRow } from "~/parts/rows/match-row";
-import { FateMark } from "~/screens/event/way";
+import { FateMark } from "./fate-mark";
 import { Waiting } from "~/ui/waiting";
 import type { Board } from "~/view/board";
 import { keepsResults } from "~/view/match";

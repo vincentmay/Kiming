@@ -16,7 +16,7 @@ import { AboutRatings } from "~/parts/ratings/about";
  * Kiming's change to a live chess rating since FIDE's: up in the accent, down quietly, as
  * places moved are.
  */
-export function LiveChange({ change }: { change: number }) {
+function LiveChange({ change }: { change: number }) {
   return (
     <small
       className="bx-rr-d"

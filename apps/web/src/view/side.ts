@@ -6,7 +6,6 @@ import {
   type Player,
   wornWith,
 } from "@bearing/domain";
-import type { MatchView } from "./match";
 
 export interface SideView {
   id: string | null;
@@ -39,23 +38,6 @@ export interface SideView {
   mono?: string;
   /** A person's whole name, where it is more than `name`: what their initials are taken from. */
   full?: string;
-}
-
-/**
- * Where a competitor stands in a field of more than two: their place once they are out or the
- * match is over, and in a heat by points their place so far. Undefined while they still race
- * in a knockout, or are not in it.
- */
-export function fieldPlace(view: MatchView, id: string): number | undefined {
-  const index = view.match.sides.findIndex((s) => s.competitorId === id);
-  if (index < 0 || view.veiled || view.match.status === "scheduled") return undefined;
-  const order = view.match.ranking ?? [];
-  const at = order.indexOf(index);
-  // A knockout being raced lists only those already out, below everyone still in.
-  if (at >= 0) return view.match.sides.length - order.length + at + 1;
-  if (view.race === "knockout") return undefined;
-  const place = view.standings.findIndex((s) => s.index === index);
-  return place >= 0 ? place + 1 : undefined;
 }
 
 function rgb(hex: string): [number, number, number] | undefined {

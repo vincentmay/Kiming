@@ -44,7 +44,7 @@ export function joinDated(t: Tenure): boolean {
  * a day played rather than a day a source dates. Kiming keeps matches for a window of time, and
  * a player who was in the team before it shows up there on its first day.
  */
-export function recordStart(tenures: Tenure[]): string | undefined {
+function recordStart(tenures: Tenure[]): string | undefined {
   let edge: string | undefined;
   for (const t of tenures) {
     const day = startDay(t);

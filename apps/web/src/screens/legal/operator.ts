@@ -22,7 +22,7 @@ export const OPERATOR = {
   EMAIL: "contact@vincentmay.com",
 } as const;
 
-export type Operator = Record<keyof typeof OPERATOR, string>;
+type Operator = Record<keyof typeof OPERATOR, string>;
 
 /** Whether a value is still a placeholder (or empty). */
 export function isPlaceholder(value: string): boolean {

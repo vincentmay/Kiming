@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { fideSystems, isSystemId } from "../src/view/ranking-systems.js";
+import { fideSystems } from "../src/view/ranking/fide.js";
+import { isSystemId } from "../src/view/ranking/system.js";
 
 describe("FIDE's top lists on the Rankings", () => {
   test("a tab each, standard first and as the one somebody else keeps, honestly named", () => {

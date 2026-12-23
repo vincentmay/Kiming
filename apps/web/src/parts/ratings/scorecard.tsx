@@ -21,9 +21,9 @@ import { reader } from "~/data/backend";
  * far, the chart only from `MIN_CHART`, and every figure with its 95% interval.
  */
 
-export type Topic = "teams" | "chess";
+type Topic = "teams" | "chess";
 
-export interface Card {
+interface Card {
   since: number;
   games: { game: string; summary: Summary }[];
   all: Summary;
@@ -64,7 +64,7 @@ const plusMinus = (e: Estimate, scale: number, digits: number) =>
   `± ${(e.half * scale).toFixed(digits)}`;
 
 /** The scorecard as drawn, from what the store says (undefined while it is on its way). */
-export function ScorecardView({ topic, card }: { topic: Topic; card: Card | undefined }) {
+function ScorecardView({ topic, card }: { topic: Topic; card: Card | undefined }) {
   const chess = topic === "chess";
   const unit = (n: number) => (chess ? (n === 1 ? "game" : "games") : "series");
   const all = card?.all;

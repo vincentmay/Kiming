@@ -4,7 +4,8 @@ import { lichessId, roundOf, useRoundGames, useWrittenGame, withLive } from "~/d
 import { useMinute } from "~/data/clock";
 import { useOfficial } from "~/data/official";
 import { useArchived, useDetailed, useListed } from "~/data/world/archive";
-import { useAtlas, useVeiled } from "~/data/world/atlas";
+import { useAtlas } from "~/data/world/atlas";
+import { useVeiled } from "~/data/world/veil";
 import { rawOf } from "~/viewer/hidden-scores";
 import { type MatchView, summarize } from "./match";
 import { type Times, useTimes } from "./time";

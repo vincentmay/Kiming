@@ -2,7 +2,7 @@ import { type Match, ordinal, type Team, type Tournament, tournamentStatus } fro
 import type { useHistory } from "~/data/meetings";
 import type { Board } from "./board";
 import { achievements, didWin } from "./live";
-import { fieldPlace } from "./side";
+import { fieldPlace } from "./match";
 
 export type Past = ReturnType<typeof useHistory>[number];
 

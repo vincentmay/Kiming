@@ -10,7 +10,7 @@ import {
   setDeviceMark,
 } from "~/viewer/hidden-scores";
 import { api } from "../../../convex/_generated/api";
-import { accounts } from "./backend";
+import { accounts } from "./accounts";
 
 function useSignedInMarks(): Mark[] | null {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -29,7 +29,7 @@ function useSignedInMarks(): Mark[] | null {
 export const useAccountMarks: () => Mark[] | null = accounts ? useSignedInMarks : () => null;
 
 /** How marks to watch later are written: things of one press kept, or let go of, together. */
-export interface MarkWriter {
+interface MarkWriter {
   set: (marks: Mark[]) => void;
   remove: (kind: Mark["kind"], ids: string[]) => void;
 }

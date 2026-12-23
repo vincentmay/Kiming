@@ -12,8 +12,26 @@ import {
 } from "@bearing/domain";
 import { cupDots, type Dot, gameDot, roundRows } from "./dots";
 import { heat, inSentence, roundLabel, roundNamed } from "./rounds";
-import { alike, extreme, inkOn, plainName, sideOf, type SideView } from "./side";
+import { alike, extreme, inkOn, sideOf, type SideView } from "./side";
 import { gameClock, type Times } from "./time";
+import { capital } from "./words";
+
+/**
+ * Where a competitor stands in a field of more than two: their place once they are out or the
+ * match is over, and in a heat by points their place so far. Undefined while they still race
+ * in a knockout, or are not in it.
+ */
+export function fieldPlace(view: MatchView, id: string): number | undefined {
+  const index = view.match.sides.findIndex((s) => s.competitorId === id);
+  if (index < 0 || view.veiled || view.match.status === "scheduled") return undefined;
+  const order = view.match.ranking ?? [];
+  const at = order.indexOf(index);
+  // A knockout being raced lists only those already out, below everyone still in.
+  if (at >= 0) return view.match.sides.length - order.length + at + 1;
+  if (view.race === "knockout") return undefined;
+  const place = view.standings.findIndex((s) => s.index === index);
+  return place >= 0 ? place + 1 : undefined;
+}
 
 /**
  * What the Bearing screens need to know about a match, worked out once from the domain model.
@@ -24,17 +42,6 @@ import { gameClock, type Times } from "./time";
 
 /** Fixed colours for fields of more than two, in starting order. */
 const FIELD = ["#00c978", "#ff8a00", "#7a5cff", "#19a8ff"];
-
-/** One stop on the line of a series: a map or a game, or where the winner goes next. */
-export interface Stop {
-  kind: "done" | "now" | "next" | "later" | "end";
-  label: string;
-  sub: string;
-  /** The side that won it, or "draw". */
-  winner?: number | "draw";
-  /** The game being played, for the stop that opens into its detail. */
-  game?: GameResult;
-}
 
 export interface MatchView {
   match: Match;
@@ -206,10 +213,6 @@ function sidesOf(atlas: Atlas, match: Match, subject?: string): SideView[] {
   return sides;
 }
 
-function cap(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 const COUNT: Record<number, string> = { 1: "one", 3: "three", 5: "five", 7: "seven" };
 
 export function bestOf(n: number): string {
@@ -246,7 +249,7 @@ export function summarize(
   const series = seriesScore(match);
   const game = liveGame(match);
   const gameIndex = game ? match.games.indexOf(game) : -1;
-  const unit = cap(discipline.unit.one);
+  const unit = capital(discipline.unit.one);
   const live = match.status === "live";
   const d = discipline.id;
   const single = match.bestOf === 1;
@@ -431,146 +434,4 @@ export function summarize(
     masked: match.sides.some((s) => s.maybe),
     race,
   };
-}
-
-/** The small line under a match's title: its game and event, or for a field, who is in it. */
-export function lineOf(view: MatchView): string {
-  const line = `${view.discipline.short} · ${view.event}`;
-  if (!view.solo) return line;
-  const known = view.sides.filter((s) => s.id).map((s) => s.name);
-  // A field of many: the first few, and how many more.
-  const named =
-    known.length > 6
-      ? `${known.slice(0, 4).join(", ")} and ${known.length - 4} more`
-      : known.join(", ");
-  return `${line} · ${known.length ? named : "field not decided yet"}`;
-}
-
-/** "A v B", or the event when there is a whole field. */
-export function titleOf(view: MatchView): string {
-  if (view.solo) return view.where;
-  return view.sides.map((s) => s.name).join(" vs ");
-}
-
-/** The series as a line of stops: what is done, what is on, what is still to come, and where the winner goes. */
-export function stopsOf(atlas: Atlas, view: MatchView, times: Times): Stop[] {
-  const { match, sides, discipline } = view;
-  const d = discipline.id;
-  // A single game is not a series, and there is nothing to draw as a line.
-  if (match.bestOf === 1 && !view.solo) return [];
-  const series = seriesScore(match);
-  const need = Math.floor(match.bestOf / 2) + 1;
-  const over = match.status === "finished";
-  const played = match.games.filter((g) => g.status === "finished").length;
-  // Games that will certainly be played: those already done plus what the leader still needs.
-  const certain = played + Math.max(0, need - Math.max(0, ...series));
-  const nextIndex = match.games.findIndex((g) => g.status === "scheduled");
-  const hasLive = match.games.some((g) => g.status === "live");
-  const short = match.games.length > 5;
-
-  const stops: Stop[] = match.games.map((g, i): Stop => {
-    const name =
-      d === "cs2"
-        ? g.label
-        : view.solo
-          ? g.label
-          : short && g.status !== "live"
-            ? `G${i + 1}`
-            : `Game ${i + 1}`;
-    if (g.status === "finished") {
-      let sub = "";
-      if (view.solo) sub = `${sides[typeof g.winner === "number" ? g.winner : 0]?.name ?? ""} won`;
-      else if (d === "lol") sub = g.clock ? `${Math.round(g.clock / 60)} min` : "";
-      else if (d === "chess")
-        sub = g.winner === "draw" ? "Draw" : `${sides[g.winner as number]?.name ?? ""} won`;
-      else if (g.scores) sub = g.scores.join("–");
-      // Only who won it is known.
-      if (!sub && typeof g.winner === "number") sub = `${sides[g.winner]?.label ?? ""} won`;
-      return { kind: "done", label: name, sub, winner: g.winner };
-    }
-    if (g.status === "live") {
-      let sub = "";
-      if (d === "cs2" && g.rounds) sub = `Round ${g.rounds.length + 1}, first to 13`;
-      else if (d === "lol" && g.clock !== undefined)
-        sub = `${gameClock(g.clock)} · kills ${(g.scores ?? [0, 0]).join("–")}`;
-      else if (d === "rocket-league" && g.clock !== undefined)
-        sub = g.clock > 300 ? `Overtime ${rocketClock(g)}` : `${rocketClock(g)} left`;
-      else if (d === "chess") sub = `Move ${g.chess?.move ?? 1}`;
-      else if (g.cup) sub = `Round ${g.cup.round} · first to ${g.cup.limit}, then one round`;
-      return { kind: "now", label: name, sub: sub || "Being played", game: g };
-    }
-    if (over) return { kind: "later", label: name, sub: "Not needed" };
-    if (i === nextIndex && !hasLive && match.status === "live")
-      return { kind: "next", label: name, sub: "Next" };
-    return { kind: "later", label: name, sub: i < certain ? "" : "If needed" };
-  });
-
-  const ahead = match.next?.winner ? atlas.match(match.next.winner) : undefined;
-  if (ahead) {
-    // Once the match is over the line ends in who went on, not in a time that has passed.
-    const won = over ? winnerOf(match) : undefined;
-    const through = typeof won === "number" ? sides[won] : undefined;
-    if (!over || through)
-      stops.push({
-        kind: "end",
-        label: roundNamed(atlas, ahead)?.name ?? "Next",
-        sub: through
-          ? `${through.label} went on`
-          : `${times.weekday(ahead.scheduledAt)} ${times.dayOfMonth(ahead.scheduledAt)}, ${times.clock(ahead.scheduledAt)}`,
-        winner: typeof won === "number" ? won : undefined,
-      });
-  }
-  return stops;
-}
-
-/** Where a match sits in its event and what the winner plays for, in a sentence. */
-export function placeOf(
-  atlas: Atlas,
-  view: MatchView,
-  now: number,
-  times: Times,
-  /** Where the stage itself puts the match, where it says more than the round's name. */
-  spot?: string,
-): string {
-  const { match, tournament } = view;
-  const stage = atlas.stageOf(match);
-  const round = roundNamed(atlas, match);
-  const where =
-    spot ??
-    (stage.format === "round-robin" || stage.format === "swiss"
-      ? `${round?.name ?? stage.name} of the ${stage.name.toLowerCase()}`
-      : heat(atlas, match).replace(/finals$/, "final"));
-  const ahead = match.next?.winner ? atlas.match(match.next.winner) : undefined;
-  let next = "";
-  if (ahead) {
-    const round2 = (roundNamed(atlas, ahead)?.name ?? "next round")
-      .toLowerCase()
-      .replace(/finals$/, "final");
-    const waiting = ahead.sides.find(
-      (s) => s.competitorId && !match.sides.some((x) => x.competitorId === s.competitorId),
-    );
-    const when = `${times.day(ahead.scheduledAt, now)} at ${times.clock(ahead.scheduledAt)}`;
-    const through =
-      (stage.rules?.advancePerMatch ?? 1) > 1
-        ? `The top ${stage.rules?.advancePerMatch === 2 ? "two" : stage.rules?.advancePerMatch} go`
-        : "The winner goes";
-    const w = winnerOf(match);
-    const winner = typeof w === "number" ? view.sides[w] : undefined;
-    next =
-      match.status === "finished"
-        ? // Said only while it is still ahead of them.
-          winner && ahead.sides.length === 2 && ahead.status !== "finished"
-          ? ` ${winner.name} ${winner.plural ? "go" : "goes"} to the ${round2}, ${lower(when)}.`
-          : ""
-        : waiting && ahead.sides.length === 2
-          ? ` ${through} to the ${round2} against ${plainName(atlas, waiting.competitorId)}, ${lower(when)}.`
-          : ` ${through} to the ${round2}, ${lower(when)}.`;
-  } else if (/final/i.test(round?.name ?? "") && match.status !== "finished") {
-    next = " The winner takes the title.";
-  }
-  return `${cap(where)}, ${tournament.name}.${next}`;
-}
-
-function lower(s: string): string {
-  return /^(Today|Tomorrow|Yesterday)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : `on ${s}`;
 }

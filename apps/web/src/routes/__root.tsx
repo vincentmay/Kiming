@@ -39,8 +39,8 @@ const ALONE = {
   "/settings": lazy(async () => ({
     default: (await import("~/screens/settings/settings")).Settings,
   })),
-  "/privacy": lazy(async () => ({ default: (await import("~/screens/legal/legal")).Privacy })),
-  "/imprint": lazy(async () => ({ default: (await import("~/screens/legal/legal")).Imprint })),
+  "/privacy": lazy(async () => ({ default: (await import("~/screens/legal/privacy")).Privacy })),
+  "/imprint": lazy(async () => ({ default: (await import("~/screens/legal/imprint")).Imprint })),
 };
 
 /** A page that needs none of Kiming's data, in the frame, while that data is missing. */

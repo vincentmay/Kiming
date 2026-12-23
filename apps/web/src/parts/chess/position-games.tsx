@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { dayOrdinal, trustedDay } from "@bearing/domain/positions";
 import { shownName } from "~/data/history";
 import { type PositionView, type RefGame, useRefGames } from "~/data/positions";
-import { eventName, longDay } from "~/screens/player/chess-history";
+import { eventName, longDay } from "~/view/history-days";
 
 /** "1–0", "½–½", "0–1". */
 function score(result: string): string {

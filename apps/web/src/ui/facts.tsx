@@ -5,7 +5,7 @@ import { isValidElement, type ReactNode } from "react";
  * game's "LoL", "Bo3"), `lead` the fact that names the thing (an event), `live` what is
  * happening now, `num` a figure that lines up with the ones above and below it.
  */
-export type Fact = { k?: "tag" | "lead" | "live" | "num"; v: ReactNode; title?: string };
+type Fact = { k?: "tag" | "lead" | "live" | "num"; v: ReactNode; title?: string };
 
 export type FactIn = Fact | ReactNode;
 

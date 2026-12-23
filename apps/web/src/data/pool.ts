@@ -8,7 +8,7 @@ import { askEdge, json } from "./edge";
  * edge, the viewer's own browser asks, which the wiki allows from any page. Nothing of it is
  * stored.
  */
-export interface Played {
+interface Played {
   champion: string;
   games: number;
   wins: number;

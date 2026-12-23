@@ -14,7 +14,7 @@ const NAME: Record<string, string> = {
 };
 
 /** What a drawing is drawn in. The plain one is amber; a held key picks another. */
-export type Tint = "amber" | "green" | "blue" | "red";
+type Tint = "amber" | "green" | "blue" | "red";
 
 /** An arrow from one square to another, or a mark on one when both are the same. */
 export interface Shape {

@@ -3,20 +3,12 @@ import { ConvexProvider } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type { ReactNode } from "react";
 import { clerkKey, convex } from "~/data/backend";
+import { accounts } from "./accounts";
 import { useClerkLook, WORDS } from "./clerk-look";
 import { CarryOver } from "./follows";
 
-/**
- * Accounts: optional, through Clerk, with follows kept in Convex. The app is fully usable
- * without one; then follows stay on the device. Signing in adds sync and is never a wall.
- *
- * Whether accounts exist at all is decided when the app is built (a Clerk key and a Convex
- * address are both configured), so each hook below is chosen once, here, and not on every call.
- */
-export const accounts = clerkKey !== null;
-
 /** Moves the app to an address, the way its own links do. */
-export type Navigate = (to: string, replace: boolean) => void;
+type Navigate = (to: string, replace: boolean) => void;
 
 function WithClerk({ children, navigate }: { children: ReactNode; navigate?: Navigate }) {
   const appearance = useClerkLook();

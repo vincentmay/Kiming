@@ -1,4 +1,4 @@
-import { Moon, Repeat2 } from "lucide-react";
+import { ArrowRight, ChevronRight, Moon, Repeat2, UserRoundX } from "lucide-react";
 import { useState } from "react";
 import {
   chessActive,
@@ -10,8 +10,21 @@ import {
 import type { Rated } from "@bearing/domain/rating";
 import { usePlayerHistory } from "~/data/history";
 import { isStrength } from "~/data/ratings";
+import { Go } from "~/parts/go";
 import type { Board } from "~/view/board";
-import { MovedTag } from "./team-rating";
+
+/** Where the team went, as a chip that leads there: its core's new team, or its new id. */
+function MovedTag({ kind, to }: { kind: "left" | "into"; to: { team: string; name: string } }) {
+  return (
+    <Go to={{ kind: "team", id: to.team }} className="bx-rt" data-k={kind}>
+      {kind === "left" ? <UserRoundX size={12} aria-hidden /> : null}
+      <span>{kind === "left" ? "Roster left" : "Now"}</span>
+      {kind === "left" ? <ArrowRight size={12} aria-label="to" /> : null}
+      <b>{to.name || "another team"}</b>
+      <ChevronRight size={12} aria-hidden />
+    </Go>
+  );
+}
 
 /**
  * What Kiming's table says of a team beyond its number (RATINGS-V2.md §11.3), as a chip: its state
@@ -51,7 +64,7 @@ export function TableMark({ rating, board }: { rating: Rated; board: Board }) {
 }
 
 /** A rebuilt roster's chip, in a table's row as on a team's page. */
-export function RosterTag({ kind }: { kind: "rebuilt" }) {
+function RosterTag({ kind }: { kind: "rebuilt" }) {
   return (
     <span className="bx-rt" data-k={kind}>
       <Repeat2 size={12} aria-hidden />

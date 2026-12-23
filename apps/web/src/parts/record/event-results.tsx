@@ -16,7 +16,8 @@ import { nameParts } from "~/view/events";
 import { didWin, scoreLine } from "~/view/live";
 import { daysOf, type EventLine, monthsOf, type Past, plain, points } from "~/view/past-events";
 import { PastEvent } from "./past-event";
-import { fieldPlace, sideOf, standIn } from "~/view/side";
+import { fieldPlace } from "~/view/match";
+import { sideOf, standIn } from "~/view/side";
 
 /** One finished match of the team or player: one Kiming has a page for, or one it only read of. */
 type Row = { id: string; at: string } & (

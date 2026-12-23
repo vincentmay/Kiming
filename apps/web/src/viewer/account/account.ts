@@ -1,5 +1,5 @@
 import { useClerk, useUser } from "@clerk/react";
-import { accounts } from "./backend";
+import { accounts } from "./accounts";
 
 export interface Account {
   /** "none": this copy of Bearing has no accounts. */
