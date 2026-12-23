@@ -1,23 +1,18 @@
 import "./season.css";
 
 import { Navigate, useNavigate, useSearch } from "@tanstack/react-router";
-import { CalendarDays, Milestone, Trophy } from "lucide-react";
-import { type CSSProperties, useMemo } from "react";
-import { dateRange } from "@bearing/domain";
-import { boardsOf, readBoard, seasonById, stepByRef, type StepRead } from "@bearing/domain/seasons";
+import { useMemo } from "react";
+import { boardsOf, readBoard, seasonById, stepByRef } from "@bearing/domain/seasons";
 import { useSeasonBook, useSeasons } from "~/data/seasons";
 import { Back } from "~/parts/back";
-import { slotsTitle, whenOf } from "~/parts/seasons/words";
-import { fact, Meta } from "~/ui/facts";
-import { Ping } from "~/ui/ping";
+import { slotsTitle } from "~/parts/seasons/words";
 import { Problem } from "~/ui/problem";
-import { CardSky, light } from "~/ui/sky/sky";
-import { TopCard } from "~/ui/sky/top-card";
 import { Waiting } from "~/ui/waiting";
 import { useBoard } from "~/view/board";
-import { plainName } from "~/view/side";
+import { SeasonCard } from "./card";
 import { BoardView, ClubTable, listedOf } from "./club-table";
-import { Facts, feeding, soleEvent } from "./facts";
+import { Facts } from "./facts";
+import { feeding, opensOn, soleEvent } from "./read";
 import { SeasonPath, StepView } from "./step";
 
 export function SeasonPage({
@@ -68,30 +63,8 @@ export function SeasonPage({
       </>
     );
   const index = read.steps.findIndex((s) => s.rule.key === chosen);
-  // A season that is over opens on its own last step with results: a league's on its playoffs,
-  // not on the World Championship its teams went on to.
-  const known = (s: StepRead) => !s.rule.hidden && (s.places.size > 0 || s.events.length > 0);
-  const ownLast =
-    season.game === "multi"
-      ? -1
-      : read.steps.findLastIndex((s) => known(s) && !s.rule.international);
-  const lastKnown = ownLast >= 0 ? ownLast : read.steps.findLastIndex(known);
-  const over = read.steps.every((s) => s.rule.hidden || s.state === "done");
-  const pick = index >= 0 ? index : over && lastKnown >= 0 ? lastKnown : read.at;
   const shown = read.steps.filter((s) => !s.rule.hidden);
-  // The World Cup begins with its first game's event, not with the qualifiers of the spring.
-  const first =
-    (season.game === "multi" && shown.find((s) => !s.rule.key.endsWith("qualifiers"))) || shown[0];
-  const last = shown.at(-1);
-  const state = shown.every((s) => s.state === "done")
-    ? "done"
-    : shown.every((s) => s.state === "later")
-      ? "later"
-      : "now";
-  const games =
-    season.game === "multi"
-      ? [...new Set(season.steps.flatMap((s) => (s.game ? [s.game] : [])))]
-      : [season.game];
+  const pick = index >= 0 ? index : opensOn(read);
   // The slots shown are those of the event the step leads up to: the next one on the way.
   const ahead = boards.map(({ board }) =>
     read.steps.findIndex((s) => s.ref === board.step || s.rule.ref === board.step),
@@ -104,83 +77,18 @@ export function SeasonPage({
   const sole = soleEvent(shown);
   if (sole)
     return <Navigate to="/tournament/$tournamentId" params={{ tournamentId: sole }} replace />;
-  const tint = { "--event": "var(--accent)" } as CSSProperties;
-  // Of a festival of games the club that won it all, else whoever won the last step of its own:
-  // Worlds ends the LCK's year, but does not make a Chinese team the LCK's champion.
-  const crown = shown.findLast((s) => !s.rule.international) ?? last;
-  const winner = kept
-    ? undefined
-    : season.clubs
-      ? season.clubs.final?.[0]?.club
-      : crown?.state === "done"
-        ? crown.winner
-        : undefined;
-  const ends = shown.map((s) => s.end).sort();
   return (
     <>
       <Back />
-      <TopCard className="bx-stage bx-e-card bx-se-card" style={tint}>
-        <CardSky />
-        <div className="bx-ent-in">
-          <div className="bx-eh">
-            <div>
-              <div className="bx-hrow">
-                {state === "now" ? (
-                  <span className="bx-tag" data-k="later">
-                    <Ping />
-                    Under way
-                  </span>
-                ) : (
-                  <span className="bx-tag" data-k={state === "done" ? "done" : "later"}>
-                    {state === "done" ? "Finished" : `From ${first ? whenOf(first) : ""}`}
-                  </span>
-                )}
-                {/* Two games are named; more would run off the line, and the steps below name them. */}
-                <span>
-                  {games.length > 2
-                    ? `${games.length} of its games on Kiming`
-                    : games.map((g) => atlas.discipline(g).name).join(", ")}
-                </span>
-              </div>
-              <h1 className="bx-e-name" {...light("var(--accent)", 560, 0.9)}>
-                {season.name}
-              </h1>
-              <p className="bx-e-facts">
-                <Meta
-                  wrap
-                  facts={[
-                    first && last
-                      ? fact.lead(
-                          <>
-                            <CalendarDays size={14} aria-hidden />
-                            {dateRange(first.start, ends.at(-1)!)}
-                          </>,
-                        )
-                      : null,
-                    <>
-                      <Milestone size={14} aria-hidden />
-                      {season.game === "multi" ? `${shown.length} parts` : `${shown.length} steps`}
-                    </>,
-                    winner ? (
-                      <span className="bx-se-crown">
-                        <Trophy size={14} aria-hidden />
-                        Won by {atlas.competitor(winner) ? plainName(atlas, winner) : winner}
-                      </span>
-                    ) : null,
-                  ]}
-                />
-              </p>
-            </div>
-          </div>
-          <SeasonPath
-            read={read}
-            chosen={pick}
-            onChoose={(i) => look({ step: read.steps[i]?.rule.key })}
-            atlas={atlas}
-            kept={kept}
-          />
-        </div>
-      </TopCard>
+      <SeasonCard read={read} kept={kept} atlas={atlas}>
+        <SeasonPath
+          read={read}
+          chosen={pick}
+          onChoose={(i) => look({ step: read.steps[i]?.rule.key })}
+          atlas={atlas}
+          kept={kept}
+        />
+      </SeasonCard>
 
       <div className="bx-view bx-e-cols" data-loading={loading ? "" : undefined}>
         <div>

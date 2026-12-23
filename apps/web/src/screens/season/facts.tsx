@@ -1,11 +1,5 @@
 import { ArrowUpRight, CircleHelp, ListOrdered, ScrollText } from "lucide-react";
-import {
-  boardsOf,
-  CIRCUIT_STANDINGS,
-  type Season,
-  seasonById,
-  type StepRead,
-} from "@bearing/domain/seasons";
+import { CIRCUIT_STANDINGS, type Season } from "@bearing/domain/seasons";
 
 /** What Kiming cannot know about the season, and where its rules are. */
 export function Facts({ season }: { season: Season }) {
@@ -39,28 +33,4 @@ export function Facts({ season }: { season: Season }) {
       </div>
     </>
   );
-}
-
-/** The seasons whose places fill these boards, besides the season itself. */
-export function feeding(season: Season, book: readonly Season[]): Season[] {
-  const ids = new Set<string>();
-  for (const { season: owner, board } of boardsOf(season, book)) {
-    ids.add(owner.id);
-    for (const slot of board.slots)
-      if ("step" in slot.fill) ids.add(slot.fill.step.slice(0, slot.fill.step.lastIndexOf("/")));
-  }
-  ids.delete(season.id);
-  return [...ids].flatMap((id) => seasonById(id, book) ?? []);
-}
-
-/** The one event a short season is about, once it has begun. */
-export function soleEvent(steps: StepRead[]): string | undefined {
-  const held = steps.filter((s) => s.events.length);
-  const one = held[0];
-  return steps.length <= 2 &&
-    held.length === 1 &&
-    one!.events.length === 1 &&
-    one!.state !== "later"
-    ? one!.events[0]!.id
-    : undefined;
 }

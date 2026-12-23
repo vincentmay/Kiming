@@ -7,7 +7,6 @@ import { useRoom } from "~/parts/front/room";
 import { CupPlaces } from "~/parts/series/cup";
 import { Field } from "~/parts/series/field";
 import { Series } from "~/parts/series/series";
-import { ALSO, Source } from "~/parts/source";
 import { Broadcasts } from "~/parts/streams/broadcasts";
 import { MatchPlayer } from "~/parts/streams/player";
 import { offersWatch } from "~/parts/streams/stream";
@@ -15,16 +14,82 @@ import { Block } from "~/ui/block";
 import { Problem } from "~/ui/problem";
 import { Waiting } from "~/ui/waiting";
 import { useBoard } from "~/view/board";
+import type { MatchView } from "~/view/match";
 import { Chance, ChessChance } from "./chance";
 import { ChessStage, ChessVeiled } from "./chess-stage";
+import { Credits } from "./credits";
 import { Form, Lineups, Starters } from "./lineups";
 import { Meetings } from "./meetings";
 import { Road } from "./road";
 
+/** The parts of the page under the top card. */
+interface Parts {
+  /** How it went, and who plays it. */
+  games: ReactNode[];
+  road: ReactNode;
+  watch: ReactNode;
+  meetings: ReactNode;
+  form: ReactNode;
+  chance: ReactNode;
+}
+
+/** Which parts stand in the first column and which in the second; on a phone, one after the other. */
+function columnsOf(
+  view: MatchView,
+  { games, road, watch, meetings, form, chance }: Parts,
+  { room, bare, chess }: { room: boolean; bare: boolean; chess: boolean },
+): [ReactNode[], ReactNode[]] {
+  const { status } = view.match;
+  if (view.solo) return [games, [road, watch]];
+  // Before it begins what is worth knowing first is who is likely to win and why: the chances,
+  // the meetings before and the form. With a side still open there is none of that: the way to
+  // the match leads instead. Once it has begun, how it went leads.
+  if (status === "scheduled")
+    return view.sides.some((s) => !s.id)
+      ? [
+          [road, form],
+          [...games, watch],
+        ]
+      : [
+          [chance, meetings, form],
+          [watch, ...games, road],
+        ];
+  // The board has taken the lead, and everything else stands under it (`below`).
+  if (chess)
+    return view.veiled
+      ? [
+          [chance, form],
+          [meetings, watch],
+        ]
+      : [[], []];
+  if (status !== "finished")
+    return [
+      [...games, meetings],
+      [road, watch, form],
+    ];
+  // Once it is over its recordings are what there is to do: on a phone they come right after
+  // the maps.
+  if (!room)
+    return [
+      [games[0], watch, ...games.slice(1), meetings],
+      [road, form],
+    ];
+  // With no more than who won each game the form fills the column under them.
+  return bare
+    ? [
+        [...games, meetings, form],
+        [watch, road],
+      ]
+    : [
+        [...games, meetings],
+        [watch, road, form],
+      ];
+}
+
 export function MatchPage({ matchId }: { matchId: string }) {
   const board = useBoard(undefined, { match: matchId, official: true });
   const room = useRoom();
-  const { atlas, now, times } = board;
+  const { atlas, now } = board;
   const match = atlas.match(matchId);
   const back = <Back />;
   // A match whose event has not arrived (or is gone from the store) cannot be told.
@@ -114,52 +179,11 @@ export function MatchPage({ matchId }: { matchId: string }) {
     ) : scheduled ? (
       <Chance key="chance" view={view} board={board} />
     ) : null;
-  const open = view.sides.some((s) => !s.id);
-  // Before it begins what is worth knowing first is who is likely to win and why: the chances,
-  // the meetings before and the form. With a side still open there is none of that: the way to
-  // the match leads instead. Once it has begun, how it went leads.
-  const [one, two] = view.solo
-    ? [[...left], [road, watch]]
-    : scheduled
-      ? open
-        ? [
-            [road, form],
-            [...left, watch],
-          ]
-        : [
-            [chance, meetings, form],
-            [watch, ...left, road],
-          ]
-      : chess
-        ? // The board has taken the lead, and everything else stands under it (`below`).
-          view.veiled
-          ? [
-              [chance, form],
-              [meetings, watch],
-            ]
-          : [[], []]
-        : match.status === "finished"
-          ? // Once it is over its recordings are what there is to do: on a phone they come right
-            // after the maps.
-            room
-            ? // With no more than who won each game the form fills the column under them.
-              bare
-              ? [
-                  [...left, meetings, form],
-                  [watch, road],
-                ]
-              : [
-                  [...left, meetings],
-                  [watch, road, form],
-                ]
-            : [
-                [left[0], watch, ...left.slice(1), meetings],
-                [road, form],
-              ]
-          : [
-              [...left, meetings],
-              [road, watch, form],
-            ];
+  const [one, two] = columnsOf(
+    view,
+    { games: left, road, watch, meetings, form, chance },
+    { room, bare, chess },
+  );
 
   return (
     <>
@@ -193,50 +217,13 @@ export function MatchPage({ matchId }: { matchId: string }) {
           )}
         </div>
       ) : null}
-      {one?.length || two?.length ? (
+      {one.length || two.length ? (
         <div className="bx-cols2 bx-mp-cols" data-board={chess ? "" : undefined}>
           <div>{one}</div>
           <div>{two}</div>
         </div>
       ) : null}
-      <Source
-        provenance={view.tournament.provenance}
-        now={now}
-        times={times}
-        pending={match.status !== "finished"}
-        grid={board.grid}
-        also={
-          <>
-            {view.discipline.id === "lol" ? (
-              <>
-                {match.games.some((g) => g.events) ? ", lolesports.com" : ""}
-                {match.games.some((g) => g.draft) ? (
-                  <>
-                    ,{" "}
-                    <a href="https://lol.fandom.com" target="_blank" rel="noreferrer">
-                      Leaguepedia
-                    </a>{" "}
-                    (CC BY-SA 3.0)
-                  </>
-                ) : null}
-              </>
-            ) : null}
-            {/* Sources that filled in part of this match, such as the maps of a Major. */}
-            {match.also?.map((name) => (
-              <span key={name}>
-                ,{" "}
-                {ALSO[name] ? (
-                  <a href={ALSO[name]} target="_blank" rel="noreferrer">
-                    {name}
-                  </a>
-                ) : (
-                  name
-                )}
-              </span>
-            ))}
-          </>
-        }
-      />
+      <Credits view={view} board={board} />
     </>
   );
 }
