@@ -1,10 +1,6 @@
 import { Atlas, type Match, type Tournament } from "@bearing/domain";
+import { boardOf } from "~/view/live";
 import { gameOf } from "./games";
-
-/** A list without one of its entries, as an address writes it. */
-export function without(list: string[], id: string): string | undefined {
-  return list.filter((x) => x !== id).join(",") || undefined;
-}
 
 /** In the view of everything being played, a round of chess shows its top boards only. */
 const TOP_BOARDS = 12;
@@ -26,12 +22,6 @@ export interface Section {
 
 export function isChess(atlas: Atlas, m: Match): boolean {
   return atlas.tournamentOf(m).discipline === "chess";
-}
-
-/** Where a match stands in its round: a board's number, in chess. */
-export function boardOf(atlas: Atlas, m: Match): number {
-  const at = atlas.roundOf(m)?.matchIds.indexOf(m.id) ?? -1;
-  return at < 0 ? 999 : at;
 }
 
 /**

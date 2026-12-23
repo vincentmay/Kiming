@@ -8,10 +8,11 @@ import { GameIcon } from "~/parts/marks/game";
 import { Ping } from "~/ui/ping";
 import { Sheet } from "~/ui/sheet";
 import type { Board } from "~/view/board";
+import { boardOf } from "~/view/live";
 import type { MatchView } from "~/view/match";
 import { capital } from "~/view/words";
 import { gameOf, leadOf } from "./games";
-import { boardOf, pointsOf, type Section } from "./sections";
+import { pointsOf, type Section } from "./sections";
 
 /** What the list of games is narrowed to: everything, what the viewer follows, or one game. */
 type Filter = "all" | "following" | `game:${string}`;

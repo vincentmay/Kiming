@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { type WatchSearch, WatchPage } from "~/screens/watch/watch";
+import type { WatchSearch } from "~/screens/watch/address";
+import { WatchPage } from "~/screens/watch/watch";
 
 /**
  * Many games at once. `e` narrows it to one event (all of its live games and the boards of

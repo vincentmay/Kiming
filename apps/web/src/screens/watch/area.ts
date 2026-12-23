@@ -5,7 +5,7 @@ import { useLayoutEffect, useState } from "react";
  * that is a callback, so that it measures the element whenever it appears (the page may first
  * show that it is waiting).
  */
-export function useRoom<T extends HTMLElement>(): [(el: T | null) => void, number, number] {
+export function useArea<T extends HTMLElement>(): [(el: T | null) => void, number, number] {
   const [el, setEl] = useState<T | null>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {

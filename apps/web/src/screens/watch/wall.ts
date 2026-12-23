@@ -4,6 +4,8 @@
  * to scroll.
  */
 
+/** Between two tiles. */
+export const GAP = 12;
 /** A board's tile: the board, with a player's line over and under it, and one under that. */
 const BOARD_EXTRA = 90;
 /** A match's tile: a 16:9 screen, with the event's line under it. */
@@ -32,18 +34,17 @@ export function fit(
   height: number,
   across: (height: number) => number,
   least: number,
-  gap: number,
 ): { cols: number; size: number } {
   if (n <= 0 || width <= 0) return { cols: 1, size: width };
   let best = { cols: 1, size: 0 };
   for (let cols = 1; cols <= n; cols++) {
     const rows = Math.ceil(n / cols);
-    const w = (width - gap * (cols - 1)) / cols;
-    const h = (height - gap * (rows - 1)) / rows;
+    const w = (width - GAP * (cols - 1)) / cols;
+    const h = (height - GAP * (rows - 1)) / rows;
     const size = Math.min(w, across(h));
     if (size > best.size) best = { cols, size };
   }
   if (best.size >= least) return best;
-  const cols = Math.max(1, Math.floor((width + gap) / (least + gap)));
-  return { cols, size: (width - gap * (cols - 1)) / cols };
+  const cols = Math.max(1, Math.floor((width + GAP) / (least + GAP)));
+  return { cols, size: (width - GAP * (cols - 1)) / cols };
 }
