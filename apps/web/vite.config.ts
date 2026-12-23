@@ -3,8 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import type { Plugin } from "vite-plus";
-import { defineConfig } from "vite-plus";
+import { type Plugin, defineConfig } from "vite-plus";
 import { unfilled } from "./src/screens/legal/operator";
 
 /**

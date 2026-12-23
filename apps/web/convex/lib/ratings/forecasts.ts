@@ -11,6 +11,7 @@ import {
   isStrength,
   liveRating,
   type LiveState,
+  mondayOf,
   pointsOf,
   scoreOf,
   scoringOf,
@@ -24,7 +25,6 @@ import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { rowOf } from "../rows";
 import type { match } from "../validators";
-import { mondayOf } from "./walk";
 
 /**
  * Kiming's chances, scored as matches are played (docs/research/RATINGS.md, §2.7 and §3.3).

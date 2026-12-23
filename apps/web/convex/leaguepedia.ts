@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 import { DAY, HOUR, isoDay, noonOf } from "@bearing/domain/days";
 import {
-  championKeys,
   findGames,
   gamesUrl,
   joinedOf,
@@ -24,6 +23,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { digestsUnder } from "./lib/digests";
 import { rowOf } from "./lib/rows";
+import { championArt } from "./lib/league/champions";
 import { ask } from "./lib/league/leaguepedia";
 import { patchShown } from "./lib/store/changes";
 import { matchesOf } from "./lib/store/fixtures";
@@ -259,17 +259,7 @@ export const enrich = internalAction({
     }
 
     if (found.length) {
-      // Where the champions' pictures are filed, by the game's current version.
-      const versions = (await fetch("https://ddragon.leagueoflegends.com/api/versions.json")
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null)) as string[] | null;
-      const patch = Array.isArray(versions) ? versions[0] : undefined;
-      const list: unknown = patch
-        ? await fetch(`https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/champion.json`)
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null)
-        : null;
-      const art = patch && list ? { patch, keys: championKeys(list) } : undefined;
+      const art = await championArt();
 
       const ids = found.flatMap((f) => f.games.map((g) => g.id));
       const players: LpPlayer[] = [];

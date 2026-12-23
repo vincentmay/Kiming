@@ -25,34 +25,17 @@ export function bare(row: Doc<"tenures">): Tenure {
   return t;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Working out the history
-
 /**
- * One team's history worked out afresh from its line-ups, its roster now and the names the
- * sources write; only the stretches that changed are written. Returns the moves that are new
- * and recent: a join, however it is known, and a leave a source dates. A leave worked out from
- * playing is known only once the player has stopped, so it is never news.
+ * Who a line-up's names are, by their id. Valve and Leaguepedia name players ("@…"); they are
+ * matched to the team's players by name, and to any player of the game by that name where the
+ * team has none.
  */
-export async function rebuild(ctx: MutationCtx, team: string, today: string): Promise<Move[]> {
-  const rows = await ctx.db
-    .query("lineups")
-    .withIndex("by_team", (q) => q.eq("team", team))
-    .take(2000);
-  const doc = await competitorOf(ctx, team);
-  const game = rows[0]?.game ?? doc?.discipline;
-  if (!game) return [];
-  const roster = (
-    await ctx.db
-      .query("stints")
-      .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", team))
-      .take(150)
-  )
-    .map((r) => r.doc)
-    .filter((s) => !s.to);
-
-  // Valve and Leaguepedia name players; they are matched to the team's players by name, and
-  // to any player of the game by that name where the team has none.
+async function playersNamed(
+  ctx: MutationCtx,
+  rows: Doc<"lineups">[],
+  roster: { playerId: string }[],
+  game: string,
+): Promise<(who: string) => string | undefined> {
   const named = new Set<string>();
   const ids = new Set<string>(roster.map((s) => s.playerId));
   for (const row of rows) {
@@ -81,8 +64,33 @@ export async function rebuild(ctx: MutationCtx, team: string, today: string): Pr
       if (hit) byName.set(nameKey(w.slice(1)), hit.key);
     }
   }
-  const resolve = (who: string) => (who.startsWith("@") ? byName.get(nameKey(who.slice(1))) : who);
+  return (who) => (who.startsWith("@") ? byName.get(nameKey(who.slice(1))) : who);
+}
 
+/**
+ * One team's history worked out afresh from its line-ups, its roster now and the names the
+ * sources write; only the stretches that changed are written. Returns the moves that are new
+ * and recent: a join, however it is known, and a leave a source dates. A leave worked out from
+ * playing is known only once the player has stopped, so it is never news.
+ */
+export async function rebuild(ctx: MutationCtx, team: string, today: string): Promise<Move[]> {
+  const rows = await ctx.db
+    .query("lineups")
+    .withIndex("by_team", (q) => q.eq("team", team))
+    .take(2000);
+  const doc = await competitorOf(ctx, team);
+  const game = rows[0]?.game ?? doc?.discipline;
+  if (!game) return [];
+  const roster = (
+    await ctx.db
+      .query("stints")
+      .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", team))
+      .take(150)
+  )
+    .map((r) => r.doc)
+    .filter((s) => !s.to);
+
+  const resolve = await playersNamed(ctx, rows, roster, game);
   const played: Played[] = [];
   const dated: Dated[] = [];
   const pages = new Map<string, string>();

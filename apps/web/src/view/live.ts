@@ -1,5 +1,11 @@
-import type { Atlas, Match } from "@bearing/domain";
-import { isTopEvent, matchProminence, seriesScore, winnerOf } from "@bearing/domain";
+import {
+  type Atlas,
+  type Match,
+  isTopEvent,
+  matchProminence,
+  seriesScore,
+  winnerOf,
+} from "@bearing/domain";
 import { DAY, HOUR } from "@bearing/domain/days";
 
 export interface Upcoming {

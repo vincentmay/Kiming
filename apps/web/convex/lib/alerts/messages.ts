@@ -1,4 +1,5 @@
 import { type Infer, v } from "convex/values";
+import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { fingerprint } from "../digests";
 import { Reader } from "./reader";
@@ -16,13 +17,15 @@ export const TTL: Record<Kind, number> = {
   moves: 12 * 60 * 60,
 };
 
-// ---------------------------------------------------------------------------------------------
-// The job
+const device = v.object({
+  id: v.id("devices"),
+  endpoint: v.string(),
+  p256dh: v.string(),
+  auth: v.string(),
+});
 
 export const message = v.object({
-  devices: v.array(
-    v.object({ id: v.id("devices"), endpoint: v.string(), p256dh: v.string(), auth: v.string() }),
-  ),
+  devices: v.array(device),
   title: v.string(),
   body: v.string(),
   path: v.string(),
@@ -31,6 +34,30 @@ export const message = v.object({
 });
 
 export type Message = Infer<typeof message>;
+
+/** A device as the push service is told of it. */
+export const deviceOf = (row: Doc<"devices">): Infer<typeof device> => ({
+  id: row._id,
+  endpoint: row.endpoint,
+  p256dh: row.p256dh,
+  auth: row.auth,
+});
+
+/**
+ * What a notification replaces on the phone: the one with the same tag. It is also the push
+ * service's topic, which allows only letters, digits, - and _.
+ */
+export const tagOf = (unit: string) => `k${fingerprint(unit).replace(/\./g, "")}`;
+
+/** Marks an alert as sent to an account; false where it already was, so that none goes out twice. */
+export async function firstTime(ctx: MutationCtx, user: string, key: string, now: number) {
+  const sent = await ctx.db
+    .query("alerts")
+    .withIndex("by_user_and_key", (q) => q.eq("user", user).eq("key", key))
+    .first();
+  if (!sent) await ctx.db.insert("alerts", { user, key, at: now });
+  return !sent;
+}
 
 /** One alert due to one account: a kind, and the matches it is about. */
 export interface Due {
@@ -77,14 +104,7 @@ export async function compose(
     const checked = new Map<string, boolean>();
     for (const item of items) {
       const key = `${unitOf(item.row)}:${kind}`;
-      if (!checked.has(key)) {
-        const sent = await ctx.db
-          .query("alerts")
-          .withIndex("by_user_and_key", (q) => q.eq("user", user).eq("key", key))
-          .first();
-        checked.set(key, !sent);
-        if (!sent) await ctx.db.insert("alerts", { user, key, at: now });
-      }
+      if (!checked.has(key)) checked.set(key, await firstTime(ctx, user, key, now));
       if (checked.get(key)) fresh.push(item);
     }
     if (!fresh.length) continue;
@@ -98,20 +118,14 @@ export async function compose(
     const game = event ? ((await reader.disciplines()).get(event.discipline) ?? "") : "";
     const devices = await reader.devices(user);
     // One match, or one round, keeps one notification on the phone: "is live" replaces
-    // "starts in 15 min" there. The tag is also the push service's topic, which allows only
-    // letters, digits, - and _.
+    // "starts in 15 min" there.
     const unit = fresh.length > 1 || board ? unitOf(lead) : lead.key;
     messages.push({
-      devices: devices.map((d) => ({
-        id: d._id,
-        endpoint: d.endpoint,
-        p256dh: d.p256dh,
-        auth: d.auth,
-      })),
+      devices: devices.map(deviceOf),
       title: [game, event?.short].filter(Boolean).join(" · ") || "Kiming",
       body: await bodyOf(reader, kind, fresh, now),
       path: `/match/${encodeURIComponent(lead.key)}`,
-      tag: `k${fingerprint(fresh.length > 1 ? round : unit).replace(/\./g, "")}`,
+      tag: tagOf(fresh.length > 1 ? round : unit),
       ttl: TTL[kind],
     });
   }

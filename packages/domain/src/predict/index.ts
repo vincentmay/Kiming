@@ -15,10 +15,9 @@
 
 import type { DisciplineId } from "../model.ts";
 import { type Rated as StoredRating, rounded } from "../rating.ts";
-import type { PlayerElo } from "./elo.ts";
+import { type PlayerElo, playerEloOf } from "./elo.ts";
 import type { Tier } from "./forecast.ts";
 import { blendedRating } from "./shown.ts";
-import { playerEloOf } from "./elo.ts";
 import {
   SETTLED,
   type SeriesPlayed,

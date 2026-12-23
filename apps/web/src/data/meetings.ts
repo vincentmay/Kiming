@@ -1,5 +1,4 @@
-import type { Atlas } from "@bearing/domain";
-import { seriesScore, winnerOf } from "@bearing/domain";
+import { type Atlas, seriesScore, winnerOf } from "@bearing/domain";
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";

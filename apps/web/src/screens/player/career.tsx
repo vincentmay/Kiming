@@ -14,8 +14,14 @@ import type { Board } from "~/view/board";
 import { eventsOf } from "~/view/past-events";
 import { sideOf } from "~/view/side";
 import { teamSide as namedSide } from "~/view/team-side";
-import { careerSeasons, leading, short, spanOf, type CareerSeason } from "./career-seasons";
-import { SEASON_EVENTS } from "./career-seasons";
+import {
+  careerSeasons,
+  leading,
+  short,
+  spanOf,
+  type CareerSeason,
+  SEASON_EVENTS,
+} from "./career-seasons";
 import { noonOf } from "@bearing/domain/days";
 import { MON } from "~/view/dates";
 

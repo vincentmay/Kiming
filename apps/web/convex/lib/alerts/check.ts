@@ -49,18 +49,8 @@ export async function alertAwaited(ctx: MutationCtx, now: number): Promise<boole
   return mark !== null;
 }
 
-/**
- * Which matches are about to begin, have begun or are over, and who wants to hear it. When no
- * device has alerts switched on this is one read of one row; when nothing is about to begin and
- * nobody waits on anything, a few empty ranges of indexes more.
- */
-export async function check(ctx: MutationCtx): Promise<null> {
-  if (!vapidKeys()) return null;
-  if (!(await ctx.db.query("devices").first())) return null;
-  const source = await ctx.db.query("source").first();
-  // The sample's matches keep a clock of their own; alerts are for real ones.
-  if (source?.kind !== "live" || source.loading) return null;
-  const now = Date.now();
+/** The matches to look at now, by their short rows, and the marks kept of them. */
+async function toLookAt(ctx: MutationCtx, now: number) {
   const from = now - LATE;
   const to = now + SOON;
 
@@ -95,7 +85,22 @@ export async function check(ctx: MutationCtx): Promise<null> {
     if (row) found.set(row.key, row);
     else await ctx.db.delete("alertMatches", mark._id);
   }
+  return { found, marks };
+}
 
+/**
+ * Which matches are about to begin, have begun or are over, and who wants to hear it. When no
+ * device has alerts switched on this is one read of one row; when nothing is about to begin and
+ * nobody waits on anything, a few empty ranges of indexes more.
+ */
+export async function check(ctx: MutationCtx): Promise<null> {
+  if (!vapidKeys()) return null;
+  if (!(await ctx.db.query("devices").first())) return null;
+  const source = await ctx.db.query("source").first();
+  // The sample's matches keep a clock of their own; alerts are for real ones.
+  if (source?.kind !== "live" || source.loading) return null;
+  const now = Date.now();
+  const { found, marks } = await toLookAt(ctx, now);
   const reader = new Reader(ctx);
   const dues: Due[] = [];
   for (const row of found.values()) {
@@ -143,7 +148,12 @@ export async function check(ctx: MutationCtx): Promise<null> {
   const messages = dues.length ? await compose(ctx, reader, dues, now) : [];
   if (messages.length) await ctx.scheduler.runAfter(0, internal.alerts.deliver, { messages });
 
-  // What is old enough to be forgotten, a little at a time.
+  await forget(ctx, now);
+  return null;
+}
+
+/** What is old enough to be forgotten, a little at a time. */
+async function forget(ctx: MutationCtx, now: number) {
   for (const row of await ctx.db
     .query("alerts")
     .withIndex("by_at", (q) => q.lt("at", now - KEEP_SENT))
@@ -164,5 +174,4 @@ export async function check(ctx: MutationCtx): Promise<null> {
       await ctx.db.patch("matchNotify", row._id, { at: match.at });
     else await ctx.db.delete("matchNotify", row._id);
   }
-  return null;
 }

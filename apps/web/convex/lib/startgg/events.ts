@@ -26,10 +26,9 @@ import {
 } from "@bearing/domain/startgg";
 import { internal } from "../../_generated/api";
 import type { ActionCtx } from "../../_generated/server";
-import { Budget } from "./requests";
+import { Budget, ask } from "./requests";
 import { plain } from "../compare";
 import { fingerprint, readDigests } from "../digests";
-import { ask } from "./requests";
 
 /** Pages of sets read for one event: thirty sets a page. */
 const PAGES = 30;

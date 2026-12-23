@@ -1,5 +1,5 @@
-import { type Infer, v } from "convex/values";
-import { isMinor, searchTerms, type Tournament } from "@bearing/domain";
+import { v } from "convex/values";
+import { isMinor, type Tournament } from "@bearing/domain";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 import type {
   LichessBroadcast,
@@ -7,8 +7,6 @@ import type {
   LichessRound,
   LichessTour,
 } from "@bearing/domain/lichess";
-import { hostsPart } from "@bearing/domain/organizers";
-import type { LiveGame } from "@bearing/domain/predict";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -18,6 +16,7 @@ import {
   internalQuery,
   type QueryCtx,
 } from "./_generated/server";
+import { AGENT_BEFORE } from "./lib/agent";
 import { droppedGames, settleDropped, withdraw } from "./lib/chess/dropped";
 import { faceDue } from "./lib/chess/faces";
 import { hand, noteNext, writtenGame } from "./lib/chess/hand";
@@ -30,7 +29,7 @@ import {
   Refused,
   standingsOf,
 } from "./lib/chess/lichess";
-import { fedOf, noteLive, ratingsOf } from "./lib/chess/live";
+import { noteLive, ratingsOf } from "./lib/chess/live";
 import { LONG, looked, toursToLook } from "./lib/chess/looks";
 import {
   breadthPicks,
@@ -40,19 +39,15 @@ import {
   minorRounds,
   TOURS,
 } from "./lib/chess/picks";
-import { gameIdOf, timeControlKept } from "./lib/chess/store";
+import { dropOldStages, storeEvent, storeGames, storePlayers } from "./lib/chess/store";
 import { BUSY, QUIET, takeTurn } from "./lib/chess/turn";
-import { same, sameShape } from "./lib/compare";
+import { same } from "./lib/compare";
 import { digestOf, digestsUnder, readDigests, setDigest } from "./lib/digests";
-import { noteMatch } from "./lib/ratings/forecasts";
 import { rowOf } from "./lib/rows";
-import { deleteShown, insertShown, patchShown } from "./lib/store/changes";
-import { CHECKED_EVERY } from "./lib/store/events";
+import { patchShown } from "./lib/store/changes";
 import { underWay } from "./lib/store/fixtures";
-import { putHosted } from "./lib/store/hosted";
 import { dueLooks } from "./lib/store/looks";
-import { keepPicture, putTerms, unread, withPicture } from "./lib/store/players";
-import { seasonPart } from "./lib/seasons/part";
+import { unread, withPicture } from "./lib/store/players";
 import { competitor, match, tournament } from "./lib/validators";
 import { pause } from "./lib/wait";
 
@@ -556,185 +551,20 @@ export const store = internalMutation({
   },
   handler: async (ctx, args) => {
     for (const note of args.notes ?? []) await setDigest(ctx, note.key, note.hash);
-    // Rewriting a row that has not changed would wake every screen for nothing.
-    for (const doc of args.competitors) {
-      const row = await rowOf(ctx, "competitors", doc.id);
-      if (!row) {
-        await insertShown(ctx, "competitors", { key: doc.id, doc });
-        await putTerms(ctx, doc);
-        continue;
-      }
-      // A broadcast knows nothing of a player's picture; the one found for them is kept, and
-      // the colour read from it.
-      const kept =
-        row.doc.kind === "player" && doc.kind === "player"
-          ? {
-              ...keepPicture({ ...doc, image: undefined, imageCredit: undefined }, row.doc),
-              // The organisations a player plays for are found by the daily job (`seasons.ts`).
-              ...(row.doc.orgs && { orgs: row.doc.orgs }),
-              ...(row.doc.orgId && { orgId: row.doc.orgId }),
-            }
-          : doc;
-      if (!same(row.doc, kept)) {
-        await patchShown(ctx, "competitors", row, { doc: kept });
-        if (searchTerms(row.doc) !== searchTerms(kept)) await putTerms(ctx, kept);
-      }
-    }
-    // Pairings of rounds fetched earlier are kept: this run may have fetched other rounds.
-    const before = await rowOf(ctx, "tournaments", args.tournament.id);
-    const known = new Map(
-      (before?.doc.stages[0]?.rounds ?? []).map((r) => [r.id, r.matchIds] as const),
-    );
-    // A look that did not read the organiser's table leaves the last one read in place.
-    const kept = {
-      ...(before?.doc.standings && { standings: before.doc.standings }),
-      ...(before?.doc.teams && { teams: before.doc.teams }),
-    };
-    const doc = {
-      ...(args.tournament.standings ? {} : kept),
-      ...args.tournament,
-      // A look that did not read the written games does not know their clock: the one read
-      // before is kept.
-      ...timeControlKept(args.tournament.timeControl, before?.doc.timeControl),
-      // The step of a season the event is, or the one it was given before (`seasons.ts`).
-      ...seasonPart(args.tournament, before?.doc),
-      // Who runs it: Kiming's own rules (`organizers.ts`).
-      ...hostsPart(args.tournament),
-      participantIds: [
-        ...new Set([...(before?.doc.participantIds ?? []), ...args.tournament.participantIds]),
-      ],
-      stages: args.tournament.stages.map((stage) => ({
-        ...stage,
-        rounds: stage.rounds.map((r) =>
-          // Matches: a look may have seen only some of them; the ones known stay listed.
-          stage.id === "matches"
-            ? { ...r, matchIds: [...new Set([...(known.get(r.id) ?? []), ...r.matchIds])] }
-            : r.matchIds.length
-              ? r
-              : { ...r, matchIds: known.get(r.id) ?? [] },
-        ),
-      })),
-    };
-    // The time of checking differs on every run. Alone it is a reason to write only every six
-    // hours: the event is read by every open screen, and each write sends it to all of them.
-    const settled =
-      before && same({ ...before.doc, provenance: null }, { ...doc, provenance: null });
-    const recent =
-      before &&
-      Date.parse(doc.provenance.checkedAt) - Date.parse(before.doc.provenance.checkedAt) <
-        CHECKED_EVERY;
-    // An event of the lower tiers is kept, but left out of what the screens read at once.
-    const minor = isMinor(doc.tier) || undefined;
-    if (!before) await insertShown(ctx, "tournaments", { key: doc.id, end: doc.end, minor, doc });
-    else if (!(settled && recent) || before.end !== doc.end || before.minor !== minor)
-      await patchShown(ctx, "tournaments", before, { end: doc.end, minor, doc });
-    if (!settled) await putHosted(ctx, doc);
-
-    // An event read game by game until it turned out to be played as matches (`mapBroadcast`)
-    // has its games written twice: alone, and inside the matches. The ones alone belong to a
-    // stage the event no longer has; left in the store they would stay "being played" for ever.
-    const stages = new Set(doc.stages.map((stage) => stage.id));
-    // Or the other way about. A game over was counted for the live rating under the row that
-    // goes, and is not counted again under its new one, be that read now or at a later look.
-    const countedKey = `${doc.id}:counted`;
-    const counted = new Set((await digestOf(ctx, countedKey))?.split(" ") ?? []);
-    const were = counted.size;
-    for (const stage of before?.doc.stages ?? []) {
-      if (stages.has(stage.id)) continue;
-      for (const id of stage.rounds.flatMap((r) => r.matchIds)) {
-        const row = await rowOf(ctx, "matches", id);
-        if (row && row.doc.stageId === stage.id) {
-          for (const one of row.doc.games)
-            if (one.winner !== undefined) counted.add(gameIdOf(row.doc, one));
-          await deleteShown(ctx, "matches", row);
-        }
-      }
-    }
-
-    if (counted.size > were) await setDigest(ctx, countedKey, [...counted].join(" "));
-
-    const event = doc;
-    // The games over since the last read, for Kiming's live rating (`chessLive.ts`).
+    await storePlayers(ctx, args.competitors);
+    const { before, doc } = await storeEvent(ctx, args.tournament);
+    const counted = await dropOldStages(ctx, before, doc);
     const ratings = args.ratings
       ? new Map(args.ratings.map((r) => [r.id, r.value]))
       : ratingsOf(args.competitors);
-    const now = Date.now();
-    const fed: LiveGame[] = [];
-    const feed = (before: Infer<typeof match> | undefined, after: Infer<typeof match>) => {
-      const games = after.games.filter((one) => !counted.has(gameIdOf(after, one)));
-      if (games.length) fed.push(...fedOf(before, { ...after, games }, event, ratings, now));
-    };
-    for (const m of args.matches) {
-      const row = await rowOf(ctx, "matches", m.id);
-      const live = m.status === "live";
-      const at = Date.parse(m.scheduledAt);
-      if (!row) {
-        await insertShown(ctx, "matches", { key: m.id, live, at, minor, doc: m });
-        // A game first seen being played has its chance kept (`forecasts.ts`).
-        await noteMatch(ctx, undefined, m, event);
-        feed(undefined, m);
-        continue;
-      }
-      // An event moved to another tier takes its games with it.
-      const moved = row.minor !== minor;
-      // A match of several games: this look saw some of them. Each game is known by the
-      // round it was played in; the ones not seen now stay as they are.
-      if (m.games.some((one) => one.ref)) {
-        const games = new Map(row.doc.games.map((one) => [one.label, one] as const));
-        for (const one of m.games) {
-          // A look that could not read the moves knows neither the opening nor the length.
-          const before = games.get(one.label);
-          games.set(
-            one.label,
-            one.detail || !before?.detail ? one : { ...one, detail: before.detail },
-          );
-        }
-        const inOrder = [...games.values()].sort(
-          (x, y) =>
-            (x.startedAt ?? "9").localeCompare(y.startedAt ?? "9") ||
-            x.label.localeCompare(y.label, undefined, { numeric: true }),
-        );
-        const began = inOrder.find((one) => one.startedAt)?.startedAt;
-        const whole = {
-          ...m,
-          games: inOrder,
-          bestOf: Math.max(m.bestOf, inOrder.length),
-          // Still to be played, it stands at its next game; otherwise where it began.
-          scheduledAt: m.status === "scheduled" ? m.scheduledAt : (began ?? m.scheduledAt),
-        };
-        if (moved || !same(row.doc, whole))
-          await patchShown(ctx, "matches", row, {
-            live,
-            at: Date.parse(whole.scheduledAt),
-            minor,
-            doc: whole,
-          });
-        feed(row.doc, whole);
-        continue;
-      }
-      // A run that could not read the moves knows neither the opening nor the length: what an
-      // earlier one read of them stays.
-      const doc = {
-        ...m,
-        games: m.games.map((game, i) => {
-          const detail = game.detail ?? row.doc.games[i]?.detail;
-          return detail ? { ...game, detail } : game;
-        }),
-      };
-      const changed = !sameShape(row.doc, doc);
-      if (moved || changed) await patchShown(ctx, "matches", row, { live, at, minor, doc });
-      if (!changed) continue;
-      // The chance shown before the game is kept as it begins, and scored once it is over.
-      await noteMatch(ctx, row.doc, doc, event);
-      feed(row.doc, doc);
-    }
+    const fed = await storeGames(ctx, args.matches, { event: doc, ratings, counted });
     await noteLive(ctx, fed, args.competitors);
 
     // Organisers now and then set a round's games up anew, under new names, or a round anew
     // under a new name; the old names then answer nothing. Their games are in no round any
     // more and would stay "being played" for ever. They are what an earlier read listed and
     // this one does not: in a round read now, or in a round the event no longer has.
-    await settleDropped(ctx, doc.id, droppedGames(before?.doc, doc, args.tournament));
+    await settleDropped(ctx, doc.id, droppedGames(before, doc, args.tournament));
   },
 });
 
@@ -903,10 +733,7 @@ export const faces = internalAction({
           const response = await fetch(
             `https://lichess.org/api/fide/player/${key.slice("fide-".length)}`,
             {
-              headers: {
-                Accept: "application/json",
-                "User-Agent": "Bearing (esports schedule viewer)",
-              },
+              headers: { Accept: "application/json", ...AGENT_BEFORE },
             },
           ).catch(() => null);
           // Told to slow down, or not answered: stop, and carry on another day.

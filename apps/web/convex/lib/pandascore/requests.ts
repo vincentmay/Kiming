@@ -43,20 +43,29 @@ export class Allowance {
     if (this.pace && this.spent) await pause(this.pace);
     this.spent++;
   }
+  /** Notes what an answer says is left of the hour. */
+  heard(response: Response): void {
+    const left = response.headers.get("X-Rate-Limit-Remaining");
+    if (left !== null && Number.isFinite(Number(left))) this.remaining = Number(left);
+  }
 }
 
-export async function ask(path: string, key: string, allowance?: Allowance): Promise<Response> {
-  await allowance?.take();
-  const response = await fetch(`${BASE}${path}`, {
+/** One request as it is answered, whatever the answer; for a job that keeps no allowance. */
+export const send = (path: string, key: string): Promise<Response> =>
+  fetch(`${BASE}${path}`, {
     headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
   });
-  const left = response.headers.get("X-Rate-Limit-Remaining");
-  if (allowance && left !== null && Number.isFinite(Number(left)))
-    allowance.remaining = Number(left);
+
+/** One request counted against the allowance; a refusal for too many of them throws. */
+export async function ask(path: string, key: string, allowance?: Allowance): Promise<Response> {
+  await allowance?.take();
+  const response = await send(path, key);
+  allowance?.heard(response);
   if (response.status === 429) throw new Refused();
   return response;
 }
 
+/** One answer read as JSON; null where PandaScore did not give it. */
 export async function get<T>(path: string, key: string, allowance?: Allowance): Promise<T | null> {
   const response = await ask(path, key, allowance);
   if (!response.ok) return null;

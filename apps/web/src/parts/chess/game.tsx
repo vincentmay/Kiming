@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { type ChessPly, chessDests } from "@bearing/domain";
 import { fact, Meta } from "~/ui/facts";
 import { useInAddress } from "~/ui/in-address";

@@ -11,7 +11,8 @@ import {
   query,
 } from "./_generated/server";
 import { digestOf, digestsUnder, dropDigest, setDigest } from "./lib/digests";
-import { type Listed, meetingsOfPage } from "./lib/pandascore/meetings";
+import { historyOfPage, type Listed, meetingsOfPage } from "./lib/pandascore/meetings";
+import { send, token } from "./lib/pandascore/requests";
 import { rowOf } from "./lib/rows";
 import { underWay } from "./lib/store/fixtures";
 import {
@@ -43,8 +44,6 @@ import { pause } from "./lib/wait";
  * day, and kept. Pairs that meet now or in the next days are looked up every three hours besides
  * (`sync`).
  */
-
-const BASE = "https://api.pandascore.co";
 
 /** Pairs looked up in one run. */
 const PAIRS_PER_RUN = 8;
@@ -179,8 +178,8 @@ export const drain = internalAction({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const token = process.env.PANDASCORE_TOKEN;
-    if (!token || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const secret = token();
+    if (!secret || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const pairs: string[] = await ctx.runQuery(internal.meetings.waiting, {});
     for (const key of pairs) {
       const [a, b] = key.split("|") as [string, string];
@@ -189,9 +188,9 @@ export const drain = internalAction({
         number,
       ];
       await pause(1000);
-      const response = await fetch(
-        `${BASE}/teams/${idA}/matches?filter[status]=finished&filter[opponent_id]=${idB}&sort=-begin_at&per_page=100`,
-        { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+      const response = await send(
+        `/teams/${idA}/matches?filter[status]=finished&filter[opponent_id]=${idB}&sort=-begin_at&per_page=100`,
+        secret,
       ).catch(() => null);
       if (!response || response.status === 429) {
         await ctx.runMutation(internal.meetings.drained, { pause: true });
@@ -314,8 +313,8 @@ export const sync = internalAction({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    const token = process.env.PANDASCORE_TOKEN;
-    if (!token || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const secret = token();
+    if (!secret || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const pairs: { a: string; b: string }[] = await ctx.runQuery(internal.meetings.wanted, {
       now: Date.now(),
     });
@@ -328,37 +327,19 @@ export const sync = internalAction({
       /** One page of a team's finished series, the newest first; null when PandaScore says stop. */
       const pageOf = async (team: number, page: number): Promise<Listed[] | null> => {
         await pause(700);
-        const response = await fetch(
-          `${BASE}/teams/${team}/matches?filter[status]=finished&sort=-begin_at&per_page=100&page=${page}`,
-          { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+        const response = await send(
+          `/teams/${team}/matches?filter[status]=finished&sort=-begin_at&per_page=100&page=${page}`,
+          secret,
         ).catch(() => null);
         if (!response || response.status === 429) return null;
         return response.ok ? ((await response.json().catch(() => [])) as Listed[]) : [];
       };
       /** A team's own history out of its first page. */
       const keep = async (id: string, team: number, list: Listed[]) => {
-        const past = list.slice(0, 100).flatMap((m) => {
-          const other = m.opponents?.find((o) => o.opponent?.id !== team)?.opponent;
-          const at = m.begin_at ?? m.scheduled_at;
-          if (!other?.id || !at) return [];
-          const own = m.results?.find((r) => r.team_id === team)?.score ?? 0;
-          const theirs = m.results?.find((r) => r.team_id === other.id)?.score ?? 0;
-          return [
-            {
-              id: `ps-match-${m.id}`,
-              at,
-              event: [m.league?.name, m.serie?.full_name ?? m.serie?.name]
-                .filter(Boolean)
-                .join(" "),
-              opponentId: `ps-team-${other.id}`,
-              opponent: other.name ?? "",
-              image: other.image_url ?? undefined,
-              score: [own, theirs],
-              won: m.winner_id === team ? true : m.winner_id === other.id ? false : undefined,
-            },
-          ];
+        await ctx.runMutation(internal.meetings.putHistory, {
+          team: id,
+          games: historyOfPage(list, team),
         });
-        await ctx.runMutation(internal.meetings.putHistory, { team: id, games: past });
       };
       if (!(await ctx.runQuery(internal.meetings.historyFresh, { team: b, now: Date.now() }))) {
         const theirs = await pageOf(idB, 1);

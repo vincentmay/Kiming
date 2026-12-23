@@ -9,6 +9,7 @@ import {
   roundsInPlay,
   roundsToFetch,
 } from "@bearing/domain/lichess";
+import { AGENT_BEFORE } from "../agent";
 import { internal } from "../../_generated/api";
 import type { ActionCtx } from "../../_generated/server";
 import { pause } from "../wait";
@@ -59,7 +60,7 @@ export async function inTurn(ctx: ActionCtx, job: () => Promise<unknown>) {
 
 export async function get<T>(path: string): Promise<T | null> {
   const response = await fetch(path.startsWith("https://") ? path : `${BASE}${path}`, {
-    headers: { Accept: "application/json", "User-Agent": "Bearing (esports schedule viewer)" },
+    headers: { Accept: "application/json", ...AGENT_BEFORE },
   });
   if (response.status === 429) throw new Refused();
   if (!response.ok) return null;
@@ -74,7 +75,7 @@ export async function get<T>(path: string): Promise<T | null> {
 async function written(roundId: string): Promise<string | null> {
   await pause(300);
   const response = await fetch(`${BASE}/round/${roundId}.pgn`, {
-    headers: { "User-Agent": "Bearing (esports schedule viewer)" },
+    headers: AGENT_BEFORE,
   }).catch(() => null);
   if (response?.status === 429) turnedAway = true;
   if (!response || response.status === 429) return null;

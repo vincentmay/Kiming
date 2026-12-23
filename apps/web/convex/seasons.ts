@@ -14,12 +14,15 @@ import {
 import { invitationUrl, readStandings } from "@bearing/domain/valve";
 import { internal } from "./_generated/api";
 import {
+  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
   type MutationCtx,
   query,
 } from "./_generated/server";
+import { send, token } from "./lib/pandascore/requests";
+import { AGENT_BEFORE } from "./lib/agent";
 import { digestOf, setDigest } from "./lib/digests";
 import { ask } from "./lib/league/leaguepedia";
 import { rowOf } from "./lib/rows";
@@ -61,8 +64,6 @@ import { disciplineId } from "./lib/validators";
  * free sources. A page about a season, an event or a team reads one row of `seasons`, or eight
  * at most for a season's boards, through `get`; nothing of it is in `world.frame`.
  */
-
-const AGENT = { "User-Agent": "Bearing (esports schedule viewer)" };
 
 /**
  * The games whose events the daily run marks. Chess is left to the hourly job that writes its
@@ -387,6 +388,134 @@ function idOf(teams: { id: string; name: string; short: string }[], name: string
 }
 
 /**
+ * League: who is listed at the international events of the season that are about to begin or have
+ * lately ended. One request asks for all of their teams.
+ */
+async function askListed(ctx: ActionCtx, now: number) {
+  const pages = LEAGUEPEDIA_EVENTS.filter(({ step }) => {
+    const rule = stepByRef(step)?.step;
+    if (!rule) return false;
+    const [start, end] = [Date.parse(rule.start), Date.parse(rule.end)];
+    return start - 45 * DAY <= now && end + 120 * DAY >= now;
+  });
+  if (!pages.length) return;
+  const rows = await askWiki<LpRoster>(rostersUrl(pages.map((p) => p.page)));
+  if (!rows) return;
+  const teams: { id: string; name: string; short: string }[] = await ctx.runQuery(
+    internal.seasons.teams,
+    { game: "lol" },
+  );
+  const bySeason = new Map<string, Infer<typeof listed>[]>();
+  for (const r of rows) {
+    const step = pages.find((p) => p.page === r.page)?.step;
+    const region = lolRegionOf(r.region);
+    if (!step || !region) continue;
+    const season = step.slice(0, step.lastIndexOf("/"));
+    const list = bySeason.get(season) ?? [];
+    // Worlds is two pages; a team at both is listed once.
+    if (list.some((x) => x.step === step && x.name === plainTeam(r.team))) continue;
+    const team = idOf(teams, r.team);
+    list.push({ step, name: plainTeam(r.team), region, ...(team && { team }) });
+    bySeason.set(season, list);
+  }
+  for (const [season, list] of bySeason)
+    await ctx.runMutation(internal.seasons.setListed, { season, listed: list });
+}
+
+/** Counter-Strike: Valve's regional standings of a Major's invitation day, read once. */
+async function readInvitations(ctx: ActionCtx, now: number) {
+  const done: string[] = await ctx.runQuery(internal.seasons.invited, {});
+  const due = INVITATION_FILES.filter(
+    ({ season, day }) => !done.includes(season) && Date.parse(day) <= now,
+  ).filter(({ season }) => {
+    const major = seasonById(season)?.steps.find((s) => s.key === "major");
+    return !!major && Date.parse(major.end) + 30 * DAY >= now;
+  });
+  if (!due.length) return;
+  const teams: { id: string; name: string; short: string }[] = await ctx.runQuery(
+    internal.seasons.teams,
+    { game: "cs2" },
+  );
+  for (const { season, day } of due) {
+    const rules = seasonById(season)!;
+    const places: Infer<typeof known>[] = [];
+    const regions: { team: string; region: string; day: string }[] = [];
+    let failed = false;
+    for (const region of ["europe", "americas", "asia"] as const) {
+      const step = rules.steps.find((s) => s.key === `vrs-${region}`);
+      if (!step) continue;
+      const deep = Math.max(0, ...step.leads.map((l) => l.to));
+      const text = await fetch(invitationUrl(region, day), { headers: AGENT_BEFORE })
+        .then((r) => (r.ok ? r.text() : null))
+        .catch(() => null);
+      if (!text) {
+        failed = true;
+        break;
+      }
+      const standings = readStandings(text);
+      for (const s of standings.slice(0, deep))
+        places.push({
+          step: `${season}/vrs-${region}`,
+          place: s.rank,
+          team: idOf(teams, s.team) ?? s.team,
+        });
+      // Every team the file places in its region and the store knows: its region.
+      for (const s of standings) {
+        const id = idOf(teams, s.team);
+        if (id) regions.push({ team: id, region, day });
+      }
+    }
+    // A file that did not come is asked for again tomorrow; nothing half is kept.
+    if (!failed && places.length)
+      await ctx.runMutation(internal.seasons.setPlaces, { season, places });
+    if (!failed && regions.length) await ctx.runMutation(internal.seasons.putRegions, { regions });
+  }
+}
+
+/**
+ * Chess players' organisations: Wikidata's, and Kiming's own list of who played for whom at the
+ * Esports World Cup. Written only when the two together say something new.
+ */
+async function readClubs(ctx: ActionCtx) {
+  const answer = await fetch(
+    `https://query.wikidata.org/sparql?query=${encodeURIComponent(WIKIDATA)}`,
+    { headers: { ...AGENT_BEFORE, Accept: "application/sparql-results+json" } },
+  )
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  const members = [
+    ...(answer ? readWikidata(answer) : []),
+    ...CHESS_MEMBERS.flatMap(({ fide, orgId, from, to }) =>
+      fide ? [{ fide, orgId, ...(from && { from }), ...(to && { to }) }] : [],
+    ),
+  ];
+  // A day on which Wikidata did not answer writes the list alone; it is fingerprinted too.
+  await ctx.runMutation(internal.seasons.setClubs, { members, hash: JSON.stringify(members) });
+}
+
+/**
+ * Organisations: their teams linked by name, and a mark for each, from one of its teams in the
+ * store, or else from PandaScore's teams of other games, once a month at most.
+ */
+async function markOrgs(ctx: ActionCtx, now: number) {
+  const { unmarked } = await ctx.runMutation(internal.seasons.linkOrgs, {});
+  const secret = token();
+  if (!secret || !unmarked.length) return;
+  const asked: Record<string, number> = await ctx.runQuery(internal.seasons.orgMarksAsked, {
+    ids: unmarked.map((o) => o.id),
+  });
+  const due = unmarked.filter((o) => !asked[o.id] || now - asked[o.id]! > ORG_MARK_AGAIN);
+  const marks = await orgMarksElsewhere(
+    (path) =>
+      send(path, secret)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    due,
+  );
+  for (const mark of marks) await ctx.runMutation(internal.seasons.setOrgMark, mark);
+}
+
+/**
  * Once a day: mark the events, then ask who is listed at this year's international League
  * events, and read Valve's standings for a Major whose invitation day has come.
  */
@@ -398,126 +527,10 @@ export const sync = internalAction({
     for (const game of GAMES) await ctx.runMutation(internal.seasons.tag, { game });
     const now = Date.now();
 
-    // League: the international events of the season that are about to begin or have lately
-    // ended. One request asks for all of their teams.
-    const pages = LEAGUEPEDIA_EVENTS.filter(({ step }) => {
-      const rule = stepByRef(step)?.step;
-      if (!rule) return false;
-      const [start, end] = [Date.parse(rule.start), Date.parse(rule.end)];
-      return start - 45 * DAY <= now && end + 120 * DAY >= now;
-    });
-    if (pages.length) {
-      const rows = await askWiki<LpRoster>(rostersUrl(pages.map((p) => p.page)));
-      if (rows) {
-        const teams: { id: string; name: string; short: string }[] = await ctx.runQuery(
-          internal.seasons.teams,
-          { game: "lol" },
-        );
-        const bySeason = new Map<string, Infer<typeof listed>[]>();
-        for (const r of rows) {
-          const step = pages.find((p) => p.page === r.page)?.step;
-          const region = lolRegionOf(r.region);
-          if (!step || !region) continue;
-          const season = step.slice(0, step.lastIndexOf("/"));
-          const list = bySeason.get(season) ?? [];
-          // Worlds is two pages; a team at both is listed once.
-          if (list.some((x) => x.step === step && x.name === plainTeam(r.team))) continue;
-          const team = idOf(teams, r.team);
-          list.push({ step, name: plainTeam(r.team), region, ...(team && { team }) });
-          bySeason.set(season, list);
-        }
-        for (const [season, list] of bySeason)
-          await ctx.runMutation(internal.seasons.setListed, { season, listed: list });
-      }
-    }
-
-    // Counter-Strike: Valve's regional standings of a Major's invitation day, read once.
-    const done: string[] = await ctx.runQuery(internal.seasons.invited, {});
-    const due = INVITATION_FILES.filter(
-      ({ season, day }) => !done.includes(season) && Date.parse(day) <= now,
-    ).filter(({ season }) => {
-      const major = seasonById(season)?.steps.find((s) => s.key === "major");
-      return !!major && Date.parse(major.end) + 30 * DAY >= now;
-    });
-    if (due.length) {
-      const teams: { id: string; name: string; short: string }[] = await ctx.runQuery(
-        internal.seasons.teams,
-        { game: "cs2" },
-      );
-      for (const { season, day } of due) {
-        const rules = seasonById(season)!;
-        const places: Infer<typeof known>[] = [];
-        const regions: { team: string; region: string; day: string }[] = [];
-        let failed = false;
-        for (const region of ["europe", "americas", "asia"] as const) {
-          const step = rules.steps.find((s) => s.key === `vrs-${region}`);
-          if (!step) continue;
-          const deep = Math.max(0, ...step.leads.map((l) => l.to));
-          const text = await fetch(invitationUrl(region, day), { headers: AGENT })
-            .then((r) => (r.ok ? r.text() : null))
-            .catch(() => null);
-          if (!text) {
-            failed = true;
-            break;
-          }
-          const standings = readStandings(text);
-          for (const s of standings.slice(0, deep))
-            places.push({
-              step: `${season}/vrs-${region}`,
-              place: s.rank,
-              team: idOf(teams, s.team) ?? s.team,
-            });
-          // Every team the file places in its region and the store knows: its region.
-          for (const s of standings) {
-            const id = idOf(teams, s.team);
-            if (id) regions.push({ team: id, region, day });
-          }
-        }
-        // A file that did not come is asked for again tomorrow; nothing half is kept.
-        if (!failed && places.length)
-          await ctx.runMutation(internal.seasons.setPlaces, { season, places });
-        if (!failed && regions.length)
-          await ctx.runMutation(internal.seasons.putRegions, { regions });
-      }
-    }
-
-    // Chess players' organisations: Wikidata's, and Kiming's own list of who played for whom
-    // at the Esports World Cup. Written only when the two together say something new.
-    const answer = await fetch(
-      `https://query.wikidata.org/sparql?query=${encodeURIComponent(WIKIDATA)}`,
-      { headers: { ...AGENT, Accept: "application/sparql-results+json" } },
-    )
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
-    const members = [
-      ...(answer ? readWikidata(answer) : []),
-      ...CHESS_MEMBERS.flatMap(({ fide, orgId, from, to }) =>
-        fide ? [{ fide, orgId, ...(from && { from }), ...(to && { to }) }] : [],
-      ),
-    ];
-    // A day on which Wikidata did not answer writes the list alone; it is fingerprinted too.
-    await ctx.runMutation(internal.seasons.setClubs, { members, hash: JSON.stringify(members) });
-
-    // Organisations: their teams linked by name, and a mark for each, from one of its teams in
-    // the store, or else from PandaScore's teams of other games, once a month at most.
-    const { unmarked } = await ctx.runMutation(internal.seasons.linkOrgs, {});
-    const token = process.env.PANDASCORE_TOKEN;
-    if (token && unmarked.length) {
-      const asked: Record<string, number> = await ctx.runQuery(internal.seasons.orgMarksAsked, {
-        ids: unmarked.map((o) => o.id),
-      });
-      const due = unmarked.filter((o) => !asked[o.id] || now - asked[o.id]! > ORG_MARK_AGAIN);
-      const marks = await orgMarksElsewhere(
-        (path) =>
-          fetch(`https://api.pandascore.co${path}`, {
-            headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-          })
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null),
-        due,
-      );
-      for (const mark of marks) await ctx.runMutation(internal.seasons.setOrgMark, mark);
-    }
+    await askListed(ctx, now);
+    await readInvitations(ctx, now);
+    await readClubs(ctx);
+    await markOrgs(ctx, now);
     return null;
   },
 });

@@ -18,14 +18,13 @@ import { CardSky } from "~/ui/sky/sky";
 import { TopCard } from "~/ui/sky/top-card";
 import { type Board, useBoard } from "~/view/board";
 import { fideSide } from "~/view/fide-side";
-import { defined, type Target } from "~/parts/follow/targets";
+import { defined, type Target, target } from "~/parts/follow/targets";
 import { isStale } from "~/view/upcoming";
 import { counted } from "~/view/words";
 import { FollowCard } from "./card";
 import { standing, type Watch } from "~/parts/follow/standing";
 import { useSuggestions } from "./suggested";
 import { Suggestions } from "./suggestions";
-import { target } from "~/parts/follow/targets";
 import { HOUR } from "@bearing/domain/days";
 
 function watch(board: Board, item: Target): Watch {

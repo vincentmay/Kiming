@@ -1,13 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { DAY } from "@bearing/domain/days";
-import {
-  leagueOf,
-  leagueOfEvent,
-  mapResult,
-  PANDA_GAMES,
-  type PandaPast,
-} from "@bearing/domain/pandascore";
+import { leagueOfEvent, PANDA_GAMES, type PandaPast } from "@bearing/domain/pandascore";
 import { regionOf } from "@bearing/domain/predict";
 import type { ThenRow } from "@bearing/domain/ratings-history";
 import { internal } from "./_generated/api";
@@ -22,6 +16,8 @@ import {
 import { same } from "./lib/compare";
 import { readDigests, setDigest } from "./lib/digests";
 import { settleResult } from "./lib/ratings/forecasts";
+import { send, token } from "./lib/pandascore/requests";
+import { resultsOfPage } from "./lib/pandascore/results";
 import { leagueRow, putLeagueRows } from "./lib/ratings/leagues";
 import { nextProgress, PER_PAGE, progressOf } from "./lib/ratings/progress";
 import { rated } from "./lib/ratings/rows";
@@ -50,8 +46,6 @@ import { pause } from "./lib/wait";
  * The free plan allows 1,000 requests an hour and the hourly sync already uses about 300, so a
  * run of the backfill spends at most `BUDGET` of them, a second apart: PandaScore refuses bursts.
  */
-
-const BASE = "https://api.pandascore.co";
 
 /** Requests one run of the backfill may spend, across every game. */
 const BUDGET = 120;
@@ -88,8 +82,8 @@ export const backfill = internalAction({
   args: { budget: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const token = process.env.PANDASCORE_TOKEN;
-    if (!token || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const secret = token();
+    if (!secret || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const kept: Record<string, string> = await readDigests(ctx, "results");
     let left = Math.min(args.budget ?? BUDGET, BUDGET);
     for (const [i, game] of PANDA_GAMES.entries()) {
@@ -99,12 +93,12 @@ export const backfill = internalAction({
       for (let spent = 0; spent < share; spent++) {
         await pause(SPACING);
         left--;
-        const response = await fetch(
+        const response = await send(
           // Finished only: "past" also lists matches called off. In order of when they began, the
           // one time nearly every finished match has; the few without come first, and are not
           // taken for how far back a page reaches.
-          `${BASE}/${game.slug}/matches/past?filter[status]=finished&sort=-begin_at&per_page=${PER_PAGE}&page=${progress.page}`,
-          { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+          `/${game.slug}/matches/past?filter[status]=finished&sort=-begin_at&per_page=${PER_PAGE}&page=${progress.page}`,
+          secret,
         ).catch(() => null);
         // The hour's allowance is used up: stop, and carry on next time.
         if (response?.status === 429) return null;
@@ -115,16 +109,7 @@ export const backfill = internalAction({
         const list = response.ok
           ? ((await response.json().catch(() => null)) as PandaPast[] | null)
           : null;
-        const results = (list ?? []).flatMap((m) => mapResult(m, game.discipline) ?? []);
-        // The leagues the page names, once each: kept beside the results for their names.
-        const leagues = [
-          ...new Map(
-            (list ?? []).flatMap((m) => {
-              const l = leagueOf(m);
-              return l ? [[l.key, { ...l, game: game.discipline }] as const] : [];
-            }),
-          ).values(),
-        ];
+        const { results, leagues } = resultsOfPage(list ?? [], game.discipline);
         const ends = list
           ? list.flatMap((m) => {
               const at = Date.parse(m.begin_at ?? "");

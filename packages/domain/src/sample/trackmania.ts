@@ -7,8 +7,16 @@ import {
   driverId,
   mapCup,
 } from "../sources/nadeo.ts";
-import { SAMPLE_NOW, SAMPLE_PROVENANCE, addMinutes, cet, pick, rng, shuffle } from "./kit.ts";
-import type { Rand } from "./kit.ts";
+import {
+  SAMPLE_NOW,
+  SAMPLE_PROVENANCE,
+  addMinutes,
+  cet,
+  pick,
+  rng,
+  shuffle,
+  type Rand,
+} from "./kit.ts";
 
 const p = (handle: string, country: string): Player => ({
   kind: "player",

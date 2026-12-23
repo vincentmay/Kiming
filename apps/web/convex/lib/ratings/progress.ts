@@ -1,5 +1,5 @@
 import { DAY } from "@bearing/domain/days";
-import { REACH } from "./walk";
+import { REACH } from "@bearing/domain/predict";
 
 export const PER_PAGE = 100;
 

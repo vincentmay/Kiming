@@ -20,11 +20,11 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { AGENT_BEFORE } from "./lib/agent";
 import { insertShown, patchShown } from "./lib/store/changes";
 import { ranking } from "./lib/validators";
-import { readDigests } from "./lib/digests";
+import { readDigests, digestsUnder } from "./lib/digests";
 import { DAY } from "@bearing/domain/days";
-import { digestsUnder } from "./lib/digests";
 import { rowOf } from "./lib/rows";
 
 /**
@@ -37,7 +37,6 @@ import { rowOf } from "./lib/rows";
  * each, one a day, so that the history reaches back to early 2024 (`PAST_STANDINGS`).
  */
 
-const AGENT = { "User-Agent": "Bearing (esports schedule viewer)" };
 /** How far down the ranking is kept. */
 const DEPTH = 60;
 
@@ -145,7 +144,7 @@ async function readLineups(
     const team = pick(row.team, teams);
     if (!team || !row.details) continue;
     await new Promise((done) => setTimeout(done, 500));
-    const text = await fetch(detailsUrl(year, row.details), { headers: AGENT })
+    const text = await fetch(detailsUrl(year, row.details), { headers: AGENT_BEFORE })
       .then((r) => (r.ok ? r.text() : ""))
       .catch(() => "");
     const matches = readLineupMatches(text);
@@ -196,7 +195,9 @@ async function pastLineups(ctx: ActionCtx) {
   const date = PAST_STANDINGS.find((d) => !done[`valve:past:${d}`]);
   if (!date) return;
   const { year, file } = standingsOf(date);
-  const response = await fetch(standingsUrl(year, file), { headers: AGENT }).catch(() => null);
+  const response = await fetch(standingsUrl(year, file), { headers: AGENT_BEFORE }).catch(
+    () => null,
+  );
   // Not reached: another day.
   if (!response || (!response.ok && response.status !== 404)) return;
   const rows = response.ok ? readStandings(await response.text()) : [];
@@ -273,7 +274,7 @@ export const sync = internalAction({
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const table = async (year: number, file: string) =>
       readStandings(
-        await fetch(standingsUrl(year, file), { headers: AGENT })
+        await fetch(standingsUrl(year, file), { headers: AGENT_BEFORE })
           .then((r) => (r.ok ? r.text() : ""))
           .catch(() => ""),
       );

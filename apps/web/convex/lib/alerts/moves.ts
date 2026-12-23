@@ -1,7 +1,6 @@
 import { internal } from "../../_generated/api";
 import type { MutationCtx } from "../../_generated/server";
-import { fingerprint } from "../digests";
-import { type Message, TTL } from "./messages";
+import { deviceOf, firstTime, type Message, tagOf, TTL } from "./messages";
 import { vapidKeys } from "./push";
 import { Reader } from "./reader";
 
@@ -38,23 +37,13 @@ export async function alertMoves(
       const devices = await reader.devices(user);
       if (!devices.length) continue;
       const key = `move:${move.id}`;
-      const sent = await ctx.db
-        .query("alerts")
-        .withIndex("by_user_and_key", (q) => q.eq("user", user).eq("key", key))
-        .first();
-      if (sent) continue;
-      await ctx.db.insert("alerts", { user, key, at: now });
+      if (!(await firstTime(ctx, user, key, now))) continue;
       messages.push({
-        devices: devices.map((d) => ({
-          id: d._id,
-          endpoint: d.endpoint,
-          p256dh: d.p256dh,
-          auth: d.auth,
-        })),
+        devices: devices.map(deviceOf),
         title: [game, team.name].filter(Boolean).join(" · "),
         body: `${player.handle} ${move.kind === "join" ? "joined" : "left"} ${team.name}`,
         path: `/team/${encodeURIComponent(team.id)}`,
-        tag: `k${fingerprint(key).replace(/\./g, "")}`,
+        tag: tagOf(key),
         ttl: TTL.moves,
       });
     }

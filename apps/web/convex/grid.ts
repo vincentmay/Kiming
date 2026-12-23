@@ -19,7 +19,6 @@ import {
   seriesQuery,
   titleOf,
 } from "@bearing/domain/grid";
-import { championKeys } from "@bearing/domain/leaguepedia";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -30,11 +29,11 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { fingerprint } from "./lib/digests";
+import { fingerprint, digestOf, setDigest } from "./lib/digests";
+import { championArt } from "./lib/league/champions";
 import { game } from "./lib/validators";
 import { DAY, HOUR } from "@bearing/domain/days";
 import { plain, sameShape } from "./lib/compare";
-import { digestOf, setDigest } from "./lib/digests";
 import { rowOf, usable } from "./lib/rows";
 import { pause } from "./lib/wait";
 
@@ -389,21 +388,6 @@ export const settle = internalMutation({
   },
 });
 
-/** Where the pictures of the champions are filed, by the game's current version. */
-async function art(): Promise<{ patch: string; keys: Map<string, string> } | undefined> {
-  const versions = (await fetch("https://ddragon.leagueoflegends.com/api/versions.json")
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null)) as string[] | null;
-  const patch = Array.isArray(versions) ? versions[0] : undefined;
-  if (!patch) return undefined;
-  const list: unknown = await fetch(
-    `https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/champion.json`,
-  )
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
-  return list ? { patch, keys: championKeys(list) } : undefined;
-}
-
 export const sync = internalAction({
   args: {},
   returns: v.object({ asked: v.number(), changed: v.number(), settled: v.number() }),
@@ -491,7 +475,7 @@ export const sync = internalAction({
     // 3. Each series that is over, read once.
     const over = await ctx.runQuery(internal.grid.due, { now });
     let settled = 0;
-    let pictures: Awaited<ReturnType<typeof art>> | null = null;
+    let pictures: Awaited<ReturnType<typeof championArt>> | null = null;
     try {
       for (const row of over) {
         await pause(1_000);
@@ -515,7 +499,7 @@ export const sync = internalAction({
           continue;
         }
         // Champions' pictures are League's alone.
-        if (state.finished && pictures === null && !row.game) pictures = await art();
+        if (state.finished && pictures === null && !row.game) pictures = await championArt();
         const read = readState(
           state,
           row.teams,

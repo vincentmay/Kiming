@@ -8,7 +8,9 @@ import {
   RECENT,
   type TeamRename,
   joinSuccessors,
+  mondayOf,
   playerEloOf,
+  REACH,
   ratedOf,
   rosterMarksOf,
   strengthOptionsFor,
@@ -26,12 +28,9 @@ import { disciplineId } from "./lib/validators";
 import {
   HISTORY_WEEKS,
   type KeptResult,
-  REACH,
   type Spans,
-  WEEK,
   lineupsBy,
   mergeCopy,
-  mondayOf,
   recentOnly,
   seriesOf,
   shownLeagues,
@@ -39,7 +38,7 @@ import {
   startggOnly,
   walkWeeks,
 } from "./lib/ratings/walk";
-import { DAY, HOUR } from "@bearing/domain/days";
+import { DAY, HOUR, WEEK } from "@bearing/domain/days";
 import { same } from "./lib/compare";
 
 /**
@@ -99,6 +98,9 @@ interface Group {
   cross?: number;
   above?: number;
 }
+
+/** A game's series, as the fit and the walk read them. */
+type Series = ReturnType<typeof seriesOf>["list"];
 
 /** A result as the ratings' copy keeps it. */
 type Copied = KeptResult & { key: string };
@@ -328,6 +330,171 @@ export const recompute = internalAction({
   },
 });
 
+/** A game's strengths, worked out from its series and written, with its groups. */
+async function writeStrengths(
+  ctx: ActionCtx,
+  game: Game,
+  now: number,
+  of: {
+    /** The game's series as played, and with the teams that carry on under a new id joined. */
+    played: Series;
+    list: Series;
+    names: ReturnType<typeof seriesOf>["names"];
+    successors: ReturnType<typeof successorsOf>;
+  },
+): Promise<void> {
+  const { played, list, names, successors } = of;
+  // League middles for League alone (RATINGS.md §11.7); the last two years.
+  const model = strengthsOf(
+    list.filter((r) => r.at >= now - REACH),
+    now,
+    strengthOptionsFor(game),
+  );
+  // The player Elo over every year, blended in (RATINGS-V2.md §11.1).
+  const elo = playerEloOf(list.filter((r) => r.at < now));
+  // A side known only from start.gg counts in the fit, and is not written. The table's
+  // rules place the rest (RATINGS-V2.md §11.3): active windows and the roster core.
+  const rows: Rated[] = ratedOf(game, model, names, now, {
+    placeable: (team) => !startggOnly(team),
+    elo,
+    marks: rosterMarksOf(game, list, now),
+  });
+  const all = [...rows, ...successorRows(rows, recentOnly(successors, played, now), names)].filter(
+    (r) => !startggOnly(r.team),
+  );
+  await inBatches(all, WRITE, (ratings) =>
+    ctx.runMutation(internal.ratings.putRatings, { ratings }),
+  );
+  const groups = await groupsOf(ctx, game, model, all, now);
+  await ctx.runMutation(internal.ratings.putGroups, { game, groups, prune: true });
+}
+
+/** A game's groups: its tiers, and the leagues the Leagues ranking shows. */
+async function groupsOf(
+  ctx: ActionCtx,
+  game: Game,
+  model: ReturnType<typeof strengthsOf>,
+  all: Rated[],
+  now: number,
+): Promise<Group[]> {
+  // Each tier's middle, how many teams play mostly at it, and its best.
+  const middles = model.middles();
+  const groups: Group[] = TIERS.map((tier) => {
+    const own = all.filter((r) => model.homeTier(r.team) === tier && now - r.lastPlayed <= RECENT);
+    const placed = own.filter((r) => r.rank).sort((x, y) => x.rank! - y.rank!);
+    return {
+      key: `tier:${tier}`,
+      kind: "tier" as const,
+      rating: Math.round(middles[tier].rating),
+      deviation: Math.round(middles[tier].deviation),
+      teams: own.length,
+      best: placed.slice(0, 3).map((r) => r.team),
+    };
+  });
+  // The leagues the Leagues ranking shows (§11.6; League only), named as the results name
+  // them. A league that no longer passes the gate is taken out.
+  const shown = shownLeagues(model, now);
+  if (shown.length) {
+    const named: { key: string; name: string; image?: string }[] = await ctx.runQuery(
+      internal.ratings.leaguesOf,
+      { game },
+    );
+    for (const l of shown) {
+      const kept = named.find((n) => n.key === l.key);
+      groups.push({
+        key: l.key,
+        kind: "league",
+        rating: Math.round(l.rating),
+        deviation: Math.round(l.deviation),
+        teams: l.teams.length,
+        best: l.teams.slice(0, 20),
+        name: kept?.name ?? l.key,
+        ...(kept?.image && { image: kept.image }),
+        rank: l.rank,
+        tier: l.tier,
+        cross: Math.round(l.cross),
+        ...(l.above !== undefined && { above: Math.round(l.above * 1000) / 1000 }),
+      });
+    }
+  }
+  return groups;
+}
+
+/**
+ * Once a week, the history of the week's days and the week's series. A new model's history is
+ * walked afresh, the old one's taken out first (RATINGS-V2.md §9.3).
+ */
+async function walkOn(
+  ctx: ActionCtx,
+  game: Game,
+  list: Series,
+  of: { started: number; kept: Meta | undefined; walking: boolean; firstSeason?: number },
+): Promise<void> {
+  const { started, kept, walking, firstSeason } = of;
+  const monday = mondayOf(started);
+  const model = historyModelOf(strengthOptionsFor(game));
+  const stale = !walking && kept?.week !== undefined && kept.model !== model;
+  if (stale) {
+    const groups = await ctx.runQuery(api.ratings.groups, { game });
+    // The walk below counts this year's season again from its start (`walkWeeks` counts the
+    // whole years from its first Monday on, which is this one).
+    await dropHistoryOf(
+      ctx,
+      game,
+      [
+        ...TIERS.map((t) => `group:${game}:tier:${t}`),
+        ...groups.map((g) => `group:${game}:${g.key}`),
+      ],
+      String(new Date(monday).getUTCFullYear()),
+    );
+  }
+  if (kept?.week === monday && !stale) return;
+  const first = kept?.week === undefined || stale;
+  const start = monday - (HISTORY_WEEKS - 1) * WEEK;
+  const from = first
+    ? Math.min(start, mondayOf(Date.UTC(new Date(monday).getUTCFullYear(), 0, 1)))
+    : kept.week!;
+  const seasons = first ? from : firstSeason;
+  const walked = walkWeeks(game, list, {
+    from,
+    to: monday,
+    // A walk that carries on: every day after the Monday it starts from, walked before.
+    keep: first ? start : Math.max(from + DAY, start),
+    seasons: seasons ?? -Infinity,
+    until: started + BUDGET,
+  });
+  // A key's points together, still in order of time: its row is written once, not once for
+  // every batch that has one of its days.
+  const points = walked.points
+    .filter((p) => !startggOnly(p.key))
+    .sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+  await inBatches(points, POINTS, (points) =>
+    ctx.runMutation(internal.ratings.putHistory, { game, points, model }),
+  );
+  const deltas = walked.seasons.filter((s) => !startggOnly(s.team));
+  await inBatches(deltas, WRITE, (seasons) =>
+    ctx.runMutation(internal.ratings.putSeasons, { game, seasons }),
+  );
+  const recent = walked.recent.filter((r) => !startggOnly(r.team));
+  await inBatches(recent, WRITE, (recent) =>
+    ctx.runMutation(internal.ratings.putRecent, { game, recent }),
+  );
+  // The line-ups' file is left as it is: the daily job may have written a newer one since
+  // this run read it, which writing this one back would delete.
+  await ctx.runMutation(internal.ratings.putMeta, {
+    key: game,
+    at: started,
+    week: walked.through,
+    model,
+  });
+  if (walked.through < monday)
+    await ctx.scheduler.runAfter(0, internal.ratingsNode.rate, {
+      game,
+      walking: true,
+      ...(seasons !== undefined && { seasons }),
+    });
+}
+
 /**
  * One game's ratings (`recompute`): its strengths from all its results, written with its groups;
  * then, once a week, its history and seasons. A walk through many weeks (the first, half a year
@@ -345,11 +512,9 @@ export const rate = internalAction({
   returns: v.null(),
   handler: async (ctx, { game, walking, seasons: firstSeason }) => {
     const started = Date.now();
-    const now = started;
-    const monday = mondayOf(now);
     const metas: Meta[] = await ctx.runQuery(internal.ratings.meta, {});
     const kept = metas.find((m) => m.key === game);
-    if (walking && kept?.week === monday) return null;
+    if (walking && kept?.week === mondayOf(started)) return null;
     const file = kept?.file;
     let spans: Spans = {};
     if (file) {
@@ -359,151 +524,18 @@ export const rate = internalAction({
     const lineupAt = lineupsBy(spans);
     spans = {};
 
-    {
-      // start.gg's sets count only once switched on, after the backtest of RATINGS.md §15.
-      const startgg = process.env.STARTGG_RATINGS === "on";
-      const stored = await resultsOf(ctx, game, metas, started, !!walking);
-      const { list: played, names } = seriesOf(stored, lineupAt, { startgg });
-      // RATINGS-V2.md §5.5: a team that carries on under a new id is rated as one with it, by
-      // its line-ups and, for League, by Leaguepedia's renames (`leaguepedia.renames`).
-      const successors = successorsOf(game, played, await renamesOf(ctx, game, metas));
-      const list = joinSuccessors(played, successors);
+    // start.gg's sets count only once switched on, after the backtest of RATINGS.md §15.
+    const startgg = process.env.STARTGG_RATINGS === "on";
+    const stored = await resultsOf(ctx, game, metas, started, !!walking);
+    const { list: played, names } = seriesOf(stored, lineupAt, { startgg });
+    // RATINGS-V2.md §5.5: a team that carries on under a new id is rated as one with it, by
+    // its line-ups and, for League, by Leaguepedia's renames (`leaguepedia.renames`).
+    const successors = successorsOf(game, played, await renamesOf(ctx, game, metas));
+    const list = joinSuccessors(played, successors);
 
-      // A run that goes on with the walk leaves the strengths as the run before it wrote them.
-      if (!walking) {
-        // League middles for League alone (RATINGS.md §11.7); the last two years.
-        const model = strengthsOf(
-          list.filter((r) => r.at >= now - REACH),
-          now,
-          strengthOptionsFor(game),
-        );
-        // The player Elo over every year, blended in (RATINGS-V2.md §11.1).
-        const elo = playerEloOf(list.filter((r) => r.at < now));
-        // A side known only from start.gg counts in the fit, and is not written. The table's
-        // rules place the rest (RATINGS-V2.md §11.3): active windows and the roster core.
-        const rows: Rated[] = ratedOf(game, model, names, now, {
-          placeable: (team) => !startggOnly(team),
-          elo,
-          marks: rosterMarksOf(game, list, now),
-        });
-        const all = [
-          ...rows,
-          ...successorRows(rows, recentOnly(successors, played, now), names),
-        ].filter((r) => !startggOnly(r.team));
-        await inBatches(all, WRITE, (ratings) =>
-          ctx.runMutation(internal.ratings.putRatings, { ratings }),
-        );
-
-        // Each tier's middle, how many teams play mostly at it, and its best.
-        const middles = model.middles();
-        const groups: Group[] = TIERS.map((tier) => {
-          const own = all.filter(
-            (r) => model.homeTier(r.team) === tier && now - r.lastPlayed <= RECENT,
-          );
-          const placed = own.filter((r) => r.rank).sort((x, y) => x.rank! - y.rank!);
-          return {
-            key: `tier:${tier}`,
-            kind: "tier" as const,
-            rating: Math.round(middles[tier].rating),
-            deviation: Math.round(middles[tier].deviation),
-            teams: own.length,
-            best: placed.slice(0, 3).map((r) => r.team),
-          };
-        });
-        // The leagues the Leagues ranking shows (§11.6; League only), named as the results name
-        // them. A league that no longer passes the gate is taken out.
-        const shown = shownLeagues(model, now);
-        if (shown.length) {
-          const named: { key: string; name: string; image?: string }[] = await ctx.runQuery(
-            internal.ratings.leaguesOf,
-            { game },
-          );
-          for (const l of shown) {
-            const kept = named.find((n) => n.key === l.key);
-            groups.push({
-              key: l.key,
-              kind: "league",
-              rating: Math.round(l.rating),
-              deviation: Math.round(l.deviation),
-              teams: l.teams.length,
-              best: l.teams.slice(0, 20),
-              name: kept?.name ?? l.key,
-              ...(kept?.image && { image: kept.image }),
-              rank: l.rank,
-              tier: l.tier,
-              cross: Math.round(l.cross),
-              ...(l.above !== undefined && { above: Math.round(l.above * 1000) / 1000 }),
-            });
-          }
-        }
-        await ctx.runMutation(internal.ratings.putGroups, { game, groups, prune: true });
-      }
-
-      // Once a week, the history of the week's days and the week's series. A new model's history
-      // is walked afresh, the old one's taken out first (RATINGS-V2.md §9.3).
-      const model = historyModelOf(strengthOptionsFor(game));
-      const stale = !walking && kept?.week !== undefined && kept.model !== model;
-      if (stale) {
-        const groups = await ctx.runQuery(api.ratings.groups, { game });
-        // The walk below counts this year's season again from its start (`walkWeeks` counts the
-        // whole years from its first Monday on, which is this one).
-        await dropHistoryOf(
-          ctx,
-          game,
-          [
-            ...TIERS.map((t) => `group:${game}:tier:${t}`),
-            ...groups.map((g) => `group:${game}:${g.key}`),
-          ],
-          String(new Date(monday).getUTCFullYear()),
-        );
-      }
-      if (kept?.week !== monday || stale) {
-        const first = kept?.week === undefined || stale;
-        const start = monday - (HISTORY_WEEKS - 1) * WEEK;
-        const from = first
-          ? Math.min(start, mondayOf(Date.UTC(new Date(monday).getUTCFullYear(), 0, 1)))
-          : kept.week!;
-        const seasons = first ? from : firstSeason;
-        const walked = walkWeeks(game, list, {
-          from,
-          to: monday,
-          // A walk that carries on: every day after the Monday it starts from, walked before.
-          keep: first ? start : Math.max(from + DAY, start),
-          seasons: seasons ?? -Infinity,
-          until: started + BUDGET,
-        });
-        // A key's points together, still in order of time: its row is written once, not once for
-        // every batch that has one of its days.
-        const points = walked.points
-          .filter((p) => !startggOnly(p.key))
-          .sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
-        await inBatches(points, POINTS, (points) =>
-          ctx.runMutation(internal.ratings.putHistory, { game, points, model }),
-        );
-        const deltas = walked.seasons.filter((s) => !startggOnly(s.team));
-        await inBatches(deltas, WRITE, (seasons) =>
-          ctx.runMutation(internal.ratings.putSeasons, { game, seasons }),
-        );
-        const recent = walked.recent.filter((r) => !startggOnly(r.team));
-        await inBatches(recent, WRITE, (recent) =>
-          ctx.runMutation(internal.ratings.putRecent, { game, recent }),
-        );
-        // The line-ups' file is left as it is: the daily job may have written a newer one since
-        // this run read it, which writing this one back would delete.
-        await ctx.runMutation(internal.ratings.putMeta, {
-          key: game,
-          at: now,
-          week: walked.through,
-          model,
-        });
-        if (walked.through < monday)
-          await ctx.scheduler.runAfter(0, internal.ratingsNode.rate, {
-            game,
-            walking: true,
-            ...(seasons !== undefined && { seasons }),
-          });
-      }
-    }
+    // A run that goes on with the walk leaves the strengths as the run before it wrote them.
+    if (!walking) await writeStrengths(ctx, game, started, { played, list, names, successors });
+    await walkOn(ctx, game, list, { started, kept, walking: !!walking, firstSeason });
     return null;
   },
 });
