@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAtlas, useFollow } from "~/data/world/atlas";
 import { usePickInSight } from "~/ui/tabs";
 import { GameIcon } from "~/parts/marks/game";
+import { keep, kept } from "~/viewer/device";
 
 /** The game the viewer narrowed Live and the schedule to, kept on this device. */
 const GAME = "kiming.live.game";
@@ -13,21 +14,10 @@ const GAME = "kiming.live.game";
  * and on the schedule: whoever follows only Counter-Strike says so once.
  */
 export function useGame(): [string | undefined, (game: string | undefined) => void] {
-  const [game, setGame] = useState<string | undefined>(() => {
-    try {
-      return localStorage.getItem(GAME) ?? undefined;
-    } catch {
-      return undefined;
-    }
-  });
+  const [game, setGame] = useState<string | undefined>(() => kept(GAME) ?? undefined);
   const pick = (next: string | undefined) => {
     setGame(next);
-    try {
-      if (next) localStorage.setItem(GAME, next);
-      else localStorage.removeItem(GAME);
-    } catch {
-      // Not remembered: it still holds while the page is open.
-    }
+    keep(GAME, next || null);
   };
   return [game, pick];
 }

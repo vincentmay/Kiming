@@ -46,6 +46,13 @@ export class Atlas {
     for (const d of world.allDisciplines ?? world.disciplines) this.disciplineById.set(d.id, d);
   }
 
+  /** The same world with these teams and players put in, where it lacks them. */
+  with(competitors: Competitor[]): Atlas {
+    const missing = competitors.filter((c) => !this.competitorById.has(c.id));
+    if (!missing.length) return this;
+    return new Atlas({ ...this.world, competitors: [...this.world.competitors, ...missing] });
+  }
+
   discipline(id: DisciplineId): Discipline {
     const d = this.disciplineById.get(id);
     if (!d) throw new Error(`Unknown discipline ${id}`);

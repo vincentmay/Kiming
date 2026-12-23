@@ -1,10 +1,4 @@
-import {
-  Atlas,
-  type CareerEvent,
-  type CareerSpan,
-  type Competitor,
-  type DisciplineId,
-} from "@bearing/domain";
+import { Atlas, type CareerEvent, type CareerSpan, type DisciplineId } from "@bearing/domain";
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -17,13 +11,6 @@ import { reader } from "./backend";
  * same as having nothing, so that a page never breaks over a part it can do without. Nothing is
  * asked twice.
  */
-
-/** The teams a career names that the world does not have yet, put in for their marks and links. */
-function withPeople(atlas: Atlas, competitors: Competitor[]): Atlas {
-  const missing = competitors.filter((c) => !atlas.competitor(c.id));
-  if (!missing.length) return atlas;
-  return new Atlas({ ...atlas.world, competitors: [...atlas.world.competitors, ...missing] });
-}
 
 export interface LeagueCareer {
   /** The player's page on Leaguepedia, for the credit. */
@@ -58,7 +45,7 @@ export function useLeagueCareer(
         page: data.page,
         spans: data.spans,
         events: data.events,
-        atlas: withPeople(atlas, data.competitors),
+        atlas: atlas.with(data.competitors),
       },
       loading: false,
     };

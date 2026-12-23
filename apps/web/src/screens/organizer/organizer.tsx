@@ -18,8 +18,9 @@ import { WaitingList } from "~/ui/waiting";
 import { type Board, useBoard } from "~/view/board";
 import { keepsResults } from "~/view/match";
 import { usePrefs } from "~/viewer/prefs";
-import { ByYear, EventRow, markOf, today } from "./events";
+import { ByYear, EventRow, markOf } from "./events";
 import { mostWins, MostWins } from "./most-wins";
+import { isoDay } from "@bearing/domain/days";
 
 /** A way into an event is no title: whoever comes through a qualifier has won nothing yet. */
 const isQualifier = (e: HostedEvent) => /\bqualif|\b(open|closed)\s+q\w*\b/i.test(e.name);
@@ -65,7 +66,7 @@ export function OrganizerPage({ organizerId }: { organizerId: string }) {
     );
   const games = [...new Set(events.map((e) => e.discipline))];
   const listed = game === "all" ? events : events.filter((e) => e.discipline === game);
-  const day = today(own.now);
+  const day = isoDay(own.now);
   const now = listed.filter((e) => e.end >= day).reverse();
   const past = listed.filter((e) => e.end < day);
   const mixed = game === "all" && games.length > 1;

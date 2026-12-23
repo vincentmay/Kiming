@@ -1,5 +1,5 @@
 import { embedOf, formatPoints, type GameResult, type Match, seriesScore } from "@bearing/domain";
-import { broadcastOf } from "~/parts/streams/stream";
+import { broadcastOf, host } from "~/parts/streams/stream";
 import type { MatchView } from "~/view/match";
 
 /*
@@ -25,10 +25,6 @@ export function chessResult(game: GameResult | undefined): string | undefined {
 }
 
 // ---- Team games and races ----
-
-function host(): string {
-  return typeof location === "undefined" ? "localhost" : location.hostname;
-}
 
 /**
  * The player for a match's main broadcast at a width, muted or not, or undefined where it

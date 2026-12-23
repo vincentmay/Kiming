@@ -22,7 +22,7 @@ import {
   withPeople,
 } from "./lib/rosters/read";
 import { placesOf, squadOf, squadsFromWiki } from "./lib/rosters/squads";
-import { fromWiki, TEAM_ASKED, teamRef, touchedTeam } from "./lib/rosters/wiki";
+import { fromWiki, TEAM_ASKED, teamRef, type WikiTeam } from "./lib/rosters/wiki";
 import { competitorOf, rowOf, usable } from "./lib/rows";
 import { putLineups } from "./lib/store/lineups";
 import { careerEvent, careerSpan, competitor, lineupFields } from "./lib/validators";
@@ -236,7 +236,7 @@ export const daily = internalAction({
   handler: async (ctx) => {
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     let moved: string[] = [];
-    let touched: Infer<typeof touchedTeam>[] = [];
+    let touched: WikiTeam[] = [];
     try {
       ({ pages: moved, teams: touched } = await fromWiki(ctx));
     } catch (error) {

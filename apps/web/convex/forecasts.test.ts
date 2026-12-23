@@ -9,7 +9,6 @@ import {
   DRIFT,
   forecastOf,
   teamChance,
-  mondayOf,
 } from "@bearing/domain/predict";
 import type { Rated } from "@bearing/domain/rating";
 import { convexTest } from "convex-test";
@@ -17,7 +16,7 @@ import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import { endOf } from "./lib/ratings/forecasts";
 import schema from "./schema";
-import { DAY } from "@bearing/domain/days";
+import { DAY, mondayOf } from "@bearing/domain/days";
 
 /**
  * The chances kept as matches begin and scored once they end (`forecasts.ts`): kept once and

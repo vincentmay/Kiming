@@ -20,6 +20,7 @@ import { competitorOf } from "../rows";
 import { ask } from "../league/leaguepedia";
 import { squad, squadMember, squadMove } from "../validators";
 import { pause } from "../wait";
+import type { WikiTeam } from "./wiki";
 
 const BREATH = 3000;
 
@@ -31,15 +32,6 @@ export const STALE_DAYS = 7;
 
 /** The day each team was last asked, by Kiming's id. */
 export const ASKED = "lpsquad:";
-
-export const teamRef = v.object({
-  id: v.string(),
-  name: v.string(),
-  short: v.string(),
-  wiki: v.string(),
-});
-
-export type TeamRef = Infer<typeof teamRef>;
 
 /** Kiming's ids for the people a squad names: the team's own players first, then by name. */
 export async function withIds(ctx: MutationCtx, s: Squad): Promise<Squad> {
@@ -89,10 +81,10 @@ async function askAll<T>(address: (offset: number) => string): Promise<T[] | nul
  * The squads of up to three batches of League teams, those the wiki's changes touched first
  * (`touched`). A batch whose three answers did not all come is left for another day.
  */
-export async function squadsFromWiki(ctx: ActionCtx, touched: TeamRef[]): Promise<void> {
+export async function squadsFromWiki(ctx: ActionCtx, touched: WikiTeam[]): Promise<void> {
   const today = isoDay(Date.now());
   const since = squadSince(today);
-  const queue: TeamRef[] = await ctx.runQuery(internal.squads.squadState, {
+  const queue: WikiTeam[] = await ctx.runQuery(internal.squads.squadState, {
     touched,
     count: BATCHES * SQUAD_TEAMS,
     today,

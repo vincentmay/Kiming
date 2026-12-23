@@ -16,7 +16,8 @@ import jpeg from "jpeg-js";
 import satori from "satori";
 import type { ShareCard, ShareFace, ShareFact, SharePlace } from "./types";
 import { FONTS, LOCKUP, LOCKUP_RATIO } from "./assets";
-import { type SkyLight, cardSky } from "./sky";
+import type { Light } from "../../../src/ui/sky/nebula";
+import { cardSky } from "./sky";
 
 export const WIDTH = 1200;
 export const HEIGHT = 630;
@@ -513,7 +514,7 @@ export async function picture(url: string | undefined): Promise<string | undefin
 }
 
 /** Where the faces' light falls in the sky: where the layouts above put the faces. */
-function lightsOf(card: ShareCard, pictures: Pics): SkyLight[] {
+function lightsOf(card: ShareCard, pictures: Pics): Light[] {
   const reach = 560;
   if (card.sides)
     return card.sides.slice(0, 2).map((f, i) => {

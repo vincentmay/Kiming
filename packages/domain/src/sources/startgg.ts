@@ -4,6 +4,7 @@ import { winnerOf } from "../derive.ts";
 import { teamColors } from "./colors.ts";
 import { isTeam } from "./leaguepedia.ts";
 import { HOUR } from "../days.ts";
+import { teamLettersOf } from "../words.ts";
 
 /**
  * Rocket League brackets from start.gg, mapped into the canonical model. Nothing here fetches
@@ -246,16 +247,6 @@ const setId = (id: string | number) => `sgg-set-${id}`;
 const seconds = (at: number) => new Date(at * 1000).toISOString().replace(/\.\d+Z$/, "Z");
 const day = (at: number) => seconds(at).slice(0, 10);
 
-/** Letters as they are typed without their marks, lower case, nothing but letters and digits. */
-function plain(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\b(team|esports?|gaming|club)\b/g, "")
-    .replace(/[^a-z0-9]/g, "");
-}
-
 export interface KnownTeam {
   id: string;
   name: string;
@@ -268,17 +259,17 @@ export interface KnownTeam {
  * written as that team without a second look: "G2 Stride" is not G2.
  */
 export function knownTeam(name: string, teams: KnownTeam[]): KnownTeam | undefined {
-  const key = plain(name);
+  const key = teamLettersOf(name);
   if (key.length < 2) return undefined;
   return (
-    teams.find((t) => plain(t.name) === key) ??
-    teams.find((t) => plain(t.short) === key && key.length <= 5)
+    teams.find((t) => teamLettersOf(t.name) === key) ??
+    teams.find((t) => teamLettersOf(t.short) === key && key.length <= 5)
   );
 }
 
 /** A team only start.gg knows, by its name, so that the same name is one team across events. */
 function teamIdOf(name: string): string {
-  return `sgg-team-${plain(name) || "unknown"}`;
+  return `sgg-team-${teamLettersOf(name) || "unknown"}`;
 }
 
 function newTeam(name: string): Team {

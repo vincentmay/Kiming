@@ -138,3 +138,50 @@ export function rounded(r: Rated): Rated {
     ...(r.into && { into: { team: r.into.team, name: r.into.name } }),
   };
 }
+
+/** A group a game's rankings show: a tier, or a league (RATINGS.md §11.6). */
+export interface RatingGroup {
+  key: string;
+  kind: "tier" | "league";
+  rating: number;
+  deviation: number;
+  /** Teams of the group seen within half a year. */
+  teams: number;
+  /** Its best teams, best first: a tier's placed three; a league's usual teams. */
+  best: string[];
+  /** A league's (RATINGS.md §11.6): its name and picture, place among the shown leagues, usual
+   * tier, maps against other leagues, and the chance it stands above the next one down. */
+  name?: string;
+  image?: string;
+  rank?: number;
+  tier?: string;
+  cross?: number;
+  above?: number;
+}
+
+/** One series of a team against what its rating said. */
+export interface RecentSeries {
+  at: number;
+  opponent: string;
+  /** 1 won, 0 lost, 0.5 drawn. */
+  won: number;
+  /** The chance it was given before the series (a draw counting half). */
+  p: number;
+}
+
+/** A team's latest season against its strength (RATINGS.md §9.3). */
+export interface SeasonRating {
+  season: string;
+  /** The Monday up to which its series are counted. */
+  through: number;
+  played: number;
+  /** A draw counts half. */
+  won: number;
+  /** Wins the chances before each series added up to. */
+  expected: number;
+  /** How far won − expected may stray by luck alone (one standard deviation). */
+  noise: number;
+  /** The average strength of the opponents faced, as they stood before each series. */
+  schedule: number;
+  peak?: { at: number; rating: number };
+}

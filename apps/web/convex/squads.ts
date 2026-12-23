@@ -3,9 +3,10 @@ import { DAY, isoDay } from "@bearing/domain/days";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { sameShape } from "./lib/compare";
 import { digestsUnder, setDigest } from "./lib/digests";
-import { ASKED, STALE_DAYS, teamRef, type TeamRef, withIds } from "./lib/rosters/squads";
+import { ASKED, STALE_DAYS, withIds } from "./lib/rosters/squads";
 import { competitorOf, rowOf } from "./lib/rows";
 import { squad } from "./lib/validators";
+import { type WikiTeam, wikiTeam } from "./lib/rosters/wiki";
 
 /**
  * A League team's roster as it stands now, from Leaguepedia: who is in it, in what role and
@@ -33,14 +34,14 @@ import { squad } from "./lib/validators";
  * lately never asked, then those asked more than a week ago, the longest ago first.
  */
 export const squadState = internalQuery({
-  args: { touched: v.array(teamRef), count: v.number(), today: v.string() },
-  returns: v.array(teamRef),
+  args: { touched: v.array(wikiTeam), count: v.number(), today: v.string() },
+  returns: v.array(wikiTeam),
   handler: async (ctx, { touched, count, today }) => {
     const asked = await digestsUnder(ctx, ASKED, 4000);
     const when = new Map(asked.map((r) => [r.key.slice(ASKED.length), r.hash]));
-    const out: TeamRef[] = [];
+    const out: WikiTeam[] = [];
     const seen = new Set<string>();
-    const add = (t: TeamRef) => {
+    const add = (t: WikiTeam) => {
       if (seen.has(t.id) || out.length >= count) return;
       seen.add(t.id);
       out.push(t);
@@ -51,7 +52,7 @@ export const squadState = internalQuery({
     const named = await digestsUnder(ctx, "league:", 4000);
     const events = named.sort((a, b) => b.hash.localeCompare(a.hash)).slice(0, 40);
     const stale = isoDay(Date.parse(`${today}T00:00:00Z`) - STALE_DAYS * DAY);
-    const waiting: { t: TeamRef; day: string }[] = [];
+    const waiting: { t: WikiTeam; day: string }[] = [];
     for (const { key } of events) {
       const event = await rowOf(ctx, "tournaments", key.slice("league:".length));
       for (const id of event?.doc.participantIds ?? []) {

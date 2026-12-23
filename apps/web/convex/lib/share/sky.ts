@@ -7,20 +7,8 @@
 // composited the same way. Nothing here touches the store.
 import { Resvg } from "@resvg/resvg-wasm";
 import { deflateSync } from "node:zlib";
-import { skyColours } from "../../../src/ui/sky/nebula";
+import { type Light, skyColours } from "../../../src/ui/sky/nebula";
 import { skyCard, skyForm } from "../../../src/ui/sky/drawing";
-
-/** A source of colour: the centre of a face, how far its colour reaches, how strong it is. */
-export interface SkyLight {
-  x: number;
-  y: number;
-  /** Reach, in pixels. */
-  r: number;
-  color: string;
-  a: number;
-  /** The radius of the face: its colour leaves that much clear around the centre. */
-  k: number;
-}
 
 /** The canvas is drawn smaller than the card and stretched, as in the app. */
 const SCALE = 0.6;
@@ -77,7 +65,7 @@ function fbm(x: number, y: number): number {
 function nebula(
   width: number,
   height: number,
-  lights: SkyLight[],
+  lights: Light[],
   hour: number,
   seed: number,
 ): Float32Array {
@@ -291,7 +279,7 @@ function baseOf(width: number, height: number, hour: number, seed: number): Floa
 export function cardSky(
   width: number,
   height: number,
-  lights: SkyLight[],
+  lights: Light[],
   { hour = 22.5, seed = 7 } = {},
 ): string {
   const base = baseOf(width, height, hour, seed);

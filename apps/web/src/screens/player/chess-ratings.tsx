@@ -5,6 +5,7 @@ import { useFidePlayer, useFideTop } from "~/data/fide";
 import { withheldOf } from "~/viewer/hidden-scores";
 import { useAtlas } from "~/data/world/atlas";
 import { AboutRatings } from "~/parts/ratings/about";
+import { SPEED_NAME } from "~/view/time-control";
 
 /**
  * A chess player's ratings side by side (RATINGS-V2.md §8.3, §8.6–8.7): FIDE's three lists, and
@@ -29,7 +30,6 @@ function LiveChange({ change }: { change: number }) {
   );
 }
 
-const LABEL: Record<Speed, string> = { standard: "Classical", rapid: "Rapid", blitz: "Blitz" };
 const MONTH = new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" });
 
 function useSpeeds(id: string, now: number) {
@@ -122,7 +122,7 @@ export function ChessRatings({ id, now }: { id: string; now: number }) {
           const since = r.idle ? 0 : r.change;
           return (
             <div key={r.speed} data-idle={r.idle ? "" : undefined}>
-              <dt>{LABEL[r.speed]}</dt>
+              <dt>{SPEED_NAME[r.speed]}</dt>
               <dd>
                 <b>{since ? Math.round(r.live!) : (r.fideValue ?? Math.round(r.live!))}</b>
                 {since ? <LiveChange change={since} /> : null}

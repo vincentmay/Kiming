@@ -1,31 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { type Match, PLATFORM_NAME } from "@bearing/domain";
 import { useAtlas } from "~/data/world/atlas";
 import { fact, Meta } from "~/ui/facts";
+import { useWidth } from "~/ui/width";
 import { nameOf as pageName } from "~/view/trail";
 import { PlatformMark } from "./platform-mark";
 import { StopUnplayable, subscribe, usePlaying, watch, type Watching } from "./playing";
 import { drawnByPage, mainOf, offersWatch, onPage, playable, viewerLanguage } from "./stream";
-
-/** The width of an element, kept up to date. */
-function useWidth<T extends HTMLElement>(): [(el: T | null) => void, number] {
-  // The element is state, not a ref: it is measured whenever it appears, which may be long after
-  // the component around it does.
-  const [el, setEl] = useState<T | null>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [el]);
-  return [setEl, width];
-}
-
-// ---- The player ----
 
 /**
  * A player in the page, 16 by 9, loaded the moment it is shown. Nothing is laid over it: the
@@ -105,7 +88,7 @@ export function MatchPlayer({ match, now: clock }: { match: Match; now: number }
   const now = usePlaying();
   const prefer = viewerLanguage();
   const watching = now?.matchId === matchId ? now : null;
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, width] = useWidth();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     onPage(matchId, 1);
@@ -154,7 +137,7 @@ export function WatchDock() {
   // Whether the match's own page draws it, read again with every change of what is open.
   const elsewhere = useSyncExternalStore(subscribe, drawnByPage, () => false);
   const watching = now && !elsewhere ? now : null;
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, width] = useWidth();
   const fits = !!watching && width > 0 && !!playable(watching.item, width);
   return (
     <div ref={ref} className="bx-w-dock" data-on={fits ? "" : undefined}>

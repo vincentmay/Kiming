@@ -2,7 +2,7 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useState } from "react";
-import { Atlas, type Match, type World } from "@bearing/domain";
+import { Atlas, type Match, type World, bareName } from "@bearing/domain";
 import { inParts, reader } from "~/data/backend";
 import { rawOf } from "~/viewer/hidden-scores";
 import { api } from "../../../convex/_generated/api";
@@ -86,12 +86,6 @@ function allArchived(results: { data?: Archived; isPending: boolean }[]): {
 
 const NONE: string[] = [];
 
-const bare = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
 /** Finds an event by the name a source gives it, in the whole store: asked only when called. */
 export function useEventNamed(): (name: string, game: string) => Promise<string | undefined> {
   const client = useQueryClient();
@@ -101,9 +95,9 @@ export function useEventNamed(): (name: string, game: string) => Promise<string 
       const { tournaments } = await client.fetchQuery(
         convexQuery(api.world.search, { text: name.toLowerCase() }),
       );
-      const is = bare(name);
+      const is = bareName(name);
       return tournaments.find(
-        (t) => t.discipline === game && (bare(t.name) === is || bare(t.short) === is),
+        (t) => t.discipline === game && (bareName(t.name) === is || bareName(t.short) === is),
       )?.id;
     } catch {
       return undefined;

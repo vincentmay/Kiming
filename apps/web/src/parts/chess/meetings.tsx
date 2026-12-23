@@ -5,9 +5,9 @@ import { hintGame, shownName, usePlayerHistory } from "~/data/history";
 import type { Meeting } from "~/data/meetings";
 import { eventName, longDay } from "~/view/history-days";
 import { Meta } from "~/ui/facts";
+import { unusualPace } from "~/view/time-control";
 
 const MAX = 5;
-const SPEEDS: Record<string, string> = { r: "Rapid", b: "Blitz" };
 
 /** The archive may date a game by the first day of its event: this near, it is the same event. */
 const SAME_EVENT = 10;
@@ -135,7 +135,7 @@ function Game({ g, me, them }: { g: HistoryGame; me: string; them: string }) {
           {w} – {b}
         </b>
         <small>
-          {[longDay(g.day), SPEEDS[g.speed], eventName(g.event)].filter(Boolean).join(" · ")}
+          {[longDay(g.day), unusualPace(g.speed), eventName(g.event)].filter(Boolean).join(" · ")}
         </small>
       </span>
       <i />

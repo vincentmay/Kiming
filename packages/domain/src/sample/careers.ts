@@ -1,5 +1,12 @@
 import type { DisciplineId, Stint, World } from "../model.ts";
-import { type Current, type Dated, type Played, type Tenure, mergeTenures } from "../rosters.ts";
+import {
+  type Current,
+  type Dated,
+  type Played,
+  type Tenure,
+  mergeTenures,
+  isBackroom,
+} from "../rosters.ts";
 import { SAMPLE_NOW } from "./kit.ts";
 import { DAY, isoDay } from "../days.ts";
 
@@ -109,7 +116,7 @@ function evidenceOf(
   spells: Spell[],
   today: string,
 ): { played: Played[]; dated: Dated[] } {
-  const playing = spells.filter((s) => !/coach|manager|analyst/i.test(s.role));
+  const playing = spells.filter((s) => !isBackroom(s.role));
   const start = playing.reduce((min, s) => (s.from < min ? s.from : min), today);
   const played: Played[] = [];
   const on = (d: string) => playing.filter((s) => s.from <= d && (!s.to || s.to >= d));

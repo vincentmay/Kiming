@@ -56,13 +56,6 @@ function sampleQuery(world: World) {
   });
 }
 
-/** The teams and players the history names that the world does not have yet, put in. */
-function withPeople(atlas: Atlas, competitors: Competitor[]): Atlas {
-  const missing = competitors.filter((c) => !atlas.competitor(c.id));
-  if (!missing.length) return atlas;
-  return new Atlas({ ...atlas.world, competitors: [...atlas.world.competitors, ...missing] });
-}
-
 /** A bundle from the sample's history: some stretches, and the players' others around them. */
 function sampleBundle(all: Tenure[] | undefined, pick: (t: Tenure) => boolean): Bundle {
   if (!all) return NONE;
@@ -102,7 +95,7 @@ export function useTeamHistory(atlas: Atlas, team: string | undefined): TeamHist
     return {
       tenures: bundle.main,
       moves: movesOf(bundle.main, bundle.around),
-      atlas: withPeople(atlas, bundle.competitors),
+      atlas: atlas.with(bundle.competitors),
       squad: bundle.squad ?? null,
       loading: reader ? !data : !all,
     };
@@ -125,7 +118,7 @@ export function useCareer(
     const bundle = reader ? (data ?? NONE) : sampleBundle(all, (t) => t.player === player);
     return {
       tenures: careerOf(bundle.main),
-      atlas: withPeople(atlas, bundle.competitors),
+      atlas: atlas.with(bundle.competitors),
       places: bundle.places ?? [],
       loading: reader ? !data : !all,
     };
@@ -208,10 +201,7 @@ export function useMoves(
     });
     return {
       moves,
-      atlas: withPeople(
-        atlas,
-        bundles.flatMap((b) => b.competitors),
-      ),
+      atlas: atlas.with(bundles.flatMap((b) => b.competitors)),
       loading: reader ? stored.pending : !all,
     };
   }, [games, stored, all, atlas]);

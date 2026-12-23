@@ -4,17 +4,16 @@ import { Go } from "~/parts/go";
 import { Champ, Role } from "~/parts/marks/champion";
 import type { SideView } from "~/view/side";
 import { thousands } from "~/view/words";
+import { POSITION_ORDER } from "~/view/position";
 
 /** How much of a League game the line shows: thirty-six minutes, or more once a game runs long. */
 export function lolSpan(game: GameResult): number {
   return Math.max(36 * 60, (game.clock ?? 0) * 1.04);
 }
 
-const LANE = ["top", "jungle", "mid", "bot", "support"];
-
 const lane = (line: PlayerLine) => {
-  const at = LANE.indexOf((line.role ?? "").toLowerCase());
-  return at < 0 ? LANE.length : at;
+  const at = POSITION_ORDER.indexOf((line.role ?? "").toLowerCase());
+  return at < 0 ? POSITION_ORDER.length : at;
 };
 
 /**
@@ -92,7 +91,7 @@ export function Scoreboard({ game, sides }: { game: GameResult; sides: SideView[
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="bx-mp-sbr">
           {half(left[row], 0, row)}
-          <Role role={left[row]?.role ?? right[row]?.role ?? LANE[row]} bare />
+          <Role role={left[row]?.role ?? right[row]?.role ?? POSITION_ORDER[row]} bare />
           {half(right[row], 1, row)}
         </div>
       ))}

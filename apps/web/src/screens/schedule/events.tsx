@@ -10,9 +10,9 @@ import { fact, Meta } from "~/ui/facts";
 import { Ping } from "~/ui/ping";
 import type { Board } from "~/view/board";
 import { families, familyOf, nameParts } from "~/view/events";
-import { bundle, type Listed } from "~/view/live";
+import { bundle, type Listed, matchesOf } from "~/view/live";
 import { counted } from "~/view/words";
-import { type Block, type Day, held, inOrder, standingOn, toCome } from "./day";
+import { type Block, type Day, inOrder, standingOn, toCome } from "./day";
 
 /** A day of more matches than this folds what is played and what is far off; a shorter one does not. */
 const LONG_DAY = 16;
@@ -88,7 +88,7 @@ function Rows({ items, board, above }: { items: Listed[]; board: Board; above?: 
 function keptOf(items: Listed[], day: Day): boolean[] {
   let next = 0;
   return items.map((item) => {
-    const ms = held(item);
+    const ms = matchesOf(item);
     if (ms.some(day.own.mine) || ms.some((m) => m.status === "live")) return true;
     if (!ms.some((m) => toCome(m, day.now)) || next >= NEXT_SHOWN) return false;
     next += 1;
@@ -113,7 +113,7 @@ function EventMatches({
     hidden.length > 1 && items.length > 4 && kept.some(Boolean) && day.matches.length > LONG_DAY;
   const open = !folds || isOpen(event);
   const rows = open ? items : items.filter((_, i) => kept[i]);
-  const rest = hidden.flatMap(held);
+  const rest = hidden.flatMap(matchesOf);
   const played = rest.filter((m) => !toCome(m, day.now) && m.status !== "live").length;
   const ahead = rest.length - played;
   const summary =

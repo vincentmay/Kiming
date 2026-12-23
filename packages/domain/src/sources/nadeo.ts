@@ -1,4 +1,4 @@
-import { ordinal } from "../words.ts";
+import { ordinal, MONTHS } from "../words.ts";
 import { countryOfFederation } from "./lichess.ts";
 import type { Match, MatchStatus, Placement, Player, Stage, Tournament } from "../model.ts";
 import { HOUR } from "../days.ts";
@@ -180,8 +180,6 @@ export function tierOf(type: CupType, cup: NadeoCup): Tournament["tier"] {
   if (type === "cotw") return elite(cup) ? "A" : "B";
   return cup.edition === 1 ? "B" : "C";
 }
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "2026-11-28" as people write it: "28 Nov 2026". */
 const spoken = (iso: string) =>

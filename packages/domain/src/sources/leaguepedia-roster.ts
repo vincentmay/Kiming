@@ -1,6 +1,6 @@
 import { isStaff } from "../career.ts";
 import type { Squad, SquadMember, SquadMove, SquadMoveKind } from "../squad.ts";
-import { isTeam, plainPlayer, plainTeam } from "./leaguepedia.ts";
+import { isTeam, plainName } from "./leaguepedia.ts";
 import { addDays } from "../days.ts";
 import { among, cargoUrl, quoted } from "./cargo.ts";
 
@@ -298,7 +298,7 @@ export function readSquad(
       .at(-1);
     const standing = standingOf(r.modifier, r.status);
     const member: SquadMember = {
-      name: plainPlayer(r.player),
+      name: plainName(r.player),
       page: r.player,
       ...(role && { role }),
       ...(staff && { staff: true }),
@@ -349,7 +349,7 @@ export function readSquad(
     const source = sourceOf(first.source);
     const ended = leave ? leaves.get(`${key(leave.player)}|${date}`) : undefined;
     const gone = kind === "leave" || kind === "retire";
-    const next = gone && ended?.next ? plainTeam(ended.next) : undefined;
+    const next = gone && ended?.next ? plainName(ended.next) : undefined;
     // Retired only where a change says so: the wiki's mark on the stretch that ended is set
     // for anyone it has as retired since, which is not always announced.
     const retired = kind === "retire";
@@ -358,7 +358,7 @@ export function readSquad(
       id: first.id || `${date}|${first.player}`,
       date,
       kind,
-      name: plainPlayer(first.player),
+      name: plainName(first.player),
       page: first.player,
       ...(role && { role }),
       ...(was && was !== role && { was }),

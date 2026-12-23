@@ -29,6 +29,7 @@
     "./leaguepedia": "./src/sources/leaguepedia.ts",
     "./leaguepedia-career": "./src/sources/leaguepedia-career.ts",
     "./leaguepedia-roster": "./src/sources/leaguepedia-roster.ts",
+    "./champion-pool": "./src/sources/champion-pool.ts",
     "./grid": "./src/sources/grid.ts",
     "./opendota": "./src/sources/opendota.ts",
     "./valve": "./src/sources/valve.ts",

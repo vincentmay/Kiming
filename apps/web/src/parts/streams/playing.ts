@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Broadcast, Recording } from "@bearing/domain";
+import { signal } from "~/data/signal";
 
 /**
  * Where a match can be watched: its broadcasts while it is to come or under way, the
@@ -32,20 +33,8 @@ export interface Watching {
  */
 export let playing: Watching | null = null;
 
-const listeners = new Set<() => void>();
+export const { subscribe, tell } = signal();
 
-export function tell() {
-  for (const l of listeners) l();
-}
-
-export function subscribe(l: () => void) {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-}
-
-/** Play something, or stop with null: on its match's page where that is open, docked if not. */
 /** How far into a video a game starts, in words: "21 min", "1 h 05 min", never a clock time. */
 export function intoVideo(seconds: number): string {
   const m = Math.max(0, Math.floor(seconds / 60));
@@ -53,6 +42,7 @@ export function intoVideo(seconds: number): string {
   return h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
 }
 
+/** Play something, or stop with null: on its match's page where that is open, docked if not. */
 export function watch(next: Watching | null) {
   playing = next;
   tell();

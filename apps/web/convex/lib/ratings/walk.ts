@@ -6,6 +6,7 @@ import {
   walkDays,
 } from "@bearing/domain/predict";
 import { DAY } from "@bearing/domain/days";
+import type { RecentSeries } from "@bearing/domain/rating";
 
 /**
  * The pure part of Kiming's ratings jobs (`ratingsNode.ts`, `ratings.ts`): weeks, line-ups in
@@ -176,16 +177,6 @@ export interface Point {
   deviation: number;
   smoother?: number;
   elo?: number;
-}
-
-/** One series of a team, as its last ten are kept (`ratings.putRecent`). */
-export interface RecentSeries {
-  at: number;
-  opponent: string;
-  /** 1 won, 0 lost, 0.5 drawn. */
-  won: number;
-  /** The chance it was given before the series (a draw counting half). */
-  p: number;
 }
 
 /** The series a team played in the weeks walked, oldest first. */

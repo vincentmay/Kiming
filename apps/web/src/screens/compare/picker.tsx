@@ -1,6 +1,6 @@
 import { Scale, Search as SearchIcon } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
-import type { Atlas } from "@bearing/domain";
+import { type Atlas, isBackroom } from "@bearing/domain";
 import { CLUB_ORGS } from "@bearing/domain/seasons";
 import { useFideSearch } from "~/data/fide";
 import { useFound } from "~/data/world/archive";
@@ -17,8 +17,6 @@ import { type Option, optionOf, orgOption, score } from "./options";
  * what each of them is on its own, side by side. Every figure is counted from what Kiming has;
  * where it has nothing, nothing is drawn. A result the viewer hides is not told here either.
  */
-
-const STAFF = /coach|manager|analyst/i;
 
 /**
  * The search for the other side, in the page: only what can be compared with the first (a
@@ -62,7 +60,7 @@ export function Picker({
         if (exclude.includes(c.id)) continue;
         if (mode.kind !== "any" && (c.kind !== mode.kind || c.discipline !== mode.game)) continue;
         // Staff play no games: there is nothing of theirs to set beside a player's.
-        if (mode.kind === "player" && c.kind === "player" && STAFF.test(c.role ?? "")) continue;
+        if (mode.kind === "player" && c.kind === "player" && isBackroom(c.role)) continue;
         const words = fold(
           c.kind === "team" ? `${c.name} ${c.short}` : `${c.handle} ${c.name ?? ""}`,
         );

@@ -1,6 +1,6 @@
 import { Trophy } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Atlas } from "@bearing/domain";
+import { type Atlas, bareName } from "@bearing/domain";
 import { teamChance } from "@bearing/domain/predict";
 import { isPredicted, type Rated } from "@bearing/domain/rating";
 import { useHistory } from "~/data/meetings";
@@ -13,8 +13,8 @@ import { useFold } from "~/ui/kept";
 import { More } from "~/ui/more";
 import type { Board } from "~/view/board";
 import { lineupOf } from "~/view/lineup";
-import { type EventLine, eventsOf, plain } from "~/view/past-events";
-import { positionOf } from "~/view/position";
+import { type EventLine, eventsOf } from "~/view/past-events";
+import { positionOf, POSITION_ORDER } from "~/view/position";
 import { rankingLabel, rankOf } from "~/view/ranking/systems";
 import { memberOf } from "~/view/side";
 import { capital } from "~/view/words";
@@ -212,8 +212,6 @@ export function TeamsCompare({
   );
 }
 
-const POSITIONS = ["top", "jungle", "mid", "bot", "support"];
-
 /** The two line-ups, position against position where the game has positions (League). */
 function Lineups({
   board,
@@ -250,7 +248,7 @@ function Lineups({
   };
   const byRole = game === "lol";
   const rows: [ReactNode, ReactNode, ReactNode][] = byRole
-    ? POSITIONS.map((pos) => {
+    ? POSITION_ORDER.map((pos) => {
         const at = (s: (typeof sides)[number]) =>
           s.playing.find((p) => positionOf(p.stint.role) === pos);
         return [
@@ -302,13 +300,13 @@ function BothEvents({ board, A, B }: { board: Board; A: Subject; B: Subject }) {
   // Of events from before the weeks Kiming keeps as matches, how each did is its series won and
   // lost.
   const [pa, pb] = older.map((l) => {
-    const known = new Set(both.flatMap(([x]) => [plain(x.t.name), plain(x.t.short)]));
+    const known = new Set(both.flatMap(([x]) => [bareName(x.t.name), bareName(x.t.short)]));
     const by = new Map<
       string,
       { name: string; at: string; match: string; won: number; lost: number }
     >();
     for (const p of l) {
-      const key = plain(p.event);
+      const key = bareName(p.event);
       if (!key || known.has(key)) continue;
       const line = by.get(key) ?? { name: p.event, at: p.at, match: p.id, won: 0, lost: 0 };
       if (p.won === true) line.won++;

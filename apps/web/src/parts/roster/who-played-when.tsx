@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { type CSSProperties, useMemo, useState } from "react";
-import { type Atlas, positionIndex, type Tenure } from "@bearing/domain";
+import { type Atlas, positionIndex, type Tenure, isBackroom } from "@bearing/domain";
 import { Go } from "~/parts/go";
 import { Role } from "~/parts/marks/champion";
 import { Disc } from "~/parts/marks/disc";
@@ -86,7 +86,7 @@ export function WhoPlayedWhen({
     () =>
       spells(
         once(
-          tenures.filter((t) => startDay(t) && !/coach|manager|analyst/i.test(t.role ?? "")),
+          tenures.filter((t) => startDay(t) && !isBackroom(t.role)),
           (id) => handleOf(atlas, id),
         ),
       ),

@@ -30,8 +30,7 @@ export function TreeDrawing({
   /** The competitor being followed through the event, traced while nothing is pointed at. */
   focus?: string;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const width = useWidth(box);
+  const [box, width] = useWidth();
   const [hovered, setHovered] = useState<string>();
   const timed = pool.matches.some((m) => m.status === "scheduled");
   const size = sizeOf(roundsIn(tree, board), width, wide, timed);

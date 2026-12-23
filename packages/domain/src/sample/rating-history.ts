@@ -2,7 +2,6 @@ import {
   type NowMonth,
   type ThenPoint,
   monthEnds,
-  mondayOf,
   nowMonths,
   strengthOptionsFor,
   teamModelOf,
@@ -11,7 +10,8 @@ import {
 import { buildRatingFiles, quickHash } from "../ratings-history.ts";
 import { SAMPLE_NOW } from "./kit.ts";
 import { sampleSeries } from "./ratings.ts";
-import { DAY } from "../days.ts";
+import { DAY, mondayOf } from "../days.ts";
+import type { RecentSeries, SeasonRating } from "../rating.ts";
 
 /**
  * The sample's rating history (RATINGS-V2.md §9.3–9.4), worked out in the browser by the same
@@ -20,32 +20,12 @@ import { DAY } from "../days.ts";
  * ten series and season against what its rating said, as the store keeps them.
  */
 
-/** One series of a team against what its rating said (as `ratings.recent` gives it). */
-export interface SampleRecent {
-  at: number;
-  opponent: string;
-  won: number;
-  p: number;
-}
-
-/** A team's season against its rating (as `ratings.season` gives it). */
-export interface SampleSeason {
-  season: string;
-  through: number;
-  played: number;
-  won: number;
-  expected: number;
-  noise: number;
-  schedule: number;
-  peak?: { at: number; rating: number };
-}
-
 export interface SampleRatingHistory {
   /** The files by name, as JSON. */
   files: Map<string, string>;
   /** The weeks the store would keep: each team's points after the files' last Monday. */
-  recent: Map<string, SampleRecent[]>;
-  seasons: Map<string, SampleSeason>;
+  recent: Map<string, RecentSeries[]>;
+  seasons: Map<string, SeasonRating>;
   /** The store's points since the files end, by team: what a team's chart adds to them. */
   weeks: Map<string, ThenPoint[]>;
   /** The store's half year of points, by team (`ratings.history`): what a table's change needs. */
@@ -62,7 +42,7 @@ export function sampleRatingHistory(game: string): SampleRatingHistory {
   const series = sampleSeries(game);
   const options = strengthOptionsFor(game);
   const points: ThenPoint[] = [];
-  const recent = new Map<string, SampleRecent[]>();
+  const recent = new Map<string, RecentSeries[]>();
   const tally = new Map<
     string,
     { played: number; won: number; expected: number; v: number; o: number }
@@ -147,7 +127,7 @@ export function sampleRatingHistory(game: string): SampleRatingHistory {
     }
     return out;
   };
-  const seasons = new Map<string, SampleSeason>();
+  const seasons = new Map<string, SeasonRating>();
   for (const [team, t] of tally) {
     const own = points.filter((p) => p.team === team && p.at >= year);
     const peak = own.reduce<ThenPoint | undefined>(

@@ -2,10 +2,7 @@ import type { Competitor, Discipline, Tournament } from "../model.ts";
 import { pathOf } from "./address.ts";
 import { nameOfCompetitor } from "./head.ts";
 import { BRAND } from "./site.ts";
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { MONTHS, WEEKDAYS } from "../words.ts";
 
 /** "Sun 29 Nov 2026, 07:00 UTC": what is written out has no viewer's clock to follow. */
 export function utc(iso: string): string {
@@ -13,7 +10,7 @@ export function utc(iso: string): string {
   if (Number.isNaN(d.getTime())) return iso;
   const hh = String(d.getUTCHours()).padStart(2, "0");
   const mm = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${hh}:${mm} UTC`;
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${hh}:${mm} UTC`;
 }
 
 /** "29 Nov 2026". */

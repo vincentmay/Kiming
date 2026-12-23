@@ -28,13 +28,6 @@ import { DAY, WEEK } from "../days.ts";
  */
 export const REACH = 730 * DAY;
 
-/** Monday 00:00 UTC of the week `t` falls in. */
-export function mondayOf(t: number): number {
-  const day = Math.floor(t / DAY);
-  // Day 0 (1970-01-01) was a Thursday, three days after a Monday.
-  return (day - ((day + 3) % 7)) * DAY;
-}
-
 /** One point of a team's history as it was known then. */
 export interface ThenPoint {
   team: string;

@@ -1,6 +1,6 @@
 import { type Atlas, isTopEvent, type Match, type Tournament } from "@bearing/domain";
 import { dayNumber, dayOf, familyOf, isSeason, undated } from "~/view/events";
-import type { Listed } from "~/view/live";
+import { type Listed, matchesOf } from "~/view/live";
 import type { Times } from "~/view/time";
 import { isStale } from "~/view/upcoming";
 import type { Own } from "./own";
@@ -26,10 +26,6 @@ export function dayWith(day: Omit<Day, "byEvent">): Day {
   return { ...day, byEvent };
 }
 
-/** The matches one list line holds: one match, or a whole round. */
-export const held = (item: Listed): Match[] =>
-  item.kind === "match" ? [item.match] : item.matches;
-
 /** Still to be played: not one its source left open days ago. */
 export const toCome = (m: Match, now: number) => m.status === "scheduled" && !isStale(m, now);
 
@@ -40,7 +36,7 @@ const stateOf = (list: Match[], now: number): 0 | 1 | 2 =>
 /** Inside an event: what is live, then what is next, then what is over. */
 export function inOrder(items: Listed[], now: number): Listed[] {
   return items
-    .map((item, i) => ({ item, i, r: stateOf(held(item), now) }))
+    .map((item, i) => ({ item, i, r: stateOf(matchesOf(item), now) }))
     .sort((x, y) => x.r - y.r || x.i - y.i)
     .map((x) => x.item);
 }

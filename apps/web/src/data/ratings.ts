@@ -1,5 +1,5 @@
 import type { StrengthPoint } from "@bearing/domain/predict";
-import { RATED, type Rated } from "@bearing/domain/rating";
+import { RATED, type Rated, type RatingGroup, type SeasonRating } from "@bearing/domain/rating";
 import { convexQuery } from "@convex-dev/react-query";
 import type { FunctionReturnType } from "convex/server";
 import { type UseQueryResult, queryOptions, useQueries, useQuery } from "@tanstack/react-query";
@@ -8,7 +8,7 @@ import { api } from "../../convex/_generated/api";
 import { inParts, reader } from "./backend";
 import { withheldOf } from "~/viewer/hidden-scores";
 import { useAtlas } from "~/data/world/atlas";
-import { DAY, WEEK } from "@bearing/domain/days";
+import { WEEK, mondayOf } from "@bearing/domain/days";
 
 /**
  * Kiming's own team ratings: from the store, or on the sample world from the sample's own,
@@ -152,12 +152,6 @@ const HISTORY_WEEKS = 26;
 // out the same one to keep for scoring (`convex/forecasts.ts`).
 export { chanceOf, isStrength } from "@bearing/domain/predict";
 
-/** Monday 00:00 UTC of the week `t` falls in, as the history's points are dated. */
-function mondayOf(t: number): number {
-  const day = Math.floor(t / DAY);
-  return (day - ((day + 3) % 7)) * DAY;
-}
-
 /**
  * A history's points, one a week up to this week: a week the store has no point for kept what
  * the week before had (the store writes a point only where it changed). The last `weeks`.
@@ -230,26 +224,6 @@ export function useStrengthHistories(
       stored.filter((h) => !withheld.has(h.key)).map((h) => [h.key, weekly(h.points, week)]),
     );
   }, [data, sample.data, keys, week, withheld]);
-}
-
-/** A group of teams a game's strengths are measured against: a tier, later a league. */
-export interface RatingGroup {
-  key: string;
-  kind: "tier" | "league";
-  rating: number;
-  deviation: number;
-  /** Teams of the group seen within half a year. */
-  teams: number;
-  /** Its best teams, best first: a tier's placed three; a league's usual teams. */
-  best: string[];
-  /** A league's (RATINGS.md §11.6): its name and picture, place among the shown leagues, usual
-   * tier, maps against other leagues, and the chance it stands above the next one down. */
-  name?: string;
-  image?: string;
-  rank?: number;
-  tier?: string;
-  cross?: number;
-  above?: number;
 }
 
 /** A group's name for the screens: "Tier S" for PandaScore's tiers. */
@@ -331,23 +305,6 @@ export function useGroupRatings(game: string, group: string | undefined): TableR
   const withheld = useWithheld();
   const data = stored.isError ? [] : stored.data;
   return useMemo(() => markKept(data, withheld), [data, withheld]);
-}
-
-/** A team's latest season against its strength (RATINGS.md §9.3). */
-interface SeasonRating {
-  season: string;
-  /** The Monday up to which its series are counted. */
-  through: number;
-  played: number;
-  /** A draw counts half. */
-  won: number;
-  /** Wins the chances before each series added up to. */
-  expected: number;
-  /** How far won − expected may stray by luck alone (one standard deviation). */
-  noise: number;
-  /** The average strength of the opponents faced, as they stood before each series. */
-  schedule: number;
-  peak?: { at: number; rating: number };
 }
 
 /** A team's season measured against its strength; undefined where none is kept, null on its way. */

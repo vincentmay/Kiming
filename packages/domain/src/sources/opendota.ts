@@ -2,6 +2,7 @@ import type { Champion, GameResult, PlayerLine } from "../model.ts";
 import { type DotaPerfInput, whoOf } from "../performance.ts";
 import { isTeam } from "./leaguepedia.ts";
 import { HOUR } from "../days.ts";
+import { lettersOf } from "../words.ts";
 
 /**
  * Dota 2's professional games as OpenDota records them (api.opendota.com): who picked and
@@ -167,8 +168,6 @@ export function heroesOf(list: readonly OdHero[]): Map<number, Champion> {
   );
 }
 
-const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
-
 /**
  * One map as the series' own sides see it: who played Radiant, the kills of each side, its
  * length, the draft and a line for every player. `radiant` is the side that played Radiant
@@ -189,7 +188,7 @@ export function readMatch(
     const side = sideOf(p);
     const handle = (p.name || p.personaname || "").trim();
     const known = handle
-      ? rosters[side]?.find((r) => plain(r.handle) === plain(handle))
+      ? rosters[side]?.find((r) => lettersOf(r.handle) === lettersOf(handle))
       : undefined;
     const line: PlayerLine = {
       playerId: known?.id ?? "",

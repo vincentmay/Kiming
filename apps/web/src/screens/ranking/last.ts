@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useGame } from "~/parts/game-picks";
 import { useBoard } from "~/view/board";
+import { keep, keptJson } from "~/viewer/device";
 import { rankedGames } from "~/view/ranking/systems";
 import type { SystemId } from "~/view/ranking/system";
 
@@ -13,20 +14,12 @@ interface LastRanking {
 }
 
 export function lastRanking(): LastRanking {
-  try {
-    return (JSON.parse(localStorage.getItem(LAST) ?? "{}") as LastRanking | null) ?? {};
-  } catch {
-    return {};
-  }
+  return (keptJson(LAST) as LastRanking | null) ?? {};
 }
 
 export function keepRanking(next: LastRanking): void {
   const had = lastRanking();
-  try {
-    localStorage.setItem(LAST, JSON.stringify({ ...had, ...next, by: { ...had.by, ...next.by } }));
-  } catch {
-    // Without storage the tab opens on the first game again.
-  }
+  keep(LAST, JSON.stringify({ ...had, ...next, by: { ...had.by, ...next.by } }));
 }
 
 /**

@@ -1,6 +1,6 @@
 import { type CareerEvent, type CareerSpan, isStaff, joinRenamed } from "../career.ts";
-import { type LpSpan, bestTeam, joinedUrl, plainTeam, placeWords } from "./leaguepedia.ts";
-import { among, cargoUrl } from "./cargo.ts";
+import { type LpSpan, bestTeam, joinedUrl, plainName, placeWords } from "./leaguepedia.ts";
+import { among, cargoUrl, count, isDay } from "./cargo.ts";
 
 /**
  * A League player's whole career from Leaguepedia (lol.fandom.com, CC BY-SA 3.0), by the
@@ -166,12 +166,6 @@ export function careerPlacesUrl(pages: string[], offset = 0): string {
 /** A page's name compared: the wiki writes the same player "bin (…)" and "Bin (…)" in places. */
 export const pageKey = (page: string) => page.trim().toLowerCase();
 
-const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text);
-const count = (text: string | undefined) => {
-  const n = Number(text);
-  return text !== undefined && text !== "" && Number.isFinite(n) ? n : undefined;
-};
-
 /** Leaguepedia's standings that are not a plain place in the team, as Kiming writes them. */
 function standing(status: string | undefined): string | undefined {
   const s = status?.trim().toLowerCase();
@@ -191,7 +185,7 @@ export function readCareerSpans(
   const byPlayer = new Map<string, CareerSpan[]>();
   for (const r of rows) {
     if (!r.player || !r.team || !(isDay(r.joined) || isDay(r.left))) continue;
-    const teamName = plainTeam(r.team);
+    const teamName = plainName(r.team);
     const role = r.role?.trim() || undefined;
     const id = teamId(r.team);
     const span: CareerSpan = {
@@ -203,14 +197,14 @@ export function readCareerSpans(
       ...(isDay(r.left) && { to: r.left }),
       ...(r.current === "1" && !isDay(r.left) && { current: true }),
       ...(standing(r.status) && { status: standing(r.status) }),
-      ...(r.next && { next: plainTeam(r.next) }),
+      ...(r.next && { next: plainName(r.next) }),
     };
     const key = pageKey(r.player);
     byPlayer.set(key, [...(byPlayer.get(key) ?? []), span]);
   }
   const named = renames.map((r) => ({
-    from: plainTeam(r.oldName),
-    to: plainTeam(r.newName),
+    from: plainName(r.oldName),
+    to: plainName(r.newName),
     date: r.day,
   }));
   for (const [key, spans] of byPlayer) byPlayer.set(key, joinRenamed(spans, named));
@@ -248,7 +242,7 @@ export function readCareerEvents(
       ...(s.level && { level: s.level }),
       ...(s.region === "International" && { international: true }),
       ...(id && { team: id }),
-      teamName: plainTeam(s.team),
+      teamName: plainName(s.team),
       ...(s.role && { role: s.role }),
       ...(s.first && { first: s.first.slice(0, 10) }),
       ...(s.last && { last: s.last.slice(0, 10) }),
@@ -280,7 +274,7 @@ export function readCareerEvents(
         name: p.page.replace(/\//g, " "),
         year: (p.date || "").slice(0, 4),
         ...(id && { team: id }),
-        teamName: plainTeam(p.team),
+        teamName: plainName(p.team),
         ...(p.role && { role: p.role }),
         ...(p.date && { last: p.date.slice(0, 10) }),
         src: "leaguepedia" as const,
@@ -303,5 +297,5 @@ export function readCareerEvents(
 export function teamIdIn(
   teams: { id: string; name: string; short: string }[],
 ): (name: string) => string | undefined {
-  return (name) => bestTeam(plainTeam(name), teams)?.id;
+  return (name) => bestTeam(plainName(name), teams)?.id;
 }

@@ -28,7 +28,7 @@ import {
   stepByRef,
   tableStatus,
 } from "../src/seasons/index.ts";
-import { type LpRoster, plainTeam, rostersUrl, rowsOf } from "../src/sources/leaguepedia.ts";
+import { type LpRoster, plainName, rostersUrl, rowsOf } from "../src/sources/leaguepedia.ts";
 import { invitationUrl, readStandings } from "../src/sources/valve.ts";
 
 const line = (id: string, wins: number, losses = 0): TableLine => ({ id, wins, losses });
@@ -435,7 +435,7 @@ describe("the sources", () => {
     const regions = msi.map((r) => lolRegionOf(r.region));
     expect(regions.every(Boolean)).toBe(true);
     expect(regions.filter((r) => r === "CBLOL")).toHaveLength(1);
-    expect(plainTeam("LYON (2024 American Team)")).toBe("LYON");
+    expect(plainName("LYON (2024 American Team)")).toBe("LYON");
   });
   test("Valve's invitation standings, by region", () => {
     expect(invitationUrl("europe", "2026-11-02")).toBe(

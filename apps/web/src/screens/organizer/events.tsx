@@ -13,11 +13,6 @@ import type { Board } from "~/view/board";
 import { sideOf, standIn } from "~/view/side";
 import { isoDay } from "@bearing/domain/days";
 
-/** Today, as the events write their days. */
-export function today(now: number): string {
-  return isoDay(now);
-}
-
 /** Years open at first; the rest at the end of the list. */
 const YEARS = 3;
 
@@ -62,7 +57,7 @@ export function EventRow({
   games: boolean;
 }) {
   const { atlas, now } = board;
-  const day = today(now);
+  const day = isoDay(now);
   const running = e.start <= day && day <= e.end;
   // "Live" only while one of its matches is played; between match days it is under way.
   const live = running && atlas.matchesOf(e.id).some((m) => m.status === "live");

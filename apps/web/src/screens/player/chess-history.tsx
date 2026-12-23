@@ -22,16 +22,10 @@ import { fideSide } from "~/view/fide-side";
 import { dayLabel, eventName, longDay } from "~/view/history-days";
 import { count } from "~/view/words";
 import { Breakdown, type Line, Summary } from "./chess-breakdown";
+import { PACE_NAME } from "~/view/time-control";
 
 /** Games shown at first, and added by each press of "more". */
 const PAGE = 40;
-
-const SPEEDS: Record<HistorySpeed, string> = {
-  s: "Classical",
-  r: "Rapid",
-  b: "Blitz",
-  "": "Other",
-};
 
 const RESULTS: { k: HistoryResult; label: string }[] = [
   { k: "w", label: "Won" },
@@ -303,7 +297,7 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
             value={filter.speed ?? "all"}
             options={[
               { value: "all", label: "Any speed" },
-              ...speeds.map((s) => ({ value: s, label: SPEEDS[s] })),
+              ...speeds.map((s) => ({ value: s, label: PACE_NAME[s] ?? "Other" })),
             ]}
             onChange={(v) => put("speed", v === "all" ? undefined : (v as HistorySpeed))}
           />

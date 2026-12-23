@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight, Trophy } from "lucide-react";
 import type { ReactNode } from "react";
-import { type Atlas, type Match, ordinal } from "@bearing/domain";
+import { type Atlas, type Match, ordinal, bareName } from "@bearing/domain";
 import { Go } from "~/parts/go";
 import { Disc } from "~/parts/marks/disc";
 import { EventFace } from "~/parts/marks/event";
@@ -14,7 +14,7 @@ import { useWide } from "~/ui/wide";
 import type { Board } from "~/view/board";
 import { nameParts } from "~/view/events";
 import { didWin, scoreLine } from "~/view/live";
-import { daysOf, type EventLine, monthsOf, type Past, plain, points } from "~/view/past-events";
+import { daysOf, type EventLine, monthsOf, type Past, points } from "~/view/past-events";
 import { PastEvent } from "./past-event";
 import { fieldPlace } from "~/view/match";
 import { sideOf, standIn } from "~/view/side";
@@ -56,8 +56,8 @@ function groupsOf(
   for (const line of lines) {
     const group: Group = { key: line.t.id, line, name: line.t.name, rows: [] };
     groups.set(line.t.id, group);
-    named.set(plain(line.t.name), group);
-    named.set(plain(line.t.short), group);
+    named.set(bareName(line.t.name), group);
+    named.set(bareName(line.t.short), group);
   }
   for (const match of done) {
     const t = board.atlas.tournamentOf(match);
@@ -65,12 +65,12 @@ function groupsOf(
     if (!group) {
       group = { key: t.id, name: t.name, rows: [], line: { t, kind: "done", big: "" } };
       groups.set(t.id, group);
-      named.set(plain(t.name), group);
+      named.set(bareName(t.name), group);
     }
     group.rows.push({ id: match.id, at: match.scheduledAt, match });
   }
   for (const past of older) {
-    const key = plain(past.event);
+    const key = bareName(past.event);
     let group = named.get(key);
     if (!group) {
       group = { key: `past ${key}`, name: past.event, rows: [] };

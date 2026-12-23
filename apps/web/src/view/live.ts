@@ -217,6 +217,10 @@ export type Listed =
   | { kind: "match"; match: Match }
   | { kind: "round"; key: string; matches: Match[] };
 
+/** The matches one list line holds: one match, or a whole round. */
+export const matchesOf = (item: Listed): Match[] =>
+  item.kind === "match" ? [item.match] : item.matches;
+
 /**
  * A round of forty chess games is one line, not forty. Matches of the same round of the same
  * event are folded together once there are too many of them: more than three for a game played

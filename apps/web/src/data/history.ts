@@ -1,7 +1,6 @@
 import {
   type BlockHeader,
   type DirectoryShard,
-  HISTORY_HOST,
   type HeaderBlock,
   type HistoryGame,
   type HistoryManifest,
@@ -26,6 +25,7 @@ import {
   sourceOfGame,
 } from "@bearing/domain/chess-history";
 import { useQuery } from "@tanstack/react-query";
+import { FOREVER, Missing, file } from "./files";
 
 /**
  * Chess history from its files on R2 (the layout is in `@bearing/domain/chess-history`): a
@@ -38,20 +38,7 @@ import { useQuery } from "@tanstack/react-query";
  * up yet (404) simply has nothing.
  */
 
-const HOST: string = import.meta.env.VITE_HISTORY_URL || HISTORY_HOST;
-const SOURCES: HistorySource[] = ["lichess-broadcast", "lumbra"];
-
-/** A file the bucket does not have (404): a source or an index not up yet. */
-export class Missing extends Error {}
-
-export async function file<T>(key: string): Promise<T> {
-  const response = await fetch(`${HOST}/${key}`, { signal: AbortSignal.timeout(20_000) });
-  if (response.status === 404) throw new Missing(key);
-  if (!response.ok) throw new Error(`${key}: ${response.status}`);
-  return (await response.json()) as T;
-}
-
-export const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000, retry: 2 } as const;
+export const SOURCES: HistorySource[] = ["lichess-broadcast", "lumbra"];
 
 export function useManifest(root: string, kind: "players" | "games", wanted = true) {
   return useQuery({

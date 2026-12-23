@@ -30,7 +30,8 @@ export function viewerLanguage(): string {
   return typeof navigator === "undefined" ? "en" : (navigator.language ?? "en");
 }
 
-function host(): string {
+/** The site the page is on, which some platforms ask of whoever shows their player. */
+export function host(): string {
   return typeof location === "undefined" ? "localhost" : location.hostname;
 }
 

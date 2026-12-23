@@ -1,4 +1,4 @@
-import type { Stint, Tenure } from "@bearing/domain";
+import { type Stint, type Tenure, isBackroom } from "@bearing/domain";
 import { joinDated, startDay } from "./tenure";
 import { noonOf } from "@bearing/domain/days";
 import { MONTH } from "./dates";
@@ -29,7 +29,7 @@ export function sinceOf(
   spell?: { first: Tenure; unknown: boolean },
 ): string | undefined {
   const seen = (day: string) =>
-    `${/coach|manager|analyst/i.test(stint.role) ? "since at least" : "first match"} ${monthOf(day)}`;
+    `${isBackroom(stint.role) ? "since at least" : "first match"} ${monthOf(day)}`;
   if (spell && spell.first !== tenure) {
     if (joinDated(spell.first)) return sinceWords(spell.first.from!);
     return spell.unknown ? undefined : seen(startDay(spell.first)!);

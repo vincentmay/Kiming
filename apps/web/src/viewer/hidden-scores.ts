@@ -1,5 +1,7 @@
 import { Atlas, type Covers, type Mark, type Tournament, veil } from "@bearing/domain";
 import { useSyncExternalStore } from "react";
+import { signal } from "~/data/signal";
+import { keep, keptJson } from "./device";
 import { type HideScores, usePrefs } from "./prefs";
 
 /**
@@ -22,38 +24,17 @@ import { type HideScores, usePrefs } from "./prefs";
 const KEY = "bearing.later.v1";
 /** The signed-in account's marks as last read, for the moment before the account answers. */
 const ACCOUNT = "bearing.later.account.v1";
-const listeners = new Set<() => void>();
+const changed = signal();
 const NONE: Mark[] = [];
 let device: Mark[] | null = null;
 let account: Mark[] | null | undefined;
 
 function read(key: string): Mark[] | null {
-  try {
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    return Array.isArray(parsed) ? (parsed as Mark[]) : null;
-  } catch {
-    return null;
-  }
+  const list = keptJson(key);
+  return Array.isArray(list) ? (list as Mark[]) : null;
 }
 
-function write(key: string, list: Mark[] | null) {
-  try {
-    if (list) localStorage.setItem(key, JSON.stringify(list));
-    else localStorage.removeItem(key);
-  } catch {
-    // Not remembered; still holds for this visit.
-  }
-}
-
-function notify() {
-  for (const l of listeners) l();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+const write = (key: string, list: Mark[] | null) => keep(key, list && JSON.stringify(list));
 
 /** What this device has kept, or null when nothing was ever kept here. */
 export function storedMarks(): Mark[] | null {
@@ -63,7 +44,7 @@ export function storedMarks(): Mark[] | null {
 export function useDeviceMarks(): Mark[] {
   device ??= read(KEY) ?? NONE;
   return useSyncExternalStore(
-    subscribe,
+    changed.subscribe,
     () => device!,
     () => device!,
   );
@@ -72,7 +53,7 @@ export function useDeviceMarks(): Mark[] {
 function setDevice(next: Mark[]) {
   device = next;
   write(KEY, next);
-  notify();
+  changed.tell();
 }
 
 /** Keep something on this device, in place of how it was kept before. */
@@ -85,7 +66,7 @@ export function setDeviceMark(mark: Mark) {
 export function forgetDeviceMarks() {
   device = NONE;
   write(KEY, null);
-  notify();
+  changed.tell();
 }
 
 export function removeDeviceMark(kind: Mark["kind"], id: string) {

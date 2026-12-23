@@ -12,7 +12,8 @@ import type { ShareKind } from "@bearing/domain/share";
 import satori from "satori";
 import { LOCKUP, LOCKUP_RATIO } from "../convex/lib/share/assets.ts";
 import { fonts, start } from "../convex/lib/share/draw.ts";
-import { type SkyLight, cardSky } from "../convex/lib/share/sky.ts";
+import { cardSky } from "../convex/lib/share/sky.ts";
+import type { Light } from "../src/ui/sky/nebula.ts";
 
 const pub = join(dirname(fileURLToPath(import.meta.url)), "../public");
 type Node = { type: string; props: Record<string, unknown> };
@@ -29,7 +30,7 @@ const lockup = (height: number): Node => ({
 });
 
 /** The brand's own light in the sky: its indigo and the violet beside it. */
-const BRAND = (w: number, h: number): SkyLight[] => [
+const BRAND = (w: number, h: number): Light[] => [
   { x: w * 0.78, y: h * 0.42, r: w * 0.4, a: 0.9, color: "#6A85FD", k: 40 },
   { x: w * 0.98, y: h * 0.1, r: w * 0.3, a: 0.7, color: "#8B5CF6", k: 30 },
 ];

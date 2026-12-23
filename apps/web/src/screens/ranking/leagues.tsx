@@ -1,13 +1,8 @@
+import type { RatingGroup } from "@bearing/domain/rating";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { useMemo } from "react";
-import {
-  type RatingGroup,
-  groupName,
-  useLeagues,
-  useTopLeagues,
-  useTopRatings,
-} from "~/data/ratings";
+import { groupName, useLeagues, useTopLeagues, useTopRatings } from "~/data/ratings";
 import { useWide } from "~/ui/wide";
 import { useFold } from "~/ui/kept";
 import { usePickInSight } from "~/ui/tabs";

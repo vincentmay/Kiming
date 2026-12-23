@@ -133,8 +133,7 @@ export function RecordsGrid({
   focus?: string;
   onFocus: (id: string | undefined) => void;
 }) {
-  const frame = useRef<HTMLDivElement>(null);
-  const width = useWidth(frame);
+  const [frame, width, box] = useWidth();
   const [hovered, setHovered] = useState<string>();
   const records = pool.records;
   const columns = records?.columns ?? [];
@@ -170,12 +169,11 @@ export function RecordsGrid({
   const settled = useRef(false);
   // Moved sideways on a narrow screen, the grid starts at the round being played.
   useLayoutEffect(() => {
-    const box = frame.current;
     if (!box || fits || !width) return;
     const still = !settled.current || matchMedia("(prefers-reduced-motion: reduce)").matches;
     settled.current = true;
     box.scrollTo({ left: rest * (each + GAP), behavior: still ? "auto" : "smooth" });
-  }, [fits, rest, each, width]);
+  }, [box, fits, rest, each, width]);
 
   if (!records) return null;
   const chip = (id: string, waits = false) => {

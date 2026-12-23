@@ -1,5 +1,4 @@
-import { HISTORY_HOST } from "@bearing/domain/chess-history";
-import type { StrengthPoint } from "@bearing/domain/predict";
+import type { StrengthPoint, Peak } from "@bearing/domain/predict";
 import {
   type NowRow,
   type RatingsEras,
@@ -16,8 +15,10 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import { reader } from "./backend";
+import { FOREVER, Missing, SERVED, file } from "./files";
 import { isRated } from "./ratings";
 import { DAY } from "@bearing/domain/days";
+import type { RecentSeries } from "@bearing/domain/rating";
 
 /**
  * Kiming's rating history (RATINGS-V2.md §9.3–9.4): every year before the store's recent weeks
@@ -30,12 +31,8 @@ import { DAY } from "@bearing/domain/days";
  * them (`history ratings-serve` of a sample build).
  */
 
-const SERVED: string | undefined = import.meta.env.VITE_HISTORY_URL;
-const HOST: string = SERVED || HISTORY_HOST;
 /** The sample world reads files built in the browser unless a server of them is named. */
 const BUILT_HERE = !reader && !SERVED;
-
-class Missing extends Error {}
 
 /** The sample's history of a game, worked out once, a moment after it is asked for. */
 function sampleOf(game: string) {
@@ -48,26 +45,22 @@ function sampleOf(game: string) {
   );
 }
 
-async function file<T>(game: string, key: string): Promise<T> {
+/** One of a game's files, from R2 or from the sample's. */
+async function gameFile<T>(game: string, key: string): Promise<T> {
   if (BUILT_HERE) {
     const body = (await sampleOf(game)).files.get(key);
     if (body === undefined) throw new Missing(key);
     return JSON.parse(body) as T;
   }
-  const response = await fetch(`${HOST}/${key}`, { signal: AbortSignal.timeout(20_000) });
-  if (response.status === 404) throw new Missing(key);
-  if (!response.ok) throw new Error(`${key}: ${response.status}`);
-  return (await response.json()) as T;
+  return file<T>(key);
 }
-
-const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000, retry: 2 } as const;
 
 /** A game's manifest; null where its files are not up (yet). */
 export function useRatingsManifest(game: string | undefined) {
   const rated = !!game && isRated(game);
   const q = useQuery({
     queryKey: ["ratings-history", game, "manifest"],
-    queryFn: () => file<RatingsManifest>(game!, ratingsKeys.manifest(game!)),
+    queryFn: () => gameFile<RatingsManifest>(game!, ratingsKeys.manifest(game!)),
     enabled: rated,
     staleTime: 5 * 60_000,
     retry: (count, error) => !(error instanceof Missing) && count < 2,
@@ -83,19 +76,12 @@ export interface HistoryPoint extends StrengthPoint {
   elo?: number;
 }
 
-/** A team's peak: the best one-year average as known now, with its span (RATINGS-V2.md §7.3). */
-interface TeamPeak {
-  from: number;
-  to: number;
-  rating: number;
-}
-
 interface TeamRatingHistory {
   /** As known then, oldest first: the files' years and the store's recent weeks. */
   points: HistoryPoint[];
   /** As known now: month-ends, oldest first. */
   months: { at: number; rating: number; deviation: number; placed: boolean }[];
-  peak?: TeamPeak;
+  peak?: Peak;
   /** The first and last series the files know of. */
   first?: number;
   loading: boolean;
@@ -146,7 +132,7 @@ export function useTeamRatingHistory(
   const keys = manifest && team ? teamKeys(manifest, team) : undefined;
   const index = useQuery({
     queryKey: ["ratings-history", game, "t", keys?.index],
-    queryFn: () => file<RatingsTeams>(game!, keys!.index),
+    queryFn: () => gameFile<RatingsTeams>(game!, keys!.index),
     enabled: !!keys,
     ...FOREVER,
   });
@@ -156,7 +142,7 @@ export function useTeamRatingHistory(
       const key = keys?.year(year);
       return {
         queryKey: ["ratings-history", game, "y", key],
-        queryFn: () => file<RatingsYear>(game!, key!),
+        queryFn: () => gameFile<RatingsYear>(game!, key!),
         enabled: !!key,
         ...FOREVER,
       };
@@ -206,7 +192,7 @@ export function useEras(game: string | undefined): {
   const { manifest, loading } = useRatingsManifest(game);
   const q = useQuery({
     queryKey: ["ratings-history", game, "eras", manifest?.eras],
-    queryFn: () => file<RatingsEras>(game!, ratingsKeys.eras(game!, manifest!.eras)),
+    queryFn: () => gameFile<RatingsEras>(game!, ratingsKeys.eras(game!, manifest!.eras)),
     enabled: !!manifest,
     ...FOREVER,
   });
@@ -215,16 +201,6 @@ export function useEras(game: string | undefined): {
     manifest,
     loading: loading || (!!manifest && q.isPending),
   };
-}
-
-/** One of a team's last series against what its rating said before it. */
-export interface RecentSeries {
-  at: number;
-  opponent: string;
-  /** 1 won, 0 lost, 0.5 drawn. */
-  won: number;
-  /** The chance it was given. */
-  p: number;
 }
 
 /** A team's last ten series against its rating (RATINGS-V2.md §7.2); empty where none is kept. */

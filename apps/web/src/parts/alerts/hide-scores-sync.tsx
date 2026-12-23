@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useAccount } from "~/viewer/account/account";
 import { useAlerts } from "~/viewer/alerts";
 import { usePrefs } from "~/viewer/prefs";
-import { readSent, writeSent } from "./match-notify";
+import { keep, kept } from "~/viewer/device";
 
 const HIDE_SENT = "kiming.alerts.hide";
 
@@ -29,14 +29,14 @@ export function HideScoresSync() {
     const send = setHide.current;
     if (!send || known === undefined || !who) return;
     const key = `${HIDE_SENT}:${who}`;
-    const sent = readSent(key);
+    const sent = kept(key);
     if (sent === String(hide)) return;
     const say = known === null || sent !== null || hide;
-    if (!say) return writeSent(key, hide);
+    if (!say) return keep(key, String(hide));
     let live = true;
     send(hide)
       .then(() => {
-        if (live) writeSent(key, hide);
+        if (live) keep(key, String(hide));
       })
       .catch(() => {
         // Not said: tried again the next time this is drawn.

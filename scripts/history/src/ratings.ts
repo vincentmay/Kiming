@@ -29,7 +29,6 @@ import {
   type TeamRename,
   type ThenPoint,
   monthEnds,
-  mondayOf,
   nowMonths,
   joinSuccessors,
   regionOf,
@@ -50,7 +49,7 @@ import {
   spansOf,
 } from "../../../apps/web/convex/lib/ratings/walk.ts";
 import { PackWriter, SHORT, contentHash } from "./store.ts";
-import { DAY, WEEK, isoDay } from "@bearing/domain/days";
+import { DAY, WEEK, isoDay, mondayOf } from "@bearing/domain/days";
 
 /** A month's end is read only with half a year of results before it (as the study did). */
 const LEAD_IN = 180 * DAY;

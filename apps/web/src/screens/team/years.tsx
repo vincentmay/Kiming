@@ -10,18 +10,7 @@ import { More } from "~/ui/more";
 import { Disc } from "~/parts/marks/disc";
 import { Later } from "~/parts/score/score";
 import { Meta } from "~/ui/facts";
-
-/** One earlier series of a team, from its side: as the team's page lists it. */
-interface PastSeries {
-  id: string;
-  at: string;
-  event: string;
-  opponentId: string;
-  opponent: string;
-  image?: string;
-  score: number[];
-  won?: boolean;
-}
+import type { Past } from "~/data/meetings";
 
 /**
  * One earlier series on a team's page: the other side (a link where Kiming has its page), when
@@ -33,7 +22,7 @@ function PastRow({
   hide,
   dated = false,
 }: {
-  p: PastSeries;
+  p: Past;
   board: Board;
   hide: boolean;
   /** The year is said around the row already (a year's list): the day alone. */

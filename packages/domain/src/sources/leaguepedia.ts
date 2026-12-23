@@ -1,8 +1,8 @@
 import type { Champion, GameResult, Placement, PlayerLine } from "../model.ts";
 import { sameTeam } from "./lolesports.ts";
 import { HOUR, isoDay } from "../days.ts";
-import { among, cargoUrl, quoted } from "./cargo.ts";
-import { ordinal } from "../words.ts";
+import { among, cargoUrl, quoted, count, isDay } from "./cargo.ts";
+import { ordinal, lettersOf } from "../words.ts";
 
 /**
  * League of Legends games as Leaguepedia records them (lol.fandom.com): who picked and banned
@@ -162,18 +162,15 @@ export function bestTeam<T extends { name: string; short: string }>(
   theirs: string,
   teams: readonly T[],
 ): T | undefined {
-  const plainName = (text: string) =>
-    folded(text)
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "");
-  const want = plainName(theirs);
-  const exact = teams.find((t) => plainName(t.name) === want);
+  const lettersIn = (text: string) => lettersOf(folded(text));
+  const want = lettersIn(theirs);
+  const exact = teams.find((t) => lettersIn(t.name) === want);
   if (exact) return exact;
-  const short = teams.find((t) => plainName(t.short) === want);
+  const short = teams.find((t) => lettersIn(t.short) === want);
   if (short) return short;
   const loose = teams
     .filter((t) => isTeam(theirs, t))
-    .map((t) => ({ t, off: Math.abs(plainName(t.name).length - want.length) }))
+    .map((t) => ({ t, off: Math.abs(lettersIn(t.name).length - want.length) }))
     .sort((a, b) => a.off - b.off);
   return loose[0] && loose[0].off !== loose[1]?.off ? loose[0].t : undefined;
 }
@@ -207,8 +204,6 @@ export function findGames(
   return best;
 }
 
-const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
-
 /**
  * Where each champion's picture is filed, from the game's own list of champions
  * (`champion.json` of Data Dragon): by the name written plainly.
@@ -218,8 +213,8 @@ export function championKeys(body: unknown): Map<string, string> {
   const out = new Map<string, string>();
   for (const entry of Object.values(data ?? {})) {
     if (!entry.id || !entry.name) continue;
-    out.set(plain(entry.name), entry.id);
-    out.set(plain(entry.id), entry.id);
+    out.set(lettersOf(entry.name), entry.id);
+    out.set(lettersOf(entry.id), entry.id);
   }
   return out;
 }
@@ -230,15 +225,10 @@ function champions(list: string, keys: Map<string, string>): Champion[] {
     .map((name) => name.trim())
     .filter((name) => name && name !== "None")
     .map((name) => {
-      const key = keys.get(plain(name));
+      const key = keys.get(lettersOf(name));
       return key ? { name, key } : { name };
     });
 }
-
-const count = (text: string | undefined) => {
-  const n = Number(text);
-  return text !== undefined && text !== "" && Number.isFinite(n) ? n : undefined;
-};
 
 /**
  * One game as the match's own sides see it: who was on blue, the draft, the totals, and a line
@@ -268,7 +258,7 @@ export function readGame(
   for (const p of players) {
     if (p.game !== game.id) continue;
     const side = p.side === "1" ? blue : 1 - blue;
-    const known = rosters[side]?.find((r) => plain(r.handle) === plain(p.name));
+    const known = rosters[side]?.find((r) => lettersOf(r.handle) === lettersOf(p.name));
     const [kills, deaths, assists] = [count(p.kills), count(p.deaths), count(p.assists)];
     if (kills === undefined || deaths === undefined || assists === undefined) continue;
     lines.push({
@@ -451,9 +441,9 @@ export function joinedOf(
   team: { name: string; short: string },
   handle: string,
 ): string | undefined {
-  const name = plain(handle);
+  const name = lettersOf(handle);
   const row = rows.find(
-    (r) => isTeam(r.team, team) && plain(r.player.replace(/\s*\(.*\)\s*$/, "")) === name,
+    (r) => isTeam(r.team, team) && lettersOf(r.player.replace(/\s*\(.*\)\s*$/, "")) === name,
   );
   return row && /^\d{4}-\d{2}-\d{2}$/.test(row.joined) ? row.joined : undefined;
 }
@@ -479,8 +469,8 @@ export function rostersUrl(pages: string[]): string {
   });
 }
 
-/** A team's name without the wiki's note on which team of that name it is: "LYON (2024 American Team)". */
-export function plainTeam(name: string): string {
+/** A team's or player's name without the wiki's note on which of that name it is: "LYON (2024 American Team)". */
+export function plainName(name: string): string {
   return name.replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
 
@@ -558,17 +548,10 @@ export function spansUrl(teams: string[], offset = 0): string {
   return joinedUrl(`T.Team ${among(teams)}`, "T.Team,T.DateJoin", offset);
 }
 
-/** The name a player goes by, without the wiki's note on which player of that name it is. */
-export function plainPlayer(name: string): string {
-  return name.replace(/\s*\([^)]*\)\s*$/, "").trim();
-}
-
 /** A name written plainly, to compare: "Faker" and "faker" are one. */
 export function nameKey(name: string): string {
-  return plain(plainPlayer(name));
+  return lettersOf(plainName(name));
 }
-
-const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text);
 
 /**
  * A team's stretches as Kiming keeps them: the player by `@` and their name, the days the wiki
@@ -591,7 +574,7 @@ export function readSpans(
   return rows
     .filter((r) => r.player && isTeam(r.team, team) && (isDay(r.joined) || isDay(r.left)))
     .map((r) => {
-      const name = plainPlayer(r.player);
+      const name = plainName(r.player);
       const role = r.role || roles.get(nameKey(name));
       return {
         who: `@${name}`,
@@ -600,7 +583,7 @@ export function readSpans(
         ...(isDay(r.left) && { to: r.left }),
         ...(r.current === "1" && !isDay(r.left) && { open: true }),
         ...(role && { role }),
-        ...(r.next && { next: plainTeam(r.next) }),
+        ...(r.next && { next: plainName(r.next) }),
       };
     });
 }

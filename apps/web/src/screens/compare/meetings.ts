@@ -3,6 +3,7 @@ import type { HistoryGame } from "@bearing/domain/chess-history";
 import type { Meeting } from "~/data/meetings";
 import { archivedMeetings } from "~/parts/chess/meetings";
 import type { Tally } from "./duel";
+import { PACE_NAME } from "~/view/time-control";
 
 // ---------------------------------------------------------------------------------------------
 // Head to head
@@ -72,11 +73,7 @@ export function allMeetings(atlas: Atlas, list: Meeting[], a?: string, b?: strin
 }
 
 /** How the archive files a game's pace, as FIDE's lists are named. */
-export const PACES: [HistoryGame["speed"], string][] = [
-  ["s", "Classical"],
-  ["r", "Rapid"],
-  ["b", "Blitz"],
-];
+export const PACES = Object.entries(PACE_NAME) as [HistoryGame["speed"], string][];
 
 export function tallyOf(met: Met[]): Tally {
   return {

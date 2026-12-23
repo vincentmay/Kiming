@@ -1,5 +1,6 @@
 import { MATE, chessTurn } from "@bearing/domain";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { signal } from "./signal";
 
 /**
  * How a chess engine judges a position.
@@ -34,7 +35,7 @@ interface Judgement {
 }
 
 const known = new Map<string, Judgement>();
-const listeners = new Set<() => void>();
+const changed = signal();
 let version = 0;
 let told: ReturnType<typeof setTimeout> | undefined;
 
@@ -44,7 +45,7 @@ function tell(now = false) {
     clearTimeout(told);
     told = undefined;
     version++;
-    for (const listener of listeners) listener();
+    changed.tell();
     return;
   }
   told ??= setTimeout(() => tell(true), 120);
@@ -222,15 +223,10 @@ async function want(fen: string) {
   pump();
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
 /** How the engine judges this position; undefined until something is known, or when off. */
 export function useJudgement(fen: string | undefined, on: boolean): Judgement | undefined {
   useSyncExternalStore(
-    subscribe,
+    changed.subscribe,
     () => version,
     () => 0,
   );
@@ -254,7 +250,7 @@ export function useJudgement(fen: string | undefined, on: boolean): Judgement | 
  */
 export function useGameJudgements(fens: readonly string[], on: boolean): (number | undefined)[] {
   const seen = useSyncExternalStore(
-    subscribe,
+    changed.subscribe,
     () => version,
     () => 0,
   );

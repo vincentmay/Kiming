@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { type CSSProperties, useRef } from "react";
+import { type CSSProperties } from "react";
 import type { Pool } from "@bearing/domain";
 import { useFold } from "~/ui/kept";
 import { Segmented } from "~/ui/segmented";
@@ -54,8 +54,7 @@ export function StandingsTable({
   focus?: string;
   onFocus: (id: string | undefined) => void;
 }) {
-  const frame = useRef<HTMLDivElement>(null);
-  const width = useWidth(frame);
+  const [frame, width] = useWidth();
   const [all, setAll] = useFold(pool.key);
   const [view, setView] = useLayout();
   const { table, tournament } = pool;

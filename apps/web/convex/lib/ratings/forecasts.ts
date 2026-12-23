@@ -1,3 +1,4 @@
+import { mondayOf } from "@bearing/domain/days";
 import type { Infer } from "convex/values";
 import {
   addTo,
@@ -11,7 +12,6 @@ import {
   isStrength,
   liveRating,
   type LiveState,
-  mondayOf,
   pointsOf,
   scoreOf,
   scoringOf,

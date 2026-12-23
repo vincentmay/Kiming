@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { DAY } from "@bearing/domain/days";
+import { signal } from "~/data/signal";
+import { keep, kept } from "./device";
 
 /**
  * Invitations to make an account, at the moments an account is worth something, and never as a
@@ -28,27 +30,11 @@ const ALERTS_KEY = "bearing.offer.alerts.v1";
 let asked: Asked = null;
 /** An invitation waiting for the picks on screen to be done with (see `useInvitation`). */
 let waiting: Asked = null;
-const listeners = new Set<() => void>();
+const changed = signal();
 
 function set(next: Asked) {
   asked = next;
-  for (const l of listeners) l();
-}
-
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Not remembered: the offer may come once more, which does no harm.
-  }
+  changed.tell();
 }
 
 /** Opens the invitation for a reason the viewer just asked for. */
@@ -58,7 +44,7 @@ export function invite(reason: Reason) {
 
 /** Closes whatever is open. The invitation to keep follows everywhere stays away a while. */
 export function dismiss() {
-  if (asked?.kind === "invite" && asked.reason === "sync") write(SYNC_KEY, String(Date.now()));
+  if (asked?.kind === "invite" && asked.reason === "sync") keep(SYNC_KEY, String(Date.now()));
   set(null);
 }
 
@@ -76,15 +62,15 @@ function syncDue(now: number, aside: string | null): boolean {
 export function noteFollow(count: number, signedIn: boolean) {
   if (asked) return;
   if (!signedIn) {
-    if (count >= ENOUGH && syncDue(Date.now(), read(SYNC_KEY))) {
+    if (count >= ENOUGH && syncDue(Date.now(), kept(SYNC_KEY))) {
       // Set aside at once: the moment is this follow, not one later.
-      write(SYNC_KEY, String(Date.now()));
+      keep(SYNC_KEY, String(Date.now()));
       waiting = { kind: "invite", reason: "sync" };
       soon();
     }
     return;
   }
-  if (read(ALERTS_KEY) === null) {
+  if (kept(ALERTS_KEY) === null) {
     waiting = { kind: "alerts" };
     soon();
   }
@@ -92,7 +78,7 @@ export function noteFollow(count: number, signedIn: boolean) {
 
 /** The offer of alerts was shown (or could not be made here): it does not come again. */
 export function alertsOffered() {
-  write(ALERTS_KEY, "1");
+  keep(ALERTS_KEY, "1");
 }
 
 /** Whether the viewer is picking what to follow: the first visit's page of picks, or Following's. */
@@ -119,10 +105,7 @@ function soon() {
 
 export function useAsked(): Asked {
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    changed.subscribe,
     () => asked,
     () => asked,
   );

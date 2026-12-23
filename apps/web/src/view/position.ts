@@ -23,6 +23,9 @@ export const POSITIONS: Record<string, { full: string; faint?: string }> = {
   },
 };
 
+/** The five in the order a team is written in. */
+export const POSITION_ORDER = ["top", "jungle", "mid", "bot", "support"];
+
 /** The position a role names, if it is one of League's five. */
 export function positionOf(role: string | undefined): string | undefined {
   const key = (role ?? "").toLowerCase();

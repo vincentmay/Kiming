@@ -1,6 +1,7 @@
 import { useClerk, useReverification, useUser } from "@clerk/react";
 import { useMutation } from "convex/react";
 import { useCallback, useSyncExternalStore } from "react";
+import { keep } from "../device";
 import { forgetDeviceFollows } from "~/viewer/follows";
 import { forgetDeviceMarks, keepAccountCopy } from "~/viewer/hidden-scores";
 import { api } from "../../../convex/_generated/api";
@@ -63,12 +64,8 @@ function forgetDevice(id: string) {
   keepAccountCopy(null);
   forgetDeviceFollows();
   forgetDeviceMarks();
-  try {
-    localStorage.removeItem(`bearing.carried.${id}`);
-    localStorage.removeItem(`bearing.carried.later.${id}`);
-  } catch {
-    // Storage unavailable: nothing was kept in it.
-  }
+  keep(`bearing.carried.${id}`, null);
+  keep(`bearing.carried.later.${id}`, null);
 }
 
 /** Set once an account has been deleted, until the frame has said so. */

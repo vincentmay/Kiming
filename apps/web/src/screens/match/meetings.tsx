@@ -17,12 +17,10 @@ import type { MatchView } from "~/view/match";
 import { counted } from "~/view/words";
 import { useHidesPast } from "~/viewer/hidden-scores";
 import { inked } from "./lineups";
+import { unusualPace } from "~/view/time-control";
 
 /** How many meetings are listed before the rest is asked for. */
 const SOME = 6;
-
-/** The pace of an archive game, where it is not the usual one. */
-const PACE: Record<string, string> = { r: "Rapid", b: "Blitz" };
 
 /** The day of an archived game, written as the days beside it are: "11 Jul 2023". */
 const archivedDay = (day: string) => {
@@ -144,7 +142,7 @@ export function Meetings({ view, board }: { view: MatchView; board: Board }) {
                 <Meta
                   facts={[
                     m.archived ? archivedDay(m.archived.day) : when(m.at),
-                    m.archived ? PACE[m.archived.speed] : "",
+                    m.archived ? unusualPace(m.archived.speed) : "",
                     m.event || (chess ? "Event not on record" : "Meeting"),
                   ]}
                 />

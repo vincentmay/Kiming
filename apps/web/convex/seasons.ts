@@ -1,6 +1,6 @@
 import { type Infer, v } from "convex/values";
 import { DAY, isoDay } from "@bearing/domain/days";
-import { isTeam, type LpRoster, plainTeam, rostersUrl } from "@bearing/domain/leaguepedia";
+import { isTeam, type LpRoster, plainName, rostersUrl } from "@bearing/domain/leaguepedia";
 import {
   CHESS_MEMBERS,
   CLUB_ORGS,
@@ -383,7 +383,7 @@ const askWiki = ask;
 
 /** Match a source's team to one the store has. */
 function idOf(teams: { id: string; name: string; short: string }[], name: string) {
-  const plain = plainTeam(name);
+  const plain = plainName(name);
   return teams.find((t) => isTeam(plain, t))?.id;
 }
 
@@ -413,9 +413,9 @@ async function askListed(ctx: ActionCtx, now: number) {
     const season = step.slice(0, step.lastIndexOf("/"));
     const list = bySeason.get(season) ?? [];
     // Worlds is two pages; a team at both is listed once.
-    if (list.some((x) => x.step === step && x.name === plainTeam(r.team))) continue;
+    if (list.some((x) => x.step === step && x.name === plainName(r.team))) continue;
     const team = idOf(teams, r.team);
-    list.push({ step, name: plainTeam(r.team), region, ...(team && { team }) });
+    list.push({ step, name: plainName(r.team), region, ...(team && { team }) });
     bySeason.set(season, list);
   }
   for (const [season, list] of bySeason)

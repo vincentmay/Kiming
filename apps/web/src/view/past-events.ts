@@ -1,4 +1,11 @@
-import { type Match, ordinal, type Team, type Tournament, tournamentStatus } from "@bearing/domain";
+import {
+  type Match,
+  ordinal,
+  type Team,
+  type Tournament,
+  tournamentStatus,
+  bareName,
+} from "@bearing/domain";
 import type { useHistory } from "~/data/meetings";
 import type { Board } from "./board";
 import { achievements, didWin } from "./live";
@@ -7,13 +14,6 @@ import { noonOf } from "@bearing/domain/days";
 import { DAY_MONTH, MON } from "./dates";
 
 export type Past = ReturnType<typeof useHistory>[number];
-
-/** An event's name as it is compared: two sources write it with other marks. */
-export const plain = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 
 /** Points from finished games, a win one and a draw a half, as chess counts them: "4½". */
 export function points(matches: Match[], id: string): string {
@@ -96,8 +96,8 @@ export function eventsOf(
         return { t, kind: "later", big: times.date(noonOf(t.start)), small: "Starts" };
       // Results of two sides; a field of many has no won or lost.
       const finished = mine.filter((m) => m.status === "finished" && m.sides.length === 2);
-      const names = [plain(t.name), plain(t.short)];
-      const before = older.filter((p) => names.includes(plain(p.event)));
+      const names = [bareName(t.name), bareName(t.short)];
+      const before = older.filter((p) => names.includes(bareName(p.event)));
       const count = (result: boolean) =>
         finished.filter((m) => didWin(m, id) === result).length +
         before.filter((p) => p.won === result).length;

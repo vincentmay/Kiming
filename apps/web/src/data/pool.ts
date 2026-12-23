@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { askEdge, json } from "./edge";
 import { HOUR } from "@bearing/domain/days";
+import { poolUrl } from "@bearing/domain/champion-pool";
 
 /**
  * The champions a League player has played this year, with games and wins: counted by
@@ -17,24 +18,9 @@ interface Played {
 
 type Answer = { cargoquery?: { title?: { champion?: string; games?: string; wins?: string } }[] };
 
-const quoted = (text: string) => `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
-
 /** The wiki asked from this browser, as before there was an edge. */
 async function fromWiki(handle: string, team: string, year: number): Promise<Answer | null> {
-  const query = new URLSearchParams({
-    action: "cargoquery",
-    format: "json",
-    origin: "*",
-    tables: "ScoreboardPlayers",
-    fields: "Champion=champion,COUNT(*)=games,SUM(PlayerWin='Yes')=wins",
-    where: `Name=${quoted(handle)} AND Team=${quoted(team)} AND DateTime_UTC >= '${year}-01-01'`,
-    group_by: "Champion",
-    order_by: "COUNT(*) DESC",
-    limit: "8",
-  });
-  const response = await fetch(`https://lol.fandom.com/api.php?${query.toString()}`).catch(
-    () => null,
-  );
+  const response = await fetch(poolUrl({ handle, team, year }, "*")).catch(() => null);
   return json<Answer>(response);
 }
 

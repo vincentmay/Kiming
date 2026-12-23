@@ -1,11 +1,17 @@
-import type { Atlas, Match, Player, Squad, Stint, Tenure } from "@bearing/domain";
+import {
+  type Atlas,
+  type Match,
+  type Player,
+  type Squad,
+  type Stint,
+  type Tenure,
+  isBackroom,
+} from "@bearing/domain";
 import { teamSizeOf } from "@bearing/domain/predict";
-import { positionOf } from "./position";
+import { positionOf, POSITION_ORDER } from "./position";
 import { joinDated, startDay } from "./tenure";
 
 export type Person = { stint: Stint; player: Player };
-
-const POSITION_ORDER = ["top", "jungle", "mid", "bot", "support"];
 
 /**
  * A team's people as they take the field: those who play, in the order of their positions;
@@ -13,7 +19,7 @@ const POSITION_ORDER = ["top", "jungle", "mid", "bot", "support"];
  * the one with more games on record plays and the other waits.
  */
 export function lineupOf(roster: Person[], matches: Match[]) {
-  const staff = roster.filter((r) => /coach|manager|analyst/i.test(r.stint.role));
+  const staff = roster.filter((r) => isBackroom(r.stint.role));
   const players = roster.filter((r) => !staff.includes(r));
   const games = new Map<string, number>();
   for (const m of matches)

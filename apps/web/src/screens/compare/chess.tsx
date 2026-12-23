@@ -14,9 +14,7 @@ import { ChanceRow, Duel, Heads } from "./duel";
 import { HeadToHead } from "./head-to-head";
 import { half, type Met } from "./meetings";
 import { shortDay, type Subject } from "./subject";
-
-/** A time control as FIDE's lists are named. */
-const CONTROL: Record<Speed, string> = { standard: "Classical", rapid: "Rapid", blitz: "Blitz" };
+import { SPEED_NAME } from "~/view/time-control";
 
 // ---------------------------------------------------------------------------------------------
 // Chess players
@@ -43,7 +41,7 @@ export function ChessCompare({
   const { states } = useChessLive(useMemo(() => [A.id, B.id], [A.id, B.id]));
   // FIDE's list in a control, by way of Lichess; classical also as the event gives it.
   const listed = (i: 0 | 1, speed: Speed) =>
-    fide[i]?.ratings.find((r) => r.label === CONTROL[speed])?.value ??
+    fide[i]?.ratings.find((r) => r.label === SPEED_NAME[speed])?.value ??
     (speed === "standard" && own[i]?.rating?.system === "FIDE"
       ? own[i]!.rating!.value
       : states.get(i ? B.id : A.id)?.[speed]?.base);
@@ -99,7 +97,7 @@ export function ChessCompare({
             <Duel
               label={
                 <>
-                  {CONTROL[speed]}
+                  {SPEED_NAME[speed]}
                   <span className="bx-cmp-sys">
                     {fideOf(0, speed) || fideOf(1, speed) ? "Kiming live" : "FIDE"}
                   </span>

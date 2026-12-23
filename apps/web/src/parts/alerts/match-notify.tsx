@@ -57,19 +57,3 @@ function Notify({ alerts, matchId }: { alerts: Alerts; matchId: string }) {
     </button>
   );
 }
-
-export function readSent(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-export function writeSent(key: string, value: boolean) {
-  try {
-    localStorage.setItem(key, String(value));
-  } catch {
-    // Not remembered: the next look sends it again, which is still right.
-  }
-}

@@ -8,7 +8,6 @@ import {
   RECENT,
   type TeamRename,
   joinSuccessors,
-  mondayOf,
   playerEloOf,
   REACH,
   ratedOf,
@@ -19,7 +18,7 @@ import {
   successorsOf,
   historyModelOf,
 } from "@bearing/domain/predict";
-import type { Rated } from "@bearing/domain/rating";
+import type { Rated, RatingGroup } from "@bearing/domain/rating";
 import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -38,7 +37,7 @@ import {
   startggOnly,
   walkWeeks,
 } from "./lib/ratings/walk";
-import { DAY, HOUR, WEEK } from "@bearing/domain/days";
+import { DAY, HOUR, WEEK, mondayOf } from "@bearing/domain/days";
 import { same } from "./lib/compare";
 
 /**
@@ -81,22 +80,6 @@ interface Played {
   from: string;
   to: string;
   who: string[];
-}
-
-/** A group as `ratings.putGroups` takes it: a tier, or a league (RATINGS.md §11.6). */
-interface Group {
-  key: string;
-  kind: "tier" | "league";
-  rating: number;
-  deviation: number;
-  teams: number;
-  best: string[];
-  name?: string;
-  image?: string;
-  rank?: number;
-  tier?: string;
-  cross?: number;
-  above?: number;
 }
 
 /** A game's series, as the fit and the walk read them. */
@@ -376,10 +359,10 @@ async function groupsOf(
   model: ReturnType<typeof strengthsOf>,
   all: Rated[],
   now: number,
-): Promise<Group[]> {
+): Promise<RatingGroup[]> {
   // Each tier's middle, how many teams play mostly at it, and its best.
   const middles = model.middles();
-  const groups: Group[] = TIERS.map((tier) => {
+  const groups: RatingGroup[] = TIERS.map((tier) => {
     const own = all.filter((r) => model.homeTier(r.team) === tier && now - r.lastPlayed <= RECENT);
     const placed = own.filter((r) => r.rank).sort((x, y) => x.rank! - y.rank!);
     return {

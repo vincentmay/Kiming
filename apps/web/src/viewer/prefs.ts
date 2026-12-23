@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import { signal } from "~/data/signal";
+import { keep, keptJson } from "./device";
 
 /**
  * What the viewer has chosen for this device: appearance, how times are written, and which
@@ -55,36 +57,25 @@ const DEFAULTS: Prefs = {
   named: [],
   spoken: "",
 };
-const listeners = new Set<() => void>();
+const changed = signal();
 let current: Prefs | null = null;
 
 function load(): Prefs {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const kept = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Prefs>) };
-      // A choice that is no longer offered falls back to the first that is.
-      if (!BOARDS.includes(kept.board)) kept.board = DEFAULTS.board;
-      if (!PIECES.includes(kept.pieces)) kept.pieces = DEFAULTS.pieces;
-      if (!HIDES.includes(kept.scores)) kept.scores = DEFAULTS.scores;
-      if (typeof kept.teams !== "boolean") kept.teams = DEFAULTS.teams;
-      if (!Array.isArray(kept.named)) kept.named = DEFAULTS.named;
-      if (typeof kept.spoken !== "string") kept.spoken = DEFAULTS.spoken;
-      return kept;
-    }
-  } catch {
-    // Storage unavailable: the defaults apply.
-  }
-  return DEFAULTS;
+  const kept = { ...DEFAULTS, ...(keptJson(KEY) as Partial<Prefs> | null) };
+  // A choice that is no longer offered falls back to the first that is.
+  if (!BOARDS.includes(kept.board)) kept.board = DEFAULTS.board;
+  if (!PIECES.includes(kept.pieces)) kept.pieces = DEFAULTS.pieces;
+  if (!HIDES.includes(kept.scores)) kept.scores = DEFAULTS.scores;
+  if (typeof kept.teams !== "boolean") kept.teams = DEFAULTS.teams;
+  if (!Array.isArray(kept.named)) kept.named = DEFAULTS.named;
+  if (typeof kept.spoken !== "string") kept.spoken = DEFAULTS.spoken;
+  return kept;
 }
 
 export function usePrefs(): Prefs {
   current ??= load();
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    changed.subscribe,
     () => current!,
     () => current!,
   );
@@ -97,12 +88,8 @@ export function prefsNow(): Prefs {
 
 export function setPrefs(change: Partial<Prefs>) {
   current = { ...(current ?? load()), ...change };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current));
-  } catch {
-    // Not remembered; still applies for this visit.
-  }
-  for (const l of listeners) l();
+  keep(KEY, JSON.stringify(current));
+  changed.tell();
 }
 
 /** Who plays a match is shown from now on, though its score stays hidden. */

@@ -13,6 +13,10 @@ interface Question {
   where?: string;
   group_by?: string;
   order_by: string;
+  /** Rows wanted, where the 500 an answer holds are too many. */
+  limit?: string;
+  /** "*" from a browser on another site's page. */
+  origin?: "*";
 }
 
 /** The address that answers a question. */
@@ -34,3 +38,12 @@ export const quoted = (text: string) => `'${text.replace(/\\/g, "\\\\").replace(
 
 /** One of these: "IN ('T1','Gen.G')". */
 export const among = (texts: string[]) => `IN (${texts.map(quoted).join(",")})`;
+
+/** A figure of an answer, which are all written as text; undefined where the wiki has none. */
+export const count = (text: string | undefined) => {
+  const n = Number(text);
+  return text !== undefined && text !== "" && Number.isFinite(n) ? n : undefined;
+};
+
+/** Whether the wiki has a whole day here: it also writes "2019", or nothing. */
+export const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text);

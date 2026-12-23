@@ -1,3 +1,4 @@
+import { lettersOf } from "../words.ts";
 import type {
   Champion,
   GameResult,
@@ -438,7 +439,7 @@ function took(team: GridGameTeam, kind: "towers" | "dragons" | "barons"): number
 
 /** A champion's name as the name its picture is filed under, where that is known. */
 function champion(name: string, keys?: Map<string, string>): Champion {
-  const key = keys?.get(name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  const key = keys?.get(lettersOf(name));
   return key ? { name, key } : { name };
 }
 
@@ -602,7 +603,7 @@ export function lightOfficial<T extends Official>(record: T): T {
   };
 }
 
-const plain = (text: string | undefined) => (text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const plain = (text: string | undefined) => lettersOf(text ?? "");
 
 /** A game called only by its number: "Map 2", "Game 3". */
 const NUMBERED = /^(map|game) \d+$/i;

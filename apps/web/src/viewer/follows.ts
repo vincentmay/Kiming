@@ -1,56 +1,29 @@
 import type { Follow } from "@bearing/domain";
 import { useSyncExternalStore } from "react";
+import { signal } from "~/data/signal";
+import { keep, keptJson } from "./device";
 
 /**
  * What the viewer follows on this device, for anyone who is not signed in. It starts from the
  * defaults it is given and remembers changes in this browser only.
  */
 const KEY = "bearing.follows.v1";
-const listeners = new Set<() => void>();
+const changed = signal();
 let current: Follow[] | null = null;
 /** The defaults the device starts from, as last given. */
 let given: Follow[] = [];
 
-function load(fallback: Follow[]): Follow[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) return parsed as Follow[];
-    }
-  } catch {
-    // Storage unavailable: fall back to the defaults.
-  }
-  return fallback;
-}
-
-function save(list: Follow[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    // Not remembered; still works for this session.
-  }
-}
-
 /** What this device has stored, or null when the viewer has never changed anything here. */
 export function storedFollows(): Follow[] | null {
-  try {
-    const raw = localStorage.getItem(KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    return Array.isArray(parsed) ? (parsed as Follow[]) : null;
-  } catch {
-    return null;
-  }
+  const list = keptJson(KEY);
+  return Array.isArray(list) ? (list as Follow[]) : null;
 }
 
 export function useFollows(defaults: Follow[]): Follow[] {
   given = defaults;
-  if (current === null) current = load(defaults);
+  current ??= storedFollows() ?? defaults;
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    changed.subscribe,
     () => current!,
     () => current!,
   );
@@ -58,8 +31,8 @@ export function useFollows(defaults: Follow[]): Follow[] {
 
 function set(next: Follow[]) {
   current = next;
-  save(next);
-  for (const l of listeners) l();
+  keep(KEY, JSON.stringify(next));
+  changed.tell();
 }
 
 export function isFollowing(list: Follow[], f: Follow): boolean {
@@ -78,11 +51,7 @@ export function toggleFollow(f: Follow) {
  * deleted, whatever was carried into it from here goes too.
  */
 export function forgetDeviceFollows() {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // Storage unavailable: nothing was kept in it.
-  }
+  keep(KEY, null);
   current = given;
-  for (const l of listeners) l();
+  changed.tell();
 }

@@ -1,6 +1,13 @@
 import { useLocation } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { type Atlas, form, type Match, type PlayerLine, type Squad } from "@bearing/domain";
+import {
+  type Atlas,
+  form,
+  type Match,
+  type PlayerLine,
+  type Squad,
+  isBackroom,
+} from "@bearing/domain";
 import { useHistory } from "~/data/meetings";
 import { useTeamHistory } from "~/data/rosters";
 import { CompareLink } from "~/parts/compare-link";
@@ -16,7 +23,7 @@ import type { Board } from "~/view/board";
 import type { Dot } from "~/view/dots";
 import { lineupOf, onBench, peopleOf } from "~/view/lineup";
 import type { MatchView } from "~/view/match";
-import { positionOf } from "~/view/position";
+import { positionOf, POSITION_ORDER } from "~/view/position";
 import { memberOf, type SideView } from "~/view/side";
 import { useHidesPast } from "~/viewer/hidden-scores";
 import { DAY } from "@bearing/domain/days";
@@ -147,10 +154,6 @@ const SQUAD: Record<string, number> = {
   "rocket-league": 3,
 };
 
-const LANES = ["top", "jungle", "mid", "bot", "support"];
-
-const STAFF = /coach|manager|analyst/i;
-
 /**
  * Who played for a team in some matches, from the games' player lines where the source has
  * them. Still to come or under way, today's roster is who is expected, those behind the first
@@ -200,8 +203,8 @@ function fielded(
     const people = [...byKey.values()];
     for (const p of people) p.role ??= stints.find((s) => s.playerId === p.id)?.role;
     const lane = (p: Fielded) => {
-      const at = LANES.indexOf(positionOf(p.role) ?? "");
-      return at < 0 ? LANES.length : at;
+      const at = POSITION_ORDER.indexOf(positionOf(p.role) ?? "");
+      return at < 0 ? POSITION_ORDER.length : at;
     };
     return people.sort(
       (x, y) => lane(x) - lane(y) || y.games - x.games || x.handle.localeCompare(y.handle),
@@ -209,7 +212,7 @@ function fielded(
   }
   const { playing, bench } = lineupOf(
     peopleOf(atlas, teamId, over ? undefined : squad).filter(
-      (r) => !STAFF.test(r.stint.role) && !(!over && onBench(squad, r.player.id)),
+      (r) => !isBackroom(r.stint.role) && !(!over && onBench(squad, r.player.id)),
     ),
     atlas.matchesFor(teamId),
   );

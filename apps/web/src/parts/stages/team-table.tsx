@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { type CSSProperties, Fragment, useMemo, useRef } from "react";
+import { type CSSProperties, Fragment, useMemo } from "react";
 import { formatPoints, type Match, type Tournament } from "@bearing/domain";
 import { Go } from "~/parts/go";
 import { Flag } from "~/parts/marks/flag";
@@ -16,8 +16,7 @@ import { CELL } from "./standings/read";
  * board, with what each has scored.
  */
 export function TeamTable({ tournament, board }: { tournament: Tournament; board: Board }) {
-  const frame = useRef<HTMLDivElement>(null);
-  const width = useWidth(frame);
+  const [frame, width] = useWidth();
   const [open, setOpen] = useKeptValue<string | undefined>(
     `team:${tournament.id}`,
     () => undefined,

@@ -11,6 +11,7 @@ import {
   type Listed,
   soonWeight,
   type Upcoming,
+  matchesOf,
 } from "~/view/live";
 import { type MatchView, sidesKnown } from "~/view/match";
 import { orgById } from "~/view/orgs";
@@ -24,9 +25,6 @@ import { DAY, HOUR } from "@bearing/domain/days";
  * row of tiles that put their match on the card. Then the matches still to come, a day at a
  * time, with the latest results beside them.
  */
-
-export const matchesOf = (item: Listed): Match[] =>
-  item.kind === "match" ? [item.match] : item.matches;
 
 export const timeOf = (item: Listed): string => matchesOf(item)[0]!.scheduledAt;
 

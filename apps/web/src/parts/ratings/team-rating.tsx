@@ -1,11 +1,6 @@
+import { type RecentSeries, type Rated } from "@bearing/domain/rating";
 import { useMemo } from "react";
-import type { Rated } from "@bearing/domain/rating";
-import {
-  type HistoryPoint,
-  type RecentSeries,
-  useRecentSeries,
-  useTeamRatingHistory,
-} from "~/data/rating-history";
+import { type HistoryPoint, useRecentSeries, useTeamRatingHistory } from "~/data/rating-history";
 import { groupName, isStrength, useLeagueNames } from "~/data/ratings";
 import type { Board } from "~/view/board";
 import { AboutRatings } from "./about";

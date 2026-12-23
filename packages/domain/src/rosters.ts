@@ -541,3 +541,10 @@ export function careerOf(tenures: Tenure[]): Tenure[] {
       (b.to ?? "9999").localeCompare(a.to ?? "9999"),
   );
 }
+
+/**
+ * Whether a role on a team's list is one of its backroom: a coach, a manager, an analyst. (The
+ * wiki's own list of roles, for a career, is told apart by `isStaff`.)
+ */
+export const isBackroom = (role: string | undefined): boolean =>
+  /coach|manager|analyst/i.test(role ?? "");

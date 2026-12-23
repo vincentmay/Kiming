@@ -7,9 +7,9 @@ import { Go } from "~/parts/go";
 import { EventFace } from "~/parts/marks/event";
 import type { Board } from "~/view/board";
 import { nameParts } from "~/view/events";
-import type { Listed } from "~/view/live";
+import { type Listed, matchesOf } from "~/view/live";
 import { EventLine, Row } from "./rows";
-import { matchesOf, nameOf, partOf, timeOf } from "./sections";
+import { nameOf, partOf, timeOf } from "./sections";
 
 /** Runs of a list that say the same, in the order they come. */
 function groups<T>(items: T[], keyOf: (item: T) => string): [string, T[]][] {

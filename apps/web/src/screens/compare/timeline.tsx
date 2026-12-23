@@ -3,11 +3,9 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
-  type RefObject,
-  useLayoutEffect,
-  useRef,
   useState,
 } from "react";
+import { useWidth } from "~/ui/width";
 import { longDay } from "~/view/history-days";
 import { half, type Met } from "./meetings";
 import type { Subject } from "./subject";
@@ -54,21 +52,6 @@ function Tip({ at, children }: { at: number; children: ReactNode }) {
       {children}
     </span>
   );
-}
-
-/** The width an element is drawn at, kept as it changes. */
-function useWidth(): [RefObject<HTMLDivElement | null>, number] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const seen = new ResizeObserver(() => setWidth(el.clientWidth));
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, []);
-  return [ref, width];
 }
 
 /**

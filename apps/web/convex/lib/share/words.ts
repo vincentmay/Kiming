@@ -1,13 +1,9 @@
-import type { Competitor } from "@bearing/domain";
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { type Competitor, MONTHS, WEEKDAYS } from "@bearing/domain";
 
 /** "Sun 29 Nov": a picture has no viewer's clock to follow, so days are UTC days. */
 export function day(iso: string): string {
   const d = new Date(iso);
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
 /** "Sun 29 Nov, 07:00 UTC". */

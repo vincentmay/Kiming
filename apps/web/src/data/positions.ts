@@ -28,7 +28,8 @@ import {
 } from "@bearing/domain/positions";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef } from "react";
-import { FOREVER, Missing, file, useManifest } from "./history";
+import { FOREVER, Missing, file } from "./files";
+import { SOURCES, useManifest } from "./history";
 
 /**
  * "Games that reached this position", from the position index of the chess history (its
@@ -39,8 +40,6 @@ import { FOREVER, Missing, file, useManifest } from "./history";
  * Each source has an index of its own, read only while it names the games its source serves
  * (the manifests' digest agrees); a page reads both and adds them up.
  */
-
-const SOURCES: HistorySource[] = ["lichess-broadcast", "lumbra"];
 
 export type Key = [number, number];
 

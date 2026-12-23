@@ -1,10 +1,11 @@
-import type {
-  Competitor,
-  Discipline,
-  Match,
-  Organization,
-  Ranking,
-  Tournament,
+import {
+  type Competitor,
+  type Discipline,
+  type Match,
+  type Organization,
+  type Ranking,
+  type Tournament,
+  isBackroom,
 } from "@bearing/domain";
 import { DAY, HOUR } from "@bearing/domain/days";
 import { CLUB_ORGS } from "@bearing/domain/seasons";
@@ -16,8 +17,6 @@ export const LATE = 3 * HOUR;
 
 /** How far ahead a team's next match is looked for. */
 const AHEAD = 21 * DAY;
-
-const STAFF = /coach|manager|analyst/i;
 
 /** League's positions, top to support: how its line-ups are written. */
 const POSITIONS = ["top", "jun", "jng", "mid", "bot", "adc", "sup"];
@@ -162,7 +161,7 @@ export class Reader {
         .take(60);
       const out: Competitor[] = [];
       for (const s of stints) {
-        if (s.doc.to || STAFF.test(s.doc.role)) continue;
+        if (s.doc.to || isBackroom(s.doc.role)) continue;
         const p = await this.competitor(s.doc.playerId);
         if (p?.kind === "player") out.push(p);
       }

@@ -39,10 +39,6 @@ export function useOrganizerEvents(
     const all = [...kept, ...[...here.values()].filter((e) => !kept.some((k) => k.id === e.id))];
     return all.sort((a, b) => b.end.localeCompare(a.end) || b.start.localeCompare(a.start));
   }, [seen, data, id, withheld]);
-  const atlas = useMemo(() => {
-    const more = ((data?.competitors ?? []) as Competitor[]).filter((c) => !seen.competitor(c.id));
-    if (!more.length) return seen;
-    return new Atlas({ ...seen.world, competitors: [...seen.world.competitors, ...more] });
-  }, [seen, data]);
+  const atlas = useMemo(() => seen.with((data?.competitors ?? []) as Competitor[]), [seen, data]);
   return { events, atlas, loading: on && isPending };
 }

@@ -7,6 +7,7 @@ import {
   type SquadMember,
   type SquadMove,
   squadView,
+  lettersOf,
 } from "@bearing/domain";
 import { Go } from "~/parts/go";
 import { Role } from "~/parts/marks/champion";
@@ -232,8 +233,6 @@ function moveWords(m: SquadMove): string {
   }
 }
 
-const plainKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
-
 /**
  * An announced change as a row: the person with an in or out mark, their role and what changed
  * (where a player who left went, or that they are a free agent), and on the right the day, which
@@ -257,7 +256,9 @@ export function SquadMoveRow({
   const next = move.next
     ? atlas.world.competitors.find(
         (c) =>
-          c.kind === "team" && c.discipline === "lol" && plainKey(c.name) === plainKey(move.next!),
+          c.kind === "team" &&
+          c.discipline === "lol" &&
+          lettersOf(c.name) === lettersOf(move.next!),
       )
     : undefined;
   const nextSide = move.next ? teamSide(atlas, next?.id, move.next) : undefined;

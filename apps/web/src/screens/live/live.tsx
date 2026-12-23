@@ -8,13 +8,13 @@ import { useRoom } from "~/parts/front/room";
 import { GamePicks, onlyGame, useGame } from "~/parts/game-picks";
 import { Moment } from "~/ui/sky/sky";
 import { type Board, useBoard } from "~/view/board";
-import { forYou, type Listed, upcomingForYou } from "~/view/live";
+import { forYou, type Listed, matchesOf, upcomingForYou } from "~/view/live";
 import { conditionOf } from "~/view/upcoming";
 import { welcomed } from "~/viewer/welcomed";
 import { Beginning, Days, Idle } from "./days";
 import { useOnTop } from "./on-top";
 import { LiveRow } from "./rows";
-import { beginningOf, idleOf, matchesOf, nextOf, reason, resultsOf } from "./sections";
+import { beginningOf, idleOf, nextOf, reason, resultsOf } from "./sections";
 import { Welcome } from "./welcome";
 
 /** Live narrowed to one game: every game with a match at hand, played or to come, can be picked. */

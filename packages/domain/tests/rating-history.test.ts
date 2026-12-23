@@ -1,11 +1,10 @@
-import { DAY, WEEK } from "../src/days.ts";
+import { DAY, WEEK, mondayOf } from "../src/days.ts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   type NowMonth,
   type SeriesPlayed,
   type ThenPoint,
   erasOf,
-  mondayOf,
   monthEnds,
   nowMonths,
   peakOf,

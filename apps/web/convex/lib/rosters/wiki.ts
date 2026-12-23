@@ -35,20 +35,16 @@ export const BREATH = 3000;
 
 export const teamRef = v.object({ id: v.string(), name: v.string(), short: v.string() });
 
-export const touchedTeam = v.object({
-  id: v.string(),
-  name: v.string(),
-  short: v.string(),
-  wiki: v.string(),
-});
+/** A team with its page on the wiki. */
+export const wikiTeam = teamRef.extend({ wiki: v.string() });
+
+export type WikiTeam = Infer<typeof wikiTeam>;
 
 /**
  * The pages of the players the wiki's changes name (`pageKey`), for their careers to be asked
  * again, and the teams those changes touched, for their squads (`squads.ts`).
  */
-export async function fromWiki(
-  ctx: ActionCtx,
-): Promise<{ pages: string[]; teams: Infer<typeof touchedTeam>[] }> {
+export async function fromWiki(ctx: ActionCtx): Promise<{ pages: string[]; teams: WikiTeam[] }> {
   const today = isoDay(Date.now());
   const state = await ctx.runQuery(internal.rosters.wikiState, {});
   const since = state.since ?? isoDay(Date.now() - 30 * DAY);

@@ -14,3 +14,10 @@ export const noonOf = (day: string): number => Date.parse(`${day.slice(0, 10)}T1
 
 /** The day so many days after (or, below zero, before) another. */
 export const addDays = (day: string, days: number): string => isoDay(noonOf(day) + days * DAY);
+
+/** Monday 00:00 UTC of the week `t` falls in. */
+export function mondayOf(t: number): number {
+  const day = Math.floor(t / DAY);
+  // Day 0 (1970-01-01) was a Thursday, three days after a Monday.
+  return (day - ((day + 3) % 7)) * DAY;
+}

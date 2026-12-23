@@ -21,8 +21,7 @@ import { fact, Meta } from "~/ui/facts";
 import { Problem } from "~/ui/problem";
 import { TopCard } from "~/ui/sky/top-card";
 import { Waiting } from "~/ui/waiting";
-
-const SPEEDS: Record<string, string> = { s: "Classical", r: "Rapid", b: "Blitz" };
+import { PACE_NAME } from "~/view/time-control";
 
 /**
  * A title as FIDE awards them. The older records fill the field with other things ("NOT YET
@@ -162,7 +161,7 @@ export function ArchivedGamePage({ gameId }: { gameId: string }) {
         <div className="bx-ent-in">
           <p className="bx-ag-line">
             <b>{eventName(g.event ?? "") || "A game of the archive"}</b>
-            {[round, longDay(day), SPEEDS[paceOf(g.event ?? "", speed)]]
+            {[round, longDay(day), PACE_NAME[paceOf(g.event ?? "", speed)]]
               .filter(Boolean)
               .map((said) => (
                 <span key={said}>{said}</span>
