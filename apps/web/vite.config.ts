@@ -3,9 +3,8 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import type { Plugin } from "vite-plus";
-import { defineConfig } from "vite-plus";
-import { unfilled } from "./src/lib/operator";
+import { type Plugin, defineConfig } from "vite-plus";
+import { unfilled } from "./src/screens/legal/operator";
 
 /**
  * The chess engine is two files that have to sit side by side under their own names: a
@@ -80,7 +79,7 @@ function notFound(): Plugin {
 }
 
 /**
- * The imprint and the privacy policy name who runs Kiming (src/lib/operator.ts). A production
+ * The imprint and the privacy policy name who runs Kiming (src/screens/legal/operator.ts). A production
  * build with a backend is the one that is deployed, so it stops while any of those values is
  * still a placeholder. A build without a backend (CI, the smoke checks) goes on: it is never
  * deployed.
@@ -94,7 +93,7 @@ function operatorFilled(): Plugin {
       const missing = unfilled();
       if (missing.length)
         throw new Error(
-          `The imprint is incomplete: fill in ${missing.join(", ")} in src/lib/operator.ts before a production build.`,
+          `The imprint is incomplete: fill in ${missing.join(", ")} in src/screens/legal/operator.ts before a production build.`,
         );
     },
   };
@@ -109,6 +108,8 @@ export default defineConfig({
     notFound(),
     operatorFilled(),
   ],
+  // `~/` is src/, wherever the import stands (tsconfig.json says the same to TypeScript).
+  resolve: { alias: { "~": join(import.meta.dirname, "src") } },
   // Each build knows itself by the moment it was made; what a browser kept from another
   // build is then told apart from this one's.
   define: { __BUILD__: JSON.stringify(new Date().toISOString()) },
@@ -128,6 +129,16 @@ export default defineConfig({
             {
               name: "vendor",
               test: /[\\/]node_modules[\\/](react|react-dom|scheduler|convex|@convex-dev|@clerk|@tanstack|use-sync-external-store)[\\/]/,
+              priority: 1,
+            },
+            // Kiming's own code that several pages use, by which of them use it: a page fetches
+            // what it needs and little else, and pieces under 10 kB join their nearest
+            // neighbour, or a first visit would fetch more than sixty files.
+            {
+              name: "shared",
+              minShareCount: 2,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 10_000,
             },
           ],
         },

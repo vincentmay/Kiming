@@ -1,6 +1,8 @@
 import type { Champion, GameResult, PlayerLine } from "../model.ts";
 import { type DotaPerfInput, whoOf } from "../performance.ts";
 import { isTeam } from "./leaguepedia.ts";
+import { HOUR } from "../days.ts";
+import { lettersOf } from "../words.ts";
 
 /**
  * Dota 2's professional games as OpenDota records them (api.opendota.com): who picked and
@@ -19,8 +21,8 @@ import { isTeam } from "./leaguepedia.ts";
  * servers: only a hero's name, and the name its picture is filed under, are kept.
  */
 
-export const OPENDOTA = "https://api.opendota.com/api";
-const HOURS = 60 * 60 * 1000;
+const OPENDOTA = "https://api.opendota.com/api";
+const HOURS = HOUR;
 /** How long before the series' scheduled start its first map may begin: a start moved forward. */
 const EARLY = 2 * HOURS;
 /** How long after it the first map may begin: a day's schedule running late. */
@@ -53,7 +55,7 @@ export interface OdHero {
   localized_name: string;
 }
 
-export interface OdPlayer {
+interface OdPlayer {
   player_slot?: number | null;
   isRadiant?: boolean | null;
   account_id?: number | null;
@@ -87,11 +89,9 @@ export const proMatchesUrl = (before?: number) =>
   `${OPENDOTA}/proMatches${before ? `?less_than_match_id=${before}` : ""}`;
 export const matchUrl = (id: number) => `${OPENDOTA}/matches/${id}`;
 export const heroesUrl = () => `${OPENDOTA}/heroes`;
-/** The page of a map on OpenDota's own site, for a reader who wants more. */
-export const matchPage = (id: number | string) => `https://www.opendota.com/matches/${id}`;
 
 /** A series' sides as the store has them. */
-export interface OdSide {
+interface OdSide {
   name: string;
   short: string;
 }
@@ -168,8 +168,6 @@ export function heroesOf(list: readonly OdHero[]): Map<number, Champion> {
   );
 }
 
-const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
-
 /**
  * One map as the series' own sides see it: who played Radiant, the kills of each side, its
  * length, the draft and a line for every player. `radiant` is the side that played Radiant
@@ -190,7 +188,7 @@ export function readMatch(
     const side = sideOf(p);
     const handle = (p.name || p.personaname || "").trim();
     const known = handle
-      ? rosters[side]?.find((r) => plain(r.handle) === plain(handle))
+      ? rosters[side]?.find((r) => lettersOf(r.handle) === lettersOf(handle))
       : undefined;
     const line: PlayerLine = {
       playerId: known?.id ?? "",

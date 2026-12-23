@@ -46,6 +46,13 @@ export class Atlas {
     for (const d of world.allDisciplines ?? world.disciplines) this.disciplineById.set(d.id, d);
   }
 
+  /** The same world with these teams and players put in, where it lacks them. */
+  with(competitors: Competitor[]): Atlas {
+    const missing = competitors.filter((c) => !this.competitorById.has(c.id));
+    if (!missing.length) return this;
+    return new Atlas({ ...this.world, competitors: [...this.world.competitors, ...missing] });
+  }
+
   discipline(id: DisciplineId): Discipline {
     const d = this.disciplineById.get(id);
     if (!d) throw new Error(`Unknown discipline ${id}`);
@@ -279,7 +286,7 @@ function isDefined<T>(v: T | undefined): v is T {
   return v !== undefined;
 }
 
-export function byTime(a: Match, b: Match): number {
+function byTime(a: Match, b: Match): number {
   return a.scheduledAt.localeCompare(b.scheduledAt);
 }
 
@@ -407,7 +414,7 @@ export function formatPoints(n: number): string {
   return whole === 0 ? "½" : `${whole}½`;
 }
 
-export interface SwissRecord {
+interface SwissRecord {
   competitorId: string;
   wins: number;
   losses: number;
@@ -453,7 +460,7 @@ export function swissRecords(atlas: Atlas, stage: Stage, seeds: string[]): Swiss
   );
 }
 
-export interface Standing {
+interface Standing {
   competitorId: string;
   played: number;
   points: number;
@@ -551,7 +558,7 @@ export function form(
     });
 }
 
-export interface PlayerTotals {
+interface PlayerTotals {
   games: number;
   kills: number;
   deaths: number;
@@ -603,7 +610,7 @@ function rocketTotals(lines: PlayerLine[]): Partial<PlayerTotals> {
   };
 }
 
-export type TournamentStatus = "upcoming" | "live" | "completed";
+type TournamentStatus = "upcoming" | "live" | "completed";
 
 export function tournamentStatus(atlas: Atlas, t: Tournament, now: number): TournamentStatus {
   const start = Date.parse(`${t.start}T00:00:00Z`);

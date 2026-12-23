@@ -1,6 +1,8 @@
 import { isStaff } from "../career.ts";
 import type { Squad, SquadMember, SquadMove, SquadMoveKind } from "../squad.ts";
-import { isTeam, plainPlayer, plainTeam } from "./leaguepedia.ts";
+import { isTeam, plainName } from "./leaguepedia.ts";
+import { addDays } from "../days.ts";
+import { among, cargoUrl, quoted } from "./cargo.ts";
 
 /**
  * A League team's roster as it stands now, from Leaguepedia (lol.fandom.com, CC BY-SA 3.0): who
@@ -19,25 +21,8 @@ import { isTeam, plainPlayer, plainTeam } from "./leaguepedia.ts";
  * Nothing here fetches anything.
  */
 
-const API = "https://lol.fandom.com/api.php";
-
 /** Teams asked about in one question: some forty rows each, past players and staff included. */
 export const SQUAD_TEAMS = 6;
-
-const quoted = (text: string) => `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
-
-function cargo(params: Record<string, string>, fields: Record<string, string>, offset = 0) {
-  const query = new URLSearchParams({
-    action: "cargoquery",
-    format: "json",
-    ...params,
-    fields: Object.entries(fields)
-      .map(([as, field]) => `${field}=${as}`)
-      .join(","),
-    limit: "500",
-  });
-  return `${API}?${query.toString()}${offset ? `&offset=${offset}` : ""}`;
-}
 
 /** One stretch in a team, now or lately, with the names asked for in `nowUrl`. */
 export interface LpNow {
@@ -75,21 +60,19 @@ const NOW_FIELDS: Record<keyof LpNow, string> = {
  * `Tenures` within it that is current, or that ended when the unbroken one did.
  */
 export function nowUrl(teams: string[], since: string): string {
-  return cargo(
-    {
-      tables: "TenuresUnbroken=TU,Tenures=T,RosterChanges=RC",
-      join_on: "TU.Player=T.Player,T.RosterChangeIdJoin=RC.RosterChangeId",
-      where: [
-        `TU.Team IN (${teams.map(quoted).join(",")})`,
-        "T.Team=TU.Team",
-        "T.DateJoin>=TU.DateJoin",
-        `(TU.IsCurrent='1' OR TU.DateLeave>=${quoted(since)})`,
-        "(T.IsCurrent='1' OR T.DateLeave=TU.DateLeave)",
-      ].join(" AND "),
-      order_by: "TU.Team,TU.Player",
-    },
-    NOW_FIELDS,
-  );
+  return cargoUrl({
+    tables: "TenuresUnbroken=TU,Tenures=T,RosterChanges=RC",
+    join_on: "TU.Player=T.Player,T.RosterChangeIdJoin=RC.RosterChangeId",
+    where: [
+      `TU.Team ${among(teams)}`,
+      "T.Team=TU.Team",
+      "T.DateJoin>=TU.DateJoin",
+      `(TU.IsCurrent='1' OR TU.DateLeave>=${quoted(since)})`,
+      "(T.IsCurrent='1' OR T.DateLeave=TU.DateLeave)",
+    ].join(" AND "),
+    order_by: "TU.Team,TU.Player",
+    fields: NOW_FIELDS,
+  });
 }
 
 /** One contract, with the names asked for in `contractsUrl`. */
@@ -104,19 +87,19 @@ export interface LpContract {
 
 /** Every contract the wiki has of these teams; `offset` reads on past 500. */
 export function contractsUrl(teams: string[], offset = 0): string {
-  return cargo(
+  return cargoUrl(
     {
       tables: "Contracts",
-      where: `Team IN (${teams.map(quoted).join(",")})`,
+      where: `Team ${among(teams)}`,
       order_by: "Team,NewsId",
-    },
-    {
-      player: "Player",
-      team: "Team",
-      end: "ContractEnd",
-      text: "ContractEndText",
-      removal: "IsRemoval",
-      news: "NewsId",
+      fields: {
+        player: "Player",
+        team: "Team",
+        end: "ContractEnd",
+        text: "ContractEndText",
+        removal: "IsRemoval",
+        news: "NewsId",
+      },
     },
     offset,
   );
@@ -142,13 +125,11 @@ export interface LpNowChange {
 
 /** Every change of these teams dated on or after a day, the latest first. */
 export function changesUrl(teams: string[], since: string): string {
-  return cargo(
-    {
-      tables: "RosterChanges",
-      where: `Team IN (${teams.map(quoted).join(",")}) AND Date_Sort>=${quoted(since)}`,
-      order_by: "Date_Sort DESC",
-    },
-    {
+  return cargoUrl({
+    tables: "RosterChanges",
+    where: `Team ${among(teams)} AND Date_Sort>=${quoted(since)}`,
+    order_by: "Date_Sort DESC",
+    fields: {
       id: "RosterChangeId",
       date: "Date_Sort",
       player: "Player",
@@ -161,7 +142,7 @@ export function changesUrl(teams: string[], since: string): string {
       news: "NewsId",
       source: "Source",
     },
-  );
+  });
 }
 
 const isDay = (text: string | undefined) => !!text && /^\d{4}-\d{2}-\d{2}$/.test(text);
@@ -169,8 +150,6 @@ const dayOf = (text: string | undefined) => (text ?? "").slice(0, 10);
 /** The day of a news item by its id: "News/2026-07-07_10" is 2026-07-07. */
 const newsDay = (id: string) => /(\d{4}-\d{2}-\d{2})/.exec(id)?.[1];
 const key = (page: string) => page.trim().toLowerCase();
-const shift = (day: string, days: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** A role as the wiki writes it, without what goes beside it: "Mid/Part-Owner" is "Mid". */
 function roleOf(role: string | undefined): string | undefined {
@@ -259,9 +238,9 @@ const PAIRED: Record<string, SquadMoveKind | null> = {
  * few days after their contract ran out (the wiki then starts a new stretch) did not come back.
  */
 function cameBack(contracts: { end: string; day: string }[], since: string): boolean {
-  const earlier = contracts.filter((c) => c.day && c.day < shift(since, -60));
+  const earlier = contracts.filter((c) => c.day && c.day < addDays(since, -60));
   if (!earlier.length) return false;
-  return !earlier.some((c) => isDay(c.end) && c.end >= shift(since, -30));
+  return !earlier.some((c) => isDay(c.end) && c.end >= addDays(since, -30));
 }
 
 /**
@@ -299,7 +278,7 @@ export function readSquad(
     // A contract of an earlier stretch in the team is not this one's: the news of a contract
     // comes at the earliest a little before the join it goes with.
     const all = contractsOf(r.player);
-    const own = all.filter((c) => !since || !c.day || c.day >= shift(since, -60));
+    const own = all.filter((c) => !since || !c.day || c.day >= addDays(since, -60));
     const latest = own[0];
     const end = latest && latest.removal !== "1" && isDay(latest.end) ? latest.end : undefined;
     const text = latest && latest.removal !== "1" ? latest.text.trim() : "";
@@ -319,7 +298,7 @@ export function readSquad(
       .at(-1);
     const standing = standingOf(r.modifier, r.status);
     const member: SquadMember = {
-      name: plainPlayer(r.player),
+      name: plainName(r.player),
       page: r.player,
       ...(role && { role }),
       ...(staff && { staff: true }),
@@ -370,7 +349,7 @@ export function readSquad(
     const source = sourceOf(first.source);
     const ended = leave ? leaves.get(`${key(leave.player)}|${date}`) : undefined;
     const gone = kind === "leave" || kind === "retire";
-    const next = gone && ended?.next ? plainTeam(ended.next) : undefined;
+    const next = gone && ended?.next ? plainName(ended.next) : undefined;
     // Retired only where a change says so: the wiki's mark on the stretch that ended is set
     // for anyone it has as retired since, which is not always announced.
     const retired = kind === "retire";
@@ -379,7 +358,7 @@ export function readSquad(
       id: first.id || `${date}|${first.player}`,
       date,
       kind,
-      name: plainPlayer(first.player),
+      name: plainName(first.player),
       page: first.player,
       ...(role && { role }),
       ...(was && was !== role && { was }),
@@ -400,5 +379,5 @@ export function readSquad(
 
 /** The day from which changes and departures are read: some six months back. */
 export function squadSince(today: string): string {
-  return shift(today, -180);
+  return addDays(today, -180);
 }

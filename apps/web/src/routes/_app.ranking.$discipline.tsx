@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RankingPage } from "../bearing/ranking";
-import { type SystemId, isSystemId } from "../bearing/systems";
+import { RankingPage } from "~/screens/ranking/ranking";
+import { type SystemId, isSystemId } from "~/view/ranking/system";
 
 export const Route = createFileRoute("/_app/ranking/$discipline")({
   // `by` picks the system where a game has more than one: Kiming's own rating, or the one

@@ -1,19 +1,35 @@
-import type { DisciplineId } from "@bearing/domain";
-import { PANDA_GAMES, type PandaPast, leagueOf, mapResult } from "@bearing/domain/pandascore";
 import { v } from "convex/values";
+import type { DisciplineId } from "@bearing/domain";
+import { mapResult, PANDA_GAMES, type PandaPast } from "@bearing/domain/pandascore";
 import { internal } from "./_generated/api";
 import {
   type ActionCtx,
-  type MutationCtx,
   internalAction,
   internalMutation,
   internalQuery,
   query,
 } from "./_generated/server";
-import { Allowance, Spent } from "./pandascore";
-import { leagueRow, putLeagueRows } from "./ratings";
-import { type Fresh, reachOf, result, writeResult } from "./results";
-import { disciplineId } from "./validators";
+import { digestOf, digestsUnder, setDigest } from "./lib/digests";
+import {
+  BUDGET,
+  budgetOf,
+  type Census,
+  type Cursor,
+  cursorOf,
+  FLOOR,
+  nextCursor,
+  nextGame,
+  pagesLeft,
+  parseCensus,
+  PER_PAGE,
+  yearRange,
+} from "./lib/pandascore/backfill";
+import { Allowance, send, Spent, token } from "./lib/pandascore/requests";
+import { resultsOfPage } from "./lib/pandascore/results";
+import { leagueRow, putLeagueRows } from "./lib/ratings/leagues";
+import { reachOf, result, writeResult } from "./lib/store/results";
+import { disciplineId } from "./lib/validators";
+import { pause } from "./lib/wait";
 
 /**
  * Every finished series of the six team games PandaScore covers, every year and every tier,
@@ -44,92 +60,21 @@ import { disciplineId } from "./validators";
  * Watch it with `npx convex run backfill:state`.
  */
 
-const BASE = "https://api.pandascore.co";
-const PER_PAGE = 100;
-/** The first year asked about; PandaScore's records begin some years later. */
-const FLOOR = 2010;
-/** Requests an hour, unless `KIMING_BACKFILL_BUDGET` says otherwise, and never more than MOST. */
-export const BUDGET = 210;
-const MOST = 400;
 /** Between two requests: about fifty a minute, under PandaScore's sixty. */
 const PACE = 1_200;
+
 /** Below this many requests left in PandaScore's hour, the backfill waits for the next. */
 const RESERVE = 300;
+
 /** One action reads for this long, then hands what is left of the hour's share to the next. */
 const SPAN = 4 * 60_000;
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-/** A calendar year as PandaScore's range filter takes it. */
-export function yearRange(year: number): string {
-  return `range[begin_at]=${year}-01-01T00:00:00Z,${year}-12-31T23:59:59Z`;
-}
-
-/** Where one game's reading stands. */
-export interface Cursor {
-  /** The year being read, and its next page. */
-  year: number;
-  page: number;
-  /** The year's count of series, as PandaScore gave it with the first page. */
-  total?: number;
-  /** The oldest year that had any series. */
-  first?: number;
-  /** Years in a row that had none: two end the game. */
-  empty?: number;
-  done?: boolean;
-  /** Series new or changed in the store, all years together. */
-  written?: number;
-  /** Failed answers for the page in a row; three skip it. */
-  failed?: number;
-  /** When the last page was written. */
-  at?: number;
-}
-
-export function cursorOf(hash: string | undefined, thisYear: number): Cursor {
-  try {
-    const c = JSON.parse(hash ?? "") as Partial<Cursor>;
-    if (typeof c.year === "number" && typeof c.page === "number") return c as Cursor;
-  } catch {
-    // Nothing kept yet: begin with this year.
-  }
-  return { year: thisYear, page: 1 };
-}
-
-/**
- * The cursor after a page: the next page of the year, or the year before once this one is
- * read (a short page, or as many as the year's count), or the end after two empty years.
- */
-export function nextCursor(c: Cursor, listed: number, total: number | undefined): Cursor {
-  const count = total ?? c.total;
-  const more = listed >= PER_PAGE && (count === undefined || c.page * PER_PAGE < count);
-  if (more) return { ...c, page: c.page + 1, total: count, failed: undefined };
-  const had = (count ?? 0) > 0 || listed > 0 || c.page > 1;
-  const first = had ? c.year : c.first;
-  const empty = had ? 0 : (c.empty ?? 0) + 1;
-  const base = { ...c, first, empty, total: undefined, failed: undefined };
-  if (empty >= 2 || c.year - 1 < FLOOR) return { ...base, page: 1, done: true };
-  return { ...base, year: c.year - 1, page: 1 };
-}
-
-/** The game to read next: the one whose cursor is at the newest year, so they go together. */
-export function nextGame(cursors: Map<string, Cursor>): string | undefined {
-  let best: string | undefined;
-  for (const { discipline } of PANDA_GAMES) {
-    const c = cursors.get(discipline);
-    if (!c || c.done) continue;
-    if (best === undefined || c.year > cursors.get(best)!.year) best = discipline;
-  }
-  return best;
-}
 
 /** Every game's cursor, and the census if one was kept. */
 export const cursors = internalQuery({
   args: {},
   returns: v.object({ cursors: v.record(v.string(), v.string()), census: v.optional(v.string()) }),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "backfill:").lt("key", "backfill:￿"))
-      .take(20);
+    const rows = await digestsUnder(ctx, "backfill:", 20);
     const out: Record<string, string> = {};
     let census: string | undefined;
     for (const r of rows) {
@@ -140,15 +85,6 @@ export const cursors = internalQuery({
     return { cursors: out, ...(census && { census }) };
   },
 });
-
-async function note(ctx: MutationCtx, key: string, hash: string) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  if (!row) await ctx.db.insert("digests", { key, hash });
-  else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
-}
 
 /**
  * One page of results, and the game's cursor after it, in one transaction. Without a cursor
@@ -174,17 +110,13 @@ export const putPage = internalMutation({
     if (leagues.length) await putLeagueRows(ctx, leagues);
     if (cursor !== undefined) {
       const key = `backfill:${game}`;
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
-      const was = cursorOf(row?.hash, new Date(now).getUTCFullYear());
+      const was = cursorOf(await digestOf(ctx, key), new Date(now).getUTCFullYear());
       const c: Cursor = {
         ...(JSON.parse(cursor) as Cursor),
         written: (was.written ?? 0) + added + changed,
         at: now,
       };
-      await note(ctx, key, JSON.stringify(c));
+      await setDigest(ctx, key, JSON.stringify(c));
     }
     return { added, changed };
   },
@@ -196,47 +128,19 @@ export const putFailed = internalMutation({
   returns: v.null(),
   handler: async (ctx, { game, cursor }) => {
     const key = `backfill:${game}`;
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
-    const was = cursorOf(row?.hash, new Date().getUTCFullYear());
+    const was = cursorOf(await digestOf(ctx, key), new Date().getUTCFullYear());
     const c = JSON.parse(cursor) as Cursor;
-    await note(ctx, key, JSON.stringify({ ...c, written: was.written, at: was.at }));
+    await setDigest(ctx, key, JSON.stringify({ ...c, written: was.written, at: was.at }));
     return null;
   },
 });
 
-/** What one page of PandaScore's past matches gives the store. */
-function pageOf(list: PandaPast[], game: DisciplineId) {
-  const results: Fresh[] = list.flatMap((m) => mapResult(m, game) ?? []);
-  const leagues = [
-    ...new Map(
-      list.flatMap((m) => {
-        const l = leagueOf(m);
-        return l ? [[l.key, { ...l, game }] as const] : [];
-      }),
-    ).values(),
-  ];
-  return { results, leagues };
-}
-
-async function ask(path: string, token: string, allowance: Allowance) {
-  if (allowance.left <= 0) throw new Spent();
+/** One request of the run's allowance; null where no answer came. */
+async function ask(path: string, key: string, allowance: Allowance): Promise<Response | null> {
   await allowance.take();
-  const response = await fetch(`${BASE}${path}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  }).catch(() => null);
-  const left = response?.headers.get("X-Rate-Limit-Remaining");
-  if (left != null && Number.isFinite(Number(left))) allowance.remaining = Number(left);
+  const response = await send(path, key).catch(() => null);
+  if (response) allowance.heard(response);
   return response;
-}
-
-/** The hour's share: `KIMING_BACKFILL_BUDGET` where set, never more than MOST. */
-function budgetOf(asked?: number): number {
-  const set = Number(process.env.KIMING_BACKFILL_BUDGET);
-  const hour = Number.isFinite(set) && set > 0 ? set : BUDGET;
-  return Math.max(0, Math.min(asked ?? hour, hour, MOST));
 }
 
 /** Hand what is left of the hour's slot to the editions history (`pandascore.history`). */
@@ -259,8 +163,8 @@ export const run = internalAction({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const token = process.env.PANDASCORE_TOKEN;
-    if (!token) return null;
+    const key = token();
+    if (!key) return null;
     if (!args.force && !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const allowance = new Allowance(budgetOf(args.budget), PACE, RESERVE);
     if (process.env.KIMING_BACKFILL === "off") {
@@ -296,7 +200,7 @@ export const run = internalAction({
         const slug = PANDA_GAMES.find((g) => g.discipline === game)!.slug;
         const response = await ask(
           `/${slug}/matches/past?filter[status]=finished&${yearRange(c.year)}&sort=-begin_at&per_page=${PER_PAGE}&page=${c.page}`,
-          token,
+          key,
           allowance,
         );
         if (response?.status === 429) {
@@ -321,7 +225,7 @@ export const run = internalAction({
         const next = nextCursor(c, list.length, Number.isFinite(total) ? total : undefined);
         await ctx.runMutation(internal.backfill.putPage, {
           game,
-          ...pageOf(list, game),
+          ...resultsOfPage(list, game),
           cursor: JSON.stringify(next),
         });
         cursors.set(game, next);
@@ -342,16 +246,16 @@ export const team = internalAction({
   args: { team: v.string(), pages: v.optional(v.number()) },
   returns: v.object({ added: v.number(), changed: v.number(), pages: v.number() }),
   handler: async (ctx, { team, pages = 20 }) => {
-    const token = process.env.PANDASCORE_TOKEN;
+    const key = token();
     const id = Number(team.replace("ps-team-", ""));
     const out = { added: 0, changed: 0, pages: 0 };
-    if (!token || !Number.isFinite(id)) return out;
+    if (!key || !Number.isFinite(id)) return out;
     const allowance = new Allowance(Math.min(pages, 40), PACE, RESERVE);
     try {
       for (let page = 1; page <= pages; page++) {
         const response = await ask(
           `/teams/${id}/matches?filter[status]=finished&sort=-begin_at&per_page=${PER_PAGE}&page=${page}`,
-          token,
+          key,
           allowance,
         );
         if (!response?.ok) break;
@@ -365,7 +269,7 @@ export const team = internalAction({
         for (const [game, matches] of games) {
           const done: { added: number; changed: number } = await ctx.runMutation(
             internal.backfill.putPage,
-            { game, ...pageOf(matches, game) },
+            { game, ...resultsOfPage(matches, game) },
           );
           out.added += done.added;
           out.changed += done.changed;
@@ -401,10 +305,7 @@ export const state = internalQuery({
     hoursLeft: v.optional(v.number()),
   }),
   handler: async (ctx) => {
-    const rows = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "backfill:").lt("key", "backfill:￿"))
-      .take(20);
+    const rows = await digestsUnder(ctx, "backfill:", 20);
     const census = parseCensus(rows.find((r) => r.key === "backfill:census")?.hash);
     const thisYear = new Date().getUTCFullYear();
     let sum = 0;
@@ -431,40 +332,12 @@ export const state = internalQuery({
   },
 });
 
-type Census = Record<string, Record<string, number>>;
-
-function parseCensus(hash: string | undefined): Census | undefined {
-  try {
-    const c = JSON.parse(hash ?? "") as Census;
-    return c && typeof c === "object" ? c : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Pages a game has left to read, from the census's count per year. */
-export function pagesLeft(c: Cursor, years: Record<string, number>): number {
-  if (c.done) return 0;
-  let left = 0;
-  for (const [y, n] of Object.entries(years)) {
-    const year = Number(y);
-    const pages = Math.ceil(n / PER_PAGE);
-    if (year < c.year) left += pages;
-    else if (year === c.year) left += Math.max(0, pages - (c.page - 1));
-  }
-  return left;
-}
-
 /** How far back a game's series are complete, for a page that says so. */
 export const coverage = query({
   args: { game: disciplineId },
   returns: v.union(v.null(), v.object({ from: v.number(), done: v.boolean() })),
   handler: async (ctx, { game }) => {
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", `backfill:${game}`))
-      .first();
-    return reachOf(row?.hash) ?? null;
+    return reachOf(await digestOf(ctx, `backfill:${game}`)) ?? null;
   },
 });
 
@@ -473,7 +346,7 @@ export const putCensus = internalMutation({
   args: { census: v.string() },
   returns: v.null(),
   handler: async (ctx, { census }) => {
-    await note(ctx, "backfill:census", census);
+    await setDigest(ctx, "backfill:census", census);
     return null;
   },
 });
@@ -499,16 +372,15 @@ export const census = internalAction({
     ),
   }),
   handler: async (ctx, { save, probe, only }) => {
-    const token = process.env.PANDASCORE_TOKEN;
-    if (!token) return { years: [] };
-    const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
+    const key = token();
+    if (!key) return { years: [] };
     const years: { game: string; year: number; series: number }[] = [];
     let measured;
     if (probe) {
       const game = PANDA_GAMES.find((g) => g.slug === probe.game);
-      const response = await fetch(
-        `${BASE}/${probe.game}/matches/past?filter[status]=finished&${yearRange(probe.year)}&sort=-begin_at&per_page=${PER_PAGE}&page=${probe.page ?? 1}`,
-        { headers },
+      const response = await send(
+        `/${probe.game}/matches/past?filter[status]=finished&${yearRange(probe.year)}&sort=-begin_at&per_page=${PER_PAGE}&page=${probe.page ?? 1}`,
+        key,
       );
       const text = await response.text();
       const list = JSON.parse(text) as PandaPast[];
@@ -527,9 +399,9 @@ export const census = internalAction({
       let empty = 0;
       for (let year = thisYear; year >= FLOOR; year--) {
         await pause(PACE);
-        const response = await fetch(
-          `${BASE}/${game.slug}/matches/past?filter[status]=finished&${yearRange(year)}&per_page=1`,
-          { headers },
+        const response = await send(
+          `/${game.slug}/matches/past?filter[status]=finished&${yearRange(year)}&per_page=1`,
+          key,
         );
         if (response.status === 429) return { years, ...(measured && { probe: measured }) };
         const series = Number(response.headers.get("X-Total") ?? 0);

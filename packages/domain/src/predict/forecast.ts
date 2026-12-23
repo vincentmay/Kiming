@@ -10,11 +10,10 @@
  */
 
 import { seriesOutcome } from "./series.ts";
+import { DAY } from "../days.ts";
 
 /** Between the familiar scale (1500 in the middle) and the logistic one: Glicko-2's constant. */
 export const SCALE = 173.7178;
-
-const DAY = 24 * 60 * 60 * 1000;
 
 /** An event's tier as the results keep it, in lower case: "s" is the top, "d" the bottom. */
 export type Tier = "s" | "a" | "b" | "c" | "d";
@@ -23,7 +22,7 @@ export const tierOf = (tier?: string): Tier | undefined =>
   TIERS.find((t) => t === tier?.toLowerCase());
 
 /** A strength on the familiar scale and how far off it may be (one standard deviation). */
-export interface RatingLike {
+interface RatingLike {
   rating: number;
   deviation: number;
 }

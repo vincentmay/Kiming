@@ -1,0 +1,213 @@
+/*
+ * A score, and a hidden one: where it would be, the shape of one, blurred, in the colours of the
+ * surface it sits on; a score revealed arrives out of the same blur.
+ */
+
+.bx-later {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--chip, var(--sunk));
+  color: var(--ink2);
+  white-space: nowrap;
+  vertical-align: middle;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The score's shape: two figures and a dash, too soft to read. */
+.bx-later-blur {
+  font: 800 16px/1 var(--face);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+  color: var(--ink);
+  filter: blur(4px);
+  opacity: 0.75;
+}
+.bx-later small {
+  font: 750 11px/1 var(--face);
+  letter-spacing: 0.01em;
+  color: var(--ink3);
+}
+
+.bx-later[data-size="l"] {
+  height: 46px;
+  padding: 0 18px;
+  gap: 10px;
+}
+.bx-later[data-size="l"] .bx-later-blur {
+  font-size: 30px;
+  filter: blur(7px);
+}
+.bx-later[data-size="l"] small {
+  font-size: 12.5px;
+}
+.bx-later[data-size="s"] {
+  width: 30px;
+  height: 18px;
+  padding: 0;
+}
+.bx-later[data-size="s"] .bx-later-blur {
+  font-size: 11px;
+  filter: blur(2.5px);
+}
+
+/* A score that reveals itself takes the tap, even in a row that is one link underneath. */
+.bx-later[data-tap] {
+  z-index: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    background 0.16s var(--out),
+    transform 0.16s var(--out);
+}
+
+/* A finger's worth to aim at, beyond the chip's own outline. */
+.bx-later[data-tap]::before {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
+}
+
+@media (hover: hover) {
+  .bx-later[data-tap]:hover {
+    background: var(--hover, var(--sunk));
+  }
+  .bx-later[data-tap]:hover .bx-later-blur {
+    opacity: 0.9;
+  }
+}
+
+.bx-later[data-tap]:active {
+  transform: scale(0.93);
+}
+.bx-later[data-tap]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* On the sky of a top card, in the card's own words colour. */
+.bx-stage .bx-later,
+.bx-stage .bx-later-blur,
+.bx-stage .bx-later small {
+  color: inherit;
+}
+.bx-stage .bx-later {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.bx-stage .bx-later small {
+  opacity: 0.7;
+}
+
+/* A result hidden among dots and in a table's strip: a hatched dot. */
+.bx-dots .bx-dot-later {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--ink) 34%, transparent) 0 1px,
+      transparent 1px 3px
+    ),
+    var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+@keyframes bx-land {
+  0% {
+    transform: scale(0);
+  }
+}
+.bx-land {
+  animation: bx-land 0.34s var(--spring) both;
+}
+.bx-dots.bx-center {
+  justify-content: center;
+}
+
+/* Half-time, or an overtime: room between two rows of dots, not a dot. */
+.bx-dots .bx-dot-gap {
+  box-shadow: none;
+}
+.bx-dash {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.075em;
+  border-radius: 1em;
+  background: currentColor;
+  vertical-align: 0.3em;
+  margin: 0 0.2em;
+}
+
+/* Events on a clock */
+.bx-tl {
+  position: relative;
+  height: 46px;
+}
+.bx-tl::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22px;
+  height: 2px;
+  background: var(--rest);
+}
+.bx-tl-el {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  height: 2px;
+  background: var(--ink);
+  transition: width 0.6s linear;
+}
+.bx-tl-d {
+  position: absolute;
+  width: var(--z, 12px);
+  height: var(--z, 12px);
+  margin-left: calc(var(--z, 12px) / -2);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  top: calc(23px - var(--z, 12px) / 2);
+}
+.bx-tl-d[data-k="tower"] {
+  border-radius: 2px;
+}
+.bx-tl-d[data-k="baron"] {
+  border-radius: 2px;
+  rotate: 45deg;
+}
+.bx-tl-two .bx-tl-up {
+  top: calc(19px - var(--z, 12px));
+}
+.bx-tl-two .bx-tl-dn {
+  top: 27px;
+}
+.bx-tl-now {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  top: 18px;
+  --z: 10px;
+  transition: left 0.6s linear;
+  animation: bx-pulse 1.6s ease-in-out infinite;
+}
+.bx-tl span {
+  position: absolute;
+  top: 36px;
+  font: 500 8px var(--mono);
+  color: var(--ink2);
+  transform: translateX(-50%);
+}
+.bx-tl span:first-of-type {
+  transform: none;
+}
+.bx-tl span[data-end] {
+  transform: translateX(-100%);
+}
+.bx-tl-labelled {
+  margin-bottom: 4px;
+}

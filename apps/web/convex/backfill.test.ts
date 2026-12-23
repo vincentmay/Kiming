@@ -2,7 +2,14 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { type Cursor, cursorOf, nextCursor, nextGame, pagesLeft, yearRange } from "./backfill";
+import {
+  type Cursor,
+  cursorOf,
+  nextCursor,
+  nextGame,
+  pagesLeft,
+  yearRange,
+} from "./lib/pandascore/backfill";
 import schema from "./schema";
 
 /** Phase 1 of HISTORY-PLAN.md: every finished series, the newest year first, resumable. */

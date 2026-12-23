@@ -4,7 +4,8 @@ import { PANDA_GAMES } from "@bearing/domain/pandascore";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
-import { FOLLOW, HISTORY_BUDGET, startsOf } from "./pandascore";
+import { FOLLOW, startsOf } from "./lib/pandascore/editions";
+import { HISTORY_BUDGET } from "./pandascore";
 import schema from "./schema";
 
 /**

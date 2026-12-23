@@ -1,6 +1,7 @@
-import { ordinal } from "../format.ts";
+import { ordinal, MONTHS } from "../words.ts";
 import { countryOfFederation } from "./lichess.ts";
 import type { Match, MatchStatus, Placement, Player, Stage, Tournament } from "../model.ts";
+import { HOUR } from "../days.ts";
 
 /**
  * Trackmania's official in-game cups, from Nadeo's own web services (the Meet API, documented by
@@ -42,7 +43,7 @@ export interface NadeoCompetition {
   clubId?: number | null;
 }
 
-export interface NadeoChallenge {
+interface NadeoChallenge {
   id: number;
   name: string;
   startDate: number;
@@ -180,8 +181,6 @@ export function tierOf(type: CupType, cup: NadeoCup): Tournament["tier"] {
   return cup.edition === 1 ? "B" : "C";
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 /** "2026-11-28" as people write it: "28 Nov 2026". */
 const spoken = (iso: string) =>
   iso.replace(
@@ -314,7 +313,7 @@ export function webAddress(text: string | null | undefined): string | undefined 
  * 2026-11-29 with 59 of 64 placed. Past this, it is over with only the places known
  * (`fieldPlaces` in derive.ts says the rest are not confirmed).
  */
-export const OVERRUN = 2 * 60 * 60_000;
+export const OVERRUN = 2 * HOUR;
 
 /**
  * A match's state from the clock and what is known of it. A race (`placing`) is over when its
@@ -545,7 +544,7 @@ export function plainName(name: string): string {
  * Kiming's tier for each: the main events A, their weekly league days and open qualifiers B,
  * the league's lower division C.
  */
-export const PRO_EVENTS: { pattern: RegExp; tier: Tournament["tier"]; organizer: string }[] = [
+const PRO_EVENTS: { pattern: RegExp; tier: Tournament["tier"]; organizer: string }[] = [
   { pattern: /^overdrive\b.*\b(major|playoffs?)\b/i, tier: "A", organizer: "OverDrive" },
   { pattern: /^odl\b.*\b(div(ision)? ?2|promos?)\b/i, tier: "C", organizer: "OverDrive" },
   { pattern: /^(overdrive|odl)\b/i, tier: "B", organizer: "OverDrive" },
@@ -579,7 +578,7 @@ export interface TmioPlayer {
   zone?: TmioZone;
 }
 
-export interface TmioZone {
+interface TmioZone {
   name: string;
   flag?: string;
   parent?: TmioZone;

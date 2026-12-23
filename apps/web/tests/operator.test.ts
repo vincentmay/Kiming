@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { OPERATOR, isPlaceholder, unfilled } from "../src/lib/operator.js";
+import { OPERATOR, isPlaceholder, unfilled } from "../src/screens/legal/operator.js";
 
 describe("the operator named in the imprint and the privacy policy", () => {
   test("a placeholder is told apart from a value", () => {

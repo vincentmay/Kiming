@@ -1,3 +1,5 @@
+import { DAY } from "./days.ts";
+
 /**
  * Chess history as files: what the importer (`scripts/history`) writes to R2 and what the
  * player and game pages read back. This file is the contract between the two.
@@ -94,7 +96,7 @@ export function sourceOfGame(id: string): HistorySource {
  * A day as precise as the record is: "1972-07-11", "1972-07" or "1972" (old games often give
  * only the year), or "" where the game is undated.
  */
-export type HistoryDay = string;
+type HistoryDay = string;
 
 /** How precise a day is: day, month, year, or none. */
 const isDay = (day: string) => {
@@ -271,7 +273,7 @@ export interface PlayerStats {
 }
 
 /** A player in a directory shard: their files' hashes, or their few games themselves. */
-export interface ShardEntry {
+interface ShardEntry {
   n: number;
   name: string;
   title?: string;
@@ -436,7 +438,7 @@ function daysOf(day: string): [number, number] {
   const [y, m, d] = day.split("-").map(Number) as [number, number?, number?];
   const from = Date.UTC(y, (m || 1) - 1, d || 1);
   const to = d && m ? from : m ? Date.UTC(y, m, 0) : Date.UTC(y, 11, 31);
-  return [from / 86_400_000, to / 86_400_000];
+  return [from / DAY, to / DAY];
 }
 
 /** How many days two written days are apart at the least: 0 where they can be the same. */
@@ -741,7 +743,7 @@ export interface PeopleManifest {
  * Where Commons keeps its thumbnails (its API hands them out on `thumb.wikimedia.org`, older
  * addresses are on `upload.wikimedia.org`); files keep only what comes after it.
  */
-export const COMMONS_THUMBS = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
+const COMMONS_THUMBS = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
 const OLD_THUMBS = "https://upload.wikimedia.org/wikipedia/commons/thumb/";
 
 /** A picture as the files keep it, made whole again. */

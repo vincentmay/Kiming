@@ -2,10 +2,10 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { insertShown, patchShown } from "./changes";
+import { insertShown, patchShown } from "./lib/store/changes";
 import schema from "./schema";
 import type { Infer } from "convex/values";
-import type { match, tournament } from "./validators";
+import type { match, tournament } from "./lib/validators";
 import {
   encrypt,
   fromBase64Url,
@@ -13,7 +13,8 @@ import {
   pushRequest,
   toBase64Url,
   vapidAuthorization,
-} from "./webpush";
+} from "./lib/alerts/push";
+import { MINUTE } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const encoder = new TextEncoder();
@@ -146,7 +147,6 @@ describe("web push", () => {
 // ---------------------------------------------------------------------------------------------
 
 const NOW = Date.parse("2026-11-28T18:00:00Z");
-const MINUTE = 60_000;
 const iso = (at: number) => new Date(at).toISOString();
 
 type Event = Infer<typeof tournament>;

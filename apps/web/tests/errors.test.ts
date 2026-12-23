@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { agentOf, topFrame } from "../src/lib/errors.js";
+import { agentOf, topFrame } from "../src/app/errors.js";
 
 describe("what an error report says about where", () => {
   test("the top frame of Chrome's stack, without the site", () => {

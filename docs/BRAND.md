@@ -2,7 +2,7 @@
 
 > **Replaced (2026-11-28).** This is the black-and-white Bearing identity of 2026-11-16. The app
 > now wears the Kiming identity (indigo, Zalando Sans, the sky of the hour) in a new design; see
-> sections 3 and 4 of `REQUIREMENTS.md` and `apps/web/src/bearing/kiming.css`. Kiming's amber
+> sections 3 and 4 of `REQUIREMENTS.md` and `apps/web/src/styles/kiming.css`. Kiming's amber
 > accent ("Sunrise") was removed on 2026-11-28: the mark is three indigo discs, and Soon,
 > Following and the first light take the indigo accent. Kept here for the reasoning behind dots,
 > discs and motion, parts of which live on.
@@ -23,7 +23,8 @@ colour fades of any kind, paper or serif styling, rounds shown in a circle, boxe
 
 A ball seated in its ring, always in one colour. This mark is retired: its files
 (`docs/brand/bearing-*.svg`) were removed on 2026-11-30 and are in git history. Kiming's mark is
-drawn in `apps/web/src/bearing/logo.tsx`, and `scripts/icons.mjs` makes every app icon from it.
+drawn with the word in `apps/web/src/ui/logo.tsx`; `scripts/make/icons.mjs` holds the mark alone and
+makes every app icon from it.
 
 Construction of the retired mark, on a 64 grid:
 

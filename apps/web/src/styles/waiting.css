@@ -1,0 +1,232 @@
+/*
+ * The shapes shown while a page loads, and what is said when it could not be loaded.
+ */
+
+/* While a page loads: its own shape. The sky is in its card already; the rest breathes slowly. */
+.bx-wt {
+  display: grid;
+}
+.bx-wt i {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bx-wt-rest,
+  .bx-wt-back,
+  .bx-wt-greets,
+  .bx-wt-card > i {
+    animation: bx-wt 1.8s ease-in-out infinite;
+  }
+}
+
+/* The way back above the card of a page further in. */
+.bx-wt-back {
+  width: 96px;
+  height: 20px;
+  margin: 6px 4px 12px;
+  border-radius: 10px;
+  background: var(--sunk);
+}
+.bx-wt .bx-wt-card {
+  height: var(--card);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+}
+.bx-wt-card > i {
+  height: 14px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+}
+
+/* The first visit's welcome, on its way. */
+.bx-wt-greets {
+  height: 237px;
+  margin: 5px 0 16px;
+  border-radius: var(--r, 24px);
+  background: var(--sunk);
+}
+
+/* Said over the page, so that nothing in it moves. */
+.bx-wt-long {
+  position: fixed;
+  inset-inline: 16px;
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  z-index: 5;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 11px 18px;
+  border-radius: 22px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 14px;
+  font-weight: 650;
+  animation: bx-arrive 0.3s var(--out);
+}
+
+/* These pages are a narrow column of their own. */
+.bx-wt:is([data-at="settings"], [data-at="privacy"], [data-at="imprint"]) {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+.bx-wt:is([data-at="settings"], [data-at="privacy"], [data-at="imprint"]) .bx-wt-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bx-wt:is([data-at="settings"], [data-at="privacy"], [data-at="imprint"])
+  .bx-wt-two
+  > div:last-child {
+  display: none;
+}
+.bx-wt-h {
+  width: 150px;
+  height: 22px;
+  margin: 34px 4px 16px;
+  border-radius: 11px;
+  background: var(--sunk);
+}
+
+/* The rankings are one table, as wide as the page. */
+.bx-wt[data-at^="ranking"] .bx-wt-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bx-wt[data-at^="ranking"] .bx-wt-two > div:last-child,
+.bx-wt[data-at^="ranking"] .bx-wt-h {
+  display: none;
+}
+.bx-wt[data-at^="ranking"] .bx-wt-card {
+  margin-bottom: 16px;
+}
+.bx-wt-chips {
+  display: flex;
+  gap: 8px;
+  margin: 2px 0 16px;
+  overflow: hidden;
+}
+.bx-wt-chips > i {
+  flex: none;
+  height: 38px;
+  border-radius: 18px;
+  background: var(--sunk);
+}
+.bx-wt-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.bx-wt-cards > i {
+  height: 172px;
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--sunk) 60%, transparent);
+}
+.bx-wt-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+.bx-wt-two[data-k="side"] {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.bx-wt-two > div {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.bx-wt-two .bx-wt-h {
+  margin-bottom: 6px;
+}
+.bx-wt-panel {
+  height: 248px;
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--sunk) 60%, transparent);
+}
+.bx-wt-row {
+  height: 76px;
+  padding: 0 18px;
+  border-radius: var(--r-row);
+  background: color-mix(in srgb, var(--sunk) 60%, transparent);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.bx-wt-row > i {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--sunk);
+}
+.bx-wt-row > span {
+  display: grid;
+  gap: 9px;
+}
+.bx-wt-row > span i {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+.bx-wt-row > span i + i {
+  height: 9px;
+}
+
+/* Something could not be loaded: the way on is a white button on the sky. */
+.bx-problem {
+  --btn: #fff;
+  --btn-ink: var(--k-indigo-900);
+}
+.bx-problem :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 899.98px) {
+  .bx-wt-greets {
+    height: 398px;
+    margin-top: 0;
+  }
+  .bx-wt .bx-wt-card {
+    height: var(--card-phone);
+    padding: 18px 16px;
+  }
+
+  /* The way back is in the bar at the top there. */
+  .bx-wt-back {
+    display: none;
+  }
+  .bx-wt-h {
+    margin: 26px 6px 12px;
+  }
+  .bx-wt-cards {
+    display: flex;
+    overflow: hidden;
+    gap: 10px;
+  }
+  .bx-wt-cards > i {
+    flex: none;
+    width: 72%;
+    height: 164px;
+  }
+  .bx-wt-two,
+  .bx-wt-two[data-k="side"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .bx-wt-row {
+    padding: 0 14px;
+  }
+}
+
+.bx .bx-moment.bx-problem {
+  min-height: 0;
+  padding-bottom: 40px;
+}
+
+@supports (view-transition-name: none) {
+  .bx-page > .bx-stage:first-of-type,
+  .bx-wt > .bx-stage {
+    view-transition-name: bx-sky;
+  }
+}

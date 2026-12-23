@@ -10,7 +10,7 @@ import type { SeasonRead } from "./read.ts";
  * link to the organiser's own standings.
  */
 
-export interface ClubResult {
+interface ClubResult {
   /** The step of the game's event. */
   step: string;
   game: DisciplineId;

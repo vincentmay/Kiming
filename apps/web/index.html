@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Icons: drawn by scripts/icons.mjs from the mark. -->
+    <!-- Icons: drawn by scripts/make/icons.mjs from the mark. -->
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -47,15 +47,15 @@
     />
     <script>
       // What a first visit waits for, asked for here while the code is still on its way: the
-      // snapshot of the world every screen starts from (src/lib/world.tsx), most of what the
+      // snapshot of the world every screen starts from (src/data/world/load.ts), most of what the
       // visit downloads, and the connection to the store, which takes several round trips to
       // open. Asked by the code, both began only once all of it had arrived and run, more than
       // a second in on a phone. The code takes each if it is what it would have asked for
-      // (src/lib/early.ts), and asks itself otherwise. This stands before the stylesheets,
+      // (src/data/early.ts), and asks itself otherwise. This stands before the stylesheets,
       // which a script waits for. Only a build with a backend asks. The five minutes are BUCKET
       // in the domain's freshness.ts, and the address is the one the store's client opens
       // (convex/browser); a test keeps both the same. A program drawing the page (PROGRAM in
-      // world.tsx) reads the snapshot elsewhere, so nothing is asked for it here.
+      // src/data/world/load.ts) reads the snapshot elsewhere, so nothing is asked for it here.
       (function () {
         var store = "%VITE_CONVEX_URL%";
         if (!/^https:\/\//.test(store)) return;

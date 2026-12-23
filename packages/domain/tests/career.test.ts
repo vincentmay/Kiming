@@ -10,7 +10,7 @@ import {
   spansByDate,
 } from "../src/career.ts";
 import type { Match, PlayerLine } from "../src/model.ts";
-import { bestTeam, rowsOf } from "../src/sources/leaguepedia.ts";
+import { bestTeam, placeWords, rowsOf, type LpSpan } from "../src/sources/leaguepedia.ts";
 import {
   type LpCareerPlace,
   type LpCareerStats,
@@ -18,13 +18,11 @@ import {
   careerSpansUrl,
   careerStatsUrl,
   pageKey,
-  placeWords,
   readCareerEvents,
   readCareerSpans,
   renamesUrl,
   teamIdIn,
 } from "../src/sources/leaguepedia-career.ts";
-import type { LpSpan } from "../src/sources/leaguepedia.ts";
 
 const fixture = <T>(name: string): T[] =>
   rowsOf<T>(JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8")));

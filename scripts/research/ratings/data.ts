@@ -21,7 +21,7 @@ export const DAY = 24 * 60 * 60 * 1000;
 export type Game = "cs2" | "lol" | "rocket-league" | "valorant" | "dota2" | "r6siege";
 /**
  * The games a run reads: the study's three, or those `RATINGS_GAMES` names
- * ("valorant,dota2,r6siege" for the backtest of the games added later, `gate.ts`).
+ * ("valorant,dota2,r6siege" for the backtest of the games added later).
  */
 export const GAMES: Game[] = process.env.RATINGS_GAMES
   ? (process.env.RATINGS_GAMES.split(",") as Game[])

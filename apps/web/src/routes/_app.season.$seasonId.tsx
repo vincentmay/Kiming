@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SeasonPage } from "../bearing/season";
+import { SeasonPage } from "~/screens/season/season";
 
 /**
  * A season, with the step being looked at (`step`) in its address, so that a reload, a shared

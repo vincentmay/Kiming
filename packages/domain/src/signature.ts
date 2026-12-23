@@ -57,7 +57,7 @@ export function rgbOf(hex: string): Rgb | undefined {
   return [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16)) as Rgb;
 }
 
-export function hexOf([r, g, b]: Rgb): string {
+function hexOf([r, g, b]: Rgb): string {
   const two = (n: number) =>
     Math.round(Math.min(255, Math.max(0, n)))
       .toString(16)
@@ -183,19 +183,6 @@ export function inBand(L: number, C: number, hue: number): string {
 }
 
 /**
- * A colour made lighter or darker (`dL`, in Oklab lightness), richer or softer (`chroma`, as a
- * factor) and turned (`dh`, in degrees), as near as the screen can show it. Not held to the band:
- * for a lighter or deeper tone of a colour.
- */
-export function shade(hex: string, dL: number, chroma = 1, dh = 0): string {
-  const rgb = rgbOf(hex);
-  if (!rgb) return hex;
-  const [L, C, h] = lchOf(rgb);
-  const l = Math.min(0.97, Math.max(0.12, L + dL));
-  return hexOf(inGamut(l, C * chroma, (h + dh + 360) % 360).rgb);
-}
-
-/**
  * The colour's hue at the lightness that gives it this luminance (`y`, 0 to 1), with its chroma
  * scaled by `chroma` and its hue turned by `dh` degrees, as near as the screen can show it.
  */
@@ -225,7 +212,7 @@ export function inkFor(hex: string): "#000" | "#fff" {
 // From an id
 
 /** A 32-bit number from text, the same every time (FNV-1a). */
-export function hashOf(text: string): number {
+function hashOf(text: string): number {
   let h = 0x81_1c_9d_c5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -320,8 +307,7 @@ export function vividIn(pixels: ArrayLike<number>): string | undefined {
 // The pair
 
 /** What a player's signature is made of. */
-export type Signed = Pick<Player, "id" | "country"> &
-  Partial<Pick<Player, "image" | "photoColour">>;
+type Signed = Pick<Player, "id" | "country"> & Partial<Pick<Player, "image" | "photoColour">>;
 
 const LICHESS_PICTURES = /^https:\/\/image\.lichess\.org\//;
 
@@ -349,7 +335,7 @@ export function readablePicture(image: string): boolean {
 }
 
 /** The colour read from the picture the player has now; one read from another counts for nothing. */
-export function photoColourOf(player: Partial<Pick<Player, "image" | "photoColour">>) {
+function photoColourOf(player: Partial<Pick<Player, "image" | "photoColour">>) {
   const kept = player.photoColour;
   return kept?.colour && kept.from === pictureKey(player.image) ? kept.colour : undefined;
 }

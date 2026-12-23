@@ -35,7 +35,7 @@ export function foldText(text: string): string {
 }
 
 /** The words of a text, folded: split at anything that is not a letter or a digit. */
-export function searchWords(text: string): string[] {
+function searchWords(text: string): string[] {
   return foldText(text)
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);

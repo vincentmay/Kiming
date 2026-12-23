@@ -2,10 +2,12 @@ import { namedTerms, searchTerms } from "@bearing/domain";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
-import { patchShown } from "./changes";
-import { unread, withPicture } from "./ingest";
-import { personOfNote } from "./validators";
-import { archivePlayer } from "./world";
+import { patchShown } from "./lib/store/changes";
+import { unread, withPicture } from "./lib/store/players";
+import { personOfNote } from "./lib/validators";
+import { archivePlayer } from "./lib/world/people";
+import { sameShape } from "./lib/compare";
+import { rowOf } from "./lib/rows";
 
 /** Rows one run takes at most: a batch of the importer's list. */
 const LOAD = 300;
@@ -19,21 +21,6 @@ const row = v.object({
   games: v.number(),
   person: v.optional(personOfNote),
 });
-
-/** A value as text with its fields in order, so that two writings of it compare equal. */
-function stable(x: unknown): string {
-  if (Array.isArray(x)) return `[${x.map(stable).join(",")}]`;
-  if (x && typeof x === "object")
-    return `{${Object.keys(x)
-      .filter((k) => (x as Record<string, unknown>)[k] !== undefined)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${stable((x as Record<string, unknown>)[k])}`)
-      .join(",")}}`;
-  return JSON.stringify(x ?? null);
-}
-
-/** The same value, whatever the order its fields were written in. */
-const same = (a: unknown, b: unknown) => stable(a) === stable(b);
 
 /** A person's fields in one order, without the ones left out. */
 function tidyPerson(p: typeof personOfNote.type | undefined) {
@@ -83,14 +70,8 @@ export const loadPlayers = internalMutation({
       // alone with a hundred games or more (`name-<slug>`, as their page is addressed).
       if (!/^(fide-\d+|wd-Q\d+|name-[a-z0-9-]{3,90})$/.test(r.key))
         throw new Error(`Not a chess player: ${r.key}`);
-      const competitor = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", r.key))
-        .first();
-      const find = await ctx.db
-        .query("finds")
-        .withIndex("by_key", (q) => q.eq("key", r.key))
-        .first();
+      const competitor = await rowOf(ctx, "competitors", r.key);
+      const find = await rowOf(ctx, "finds", r.key);
       const person = tidyPerson(r.person);
       const named = person ? namedTerms([r.name, ...person.aka]) : undefined;
       if (competitor) {
@@ -103,7 +84,7 @@ export const loadPlayers = internalMutation({
           if (unread(doc)) pictured.push(r.key);
         }
         const terms = searchTerms(competitor.doc, person?.aka);
-        if (find?.terms === terms && same(find.person, person) && find.named === named) {
+        if (find?.terms === terms && sameShape(find.person, person) && find.named === named) {
           unchanged++;
           continue;
         }
@@ -128,8 +109,8 @@ export const loadPlayers = internalMutation({
       const terms = searchTerms(archivePlayer(r.key, chess), person?.aka);
       if (
         find?.terms === terms &&
-        same(find.chess, chess) &&
-        same(find.person, person) &&
+        sameShape(find.chess, chess) &&
+        sameShape(find.person, person) &&
         find.named === named
       ) {
         unchanged++;

@@ -32,6 +32,7 @@ import {
   erasOf,
   peakOf,
 } from "./predict/history.ts";
+import { DAY } from "./days.ts";
 
 /** The folder every game's files live under. */
 export const RATINGS_ROOT = "ratings/v1";
@@ -130,9 +131,8 @@ export interface RatingsEras {
 }
 
 /** How many of each list an eras file keeps. */
-export const ERAS_KEPT = { spans: 15, runs: 10, leads: 10 } as const;
+const ERAS_KEPT = { spans: 15, runs: 10, leads: 10 } as const;
 
-const DAY = 24 * 60 * 60 * 1000;
 const dayOf = (t: number) => Math.round(t / DAY);
 const yearOf = (day: number) => new Date(day * DAY).getUTCFullYear();
 
@@ -140,7 +140,7 @@ const yearOf = (day: number) => new Date(day * DAY).getUTCFullYear();
 const SHARD_TEAMS = 128;
 
 /** What one game's build is made from. */
-export interface RatingsInput {
+interface RatingsInput {
   game: string;
   model: string;
   /** When it is built. */
@@ -156,7 +156,7 @@ export interface RatingsInput {
   hash: (body: string) => string;
 }
 
-export interface RatingsBuild {
+interface RatingsBuild {
   manifest: RatingsManifest;
   /** The files, the manifest last. */
   files: { key: string; body: string; manifest?: true }[];

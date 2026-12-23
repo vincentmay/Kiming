@@ -1,7 +1,7 @@
 // The pictures of the site as a whole, on the top card's sky (the hero's): og.png, which a
 // shared link to the first page and the like shows; share/<kind>.jpg, the standing picture of
 // each kind of page, for one without a picture of its own; and the header of the emails. Drawn by
-// the same code that draws a page's own picture on the backend (apps/web/convex/shareSky.ts).
+// the same code that draws a page's own picture on the backend (apps/web/convex/lib/share/sky.ts).
 // Usage (from apps/web): pnpm dlx tsx share/og.ts
 import { Resvg } from "@resvg/resvg-wasm";
 import jpeg from "jpeg-js";
@@ -10,9 +10,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ShareKind } from "@bearing/domain/share";
 import satori from "satori";
-import { LOCKUP, LOCKUP_RATIO } from "../convex/shareAssets.ts";
-import { fonts, start } from "../convex/shareDraw.ts";
-import { type SkyLight, cardSky } from "../convex/shareSky.ts";
+import { LOCKUP, LOCKUP_RATIO } from "../convex/lib/share/assets.ts";
+import { fonts, start } from "../convex/lib/share/draw.ts";
+import { cardSky } from "../convex/lib/share/sky.ts";
+import type { Light } from "../src/ui/sky/nebula.ts";
 
 const pub = join(dirname(fileURLToPath(import.meta.url)), "../public");
 type Node = { type: string; props: Record<string, unknown> };
@@ -29,7 +30,7 @@ const lockup = (height: number): Node => ({
 });
 
 /** The brand's own light in the sky: its indigo and the violet beside it. */
-const BRAND = (w: number, h: number): SkyLight[] => [
+const BRAND = (w: number, h: number): Light[] => [
   { x: w * 0.78, y: h * 0.42, r: w * 0.4, a: 0.9, color: "#6A85FD", k: 40 },
   { x: w * 0.98, y: h * 0.1, r: w * 0.3, a: 0.7, color: "#8B5CF6", k: 30 },
 ];

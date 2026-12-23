@@ -1,6 +1,6 @@
 import type { Match, TreeRead } from "@bearing/domain";
 import { describe, expect, test } from "vite-plus/test";
-import { type Placed, feedsOf } from "../src/bearing/bracket-feeds.js";
+import { type Placed, feedsOf } from "../src/parts/stages/bracket/feeds.js";
 
 const match = (id: string, teams: (string | null)[], finished = false) =>
   ({

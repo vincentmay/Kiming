@@ -1,5 +1,6 @@
 import { type Atlas, lastDayOf, tournamentStatus } from "../derive.ts";
-import { type Pool, readEvent } from "../format.ts";
+import type { Pool } from "../format/types.ts";
+import { readEvent } from "../format/read.ts";
 import type { Tournament } from "../model.ts";
 import {
   type FilledSlot,
@@ -14,13 +15,12 @@ import {
   tableStatuses,
 } from "./engine.ts";
 import type { Board, Lead, Season, SeasonMark, StepRule } from "./types.ts";
+import { DAY, HOUR, noonOf } from "../days.ts";
 
 /**
  * A season as it stands: each step with Kiming's own events for it, who finished where, the
  * table of the step being played and where each team stands in it.
  */
-
-const DAY = 86_400_000;
 
 /** A step as it stands. */
 export interface StepRead {
@@ -57,7 +57,7 @@ export interface SeasonRead {
 }
 
 /** `season/step` for a step of a season, the international step it stands for where it does. */
-export function refOf(season: Pick<Season, "id">, step: Pick<StepRule, "key" | "ref">): string {
+function refOf(season: Pick<Season, "id">, step: Pick<StepRule, "key" | "ref">): string {
   return step.ref ?? `${season.id}/${step.key}`;
 }
 
@@ -65,10 +65,7 @@ export function refOf(season: Pick<Season, "id">, step: Pick<StepRule, "key" | "
  * The parts of an event that are one step: its stages by id, or `null` for the whole event. An
  * event not marked as the step has none.
  */
-export function partsOf(
-  t: Pick<Tournament, "season">,
-  ref: string,
-): Set<string> | null | undefined {
+function partsOf(t: Pick<Tournament, "season">, ref: string): Set<string> | null | undefined {
   const mark = t.season;
   if (!mark) return undefined;
   const at = ref.lastIndexOf("/");
@@ -84,7 +81,7 @@ export function marks(t: Pick<Tournament, "season">, ref: string): boolean {
   return partsOf(t, ref) !== undefined;
 }
 
-const day = (text: string) => Date.parse(`${text.slice(0, 10)}T12:00:00Z`);
+const day = (text: string) => noonOf(text);
 /** How far a source's days for a step may stray from the rules' before it is another step. */
 const SLACK = 3 * DAY;
 
@@ -241,7 +238,7 @@ function readStep(
   const whole = parts.filter((p) => !partsOf(p.t, ref));
   const statuses = whole.map((p) => tournamentStatus(atlas, p.t, now));
   const byDays: StepRead["state"] =
-    now < day(start) - 12 * 3_600_000 ? "later" : now > day(end) + 12 * 3_600_000 ? "done" : "now";
+    now < day(start) - 12 * HOUR ? "later" : now > day(end) + 12 * HOUR ? "done" : "now";
   const state: StepRead["state"] = pools.length
     ? pools.every((p) => p.state === "done") && statuses.every((s) => s === "completed")
       ? "done"
@@ -291,7 +288,7 @@ function readStep(
       }
     const cut = cutOf(rule);
     // Played to its end the table is no longer "as it stands": who went on is settled.
-    const settled = !fixtures.length && now > day(end) + 12 * 3_600_000;
+    const settled = !fixtures.length && now > day(end) + 12 * HOUR;
     table = {
       lines,
       fixtures,
@@ -357,7 +354,7 @@ export function readSeason(
 }
 
 /** The team in one place, where one team holds it alone. */
-export function placeIn(step: StepRead, place: number): string | undefined {
+function placeIn(step: StepRead, place: number): string | undefined {
   const found = [...step.places].filter(([, b]) => b.from <= place && b.to >= place);
   return found.length === 1 && found[0]![1].from === found[0]![1].to ? found[0]![0] : undefined;
 }

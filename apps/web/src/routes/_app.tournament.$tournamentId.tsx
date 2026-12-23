@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TournamentPage } from "../bearing/tournament";
+import { TournamentPage } from "~/screens/event/event";
 
 /**
  * An event, with what the viewer chose to look at in its address, so that a reload, a shared link

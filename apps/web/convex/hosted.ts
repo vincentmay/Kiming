@@ -1,57 +1,14 @@
-import { hostedEvent as small, hostsPart } from "@bearing/domain/organizers";
-import { type Infer, v } from "convex/values";
+import { v } from "convex/values";
+import { hostsPart } from "@bearing/domain/organizers";
 import { internal } from "./_generated/api";
-import { type MutationCtx, internalMutation, query } from "./_generated/server";
-import { patchShown } from "./changes";
-import { competitor, hostedEvent, type tournament } from "./validators";
+import { internalMutation, query } from "./_generated/server";
+import { sameShape } from "./lib/compare";
+import { rowOf } from "./lib/rows";
+import { patchShown } from "./lib/store/changes";
+import { type Doc, putHosted } from "./lib/store/hosted";
+import { competitor, hostedEvent } from "./lib/validators";
 
-/**
- * Organisers' pages: each event made small, once for each of its organisers (`hosted` table).
- *
- * Who runs an event is Kiming's own word (`@bearing/domain/organizers`), set on the event when a
- * source writes it (`ingest.ts`, `lichess.ts`). The small copy is written in the same breath,
- * and only when it changed: a name, a day, a winner. A page reads one organiser's rows, a few
- * hundred bytes each, and the winners' teams; never the events themselves.
- *
- * What it costs: on each write of an event, one indexed read of at most a few rows; a write
- * only when the small copy changed. When the rules change, `backfill` walks every event once
- * (about 5,200 in December 2026), a hundred at a time.
- */
-
-type Doc = Infer<typeof tournament>;
-
-/** A value with its keys sorted and the undefined ones dropped, to compare by. */
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([, x]) => x !== undefined)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, x]) => [k, canonical(x)]),
-  );
-}
-
-const sameShape = (a: unknown, b: unknown) =>
-  JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
-
-/** Write the event's rows for its organisers, and remove the rows of organisers it lost. */
-export async function putHosted(ctx: MutationCtx, doc: Doc) {
-  const ids = new Set(doc.hosts ?? []);
-  const rows = await ctx.db
-    .query("hosted")
-    .withIndex("by_key", (q) => q.eq("key", doc.id))
-    .take(20);
-  const event = small(doc);
-  for (const row of rows) {
-    if (!ids.has(row.organizer)) await ctx.db.delete("hosted", row._id);
-    else if (row.end !== doc.end || !sameShape(row.event, event))
-      await ctx.db.patch("hosted", row._id, { end: doc.end, event });
-  }
-  for (const organizer of ids)
-    if (!rows.some((r) => r.organizer === organizer))
-      await ctx.db.insert("hosted", { organizer, key: doc.id, end: doc.end, event });
-}
+/** An organiser's page, read from the small copies of its events (`lib/store/hosted.ts`). */
 
 /**
  * Every event's organisers worked out again with the rules as they stand, and the organisers'
@@ -110,6 +67,7 @@ const RESERVE = 3 * 1024 * 1024;
 
 /** How many rows one page reads at most: ESL, the largest, has some 1,200 events. */
 const MOST = 3000;
+
 /** How many winners' teams and players come with them. */
 const WINNERS = 400;
 
@@ -133,10 +91,7 @@ export const get = query({
     const keys = [...wins.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     const competitors = [];
     for (const key of keys.slice(0, WINNERS)) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       if (row) competitors.push(row.doc);
     }
     return { events, competitors };

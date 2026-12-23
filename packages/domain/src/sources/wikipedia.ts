@@ -1,4 +1,5 @@
 import type { GameResult, MatchStatus } from "../model.ts";
+import { DAY } from "../days.ts";
 
 /**
  * Wikipedia's articles on the Counter-Strike Majors, read for what PandaScore's free plan
@@ -13,7 +14,7 @@ import type { GameResult, MatchStatus } from "../model.ts";
  */
 
 /** One map of a match as the article gives it. */
-export interface WikiMap {
+interface WikiMap {
   name: string;
   /** Rounds won by the article's first and second team; absent until the map is played. */
   scores?: [number, number];
@@ -44,7 +45,7 @@ export interface StoredMatch {
 }
 
 /** What the article adds to one game of a stored match, aligned with the store's sides. */
-export interface GameFill {
+interface GameFill {
   index: number;
   label: string;
   scores: number[];
@@ -52,12 +53,12 @@ export interface GameFill {
   winner: number;
 }
 
-export interface Fill {
+interface Fill {
   id: string;
   games: GameFill[];
 }
 
-export interface Plan {
+interface Plan {
   fills: Fill[];
   /** Matches both have but whose results do not agree, in words, for the log. */
   disagreements: string[];
@@ -258,7 +259,6 @@ function isSide(wiki: string, side: { name: string; short?: string }): boolean {
   return sameTeam(key, teamKey(side.name)) || (!!side.short && key === teamKey(side.short));
 }
 
-const DAY = 24 * 60 * 60 * 1000;
 /** How far apart the article's day and the store's time may be: a day either way, for zones. */
 const SLACK = 1;
 

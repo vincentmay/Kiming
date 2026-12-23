@@ -1,6 +1,6 @@
 // GET /data/fide/player/<FIDE number>: a chess player from FIDE's list of rated players, as
 // Lichess serves it (lichess.org/api/fide/player). Kiming shows one it does not hold itself on
-// the player's page (`src/lib/fide.ts`). Lichess is asked once a week for each player at each
+// the player's page (`src/data/fide.ts`). Lichess is asked once a week for each player at each
 // Cloudflare location, and not by every visitor's browser. FIDE publishes its ratings once a
 // month.
 

@@ -4,7 +4,7 @@
  */
 const AT = "https://cdn-api.pandascore.co/images/";
 
-export const SAMPLE_IMAGES: Record<string, string> = {
+const SAMPLE_IMAGES: Record<string, string> = {
   "cs2-3dmax": "team/image/3318/654px_3_dmax_2024_allmode.png",
   "cs2-astralis": "team/image/3209/ASTRALIS.png",
   "cs2-falcons": "team/image/131216/103px_falcons_esport_lightmode.png",

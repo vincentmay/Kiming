@@ -1,24 +1,17 @@
 import { describe, expect, test } from "vite-plus/test";
 import { Atlas, type Player, type Team } from "../src/index.ts";
 import { buildSampleWorld } from "../src/sample/index.ts";
-import {
-  type SeoLookup,
-  STATIC_HEADS,
-  UPCOMING_MARK,
-  cleanPath,
-  esc,
-  eventPage,
-  headOf,
-  homePage,
-  matchPage,
-  partsOf,
-  playerPage,
-  rankingPage,
-  sitemapIndexOf,
-  sitemapOf,
-  teamPage,
-  upcomingSection,
-} from "../src/seo.ts";
+import { headOf, type SeoLookup, STATIC_HEADS } from "../src/seo/head.ts";
+import { UPCOMING_MARK, upcomingSection } from "../src/seo/rows.ts";
+import { cleanPath, partsOf } from "../src/seo/address.ts";
+import { esc } from "../src/seo/html.ts";
+import { eventPage } from "../src/seo/event-page.ts";
+import { homePage } from "../src/seo/front-pages.ts";
+import { matchPage } from "../src/seo/match-page.ts";
+import { playerPage } from "../src/seo/player-page.ts";
+import { rankingPage } from "../src/seo/ranking-pages.ts";
+import { sitemapIndexOf, sitemapOf } from "../src/seo/sitemap.ts";
+import { teamPage } from "../src/seo/team-page.ts";
 
 const world = buildSampleWorld();
 const atlas = new Atlas(world);

@@ -4,13 +4,13 @@ import { describe, expect, test, vi } from "vite-plus/test";
 import { strengthOptionsFor, teamModelOf } from "@bearing/domain/predict";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { DAY } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 
 /** The monthly calibration check (`calibration.ts`, RATINGS-V2.md §11.1). */
 
 const NOW = Date.UTC(2026, 11, 2, 5);
-const DAY = 24 * 60 * 60 * 1000;
 
 describe("the calibration check", () => {
   test("a year of the running model's chances, each game on its own; other models left out", async () => {

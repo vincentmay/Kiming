@@ -4,6 +4,9 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import schema from "./schema";
+// What `step` calls, loaded before the clock is the test's own: loaded on the first call, with the
+// clock running on as fast as it can, hours of the test's time would pass meanwhile.
+import "./ingest";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 11, 7, 12);

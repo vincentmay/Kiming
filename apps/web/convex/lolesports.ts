@@ -1,30 +1,28 @@
+import { v } from "convex/values";
 import type { GameEvent } from "@bearing/domain";
 import {
+  between,
+  blueSide,
+  findEvent,
   type LolDetails,
   type LolEvent,
   type LolFrame,
   type LolMeta,
-  between,
-  blueSide,
-  findEvent,
   lookTimes,
   playersOf,
   readGame,
   recordingsOf,
   stateOf,
 } from "@bearing/domain/lolesports";
-import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import {
-  type QueryCtx,
-  internalAction,
-  internalMutation,
-  internalQuery,
-} from "./_generated/server";
-import { patchShown } from "./changes";
-import { matchesOf, underWay } from "./fixtures";
-import { game, recording } from "./validators";
+import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { digestsUnder } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { BACKFILL, lately, leagueOf } from "./lib/league/live";
+import { patchShown } from "./lib/store/changes";
+import { matchesOf, underWay } from "./lib/store/fixtures";
+import { game, recording } from "./lib/validators";
 
 /**
  * What happens inside a League of Legends game: kills, towers, dragons, barons and gold through
@@ -54,12 +52,12 @@ import { game, recording } from "./validators";
  */
 
 const API = "https://esports-api.lolesports.com/persisted/gw";
+
 const FEED = "https://feed.lolesports.com/livestats/v1";
-const DAY = 24 * 60 * 60 * 1000;
-/** Finished games are filled in for this long after they were played. */
-const BACKFILL = 5 * DAY;
+
 /** Games read whole in one run: each is about forty requests. */
 const GAMES_PER_RUN = 3;
+
 /** The feed runs a little behind the game; asking for the very last seconds returns nothing. */
 const LAG = 50_000;
 
@@ -94,36 +92,6 @@ async function frames(gameId: string, startingTime?: string): Promise<LolFrame[]
 const mark = (ms: number) =>
   new Date(Math.floor(ms / 10_000) * 10_000).toISOString().replace(".000Z", "Z");
 
-/** The day an event's last day must not lie before for its games to be filled in still. */
-const lately = (now: number) => new Date(now - BACKFILL - DAY).toISOString().slice(0, 10);
-
-/**
- * Of the matches being played (`underWay`), those of League, by key. Whether an event is one of
- * League's top tiers is told by its id alone (`pandascore.store`): the events themselves are
- * large and are not read. Tiers C and D keep the series and no more.
- */
-export async function leagueOf(
-  ctx: QueryCtx,
-  live: Doc<"fixtures">[],
-  now: number,
-): Promise<string[]> {
-  const since = lately(now);
-  const league = new Map<string, boolean>();
-  const keys: string[] = [];
-  for (const { key, tournamentId, minor } of live) {
-    if (minor) continue;
-    if (!league.has(tournamentId)) {
-      const row = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.eq("key", `league:${tournamentId}`))
-        .first();
-      league.set(tournamentId, !!row && row.hash >= since);
-    }
-    if (league.get(tournamentId)) keys.push(key);
-  }
-  return keys;
-}
-
 /** League matches that are being played, or were played lately and still lack their detail. */
 export const targets = internalQuery({
   args: {
@@ -135,20 +103,14 @@ export const targets = internalQuery({
     const live: Doc<"matches">[] = [];
     const playing = await underWay(ctx, "ps-", undefined).take(500);
     for (const key of await leagueOf(ctx, playing, now)) {
-      const row = await ctx.db
-        .query("matches")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "matches", key);
       if (row) live.push(row);
     }
     // Looking through the days behind is the costly part, and is left to the three-hourly run.
     const recent: Doc<"matches">[] = [];
     if (!liveOnly) {
       const since = lately(now);
-      const named = await ctx.db
-        .query("digests")
-        .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:\uffff"))
-        .take(4000);
+      const named = await digestsUnder(ctx, "league:", 4000);
       const events = named
         .filter((row) => row.hash >= since)
         .map((row) => row.key.slice("league:".length));
@@ -187,10 +149,7 @@ export const targets = internalQuery({
     for (const row of filled.slice(0, 40)) {
       const sides = [];
       for (const side of row.doc.sides) {
-        const team = await ctx.db
-          .query("competitors")
-          .withIndex("by_key", (q) => q.eq("key", side.competitorId ?? ""))
-          .first();
+        const team = await rowOf(ctx, "competitors", side.competitorId ?? "");
         sides.push({
           name: team?.doc.kind === "team" ? team.doc.name : "",
           short: team?.doc.kind === "team" ? team.doc.short : "",
@@ -219,6 +178,7 @@ export const targets = internalQuery({
 });
 
 const numbers = v.array(v.number());
+
 const event = v.object({
   at: v.number(),
   side: v.number(),
@@ -236,10 +196,7 @@ export const recordings = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", args.key))
-      .first();
+    const row = await rowOf(ctx, "matches", args.key);
     if (!row) return null;
     let changed = false;
     const games = row.doc.games.map((g, i) => {
@@ -273,10 +230,7 @@ export const apply = internalMutation({
     draft: game.fields.draft,
   },
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", args.key))
-      .first();
+    const row = await rowOf(ctx, "matches", args.key);
     const game = row?.doc.games[args.index];
     if (!row || !game) return;
     const events: GameEvent[] = args.append

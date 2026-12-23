@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Imprint } from "../bearing/legal";
+import { Imprint } from "~/screens/legal/imprint";
 
 export const Route = createFileRoute("/_app/imprint")({ component: Imprint });

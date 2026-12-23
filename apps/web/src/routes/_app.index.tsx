@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Today } from "../bearing/today";
+import { Today } from "~/screens/live/live";
 
 /** Live, with the match the viewer put on top of it (`m=<match id>`), so a reload keeps it. */
 export const Route = createFileRoute("/_app/")({

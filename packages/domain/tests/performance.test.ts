@@ -21,8 +21,8 @@ import {
 } from "../src/performance.ts";
 import { buildSampleWorld } from "../src/sample/index.ts";
 import { samplePerformance } from "../src/sample/performance.ts";
+import { DAY } from "../src/days.ts";
 
-const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1);
 const ROLES = ["Top", "Jungle", "Mid", "Bot", "Support"];
 

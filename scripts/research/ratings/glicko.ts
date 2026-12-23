@@ -5,8 +5,8 @@
  *
  * The update is Glickman's (http://www.glicko.net/glicko/glicko2.pdf, steps 3 to 8), with one
  * change: each game may count for a weight `w`, which scales its share of the information
- * (`v`) and of the improvement (`delta`). With every weight 1 it is the paper's update exactly,
- * which the tests check against `rating.ts`. A weight below one is how a lower tier's game counts
+ * (`v`) and of the improvement (`delta`). With every weight 1 it is the paper's update exactly.
+ * A weight below one is how a lower tier's game counts
  * for less, the way a K-factor scales an Elo update.
  */
 
@@ -26,6 +26,12 @@ export interface Game {
 
 function g(phi: number): number {
   return 1 / Math.sqrt(1 + (3 * phi * phi) / (Math.PI * Math.PI));
+}
+
+/** The chance that A beats B: the less is known about either side, the nearer it is to even. */
+export function winChance(a: Glicko, b: Glicko): number {
+  const phi = Math.hypot(a.deviation, b.deviation) / SCALE;
+  return 1 / (1 + Math.exp((-g(phi) * (a.rating - b.rating)) / SCALE));
 }
 
 /**

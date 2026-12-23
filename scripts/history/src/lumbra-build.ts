@@ -53,6 +53,7 @@ import { LumbraIdentity, type How, eventKey, knownOf } from "./lumbra-identity.t
 import type { LumbraGame, LumbraSide } from "./lumbra.ts";
 import { type WikiPerson, akaFor, cardOf } from "./people.ts";
 import { IMMUTABLE, PackWriter, SHORT, contentHash, json } from "./store.ts";
+import { DAY } from "@bearing/domain/days";
 
 export const LUMBRA_ROOT = historyRoot("lumbra");
 /** Directory shards and header blocks: some 300 players and 700 games each. */
@@ -135,7 +136,7 @@ export function speedOfLumbra(g: Pick<LumbraGame, "speed" | "event">): "s" | "r"
 }
 
 const yearOf = (date: string | null) => (date ? Number(date.slice(0, 4)) || 0 : 0);
-const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY;
 const family = (name: string) =>
   foldText(name.split(",")[0] ?? "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")

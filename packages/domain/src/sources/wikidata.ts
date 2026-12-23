@@ -8,13 +8,13 @@
  */
 
 export const WIKIDATA_SPARQL = "https://query.wikidata.org/sparql";
-export const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 
 /** How a player is found on Wikidata: a FIDE number, or a Liquipedia page such as "counterstrike/S1mple". */
 export type WikidataKey = { kind: "fide"; id: string } | { kind: "liquipedia"; id: string };
 
 /** The Liquipedia wiki of a game, as Wikidata writes it before the page name. */
-export const LIQUIPEDIA_WIKI: Record<string, string> = {
+const LIQUIPEDIA_WIKI: Record<string, string> = {
   cs2: "counterstrike",
   "rocket-league": "rocketleague",
   lol: "leagueoflegends",
@@ -83,7 +83,7 @@ export function readPictures(answer: unknown): Record<string, string> {
  * width it is asked for up to one of these today, but an address of another width, stored before
  * or made by hand, never arrives.
  */
-export const THUMB_STEPS = [20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840] as const;
+const THUMB_STEPS = [20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840] as const;
 
 /**
  * A Commons thumbnail's address at a width Wikimedia serves: the next step up from the width it

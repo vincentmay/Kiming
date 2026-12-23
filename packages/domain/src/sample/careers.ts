@@ -1,6 +1,14 @@
 import type { DisciplineId, Stint, World } from "../model.ts";
-import { type Current, type Dated, type Played, type Tenure, mergeTenures } from "../rosters.ts";
+import {
+  type Current,
+  type Dated,
+  type Played,
+  type Tenure,
+  mergeTenures,
+  isBackroom,
+} from "../rosters.ts";
 import { SAMPLE_NOW } from "./kit.ts";
+import { DAY, isoDay } from "../days.ts";
 
 /**
  * The sample's roster history: what the sources would have said of the sample's teams over the
@@ -83,8 +91,6 @@ const SIGNED: Record<string, string> = {
   "lol-doran|lol-t1": "2025-11-20",
 };
 
-const DAY = 86_400_000;
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
 /** Valve's ranking counts matches from early 2024 on. */
 const VALVE_FROM = "2024-02-01";
@@ -110,14 +116,14 @@ function evidenceOf(
   spells: Spell[],
   today: string,
 ): { played: Played[]; dated: Dated[] } {
-  const playing = spells.filter((s) => !/coach|manager|analyst/i.test(s.role));
+  const playing = spells.filter((s) => !isBackroom(s.role));
   const start = playing.reduce((min, s) => (s.from < min ? s.from : min), today);
   const played: Played[] = [];
   const on = (d: string) => playing.filter((s) => s.from <= d && (!s.to || s.to >= d));
   for (let t = ms(start < FIRST ? FIRST : start) + 10 * DAY; t <= ms(today);) {
-    const d = day(t);
+    const d = isoDay(t);
     const valve = game === "cs2" && d >= VALVE_FROM;
-    const end = valve ? d : day(Math.min(t + 6 * DAY, ms(today)));
+    const end = valve ? d : isoDay(Math.min(t + 6 * DAY, ms(today)));
     const who = on(d);
     if (who.length)
       played.push({

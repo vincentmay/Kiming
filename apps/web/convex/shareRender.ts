@@ -1,15 +1,16 @@
 "use node";
 
 // The pictures of shared pages, drawn ahead and put into the bucket they are read from. Which
-// pages have one, and when one is out of date, is `share.ts`; what it shows, `shareCard.ts`.
+// pages have one, and when one is out of date, is `share.ts`; what it shows, `lib/share/card.ts`.
 import { SITE } from "@bearing/domain/seo";
 import { pictureKey } from "@bearing/domain/share";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
-import { TOGETHER } from "./share";
-import { type ShareCard, TICK, picturesOf } from "./shareCard";
-import { draw, picture } from "./shareDraw";
+import { TOGETHER } from "./lib/share/pictures";
+import { type ShareCard, TICK } from "./lib/share/types";
+import { picturesOf } from "./lib/share/card";
+import { draw, picture } from "./lib/share/draw";
 
 /** The pictures of a card, fetched; a run that draws several cards fetches each address once. */
 type Fetched = Map<string, Promise<string | undefined>>;
@@ -33,7 +34,7 @@ async function fetchAll(card: ShareCard, fetched: Fetched): Promise<Map<string, 
 /**
  * Pictures drawn by one run, at most, and how long it may take, well under an action's limit.
  * These are what bounds everything about the pictures: with a run every four hours (`crons.ts`)
- * and `EXPIRES`, some 620 of them in the bucket at any time, about 0.05 GB; and a month of them
+ * and the twelve days each is kept, some 620 of them in the bucket at any time, about 0.05 GB; and a month of them
  * is about 1,500 writes there, and 0.12 GB sent out by the backend.
  */
 const MOST = { matches: 5, pages: 3 } as const;

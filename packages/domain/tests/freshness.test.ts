@@ -1,7 +1,7 @@
+import { DAY, MINUTE } from "../src/days.ts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   BUCKET,
-  DAY,
   LINGER,
   SLOT,
   bucketOf,
@@ -15,7 +15,6 @@ import {
 } from "../src/freshness.ts";
 import type { MatchStatus } from "../src/model.ts";
 
-const MINUTE = 60_000;
 const NOW = Date.parse("2026-11-28T18:42:31Z");
 
 type M = { id: string; status: MatchStatus; score?: string };

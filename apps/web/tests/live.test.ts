@@ -1,7 +1,7 @@
 import { Atlas, type Match, type World } from "@bearing/domain";
 import { buildSampleWorld } from "@bearing/domain/sample";
 import { describe, expect, test } from "vite-plus/test";
-import { forYou, liveNow, liveTiles } from "../src/lib/view.js";
+import { forYou, liveNow, liveTiles } from "../src/view/live.js";
 
 /** The sample with nothing followed and nothing live, then the given matches begun just now. */
 function withLive(world: World, ids: string[]): Atlas {

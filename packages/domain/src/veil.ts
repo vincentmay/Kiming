@@ -1,5 +1,5 @@
 import { fieldPlaces, winnerOf } from "./derive.ts";
-import { ordinal } from "./format.ts";
+import { ordinal } from "./words.ts";
 import type { Match, Stage, Tournament, World } from "./model.ts";
 
 /**
@@ -92,7 +92,7 @@ export function openAt(matches: Match[], mark: Pick<Mark, "kind" | "id">, now: s
 }
 
 /** The world as the viewer sees it, and why each match in it is kept back. */
-export interface Veiled {
+interface Veiled {
   world: World;
   /**
    * Every match kept back, with the matches marked that keep it back: itself where it is marked,

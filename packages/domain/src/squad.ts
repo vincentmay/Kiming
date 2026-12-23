@@ -1,3 +1,5 @@
+import { addDays } from "./days.ts";
+
 /**
  * A team's roster as it stands now, as a source that follows the announcements has it: who is
  * in it and in what role, how long their contract runs, and what has been announced lately
@@ -97,7 +99,7 @@ export interface Squad {
 }
 
 /** How a contract stands on a day. */
-export type ContractState =
+type ContractState =
   | { kind: "until"; day: string }
   | { kind: "expired"; day: string }
   | { kind: "extended"; day: string }
@@ -139,13 +141,9 @@ export function positionIndex(role: string | undefined): number {
   return POSITIONS.indexOf(position);
 }
 
-const DAY = 86_400_000;
-const before = (day: string, days: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10);
-
 /** A change this recent is news: announced, or just left. */
-export const ANNOUNCED_DAYS = 60;
-export const LEFT_DAYS = 120;
+const ANNOUNCED_DAYS = 60;
+const LEFT_DAYS = 120;
 
 const LEAVING: ReadonlySet<SquadMoveKind> = new Set(["leave", "retire"]);
 
@@ -190,8 +188,8 @@ export function squadView(
   const recent = [...latest.values()].sort(
     (a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name),
   );
-  const announcedFrom = before(today, ANNOUNCED_DAYS);
-  const leftFrom = before(today, LEFT_DAYS);
+  const announcedFrom = addDays(today, -ANNOUNCED_DAYS);
+  const leftFrom = addDays(today, -LEFT_DAYS);
   return {
     lineup,
     bench,

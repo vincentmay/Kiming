@@ -1,0 +1,390 @@
+/*
+ * Following: what the viewer follows, as rows, and what they might.
+ */
+
+.bx-pks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.bx .bx-pk-tg {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 13px 0 10px;
+  border-radius: 17px;
+  background: var(--sunk);
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+@media (hover: hover) {
+  .bx .bx-pk-tg:hover {
+    background: var(--hover-2, var(--edge));
+  }
+}
+
+.bx .bx-pk-tg[aria-pressed="true"] {
+  background: var(--sunrise);
+  color: var(--ground);
+}
+.bx-pk-tg[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+@media (max-width: 899.98px) {
+  .bx-pks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* The latest moves of each game followed, side by side where there is room. */
+.bx-mv-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 14px;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Following */
+.bx-fhead .bx-eh {
+  align-items: flex-end;
+}
+
+/* A card per followed team, player or event. The card leads to its page; the match line on it
+   leads to the match, and the star stays its own button. */
+.bx-fgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.bx-fgrid[data-wide] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bx-fc {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 18px 20px 14px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  box-shadow: var(--sh);
+  transition:
+    border-color 0.2s,
+    transform 0.2s var(--out);
+}
+.bx-fc:has(> .bx-fc-go:active) {
+  transform: scale(0.99);
+}
+.bx-fc-go {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Who it is over a hairline, and under it one line on how it stands. */
+.bx-fc-who {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+  pointer-events: none;
+}
+.bx-fc-who > div {
+  min-width: 0;
+}
+.bx-fc-who > div > b {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+/* Let go of a moment ago: quiet, with its star to take it back. */
+.bx-fc[data-off] {
+  box-shadow: none;
+  background: transparent;
+}
+.bx-fc[data-off] > :not(.bx-fc-foot) {
+  opacity: 0.5;
+}
+.bx-fc-who > div > span {
+  display: block;
+  font-size: 13px;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-badge {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bx-badge[data-s="live"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-badge[data-s="soon"] {
+  background: var(--sunrise-soft);
+  color: var(--sunrise);
+}
+.bx-badge[data-s="next"] {
+  background: var(--sunk);
+  color: var(--ink2);
+}
+
+/* What it plays now or next, or how its last match ended: one line over a hairline, leading to
+   the match. */
+.bx-fc-now {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin: 0 -10px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx-fc-now:active {
+  background: var(--hover);
+  transform: scale(0.985);
+}
+.bx-fc-now > b {
+  flex: none;
+  max-width: 60%;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-fc-now small {
+  flex: none;
+  color: var(--ink3);
+  font-weight: 600;
+  font-size: 13px;
+}
+.bx-fc-now em {
+  min-width: 0;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--ink2);
+  /* The event and the round take a second line rather than be cut. */
+  white-space: normal;
+}
+
+/* Two names fill the line: what is on in their match goes under them. */
+.bx-fc-now[data-pair] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.bx-fc-now[data-pair] em {
+  order: 1;
+  flex: 0 0 100%;
+}
+.bx-fc-now[data-live] em {
+  color: var(--accent);
+}
+.bx-fc-now em .bx-meta {
+  color: inherit;
+}
+.bx-fc-sc {
+  margin-left: auto;
+  padding-left: 8px;
+  flex: none;
+  font-weight: 800;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-fc-quiet {
+  position: relative;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink2);
+  pointer-events: none;
+}
+.bx-fc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.bx-fc-foot > span:first-child {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  pointer-events: none;
+}
+.bx-fc-foot b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.bx-fc-end {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Organisations, whole games and players in no event: rows in a panel, with the star. */
+.bx-prow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+}
+.bx-prow + .bx-prow {
+  border-top: 1px solid var(--hair);
+}
+
+/* A whole game: under its row, what following it takes in. */
+.bx-prow[data-game] {
+  flex-wrap: wrap;
+}
+.bx-prow[data-game] > .bx-seg {
+  flex-basis: 100%;
+  margin: 2px 0 4px;
+}
+.bx-prow > :first-child {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border-radius: 14px;
+}
+.bx-prow > a:first-child {
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx-prow > a:first-child:active {
+  background: var(--hover);
+  transform: scale(0.985);
+}
+.bx-prow > :first-child > span {
+  min-width: 0;
+}
+.bx-prow b {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+}
+.bx-prow small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+@media (hover: hover) {
+  .bx-fc:has(> .bx-fc-go:hover) {
+    border-color: var(--edge);
+  }
+  .bx-fc-now:hover,
+  .bx-prow > a:first-child:hover {
+    background: var(--hover);
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Narrow */
+@media (max-width: 1199.98px) {
+  .bx-fgrid[data-wide] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 899.98px) {
+  .bx-fhead .bx-eh h1 {
+    font-size: 40px;
+  }
+
+  .bx-fgrid,
+  .bx-fgrid[data-wide] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bx-fc {
+    padding: 16px 16px 8px;
+  }
+
+  /* The buttons are a finger high; the row gives back what they add above the line. */
+  .bx-fc-foot {
+    margin-top: -6px;
+  }
+  .bx-fc-who {
+    gap: 12px;
+  }
+  .bx-fc-who > div > b {
+    font-size: 18px;
+  }
+  .bx-fc-now {
+    font-size: 15px;
+  }
+
+  /* A finger's room for the buttons on a card. */
+  .bx-fc-end {
+    gap: 2px;
+    margin-right: -6px;
+  }
+  .bx-fc-end .bx-star,
+  .bx-prow .bx-star {
+    min-width: 44px;
+    height: 44px;
+    border-radius: 22px;
+  }
+}
+
+/* Last five on a followed card: the dots and, beside them, what they add up to. */
+.bx-l5 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bx-l5 > small {
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+}

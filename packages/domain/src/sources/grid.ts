@@ -1,3 +1,4 @@
+import { lettersOf } from "../words.ts";
 import type {
   Champion,
   GameResult,
@@ -9,6 +10,7 @@ import type {
 } from "../model.ts";
 import { isTeam } from "./leaguepedia.ts";
 import { sameTeam } from "./lolesports.ts";
+import { HOUR } from "../days.ts";
 
 /**
  * League of Legends, and since 2026-11-30 Valorant, as Riot's official esports data has them,
@@ -192,14 +194,14 @@ export const STATE_QUERY = `query State($id: ID!) {
 
 // ---- What GRID answers ----
 
-export interface GridTeamRef {
+interface GridTeamRef {
   id: string;
   name: string;
   nameShortened?: string | null;
   logoUrl?: string | null;
 }
 
-export interface GridSeriesNode {
+interface GridSeriesNode {
   id: string;
   startTimeScheduled: string;
   format?: { name?: string | null; nameShortened?: string | null } | null;
@@ -215,7 +217,7 @@ export interface GridSeriesPage {
   } | null;
 }
 
-export interface GridPlayerState {
+interface GridPlayerState {
   id: string;
   name: string;
   kills?: number | null;
@@ -225,7 +227,7 @@ export interface GridPlayerState {
   character?: { name?: string | null } | null;
 }
 
-export interface GridGameTeam {
+interface GridGameTeam {
   id: string;
   name?: string;
   /** "blue" or "red". */
@@ -240,7 +242,7 @@ export interface GridGameTeam {
   players?: GridPlayerState[] | null;
 }
 
-export interface GridGame {
+interface GridGame {
   sequenceNumber: number;
   started?: boolean | null;
   finished?: boolean | null;
@@ -279,13 +281,13 @@ export function dataOf<T>(body: unknown): T | null {
 // ---- GRID's things as Kiming's ----
 
 /** A GRID team as a Kiming team would name it: its name, its tag, its mark. */
-export function mapTeam(team: GridTeamRef): Pick<Team, "name" | "short" | "image"> {
+function mapTeam(team: GridTeamRef): Pick<Team, "name" | "short" | "image"> {
   const short = team.nameShortened?.trim() || team.name;
   return { name: team.name.trim(), short, ...(team.logoUrl && { image: team.logoUrl }) };
 }
 
 /** A GRID tournament as Kiming would name the event: "LCK Cup 2027 - Playoffs". */
-export function mapTournament(t: {
+function mapTournament(t: {
   name: string;
   nameShortened?: string | null;
 }): Pick<Tournament, "name" | "short"> {
@@ -317,7 +319,7 @@ const instant = (text: string): string | undefined => {
 };
 
 /** A series of GRID's read; null where it has no time or no tournament. */
-export function readSeries(node: GridSeriesNode): GridSeries | null {
+function readSeries(node: GridSeriesNode): GridSeries | null {
   const scheduledAt = instant(node.startTimeScheduled);
   if (!node.id || !scheduledAt || !node.tournament?.id) return null;
   const teams = (node.teams ?? []).flatMap((t) =>
@@ -341,7 +343,7 @@ export function seriesOf(page: GridSeriesPage | null): GridSeries[] {
 }
 
 /** Whether a GRID team is the Kiming team, by name or by tag, give or take marks on letters. */
-export function isSameTeam(
+function isSameTeam(
   theirs: { name: string; short: string },
   ours: { name: string; short: string },
 ): boolean {
@@ -357,7 +359,7 @@ export interface Candidate {
 }
 
 /** How far apart a series and its match in the store may be scheduled and still be the same. */
-export const NEAR = 3 * 60 * 60 * 1000;
+export const NEAR = 3 * HOUR;
 
 /**
  * The match in the store that a GRID series is: the same two teams, scheduled closest to the
@@ -437,7 +439,7 @@ function took(team: GridGameTeam, kind: "towers" | "dragons" | "barons"): number
 
 /** A champion's name as the name its picture is filed under, where that is known. */
 function champion(name: string, keys?: Map<string, string>): Champion {
-  const key = keys?.get(name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  const key = keys?.get(lettersOf(name));
   return key ? { name, key } : { name };
 }
 
@@ -601,7 +603,7 @@ export function lightOfficial<T extends Official>(record: T): T {
   };
 }
 
-const plain = (text: string | undefined) => (text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const plain = (text: string | undefined) => lettersOf(text ?? "");
 
 /** A game called only by its number: "Map 2", "Game 3". */
 const NUMBERED = /^(map|game) \d+$/i;

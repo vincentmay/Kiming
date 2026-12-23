@@ -2,13 +2,14 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { faceDue, timeControlKept } from "./lichess";
+import { faceDue } from "./lib/chess/faces";
+import { timeControlKept } from "./lib/chess/store";
 import schema from "./schema";
-import { orgMark, orgSearchText, teamOfOrg } from "./seasons";
+import { orgMark, orgSearchText, teamOfOrg } from "./lib/seasons/orgs";
+import { DAY } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 29, 12);
-const DAY = 24 * 60 * 60_000;
 
 async function live() {
   const t = convexTest(schema, modules);

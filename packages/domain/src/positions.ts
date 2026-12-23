@@ -28,7 +28,6 @@ import { type HistorySource, fnv1a } from "./chess-history.ts";
  * of another build names other games, and is not read.
  */
 
-export const POSITIONS_VERSION = 1;
 /** A ref's block is `ref / SLOTS`, its place in the block `ref % SLOTS`. */
 export const SLOTS = 4096;
 

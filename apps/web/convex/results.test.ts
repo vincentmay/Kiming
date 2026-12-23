@@ -2,8 +2,15 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { mergeHistory } from "./meetings";
-import { type Fresh, dropResult, patchResult, reachOf, sidesOf, writeResult } from "./results";
+import { mergeHistory } from "./lib/store/meetings";
+import {
+  type Fresh,
+  dropResult,
+  patchResult,
+  reachOf,
+  sidesOf,
+  writeResult,
+} from "./lib/store/results";
 import schema from "./schema";
 
 /**

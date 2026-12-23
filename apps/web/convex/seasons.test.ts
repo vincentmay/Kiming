@@ -2,7 +2,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { readWikidata } from "./seasons";
+import { readWikidata } from "./lib/seasons/wikidata";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");

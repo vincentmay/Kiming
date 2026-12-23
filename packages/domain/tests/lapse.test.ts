@@ -2,9 +2,8 @@ import { describe, expect, test } from "vite-plus/test";
 import { Atlas } from "../src/derive.ts";
 import { lapse, lapsed } from "../src/freshness.ts";
 import type { Match, World } from "../src/model.ts";
+import { HOUR } from "../src/days.ts";
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
 const NOW = Date.parse("2026-11-29T22:35:00Z");
 const ago = (hours: number) => new Date(NOW - hours * HOUR).toISOString();
 

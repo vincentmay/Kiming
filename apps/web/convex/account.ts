@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id, TableNames } from "./_generated/dataModel";
 import { type MutationCtx, internalMutation, mutation } from "./_generated/server";
-import { signedIn } from "./follows";
+import { signedIn } from "./lib/caller";
 
 /**
  * Deleting an account. Everything an account holds here is kept under its identity's token

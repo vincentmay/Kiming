@@ -9,7 +9,7 @@ import { HISTORY_HOST } from "./chess-history.ts";
  * reading one runs none of Kiming's code. Every other page shows the standing picture of its
  * kind, a file of the site. Nobody can have a picture drawn by asking for one.
  *
- * The times below depend on each other. A picture leaves the bucket `EXPIRES` after it was
+ * The times below depend on each other. A picture leaves the bucket twelve days after it was
  * drawn (the bucket's own rule for `share/`), so by then nothing may name it any more: a page
  * stops naming one after `NAMED`, what was written before that is fresh for a day at most, and
  * at hand for `HELD` more where the backend does not answer. A page kept longer (`PAGE_KEPT`)
@@ -39,8 +39,6 @@ export const NAMED = 8 * DAY;
 export const PAGE_KEPT = 14 * DAY;
 /** In seconds: how much longer a page stays at hand for when the backend does not answer. */
 export const HELD = 3 * DAY;
-/** In days: when the bucket lets a picture go (its rule for `share/`). */
-export const EXPIRES = 12;
 
 /** Where a picture is kept, by the page it is of and the fingerprint of what it shows. */
 export function pictureKey(kind: ShareKind, id: string, hash: string): string {

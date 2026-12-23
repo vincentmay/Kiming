@@ -10,8 +10,8 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { follow, followEvent } from "./fixtures";
-import { rated } from "./ratings";
+import { follow, followEvent } from "./lib/store/fixtures";
+import { rated } from "./lib/ratings/rows";
 import { type MutationCtx, internalAction, internalMutation, mutation } from "./_generated/server";
 import {
   competitor,
@@ -22,7 +22,10 @@ import {
   stint,
   tenure,
   tournament,
-} from "./validators";
+} from "./lib/validators";
+import { HOUR } from "@bearing/domain/days";
+import { plain } from "./lib/compare";
+import { rowOf } from "./lib/rows";
 
 /**
  * The sample world, kept in the database and played forward on the server, so every open screen
@@ -41,11 +44,10 @@ const BEAT = 7200;
 const STEPS = 3;
 /** Every so many beats the whole sample is looked at, in case something was missed between. */
 const WHOLE_EVERY = 40;
-const HOUR = 60 * 60 * 1000;
 /** How long the loop keeps going after the last screen asked for it. */
 const WATCH = 90_000;
 /** After this long the sample has played itself out and starts again. */
-const STALE = 3 * 60 * 60 * 1000;
+const STALE = 3 * HOUR;
 /** A load that has not finished after this long is taken to have failed, and is started again. */
 const STUCK = 2 * 60 * 1000;
 const BATCH = 100;
@@ -76,11 +78,6 @@ const TABLES = [
 ] as const;
 
 const kind = v.union(v.literal("sample"), v.literal("live"));
-
-/** Drop `undefined` fields, which the sample builder leaves behind and the database has no word for. */
-function plain<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
 
 /** Mark the store as being reloaded and start the reload. Whatever ran before stops itself. */
 async function begin(ctx: MutationCtx, to: "sample" | "live", now: number) {
@@ -312,10 +309,7 @@ export const beat = internalMutation({
       const matches = [...live, ...due.filter((row) => row.doc.status === "scheduled")];
       const tournaments: Rows<"tournaments"> = [];
       for (const key of new Set(matches.map((row) => row.doc.tournamentId))) {
-        const row = await ctx.db
-          .query("tournaments")
-          .withIndex("by_key", (q) => q.eq("key", key))
-          .first();
+        const row = await rowOf(ctx, "tournaments", key);
         if (row) tournaments.push(row);
       }
       const { world, next } = play(matches, tournaments);

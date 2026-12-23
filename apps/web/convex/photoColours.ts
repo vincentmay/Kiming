@@ -1,8 +1,9 @@
 import { pictureKey } from "@bearing/domain";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { patchShown } from "./changes";
-import { unread } from "./ingest";
+import { patchShown } from "./lib/store/changes";
+import { unread } from "./lib/store/players";
+import { rowOf } from "./lib/rows";
 
 /**
  * The colour of each player's picture, read once on the server and kept on the player, where
@@ -31,10 +32,7 @@ export const wanting = internalQuery({
     const rows = [];
     if (keys) {
       for (const key of keys.slice(0, PER_RUN)) {
-        const row = await ctx.db
-          .query("competitors")
-          .withIndex("by_key", (q) => q.eq("key", key))
-          .first();
+        const row = await rowOf(ctx, "competitors", key);
         if (row) rows.push(row);
       }
     } else {
@@ -61,10 +59,7 @@ export const set = internalMutation({
   returns: v.null(),
   handler: async (ctx, { read }) => {
     for (const { key, image, colour } of read) {
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       const from = pictureKey(image);
       if (row?.doc.kind !== "player" || row.doc.image !== image || !from) continue;
       const photoColour = colour ? { from, colour } : { from };

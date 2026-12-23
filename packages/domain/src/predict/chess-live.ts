@@ -26,8 +26,7 @@
  */
 
 import { CHESS_MODEL, type Speed } from "./chess.ts";
-
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY } from "../days.ts";
 
 /**
  * The chances of a game from two live ratings: the Davidson model of `chess.ts`, its six numbers
@@ -64,7 +63,7 @@ export const LIVE = {
 export const SPEEDS: readonly Speed[] = ["standard", "rapid", "blitz"];
 
 /** One player's live rating in one time control. */
-export interface LiveList {
+interface LiveList {
   /** FIDE's rating in the control as last given: by a game's organiser, or by FIDE's list. */
   base: number;
   /** Kiming's change since that rating was given. */

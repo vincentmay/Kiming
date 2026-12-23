@@ -1,6 +1,6 @@
 // GET /data/world.json?b=<five-minute bucket>: the snapshot of the world every screen starts
 // from (events, teams, players, and the matches that are over or still to come), put together
-// by the backend (`convex/edge.ts`) about once in five minutes, however many people open Kiming
+// by the backend (`convex/lib/world/snapshot.ts`) about once in five minutes, however many people open Kiming
 // and wherever they are. What changes by the second (the matches being played) does not come this
 // way; the app reads it from the backend live and lays it over this.
 //
@@ -21,7 +21,8 @@
 // wrong name: an address that is not this function's is never answered with a snapshot, and a
 // snapshot's address is never answered with anything else that would be kept.
 
-import { BUCKET, DAY, bucketOf, snapshotKey } from "@bearing/domain/freshness";
+import { DAY } from "@bearing/domain/days";
+import { BUCKET, bucketOf, snapshotKey } from "@bearing/domain/freshness";
 import { type Context, byPerson, kept, noteViewer, storeOf } from "../_edge.js";
 
 const SECONDS = BUCKET / 1000;
@@ -120,7 +121,7 @@ function openEnded(snapshot: Uint8Array): boolean {
 
 /**
  * A snapshot with one more part at its end. Its text ends with the list of its changes,
- * `"changes":[…]}` (`WorldSnapshot` in `convex/edge.ts`), so the part is put in before the last
+ * `"changes":[…]}` (`WorldSnapshot` in `convex/lib/world/snapshot.ts`), so the part is put in before the last
  * two characters, and nothing of the megabytes before them is read.
  */
 function added(snapshot: Uint8Array, part: Uint8Array, first: boolean): Uint8Array<ArrayBuffer> {

@@ -1,29 +1,31 @@
-import {
-  type PandaPast,
-  PANDA_GAMES,
-  leagueOf,
-  leagueOfEvent,
-  mapResult,
-} from "@bearing/domain/pandascore";
-import { regionOf } from "@bearing/domain/predict";
-import type { ThenRow } from "@bearing/domain/ratings-history";
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
+import { DAY } from "@bearing/domain/days";
+import { leagueOfEvent, PANDA_GAMES, type PandaPast } from "@bearing/domain/pandascore";
+import { regionOf } from "@bearing/domain/predict";
+import type { ThenRow } from "@bearing/domain/ratings-history";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
-  type MutationCtx,
-  type QueryCtx,
   internalAction,
   internalMutation,
   internalQuery,
   query,
+  type QueryCtx,
 } from "./_generated/server";
-import { settleResult } from "./forecasts";
-import { patchResult, result, writeResult } from "./results";
-import { disciplineId } from "./validators";
-import { HISTORY_WEEKS, REACH } from "./ratingsWalk";
-import { readDigests } from "./ingest";
+import { same } from "./lib/compare";
+import { readDigests, setDigest } from "./lib/digests";
+import { settleResult } from "./lib/ratings/forecasts";
+import { send, token } from "./lib/pandascore/requests";
+import { resultsOfPage } from "./lib/pandascore/results";
+import { leagueRow, putLeagueRows } from "./lib/ratings/leagues";
+import { nextProgress, PER_PAGE, progressOf } from "./lib/ratings/progress";
+import { rated } from "./lib/ratings/rows";
+import { HISTORY_WEEKS } from "./lib/ratings/walk";
+import { rowOf } from "./lib/rows";
+import { patchResult, result, writeResult } from "./lib/store/results";
+import { disciplineId } from "./lib/validators";
+import { pause } from "./lib/wait";
 
 /**
  * Kiming's own team ratings, from every finished series PandaScore lists for the rated games
@@ -45,111 +47,11 @@ import { readDigests } from "./ingest";
  * run of the backfill spends at most `BUDGET` of them, a second apart: PandaScore refuses bursts.
  */
 
-const BASE = "https://api.pandascore.co";
-const DAY = 24 * 60 * 60 * 1000;
 /** Requests one run of the backfill may spend, across every game. */
 const BUDGET = 120;
+
 /** Between two requests. */
 const SPACING = 1000;
-const PER_PAGE = 100;
-/**
- * Each look at what is new reads back a little past where the last one began, for the matches
- * that ended in the meantime but were listed late.
- */
-const OVERLAP = DAY;
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-/** A league as kept beside the results (`leagues`). */
-export const leagueRow = v.object({
-  key: v.string(),
-  game: disciplineId,
-  name: v.string(),
-  image: v.optional(v.string()),
-});
-
-/** Leagues as the results name them, each written only where it is new or changed. */
-export async function putLeagueRows(ctx: MutationCtx, leagues: Infer<typeof leagueRow>[]) {
-  for (const doc of leagues) {
-    const row = await ctx.db
-      .query("leagues")
-      .withIndex("by_key", (q) => q.eq("key", doc.key))
-      .first();
-    if (!row) await ctx.db.insert("leagues", doc);
-    else {
-      const { _id, _creationTime, ...was } = row;
-      if (!same(was, doc)) await ctx.db.replace("leagues", _id, doc);
-    }
-  }
-}
-
-/** A team's rating as it is kept and read. */
-export const rated = v.object({
-  team: v.string(),
-  game: disciplineId,
-  name: v.string(),
-  rating: v.number(),
-  deviation: v.number(),
-  volatility: v.number(),
-  series: v.number(),
-  lastPlayed: v.number(),
-  rank: v.optional(v.number()),
-  league: v.optional(v.string()),
-  smoother: v.optional(v.number()),
-  elo: v.optional(v.number()),
-  listed: v.optional(v.number()),
-  idle: v.optional(v.boolean()),
-  left: v.optional(v.object({ team: v.string(), name: v.string() })),
-  rebuilt: v.optional(v.boolean()),
-  into: v.optional(v.object({ team: v.string(), name: v.string() })),
-});
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/**
- * Where a game's reading stands. A pass reads pages from the newest until it reaches `mark`,
- * the oldest end it still wants; `top` is the newest end it has seen, where the next pass will
- * stop. The first pass's mark is two years back, so it is the backfill; every pass after it
- * reads only what is new.
- */
-export interface Progress {
-  page: number;
-  mark: number;
-  top: number;
-}
-
-export function progressOf(hash: string | undefined, now: number): Progress {
-  const floor = now - REACH;
-  try {
-    const p = JSON.parse(hash ?? "") as Partial<Progress>;
-    if (typeof p.page === "number" && typeof p.mark === "number" && typeof p.top === "number")
-      return { page: p.page, mark: Math.max(p.mark, floor), top: p.top };
-  } catch {
-    // Nothing kept yet, or something that is not ours: begin a first pass.
-  }
-  return { page: 1, mark: floor, top: 0 };
-}
-
-/**
- * Where a game's reading stands after one more page: the next page of the same pass, or, when
- * the page was the last there is or reached back past the mark, the first page of a new pass
- * that stops where this one began. `ends` are when the page's matches began, newest first;
- * null for a page that PandaScore would not give, which ends the pass too.
- */
-export function nextProgress(
-  progress: Progress,
-  ends: number[] | null,
-  /** How many matches the page had, dated or not; a short page is the last. */
-  count = ends?.length ?? 0,
-): { progress: Progress; over: boolean } {
-  const top = Math.max(progress.top, ...(ends ?? []));
-  const oldest = ends?.length ? Math.min(...ends) : undefined;
-  const over = !ends || count < PER_PAGE || (oldest !== undefined && oldest < progress.mark);
-  if (!over) return { progress: { ...progress, page: progress.page + 1, top }, over };
-  return {
-    progress: { page: 1, mark: top ? top - OVERLAP : progress.mark, top: 0 },
-    over,
-  };
-}
 
 /** One page of results, and where the reading stands after it; both in one transaction. */
 export const putResults = internalMutation({
@@ -166,13 +68,7 @@ export const putResults = internalMutation({
       // again, as the overlap between looks does, is written only if it changed.
       if ((await writeResult(ctx, fresh, now)) === "new") await settleResult(ctx, fresh);
     if (leagues?.length) await putLeagueRows(ctx, leagues);
-    const row = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.eq("key", digest.key))
-      .first();
-    if (!row) await ctx.db.insert("digests", digest);
-    else if (row.hash !== digest.hash)
-      await ctx.db.patch("digests", row._id, { hash: digest.hash });
+    await setDigest(ctx, digest.key, digest.hash);
     return null;
   },
 });
@@ -186,8 +82,8 @@ export const backfill = internalAction({
   args: { budget: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const token = process.env.PANDASCORE_TOKEN;
-    if (!token || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
+    const secret = token();
+    if (!secret || !(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const kept: Record<string, string> = await readDigests(ctx, "results");
     let left = Math.min(args.budget ?? BUDGET, BUDGET);
     for (const [i, game] of PANDA_GAMES.entries()) {
@@ -197,12 +93,12 @@ export const backfill = internalAction({
       for (let spent = 0; spent < share; spent++) {
         await pause(SPACING);
         left--;
-        const response = await fetch(
+        const response = await send(
           // Finished only: "past" also lists matches called off. In order of when they began, the
           // one time nearly every finished match has; the few without come first, and are not
           // taken for how far back a page reaches.
-          `${BASE}/${game.slug}/matches/past?filter[status]=finished&sort=-begin_at&per_page=${PER_PAGE}&page=${progress.page}`,
-          { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+          `/${game.slug}/matches/past?filter[status]=finished&sort=-begin_at&per_page=${PER_PAGE}&page=${progress.page}`,
+          secret,
         ).catch(() => null);
         // The hour's allowance is used up: stop, and carry on next time.
         if (response?.status === 429) return null;
@@ -213,16 +109,7 @@ export const backfill = internalAction({
         const list = response.ok
           ? ((await response.json().catch(() => null)) as PandaPast[] | null)
           : null;
-        const results = (list ?? []).flatMap((m) => mapResult(m, game.discipline) ?? []);
-        // The leagues the page names, once each: kept beside the results for their names.
-        const leagues = [
-          ...new Map(
-            (list ?? []).flatMap((m) => {
-              const l = leagueOf(m);
-              return l ? [[l.key, { ...l, game: game.discipline }] as const] : [];
-            }),
-          ).values(),
-        ];
+        const { results, leagues } = resultsOfPage(list ?? [], game.discipline);
         const ends = list
           ? list.flatMap((m) => {
               const at = Date.parse(m.begin_at ?? "");
@@ -260,6 +147,7 @@ const kept = v.object({
   region: v.optional(v.string()),
   source: v.optional(v.literal("start.gg")),
 });
+
 const keptPage = v.object({
   results: v.array(kept),
   isDone: v.boolean(),
@@ -400,10 +288,7 @@ export const putMeta = internalMutation({
   args: metaRow.fields,
   returns: v.null(),
   handler: async (ctx, doc) => {
-    const row = await ctx.db
-      .query("ratingMeta")
-      .withIndex("by_key", (q) => q.eq("key", doc.key))
-      .first();
+    const row = await rowOf(ctx, "ratingMeta", doc.key);
     if (!row) {
       await ctx.db.insert("ratingMeta", doc);
       return null;
@@ -420,10 +305,7 @@ export const dropMeta = internalMutation({
   args: { key: v.string() },
   returns: v.null(),
   handler: async (ctx, { key }) => {
-    const row = await ctx.db
-      .query("ratingMeta")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const row = await rowOf(ctx, "ratingMeta", key);
     if (!row) return null;
     if (row.file) await ctx.storage.delete(row.file);
     await ctx.db.delete("ratingMeta", row._id);
@@ -549,11 +431,7 @@ const packed = (p: Omit<Infer<typeof point>, "key">): ThenRow => [
   p.elo ?? 0,
 ];
 
-const lineOf = (ctx: QueryCtx, key: string) =>
-  ctx.db
-    .query("ratingLines")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
+const lineOf = (ctx: QueryCtx, key: string) => rowOf(ctx, "ratingLines", key);
 
 /**
  * Points, oldest first, of one model (`historyModelOf`). A point is added only after the key's
@@ -785,10 +663,7 @@ export const fillResults = internalMutation({
   handler: async (ctx, { items, leagues }) => {
     let written = 0;
     for (const item of items) {
-      const row = await ctx.db
-        .query("results")
-        .withIndex("by_key", (q) => q.eq("key", item.key))
-        .first();
+      const row = await rowOf(ctx, "results", item.key);
       if (!row) continue;
       const patch = {
         ...(row.league === undefined && item.league !== undefined && { league: item.league }),

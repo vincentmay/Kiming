@@ -34,7 +34,7 @@ export interface Organizer {
 }
 
 /** One rule: the events it covers, and who runs them. */
-export interface HostRule {
+interface HostRule {
   hosts: string[];
   /** Only events of this game. */
   game?: DisciplineId;

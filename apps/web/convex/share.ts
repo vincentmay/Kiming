@@ -6,52 +6,16 @@
 // so many a day and no more, and every other page shows the standing picture of its kind. The
 // pictures lie in the bucket behind `HISTORY_HOST`, each under an address of its own
 // (`@bearing/domain/share`); the store only notes which one a page has.
-import { NAMED, REDRAWN, type ShareKind } from "@bearing/domain/share";
-import { SEASONS } from "@bearing/domain/seasons";
-import { RATED } from "@bearing/domain/rating";
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
-import { type QueryCtx, internalMutation, internalQuery } from "./_generated/server";
-import { Reader, type ShareCard, cardOf, drawn, fingerprint, waiting } from "./shareCard";
-
-/** The kinds of page a picture is drawn for: a comparison, of any two, always shows the standing one. */
-export const drawnKind = v.union(
-  v.literal("match"),
-  v.literal("team"),
-  v.literal("player"),
-  v.literal("tournament"),
-  v.literal("org"),
-  v.literal("ranking"),
-  v.literal("season"),
-);
-
-const keyOf = (kind: ShareKind, id: string) => `${kind}:${id}`;
-
-async function rowOf(ctx: QueryCtx, key: string): Promise<Doc<"shareImages"> | null> {
-  return ctx.db
-    .query("shareImages")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-}
-
-/**
- * The picture a page has at `now`, by its fingerprint; undefined where the standing one is shown.
- * A match's has to say what is true of it now: how it went, or who plays and when. One drawn for
- * a time it was since moved from is not shown.
- */
-export async function pictureOf(
-  ctx: QueryCtx,
-  kind: ShareKind,
-  id: string,
-  card: ShareCard,
-  now: number,
-): Promise<string | undefined> {
-  const row = await rowOf(ctx, keyOf(kind, id));
-  if (!row || row.at <= now - NAMED * 1000) return undefined;
-  const holds =
-    kind !== "match" || [drawn(card), waiting(card)].some((c) => fingerprint(c) === row.hash);
-  return holds ? row.hash : undefined;
-}
+import { DAY, HOUR, isoDay } from "@bearing/domain/days";
+import { RATED } from "@bearing/domain/rating";
+import { SEASONS } from "@bearing/domain/seasons";
+import { NAMED, REDRAWN } from "@bearing/domain/share";
+import { internalMutation, internalQuery } from "./_generated/server";
+import { rowOf } from "./lib/rows";
+import { cardOf, drawn, fingerprint } from "./lib/share/card";
+import { Reader } from "./lib/share/reader";
+import { drawnKind, keyOf, TOGETHER } from "./lib/share/pictures";
 
 /** Note the picture just put into the bucket as the page's. */
 export const keep = internalMutation({
@@ -59,7 +23,7 @@ export const keep = internalMutation({
   returns: v.null(),
   handler: async (ctx, { kind, id, hash }) => {
     const key = keyOf(kind, id);
-    const row = await rowOf(ctx, key);
+    const row = await rowOf(ctx, "shareImages", key);
     if (row) await ctx.db.patch("shareImages", row._id, { hash, at: Date.now() });
     else await ctx.db.insert("shareImages", { key, hash, at: Date.now() });
     return null;
@@ -84,21 +48,27 @@ export const forget = internalMutation({
 });
 
 const item = v.object({ kind: drawnKind, id: v.string() });
+
 type Item = typeof item.type;
 
 /** How far around now the matches drawn ahead reach: those of the next day, and what has just
  * been played, whose picture then says how it went. */
-const SOON = 24 * 3_600_000;
-const JUST = 36 * 3_600_000;
+const SOON = DAY;
+
+const JUST = 36 * HOUR;
+
 /** What an address in the bucket may hold: a page called anything else shows its standing picture. */
 const PLAIN = /^[A-Za-z0-9_-]{1,120}$/;
+
 /**
  * The pages other than matches and events that have a picture, at most: as many as the runs of
  * six days (`REDRAWN`) draw between them (`shareRender.ahead`).
  */
 const PAGES = 100;
+
 /** Of these, what accounts follow, at most, and each rated game's best teams. */
 const FOLLOWS = 40;
+
 const TOP = 8;
 
 /**
@@ -143,7 +113,7 @@ export const wanted = internalQuery({
       for (const m of all) if (!m.key.startsWith("lichess-")) add("match", m.key);
     } else {
       for (const d of await ctx.db.query("disciplines").take(20)) add("ranking", d.doc.id);
-      const today = new Date(now).toISOString().slice(0, 10);
+      const today = isoDay(now);
       for (const s of SEASONS) if ((s.steps.at(-1)?.end ?? "") >= today) add("season", s.id);
       for (const f of await ctx.db.query("follows").order("desc").take(FOLLOWS)) {
         if (f.kind === "team" || f.kind === "player") add(f.kind, f.target);
@@ -160,7 +130,7 @@ export const wanted = internalQuery({
     }
     const dated = [];
     for (const [key, one] of [...found].slice(0, what === "pages" ? PAGES : undefined)) {
-      const row = await rowOf(ctx, key);
+      const row = await rowOf(ctx, "shareImages", key);
       const at = row?.at ?? 0;
       if (what === "matches" || one.kind === "season" || at <= now - REDRAWN * 1000)
         dated.push({ at, one });
@@ -168,12 +138,6 @@ export const wanted = internalQuery({
     return dated.sort((x, y) => x.at - y.at).map((d) => d.one);
   },
 });
-
-/**
- * Pages whose cards are read together, in one query. Few: a run looks no further once it has
- * drawn as many pictures as it may.
- */
-export const TOGETHER = 20;
 
 /**
  * Of the pages named, those whose picture is missing, says something else by now or is due to be
@@ -192,7 +156,7 @@ export const stale = internalQuery({
       if (!found) continue;
       const card = drawn(found);
       const hash = fingerprint(card);
-      const row = await rowOf(ctx, keyOf(kind, id));
+      const row = await rowOf(ctx, "shareImages", keyOf(kind, id));
       const good = row && row.at > now - REDRAWN * 1000 && row.hash === hash;
       if (!good) out.push({ kind, id, hash, card });
     }

@@ -1,5 +1,5 @@
 // GET /data/fide/search?q=<name>: chess players from FIDE's list whose name matches, as Lichess
-// serves them, for the search (`src/lib/fide.ts`). The same words asked again, by anyone near
+// serves them, for the search (`src/data/fide.ts`). The same words asked again, by anyone near
 // the same Cloudflare location, within a day, are answered from the copy kept then.
 
 import { AGENT, type Context, failed, kept } from "../../_edge.js";

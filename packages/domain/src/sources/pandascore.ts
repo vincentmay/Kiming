@@ -29,7 +29,7 @@ import { teamColors } from "./colors.ts";
  * serie becomes one Bearing tournament; its tournaments become the stages.
  */
 
-export interface PandaTeam {
+interface PandaTeam {
   id: number;
   name: string;
   acronym?: string | null;
@@ -39,7 +39,7 @@ export interface PandaTeam {
   dark_mode_image_url?: string | null;
 }
 
-export interface PandaPlayer {
+interface PandaPlayer {
   id: number;
   name: string;
   first_name?: string | null;
@@ -51,7 +51,7 @@ export interface PandaPlayer {
   image_url?: string | null;
 }
 
-export interface PandaGame {
+interface PandaGame {
   position: number;
   /** "not_started", "running" or "finished". */
   status: string;
@@ -134,14 +134,14 @@ export interface PandaSerie {
 }
 
 /** Who a team entered for an edition: its players by id, and their roles where known. */
-export interface Lineup {
+interface Lineup {
   team: string;
   who: string[];
   /** In the order of `who`; empty where PandaScore gives no role. */
   roles: string[];
 }
 
-export interface Mapped {
+interface Mapped {
   tournament: Tournament;
   competitors: (Team | Player)[];
   stints: Stint[];
@@ -384,6 +384,180 @@ export function tierOf(tiers: (string | null | undefined)[]): Tournament["tier"]
   return "B";
 }
 
+/** The teams, their players and who was entered for which, from the stages, matches and rosters. */
+function whoPlays(
+  source: PandaSerie,
+  stagesIn: PandaStage[],
+  raw: PandaMatch[],
+  discipline: DisciplineId,
+) {
+  const teams = new Map<string, Team>();
+  const players = new Map<string, Player>();
+  const stints = new Map<string, Stint>();
+  const lineups = new Map<string, Map<string, string>>();
+  const add = (t: PandaTeam) => {
+    if (!teams.has(teamId(t.id))) teams.set(teamId(t.id), toTeam(t, discipline));
+  };
+  for (const s of stagesIn) for (const t of s.teams ?? []) add(t);
+  for (const m of raw) for (const o of m.opponents ?? []) add(o.opponent);
+  for (const entry of Object.values(source.rosters)) {
+    for (const roster of entry.rosters ?? []) {
+      add(roster);
+      for (const p of roster.players ?? []) {
+        if (p.active === false) continue;
+        players.set(playerId(p.id), toPlayer(p, discipline));
+        // Every stage's roster counts: a player entered for any of them played the edition.
+        const lineup = lineups.get(teamId(roster.id)) ?? new Map<string, string>();
+        const role = p.role ? (ROLES[p.role] ?? p.role) : "";
+        lineup.set(playerId(p.id), role || lineup.get(playerId(p.id)) || "");
+        lineups.set(teamId(roster.id), lineup);
+        const key = `ps-${roster.id}-${p.id}`;
+        // When a player joined is not something PandaScore says, so the stint has no start.
+        stints.set(key, {
+          id: key,
+          playerId: playerId(p.id),
+          teamId: teamId(roster.id),
+          role: p.role ? (ROLES[p.role] ?? p.role) : "",
+        });
+      }
+    }
+  }
+  return { teams, players, stints, lineups };
+}
+
+/**
+ * The match for third place: played by the losers of two matches whose winners meet in the
+ * final, and leading nowhere itself. Whoever plays it is out of the running for the title
+ * whatever happens, so it is no lower bracket, and a bracket with one is still single
+ * elimination. A group of four played as a bracket has the same links, and there the
+ * losers' match is an elimination match; only its name tells the two apart, as in
+ * `format/`.
+ */
+function thirdPlace(mine: PandaMatch[]): (m: PandaMatch) => boolean {
+  const leadOn = new Set(mine.flatMap((m) => (m.previous_matches ?? []).map((l) => l.match_id)));
+  const winnerTo = (id: number) =>
+    mine.find((x) => x.previous_matches?.some((f) => f.type === "winner" && f.match_id === id))?.id;
+  return (m) => {
+    const fed = m.previous_matches ?? [];
+    if (fed.length < 2 || leadOn.has(m.id) || fed.some((l) => l.type !== "loser")) return false;
+    const finals = fed.map((l) => winnerTo(l.match_id));
+    const name = roundName(m);
+    const eliminates =
+      /lower|loser|elimination|decider/i.test(name) && !/3rd|third|bronze|place/i.test(name);
+    return !!finals[0] && finals.every((id) => id === finals[0]) && !eliminates;
+  };
+}
+
+/** The matches handed over: as they came, by their ids, and as they were kept. */
+interface Handed {
+  raw: PandaMatch[];
+  byId: ReadonlyMap<number, PandaMatch>;
+  matches: Match[];
+  kept: ReadonlyMap<number, Match>;
+}
+
+/** A stage with its rounds, from the matches of it that were kept, which are told their round. */
+function toStage(
+  s: PandaStage,
+  { raw, byId, matches, kept }: Handed,
+  begins: string | null | undefined,
+  now: number,
+): Stage {
+  const mine = raw
+    .filter((m) => m.tournament_id === s.id && kept.has(m.id))
+    .sort((a, b) => kept.get(a.id)!.scheduledAt.localeCompare(kept.get(b.id)!.scheduledAt));
+  const forThird = thirdPlace(mine);
+  const format: Stage["format"] = !s.has_bracket
+    ? "rounds"
+    : mine.some((m) => !forThird(m) && m.previous_matches?.some((l) => l.type === "loser"))
+      ? "double-elim"
+      : "single-elim";
+
+  // Rounds: by depth in the tree for a bracket, so that a match sits after what feeds it;
+  // by the name PandaScore gives the match otherwise.
+  const depth = new Map<number, number>();
+  const depthOf = (m: PandaMatch): number => {
+    const known = depth.get(m.id);
+    if (known !== undefined) return known;
+    depth.set(m.id, 0);
+    const before = (m.previous_matches ?? [])
+      .map((f) => byId.get(f.match_id))
+      .filter((x): x is (typeof raw)[number] => !!x && kept.has(x.id));
+    const d = before.length ? 1 + Math.max(...before.map(depthOf)) : 0;
+    depth.set(m.id, d);
+    return d;
+  };
+  const groups = new Map<string, { name: string; order: number; ids: string[] }>();
+  for (const m of mine) {
+    const name = roundName(m);
+    // The match for third is as deep in the tree as the final, but a round of its own, played
+    // before it.
+    const place = format === "single-elim" && forThird(m);
+    const key = format === "single-elim" ? `${place ? "place-" : ""}${depthOf(m)}` : name;
+    const order = format === "single-elim" ? depthOf(m) - (place ? 0.5 : 0) : groups.size;
+    const group = groups.get(key) ?? { name, order, ids: [] };
+    group.ids.push(matchId(m.id));
+    groups.set(key, group);
+  }
+  const rounds = [...groups.values()]
+    .sort((a, b) => a.order - b.order)
+    .map((g, i) => {
+      const roundId = `ps-stage-${s.id}-r${i + 1}`;
+      for (const mid of g.ids) {
+        const match = matches.find((x) => x.id === mid);
+        if (match) match.roundId = roundId;
+      }
+      return { id: roundId, name: g.name, short: shortName(g.name), matchIds: g.ids };
+    });
+  const start = begins ?? new Date(now).toISOString();
+  return {
+    id: `ps-stage-${s.id}`,
+    name: s.name,
+    format,
+    start: day(start),
+    end: day(s.end_at ?? start),
+    explainer: explain(
+      format,
+      s.teams?.length ?? 0,
+      mine.map((m) => m.number_of_games),
+      format === "single-elim" && mine.some(forThird),
+    ),
+    rounds,
+  };
+}
+
+/**
+ * What is known of the final places: who won the last stage and, in a bracket, who they beat.
+ */
+function placesOf(last: PandaStage | undefined, raw: PandaMatch[], now: number): Placement[] {
+  const placements: Placement[] = [];
+  const lasts = raw.filter((m) => m.tournament_id === last?.id && m.status !== "canceled");
+  // The final leads nowhere; a match for third leads nowhere too.
+  const ends = lasts.filter(
+    (m) =>
+      !(m.previous_matches?.length && m.previous_matches.every((l) => l.type === "loser")) &&
+      !raw.some((x) => x.previous_matches?.some((f) => f.match_id === m.id)),
+  );
+  // Where the source leaves out who won a bracket that is over, its only last match says so. Over
+  // by its dates too: a match of the next round may not be listed yet.
+  const over = !!last?.end_at && Date.parse(last.end_at) < now;
+  const won =
+    last?.winner_id ??
+    (last?.has_bracket && over && ends.length === 1 && lasts.every((m) => m.status === "finished")
+      ? ends[0]!.winner_id
+      : undefined);
+  if (last && won) {
+    placements.push({ place: "1st", rank: 1, competitorIds: [teamId(won)] });
+    const final = ends.find(
+      (m) => m.status === "finished" && m.opponents?.some((o) => o.opponent.id === won),
+    );
+    const loser = final?.opponents?.find((o) => o.opponent.id !== won)?.opponent;
+    if (last.has_bracket && loser && final?.opponents?.some((o) => o.opponent.id === won))
+      placements.push({ place: "2nd", rank: 2, competitorIds: [teamId(loser.id)] });
+  }
+  return placements;
+}
+
 /** One edition of a competition as a tournament with its stages, teams, players and matches. */
 export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: number): Mapped {
   const { league, serie } = source;
@@ -419,147 +593,11 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
     }
   }
 
-  const teams = new Map<string, Team>();
-  const players = new Map<string, Player>();
-  const stints = new Map<string, Stint>();
-  const lineups = new Map<string, Map<string, string>>();
-  const add = (t: PandaTeam) => {
-    if (!teams.has(teamId(t.id))) teams.set(teamId(t.id), toTeam(t, discipline));
-  };
-  for (const s of stagesIn) for (const t of s.teams ?? []) add(t);
-  for (const m of raw) for (const o of m.opponents ?? []) add(o.opponent);
-  for (const entry of Object.values(source.rosters)) {
-    for (const roster of entry.rosters ?? []) {
-      add(roster);
-      for (const p of roster.players ?? []) {
-        if (p.active === false) continue;
-        players.set(playerId(p.id), toPlayer(p, discipline));
-        // Every stage's roster counts: a player entered for any of them played the edition.
-        const lineup = lineups.get(teamId(roster.id)) ?? new Map<string, string>();
-        const role = p.role ? (ROLES[p.role] ?? p.role) : "";
-        lineup.set(playerId(p.id), role || lineup.get(playerId(p.id)) || "");
-        lineups.set(teamId(roster.id), lineup);
-        const key = `ps-${roster.id}-${p.id}`;
-        // When a player joined is not something PandaScore says, so the stint has no start.
-        stints.set(key, {
-          id: key,
-          playerId: playerId(p.id),
-          teamId: teamId(roster.id),
-          role: p.role ? (ROLES[p.role] ?? p.role) : "",
-        });
-      }
-    }
-  }
+  const { teams, players, stints, lineups } = whoPlays(source, stagesIn, raw, discipline);
+  const handed = { raw, byId, matches, kept };
+  const stages = stagesIn.map((s) => toStage(s, handed, s.begin_at ?? serie.begin_at, now));
 
-  const stages: Stage[] = stagesIn.map((s) => {
-    const mine = raw
-      .filter((m) => m.tournament_id === s.id && kept.has(m.id))
-      .sort((a, b) => kept.get(a.id)!.scheduledAt.localeCompare(kept.get(b.id)!.scheduledAt));
-    // The match for third place: played by the losers of two matches whose winners meet in the
-    // final, and leading nowhere itself. Whoever plays it is out of the running for the title
-    // whatever happens, so it is no lower bracket, and a bracket with one is still single
-    // elimination. A group of four played as a bracket has the same links, and there the
-    // losers' match is an elimination match; only its name tells the two apart, as in
-    // `format.ts`.
-    const leadOn = new Set(mine.flatMap((m) => (m.previous_matches ?? []).map((l) => l.match_id)));
-    const winnerTo = (id: number) =>
-      mine.find((x) => x.previous_matches?.some((f) => f.type === "winner" && f.match_id === id))
-        ?.id;
-    const forThird = (m: PandaMatch) => {
-      const fed = m.previous_matches ?? [];
-      if (fed.length < 2 || leadOn.has(m.id) || fed.some((l) => l.type !== "loser")) return false;
-      const finals = fed.map((l) => winnerTo(l.match_id));
-      const name = roundName(m);
-      const eliminates =
-        /lower|loser|elimination|decider/i.test(name) && !/3rd|third|bronze|place/i.test(name);
-      return !!finals[0] && finals.every((id) => id === finals[0]) && !eliminates;
-    };
-    const format: Stage["format"] = !s.has_bracket
-      ? "rounds"
-      : mine.some((m) => !forThird(m) && m.previous_matches?.some((l) => l.type === "loser"))
-        ? "double-elim"
-        : "single-elim";
-
-    // Rounds: by depth in the tree for a bracket, so that a match sits after what feeds it;
-    // by the name PandaScore gives the match otherwise.
-    const depth = new Map<number, number>();
-    const depthOf = (m: PandaMatch): number => {
-      const known = depth.get(m.id);
-      if (known !== undefined) return known;
-      depth.set(m.id, 0);
-      const before = (m.previous_matches ?? [])
-        .map((f) => byId.get(f.match_id))
-        .filter((x): x is (typeof raw)[number] => !!x && kept.has(x.id));
-      const d = before.length ? 1 + Math.max(...before.map(depthOf)) : 0;
-      depth.set(m.id, d);
-      return d;
-    };
-    const groups = new Map<string, { name: string; order: number; ids: string[] }>();
-    for (const m of mine) {
-      const name = roundName(m);
-      // The match for third is as deep in the tree as the final, but a round of its own, played
-      // before it.
-      const place = format === "single-elim" && forThird(m);
-      const key = format === "single-elim" ? `${place ? "place-" : ""}${depthOf(m)}` : name;
-      const order = format === "single-elim" ? depthOf(m) - (place ? 0.5 : 0) : groups.size;
-      const group = groups.get(key) ?? { name, order, ids: [] };
-      group.ids.push(matchId(m.id));
-      groups.set(key, group);
-    }
-    const rounds = [...groups.values()]
-      .sort((a, b) => a.order - b.order)
-      .map((g, i) => {
-        const roundId = `ps-stage-${s.id}-r${i + 1}`;
-        for (const mid of g.ids) {
-          const match = matches.find((x) => x.id === mid);
-          if (match) match.roundId = roundId;
-        }
-        return { id: roundId, name: g.name, short: shortName(g.name), matchIds: g.ids };
-      });
-    const start = s.begin_at ?? serie.begin_at ?? new Date(now).toISOString();
-    return {
-      id: `ps-stage-${s.id}`,
-      name: s.name,
-      format,
-      start: day(start),
-      end: day(s.end_at ?? start),
-      explainer: explain(
-        format,
-        s.teams?.length ?? 0,
-        mine.map((m) => m.number_of_games),
-        format === "single-elim" && mine.some(forThird),
-      ),
-      rounds,
-    };
-  });
-
-  // What is known of the final places: who won the last stage and, in a bracket, who they beat.
-  const last = stagesIn.at(-1);
-  const placements: Placement[] = [];
-  const lasts = raw.filter((m) => m.tournament_id === last?.id && m.status !== "canceled");
-  // The final leads nowhere; a match for third leads nowhere too.
-  const ends = lasts.filter(
-    (m) =>
-      !(m.previous_matches?.length && m.previous_matches.every((l) => l.type === "loser")) &&
-      !raw.some((x) => x.previous_matches?.some((f) => f.match_id === m.id)),
-  );
-  // Where the source leaves out who won a bracket that is over, its only last match says so. Over
-  // by its dates too: a match of the next round may not be listed yet.
-  const over = !!last?.end_at && Date.parse(last.end_at) < now;
-  const won =
-    last?.winner_id ??
-    (last?.has_bracket && over && ends.length === 1 && lasts.every((m) => m.status === "finished")
-      ? ends[0]!.winner_id
-      : undefined);
-  if (last && won) {
-    placements.push({ place: "1st", rank: 1, competitorIds: [teamId(won)] });
-    const final = ends.find(
-      (m) => m.status === "finished" && m.opponents?.some((o) => o.opponent.id === won),
-    );
-    const loser = final?.opponents?.find((o) => o.opponent.id !== won)?.opponent;
-    if (last.has_bracket && loser && final?.opponents?.some((o) => o.opponent.id === won))
-      placements.push({ place: "2nd", rank: 2, competitorIds: [teamId(loser.id)] });
-  }
+  const placements = placesOf(stagesIn.at(-1), raw, now);
 
   const tiers = stagesIn.map((s) => s.tier);
   const begins = stagesIn.flatMap((s) => (s.begin_at ? [s.begin_at] : []));
@@ -667,7 +705,7 @@ export interface PandaPast {
 }
 
 /** One finished series between two teams, as Kiming keeps it for its ratings. */
-export interface PandaResult {
+interface PandaResult {
   /** The match's id as the store names it. */
   key: string;
   game: DisciplineId;
@@ -693,7 +731,7 @@ export interface PandaResult {
 }
 
 /** What a page calls the event of a past match, from its own payload; undefined where it names none. */
-export function labelOf(m: PandaPast): string | undefined {
+function labelOf(m: PandaPast): string | undefined {
   const league = m.league?.name?.trim();
   const serie = (m.serie?.full_name ?? m.serie?.name)?.trim();
   const label = [league, serie].filter(Boolean).join(" ");
@@ -701,7 +739,7 @@ export function labelOf(m: PandaPast): string | undefined {
 }
 
 /** A league as Kiming keeps it beside the results: its name and picture, by its id. */
-export interface KeptLeague {
+interface KeptLeague {
   key: string;
   name: string;
   image?: string;

@@ -9,6 +9,7 @@ import { lolTeams } from "./lol.ts";
 import { dotaTeams, r6Teams, valTeams } from "./more-games.ts";
 import { rlTeams } from "./rocket-league.ts";
 import { lckTeams } from "./seasons.ts";
+import { DAY, HOUR } from "../days.ts";
 
 /**
  * Kiming's ratings for the sample's teams, so that the screens that show them have something to
@@ -109,7 +110,6 @@ export const FIELDS: { game: DisciplineId; prefix: string; teams: Team[]; order:
   },
 ];
 
-const DAY = 24 * 60 * 60 * 1000;
 const YEAR = 365 * DAY;
 /** The first invented series: eight years of history before the sample's day. */
 const FIRST = Date.UTC(2019, 0, 5);
@@ -117,7 +117,7 @@ const FIRST = Date.UTC(2019, 0, 5);
 const MAP = 4;
 
 /** An invented series as the ratings read it, with the names the teams played under. */
-export type SampleSeries = SeriesPlayed & { names: [string, string] };
+type SampleSeries = SeriesPlayed & { names: [string, string] };
 
 /**
  * What the sample's CS2 table shows of Kiming Rating v2's table rules (RATINGS-V2.md §11.3), so
@@ -209,7 +209,7 @@ export function sampleSeries(game: string): SampleSeries[] {
       const p = 1 / (1 + Math.exp(-(strength(a, day) - strength(b, day)) * MAP));
       const score: [number, number] = [0, 0];
       while (score[0] < 2 && score[1] < 2) score[r() < p ? 0 : 1]++;
-      const at = day + (10 + ((k >> 1) % 12)) * 3_600_000;
+      const at = day + (10 + ((k >> 1) % 12)) * HOUR;
       if (!plays(ids[a]!, at) || !plays(ids[b]!, at)) continue;
       out.push({
         at,

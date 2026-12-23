@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
+import { DAY, HOUR } from "@bearing/domain/days";
+import { rowOf } from "./lib/rows";
 
 /**
- * The app's own errors, as browsers report them (src/lib/errors.ts): what was thrown, where,
+ * The app's own errors, as browsers report them (src/app/errors.ts): what was thrown, where,
  * in which build, how often, and when first and last, with the page and the kind of browser.
  * Nothing about the person: no account, no address, no device beyond its browser family.
  *
@@ -22,9 +24,6 @@ export const NEW_PER_HOUR = 20;
 export const KEEP_DAYS = 30;
 /** How long each part of a report may be; what is longer is cut. */
 export const LIMITS = { message: 300, frame: 200, release: 40, path: 120, agent: 40 } as const;
-
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
 
 const kind = v.union(v.literal("error"), v.literal("rejection"), v.literal("render"));
 
@@ -88,10 +87,7 @@ export const report = mutation({
       lastSeen: now,
     };
     const key = hashOf(`${message}\n${frame}\n${release}`);
-    const known = await ctx.db
-      .query("clientErrors")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .unique();
+    const known = await rowOf(ctx, "clientErrors", key);
     let added = 0;
     if (known) await ctx.db.patch("clientErrors", known._id, { ...seen, count: known.count + 1 });
     else if ((counted?.added ?? 0) < NEW_PER_HOUR) {

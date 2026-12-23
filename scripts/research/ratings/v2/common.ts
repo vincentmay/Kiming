@@ -2,7 +2,7 @@
  * Shared ground for the Ratings v2 study (docs/research/RATINGS-V2.md): every year of all six
  * team games, the fixed windows, a fast line-up index, and the shipped strengths model walked
  * forward the way production runs it (a fit as of each day over the last 730 days, REACH in
- * `apps/web/convex/ratingsWalk.ts`).
+ * `apps/web/convex/lib/ratings/walk.ts`).
  *
  * Data: `.local/ux/ratings/results.jsonl` (`pull.mjs --prod`) and `lineups.jsonl`
  * (`pull-lineups.mjs --prod`). Nothing here reads the network.
@@ -130,7 +130,7 @@ function loadSpans(): Map<string, Span[]> {
   return spans;
 }
 
-/** The line-up a team fielded on a day: the shortest event span that holds it (as `roster.ts`). */
+/** The line-up a team fielded on a day: the shortest event span that holds it. */
 export function lineupAt(team: string, day: number): string[] | undefined {
   let best: Span | undefined;
   for (const s of loadSpans().get(team) ?? [])

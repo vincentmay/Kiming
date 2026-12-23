@@ -1,4 +1,5 @@
 import type { GameResult, PlayerLine } from "../model.ts";
+import { lettersOf, teamLettersOf } from "../words.ts";
 
 /**
  * Every player's line of a Rocket League game, from the replays fans and organisers upload to
@@ -25,12 +26,12 @@ export interface BcGroup {
   created?: string;
 }
 
-export interface BcPlayerRef {
+interface BcPlayerRef {
   name: string;
 }
 
 /** One side of a replay as the lists give it. */
-export interface BcSide {
+interface BcSide {
   name?: string | null;
   goals?: number | null;
   players?: BcPlayerRef[] | null;
@@ -50,7 +51,7 @@ export interface BcReplaySummary {
   orange?: BcSide | null;
 }
 
-export interface BcPlayerStats extends BcPlayerRef {
+interface BcPlayerStats extends BcPlayerRef {
   stats?: {
     core?: {
       goals?: number;
@@ -66,7 +67,7 @@ export interface BcPlayerStats extends BcPlayerRef {
 }
 
 /** One side of a replay read whole: its players' statistics, and the side's own. */
-export interface BcTeam extends Omit<BcSide, "players"> {
+interface BcTeam extends Omit<BcSide, "players"> {
   players?: BcPlayerStats[] | null;
   stats?: { core?: { goals?: number } } | null;
 }
@@ -129,20 +130,10 @@ export function replayUrl(id: string): string {
   return `${API}/replays/${encodeURIComponent(id)}`;
 }
 
-/** Letters and digits only, lower case, marks and words like "Team" left out. */
-function plain(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\b(team|esports?|gaming|club)\b/g, "")
-    .replace(/[^a-z0-9]/g, "");
-}
-
 /** Whether a text names a team: its whole name, or its short name as a word of its own. */
 export function mentions(text: string, team: { name: string; short: string }): boolean {
-  const name = plain(team.name);
-  if (name.length >= 3 && plain(text).includes(name)) return true;
+  const name = teamLettersOf(team.name);
+  if (name.length >= 3 && teamLettersOf(text).includes(name)) return true;
   const short = team.short.trim();
   if (short.length < 2) return false;
   const escaped = short.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -170,14 +161,12 @@ export function seriesGroup(
   return groups.find((g) => mentions(g.name, a) && mentions(g.name, b));
 }
 
-const handleKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
-
 /** How well a side of a replay fits one of Kiming's sides: its name, and players named alike. */
 function fit(side: BcSide | null | undefined, team: Lineup): number {
   if (!side) return 0;
   const named = side.name && mentions(side.name, team) ? 2 : 0;
-  const handles = new Set(team.players.map((p) => handleKey(p.handle)));
-  const players = (side.players ?? []).filter((p) => handles.has(handleKey(p.name))).length;
+  const handles = new Set(team.players.map((p) => lettersOf(p.handle)));
+  const players = (side.players ?? []).filter((p) => handles.has(lettersOf(p.name))).length;
   return named + players;
 }
 
@@ -255,7 +244,7 @@ export function readReplay(
     for (const p of team?.players ?? []) {
       const core = p.stats?.core;
       if (!core) continue;
-      const known = roster.find((r) => handleKey(r.handle) === handleKey(p.name));
+      const known = roster.find((r) => lettersOf(r.handle) === lettersOf(p.name));
       lines.push({
         playerId: known?.id ?? "",
         handle: p.name,

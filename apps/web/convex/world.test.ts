@@ -3,9 +3,9 @@ import { convexTest } from "convex-test";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { DAY } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
-const DAY = 24 * 60 * 60 * 1000;
 
 describe("the world in the store", () => {
   test("an empty store is not ready and reads as an empty world", async () => {

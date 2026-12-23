@@ -1,0 +1,259 @@
+/*
+ * Search: a sheet over the page on a wide screen, a page of its own on a phone.
+ */
+
+/* With search open over a short page, that room takes the veil's shade and not the page's white. */
+html:has(.bx-veil) {
+  background: color-mix(in srgb, #020307 50%, #fff);
+}
+
+/* Search, from anywhere: Ctrl K. */
+.bx-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(2 3 7 / 0.5);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: bx-veil-in 0.18s var(--out);
+}
+@keyframes bx-veil-in {
+  from {
+    opacity: 0;
+  }
+}
+.bx-pal-inp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+}
+.bx-pal-inp input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 650;
+  caret-color: var(--accent);
+}
+.bx-pal-inp input::placeholder {
+  color: var(--ink3);
+}
+.bx-pal-inp input::-webkit-search-cancel-button {
+  display: none;
+}
+.bx-pal-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 8px;
+}
+.bx .bx-pal-list :focus-visible {
+  outline-offset: -2px;
+}
+.bx-pal-list h4 {
+  margin: 0;
+  padding: 14px 22px 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-res {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 58px;
+  padding: 6px 14px;
+  margin: 0 8px;
+  border-radius: 18px;
+}
+
+/* The one Enter opens; without a keyboard or a pointer there is none. */
+@media (hover: hover) {
+  .bx-res[aria-selected="true"] {
+    background: var(--hover);
+  }
+}
+
+.bx-res > a {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.bx-res > span {
+  min-width: 0;
+  pointer-events: none;
+}
+.bx-res b {
+  display: block;
+  font-weight: 750;
+  font-size: 16px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.bx-res b mark {
+  background: none;
+  color: var(--accent);
+}
+.bx-res small {
+  display: block;
+  color: var(--ink2);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-res small em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ink);
+}
+.bx .bx-fol {
+  position: relative;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: 1px solid var(--edge);
+  font-weight: 750;
+  font-size: 13.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-fol:active {
+  transform: scale(0.95);
+}
+.bx .bx-fol[aria-pressed="true"] {
+  background: var(--sunrise-soft);
+  border-color: transparent;
+  color: var(--sunrise);
+}
+.bx .bx-fol[aria-pressed="true"] svg.lucide-star {
+  fill: currentColor;
+}
+.bx .bx-pal-more {
+  display: block;
+  min-height: 36px;
+  margin: 2px 12px 8px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--sunk);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+
+@media (hover: hover) {
+  .bx .bx-pal-more:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+
+.bx-pal-none {
+  padding: 26px 22px 30px;
+  color: var(--ink2);
+  font-size: 15px;
+  font-weight: 550;
+}
+
+@media (max-width: 899.98px) {
+  .bx .bx-fol {
+    padding: 0 10px;
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+
+/* The search field is the whole top of its pane: the caret shows where one is, no ring around it. */
+.bx .bx-pal-inp input:focus-visible {
+  outline: none;
+}
+
+/* With search open over the page, the card stays under its veil. */
+@supports (view-transition-name: none) {
+  .bx:has(.bx-veil) .bx-stage {
+    view-transition-name: none;
+  }
+}
+
+.bx-pal-top {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.bx-pal-top > .bx-pal-inp {
+  flex: 1;
+  min-width: 0;
+}
+.bx .bx-pal-x {
+  display: none;
+}
+
+/* Search: the whole screen, the field at the top with Cancel beside it. */
+@media (max-width: 899.98px) {
+  .bx-veil {
+    background: var(--ground);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bx-pal-top {
+    gap: 4px;
+    padding: 8px 6px 8px 12px;
+  }
+  .bx-pal-inp {
+    height: 44px;
+    padding: 0 14px;
+    gap: 10px;
+    border-radius: 14px;
+    border-bottom: 0;
+    background: var(--sunk);
+  }
+
+  /* Sixteen pixels or more, or the phone zooms into the field. */
+  .bx-pal-inp input {
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .bx-pal-inp .bx-kbd {
+    display: none;
+  }
+  .bx .bx-pal-x {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .bx .bx-pal-x:active {
+    opacity: 0.55;
+  }
+  .bx-pal-list {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .bx-res {
+    margin: 0 4px;
+  }
+  .bx-res small {
+    white-space: normal;
+  }
+}

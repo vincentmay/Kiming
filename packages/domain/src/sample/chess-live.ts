@@ -11,6 +11,7 @@ import {
 } from "../predict/chess-live.ts";
 import { buildChess, chessPlayers } from "./chess.ts";
 import { SAMPLE_NOW, rng } from "./kit.ts";
+import { DAY, HOUR } from "../days.ts";
 
 /**
  * Kiming's live chess ratings for the sample's players, so that the screens that show them have
@@ -30,8 +31,6 @@ const LISTS: Record<string, [rapid: number, blitz: number]> = {
   "chess-abdusattorov": [2754, 2763],
   "chess-weiyi": [2739, 2718],
 };
-
-const DAY = 24 * 60 * 60 * 1000;
 
 /** One invented all-play-all of a control: each pair once, results from their lists. */
 function event(book: LiveBook, players: string[], speed: Speed, start: string, seed: number) {
@@ -55,7 +54,7 @@ function event(book: LiveBook, players: string[], speed: Speed, start: string, s
         blackRating: list(b),
         speed,
         score,
-        at: Date.parse(`${start}T15:00:00Z`) + Math.floor(round / 4) * 60 * 60_000,
+        at: Date.parse(`${start}T15:00:00Z`) + Math.floor(round / 4) * HOUR,
       });
       round++;
     }
@@ -95,7 +94,7 @@ export function sampleChessLive(): SampleChessLive {
       blackRating: rating(b!),
       speed: "standard",
       score: game.winner === "draw" ? 0.5 : game.winner === 0 ? 1 : 0,
-      at: Date.parse(m.scheduledAt) + 5 * 60 * 60_000,
+      at: Date.parse(m.scheduledAt) + 5 * HOUR,
     });
   }
   // FIDE's top lists name them all, as they would.

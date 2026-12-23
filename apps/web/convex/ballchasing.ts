@@ -15,14 +15,13 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import {
-  type MutationCtx,
-  internalAction,
-  internalMutation,
-  internalQuery,
-} from "./_generated/server";
-import { patchShown } from "./changes";
-import { game } from "./validators";
+import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { patchShown } from "./lib/store/changes";
+import { game } from "./lib/validators";
+import { DAY, HOUR, isoDay } from "@bearing/domain/days";
+import { digestOf, setDigest } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { pause } from "./lib/wait";
 
 /**
  * Every player's line of the Rocket League games Kiming shows, from the replays uploaded to
@@ -48,8 +47,6 @@ import { game } from "./validators";
  * A 429 is waited out as its `Retry-After` says, once; a second ends the run.
  */
 
-const DAY = 24 * 60 * 60_000;
-const HOUR = 60 * 60_000;
 /** Series looked at in one run. */
 const SERIES_PER_RUN = 10;
 /** Lists (group searches, a group's replays) and single replays one run may ask for. */
@@ -66,8 +63,6 @@ const KEY = "bc:";
 function token(): string | undefined {
   return process.env.BALLCHASING_KEY || undefined;
 }
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** ballchasing has said: not now, or the run has spent its share. */
 class Stop extends Error {}
@@ -134,9 +129,7 @@ export const targets = internalQuery({
     const events = await ctx.db
       .query("tournaments")
       .withIndex("by_doc_discipline_and_end", (q) =>
-        q
-          .eq("doc.discipline", "rocket-league")
-          .gte("end", new Date(from).toISOString().slice(0, 10)),
+        q.eq("doc.discipline", "rocket-league").gte("end", isoDay(from)),
       )
       .take(60);
     const wanted: Doc<"matches">[] = [];
@@ -146,24 +139,17 @@ export const targets = internalQuery({
       if (event.minor) continue;
       for (const id of event.doc.stages.flatMap((s) => s.rounds.flatMap((r) => r.matchIds))) {
         if (wanted.length >= SERIES_PER_RUN || read++ >= 1500) break;
-        const row = await ctx.db
-          .query("matches")
-          .withIndex("by_key", (q) => q.eq("key", id))
-          .first();
+        const row = await rowOf(ctx, "matches", id);
         if (!row || row.live || row.at < from || row.at > now) continue;
         if (row.doc.status !== "finished" || row.doc.sides.length !== 2) continue;
         if (!row.doc.sides.every((s) => s.competitorId)) continue;
         const games = row.doc.games.filter((g) => g.status === "finished");
         if (!games.length || games.every(lined)) continue;
         // Looked for before and not found: again only after a while, and only a few times.
-        const said = await ctx.db
-          .query("digests")
-          .withIndex("by_key", (q) => q.eq("key", `${KEY}${row.key}`))
-          .first();
-        const [, n, at] = (said?.hash ?? "").split(":");
+        const said = await digestOf(ctx, `${KEY}${row.key}`);
+        const [, n, at] = (said ?? "").split(":");
         const count = Number(n ?? 0) || 0;
-        if (said?.hash === "found" || count >= TRIES || now - (Number(at) || 0) < 6 * HOUR)
-          continue;
+        if (said === "found" || count >= TRIES || now - (Number(at) || 0) < 6 * HOUR) continue;
         tries.set(row.key, count);
         wanted.push(row);
       }
@@ -171,10 +157,7 @@ export const targets = internalQuery({
     const byId = new Map<string, Doc<"competitors">["doc"]>();
     const competitor = async (key: string) => {
       if (byId.has(key)) return byId.get(key);
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       if (row) byId.set(key, row.doc);
       return row?.doc;
     };
@@ -217,15 +200,6 @@ export const targets = internalQuery({
   },
 });
 
-async function upsert(ctx: MutationCtx, key: string, hash: string) {
-  const row = await ctx.db
-    .query("digests")
-    .withIndex("by_key", (q) => q.eq("key", key))
-    .first();
-  if (!row) await ctx.db.insert("digests", { key, hash });
-  else if (row.hash !== hash) await ctx.db.patch("digests", row._id, { hash });
-}
-
 /**
  * The lines of a series' games, written into the match. A game the store has finished with
  * another winner is left alone; the goals, the clock and whether it went to overtime are kept
@@ -248,11 +222,8 @@ export const apply = internalMutation({
   },
   returns: v.boolean(),
   handler: async (ctx, args) => {
-    await upsert(ctx, `${KEY}${args.key}`, "found");
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", args.key))
-      .first();
+    await setDigest(ctx, `${KEY}${args.key}`, "found");
+    const row = await rowOf(ctx, "matches", args.key);
     if (!row) return false;
     let shown = false;
     const games = row.doc.games.map((g, i) => {
@@ -283,7 +254,7 @@ export const missed = internalMutation({
   args: { key: v.string(), tries: v.number(), at: v.number() },
   returns: v.null(),
   handler: async (ctx, { key, tries, at }) => {
-    await upsert(ctx, `${KEY}${key}`, `miss:${tries}:${at}`);
+    await setDigest(ctx, `${KEY}${key}`, `miss:${tries}:${at}`);
     return null;
   },
 });

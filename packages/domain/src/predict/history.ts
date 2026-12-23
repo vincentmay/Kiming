@@ -20,21 +20,13 @@ import { RECENT, SCALE } from "./forecast.ts";
 import { type Outcome, bestOfScore, seriesOutcome } from "./series.ts";
 import { blendOutcome, blendedRating } from "./shown.ts";
 import { SETTLED, type SeriesPlayed, type StrengthOptions, Strengths } from "./strength.ts";
+import { DAY, WEEK } from "../days.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
-export const WEEK = 7 * DAY;
 /**
  * How far back the strengths' daily fit reads: two years, the window the study tuned the model
  * on (RATINGS.md §3.1). The player Elo reads every year (RATINGS-V2.md §11.1).
  */
 export const REACH = 730 * DAY;
-
-/** Monday 00:00 UTC of the week `t` falls in. */
-export function mondayOf(t: number): number {
-  const day = Math.floor(t / DAY);
-  // Day 0 (1970-01-01) was a Thursday, three days after a Monday.
-  return (day - ((day + 3) % 7)) * DAY;
-}
 
 /** One point of a team's history as it was known then. */
 export interface ThenPoint {
@@ -54,7 +46,7 @@ export interface ThenPoint {
 }
 
 /** What a walk tells as it goes. */
-export interface WalkVisitor {
+interface WalkVisitor {
   /**
    * Each series of the walk's span, before it is added: the blended chance the fit before its
    * day gave it, and the two sides' shown ratings then.
@@ -156,12 +148,12 @@ export function walkDays(
 // As known now
 
 /** RATINGS-V2.md §7.5: a team is placed in a month's table only with a series this recent (days). */
-export const ERA_ACTIVE = 90;
+const ERA_ACTIVE = 90;
 /** A team gets a monthly point only with a series this near the month's end, either way (days). */
 const NEAR = 180;
 
 /** One team in one month's two-sided fit. */
-export interface NowPoint {
+interface NowPoint {
   team: string;
   rating: number;
   deviation: number;
@@ -296,7 +288,7 @@ export function peakOf(
 const sig = (x: number) => 1 / (1 + Math.exp(-x));
 
 /** One of a game's most dominant 12-month spans (RATINGS-V2.md §7.5). */
-export interface EraSpan {
+interface EraSpan {
   team: string;
   /** The first and last month-ends the team was in the top 10 within the span. */
   from: number;
@@ -308,7 +300,7 @@ export interface EraSpan {
 }
 
 /** A team's longest unbroken run at #1, month-end to month-end. */
-export interface EraRun {
+interface EraRun {
   team: string;
   from: number;
   to: number;
@@ -316,7 +308,7 @@ export interface EraRun {
 }
 
 /** A team's largest lead over #2 at a month's end. */
-export interface EraLead {
+interface EraLead {
   team: string;
   over: string;
   at: number;
@@ -327,7 +319,7 @@ export interface EraLead {
 }
 
 /** The team at the top of a calendar year: #1 at the most of its month-ends. */
-export interface EraYear {
+interface EraYear {
   year: number;
   team: string;
   /** Month-ends it was #1 at, and how many of the year were read. */

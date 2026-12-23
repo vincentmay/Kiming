@@ -16,7 +16,7 @@
 import type { StrengthPoint } from "./strength.ts";
 
 /** One series of the team's season, with what was known before it. */
-export interface SeasonSeries {
+interface SeasonSeries {
   at: number;
   /** Whether the team won; absent for a draw, which counts half. */
   won?: boolean;
@@ -26,7 +26,7 @@ export interface SeasonSeries {
   opponent: number;
 }
 
-export interface SeasonSummary {
+interface SeasonSummary {
   played: number;
   won: number;
   /** Wins the forecasts added up to. */

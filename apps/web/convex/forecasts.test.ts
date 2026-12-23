@@ -14,9 +14,9 @@ import type { Rated } from "@bearing/domain/rating";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { endOf } from "./forecasts";
-import { mondayOf } from "./ratingsWalk";
+import { endOf } from "./lib/ratings/forecasts";
 import schema from "./schema";
+import { DAY, mondayOf } from "@bearing/domain/days";
 
 /**
  * The chances kept as matches begin and scored once they end (`forecasts.ts`): kept once and
@@ -26,7 +26,6 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 10, 30, 18);
-const DAY = 24 * 60 * 60 * 1000;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -311,7 +310,7 @@ describe("settling", () => {
     // Read again (the backfill's overlap), and even handed over as new: nothing counted twice.
     await putResult(t, result(0));
     await t.run(async (ctx) => {
-      const { settleResult } = await import("./forecasts");
+      const { settleResult } = await import("./lib/ratings/forecasts");
       await settleResult(ctx, result(1));
     });
     const again = await weeks(t);

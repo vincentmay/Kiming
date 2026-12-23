@@ -10,6 +10,7 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { DAY } from "@bearing/domain/days";
 
 /**
  * Kiming's live chess rating as the store keeps it (`chessLive.ts`): fed by the games a read of
@@ -19,7 +20,6 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
 const NOW = Date.UTC(2026, 11, 4, 18);
-const DAY = 24 * 60 * 60 * 1000;
 const E = (d: number) => 1 / (1 + 10 ** (-d / 400));
 
 afterEach(() => {

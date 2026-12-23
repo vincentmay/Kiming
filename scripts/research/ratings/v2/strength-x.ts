@@ -942,7 +942,7 @@ export class Strengths {
  * participants' maps (each participant weighted by its maps there); each team's usual league
  * among the closed ones (most of its weighted maps; none where every league it played is
  * open); and the maps between two of a league's usual teams and against other leagues' teams.
- * The rule and its numbers are the study's (`dynamic.ts`, `league.open`).
+ * The rule and its numbers are the study's (its `league.open`).
  */
 function leaguesOf(recs: readonly Rec[], weights: Float64Array, n: number, NL: number) {
   const K = TIERS.length;

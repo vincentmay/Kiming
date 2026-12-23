@@ -11,7 +11,7 @@ import {
   playedOf,
   playersOf,
   rankOf,
-} from "./fide";
+} from "./lib/chess/fide";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");

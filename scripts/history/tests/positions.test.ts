@@ -9,6 +9,7 @@ import {
   type RoundFile,
   historyKeys,
   historyRoot,
+  LICHESS_BROADCASTS,
 } from "@bearing/domain/chess-history";
 import {
   type ColdShard,
@@ -24,7 +25,6 @@ import {
 } from "@bearing/domain/positions";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { buildPositions, codeUci, rankElo, uciCode } from "../src/positions.ts";
-import { LICHESS_BROADCASTS } from "@bearing/domain/chess-history";
 import { PackWriter, SHORT, json, openPack } from "../src/store.ts";
 import { HASHED, KEY } from "../writer/worker.ts";
 

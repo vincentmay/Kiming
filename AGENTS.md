@@ -35,6 +35,23 @@ ask before breaking it.
 - If a request is ambiguous and the work is expensive to undo, ask one question first.
 - Ask before adding a dependency.
 
+## Where things go
+
+The README's Layout says where everything lives. In short:
+
+- **Each thing exists once.** Before writing a helper, look in `packages/domain/src` (`words.ts`,
+  `days.ts`, `derive.ts`), `apps/web/src/view`, `ui` and `parts`, and `convex/lib`.
+- **The app** (`apps/web/src`): a page is a folder in `screens`. What a second page needs moves
+  down to `parts` (drawn), `view` (worked out) or `ui` (knows nothing of matches). Imports only
+  point down; write `~/view/…` across folders and `./` within one.
+- **The backend** (`apps/web/convex`): never move or rename a function file, its path is the
+  address that open tabs and scheduled jobs call. It holds the functions and small helpers only
+  they use; what two share, and long work, goes in `convex/lib/<area>`.
+- **What the browser keeps** from visit to visit goes through `viewer/device.ts`, unless a browser
+  that refuses to keep anything has to be told from one that holds nothing yet (`welcomed.ts`). A
+  stored key, an address or a public Convex function is not renamed: visitors' devices, shared
+  links and calendars hold on to them.
+
 ## Hit every surface
 
 Before calling a feature done, say which of these applied:
@@ -55,8 +72,8 @@ Before calling a feature done, say which of these applied:
 | Dev server                | `vp run @bearing/web#dev` (http://localhost:5810)          |
 | Checks, tests, build      | `pnpm ready` (`vp check`, `vp run -r test`, `vp run -r build`) |
 | Smoke test (CI's 2nd job) | `pnpm --filter @bearing/web run smoke` (Playwright, built app) |
-| Every screen, both themes | `node scripts/app-shots.mjs <folder>` (against the dev server) |
-| Live behaviour, states    | `node scripts/app-motion.mjs`, `node scripts/app-states.mjs` |
+| Every screen, both themes | `node scripts/check/app-shots.mjs <folder>` (against the dev server) |
+| Live behaviour, states    | `node scripts/check/app-motion.mjs`, `node scripts/check/app-states.mjs` |
 
 The README lists the rest (backend, account and public-site checks, makers).
 
@@ -99,7 +116,7 @@ The README lists the rest (backend, account and public-site checks, makers).
     world as "after". Every "after" has its "before" (write "new" for a screen that did not exist).
     Show the screens the change touches, at phone and wide size when both look different.
   - Save the files to a folder outside the repo: your harness's browser screenshot (in T3 Code,
-    `preview_snapshot` with `save=true`), Playwright, or `node scripts/app-shots.mjs <folder>`.
+    `preview_snapshot` with `save=true`), Playwright, or `node scripts/check/app-shots.mjs <folder>`.
   - Write the body to `<folder>/body.md` with a before/after table that names the local files, in
     Verification:
     `| ![Live, 1440 light, before](before-live.png) | ![Live, 1440 light, after](after-live.png) |`

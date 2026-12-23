@@ -34,21 +34,53 @@ so there is always something to follow.
 
 ## Layout
 
-| Path                   | What it is                                                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/domain`      | The canonical model, what is derived from it (formats, ratings and chances, seasons), the sample world, and one mapper per source. One dependency: chessops |
-| `apps/web/src/bearing` | Every screen and its CSS: `bearing.css` (tokens), `kiming.css` (the design), `pages-*.css`                                                                  |
-| `apps/web/src/lib`     | Where the world comes from, follows, accounts, ratings, hidden scores, the sky, settings on the device                                                      |
-| `apps/web/convex`      | The backend: Kiming's own store, one job per source, health, ratings, alerts, calendars, shared pictures, the edge snapshot                                 |
-| `apps/web/functions`   | The Pages Functions: the shared snapshot (`/data/`), pages written out for search engines and link previews                                                 |
-| `scripts`              | Browser checks against the dev server or the public site; icon, picture and key makers; `research/` for the studies                                         |
-| `docs`                 | The documents above                                                                                                                                         |
+| Path                 | What it is                                                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/domain`    | The canonical model, what is derived from it (formats, ratings and chances, seasons), the sample world, and one mapper per source. One dependency: chessops |
+| `apps/web/src`       | The app, see below                                                                                                                                          |
+| `apps/web/convex`    | The backend: Kiming's own store, one job per source, health, ratings, alerts, calendars, shared pictures, the edge snapshot                                 |
+| `apps/web/functions` | The Pages Functions: the shared snapshot (`/data/`), pages written out for search engines and link previews                                                 |
+| `scripts`            | `check/` in a browser, against the dev server or the public site; `make/` icons, pictures and keys; `store/` checks; `history/`, the importer; `research/`  |
+| `docs`               | The documents above                                                                                                                                         |
+
+Inside `apps/web/src`, a folder may only import from those under it in this list, and never one
+screen from another. Lint holds to it (`vite.config.ts`):
+
+| Folder           | What goes there                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`         | The addresses: each reads its address and shows a screen                                                                                      |
+| `app`            | The frame around every page: the bar, the tabs, errors, invitations                                                                           |
+| `screens/<name>` | One page: its parts, its working-out and its CSS                                                                                              |
+| `parts/<name>`   | What several pages show: match rows, brackets and tables, chess, rosters, ratings, streams, each with its CSS                                 |
+| `ui`             | Building blocks that know nothing of matches: sheets, tabs, the sky                                                                           |
+| `view`           | What a screen needs to know, worked out from the world; nothing is drawn here                                                                 |
+| `data`, `viewer` | Where the world comes from; the person: account, follows, hidden scores, settings                                                             |
+| `styles`         | The tokens, the shared design, and the rules of the small parts that have no folder. A screen, and a part with a folder, has its own CSS file |
+
+Inside `apps/web/convex`, the path of a file is part of the address of its functions, which open
+browser tabs and scheduled jobs call. So a file there stays where it is and holds the functions,
+with the helpers only they use. What two of them share, and the long work, is in `convex/lib/`,
+which registers no function. Lint holds the imports to this: no function file but `http.ts` imports
+another, and `convex/lib/` imports none:
+
+| Path                                                         | What is in it                                                                 |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `convex/<name>.ts`                                           | The functions, with who may call them and what they take and give             |
+| `lib/store`                                                  | Writing and reading Kiming's store: events, matches, players, line-ups, looks |
+| `lib/world`, `lib/seo`, `lib/share`, `lib/calendars.ts`      | What is given out: to the app, to search engines, as link pictures, as feeds  |
+| `lib/alerts`, `lib/ratings`, `lib/rosters`, `lib/seasons`    | One subject each, whatever source it comes from                               |
+| `lib/pandascore`, `league`, `chess`, `startgg`, `trackmania` | Asking the sources of a game and keeping what they say                        |
+
+Inside `packages/domain/src`, a file at the top is one subject of the model. What needs more than
+one file is a folder with an `index.ts`: `format` reads how an event is played, `predict` works
+out strengths and chances, `seasons` the rules of each season, `seo` the pages written out,
+`sample` the sample world. `sources` has one mapper per source, from its answers to the model.
 
 ## Checks
 
 ```sh
 vp check                     # format, lint, types (from the repo root, as CI does)
-vp run -r test               # the domain's tests and the backend's (apps/web/convex/*.test.ts)
+vp run -r test               # the domain's, the backend's (apps/web/convex), the app's and the importer's
 vp run -r build              # production build
 pnpm ready                   # all three
 ```
@@ -57,36 +89,37 @@ Against the dev server (the first three keep the app on the browser's own sample
 the same result whether or not a backend is configured):
 
 ```sh
-node scripts/app-shots.mjs   # every screen, light and dark, phone and wide
-node scripts/app-motion.mjs  # plays the sample forward and checks the live behaviour
-node scripts/app-states.mjs  # waiting, could not load, nothing followed, nothing found
-node scripts/app-backend.mjs # the app against its backend, while it is on the sample
-node scripts/app-account.mjs # signing in and follows in the account; needs a Clerk test user
+node scripts/check/app-shots.mjs   # every screen, light and dark, phone and wide
+node scripts/check/app-motion.mjs  # plays the sample forward and checks the live behaviour
+node scripts/check/app-states.mjs  # waiting, could not load, nothing followed, nothing found
+node scripts/check/app-backend.mjs # the app against its backend, while it is on the sample
+node scripts/check/app-account.mjs # signing in and follows in the account; needs a Clerk test user
 ```
 
 Against the public site (or any address given as the first argument):
 
 ```sh
-node scripts/site-sweep.mjs       # every kind of page, both themes, both sizes; follows every link
-node scripts/site-features.mjs    # every feature used as a person would, each with a check
-node scripts/site-load.mjs        # what a first and a second visit cost, and when things appear
-node scripts/site-tabs.mjs        # what moving between tabs shows and transfers
-node scripts/site-parts.mjs       # moving between the parts of one event keeps the page
-node scripts/site-chess-live.mjs  # a game being played, move for move against Lichess
+node scripts/check/site-sweep.mjs       # every kind of page, both themes, both sizes; follows every link
+node scripts/check/site-features.mjs    # every feature used as a person would, each with a check
+node scripts/check/site-load.mjs        # what a first and a second visit cost, and when things appear
+node scripts/check/site-tabs.mjs        # what moving between tabs shows and transfers
+node scripts/check/site-parts.mjs       # moving between the parts of one event keeps the page
+node scripts/check/site-chess-live.mjs  # a game being played, move for move against Lichess
 ```
 
 Makers, run by hand when what they draw from changes:
 
 ```sh
-node scripts/icons.mjs         # every app icon, from the mark in logo.tsx
-node scripts/share-assets.mjs  # the fonts and lockup the backend draws link pictures with
+node scripts/make/icons.mjs         # every app icon, from the mark it holds
+node scripts/make/share-assets.mjs  # the fonts and lockup the backend draws link pictures with
 (cd apps/web && pnpm dlx tsx share/og.ts)  # the standing link pictures and the emails' header
 pnpm alert-keys                # a key pair for push alerts, with the commands that set it
 ```
 
-`scripts/research/` holds the read-only checks of the store against its sources
-(`snapshot.mjs`, `audit-store.mjs`, `chess-check.mjs`, `wiki-major.mjs`) and the ratings study
-(`ratings/run.ts`, see [docs/research/RATINGS.md](docs/research/RATINGS.md)).
+`scripts/store/` holds the read-only checks of the store against its sources (`snapshot.mjs` takes
+the copy that `audit-store.mjs`, `audit-detail.mjs`, `chess-check.mjs` and `wiki-major.mjs` read),
+`scripts/research/ratings/` the ratings study, whose harness is run again once a year
+([docs/research/RATINGS-V2.md](docs/research/RATINGS-V2.md)).
 
 In development, `window.bearing.pause()` and `window.bearing.step(n)` drive the browser's sample
 by hand, and `?world=slow` or `?world=fail` on any address shows the waiting and the failed state.
@@ -190,7 +223,7 @@ Leaguepedia, GRID, the feed behind lolesports.com and the other sources in
 non-commercial use only. The names "Kiming" and "Bearing" and their marks are not
 licensed for other products.
 
-The games' marks (`apps/web/src/bearing/game-marks.ts`) belong to their publishers and are shown
+The games' marks (`apps/web/src/parts/marks/game-marks.ts`) belong to their publishers and are shown
 only to say which game something is of. Counter-Strike's and League of Legends' are drawn as in
 [Simple Icons](https://simpleicons.org) (CC0); Rocket League's is taken from "Rocket League
 logo.svg" on Wikimedia Commons (CC BY-SA 4.0), reduced to its emblem in one colour; Trackmania's

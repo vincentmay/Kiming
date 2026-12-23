@@ -2,9 +2,10 @@
 import { type TestConvex, convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { nextProgress, progressOf } from "./ratings";
-import { HISTORY_WEEKS, mergeCopy, mondayOf, walkWeeks } from "./ratingsWalk";
+import { nextProgress, progressOf } from "./lib/ratings/progress";
+import { HISTORY_WEEKS, mergeCopy, walkWeeks } from "./lib/ratings/walk";
 import schema from "./schema";
+import { DAY, mondayOf } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");
 
@@ -13,7 +14,6 @@ async function recompute(t: TestConvex<typeof schema>) {
   await t.action(internal.ratingsNode.recompute, {});
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
-const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 10, 28, 12);
 
 /** A store on real data, as the jobs that read PandaScore need. */

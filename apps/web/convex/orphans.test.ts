@@ -4,8 +4,10 @@ import type { Match, Tournament } from "@bearing/domain";
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vite-plus/test";
 import { internal } from "./_generated/api";
-import { insertShown } from "./changes";
-import { droppedGames, minorNext, minorPicks, minorRounds, nextChanged } from "./lichess";
+import { insertShown } from "./lib/store/changes";
+import { droppedGames } from "./lib/chess/dropped";
+import { minorNext, minorPicks, minorRounds } from "./lib/chess/picks";
+import { nextChanged } from "./lib/chess/hand";
 import schema from "./schema";
 
 /**

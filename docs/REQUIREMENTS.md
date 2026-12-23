@@ -20,7 +20,7 @@ facts brought up to date.
 **Sources of truth, in order.** If two disagree, the earlier one wins.
 
 1. This document.
-2. The running app (`apps/web/src/bearing/`, with `kiming.css` and the `pages-*.css` beside it):
+2. The running app (`apps/web/src/screens`, with its styles beside each screen and in `apps/web/src/styles`):
    the reference for look, spacing and motion.
 3. `docs/BRAND-CORE.md`: who it is for, the promise, the character, the principles.
 4. `docs/BRAND.md`: the earlier Bearing identity, kept for the reasoning behind dots, discs and
@@ -82,15 +82,15 @@ native apps, any editing of data by users, odds or betting of any kind.
 
 ## 3. Identity
 
-The Kiming identity, as built (`apps/web/src/bearing/bearing.css` for the tokens, `kiming.css`
+The Kiming identity, as built (`apps/web/src/styles/bearing.css` for the tokens, `kiming.css`
 for the design on top):
 
 - **I1 (Agreed).** Grounds are plain black and white, in a light and a dark mode that follow the
   system unless Settings overrides it. The brand's one colour is indigo; it lives in the sky, the
   accent (Soon, Following, the first light) and the mark. Kiming's amber accent ("Sunrise") was
   removed on 2026-11-28 on the owner's word; a second brand colour needs asking.
-- **I2 (Agreed).** The mark is three indigo discs (`apps/web/src/bearing/logo.tsx`); every app
-  icon is drawn from it by `scripts/icons.mjs`. A link shows a picture on the sky: of the page
+- **I2 (Agreed).** The mark is three indigo discs, drawn with the word in
+  `apps/web/src/ui/logo.tsx`; `scripts/make/icons.mjs` draws every app icon from it. A link shows a picture on the sky: of the page
   itself where one has been drawn ahead (the day's matches and their events, what accounts follow,
   each rated game's best teams, the rankings, the seasons under way), else the standing one of its
   kind of page. Nothing is drawn because somebody asks for an address
@@ -98,7 +98,7 @@ for the design on top):
 - **I3 (Agreed).** The top card of each page wears the sky of the viewer's hour, in both themes:
   cumulus by day, low light at dawn and dusk, stars and a violet nebula at night. Teams and
   players on the card give the sky a little of their colour, and the side that is ahead gives
-  more (`apps/web/src/lib/sky.ts`, `lib/nebula.ts`, `bearing/sky.tsx`). Shared link pictures use
+  more (`apps/web/src/ui/sky/drawing.ts`, `ui/sky/nebula.ts`, `ui/sky/sky.tsx`). Shared link pictures use
   the same sky, never a flatter copy.
 - **I4.** Everything else is large rounded rows and panels on the plain ground.
 - **I5.** Typeface: Zalando Sans for everything. Numbers use tabular figures.
@@ -160,7 +160,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   with a tap where it is drawn, that one result alone; hidden teams have a button of their own,
   "Show who plays", for that one match. While any scores are hidden, a pill in the top bar says
   so and opens the choices, which are also in Settings. What is
-  hidden is taken out of the world every screen reads (`lib/later.ts`), so it stays hidden in
+  hidden is taken out of the world every screen reads (`viewer/hidden-scores.ts`), so it stays hidden in
   lists, brackets, tables, places, form, earlier meetings, tallies, Compare and alerts, and only game 1's recordings
   are offered. The places of events long over, whose matches are no longer at hand, go by the same
   choice. An alert that a match begins still names its teams.
@@ -187,7 +187,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 
 - **L1 (Agreed).** One match in front, on the sky card: something followed that is live, else a
   live match of My games, else the biggest live match (event tier, then how far into the event), else the viewer's next match
-  (`apps/web/src/lib/view.ts`, `bearing/today.tsx`, `bearing/front.tsx`). A few words say why it is
+  (`apps/web/src/view/live.ts`, `screens/live/live.tsx`, `parts/front/front.tsx`). A few words say why it is
   in front. When it ends it stays a moment, saying so, before the next one takes its place.
 - **L2 (Reworked 2026-12-07).** Under the card, "Live now": every match being played as a tile
   (a round of many chess boards or divisions is one tile, by its top board; the viewer's own and
@@ -205,13 +205,13 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   those words ("if Vitality beat Aurora").
 - **L4.** Live can be narrowed to one game; the choice is kept on the device.
 - **L5.** A first visit asks once what the viewer follows, offering the well-known names first
-  (`bearing/welcome.tsx`).
+  (`screens/following/suggestions.tsx`).
 - **L6 (Proposed, built 2026-12-07, reworked 2026-12-18).** Multi-view (`/watch`,
-  `bearing/watch.tsx`): every game being played at once, or one event's (`?e=`). Ways in:
+  `screens/watch/watch.tsx`): every game being played at once, or one event's (`?e=`). Ways in:
   "Multi-view" beside "Live now" and in an event page's header while two or more of its games are
   live, and on a live match's page while other games of its event are.
   - The layout follows the number of games: one fills the screen, a few share it so that all are
-    in sight, many become a wall across the whole width to scroll (`lib/wall.ts`). Where boards
+    in sight, many become a wall across the whole width to scroll (`screens/watch/wall.ts`). Where boards
     and matches share it, a row is as tall as its tallest tile.
   - In the view of everything, a round of chess shows its top 12 boards and the boards of anyone
     followed; the event's own view shows every board.
@@ -271,7 +271,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   "World ranking".
 - **R2 (Agreed on 2026-11-29/30).** Kiming rates every game it covers, and the ratings stay
   visible while the model is improved. How it is worked out, tested and gated is in
-  `docs/research/RATINGS.md`; a small (i) explains it in plain words (`about-ratings.tsx`).
+  `docs/research/RATINGS.md`; a small (i) explains it in plain words (`parts/ratings/about.tsx`).
 - **R3.** A row is place, name, the official place where there is one, the places or points moved
   (each heading says over what time), and the rating with how sure it is. The first twenty are
   shown, the rest behind one button; a link from a team's page opens the table at its row. League
@@ -548,7 +548,7 @@ production standard, not as a demo.
   to Convex through Clerk's documented Convex integration. Clerk's screens are restyled to the
   Kiming identity; the default look does not fit.
 - **K3.** The app stays fully usable without an account: follows are then kept on the device,
-  behind the small interface they already have (`apps/web/src/lib/follows.ts`). Signing in adds
+  behind the small interface they already have (`apps/web/src/viewer/follows.ts`). Signing in adds
   sync; it is never a wall in front of the content.
 - **K4.** Follows made on the device before signing in are carried into the account on first
   sign-in, and from then on are the same on every device.
@@ -575,8 +575,8 @@ Proposed, in no fixed order: the history of every game back to its start
 - **Y5.** `vp check` (format, lint, types) and `vp run -r test` pass before anything is called
   done.
 - **Y6.** Every screen is looked at in a real browser, in light and dark, at phone and wide width,
-  before it is shown to the owner. `scripts/app-shots.mjs` does this on the sample;
-  `scripts/site-*.mjs` check the public site (see the README).
+  before it is shown to the owner. `scripts/check/app-shots.mjs` does this on the sample;
+  `scripts/check/site-*.mjs` check the public site (see the README).
 - **Y7.** Diagrams and drawings are checked against their own guides before they are shown.
 - **Y8 (Agreed on 2026-11-29).** Any model (rating, chance, ranking) is studied before it is
   built: literature, a fixed evaluation protocol, a backtest with intervals, limitations, written
@@ -584,20 +584,20 @@ Proposed, in no fixed order: the history of every game back to its start
 
 ## 11. Technology
 
-| Area          | Requirement                                                               | Status |
-| ------------- | ------------------------------------------------------------------------- | ------ |
-| Packages      | pnpm workspace; Vite+ (`vp`) for dev, build, check and test               | Agreed |
-| Interface     | React 19, TanStack Router (file routes), TanStack Query                   | Agreed |
-| Styling       | Plain CSS scoped to `.bx`: `bearing.css`, `kiming.css` and `pages-*.css`  | Agreed |
-| Icons         | `lucide-react`                                                            | Agreed |
-| Chess         | `chessops` for the rules and written games; `stockfish` (19, in a worker) | Agreed |
-| Font          | `@fontsource-variable/zalando-sans`                                       | Agreed |
-| Link pictures | `satori` and `@resvg/resvg-wasm`, in the backend (owner: "Sure, if free") | Agreed |
-| Alerts        | Web Push with the app's own code, no package                              | Agreed |
-| Backend       | Convex (section 8)                                                        | Agreed |
-| Accounts      | Clerk (section 8)                                                         | Agreed |
-| Hosting       | Cloudflare Pages (project `bearing`) at `kiming.vincentmay.com`           | Agreed |
-| Licence       | AGPL-3.0, public at github.com/vincentmay/bearing                         | Agreed |
+| Area          | Requirement                                                                        | Status |
+| ------------- | ---------------------------------------------------------------------------------- | ------ |
+| Packages      | pnpm workspace; Vite+ (`vp`) for dev, build, check and test                        | Agreed |
+| Interface     | React 19, TanStack Router (file routes), TanStack Query                            | Agreed |
+| Styling       | Plain CSS scoped to `.bx`: shared in `styles/`, the rest beside its part or screen | Agreed |
+| Icons         | `lucide-react`                                                                     | Agreed |
+| Chess         | `chessops` for the rules and written games; `stockfish` (19, in a worker)          | Agreed |
+| Font          | `@fontsource-variable/zalando-sans`                                                | Agreed |
+| Link pictures | `satori` and `@resvg/resvg-wasm`, in the backend (owner: "Sure, if free")          | Agreed |
+| Alerts        | Web Push with the app's own code, no package                                       | Agreed |
+| Backend       | Convex (section 8)                                                                 | Agreed |
+| Accounts      | Clerk (section 8)                                                                  | Agreed |
+| Hosting       | Cloudflare Pages (project `bearing`) at `kiming.vincentmay.com`                    | Agreed |
+| Licence       | AGPL-3.0, public at github.com/vincentmay/bearing                                  | Agreed |
 
 Anything not in this table needs the owner's agreement first.
 
@@ -608,10 +608,11 @@ How to run, check and deploy is in the README. The code:
 - `packages/domain`: the canonical model, what is derived from it (format reader, ratings and
   chances in `src/predict`, seasons), the sample world, and one mapper per source in
   `src/sources`.
-- `apps/web/src/bearing`: every screen and its CSS. `apps/web/src/lib`: where the world comes
-  from, follows, accounts, ratings, hidden scores, the sky.
+- `apps/web/src`: `screens/<name>` for each page and `parts/<name>` for what several pages show,
+  each with its CSS; under them `ui` (building blocks), `view` (what a screen needs, worked out),
+  `data` (where the world comes from) and `viewer` (account, follows, hidden scores, settings).
 - `apps/web/convex`: the backend: the store, one job per source, health and repair, ratings,
-  alerts, calendars, shared pictures, and the edge snapshot (`edge.ts`) with what changed since
+  alerts, calendars, shared pictures, and the edge snapshot (`lib/world/snapshot.ts`) with what changed since
   it was put together (`changes.ts`).
 - `apps/web/functions`: the Pages Functions: the snapshot, and the pages written out for search
   engines and link previews.

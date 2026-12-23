@@ -18,8 +18,8 @@ import {
   type SeriesPlayed,
 } from "../src/predict/index.ts";
 import type { Rated } from "../src/rating.ts";
+import { DAY } from "../src/days.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 1);
 
 describe("region tags (RATINGS-V2.md §4.8)", () => {

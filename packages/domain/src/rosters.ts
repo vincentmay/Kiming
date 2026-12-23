@@ -1,4 +1,5 @@
 import type { DisciplineId } from "./model.ts";
+import { DAY, addDays } from "./days.ts";
 
 /**
  * Roster history: who was in which team, and when, put together from every source that says
@@ -26,7 +27,7 @@ import type { DisciplineId } from "./model.ts";
  * matches Valve's ranking counts, Leaguepedia's dated roster changes, or the team's roster now
  * as PandaScore lists it.
  */
-export type RosterSource = "events" | "valve" | "leaguepedia" | "roster";
+type RosterSource = "events" | "valve" | "leaguepedia" | "roster";
 
 /** Whether a source's days are the days a player joined and left, not days they played. */
 export function isDated(source: RosterSource | undefined): boolean {
@@ -126,7 +127,6 @@ export interface Move {
   minor?: boolean;
 }
 
-const DAY = 86_400_000;
 /** A dated stretch takes in the runs that begin or end this close to it. */
 const SLACK = 45;
 /** A run is broken by at least this many events or matches missed… */
@@ -139,8 +139,6 @@ const SAME_START = 120;
 const NEAR = 365;
 
 const ms = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const shift = (day: string, days: number) =>
-  new Date(ms(day) + days * DAY).toISOString().slice(0, 10);
 const apart = (a: string, b: string) => Math.abs(ms(b) - ms(a)) / DAY;
 const later = (a: string | undefined, b: string | undefined) =>
   a === undefined ? b : b === undefined ? a : a > b ? a : b;
@@ -148,11 +146,6 @@ const later = (a: string | undefined, b: string | undefined) =>
 /** The earliest day a stretch speaks of: its join where dated, else its first day played. */
 export function startOf(t: Pick<Tenure, "from" | "first">): string | undefined {
   return t.from ?? t.first;
-}
-
-/** Whether the start of a stretch is known at all: dated, or a first day played that is not the edge of the record. */
-export function startKnown(t: Pick<Tenure, "from" | "first" | "firstEdge">): boolean {
-  return !!t.from || (!!t.first && !t.firstEdge);
 }
 
 interface Run {
@@ -201,8 +194,8 @@ export function runsOf(played: Played[], today: string): Map<string, Run[]> {
       const { events, valve } = open;
       const first = events?.[0];
       const last = events?.[1];
-      const startByValve = valve && (!first || valve[0] <= shift(first.to, 3));
-      const endByValve = valve && (!last || valve[1] >= shift(last.from, -3));
+      const startByValve = valve && (!first || valve[0] <= addDays(first.to, 3));
+      const endByValve = valve && (!last || valve[1] >= addDays(last.from, -3));
       runs.push({
         first: startByValve ? valve[0] : first!.from,
         firstBy: startByValve ? "valve" : "events",
@@ -250,7 +243,9 @@ function joined(spans: Dated[]): Dated[] {
     const prev = out.at(-1);
     const touches =
       prev &&
-      (prev.open || prev.to === undefined || (d.from !== undefined && d.from <= shift(prev.to, 3)));
+      (prev.open ||
+        prev.to === undefined ||
+        (d.from !== undefined && d.from <= addDays(prev.to, 3)));
     if (!prev || !touches) {
       out.push({ ...d });
       continue;
@@ -328,8 +323,8 @@ export function mergeTenures(input: {
     const mine = runs.get(player) ?? [];
     const used = new Set<Run>();
     for (const d of joined(dated.get(player) ?? [])) {
-      const lo = d.from ? shift(d.from, -SLACK) : "0000";
-      const hi = d.to ? shift(d.to, SLACK) : "9999";
+      const lo = d.from ? addDays(d.from, -SLACK) : "0000";
+      const hi = d.to ? addDays(d.to, SLACK) : "9999";
       const inside = mine.filter((r) => r.first <= hi && r.to >= lo);
       for (const r of inside) used.add(r);
       const first = inside[0];
@@ -496,7 +491,7 @@ export function movesOf(main: Tenure[], around: Tenure[] = []): Move[] {
           : undefined;
     if (join) {
       const before = others
-        .filter((o) => o.to && o.to <= shift(join.date, SLACK) && apart(o.to, join.date) <= NEAR)
+        .filter((o) => o.to && o.to <= addDays(join.date, SLACK) && apart(o.to, join.date) <= NEAR)
         .sort((a, b) => b.to!.localeCompare(a.to!))[0];
       moves.push({
         id: `${t.id}|join`,
@@ -511,7 +506,7 @@ export function movesOf(main: Tenure[], around: Tenure[] = []): Move[] {
       const after = others
         .filter((o) => {
           const start = startOf(o);
-          return !!start && start >= shift(t.to!, -SLACK) && apart(start, t.to!) <= NEAR;
+          return !!start && start >= addDays(t.to!, -SLACK) && apart(start, t.to!) <= NEAR;
         })
         .sort((a, b) => startOf(a)!.localeCompare(startOf(b)!))[0];
       moves.push({
@@ -547,15 +542,9 @@ export function careerOf(tenures: Tenure[]): Tenure[] {
   );
 }
 
-/** Whether two lists of stretches say the same thing, field by field. */
-export function sameTenure(a: Tenure, b: Tenure): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Tenure>;
-  for (const key of keys) {
-    const x = a[key];
-    const y = b[key];
-    if (Array.isArray(x) || Array.isArray(y)) {
-      if (JSON.stringify(x) !== JSON.stringify(y)) return false;
-    } else if (x !== y) return false;
-  }
-  return true;
-}
+/**
+ * Whether a role on a team's list is one of its backroom: a coach, a manager, an analyst. (The
+ * wiki's own list of roles, for a career, is told apart by `isStaff`.)
+ */
+export const isBackroom = (role: string | undefined): boolean =>
+  /coach|manager|analyst/i.test(role ?? "");

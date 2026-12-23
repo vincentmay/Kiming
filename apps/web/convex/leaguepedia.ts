@@ -1,32 +1,36 @@
+import { v } from "convex/values";
+import { DAY, HOUR, isoDay, noonOf } from "@bearing/domain/days";
 import {
-  type LpGame,
-  type LpPlayer,
-  championKeys,
-  type LpPlace,
-  type LpTenure,
   findGames,
-  joinedOf,
   gamesUrl,
+  joinedOf,
+  type LpGame,
+  type LpPlace,
+  type LpPlayer,
+  type LpTenure,
   placePage,
   placesOfUrl,
   placesUrl,
   playersUrl,
   readGame,
   readPlaces,
-  rowsOf,
   tenuresUrl,
 } from "@bearing/domain/leaguepedia";
-import { type LpRename, allRenamesUrl } from "@bearing/domain/leaguepedia-career";
+import { allRenamesUrl, type LpRename } from "@bearing/domain/leaguepedia-career";
 import { levelOf, lolPerfMap } from "@bearing/domain/performance";
-import { v } from "convex/values";
-import { putHosted } from "./hosted";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { patchShown } from "./changes";
-import { matchesOf } from "./fixtures";
-import { keepPerfMaps } from "./performance";
-import { game, tournament } from "./validators";
+import { digestsUnder } from "./lib/digests";
+import { rowOf } from "./lib/rows";
+import { championArt } from "./lib/league/champions";
+import { ask } from "./lib/league/leaguepedia";
+import { patchShown } from "./lib/store/changes";
+import { matchesOf } from "./lib/store/fixtures";
+import { putHosted } from "./lib/store/hosted";
+import { keepPerfMaps } from "./lib/store/performance";
+import { game, tournament } from "./lib/validators";
+import { pause } from "./lib/wait";
 
 /**
  * The draft and every player's line of a League of Legends game, added to matches the store
@@ -39,92 +43,11 @@ import { game, tournament } from "./validators";
  * game's own public files (Data Dragon); only the name they are filed under is kept.
  */
 
-const DAY = 24 * 60 * 60 * 1000;
-const HOUR = 60 * 60 * 1000;
 /** Series looked at in one run; the run carries on further back while it finds something. */
 const SERIES_PER_RUN = 12;
+
 /** Leaguepedia is asked one question at a time, with a breath between. */
 const BREATH = 3000;
-const AGENT = { "User-Agent": "Kiming/1.0 (https://kiming.vincentmay.com; non-commercial)" };
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const WIKI = "https://lol.fandom.com/api.php";
-
-/** The cookies of a signed-in session, kept while the backend's process lives. */
-let session: { cookie: string; until: number } | undefined;
-
-/** `a=1; b=2` out of an answer's Set-Cookie headers. */
-function cookiesOf(response: Response, before = ""): string {
-  const jar = new Map(
-    before
-      .split("; ")
-      .filter(Boolean)
-      .map((c) => [c.split("=")[0]!, c] as const),
-  );
-  // Where a runtime has no `getSetCookie`, the joined header is split at each cookie's start.
-  const lines =
-    response.headers.getSetCookie?.() ??
-    (response.headers.get("set-cookie") ?? "").split(/,(?=\s*[^;,=\s]+=)/);
-  for (const line of lines.filter(Boolean)) {
-    const pair = line.split(";")[0]!;
-    jar.set(pair.split("=")[0]!, pair);
-  }
-  return [...jar.values()].join("; ");
-}
-
-/**
- * Leaguepedia's own advice: Fandom limits Cargo questions from visitors who are not signed in
- * until they are all but impossible, so the jobs sign in with the bot password made for Kiming
- * (`LEAGUEPEDIA_BOT_USER`, `LEAGUEPEDIA_BOT_PASSWORD`; a read-only grant). Without them, or
- * when signing in fails, questions go out as before, without an account.
- */
-async function signedIn(): Promise<string> {
-  const user = process.env.LEAGUEPEDIA_BOT_USER;
-  const password = process.env.LEAGUEPEDIA_BOT_PASSWORD;
-  if (!user || !password) return "";
-  if (session && session.until > Date.now()) return session.cookie;
-  try {
-    const first = await fetch(`${WIKI}?action=query&meta=tokens&type=login&format=json`, {
-      headers: AGENT,
-    });
-    let cookie = cookiesOf(first);
-    const token = ((await first.json()) as { query?: { tokens?: { logintoken?: string } } }).query
-      ?.tokens?.logintoken;
-    if (!token) return "";
-    const login = await fetch(`${WIKI}?action=login&format=json`, {
-      method: "POST",
-      headers: { ...AGENT, Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ lgname: user, lgpassword: password, lgtoken: token }),
-    });
-    cookie = cookiesOf(login, cookie);
-    const result = ((await login.json()) as { login?: { result?: string } }).login?.result;
-    if (result !== "Success") return "";
-    session = { cookie, until: Date.now() + 30 * 60_000 };
-    return cookie;
-  } catch {
-    return "";
-  }
-}
-
-/**
- * The rows of an answer; null when the wiki failed, which ends the run. Signed in where Kiming
- * has an account; told to wait all the same, this waits and asks again, longer each time.
- */
-export async function ask<T>(url: string): Promise<T[] | null> {
-  const cookie = await signedIn();
-  const headers = cookie ? { ...AGENT, Cookie: cookie } : AGENT;
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    const response = await fetch(url, { headers }).catch(() => null);
-    if (!response?.ok) return null;
-    const body = (await response.json().catch(() => null)) as { error?: { code?: string } } | null;
-    if (!body) return null;
-    if (!body.error) return rowsOf<T>(body);
-    if (body.error.code !== "ratelimited") return null;
-    await pause(attempt * 6000);
-  }
-  return null;
-}
 
 /**
  * Whether the wiki's record of a game is in: its players identified, or its bans, neither of
@@ -155,11 +78,8 @@ export const targets = internalQuery({
   ),
   handler: async (ctx, { from, to, now }) => {
     // League events of the top tiers, by id (`pandascore.store`); tiers C and D keep the series.
-    const named = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
-      .take(4000);
-    const since = new Date(from).toISOString().slice(0, 10);
+    const named = await digestsUnder(ctx, "league:", 4000);
+    const since = isoDay(from);
     const league = new Set(
       named.filter((row) => row.hash >= since).map((row) => row.key.slice("league:".length)),
     );
@@ -181,10 +101,7 @@ export const targets = internalQuery({
     const teams = new Set(wanted.flatMap((row) => row.doc.sides.map((s) => s.competitorId ?? "")));
     const read = async (key: string) => {
       if (byId.has(key)) return;
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", key))
-        .first();
+      const row = await rowOf(ctx, "competitors", key);
       if (row) byId.set(key, row.doc);
     };
     for (const teamId of teams) {
@@ -252,10 +169,7 @@ export const apply = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const row = await ctx.db
-      .query("matches")
-      .withIndex("by_key", (q) => q.eq("key", args.key))
-      .first();
+    const row = await rowOf(ctx, "matches", args.key);
     if (!row) return null;
     const games = row.doc.games.map((g, i) => {
       const read = args.games.find((x) => x.index === i);
@@ -275,10 +189,7 @@ export const apply = internalMutation({
     await patchShown(ctx, "matches", row, { doc: { ...row.doc, games } });
     // The performance statistics' copy of each game with its ten lines (`performance.ts`), at
     // the level of the event's tier; one read for the event, one for each game's map.
-    const event = await ctx.db
-      .query("tournaments")
-      .withIndex("by_key", (q) => q.eq("key", row.doc.tournamentId))
-      .first();
+    const event = await rowOf(ctx, "tournaments", row.doc.tournamentId);
     const level = levelOf(event?.doc.tier);
     if (level) {
       const perf = args.games.flatMap((read) => {
@@ -348,17 +259,7 @@ export const enrich = internalAction({
     }
 
     if (found.length) {
-      // Where the champions' pictures are filed, by the game's current version.
-      const versions = (await fetch("https://ddragon.leagueoflegends.com/api/versions.json")
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null)) as string[] | null;
-      const patch = Array.isArray(versions) ? versions[0] : undefined;
-      const list: unknown = patch
-        ? await fetch(`https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/champion.json`)
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null)
-        : null;
-      const art = patch && list ? { patch, keys: championKeys(list) } : undefined;
+      const art = await championArt();
 
       const ids = found.flatMap((f) => f.games.map((g) => g.id));
       const players: LpPlayer[] = [];
@@ -432,36 +333,24 @@ export const unplaced = internalQuery({
     }),
   ),
   handler: async (ctx, { now }) => {
-    const asked = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "placed:").lt("key", "placed:\uffff"))
-      .take(1000);
+    const asked = await digestsUnder(ctx, "placed:", 1000);
     const done = new Set(asked.map((row) => row.key.slice("placed:".length)));
-    const today = new Date(now - DAY).toISOString().slice(0, 10);
+    const today = isoDay(now - DAY);
     // League events the hourly sync has followed, by id and last day (`pandascore.store`):
     // only the few still to be asked about are read.
-    const named = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:￿"))
-      .take(4000);
+    const named = await digestsUnder(ctx, "league:", 4000);
     const events = [];
     for (const { key, hash } of named) {
       const id = key.slice("league:".length);
       if (hash >= today || done.has(id) || events.length >= 6) continue;
-      const row = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const row = await rowOf(ctx, "tournaments", id);
       if (row) events.push(row);
     }
     const out = [];
     for (const row of events) {
       const teams = [];
       for (const id of row.doc.participantIds.slice(0, 64)) {
-        const team = await ctx.db
-          .query("competitors")
-          .withIndex("by_key", (q) => q.eq("key", id))
-          .first();
+        const team = await rowOf(ctx, "competitors", id);
         if (team?.doc.kind === "team")
           teams.push({ id, name: team.doc.name, short: team.doc.short });
       }
@@ -486,10 +375,7 @@ export const setPlaces = internalMutation({
   returns: v.null(),
   handler: async (ctx, { key, placements, prize }) => {
     await ctx.db.insert("digests", { key: `placed:${key}`, hash: placements ? "found" : "none" });
-    const row = await ctx.db
-      .query("tournaments")
-      .withIndex("by_key", (q) => q.eq("key", key))
-      .first();
+    const row = await rowOf(ctx, "tournaments", key);
     if (row && placements) {
       const doc = { ...row.doc, placements, prize: row.doc.prize ?? prize };
       await patchShown(ctx, "tournaments", row, { doc });
@@ -514,7 +400,7 @@ export const places = internalAction({
     }[] = await ctx.runQuery(internal.leaguepedia.unplaced, { now: Date.now() });
     for (const event of events) {
       await pause(BREATH);
-      const end = Date.parse(`${event.end}T12:00:00Z`);
+      const end = noonOf(event.end);
       // First which of the wiki's pages is this event, from the places decided on its last
       // days; then every place on that page, since a team that went out early has an early date.
       const last = await ask<LpPlace>(placesUrl(end - 3 * DAY, end + 3 * DAY));
@@ -549,6 +435,7 @@ export const places = internalAction({
  * a day written then, which has no `fromBy`, is written over.
  */
 const TEAMS_PER_RUN = 12;
+
 const ASKED = "tenure2:";
 
 interface Undated {
@@ -569,35 +456,23 @@ export const undated = internalQuery({
     }),
   ),
   handler: async (ctx, { now }) => {
-    const asked = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", ASKED).lt("key", `${ASKED}\uffff`))
-      .take(4000);
+    const asked = await digestsUnder(ctx, ASKED, 4000);
     const done = new Set(asked.map((row) => row.key.slice(ASKED.length)));
     // The teams of the League events followed lately (`pandascore.store`), and their stints:
     // a team that plays no more is not asked about, and the store's thousands of others are
     // not read.
-    const named = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "league:").lt("key", "league:\uffff"))
-      .take(4000);
-    const since = new Date(now - 60 * DAY).toISOString().slice(0, 10);
+    const named = await digestsUnder(ctx, "league:", 4000);
+    const since = isoDay(now - 60 * DAY);
     const teamIds = new Set<string>();
     for (const { key } of named.filter((row) => row.hash >= since).slice(0, 60)) {
-      const event = await ctx.db
-        .query("tournaments")
-        .withIndex("by_key", (q) => q.eq("key", key.slice("league:".length)))
-        .first();
+      const event = await rowOf(ctx, "tournaments", key.slice("league:".length));
       for (const id of event?.doc.participantIds ?? []) if (!done.has(id)) teamIds.add(id);
     }
     const byId = new Map<string, Doc<"competitors">["doc"]>();
     const competitors: Doc<"competitors">[] = [];
     const stints: Doc<"stints">[] = [];
     for (const id of [...teamIds].slice(0, 200)) {
-      const team = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", id))
-        .first();
+      const team = await rowOf(ctx, "competitors", id);
       if (!team) continue;
       competitors.push(team);
       byId.set(team.key, team.doc);
@@ -608,10 +483,7 @@ export const undated = internalQuery({
       for (const s of rows) {
         if (s.doc.to || s.doc.fromBy === "leaguepedia") continue;
         stints.push(s);
-        const player = await ctx.db
-          .query("competitors")
-          .withIndex("by_key", (q) => q.eq("key", s.doc.playerId))
-          .first();
+        const player = await rowOf(ctx, "competitors", s.doc.playerId);
         if (player) byId.set(player.key, player.doc);
       }
       if (stints.length && competitors.length >= 4 * TEAMS_PER_RUN) break;
@@ -645,10 +517,7 @@ export const setJoined = internalMutation({
   handler: async (ctx, { teamId, dates }) => {
     await ctx.db.insert("digests", { key: `${ASKED}${teamId}`, hash: String(dates.length) });
     for (const { stintId, from } of dates) {
-      const row = await ctx.db
-        .query("stints")
-        .withIndex("by_key", (q) => q.eq("key", stintId))
-        .first();
+      const row = await rowOf(ctx, "stints", stintId);
       // The wiki's day is the join; a day written before from its broken stretches is not.
       if (row && (row.doc.from !== from || row.doc.fromBy !== "leaguepedia"))
         await patchShown(ctx, "stints", row, {
@@ -686,6 +555,7 @@ export const tenures = internalAction({
 
 /** Rows of the renames table asked at once (the wiki's most), and fewer than a whole table has. */
 const RENAMES_PAGE = 500;
+
 const RENAMES_ENOUGH = 500;
 
 /**

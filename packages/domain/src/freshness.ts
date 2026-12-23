@@ -9,6 +9,7 @@ import type {
   Stint,
   Tournament,
 } from "./model.ts";
+import { DAY, HOUR, MINUTE, isoDay } from "./days.ts";
 
 /**
  * How the world reaches a screen, and how old each part of it may be.
@@ -25,10 +26,6 @@ import type {
  * The rules are here, apart from the app, the edge and the store, so that all three agree and
  * the tests can hold them to it.
  */
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-export const DAY = 24 * HOUR;
 
 /**
  * How long one snapshot serves. Five minutes, because:
@@ -63,13 +60,13 @@ export function nextBucketAt(now: number): number {
  * Events read at once: those that ended within these weeks, or have not. Older ones are kept in
  * the store for good, and read by the page that shows one.
  */
-export const EVENT_WEEKS = 60 * DAY;
+const EVENT_WEEKS = 60 * DAY;
 /** How far back the matches read at once reach. */
-export const MATCH_WEEKS = 45 * DAY;
+const MATCH_WEEKS = 45 * DAY;
 
 /** The first day whose events are read at once: the same all day, so that everyone asks alike. */
 export function eventsSince(now: number): string {
-  return new Date(Math.floor(now / DAY) * DAY - EVENT_WEEKS).toISOString().slice(0, 10);
+  return isoDay(Math.floor(now / DAY) * DAY - EVENT_WEEKS);
 }
 
 /** The first instant whose matches are read at once: the start of a day, some weeks back. */
@@ -286,7 +283,7 @@ const PER_GAME: Record<DisciplineId, number> = {
 const HELD_UP = 3 * HOUR;
 
 /** The longest a match can be under way from its latest start, by game and length. */
-export function longestRun(discipline: DisciplineId, bestOf: number): number {
+function longestRun(discipline: DisciplineId, bestOf: number): number {
   // Chess counts from the game being played: the games of a long match are days apart.
   const games = discipline === "chess" ? 1 : Math.max(1, bestOf);
   return games * PER_GAME[discipline] + HELD_UP;

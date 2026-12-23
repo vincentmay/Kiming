@@ -25,8 +25,8 @@ const COMMONS = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
 
 /**
  * Half the field has a picture, as on Wikimedia Commons, with the colour the backend reads from
- * it (`scripts/research/signatures.mjs` read them); the other half has none, and is in the
- * colour of their id and flag only. Caruana's picture has no vivid colour in it.
+ * it; the other half has none, and is in the colour of their id and flag only. Caruana's picture
+ * has no vivid colour in it.
  */
 const pictured = (
   player: Player,

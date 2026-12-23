@@ -19,9 +19,9 @@ import {
   wilson,
 } from "../src/predict/index.ts";
 import type { Rated } from "../src/rating.ts";
+import { DAY } from "../src/days.ts";
 
 const NOW = Date.UTC(2026, 10, 30, 12);
-const DAY = 24 * 60 * 60 * 1000;
 
 function team(id: string, rating: number, deviation = 60): Rated {
   return {

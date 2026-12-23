@@ -5,7 +5,9 @@ the store or the pages (§10 lists the exact changes). Written 2026-11-30.
 
 Everything below can be reproduced from Kiming's own data with the scripts in
 `scripts/research/ratings/` (§3.5). Every number in the tables comes from those scripts; none
-was typed in by hand.
+was typed in by hand. This study is finished: RATINGS-V2.md goes on from it with its own harness
+(`v2/`), and this one's own runners (`run`, `check`, `faces`, `chess`, `gate`, `change`, `dynamic`,
+`events`, `roster` and `startgg.ts`) are in git up to `c494c3a`.
 
 ## 0. In short
 
@@ -104,7 +106,7 @@ that shrinks with games and grows with time away. Glicko-2
 into rating periods and all of a period's games are rated against the ratings as they stood at
 its start. Glicko-2 assumes a rating period holds "at least 10–15 games" per player and that
 results are only win, draw or loss. It is a _filter_: it carries a rating forward and never
-revisits a past result. This is what Kiming runs today (`rating.ts`), with one series as one game
+revisits a past result. This is what Kiming ran before the study, with one series as one game
 and a calendar week as a period.
 
 ### 2.3 Bradley–Terry
@@ -865,7 +867,7 @@ rating. No separate "power" formula is needed.
 6. **Chess:** nothing to store. `chessOutcome` works from the ratings already in the frame.
    Fill `Tournament.timeControl.speed` from Lichess.
 
-### 10.2 `apps/web/src/lib/ratings.ts`
+### 10.2 `apps/web/src/data/ratings.ts`
 
 No change of shape. `useRatings` and `useTopRatings` keep returning `Rated` rows. Add:
 
@@ -873,7 +875,7 @@ No change of shape. `useRatings` and `useTopRatings` keep returning `Rated` rows
   for the chart.
 - `rankOf(game, team)` from the row's `rank`, as now.
 
-### 10.3 `apps/web/src/bearing/match.tsx`, `Chance` (not edited here)
+### 10.3 `apps/web/src/screens/match/chance.tsx`, `Chance` (not edited here)
 
 ```tsx
 import { forecastOf } from "@bearing/domain/predict";
@@ -905,7 +907,7 @@ Remove the `confident(ra) && confident(rb)` gate. Show the chance for every sche
 match with a rating row; a team with no row yet gets "too little known". With the tier middles
 stored (§10.1.3), it could get a rough chance instead.
 
-The same goes for `apps/web/src/lib/seasons.ts` `chancesOf`:
+The same goes for `apps/web/src/data/seasons.ts` `chancesOf`:
 
 - `winChance(sure(a), sure(b))` → `forecastOf(ra, rb, bestOf).win`;
 - the gate `confident` → `forecastOf(…).shown`.

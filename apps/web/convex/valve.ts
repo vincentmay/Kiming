@@ -20,9 +20,12 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { insertShown, patchShown } from "./changes";
-import { ranking } from "./validators";
-import { readDigests } from "./ingest";
+import { AGENT_BEFORE } from "./lib/agent";
+import { insertShown, patchShown } from "./lib/store/changes";
+import { ranking } from "./lib/validators";
+import { readDigests, digestsUnder } from "./lib/digests";
+import { DAY } from "@bearing/domain/days";
+import { rowOf } from "./lib/rows";
 
 /**
  * Counter-Strike's world ranking, from the repository Valve publishes it to about once a month.
@@ -34,12 +37,11 @@ import { readDigests } from "./ingest";
  * each, one a day, so that the history reaches back to early 2024 (`PAST_STANDINGS`).
  */
 
-const AGENT = { "User-Agent": "Bearing (esports schedule viewer)" };
 /** How far down the ranking is kept. */
 const DEPTH = 60;
 
 /** How recently a team must have played a series to be the one a ranked name means. */
-const ACTIVE = 180 * 24 * 60 * 60 * 1000;
+const ACTIVE = 180 * DAY;
 
 /**
  * The Counter-Strike teams the store has, and the day of the ranking it holds. A team is
@@ -80,10 +82,7 @@ export const state = internalQuery({
       .take(400);
     for (const r of rated) {
       if (r.lastPlayed < since) continue;
-      const row = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", r.team))
-        .unique();
+      const row = await rowOf(ctx, "competitors", r.team);
       if (row?.doc.kind === "team") await add(row.doc, true);
     }
     // The ranked teams, found by name: the store holds thousands of teams of every year.
@@ -145,7 +144,7 @@ async function readLineups(
     const team = pick(row.team, teams);
     if (!team || !row.details) continue;
     await new Promise((done) => setTimeout(done, 500));
-    const text = await fetch(detailsUrl(year, row.details), { headers: AGENT })
+    const text = await fetch(detailsUrl(year, row.details), { headers: AGENT_BEFORE })
       .then((r) => (r.ok ? r.text() : ""))
       .catch(() => "");
     const matches = readLineupMatches(text);
@@ -196,7 +195,9 @@ async function pastLineups(ctx: ActionCtx) {
   const date = PAST_STANDINGS.find((d) => !done[`valve:past:${d}`]);
   if (!date) return;
   const { year, file } = standingsOf(date);
-  const response = await fetch(standingsUrl(year, file), { headers: AGENT }).catch(() => null);
+  const response = await fetch(standingsUrl(year, file), { headers: AGENT_BEFORE }).catch(
+    () => null,
+  );
   // Not reached: another day.
   if (!response || (!response.ok && response.status !== 404)) return;
   const rows = response.ok ? readStandings(await response.text()) : [];
@@ -228,10 +229,7 @@ export const resetLineups = internalMutation({
       .withIndex("by_key", (q) => q.gte("key", "valve|").lt("key", "valve|￿"))
       .take(1000);
     for (const row of rows) await ctx.db.delete("lineups", row._id);
-    const marks = await ctx.db
-      .query("digests")
-      .withIndex("by_key", (q) => q.gte("key", "valve:").lt("key", "valve:￿"))
-      .take(100);
+    const marks = await digestsUnder(ctx, "valve:", 100);
     const read = marks.filter((m) => m.key === "valve:files" || m.key.startsWith("valve:past:"));
     for (const mark of read) await ctx.db.delete("digests", mark._id);
     return { lineups: rows.length, digests: read.length };
@@ -258,10 +256,7 @@ export const setSince = internalMutation({
       const since = wanted.get(row.doc.teamId);
       // A day another source dates (a join) stands; Valve's own day is read again with its file.
       if (!since || row.doc.to || row.doc.fromBy === "leaguepedia") continue;
-      const player = await ctx.db
-        .query("competitors")
-        .withIndex("by_key", (q) => q.eq("key", row.doc.playerId))
-        .first();
+      const player = await rowOf(ctx, "competitors", row.doc.playerId);
       const name = player?.doc.kind === "player" ? player.doc.handle.toLowerCase() : undefined;
       const from = name ? since[name] : undefined;
       // The first match of the unbroken run in Valve's files: a day played, not a join.
@@ -279,7 +274,7 @@ export const sync = internalAction({
     if (!(await ctx.runQuery(internal.ingest.enabled, {}))) return null;
     const table = async (year: number, file: string) =>
       readStandings(
-        await fetch(standingsUrl(year, file), { headers: AGENT })
+        await fetch(standingsUrl(year, file), { headers: AGENT_BEFORE })
           .then((r) => (r.ok ? r.text() : ""))
           .catch(() => ""),
       );

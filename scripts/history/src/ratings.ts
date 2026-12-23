@@ -14,7 +14,7 @@
  * Each game is walked twice, each walk on a thread of its own: "then" (`walkDays`, a fit at the
  * end of every day with a result, as production fits once a day) and "now" (`nowMonths`, a
  * two-sided fit at every month's end). The results are read the way the daily job reads them
- * (`seriesOf` and `lineupsBy` of `apps/web/convex/ratingsWalk.ts`), so the files agree with the
+ * (`seriesOf` and `lineupsBy` of `apps/web/convex/lib/ratings/walk.ts`), so the files agree with the
  * store's own weeks.
  */
 import fs from "node:fs";
@@ -28,9 +28,7 @@ import {
   type SeriesPlayed,
   type TeamRename,
   type ThenPoint,
-  WEEK,
   monthEnds,
-  mondayOf,
   nowMonths,
   joinSuccessors,
   regionOf,
@@ -49,10 +47,10 @@ import {
   lineupsBy,
   seriesOf,
   spansOf,
-} from "../../../apps/web/convex/ratingsWalk.ts";
+} from "../../../apps/web/convex/lib/ratings/walk.ts";
 import { PackWriter, SHORT, contentHash } from "./store.ts";
+import { DAY, WEEK, isoDay, mondayOf } from "@bearing/domain/days";
 
-const DAY = 24 * 60 * 60 * 1000;
 /** A month's end is read only with half a year of results before it (as the study did). */
 const LEAD_IN = 180 * DAY;
 
@@ -278,7 +276,7 @@ async function runAll(jobs: Job[], threads: number, log: (s: string) => void) {
         w.once("message", resolve);
         w.once("error", reject);
       });
-      const day = new Date(result.from).toISOString().slice(0, 10);
+      const day = isoDay(result.from);
       log(
         `  ${result.game} ${result.kind} from ${day}: ${result.seconds.toFixed(0)} s (${jobs.length - queue.length} of ${jobs.length} started)`,
       );
@@ -333,7 +331,7 @@ export async function buildRatings({
   // Data copies end when they were read: build as of the last result, not of today.
   const last = [...data.values()].reduce((n, g) => Math.max(n, g.results.at(-1)?.at ?? 0), 0);
   const at = Math.min(now, last + DAY);
-  log(`Building as of ${new Date(at).toISOString().slice(0, 10)} on ${threads} threads`);
+  log(`Building as of ${isoDay(at)} on ${threads} threads`);
   // Work enough for about six jobs a thread over all games: small enough that the last ones
   // end close together, large enough that each job's first fit (from nothing) costs little.
   const total = [...data.values()].reduce((n, g) => n + jobsOf(g, at, Infinity).total, 0);
