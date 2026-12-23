@@ -1,29 +1,27 @@
-import { GAMES, isMinor } from "@bearing/domain";
-import { type Infer, v } from "convex/values";
-import { internal } from "./_generated/api";
-import {
-  type ActionCtx,
-  type MutationCtx,
-  internalMutation,
-  internalQuery,
-} from "./_generated/server";
-import { insertShown, patchShown } from "./changes";
-import { underWay } from "./fixtures";
-import { lookAtChess } from "./lichess";
-import { leagueOf } from "./lolesports";
-import { dueLooks } from "./looks";
-import { pictureKey, readablePicture, searchTerms } from "@bearing/domain";
-import { alertAwaited, check } from "./alerts";
-import { watched } from "./viewers";
-import { noteMatch } from "./forecasts";
+import { v } from "convex/values";
+import { GAMES, isMinor, searchTerms } from "@bearing/domain";
+import { MINUTE } from "@bearing/domain/days";
 import { hostsPart } from "@bearing/domain/organizers";
-import { putHosted } from "./hosted";
-import { seasonPart } from "./seasons";
-import { competitor, lineup, match, stint, tournament } from "./lib/validators";
-import { HOUR, MINUTE } from "@bearing/domain/days";
+import { internal } from "./_generated/api";
+import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
+import { alertAwaited, check } from "./lib/alerts/check";
 import { same, sameShape } from "./lib/compare";
 import { digestOf, digestsUnder, setDigest } from "./lib/digests";
+import { noteMatch } from "./lib/ratings/forecasts";
 import { rowOf } from "./lib/rows";
+import { leagueOf } from "./lib/sources/league";
+import { insertShown, patchShown } from "./lib/store/changes";
+import { CHECKED_EVERY } from "./lib/store/events";
+import { underWay } from "./lib/store/fixtures";
+import { putHosted } from "./lib/store/hosted";
+import { putLineups } from "./lib/store/lineups";
+import { dueLooks } from "./lib/store/looks";
+import { keepDetail } from "./lib/store/matches";
+import { keepFound, keepPicture, putTerms, unread } from "./lib/store/players";
+import { seasonPart } from "./lib/store/seasons";
+import { watched } from "./lib/store/viewers";
+import { competitor, lineup, match, stint, tournament } from "./lib/validators";
+import { lookAtChess } from "./lib/chess/looks";
 
 /**
  * Where every real source writes. A source maps its answers into the canonical model and hands
@@ -31,119 +29,6 @@ import { rowOf } from "./lib/rows";
  *
  * A row that has not changed is not rewritten, because every write wakes the screens that read it.
  */
-
-/** How often an event that has not changed has the time it was last checked written. */
-export const CHECKED_EVERY = 6 * HOUR;
-
-type Doc = Infer<typeof match>;
-
-type PlayerDoc = Extract<Infer<typeof competitor>, { kind: "player" }>;
-
-/**
- * The colour read from a player's picture, kept only while it is still that picture. A picture
- * that cannot be read is marked as read at once, so that nobody asks its host for it; any other
- * new picture is left without a colour, to be read (`photoColours.ts`). No picture, no colour.
- */
-function withColourOf(doc: PlayerDoc, kept: PlayerDoc["photoColour"]): PlayerDoc {
-  const { photoColour: _, ...rest } = doc;
-  const key = pictureKey(rest.image);
-  if (!rest.image || !key) return rest;
-  if (kept?.from === key) return { ...rest, photoColour: kept };
-  return readablePicture(rest.image) ? rest : { ...rest, photoColour: { from: key } };
-}
-
-/**
- * A player written again keeps what other sources found for them: the picture, where the new
- * copy has none, and the colour read from that picture while it is still the same picture.
- */
-export function keepPicture(fresh: PlayerDoc, before: PlayerDoc): PlayerDoc {
-  const kept: PlayerDoc =
-    !fresh.image && before.image
-      ? { ...fresh, image: before.image, imageCredit: before.imageCredit }
-      : fresh;
-  return withColourOf(kept, before.photoColour);
-}
-
-/**
- * What other jobs found out about a team or player that its source does not say, kept when the
- * source writes it again: a team's organisation (`seasons.linkOrgs`), a driver's country
- * (`nadeo.countries`).
- */
-export function keepFound(
-  fresh: Infer<typeof competitor>,
-  before: Infer<typeof competitor> | undefined,
-): Infer<typeof competitor> {
-  if (fresh.kind === "team" && before?.kind === "team" && !fresh.orgId && before.orgId)
-    return { ...fresh, orgId: before.orgId };
-  if (fresh.kind === "player" && before?.kind === "player" && !fresh.country && before.country)
-    return { ...fresh, country: before.country };
-  return fresh;
-}
-
-/**
- * The words a team or player is found by (`finds`), written where they changed: with every
- * write of a competitor whose handle or name may have changed. Other names a person of note
- * goes by stay among them.
- */
-export async function putTerms(ctx: MutationCtx, doc: Infer<typeof competitor>) {
-  const row = await rowOf(ctx, "finds", doc.id);
-  // A person of note keeps the other names they go by (`history:loadPlayers`).
-  const terms = searchTerms(doc, row?.person?.aka);
-  if (!row) await ctx.db.insert("finds", { key: doc.id, terms });
-  else if (row.terms !== terms) await ctx.db.patch("finds", row._id, { terms });
-}
-
-/** A player with a new picture: the colour read from the one before goes with it. */
-export function withPicture(doc: PlayerDoc, image: string, imageCredit?: string): PlayerDoc {
-  return withColourOf({ ...doc, image, imageCredit }, doc.photoColour);
-}
-
-/** Whether a player's picture is still to be read for its colour. */
-export function unread(doc: Infer<typeof competitor>): boolean {
-  return doc.kind === "player" && !!doc.image && !doc.photoColour;
-}
-
-/**
- * Whether a game's label only numbers it ("Map 2", "Game 3"), as a source that does not know
- * the game's own name labels it.
- */
-export const numbered = (label: string) => /^(map|game) \d+$/i.test(label.trim());
-
-/**
- * One source knows who won a game; another knows what happened in it. When a match is written
- * again, what the store already knows about the inside of each game is kept unless the new
- * copy says it too.
- */
-function keepDetail(before: Doc | undefined, fresh: Doc): Doc {
-  if (!before) return fresh;
-  return {
-    ...fresh,
-    also: fresh.also ?? before.also,
-    games: fresh.games.map((game, i) => {
-      const old = before.games[i];
-      if (!old) return game;
-      return {
-        ...game,
-        // A map's name that another source found outlasts the number this one gives it.
-        label: numbered(game.label) && !numbered(old.label) ? old.label : game.label,
-        startedAt: game.startedAt ?? old.startedAt,
-        firstSide: game.firstSide ?? old.firstSide,
-        clock: game.clock ?? old.clock,
-        scores: game.scores ?? old.scores,
-        objectives: game.objectives ?? old.objectives,
-        events: game.events ?? old.events,
-        rounds: game.rounds ?? old.rounds,
-        lines: game.lines ?? old.lines,
-        draft: game.draft ?? old.draft,
-        lead: game.lead ?? old.lead,
-        // The game's own record elsewhere, such as its OpenDota match (`opendota.ts`).
-        ref: game.ref ?? old.ref,
-        // Recordings come from lolesports and start.gg, not from the source writing the match.
-        vods: game.vods ?? old.vods,
-      };
-    }),
-  };
-}
 
 /**
  * The games the store offers, kept in step with the domain's list (`GAMES`): a game added to
@@ -206,28 +91,6 @@ export const digestsOf = internalQuery({
     return out;
   },
 });
-
-/** The fingerprints of one scope, by key. */
-export async function readDigests(
-  ctx: Pick<ActionCtx, "runQuery">,
-  scope: string,
-): Promise<Record<string, string>> {
-  const rows = await ctx.runQuery(internal.ingest.digestList, { scope });
-  return Object.fromEntries(rows.map((r) => [r.key, r.hash]));
-}
-
-/** A fingerprint of a piece of data: equal pieces have equal ones, others all but never. */
-export function fingerprint(value: unknown): string {
-  const text = JSON.stringify(value);
-  let a = 0x811c9dc5;
-  let b = 0x1b873593;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    a = Math.imul(a ^ code, 0x01000193);
-    b = Math.imul((b << 5) ^ (b >>> 27) ^ code, 0x85ebca6b);
-  }
-  return `${text.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
-}
 
 export const put = internalMutation({
   args: {
@@ -337,23 +200,6 @@ export const put = internalMutation({
     }
   },
 });
-
-/**
- * Line-ups, written only where they say something new, with the moment they changed: the daily
- * roster job (`rosters.ts`) works out again only the teams whose line-ups changed since its last
- * run. Nothing the screens read is touched.
- */
-export async function putLineups(ctx: MutationCtx, rows: Infer<typeof lineup>[]) {
-  const now = Date.now();
-  for (const fresh of rows) {
-    const row = await rowOf(ctx, "lineups", fresh.key);
-    if (!row) await ctx.db.insert("lineups", { ...fresh, at: now });
-    else {
-      const { _id, _creationTime, at: _at, ...held } = row;
-      if (!sameShape(held, fresh)) await ctx.db.replace("lineups", _id, { ...fresh, at: now });
-    }
-  }
-}
 
 /**
  * A fresh look at matches that are under way or have just ended. What the store already knows

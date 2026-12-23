@@ -14,7 +14,7 @@ import type { Rated } from "@bearing/domain/rating";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { endOf } from "./forecasts";
+import { endOf } from "./lib/ratings/forecasts";
 import { mondayOf } from "./lib/ratings/walk";
 import schema from "./schema";
 import { DAY } from "@bearing/domain/days";
@@ -311,7 +311,7 @@ describe("settling", () => {
     // Read again (the backfill's overlap), and even handed over as new: nothing counted twice.
     await putResult(t, result(0));
     await t.run(async (ctx) => {
-      const { settleResult } = await import("./forecasts");
+      const { settleResult } = await import("./lib/ratings/forecasts");
       await settleResult(ctx, result(1));
     });
     const again = await weeks(t);

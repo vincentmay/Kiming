@@ -44,10 +44,10 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { alertMoves } from "./alerts";
-import { putLineups } from "./ingest";
-import { ask } from "./leaguepedia";
-import { placesOf, squadOf, squadPlace, squadView, squadsFromWiki } from "./squads";
+import { alertMoves } from "./lib/alerts/moves";
+import { putLineups } from "./lib/store/lineups";
+import { ask } from "./lib/sources/leaguepedia";
+import { placesOf, squadOf, squadPlace, squadView, squadsFromWiki } from "./lib/rosters/squads";
 import { careerEvent, careerSpan, competitor, lineupFields, tenure } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { sameShape } from "./lib/compare";

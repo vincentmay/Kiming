@@ -9,6 +9,16 @@
  * a pair and prints how to set them.
  */
 
+/** The keys from the deployment's environment, or null when alerts are not set up. */
+export function vapidKeys(): VapidKeys | null {
+  const publicKey = process.env.KIMING_VAPID_PUBLIC_KEY?.trim();
+  const privateKey = process.env.KIMING_VAPID_PRIVATE_KEY?.trim();
+  if (!publicKey || !privateKey) return null;
+  // Apple wants a way to reach whoever sends; the site's address is one.
+  const subject = process.env.KIMING_VAPID_SUBJECT?.trim() || "https://kiming.vincentmay.com";
+  return { publicKey, privateKey, subject };
+}
+
 const encoder = new TextEncoder();
 
 export function toBase64Url(bytes: Uint8Array): string {

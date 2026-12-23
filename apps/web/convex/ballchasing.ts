@@ -16,7 +16,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { patchShown } from "./changes";
+import { patchShown } from "./lib/store/changes";
 import { game } from "./lib/validators";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 import { digestOf, setDigest } from "./lib/digests";

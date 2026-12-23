@@ -1,9 +1,9 @@
-import { plainHandle } from "@bearing/domain/performance";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { internalMutation, internalQuery, type MutationCtx, query } from "./_generated/server";
+import { plainHandle } from "@bearing/domain/performance";
+import { internalMutation, internalQuery, query } from "./_generated/server";
+import { keepPerfMaps } from "./lib/store/performance";
 import { perfGame, perfMap, performanceRow } from "./lib/validators";
-import { rowOf } from "./lib/rows";
 
 /**
  * "How they played" (PLAYER-RATINGS.md §7.2): the stored maps of League and Dota 2 with their
@@ -11,29 +11,6 @@ import { rowOf } from "./lib/rows";
  * `performanceNode.recompute` works out once a day. The queries and mutations live here; the
  * work itself runs in Node.
  */
-
-/** Where the daily recompute stands, in `ratingMeta`: its copy in file storage and its mark. */
-export const META = "performance";
-
-/**
- * Keep maps not kept yet. A map is known by its key (`od-<match id>`, or the League fingerprint of
- * its lines), so the same map from the live job and from the history loader is kept once. One
- * index read per map, and a write for each new one.
- */
-export async function keepPerfMaps(
-  ctx: MutationCtx,
-  maps: readonly (typeof perfMap.type)[],
-): Promise<number> {
-  let added = 0;
-  const seen = Date.now();
-  for (const map of maps) {
-    const had = await rowOf(ctx, "perfMaps", map.key);
-    if (had) continue;
-    await ctx.db.insert("perfMaps", { ...map, seen });
-    added++;
-  }
-  return added;
-}
 
 /** The history loader's door (`scripts/performance`): maps in batches, each kept once. */
 export const addMaps = internalMutation({
@@ -50,6 +27,7 @@ const pageOf = v.object({
   isDone: v.boolean(),
   continueCursor: v.string(),
 });
+
 const strip = ({
   _id,
   _creationTime,

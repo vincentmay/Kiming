@@ -30,7 +30,7 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { fingerprint } from "./ingest";
+import { fingerprint } from "./lib/digests";
 import { game } from "./lib/validators";
 import { DAY, HOUR } from "@bearing/domain/days";
 import { plain, sameShape } from "./lib/compare";

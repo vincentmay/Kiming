@@ -2,7 +2,8 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { faceDue, timeControlKept } from "./lichess";
+import { faceDue } from "./lib/chess/faces";
+import { timeControlKept } from "./lib/chess/store";
 import schema from "./schema";
 import { orgMark, orgSearchText, teamOfOrg } from "./seasons";
 import { DAY } from "@bearing/domain/days";

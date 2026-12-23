@@ -960,7 +960,7 @@ export default defineSchema({
     .index("by_at", ["at"]),
   /**
    * The devices an account has switched alerts on for: where the browser's push service takes
-   * a message for it, and the browser's keys to encrypt it with (`lib/webpush.ts`). The endpoint is
+   * a message for it, and the browser's keys to encrypt it with (`lib/alerts/push.ts`). The endpoint is
    * a capability, so it is never written to the log.
    */
   devices: defineTable({

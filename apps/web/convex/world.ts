@@ -1,10 +1,10 @@
-import { countryOfFederation } from "@bearing/domain/lichess";
-import { searchTerms, searchText } from "@bearing/domain";
-import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { type Infer, v } from "convex/values";
+import { searchTerms, searchText } from "@bearing/domain";
+import { DAY } from "@bearing/domain/days";
+import { SAMPLE_NOW } from "@bearing/domain/sample";
 import { internal } from "./_generated/api";
-import type { Doc as Row } from "./_generated/dataModel";
-import { type QueryCtx, internalMutation, internalQuery, query } from "./_generated/server";
+import { internalMutation, internalQuery, query, type QueryCtx } from "./_generated/server";
+import { rowOf, usable } from "./lib/rows";
 import {
   competitor,
   discipline,
@@ -15,8 +15,16 @@ import {
   stint,
   tournament,
 } from "./lib/validators";
-import { DAY } from "@bearing/domain/days";
-import { rowOf, usable } from "./lib/rows";
+import { endedEvents, openEvents, recentEvents, type Tournament } from "./lib/world/events";
+import { type Doc, light, recordKey } from "./lib/world/light";
+import {
+  archivePlayer,
+  type Competitor,
+  peopleOf,
+  pictured,
+  type Stint,
+  TEAM_STINTS,
+} from "./lib/world/people";
 
 /**
  * The world is read in three parts so that what changes often is small. A goal in a live match
@@ -106,101 +114,6 @@ export const frame = query({
     };
   },
 });
-
-/** Events of the top three tiers in the window; more than any few weeks have had. */
-const EVENTS = 1000;
-/** Teams and players read at once: the sides of those events, and the players on the teams. */
-const PEOPLE = 8000;
-/** Stints of one team, as far back as the store has them: the players it has ever had. */
-const TEAM_STINTS = 150;
-
-/**
- * Events of tiers S to B that end on `since` or later, and any not yet given an end of their
- * own. Those of tiers C and D are kept in the store and read by the pages that show them.
- */
-async function recentEvents(ctx: QueryCtx, since: string): Promise<Tournament[]> {
-  const [ended, open] = await Promise.all([
-    endedEvents(ctx, since, undefined),
-    openEvents(ctx, since, undefined),
-  ]);
-  return [...ended, ...open];
-}
-
-/**
- * Events that end on `since` or later and before `today`; without `today`, every one that ends
- * on `since` or later.
- */
-async function endedEvents(ctx: QueryCtx, since: string, today: string | undefined) {
-  const rows = await ctx.db
-    .query("tournaments")
-    .withIndex("by_minor_and_end", (q) => {
-      const from = q.eq("minor", undefined).gte("end", since);
-      return today ? from.lt("end", today) : from;
-    })
-    .take(EVENTS);
-  return rows.map((row) => row.doc);
-}
-
-/**
- * Events not given an end of their own, of the weeks read; with `today`, also those that end
- * today or later.
- */
-async function openEvents(ctx: QueryCtx, since: string, today: string | undefined) {
-  const [later, unsorted] = await Promise.all([
-    today
-      ? ctx.db
-          .query("tournaments")
-          .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).gte("end", today))
-          .take(EVENTS)
-      : [],
-    ctx.db
-      .query("tournaments")
-      .withIndex("by_minor_and_end", (q) => q.eq("minor", undefined).eq("end", undefined))
-      .take(EVENTS),
-  ]);
-  return [...later, ...unsorted.filter((row) => row.doc.end >= since)].map((row) => row.doc);
-}
-
-/**
- * The teams and players a screen may need at once: those who play in the events read, and the
- * players on those teams now, with their stints. Everyone else (an old team, a player who has
- * left, an event long over) is read by the page that shows them (`archive`), or found by name
- * (`search`). `others` are read as they are, a team without its players.
- */
-export async function peopleOf(
-  ctx: QueryCtx,
-  keys: Iterable<string>,
-  others: Iterable<string> = [],
-) {
-  const competitors: Competitor[] = [];
-  const stints: Stint[] = [];
-  const had = new Set<string>();
-  const read = async (key: string) => {
-    if (had.has(key) || had.size >= PEOPLE) return;
-    had.add(key);
-    const row = await rowOf(ctx, "competitors", key);
-    if (row) competitors.push(row.doc);
-  };
-  for (const key of keys) await read(key);
-  // A chess player has no team; every other side is a team, with its players.
-  const teams = competitors.filter((c) => c.kind === "team").map((c) => c.id);
-  for (const teamId of teams) {
-    const rows = await ctx.db
-      .query("stints")
-      .withIndex("by_doc_teamId", (q) => q.eq("doc.teamId", teamId))
-      .take(TEAM_STINTS);
-    for (const row of rows) {
-      // A stint that is over belongs to the page of the player or the team.
-      if (row.doc.to) continue;
-      stints.push(row.doc);
-      await read(row.doc.playerId);
-    }
-  }
-  for (const key of others) await read(key);
-  if (had.size >= PEOPLE)
-    console.warn(`The frame reached its ceiling of ${PEOPLE} teams and players.`);
-  return { competitors, stints };
-}
 
 // ---- The snapshot's parts ----
 //
@@ -313,12 +226,9 @@ export const matchSpan = internalQuery({
  */
 const SPAN = 6000;
 
-type Tournament = Infer<typeof tournament>;
-type Competitor = Infer<typeof competitor>;
-type Stint = Infer<typeof stint>;
-
 /** Teams of one organisation; more than any organisation fields. */
 const ORG_TEAMS = 40;
+
 /** Stints of one player: every team they have played for. */
 const PLAYER_STINTS = 60;
 
@@ -396,37 +306,6 @@ export const archive = query({
 
 /** What one search returns at most, of each kind. */
 const FOUND = 8;
-
-/**
- * A chess player the search knows from the archive alone, or from Wikidata, as the screens know
- * players: with the picture of them Commons has, where there is one.
- */
-export function archivePlayer(
-  key: string,
-  chess: NonNullable<Row<"finds">["chess"]>,
-  person?: Row<"finds">["person"],
-): Infer<typeof competitor> {
-  return {
-    kind: "player",
-    id: key,
-    discipline: "chess",
-    handle: chess.handle,
-    name: chess.name,
-    country: countryOfFederation(chess.country),
-    ...(chess.title && { title: chess.title }),
-    ...(person?.image && { image: person.image }),
-    ...(person?.image && person.credit && { imageCredit: person.credit }),
-  };
-}
-
-/** A competitor without a picture of their own, given the one Wikidata knows of them. */
-function pictured(
-  doc: Infer<typeof competitor>,
-  person: Row<"finds">["person"],
-): Infer<typeof competitor> {
-  if (doc.kind !== "player" || doc.image || !person?.image) return doc;
-  return { ...doc, image: person.image, ...(person.credit && { imageCredit: person.credit }) };
-}
 
 /**
  * Teams, players and events by name, for the search: the ones no screen has at hand (a team of
@@ -603,58 +482,6 @@ export const settled = query({
   },
 });
 
-type Doc = Infer<typeof match>;
-
-/**
- * A match as a list needs it: who, when, the score of every game. What happened inside a game
- * (rounds, the players' lines, the draft, the moves) is most of a match's weight and is wanted
- * by one page at a time, so it is left out here and asked for with `detail`.
- */
-const INSIDE = [
-  "rounds",
-  "lines",
-  "events",
-  "draft",
-  "lead",
-  "moves",
-  "evals",
-  "clocks",
-  "objectives",
-  "vods",
-] as const;
-
-export function light(doc: Doc): Doc {
-  // Every broadcast of a match is for its own page; a list offers the main one, `stream`.
-  const slim = { ...doc };
-  delete slim.streams;
-  return {
-    ...slim,
-    games: doc.games.map((game) => {
-      const rest = { ...game };
-      for (const part of INSIDE) delete rest[part];
-      return rest;
-    }),
-  };
-}
-
-/** How long a game of chess that is over keeps its last position and its board's broadcast. */
-const BOARD_KEPT = 2 * DAY;
-
-/**
- * A game of chess that ended days ago without its last position and its board's own broadcast:
- * thousands of boards a month, most of the snapshot's weight, and wanted only by the page of the
- * game, which reads the whole match (`detail`). A list shows such a game by its result and
- * opening; the event's broadcast is still on its newer boards. The same all day, like the rest
- * of what the snapshot says.
- */
-export function boardless(doc: Doc, now: number): Doc {
-  if (!doc.id.startsWith("lichess-") || doc.status !== "finished") return doc;
-  const today = Math.floor(now / DAY) * DAY;
-  if (!(Date.parse(doc.scheduledAt) < today - BOARD_KEPT)) return doc;
-  const { stream: _, ...rest } = doc;
-  return { ...rest, games: doc.games.map(({ chess: __, ...game }) => game) };
-}
-
 /** How many matches one `listed` read returns at most. */
 export const LISTED = 500;
 
@@ -676,12 +503,6 @@ export const listed = query({
     return out;
   },
 });
-
-/** Where a game of chess has its moves (`records`): by its name on Lichess, as in its match's
- * id, or in the name of the game where the match has several. */
-export function recordKey(match: string, game: { ref?: string }): string {
-  return game.ref ? `lichess-${game.ref.split("/").at(-1)}` : match;
-}
 
 /** Matches whole, with everything known of the inside of their games. At most two hundred at once. */
 export const detail = query({

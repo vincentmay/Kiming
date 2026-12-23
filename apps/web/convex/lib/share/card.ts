@@ -21,7 +21,7 @@ import {
 import { CLUB_ORGS, SEASONS, type Season, clubKey, seasonById } from "@bearing/domain/seasons";
 import { type ShareKind, pictureUrl, standingUrl } from "@bearing/domain/share";
 import type { QueryCtx } from "../../_generated/server";
-import { stored } from "../../meetings";
+import { stored } from "../store/meetings";
 import { DAY, HOUR } from "@bearing/domain/days";
 import { rowOf } from "../rows";
 

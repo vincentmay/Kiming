@@ -1,33 +1,34 @@
+import { paginationOptsValidator } from "convex/server";
+import { type Infer, v } from "convex/values";
+import { DAY } from "@bearing/domain/days";
 import {
-  type PandaPast,
-  PANDA_GAMES,
   leagueOf,
   leagueOfEvent,
   mapResult,
+  PANDA_GAMES,
+  type PandaPast,
 } from "@bearing/domain/pandascore";
 import { regionOf } from "@bearing/domain/predict";
 import type { ThenRow } from "@bearing/domain/ratings-history";
-import { paginationOptsValidator } from "convex/server";
-import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
-  type MutationCtx,
-  type QueryCtx,
   internalAction,
   internalMutation,
   internalQuery,
   query,
+  type QueryCtx,
 } from "./_generated/server";
-import { settleResult } from "./forecasts";
-import { patchResult, result, writeResult } from "./results";
-import { disciplineId } from "./lib/validators";
-import { HISTORY_WEEKS, REACH } from "./lib/ratings/walk";
-import { readDigests } from "./ingest";
-import { DAY } from "@bearing/domain/days";
 import { same } from "./lib/compare";
-import { setDigest } from "./lib/digests";
+import { readDigests, setDigest } from "./lib/digests";
+import { settleResult } from "./lib/ratings/forecasts";
+import { leagueRow, putLeagueRows } from "./lib/ratings/leagues";
+import { nextProgress, PER_PAGE, progressOf } from "./lib/ratings/progress";
+import { rated } from "./lib/ratings/rows";
+import { HISTORY_WEEKS } from "./lib/ratings/walk";
 import { rowOf } from "./lib/rows";
+import { patchResult, result, writeResult } from "./lib/store/results";
+import { disciplineId } from "./lib/validators";
 import { pause } from "./lib/wait";
 
 /**
@@ -51,103 +52,12 @@ import { pause } from "./lib/wait";
  */
 
 const BASE = "https://api.pandascore.co";
+
 /** Requests one run of the backfill may spend, across every game. */
 const BUDGET = 120;
+
 /** Between two requests. */
 const SPACING = 1000;
-const PER_PAGE = 100;
-/**
- * Each look at what is new reads back a little past where the last one began, for the matches
- * that ended in the meantime but were listed late.
- */
-const OVERLAP = DAY;
-
-/** A league as kept beside the results (`leagues`). */
-export const leagueRow = v.object({
-  key: v.string(),
-  game: disciplineId,
-  name: v.string(),
-  image: v.optional(v.string()),
-});
-
-/** Leagues as the results name them, each written only where it is new or changed. */
-export async function putLeagueRows(ctx: MutationCtx, leagues: Infer<typeof leagueRow>[]) {
-  for (const doc of leagues) {
-    const row = await rowOf(ctx, "leagues", doc.key);
-    if (!row) await ctx.db.insert("leagues", doc);
-    else {
-      const { _id, _creationTime, ...was } = row;
-      if (!same(was, doc)) await ctx.db.replace("leagues", _id, doc);
-    }
-  }
-}
-
-/** A team's rating as it is kept and read. */
-export const rated = v.object({
-  team: v.string(),
-  game: disciplineId,
-  name: v.string(),
-  rating: v.number(),
-  deviation: v.number(),
-  volatility: v.number(),
-  series: v.number(),
-  lastPlayed: v.number(),
-  rank: v.optional(v.number()),
-  league: v.optional(v.string()),
-  smoother: v.optional(v.number()),
-  elo: v.optional(v.number()),
-  listed: v.optional(v.number()),
-  idle: v.optional(v.boolean()),
-  left: v.optional(v.object({ team: v.string(), name: v.string() })),
-  rebuilt: v.optional(v.boolean()),
-  into: v.optional(v.object({ team: v.string(), name: v.string() })),
-});
-
-/**
- * Where a game's reading stands. A pass reads pages from the newest until it reaches `mark`,
- * the oldest end it still wants; `top` is the newest end it has seen, where the next pass will
- * stop. The first pass's mark is two years back, so it is the backfill; every pass after it
- * reads only what is new.
- */
-export interface Progress {
-  page: number;
-  mark: number;
-  top: number;
-}
-
-export function progressOf(hash: string | undefined, now: number): Progress {
-  const floor = now - REACH;
-  try {
-    const p = JSON.parse(hash ?? "") as Partial<Progress>;
-    if (typeof p.page === "number" && typeof p.mark === "number" && typeof p.top === "number")
-      return { page: p.page, mark: Math.max(p.mark, floor), top: p.top };
-  } catch {
-    // Nothing kept yet, or something that is not ours: begin a first pass.
-  }
-  return { page: 1, mark: floor, top: 0 };
-}
-
-/**
- * Where a game's reading stands after one more page: the next page of the same pass, or, when
- * the page was the last there is or reached back past the mark, the first page of a new pass
- * that stops where this one began. `ends` are when the page's matches began, newest first;
- * null for a page that PandaScore would not give, which ends the pass too.
- */
-export function nextProgress(
-  progress: Progress,
-  ends: number[] | null,
-  /** How many matches the page had, dated or not; a short page is the last. */
-  count = ends?.length ?? 0,
-): { progress: Progress; over: boolean } {
-  const top = Math.max(progress.top, ...(ends ?? []));
-  const oldest = ends?.length ? Math.min(...ends) : undefined;
-  const over = !ends || count < PER_PAGE || (oldest !== undefined && oldest < progress.mark);
-  if (!over) return { progress: { ...progress, page: progress.page + 1, top }, over };
-  return {
-    progress: { page: 1, mark: top ? top - OVERLAP : progress.mark, top: 0 },
-    over,
-  };
-}
 
 /** One page of results, and where the reading stands after it; both in one transaction. */
 export const putResults = internalMutation({
@@ -252,6 +162,7 @@ const kept = v.object({
   region: v.optional(v.string()),
   source: v.optional(v.literal("start.gg")),
 });
+
 const keptPage = v.object({
   results: v.array(kept),
   isDone: v.boolean(),

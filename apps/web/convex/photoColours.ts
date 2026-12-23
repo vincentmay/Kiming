@@ -1,8 +1,8 @@
 import { pictureKey } from "@bearing/domain";
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { patchShown } from "./changes";
-import { unread } from "./ingest";
+import { patchShown } from "./lib/store/changes";
+import { unread } from "./lib/store/players";
 import { rowOf } from "./lib/rows";
 
 /**

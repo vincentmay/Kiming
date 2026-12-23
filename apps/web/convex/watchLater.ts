@@ -1,9 +1,9 @@
 import type { Mark } from "@bearing/domain";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
-import { type MutationCtx, type QueryCtx, mutation, query } from "./_generated/server";
+import { type MutationCtx, mutation, query } from "./_generated/server";
 import { mark } from "./lib/validators";
 import { caller, signedIn } from "./lib/caller";
+import { LIMIT, OPEN, markOf, marksOf } from "./lib/store/marks";
 
 /**
  * What a signed-in viewer keeps to watch later: a match, or a team, a player or an event from a
@@ -11,28 +11,6 @@ import { caller, signedIn } from "./lib/caller";
  * the alerts send none of them (`alerts.ts`). Kept here so that a mark set on one device holds
  * on the others. Every function works on the caller's own rows and nobody else's.
  */
-
-/** More than anyone keeps by hand; a ceiling so that an account cannot be used as storage. */
-export const LIMIT = 500;
-/** The matches a team or event mark carries as still open when it was set. */
-const OPEN = 50;
-
-export function markOf(row: Doc<"watchLater">): Mark {
-  return {
-    kind: row.kind,
-    id: row.target,
-    since: row.since,
-    ...(row.open ? { open: row.open } : {}),
-    ...(row.watched ? { watched: true } : {}),
-  };
-}
-
-export async function marksOf(ctx: QueryCtx | MutationCtx, user: string) {
-  return ctx.db
-    .query("watchLater")
-    .withIndex("by_user", (q) => q.eq("user", user))
-    .take(LIMIT);
-}
 
 function check(m: Mark) {
   if (m.id.length > 200 || m.since.length > 40 || (m.open?.length ?? 0) > OPEN)

@@ -52,8 +52,8 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { stored } from "./meetings";
-import { drawnKind, pictureOf } from "./share";
+import { stored } from "./lib/store/meetings";
+import { drawnKind, pictureOf } from "./lib/share/pictures";
 import { Reader, type ShareCard, cardOf, matchesAhead } from "./lib/share/card";
 import { disciplineId, match as matchDoc } from "./lib/validators";
 import { DAY, HOUR } from "@bearing/domain/days";

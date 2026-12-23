@@ -1,33 +1,28 @@
+import { v } from "convex/values";
 import type { GameEvent } from "@bearing/domain";
 import {
+  between,
+  blueSide,
+  findEvent,
   type LolDetails,
   type LolEvent,
   type LolFrame,
   type LolMeta,
-  between,
-  blueSide,
-  findEvent,
   lookTimes,
   playersOf,
   readGame,
   recordingsOf,
   stateOf,
 } from "@bearing/domain/lolesports";
-import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import {
-  type QueryCtx,
-  internalAction,
-  internalMutation,
-  internalQuery,
-} from "./_generated/server";
-import { patchShown } from "./changes";
-import { matchesOf, underWay } from "./fixtures";
-import { game, recording } from "./lib/validators";
-import { DAY, isoDay } from "@bearing/domain/days";
-import { digestOf, digestsUnder } from "./lib/digests";
+import { internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { digestsUnder } from "./lib/digests";
 import { rowOf } from "./lib/rows";
+import { BACKFILL, lately, leagueOf } from "./lib/sources/league";
+import { patchShown } from "./lib/store/changes";
+import { matchesOf, underWay } from "./lib/store/fixtures";
+import { game, recording } from "./lib/validators";
 
 /**
  * What happens inside a League of Legends game: kills, towers, dragons, barons and gold through
@@ -57,11 +52,12 @@ import { rowOf } from "./lib/rows";
  */
 
 const API = "https://esports-api.lolesports.com/persisted/gw";
+
 const FEED = "https://feed.lolesports.com/livestats/v1";
-/** Finished games are filled in for this long after they were played. */
-const BACKFILL = 5 * DAY;
+
 /** Games read whole in one run: each is about forty requests. */
 const GAMES_PER_RUN = 3;
+
 /** The feed runs a little behind the game; asking for the very last seconds returns nothing. */
 const LAG = 50_000;
 
@@ -95,33 +91,6 @@ async function frames(gameId: string, startingTime?: string): Promise<LolFrame[]
 
 const mark = (ms: number) =>
   new Date(Math.floor(ms / 10_000) * 10_000).toISOString().replace(".000Z", "Z");
-
-/** The day an event's last day must not lie before for its games to be filled in still. */
-const lately = (now: number) => isoDay(now - BACKFILL - DAY);
-
-/**
- * Of the matches being played (`underWay`), those of League, by key. Whether an event is one of
- * League's top tiers is told by its id alone (`pandascore.store`): the events themselves are
- * large and are not read. Tiers C and D keep the series and no more.
- */
-export async function leagueOf(
-  ctx: QueryCtx,
-  live: Doc<"fixtures">[],
-  now: number,
-): Promise<string[]> {
-  const since = lately(now);
-  const league = new Map<string, boolean>();
-  const keys: string[] = [];
-  for (const { key, tournamentId, minor } of live) {
-    if (minor) continue;
-    if (!league.has(tournamentId)) {
-      const seen = await digestOf(ctx, `league:${tournamentId}`);
-      league.set(tournamentId, seen !== undefined && seen >= since);
-    }
-    if (league.get(tournamentId)) keys.push(key);
-  }
-  return keys;
-}
 
 /** League matches that are being played, or were played lately and still lack their detail. */
 export const targets = internalQuery({
@@ -209,6 +178,7 @@ export const targets = internalQuery({
 });
 
 const numbers = v.array(v.number());
+
 const event = v.object({
   at: v.number(),
   side: v.number(),

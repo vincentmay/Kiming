@@ -30,7 +30,7 @@ import {
   finish,
   get,
   listed,
-} from "./nadeo";
+} from "./lib/trackmania/nadeo";
 import { HOUR, isoDay } from "@bearing/domain/days";
 import { digestOf } from "./lib/digests";
 import { rowOf } from "./lib/rows";

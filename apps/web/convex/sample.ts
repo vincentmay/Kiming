@@ -10,8 +10,8 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { follow, followEvent } from "./fixtures";
-import { rated } from "./ratings";
+import { follow, followEvent } from "./lib/store/fixtures";
+import { rated } from "./lib/ratings/rows";
 import { type MutationCtx, internalAction, internalMutation, mutation } from "./_generated/server";
 import {
   competitor,

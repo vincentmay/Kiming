@@ -2,8 +2,9 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { breadthPicks } from "./lichess";
-import { Allowance, lowTurn, nextUp, yearOf } from "./pandascore";
+import { breadthPicks } from "./lib/chess/picks";
+import { Allowance } from "./lib/sources/pandascore";
+import { lowTurn, nextUp, yearOf } from "./pandascore";
 import schema from "./schema";
 import { DAY } from "@bearing/domain/days";
 

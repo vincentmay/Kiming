@@ -20,9 +20,9 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { insertShown, patchShown } from "./changes";
+import { insertShown, patchShown } from "./lib/store/changes";
 import { ranking } from "./lib/validators";
-import { readDigests } from "./ingest";
+import { readDigests } from "./lib/digests";
 import { DAY } from "@bearing/domain/days";
 import { digestsUnder } from "./lib/digests";
 import { rowOf } from "./lib/rows";

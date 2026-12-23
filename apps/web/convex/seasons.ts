@@ -1,32 +1,32 @@
+import { type Infer, v } from "convex/values";
+import { DAY, isoDay } from "@bearing/domain/days";
 import { isTeam, type LpRoster, plainTeam, rostersUrl } from "@bearing/domain/leaguepedia";
 import {
   CHESS_MEMBERS,
   CLUB_ORGS,
+  clubKey,
   INVITATION_FILES,
   LEAGUEPEDIA_EVENTS,
-  SEASONS,
-  clubKey,
   lolRegionOf,
-  placeEvent,
   seasonById,
+  SEASONS,
   stepByRef,
 } from "@bearing/domain/seasons";
 import { invitationUrl, readStandings } from "@bearing/domain/valve";
-import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
-  type MutationCtx,
   internalAction,
   internalMutation,
   internalQuery,
+  type MutationCtx,
   query,
 } from "./_generated/server";
-import { insertShown, patchShown } from "./changes";
-import { ask } from "./leaguepedia";
-import { disciplineId, type tournament } from "./lib/validators";
-import { DAY, isoDay } from "@bearing/domain/days";
 import { digestOf, setDigest } from "./lib/digests";
 import { rowOf } from "./lib/rows";
+import { ask } from "./lib/sources/leaguepedia";
+import { insertShown, patchShown } from "./lib/store/changes";
+import { seasonPart } from "./lib/store/seasons";
+import { disciplineId } from "./lib/validators";
 
 /**
  * Seasons: which step of a season each event is, and what the sources say of places that are
@@ -55,23 +55,13 @@ import { rowOf } from "./lib/rows";
  */
 
 const AGENT = { "User-Agent": "Bearing (esports schedule viewer)" };
+
 /**
  * The games whose events the daily run marks. Chess is left to the hourly job that writes its
  * events (`lichess.ts`), which marks each as it writes it: its events are thousands, too many
  * to read again every day for the few that are steps of a season.
  */
 const GAMES = ["lol", "cs2", "rocket-league"] as const;
-
-type Doc = Infer<typeof tournament>;
-
-/** The mark an event carries: the one its name and days give, or the one it had. */
-export function seasonPart(
-  doc: Pick<Doc, "id" | "discipline" | "name" | "series" | "start" | "end" | "stages">,
-  before?: Pick<Doc, "season">,
-): Pick<Doc, "season"> {
-  const season = placeEvent(doc, SEASONS) ?? before?.season;
-  return season ? { season } : {};
-}
 
 const listed = v.object({
   /** `season/step` of the event the team is listed at. */

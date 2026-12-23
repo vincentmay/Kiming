@@ -2,8 +2,8 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { insertShown } from "./changes";
-import { followEvent } from "./fixtures";
+import { insertShown } from "./lib/store/changes";
+import { followEvent } from "./lib/store/fixtures";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");

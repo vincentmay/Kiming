@@ -3,7 +3,7 @@ import { SAMPLE_NOW } from "@bearing/domain/sample";
 import type { FunctionReturnType } from "convex/server";
 import { api, internal } from "../../_generated/api";
 import type { ActionCtx } from "../../_generated/server";
-import { boardless } from "../../world";
+import { boardless } from "./light";
 import { DAY, isoDay } from "@bearing/domain/days";
 
 /**

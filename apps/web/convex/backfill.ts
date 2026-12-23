@@ -9,9 +9,9 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { Allowance, Spent } from "./pandascore";
-import { leagueRow, putLeagueRows } from "./ratings";
-import { type Fresh, reachOf, result, writeResult } from "./results";
+import { Allowance, Spent } from "./lib/sources/pandascore";
+import { leagueRow, putLeagueRows } from "./lib/ratings/leagues";
+import { type Fresh, reachOf, result, writeResult } from "./lib/store/results";
 import { disciplineId } from "./lib/validators";
 import { digestOf, digestsUnder, setDigest } from "./lib/digests";
 import { pause } from "./lib/wait";

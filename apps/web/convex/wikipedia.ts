@@ -11,8 +11,9 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { patchShown } from "./changes";
-import { fingerprint, numbered, readDigests } from "./ingest";
+import { patchShown } from "./lib/store/changes";
+import { fingerprint, readDigests } from "./lib/digests";
+import { numbered } from "./lib/store/matches";
 import { match } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { digestsUnder, setDigest } from "./lib/digests";

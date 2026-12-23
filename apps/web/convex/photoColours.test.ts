@@ -2,7 +2,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vite-plus/test";
 import { internal } from "./_generated/api";
-import { keepPicture, unread, withPicture } from "./ingest";
+import { keepPicture, unread, withPicture } from "./lib/store/players";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");

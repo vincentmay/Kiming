@@ -16,9 +16,9 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { factsOf } from "./fixtures";
+import { factsOf } from "./lib/store/fixtures";
 import { calendarOptions, disciplineId, eventFacts, follow, mark, match } from "./lib/validators";
-import { markOf, marksOf } from "./watchLater";
+import { markOf, marksOf } from "./lib/store/marks";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { caller, signedIn } from "./lib/caller";
 import { rowOf } from "./lib/rows";

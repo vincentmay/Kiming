@@ -7,7 +7,7 @@
 //
 // Run the printed commands in apps/web; add --prod to each for the production deployment.
 
-import { generateVapidKeys } from "../../apps/web/convex/lib/webpush.ts";
+import { generateVapidKeys } from "../../apps/web/convex/lib/alerts/push.ts";
 
 const keys = await generateVapidKeys();
 console.log(`npx convex env set KIMING_VAPID_PUBLIC_KEY ${keys.publicKey}

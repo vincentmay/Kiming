@@ -3,7 +3,8 @@ import type { Competitor, Match } from "@bearing/domain";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { WANTS_A_DAY, mergeMeetings, meetingsOfPage } from "./meetings";
+import { meetingsOfPage, WANTS_A_DAY } from "./meetings";
+import { mergeMeetings } from "./lib/store/meetings";
 import schema from "./schema";
 
 /**

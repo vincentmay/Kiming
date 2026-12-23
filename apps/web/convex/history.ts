@@ -2,10 +2,10 @@ import { namedTerms, searchTerms } from "@bearing/domain";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
-import { patchShown } from "./changes";
-import { unread, withPicture } from "./ingest";
+import { patchShown } from "./lib/store/changes";
+import { unread, withPicture } from "./lib/store/players";
 import { personOfNote } from "./lib/validators";
-import { archivePlayer } from "./world";
+import { archivePlayer } from "./lib/world/people";
 import { sameShape } from "./lib/compare";
 import { rowOf } from "./lib/rows";
 

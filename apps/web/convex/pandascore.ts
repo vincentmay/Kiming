@@ -1,16 +1,17 @@
-import { type DisciplineId, type Match, isMinor } from "@bearing/domain";
+import { v } from "convex/values";
+import { type DisciplineId, isMinor, type Match } from "@bearing/domain";
+import { DAY, HOUR } from "@bearing/domain/days";
 import {
+  mapLiveMatch,
+  mapSerie,
   PANDA_GAMES,
   type PandaEdition,
   type PandaLeague,
   type PandaMatch,
   type PandaSerie,
   type PandaStage,
-  mapLiveMatch,
-  mapSerie,
   seriesToFollow,
 } from "@bearing/domain/pandascore";
-import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import {
   type ActionCtx,
@@ -18,12 +19,10 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { fingerprint, readDigests } from "./ingest";
-import { DAY, HOUR } from "@bearing/domain/days";
 import { plain } from "./lib/compare";
-import { digestOf, digestsUnder, setDigest } from "./lib/digests";
+import { digestOf, digestsUnder, fingerprint, readDigests, setDigest } from "./lib/digests";
 import { rowOf } from "./lib/rows";
-import { pause } from "./lib/wait";
+import { Allowance, ask, get, Refused, Spent, token } from "./lib/sources/pandascore";
 
 /**
  * Counter-Strike 2, League of Legends, Rocket League, Valorant, Dota 2 and Rainbow Six Siege
@@ -68,11 +67,12 @@ import { pause } from "./lib/wait";
  * history also stops for whatever the hour's other jobs still need: it is the one that waits.
  */
 
-const BASE = "https://api.pandascore.co";
 /** The tiers that are followed every hour: "s" is the top of the game, "d" the bottom. */
 const TIERS = ["s", "a", "b"] as const;
+
 /** Editions of those tiers followed at once, per game. */
 const SERIES = 10;
+
 /**
  * How much of a game the hourly sync follows, where it is not the first three games' ten
  * editions of tiers S to B and their tiers C and D in turn. Valorant, Dota 2 and Rainbow Six
@@ -88,80 +88,27 @@ export const FOLLOW: Record<
   dota2: { editions: 5, low: false, budget: 50, pace: 1_000 },
   r6siege: { editions: 5, low: false, budget: 50, pace: 1_000 },
 };
+
 const followOf = (slug: string) => FOLLOW[slug] ?? { editions: SERIES, low: true };
+
 /** Between the hourly runs of two games, so that their requests are spread out. */
 const GAME_GAP = 20_000;
+
 /** A game whose run is paced takes about a minute: the next one waits that long. */
 const PACED_GAP = 60_000;
+
 /** The tiers below, followed in turn: each edition every `TURNS` hours. */
 const LOW_TIERS = ["c", "d"] as const;
+
 const TURNS = 6;
+
 /** Editions of tiers C and D read in one hour, per game. */
 const LOW_PER_RUN = 4;
+
 /** Below this many requests left in the hour, as PandaScore counts them, tiers C and D wait. */
 const LOW_RESERVE = 300;
+
 const CHUNK = 60;
-
-function token(): string | undefined {
-  return process.env.PANDASCORE_TOKEN || undefined;
-}
-
-/** PandaScore has said: not now. */
-class Refused extends Error {
-  constructor() {
-    super("PandaScore's hourly allowance is used up (429).");
-  }
-}
-
-/** The run has spent what it may. */
-export class Spent extends Error {
-  constructor() {
-    super("This run's share of PandaScore's hourly allowance is spent.");
-  }
-}
-
-/**
- * What one run may ask of PandaScore, counted request by request: at most `limit`, `pace`
- * milliseconds apart, and none once PandaScore says that `reserve` or fewer are left in the
- * hour for everything else.
- */
-export class Allowance {
-  spent = 0;
-  /** What PandaScore said was left of the hour, on its last answer. */
-  remaining: number | undefined;
-  constructor(
-    readonly limit = Number.POSITIVE_INFINITY,
-    readonly pace = 0,
-    readonly reserve = 0,
-  ) {}
-  get left(): number {
-    return this.limit - this.spent;
-  }
-  async take(): Promise<void> {
-    if (this.spent >= this.limit) throw new Spent();
-    if (this.remaining !== undefined && this.remaining <= this.reserve) throw new Spent();
-    if (this.pace && this.spent) await pause(this.pace);
-    this.spent++;
-  }
-}
-
-async function ask(path: string, key: string, allowance?: Allowance): Promise<Response> {
-  await allowance?.take();
-  const response = await fetch(`${BASE}${path}`, {
-    headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
-  });
-  const left = response.headers.get("X-Rate-Limit-Remaining");
-  if (allowance && left !== null && Number.isFinite(Number(left)))
-    allowance.remaining = Number(left);
-  if (response.status === 429) throw new Refused();
-  return response;
-}
-
-async function get<T>(path: string, key: string, allowance?: Allowance): Promise<T | null> {
-  const response = await ask(path, key, allowance);
-  if (!response.ok) return null;
-  return (await response.json()) as T;
-}
 
 type Listed = PandaMatch & {
   serie_id?: number;
@@ -439,20 +386,26 @@ export const refresh = internalAction({
  * the matches they finish (see the sums at the top).
  */
 export const HISTORY_BUDGET = 210;
+
 /** Between two of its requests: PandaScore refuses bursts. */
 const HISTORY_PACE = 1_200;
+
 /** Below this many requests left in the hour, as PandaScore counts them, the history waits. */
 const HISTORY_RESERVE = 250;
+
 /** One action reads for this long, then hands what is left of the hour's share to the next. */
 const HISTORY_SPAN = 4 * 60_000;
+
 /** The first year asked for; PandaScore's records begin some years later. */
 const FLOOR = 2012;
+
 /**
  * How much the history may write into the store, in characters of what it hands over, before
  * it stops: the free plan holds half a gigabyte, and live data must always have room. Raised
  * with `KIMING_HISTORY_MB` on a plan that holds more.
  */
 const HISTORY_MB = 200;
+
 const RANK = ["s", "a", "b", "c", "d"];
 
 /** An edition as `/{game}/series/past` lists it: only what the history needs. */

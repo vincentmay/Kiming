@@ -27,7 +27,7 @@ import {
   internalQuery,
   query,
 } from "./_generated/server";
-import { Refused, politely } from "./lichess";
+import { Refused, politely } from "./lib/chess/lichess";
 import { pause } from "./lib/wait";
 import { AGENT } from "./lib/agent";
 import { fideFound, fidePlace, fidePlayer } from "./lib/validators";

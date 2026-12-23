@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
-import { deleteShown } from "./changes";
+import { deleteShown } from "./lib/store/changes";
 import { digestsUnder, dropDigest } from "./lib/digests";
 import { rowOf } from "./lib/rows";
 

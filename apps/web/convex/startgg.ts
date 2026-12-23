@@ -36,10 +36,10 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
-import { deleteShown, patchShown } from "./changes";
-import { fingerprint, readDigests } from "./ingest";
-import { followWatch } from "./looks";
-import { dropResult, result, writeResult } from "./results";
+import { deleteShown, patchShown } from "./lib/store/changes";
+import { fingerprint, readDigests } from "./lib/digests";
+import { followWatch } from "./lib/store/looks";
+import { dropResult, result, writeResult } from "./lib/store/results";
 import { recording } from "./lib/validators";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 import { plain } from "./lib/compare";

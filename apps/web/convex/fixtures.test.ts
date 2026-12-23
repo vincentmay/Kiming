@@ -2,8 +2,8 @@
 import { convexTest } from "convex-test";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
-import { deleteShown } from "./changes";
-import { KEPT } from "./fixtures";
+import { deleteShown } from "./lib/store/changes";
+import { KEPT } from "./lib/store/fixtures";
 import schema from "./schema";
 import { DAY } from "@bearing/domain/days";
 

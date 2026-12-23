@@ -3,7 +3,7 @@ import type { Match } from "@bearing/domain";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
-import { insertShown } from "./changes";
+import { insertShown } from "./lib/store/changes";
 import schema from "./schema";
 
 /**

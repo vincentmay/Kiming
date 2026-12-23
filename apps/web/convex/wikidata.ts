@@ -10,8 +10,8 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import { patchShown } from "./changes";
-import { unread, withPicture } from "./ingest";
+import { patchShown } from "./lib/store/changes";
+import { unread, withPicture } from "./lib/store/players";
 import { AGENT } from "./lib/agent";
 import { digestOf, setDigest } from "./lib/digests";
 import { rowOf } from "./lib/rows";
