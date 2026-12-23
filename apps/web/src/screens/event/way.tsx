@@ -16,7 +16,7 @@ import {
 import { Go } from "~/parts/go";
 import { Disc } from "~/parts/marks/disc";
 import { Later } from "~/parts/score/score";
-import { plainCode } from "~/parts/stages/bracket-feeds";
+import { plainCode } from "~/parts/stages/bracket/feeds";
 import { FateMark } from "~/parts/stages/fate-mark";
 import { Ping } from "~/ui/ping";
 import type { Board } from "~/view/board";

@@ -1,6 +1,6 @@
 import { dateRange, type Match, type Round, type TreeRead } from "@bearing/domain";
 import type { Board } from "~/view/board";
-import { type Placed, plainCode } from "./bracket-feeds";
+import { type Placed, plainCode } from "./feeds";
 
 /**
  * A plate: a row for each side, with the same little room above the first as below the second.

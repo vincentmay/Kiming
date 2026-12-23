@@ -11,7 +11,7 @@ import { keepsResults } from "~/view/match";
 import { heat } from "~/view/rounds";
 import { plainName, sideOf } from "~/view/side";
 import { teamsIn } from "~/view/team-matches";
-import { TreeDrawing } from "./bracket";
+import { TreeDrawing } from "./bracket/bracket";
 import { Heat } from "./heat";
 import { RoundFolds, Rounds, roundsOfGames, settled } from "./rounds";
 import { StandingsTable } from "./standings";
