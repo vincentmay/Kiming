@@ -99,7 +99,7 @@ export interface Squad {
 }
 
 /** How a contract stands on a day. */
-export type ContractState =
+type ContractState =
   | { kind: "until"; day: string }
   | { kind: "expired"; day: string }
   | { kind: "extended"; day: string }
@@ -142,8 +142,8 @@ export function positionIndex(role: string | undefined): number {
 }
 
 /** A change this recent is news: announced, or just left. */
-export const ANNOUNCED_DAYS = 60;
-export const LEFT_DAYS = 120;
+const ANNOUNCED_DAYS = 60;
+const LEFT_DAYS = 120;
 
 const LEAVING: ReadonlySet<SquadMoveKind> = new Set(["leave", "retire"]);
 

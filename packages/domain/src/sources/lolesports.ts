@@ -12,7 +12,7 @@ import { HOUR } from "../days.ts";
  * if it stops answering, those matches simply go back to showing the series alone.
  */
 
-export interface LolSide {
+interface LolSide {
   totalGold: number;
   totalKills: number;
   towers: number;
@@ -23,7 +23,7 @@ export interface LolSide {
   participants?: LolParticipant[];
 }
 
-export interface LolParticipant {
+interface LolParticipant {
   participantId: number;
   totalGold?: number;
   kills?: number;
@@ -33,7 +33,7 @@ export interface LolParticipant {
 }
 
 /** Who sits where in a game: the player's name, their champion and their position. */
-export interface LolSeat {
+interface LolSeat {
   participantId: number;
   /** The team's tag and the player's name: "GEN Kiin". */
   summonerName?: string;
@@ -81,7 +81,7 @@ export interface LolDetails {
  * ("youtube", "twitch", "afreecatv"), the broadcast's language, and where in the video the
  * game begins and ends, in milliseconds; null where it was not marked.
  */
-export interface LolVod {
+interface LolVod {
   parameter: string;
   provider: string;
   locale?: string | null;
@@ -141,7 +141,7 @@ export function blueSide(
 }
 
 /** What is known of a game at one moment, by the match's own sides rather than by blue and red. */
-export interface LolState {
+interface LolState {
   /** Seconds since the first frame. */
   clock: number;
   finished: boolean;

@@ -11,9 +11,6 @@
  * - `score.ts`: those kept chances scored once the results are in (§2.7, §3.3).
  * - `table.ts`: who the table places: active windows, roster core, successor ids (RATINGS-V2.md
  *   §11.3).
- *
- * `rateByStrength` gives the same rows as `rating.ts`'s `rateGame`, so the store and the pages
- * can switch from the one to the other without changing shape (§10).
  */
 
 import type { DisciplineId } from "../model.ts";
@@ -53,7 +50,7 @@ export * from "./strength.ts";
 export * from "./table.ts";
 
 /** §11.7: the spread of a league's middle around its tier's, for the one game it helps. */
-export const LEAGUE_SD = 1.5;
+const LEAGUE_SD = 1.5;
 
 /**
  * The settings for one game: the study's, with league middles for League alone (RATINGS.md

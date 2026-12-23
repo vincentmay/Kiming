@@ -29,7 +29,7 @@ import { teamColors } from "./colors.ts";
  * serie becomes one Bearing tournament; its tournaments become the stages.
  */
 
-export interface PandaTeam {
+interface PandaTeam {
   id: number;
   name: string;
   acronym?: string | null;
@@ -39,7 +39,7 @@ export interface PandaTeam {
   dark_mode_image_url?: string | null;
 }
 
-export interface PandaPlayer {
+interface PandaPlayer {
   id: number;
   name: string;
   first_name?: string | null;
@@ -51,7 +51,7 @@ export interface PandaPlayer {
   image_url?: string | null;
 }
 
-export interface PandaGame {
+interface PandaGame {
   position: number;
   /** "not_started", "running" or "finished". */
   status: string;
@@ -134,14 +134,14 @@ export interface PandaSerie {
 }
 
 /** Who a team entered for an edition: its players by id, and their roles where known. */
-export interface Lineup {
+interface Lineup {
   team: string;
   who: string[];
   /** In the order of `who`; empty where PandaScore gives no role. */
   roles: string[];
 }
 
-export interface Mapped {
+interface Mapped {
   tournament: Tournament;
   competitors: (Team | Player)[];
   stints: Stint[];
@@ -667,7 +667,7 @@ export interface PandaPast {
 }
 
 /** One finished series between two teams, as Kiming keeps it for its ratings. */
-export interface PandaResult {
+interface PandaResult {
   /** The match's id as the store names it. */
   key: string;
   game: DisciplineId;
@@ -693,7 +693,7 @@ export interface PandaResult {
 }
 
 /** What a page calls the event of a past match, from its own payload; undefined where it names none. */
-export function labelOf(m: PandaPast): string | undefined {
+function labelOf(m: PandaPast): string | undefined {
   const league = m.league?.name?.trim();
   const serie = (m.serie?.full_name ?? m.serie?.name)?.trim();
   const label = [league, serie].filter(Boolean).join(" ");
@@ -701,7 +701,7 @@ export function labelOf(m: PandaPast): string | undefined {
 }
 
 /** A league as Kiming keeps it beside the results: its name and picture, by its id. */
-export interface KeptLeague {
+interface KeptLeague {
   key: string;
   name: string;
   image?: string;

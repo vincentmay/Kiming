@@ -15,11 +15,6 @@ export interface ValveStanding {
 
 const REPO = "ValveSoftware/counter-strike_regional_standings";
 
-/** The folder that lists a year's standings, through GitHub's own interface. */
-export function standingsListUrl(year: number): string {
-  return `https://api.github.com/repos/${REPO}/contents/live/${year}`;
-}
-
 export function standingsUrl(year: number, file: string): string {
   return `https://raw.githubusercontent.com/${REPO}/main/live/${year}/${file}`;
 }

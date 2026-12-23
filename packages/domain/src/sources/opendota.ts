@@ -20,7 +20,7 @@ import { HOUR } from "../days.ts";
  * servers: only a hero's name, and the name its picture is filed under, are kept.
  */
 
-export const OPENDOTA = "https://api.opendota.com/api";
+const OPENDOTA = "https://api.opendota.com/api";
 const HOURS = HOUR;
 /** How long before the series' scheduled start its first map may begin: a start moved forward. */
 const EARLY = 2 * HOURS;
@@ -54,7 +54,7 @@ export interface OdHero {
   localized_name: string;
 }
 
-export interface OdPlayer {
+interface OdPlayer {
   player_slot?: number | null;
   isRadiant?: boolean | null;
   account_id?: number | null;
@@ -88,11 +88,9 @@ export const proMatchesUrl = (before?: number) =>
   `${OPENDOTA}/proMatches${before ? `?less_than_match_id=${before}` : ""}`;
 export const matchUrl = (id: number) => `${OPENDOTA}/matches/${id}`;
 export const heroesUrl = () => `${OPENDOTA}/heroes`;
-/** The page of a map on OpenDota's own site, for a reader who wants more. */
-export const matchPage = (id: number | string) => `https://www.opendota.com/matches/${id}`;
 
 /** A series' sides as the store has them. */
-export interface OdSide {
+interface OdSide {
   name: string;
   short: string;
 }

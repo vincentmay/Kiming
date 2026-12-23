@@ -14,7 +14,7 @@ import { DAY } from "../days.ts";
  */
 
 /** One map of a match as the article gives it. */
-export interface WikiMap {
+interface WikiMap {
   name: string;
   /** Rounds won by the article's first and second team; absent until the map is played. */
   scores?: [number, number];
@@ -45,7 +45,7 @@ export interface StoredMatch {
 }
 
 /** What the article adds to one game of a stored match, aligned with the store's sides. */
-export interface GameFill {
+interface GameFill {
   index: number;
   label: string;
   scores: number[];
@@ -53,12 +53,12 @@ export interface GameFill {
   winner: number;
 }
 
-export interface Fill {
+interface Fill {
   id: string;
   games: GameFill[];
 }
 
-export interface Plan {
+interface Plan {
   fills: Fill[];
   /** Matches both have but whose results do not agree, in words, for the log. */
   disagreements: string[];

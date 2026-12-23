@@ -96,7 +96,7 @@ export function sourceOfGame(id: string): HistorySource {
  * A day as precise as the record is: "1972-07-11", "1972-07" or "1972" (old games often give
  * only the year), or "" where the game is undated.
  */
-export type HistoryDay = string;
+type HistoryDay = string;
 
 /** How precise a day is: day, month, year, or none. */
 const isDay = (day: string) => {
@@ -273,7 +273,7 @@ export interface PlayerStats {
 }
 
 /** A player in a directory shard: their files' hashes, or their few games themselves. */
-export interface ShardEntry {
+interface ShardEntry {
   n: number;
   name: string;
   title?: string;
@@ -743,7 +743,7 @@ export interface PeopleManifest {
  * Where Commons keeps its thumbnails (its API hands them out on `thumb.wikimedia.org`, older
  * addresses are on `upload.wikimedia.org`); files keep only what comes after it.
  */
-export const COMMONS_THUMBS = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
+const COMMONS_THUMBS = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
 const OLD_THUMBS = "https://upload.wikimedia.org/wikipedia/commons/thumb/";
 
 /** A picture as the files keep it, made whole again. */

@@ -193,14 +193,14 @@ export const STATE_QUERY = `query State($id: ID!) {
 
 // ---- What GRID answers ----
 
-export interface GridTeamRef {
+interface GridTeamRef {
   id: string;
   name: string;
   nameShortened?: string | null;
   logoUrl?: string | null;
 }
 
-export interface GridSeriesNode {
+interface GridSeriesNode {
   id: string;
   startTimeScheduled: string;
   format?: { name?: string | null; nameShortened?: string | null } | null;
@@ -216,7 +216,7 @@ export interface GridSeriesPage {
   } | null;
 }
 
-export interface GridPlayerState {
+interface GridPlayerState {
   id: string;
   name: string;
   kills?: number | null;
@@ -226,7 +226,7 @@ export interface GridPlayerState {
   character?: { name?: string | null } | null;
 }
 
-export interface GridGameTeam {
+interface GridGameTeam {
   id: string;
   name?: string;
   /** "blue" or "red". */
@@ -241,7 +241,7 @@ export interface GridGameTeam {
   players?: GridPlayerState[] | null;
 }
 
-export interface GridGame {
+interface GridGame {
   sequenceNumber: number;
   started?: boolean | null;
   finished?: boolean | null;
@@ -280,13 +280,13 @@ export function dataOf<T>(body: unknown): T | null {
 // ---- GRID's things as Kiming's ----
 
 /** A GRID team as a Kiming team would name it: its name, its tag, its mark. */
-export function mapTeam(team: GridTeamRef): Pick<Team, "name" | "short" | "image"> {
+function mapTeam(team: GridTeamRef): Pick<Team, "name" | "short" | "image"> {
   const short = team.nameShortened?.trim() || team.name;
   return { name: team.name.trim(), short, ...(team.logoUrl && { image: team.logoUrl }) };
 }
 
 /** A GRID tournament as Kiming would name the event: "LCK Cup 2027 - Playoffs". */
-export function mapTournament(t: {
+function mapTournament(t: {
   name: string;
   nameShortened?: string | null;
 }): Pick<Tournament, "name" | "short"> {
@@ -318,7 +318,7 @@ const instant = (text: string): string | undefined => {
 };
 
 /** A series of GRID's read; null where it has no time or no tournament. */
-export function readSeries(node: GridSeriesNode): GridSeries | null {
+function readSeries(node: GridSeriesNode): GridSeries | null {
   const scheduledAt = instant(node.startTimeScheduled);
   if (!node.id || !scheduledAt || !node.tournament?.id) return null;
   const teams = (node.teams ?? []).flatMap((t) =>
@@ -342,7 +342,7 @@ export function seriesOf(page: GridSeriesPage | null): GridSeries[] {
 }
 
 /** Whether a GRID team is the Kiming team, by name or by tag, give or take marks on letters. */
-export function isSameTeam(
+function isSameTeam(
   theirs: { name: string; short: string },
   ours: { name: string; short: string },
 ): boolean {

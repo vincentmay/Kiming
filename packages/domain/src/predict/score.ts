@@ -22,7 +22,7 @@ import type { Outcome } from "./series.ts";
 
 export type End = "win" | "draw" | "loss";
 /** "series": a team game, two ends scored. "game": a game of chess, three ends. */
-export type Scoring = "series" | "game";
+type Scoring = "series" | "game";
 
 export const scoringOf = (game: string): Scoring => (game === "chess" ? "game" : "series");
 
@@ -67,7 +67,7 @@ export function scoreOf(c: Outcome, end: End, scoring: Scoring): Score | undefin
 
 /** Calibration bins: tenths of the chance said, 0–10% up to 90–100%. */
 export const BINS = 10;
-export const binOf = (said: number) => Math.max(0, Math.min(BINS - 1, Math.floor(said * BINS)));
+const binOf = (said: number) => Math.max(0, Math.min(BINS - 1, Math.floor(said * BINS)));
 
 /**
  * What one chance adds to the calibration, as (chance said, happened) pairs. A team game adds
@@ -85,7 +85,7 @@ export function pointsOf(c: Outcome, end: End, scoring: Scoring): { said: number
 }
 
 /** One calibration bin: how many chances fell in it, and the sums of what was said and seen. */
-export interface Bin {
+interface Bin {
   n: number;
   said: number;
   seen: number;
@@ -95,7 +95,7 @@ export interface Bin {
  * Running sums of the scores of one game's chances (in the store, one week's). Everything the
  * scorecard shows is worked out from these, so that no chance is read again once it is added.
  */
-export interface Sums {
+interface Sums {
   /** Chances scored. */
   n: number;
   logLoss: number;

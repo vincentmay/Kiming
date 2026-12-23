@@ -157,7 +157,7 @@ export function rosterMarksOf(
  * 87 days), short enough that a line-up that sat out half a year is not taken for one that
  * carried on.
  */
-export const SUCCESSOR_DAYS = 120;
+const SUCCESSOR_DAYS = 120;
 
 /** A team's rename as Leaguepedia records it (`TeamRenames`). */
 export interface TeamRename {
@@ -360,7 +360,7 @@ export interface TableRow {
 }
 
 /** A team's place in the table, where it is listed (`tableOf`). */
-export interface TablePlace {
+interface TablePlace {
   /** Its number: active teams only, 1 for the strongest. */
   rank?: number;
   /** Its position among the listed, active and greyed alike, in rating order. */
@@ -476,7 +476,7 @@ export type ChessList = "standard" | "rapid" | "blitz";
 export type ChessLast = Partial<Record<ChessList, string>>;
 
 /** §8.7: a player is active in a time control with a game in it within a year, as FIDE has it. */
-export const CHESS_ACTIVE_DAYS = 365;
+const CHESS_ACTIVE_DAYS = 365;
 
 const LIST_OF_SPEED: Readonly<Record<string, ChessList>> = {
   s: "standard",

@@ -22,7 +22,7 @@ export const tierOf = (tier?: string): Tier | undefined =>
   TIERS.find((t) => t === tier?.toLowerCase());
 
 /** A strength on the familiar scale and how far off it may be (one standard deviation). */
-export interface RatingLike {
+interface RatingLike {
   rating: number;
   deviation: number;
 }

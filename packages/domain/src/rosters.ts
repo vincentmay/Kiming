@@ -27,7 +27,7 @@ import { DAY, addDays } from "./days.ts";
  * matches Valve's ranking counts, Leaguepedia's dated roster changes, or the team's roster now
  * as PandaScore lists it.
  */
-export type RosterSource = "events" | "valve" | "leaguepedia" | "roster";
+type RosterSource = "events" | "valve" | "leaguepedia" | "roster";
 
 /** Whether a source's days are the days a player joined and left, not days they played. */
 export function isDated(source: RosterSource | undefined): boolean {
@@ -146,11 +146,6 @@ const later = (a: string | undefined, b: string | undefined) =>
 /** The earliest day a stretch speaks of: its join where dated, else its first day played. */
 export function startOf(t: Pick<Tenure, "from" | "first">): string | undefined {
   return t.from ?? t.first;
-}
-
-/** Whether the start of a stretch is known at all: dated, or a first day played that is not the edge of the record. */
-export function startKnown(t: Pick<Tenure, "from" | "first" | "firstEdge">): boolean {
-  return !!t.from || (!!t.first && !t.firstEdge);
 }
 
 interface Run {
@@ -545,17 +540,4 @@ export function careerOf(tenures: Tenure[]): Tenure[] {
       (startOf(b) ?? "9999").localeCompare(startOf(a) ?? "9999") ||
       (b.to ?? "9999").localeCompare(a.to ?? "9999"),
   );
-}
-
-/** Whether two lists of stretches say the same thing, field by field. */
-export function sameTenure(a: Tenure, b: Tenure): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Tenure>;
-  for (const key of keys) {
-    const x = a[key];
-    const y = b[key];
-    if (Array.isArray(x) || Array.isArray(y)) {
-      if (JSON.stringify(x) !== JSON.stringify(y)) return false;
-    } else if (x !== y) return false;
-  }
-  return true;
 }

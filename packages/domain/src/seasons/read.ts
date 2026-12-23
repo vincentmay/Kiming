@@ -57,7 +57,7 @@ export interface SeasonRead {
 }
 
 /** `season/step` for a step of a season, the international step it stands for where it does. */
-export function refOf(season: Pick<Season, "id">, step: Pick<StepRule, "key" | "ref">): string {
+function refOf(season: Pick<Season, "id">, step: Pick<StepRule, "key" | "ref">): string {
   return step.ref ?? `${season.id}/${step.key}`;
 }
 
@@ -65,10 +65,7 @@ export function refOf(season: Pick<Season, "id">, step: Pick<StepRule, "key" | "
  * The parts of an event that are one step: its stages by id, or `null` for the whole event. An
  * event not marked as the step has none.
  */
-export function partsOf(
-  t: Pick<Tournament, "season">,
-  ref: string,
-): Set<string> | null | undefined {
+function partsOf(t: Pick<Tournament, "season">, ref: string): Set<string> | null | undefined {
   const mark = t.season;
   if (!mark) return undefined;
   const at = ref.lastIndexOf("/");
@@ -357,7 +354,7 @@ export function readSeason(
 }
 
 /** The team in one place, where one team holds it alone. */
-export function placeIn(step: StepRead, place: number): string | undefined {
+function placeIn(step: StepRead, place: number): string | undefined {
   const found = [...step.places].filter(([, b]) => b.from <= place && b.to >= place);
   return found.length === 1 && found[0]![1].from === found[0]![1].to ? found[0]![0] : undefined;
 }

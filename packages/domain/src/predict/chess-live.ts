@@ -63,7 +63,7 @@ export const LIVE = {
 export const SPEEDS: readonly Speed[] = ["standard", "rapid", "blitz"];
 
 /** One player's live rating in one time control. */
-export interface LiveList {
+interface LiveList {
   /** FIDE's rating in the control as last given: by a game's organiser, or by FIDE's list. */
   base: number;
   /** Kiming's change since that rating was given. */

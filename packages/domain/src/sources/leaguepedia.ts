@@ -525,7 +525,7 @@ export interface LpSpan {
 }
 
 /** The fields of an unbroken stretch, with the role and standing of the change that began it. */
-export const SPAN_FIELDS = {
+const SPAN_FIELDS = {
   player: "T.Player",
   team: "T.Team",
   joined: "T.DateJoin",

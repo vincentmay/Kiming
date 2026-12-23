@@ -19,7 +19,7 @@ export type DisciplineId =
   | "r6siege";
 
 /** Whether a discipline's matches are contested by teams or by individual players. */
-export type CompetitorKind = "team" | "player";
+type CompetitorKind = "team" | "player";
 
 export interface Discipline {
   id: DisciplineId;

@@ -141,12 +141,6 @@ export function chessMove(
   return pos.isLegal(move) ? make(pos, move) : undefined;
 }
 
-/** Whether a move by its squares would bring a pawn to the last rank. */
-export function chessPromotes(fen: string, from: number, to: number): boolean {
-  const piece = positionOf(fen)?.board.get(flip(from));
-  return piece?.role === "pawn" && (to < 8 || to >= 56);
-}
-
 /**
  * A line an engine gives ("e2e4 e7e5 g1f3") as it is written down, from a position: each
  * move in turn, as far as the line can be followed.
@@ -169,7 +163,7 @@ export function chessSquare(square: number): string {
 }
 
 /** A written game with what is noted beside its moves. */
-export interface Annotated {
+interface Annotated {
   moves: string[];
   /** One for each move while the game has them; see `GameResult.evals`. */
   evals: number[];
@@ -181,7 +175,7 @@ export interface Annotated {
 export const MATE = 1000;
 
 /** One game of a written record, with its headers ("White", "Result", "GameURL"). */
-export interface Written extends Annotated {
+interface Written extends Annotated {
   headers: Map<string, string>;
 }
 

@@ -53,7 +53,7 @@ export interface ThenPoint {
 }
 
 /** What a walk tells as it goes. */
-export interface WalkVisitor {
+interface WalkVisitor {
   /**
    * Each series of the walk's span, before it is added: the blended chance the fit before its
    * day gave it, and the two sides' shown ratings then.
@@ -155,12 +155,12 @@ export function walkDays(
 // As known now
 
 /** RATINGS-V2.md §7.5: a team is placed in a month's table only with a series this recent (days). */
-export const ERA_ACTIVE = 90;
+const ERA_ACTIVE = 90;
 /** A team gets a monthly point only with a series this near the month's end, either way (days). */
 const NEAR = 180;
 
 /** One team in one month's two-sided fit. */
-export interface NowPoint {
+interface NowPoint {
   team: string;
   rating: number;
   deviation: number;
@@ -295,7 +295,7 @@ export function peakOf(
 const sig = (x: number) => 1 / (1 + Math.exp(-x));
 
 /** One of a game's most dominant 12-month spans (RATINGS-V2.md §7.5). */
-export interface EraSpan {
+interface EraSpan {
   team: string;
   /** The first and last month-ends the team was in the top 10 within the span. */
   from: number;
@@ -307,7 +307,7 @@ export interface EraSpan {
 }
 
 /** A team's longest unbroken run at #1, month-end to month-end. */
-export interface EraRun {
+interface EraRun {
   team: string;
   from: number;
   to: number;
@@ -315,7 +315,7 @@ export interface EraRun {
 }
 
 /** A team's largest lead over #2 at a month's end. */
-export interface EraLead {
+interface EraLead {
   team: string;
   over: string;
   at: number;
@@ -326,7 +326,7 @@ export interface EraLead {
 }
 
 /** The team at the top of a calendar year: #1 at the most of its month-ends. */
-export interface EraYear {
+interface EraYear {
   year: number;
   team: string;
   /** Month-ends it was #1 at, and how many of the year were read. */

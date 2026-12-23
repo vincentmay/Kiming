@@ -40,7 +40,7 @@ export const CLUB_ORGS: Organization[] = (
   ] as const
 ).map(([id, name, primary, secondary]) => ({ id, name, colors: { primary, secondary } }));
 
-export interface Membership {
+interface Membership {
   /** The player's full name as Kiming writes it ("Magnus Carlsen"). */
   name: string;
   /** The player's FIDE number, where it is certain. */
@@ -88,13 +88,13 @@ const folded = (text: string) =>
     .replace(/[^a-z0-9]/g, "");
 
 /** The FIDE number in a player's id: `fide-1503014`. */
-export function fideOf(id: string): number | undefined {
+function fideOf(id: string): number | undefined {
   const found = /^fide-(\d+)$/.exec(id);
   return found ? Number(found[1]) : undefined;
 }
 
 /** The memberships this list knows for a player: by FIDE number, or by name where it has none. */
-export function listedClubs(player: Pick<Player, "id" | "name" | "handle">): Membership[] {
+function listedClubs(player: Pick<Player, "id" | "name" | "handle">): Membership[] {
   const fide = fideOf(player.id);
   const name = folded(player.name ?? player.handle);
   return CHESS_MEMBERS.filter((m) => (m.fide && fide ? m.fide === fide : folded(m.name) === name));

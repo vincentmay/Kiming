@@ -23,9 +23,9 @@ import { HOUR } from "../days.ts";
 
 export const API = "https://api.start.gg/gql/alpha";
 /** Rocket League's id among start.gg's videogames. */
-export const ROCKET_LEAGUE = 14;
+const ROCKET_LEAGUE = 14;
 /** Sets asked for in one request: each brings its two slots and up to seven games. */
-export const SETS_PER_PAGE = 30;
+const SETS_PER_PAGE = 30;
 
 /** The Rocket League tournaments of a stretch of days, with their Rocket League events. */
 export const TOURNAMENTS_QUERY = `query RocketLeague($page: Int!, $after: Timestamp!, $before: Timestamp!, $name: String) {
@@ -57,7 +57,7 @@ export const SETS_QUERY = `query Sets($id: ID!, $page: Int!, $filters: SetFilter
   }
 }`;
 
-export interface SggEventRef {
+interface SggEventRef {
   id: number;
   name: string;
   slug: string;
@@ -83,7 +83,7 @@ export interface SggTournament {
   events?: SggEventRef[] | null;
 }
 
-export interface SggPhase {
+interface SggPhase {
   id: number;
   name: string;
   phaseOrder?: number | null;
@@ -91,7 +91,7 @@ export interface SggPhase {
   bracketType?: string | null;
 }
 
-export interface SggSlot {
+interface SggSlot {
   entrant?: { id: number; name: string } | null;
   /** The games the entrant won in the set; -1 where it was disqualified. */
   standing?: { stats?: { score?: { value?: number | null } | null } | null } | null;
@@ -102,7 +102,7 @@ export interface SggSlot {
   prereqPlacement?: number | null;
 }
 
-export interface SggGame {
+interface SggGame {
   orderNum: number;
   winnerId?: number | null;
   /** Goals, where the teams reported them, of the set's first and second slot. */
@@ -277,7 +277,7 @@ export function knownTeam(name: string, teams: KnownTeam[]): KnownTeam | undefin
 }
 
 /** A team only start.gg knows, by its name, so that the same name is one team across events. */
-export function teamIdOf(name: string): string {
+function teamIdOf(name: string): string {
   return `sgg-team-${plain(name) || "unknown"}`;
 }
 
@@ -398,7 +398,7 @@ export function pairSets(
   return [...taken.values()].map(({ set, match, flip }) => ({ set, match, flip }));
 }
 
-export interface ScoreFill {
+interface ScoreFill {
   key: string;
   games: { index: number; winner: number; scores: number[] }[];
   /** The set's recording, for the match's first game. */
@@ -469,7 +469,7 @@ export function sameEvent(
 
 // ---- Events made from start.gg ----
 
-export interface MappedEvent {
+interface MappedEvent {
   tournament: Tournament;
   /** Teams only start.gg knows; those Kiming has keep their own record. */
   competitors: Team[];
@@ -732,7 +732,7 @@ export function mapEvent(
 // ---- Results for Kiming's ratings (docs/research/RATINGS.md §15) ----
 
 /** Entrants asked for in one request: each brings its players, four or five at most. */
-export const ENTRANTS_PER_PAGE = 50;
+const ENTRANTS_PER_PAGE = 50;
 
 /** One page of an event's entrants with their players, read once an event is over. */
 export const ENTRANTS_QUERY = `query Entrants($id: ID!, $page: Int!) {
@@ -763,7 +763,7 @@ export interface RosterTeam {
 }
 
 /** A handle as typed without marks, case or anything but letters and digits: "Rw9." is "rw9". */
-export function plainTag(tag: string): string {
+function plainTag(tag: string): string {
   return tag
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -772,7 +772,7 @@ export function plainTag(tag: string): string {
 }
 
 /** Players of a team who must be among an entrant's for the two to be one team. */
-export const SHARED_PLAYERS = 2;
+const SHARED_PLAYERS = 2;
 
 /**
  * The PandaScore team an entrant is, where the evidence is strong: the same name (as
@@ -809,7 +809,7 @@ export function sideKeyOf(entrant: SggEntrant, teams: RosterTeam[]): string | un
 }
 
 /** A finished set as Kiming's `results` keeps it, credited to start.gg. */
-export interface SggResult {
+interface SggResult {
   key: string;
   game: "rocket-league";
   at: number;

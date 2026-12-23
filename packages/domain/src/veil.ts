@@ -92,7 +92,7 @@ export function openAt(matches: Match[], mark: Pick<Mark, "kind" | "id">, now: s
 }
 
 /** The world as the viewer sees it, and why each match in it is kept back. */
-export interface Veiled {
+interface Veiled {
   world: World;
   /**
    * Every match kept back, with the matches marked that keep it back: itself where it is marked,

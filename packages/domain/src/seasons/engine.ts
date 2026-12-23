@@ -28,7 +28,7 @@ export interface Fixture {
 }
 
 /** Where a team stands against the cut of a table still being played. */
-export type Standing =
+type Standing =
   /** No result left to play can keep it from the places that lead on. */
   | { kind: "qualified" }
   /** It cannot reach the last place that leads on, even level with it. */
@@ -168,7 +168,7 @@ export function finalStatuses(
 }
 
 /** A small, repeatable source of chance, so that a page and a test see the same numbers. */
-export function seeded(seed: number): () => number {
+function seeded(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

@@ -117,7 +117,7 @@ const FIRST = Date.UTC(2019, 0, 5);
 const MAP = 4;
 
 /** An invented series as the ratings read it, with the names the teams played under. */
-export type SampleSeries = SeriesPlayed & { names: [string, string] };
+type SampleSeries = SeriesPlayed & { names: [string, string] };
 
 /**
  * What the sample's CS2 table shows of Kiming Rating v2's table rules (RATINGS-V2.md §11.3), so

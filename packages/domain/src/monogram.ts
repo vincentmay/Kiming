@@ -10,7 +10,7 @@ import { atLuminance, contrast, rgbOf } from "./signature.ts";
  * guideline for small text), whatever the colour: a pale yellow pair gives a deep ochre disc, a
  * dark navy one a navy disc a little lighter at the top.
  */
-export interface Monogram {
+interface Monogram {
   /** The colour at the top of the disc and at the bottom. */
   top: string;
   bottom: string;

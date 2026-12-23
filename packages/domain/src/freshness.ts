@@ -60,9 +60,9 @@ export function nextBucketAt(now: number): number {
  * Events read at once: those that ended within these weeks, or have not. Older ones are kept in
  * the store for good, and read by the page that shows one.
  */
-export const EVENT_WEEKS = 60 * DAY;
+const EVENT_WEEKS = 60 * DAY;
 /** How far back the matches read at once reach. */
-export const MATCH_WEEKS = 45 * DAY;
+const MATCH_WEEKS = 45 * DAY;
 
 /** The first day whose events are read at once: the same all day, so that everyone asks alike. */
 export function eventsSince(now: number): string {
@@ -283,7 +283,7 @@ const PER_GAME: Record<DisciplineId, number> = {
 const HELD_UP = 3 * HOUR;
 
 /** The longest a match can be under way from its latest start, by game and length. */
-export function longestRun(discipline: DisciplineId, bestOf: number): number {
+function longestRun(discipline: DisciplineId, bestOf: number): number {
   // Chess counts from the game being played: the games of a long match are days apart.
   const games = discipline === "chess" ? 1 : Math.max(1, bestOf);
   return games * PER_GAME[discipline] + HELD_UP;

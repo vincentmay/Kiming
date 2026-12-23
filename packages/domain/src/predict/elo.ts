@@ -16,7 +16,7 @@
 
 import type { SeriesPlayed } from "./strength.ts";
 
-export interface EloOptions {
+interface EloOptions {
   /** Points a player moves per map at a surprise of one (RATINGS-V2.md §4.10.3: 24 in every game). */
   k: number;
   /** Where a player never seen starts. */

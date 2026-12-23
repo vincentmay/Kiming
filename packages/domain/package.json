@@ -14,7 +14,7 @@
     "./seasons": "./src/seasons/index.ts",
     "./organizers": "./src/organizers.ts",
     "./veil": "./src/veil.ts",
-    "./seo": "./src/seo.ts",
+    "./seo": "./src/seo/index.ts",
     "./share": "./src/share.ts",
     "./freshness": "./src/freshness.ts",
     "./sample": "./src/sample/index.ts",

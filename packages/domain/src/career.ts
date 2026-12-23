@@ -374,7 +374,7 @@ export function ownEvents(
 }
 
 /** One player of a team at one event, as the event's own games show them. */
-export interface EventPlayer {
+interface EventPlayer {
   /** Kiming's id, where it knows the player; otherwise the source's name in `handle`. */
   playerId?: string;
   handle?: string;

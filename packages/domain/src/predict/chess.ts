@@ -32,7 +32,7 @@ export const CHESS_MODEL = {
   drawSpeed: { standard: 0, rapid: -0.26, blitz: -0.52 } as Record<Speed, number>,
 };
 
-export interface ChessOutcome {
+interface ChessOutcome {
   /** For the player with White. */
   win: number;
   draw: number;

@@ -7,7 +7,8 @@
  * worked out once a day. Nothing a model is asked about has been shown to it.
  */
 
-import { winChance, type Glicko } from "../../../packages/domain/src/rating.ts";
+import type { Glicko } from "../../../packages/domain/src/rating.ts";
+import { winChance } from "./glicko.ts";
 import { overStrength } from "../../../packages/domain/src/predict/forecast.ts";
 import { type LadderOptions, MapLadder } from "./ladder.ts";
 import { seriesOutcome } from "../../../packages/domain/src/predict/series.ts";
@@ -102,10 +103,10 @@ function feed(ladder: MapLadder, day: readonly Res[]) {
 }
 
 /**
- * M0, what the site does now (`rating.ts`): Glicko-2 on whole series in weekly periods, the
+ * M0, what the site did before Kiming's strengths: Glicko-2 on whole series in weekly periods, the
  * chance from `winChance`, shown only when both deviations are under 110 and both teams played
- * within 180 days. The ladder below with these options does the same sums as `rating.ts`'s
- * `Ladder` (checked in `check.ts`).
+ * within 180 days. The ladder below with these options does the same sums as
+ * the site's did.
  */
 export function production(): Model {
   const ladder = new MapLadder({

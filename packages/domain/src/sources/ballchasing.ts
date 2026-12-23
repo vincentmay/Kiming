@@ -25,12 +25,12 @@ export interface BcGroup {
   created?: string;
 }
 
-export interface BcPlayerRef {
+interface BcPlayerRef {
   name: string;
 }
 
 /** One side of a replay as the lists give it. */
-export interface BcSide {
+interface BcSide {
   name?: string | null;
   goals?: number | null;
   players?: BcPlayerRef[] | null;
@@ -50,7 +50,7 @@ export interface BcReplaySummary {
   orange?: BcSide | null;
 }
 
-export interface BcPlayerStats extends BcPlayerRef {
+interface BcPlayerStats extends BcPlayerRef {
   stats?: {
     core?: {
       goals?: number;
@@ -66,7 +66,7 @@ export interface BcPlayerStats extends BcPlayerRef {
 }
 
 /** One side of a replay read whole: its players' statistics, and the side's own. */
-export interface BcTeam extends Omit<BcSide, "players"> {
+interface BcTeam extends Omit<BcSide, "players"> {
   players?: BcPlayerStats[] | null;
   stats?: { core?: { goals?: number } } | null;
 }

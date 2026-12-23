@@ -91,7 +91,7 @@ export function chanceOf(a: Rated, b: Rated, bestOf: number, now: number): Forec
  * A team Kiming has never rated, as a match's page stands it in: where the teams of the event's
  * tier stand (`middle`), as unsure as a newcomer is (RATINGS.md §4.6).
  */
-export function newcomerOf(team: string, game: Rated["game"], middle: number, now: number): Rated {
+function newcomerOf(team: string, game: Rated["game"], middle: number, now: number): Rated {
   return {
     team,
     game,
@@ -105,7 +105,7 @@ export function newcomerOf(team: string, game: Rated["game"], middle: number, no
 }
 
 /** A team match's chance as its page works it out, with the two sides it was worked out from. */
-export interface TeamChance {
+interface TeamChance {
   forecast: Forecast;
   sides: [Rated, Rated];
   /** Which sides were stood in for by their tier's middle. */

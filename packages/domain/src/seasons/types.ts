@@ -11,7 +11,7 @@ import type { DisciplineId } from "../model.ts";
  */
 
 /** Where a rule was read, and how sure it is. */
-export interface Sourced {
+interface Sourced {
   /** The page the rule was read from. */
   source: string;
   /** Set where the rule could not be confirmed: what is unsure, in a few words. */

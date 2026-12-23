@@ -106,7 +106,7 @@ that shrinks with games and grows with time away. Glicko-2
 into rating periods and all of a period's games are rated against the ratings as they stood at
 its start. Glicko-2 assumes a rating period holds "at least 10–15 games" per player and that
 results are only win, draw or loss. It is a _filter_: it carries a rating forward and never
-revisits a past result. This is what Kiming runs today (`rating.ts`), with one series as one game
+revisits a past result. This is what Kiming ran before the study, with one series as one game
 and a calendar week as a period.
 
 ### 2.3 Bradley–Terry

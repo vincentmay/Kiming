@@ -57,7 +57,7 @@ export function stepByRef(
 }
 
 /** A board by `season/board`, with the season it belongs to. */
-export function boardByRef(
+function boardByRef(
   ref: string,
   seasons: readonly Season[] = SEASONS,
 ): { season: Season; board: Board } | undefined {

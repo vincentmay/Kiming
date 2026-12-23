@@ -33,7 +33,7 @@ async function fetchAll(card: ShareCard, fetched: Fetched): Promise<Map<string, 
 /**
  * Pictures drawn by one run, at most, and how long it may take, well under an action's limit.
  * These are what bounds everything about the pictures: with a run every four hours (`crons.ts`)
- * and `EXPIRES`, some 620 of them in the bucket at any time, about 0.05 GB; and a month of them
+ * and the twelve days each is kept, some 620 of them in the bucket at any time, about 0.05 GB; and a month of them
  * is about 1,500 writes there, and 0.12 GB sent out by the backend.
  */
 const MOST = { matches: 5, pages: 3 } as const;

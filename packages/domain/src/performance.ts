@@ -41,7 +41,7 @@ export const WINDOW_DAYS = 365;
 /** Maps in a role and level before a player's statistics are shown (D7). */
 export const MIN_MAPS = 30;
 /** Players with `MIN_MAPS` in a role and level before anyone in it is compared. */
-export const POOL = 10;
+const POOL = 10;
 /** A Dota 2 player's role is the position played most once they have this many maps. */
 const SETTLE = 5;
 
@@ -91,7 +91,7 @@ export type MeasureKey =
   | "xp10Diff"
   | "lh10Diff";
 
-export interface Measure {
+interface Measure {
   key: MeasureKey;
   /** What the screens call it, per game. */
   label: Record<PerfGame, string>;

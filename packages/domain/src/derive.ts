@@ -279,7 +279,7 @@ function isDefined<T>(v: T | undefined): v is T {
   return v !== undefined;
 }
 
-export function byTime(a: Match, b: Match): number {
+function byTime(a: Match, b: Match): number {
   return a.scheduledAt.localeCompare(b.scheduledAt);
 }
 
@@ -407,7 +407,7 @@ export function formatPoints(n: number): string {
   return whole === 0 ? "½" : `${whole}½`;
 }
 
-export interface SwissRecord {
+interface SwissRecord {
   competitorId: string;
   wins: number;
   losses: number;
@@ -453,7 +453,7 @@ export function swissRecords(atlas: Atlas, stage: Stage, seeds: string[]): Swiss
   );
 }
 
-export interface Standing {
+interface Standing {
   competitorId: string;
   played: number;
   points: number;
@@ -551,7 +551,7 @@ export function form(
     });
 }
 
-export interface PlayerTotals {
+interface PlayerTotals {
   games: number;
   kills: number;
   deaths: number;
@@ -603,7 +603,7 @@ function rocketTotals(lines: PlayerLine[]): Partial<PlayerTotals> {
   };
 }
 
-export type TournamentStatus = "upcoming" | "live" | "completed";
+type TournamentStatus = "upcoming" | "live" | "completed";
 
 export function tournamentStatus(atlas: Atlas, t: Tournament, now: number): TournamentStatus {
   const start = Date.parse(`${t.start}T00:00:00Z`);

@@ -43,7 +43,7 @@ export interface NadeoCompetition {
   clubId?: number | null;
 }
 
-export interface NadeoChallenge {
+interface NadeoChallenge {
   id: number;
   name: string;
   startDate: number;
@@ -546,7 +546,7 @@ export function plainName(name: string): string {
  * Kiming's tier for each: the main events A, their weekly league days and open qualifiers B,
  * the league's lower division C.
  */
-export const PRO_EVENTS: { pattern: RegExp; tier: Tournament["tier"]; organizer: string }[] = [
+const PRO_EVENTS: { pattern: RegExp; tier: Tournament["tier"]; organizer: string }[] = [
   { pattern: /^overdrive\b.*\b(major|playoffs?)\b/i, tier: "A", organizer: "OverDrive" },
   { pattern: /^odl\b.*\b(div(ision)? ?2|promos?)\b/i, tier: "C", organizer: "OverDrive" },
   { pattern: /^(overdrive|odl)\b/i, tier: "B", organizer: "OverDrive" },
@@ -580,7 +580,7 @@ export interface TmioPlayer {
   zone?: TmioZone;
 }
 
-export interface TmioZone {
+interface TmioZone {
   name: string;
   flag?: string;
   parent?: TmioZone;

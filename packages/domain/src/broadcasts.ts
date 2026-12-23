@@ -54,7 +54,7 @@ function pathOf(url: string): string[] {
 }
 
 /** A YouTube video's id, where the address is one video (live or not) and not a channel. */
-export function youtubeVideo(url: string): string | undefined {
+function youtubeVideo(url: string): string | undefined {
   if (platformOf(url) !== "youtube") return undefined;
   try {
     const u = new URL(url);
@@ -205,7 +205,7 @@ export function vodsOf(game: Pick<GameResult, "vods">, prefer?: string): Recordi
 }
 
 /** What "watch it again" opens: a recording, never a channel. */
-export type Replay =
+type Replay =
   | { kind: "recording"; recording: Recording; game: number }
   | { kind: "page"; broadcast: Broadcast };
 
@@ -295,7 +295,7 @@ export function recordingOf(
 }
 
 /** A player to put in the page: its address, and the narrowest it may be drawn. */
-export interface Embed {
+interface Embed {
   src: string;
   /** Twitch asks that its player be at least 400 by 300; narrower, it is opened on Twitch. */
   minWidth?: number;

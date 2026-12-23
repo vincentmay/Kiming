@@ -1,6 +1,6 @@
 import type { Match, Round, Stage, Tournament } from "../model.ts";
 
-export type Shape = "tree" | "records" | "table" | "duel" | "heats" | "list";
+type Shape = "tree" | "records" | "table" | "duel" | "heats" | "list";
 
 export interface Fate {
   state: "through" | "out" | "in" | "won";
