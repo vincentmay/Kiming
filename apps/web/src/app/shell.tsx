@@ -1,4 +1,3 @@
-import type { Atlas } from "@bearing/domain";
 import {
   Link,
   Outlet,
@@ -8,10 +7,9 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { CalendarDays, Radio, Search, Star, Trophy } from "lucide-react";
-import { useBackCloses } from "~/ui/back-closes";
 import {
-  type ReactNode,
   createContext,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -20,23 +18,26 @@ import {
   useRef,
   useState,
 } from "react";
-import { usePrefs } from "~/viewer/prefs";
-import { forYou, gamesOf, liveNow } from "~/view/live";
-import { useSamplePlayer } from "./sample-player";
-import { storedFollows } from "~/viewer/follows";
+import type { Atlas } from "@bearing/domain";
 import { useAtlas } from "~/data/world/atlas";
-import { PLACES, homeOf, moveOf, placeOf } from "./moves";
-import { sayHead } from "~/view/head";
-import { useTrail } from "~/view/trail";
+import { WatchDock } from "~/parts/streams/player";
 import { FinderOver } from "~/screens/search/finder";
-import { WatchDock } from "~/parts/streams/streams";
-import { welcomed } from "~/viewer/welcomed";
-import { ScoresPill } from "./scores-pill";
-import { Invitations } from "./invitations";
 import { Farewell } from "~/screens/settings/delete-account";
+import { useBackCloses } from "~/ui/back-closes";
+import { BarSlot } from "~/ui/bar-slot";
 import { Logo } from "~/ui/logo";
-import { AccountLink } from "./account-link";
 import { Waiting } from "~/ui/waiting";
+import { sayHead } from "~/view/head";
+import { forYou, gamesOf, liveNow } from "~/view/live";
+import { useTrail } from "~/view/trail";
+import { storedFollows } from "~/viewer/follows";
+import { usePrefs } from "~/viewer/prefs";
+import { welcomed } from "~/viewer/welcomed";
+import { AccountLink } from "./account-link";
+import { Invitations } from "./invitations";
+import { homeOf, moveOf, placeOf, PLACES } from "./moves";
+import { useSamplePlayer } from "./sample-player";
+import { ScoresPill } from "./scores-pill";
 
 const TABS = [
   { to: "/", label: "Live", icon: Radio },
@@ -68,21 +69,11 @@ export function useFind(): () => void {
 const tabOf = placeOf;
 
 /**
- * The place in the top bar where a page further in puts its way back, on a phone: there the bar
- * stays at the top of the screen, so the way back is always a thumb away, as in any app. With
- * room, the way back stays at the top of the page.
- */
-const BarSlot = createContext<HTMLElement | null>(null);
-
-export function useBarSlot(): HTMLElement | null {
-  return useContext(BarSlot);
-}
-
-/**
  * Each tab is kept as it was left, as the tabs of an app are: how far down it was scrolled and
  * what it showed (the day of the schedule). Kept for as long as the page is open.
  */
 const kept = new Map<string, { href: string; y: number }>();
+
 /** The tab being returned to, whose place is put back once it stands. */
 let returning: string | null = null;
 

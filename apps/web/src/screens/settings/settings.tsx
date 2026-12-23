@@ -23,13 +23,14 @@ import {
 } from "~/viewer/prefs";
 import { pinned, useMinute } from "~/data/clock";
 import { useAtlas } from "~/data/world/atlas";
-import { Switch, kindsFor } from "~/parts/alerts/alerts";
+import { Switch } from "~/ui/switch";
+import { kindsFor } from "~/parts/alerts/kinds";
 import { DeleteAccountRow } from "./delete-account";
-import { HomeScreenSteps } from "~/app/invitations";
-import { SCORES, TEAMS } from "~/app/scores-pill";
+import { HomeScreenSteps } from "~/parts/home-screen-steps";
+import { SCORES, TEAMS } from "~/viewer/hiding-choices";
 import { LegalLinks } from "~/screens/legal/legal";
 import { Sheet } from "~/ui/sheet";
-import { Back, NoData } from "~/parts/links";
+import { Back, NoData } from "~/parts/back";
 import { CardSky } from "~/ui/sky/sky";
 import { useTimes } from "~/view/time";
 import { Segmented } from "~/ui/segmented";

@@ -34,7 +34,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useInAddress } from "~/parts/rows/match-row";
+import { useInAddress } from "~/ui/in-address";
 import { useGameJudgements, useJudgement } from "~/data/engine";
 import { type Key, depthOf, useIndexes, useNovelty, useSelfRef } from "~/data/positions";
 import { BOARDS, PIECES, setPrefs, usePrefs } from "~/viewer/prefs";
@@ -44,7 +44,8 @@ import { Flag } from "~/parts/marks/flag";
 import { fact, Meta } from "~/ui/facts";
 import { Ping } from "~/ui/ping";
 import { Board, type Shape, type Verdict } from "./board";
-import { Explorer, refKey } from "./explorer";
+import { Explorer } from "./explorer";
+import { refKey } from "./position-games";
 import { MARKS, chances, clock, markOf, openingName, said, written } from "./judge";
 import { follow, taken } from "./men";
 

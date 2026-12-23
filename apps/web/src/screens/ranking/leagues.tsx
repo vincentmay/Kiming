@@ -8,8 +8,9 @@ import {
   useTopLeagues,
   useTopRatings,
 } from "~/data/ratings";
-import { useWide } from "~/view/board";
-import { useFold, usePickInSight } from "~/parts/rows/match-row";
+import { useWide } from "~/ui/wide";
+import { useFold } from "~/ui/kept";
+import { usePickInSight } from "~/ui/tabs";
 
 /** Where the best-known leagues are played: a letter code says it to nobody new. */
 const REGION: Record<string, string> = {

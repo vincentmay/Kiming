@@ -1,31 +1,19 @@
-import { type Bucket, type Match, type Pool, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, Check, X } from "lucide-react";
-import { scoreLine } from "~/view/live";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Board } from "~/view/board";
-import { sideOf } from "~/view/side";
+import { useLayoutEffect, useRef, useState } from "react";
+import { type Bucket, type Match, type Pool, winnerOf } from "@bearing/domain";
 import { Disc } from "~/parts/marks/disc";
 import { Later, revealed } from "~/parts/score/score";
 import { Ping } from "~/ui/ping";
 import { Tick } from "~/ui/tick";
-
-/** The width an element has been given, kept up to date. Zero until it has been measured. */
-export function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const watch = new ResizeObserver(() => setWidth(el.clientWidth));
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [ref]);
-  return width;
-}
+import { useWidth } from "~/ui/width";
+import type { Board } from "~/view/board";
+import { scoreLine } from "~/view/live";
+import { sideOf } from "~/view/side";
 
 /** The narrowest a round's column gets before the grid is moved sideways instead. */
 const COLUMN = 150;
+
 const GAP = 10;
 
 /**

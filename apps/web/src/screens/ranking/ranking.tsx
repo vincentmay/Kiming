@@ -14,13 +14,15 @@ import {
 import type { Board } from "~/view/board";
 import { useBoard } from "~/view/board";
 import { groupName, isRated, useLeagueNames, useRatings, useTopLeagues } from "~/data/ratings";
-import { Mark, Spark, nameOfPlace } from "~/parts/ratings/places";
+import { Mark, nameOfPlace } from "~/parts/ratings/places";
+import { Spark } from "~/parts/ratings/spark";
 import { AboutRatings } from "~/parts/ratings/about";
 import { LeaguePicks, regionOf } from "./leagues";
 import { useRatingsManifest } from "~/data/rating-history";
-import { Back, Go } from "~/parts/links";
+import { Back } from "~/parts/back";
+import { Go } from "~/parts/go";
 import { gamesOf } from "~/view/live";
-import { usePickInSight } from "~/parts/rows/match-row";
+import { usePickInSight } from "~/ui/tabs";
 import { CardSky } from "~/ui/sky/sky";
 import { MyGamesButton, useGame } from "~/parts/game-picks";
 import {

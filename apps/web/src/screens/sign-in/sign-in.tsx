@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { SignInForm } from "~/viewer/account/sign-in-form";
 import { useAccount } from "~/viewer/account/account";
 import type { Reason } from "~/viewer/invite";
-import { useWide } from "~/view/board";
+import { useWide } from "~/ui/wide";
 import { Logo } from "~/ui/logo";
 import { SkyScene } from "~/ui/sky/sky";
 import { GameIcon } from "~/parts/marks/game";

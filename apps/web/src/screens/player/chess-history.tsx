@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { hintGame, roundWord, shownName, usePlayerHistory } from "~/data/history";
 import { fideSide } from "~/screens/schedule/schedule";
 import { Sheet } from "~/ui/sheet";
-import { useKeptValue } from "~/parts/rows/match-row";
+import { useKeptValue } from "~/ui/kept";
 import { Disc } from "~/parts/marks/disc";
 import { Segmented } from "~/ui/segmented";
 

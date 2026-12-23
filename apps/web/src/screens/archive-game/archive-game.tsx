@@ -7,10 +7,10 @@ import { roundWord, shownName, useArchivedGame, usePerson } from "~/data/history
 import { ChessGame, type Seat } from "~/parts/chess/game";
 import { Meetings } from "~/parts/chess/meetings";
 import { HistoryCredit, MARKED, eventName, longDay } from "~/screens/player/chess-history";
-import { refKey } from "~/parts/chess/explorer";
+import { refKey } from "~/parts/chess/position-games";
 import { fideSide } from "~/screens/schedule/schedule";
-import { Back } from "~/parts/links";
-import { useInAddress } from "~/parts/rows/match-row";
+import { Back } from "~/parts/back";
+import { useInAddress } from "~/ui/in-address";
 import { CardSky } from "~/ui/sky/sky";
 import { Disc } from "~/parts/marks/disc";
 import { fact, Meta } from "~/ui/facts";

@@ -9,7 +9,7 @@ import { useWrittenGame } from "~/data/chess-live";
 import { ChessGame, type Seat } from "~/parts/chess/game";
 import { openingName } from "~/parts/chess/judge";
 import { SeriesTable } from "~/parts/chess/series";
-import { useInAddress } from "~/parts/rows/match-row";
+import { useInAddress } from "~/ui/in-address";
 import { Meta, fact } from "~/ui/facts";
 
 /**

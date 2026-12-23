@@ -1,163 +1,31 @@
-import { formatPoints, seriesScore, winnerOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight, Eye, LayoutGrid, Rows3, Star, Zap } from "lucide-react";
-import { type PointerEvent, type ReactNode, useSyncExternalStore } from "react";
-import { nameSides, prefsNow, usePrefs } from "~/viewer/prefs";
-import type { Board } from "~/view/board";
-import { MainWatch, type Watching, offersWatch, watch as play } from "~/parts/streams/streams";
-import { Go } from "~/parts/links";
-import type { MatchView } from "~/view/match";
-import type { SideView } from "~/view/side";
-import { roundNamed } from "~/view/rounds";
-import { CardSky, light } from "~/ui/sky/sky";
-import { said } from "~/parts/chess/judge";
-import { until } from "~/view/time";
-import { usePrevious } from "~/view/trail";
-import { timeControlOf } from "~/screens/match/match";
-import { MatchCalendar } from "~/parts/alerts/calendar";
-import { MatchNotify } from "~/parts/alerts/alerts";
+import { ArrowRight, ChevronRight, LayoutGrid, Rows3, Star, Zap } from "lucide-react";
+import type { ReactNode } from "react";
+import { winnerOf } from "@bearing/domain";
+import { MatchCalendar } from "~/parts/alerts/match-calendar";
+import { MatchNotify } from "~/parts/alerts/match-notify";
+import { Go } from "~/parts/go";
 import { Disc } from "~/parts/marks/disc";
 import { EventMark } from "~/parts/marks/event";
+import { revealed, Score } from "~/parts/score/score";
+import { MainWatch } from "~/parts/streams/main-watch";
+import { watch as play, type Watching } from "~/parts/streams/playing";
+import { offersWatch } from "~/parts/streams/stream";
+import { timeControlOf } from "~/screens/match/match";
 import { fact, type FactIn, Meta } from "~/ui/facts";
-import { Later, revealed, Score } from "~/parts/score/score";
 import { Ping } from "~/ui/ping";
-import { Tick } from "~/ui/tick";
+import { CardSky, light } from "~/ui/sky/sky";
 import { TopCard } from "~/ui/sky/top-card";
-
-const ROOM = "(min-width: 1100px) and (min-height: 720px)";
-
-/** True when the window has room for the large card: wide enough, and not short. */
-export function useRoom(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      const query = window.matchMedia(ROOM);
-      query.addEventListener("change", listener);
-      return () => query.removeEventListener("change", listener);
-    },
-    () => window.matchMedia(ROOM).matches,
-    () => false,
-  );
-}
-
-/**
- * How far ahead the first side is, from -1 to 1: the series first, then the game being played.
- * It decides how much of the card's sky each side's colour takes.
- */
-export function leadOf(view: MatchView): number {
-  const { match, game } = view;
-  if (view.solo || view.sides.length !== 2) return 0;
-  const series = seriesScore(match);
-  const need = Math.max(1, Math.ceil(match.bestOf / 2));
-  let lead = ((series[0] ?? 0) - (series[1] ?? 0)) / need;
-  const [a, b] = game?.scores ?? [];
-  if (a !== undefined && b !== undefined && a + b > 0) {
-    // A map to thirteen, a game of goals, a fight in kills: how far apart they are in it.
-    const most = view.discipline.id === "cs2" ? 13 : Math.max(a, b, 4);
-    lead += ((a - b) / most) * 0.5;
-  }
-  return Math.max(-1, Math.min(1, lead));
-}
-
-/** How far a side's colour reaches and how strong it is, as factors of the card's own measure. */
-function lights(view: MatchView): [[number, number], [number, number]] {
-  const status = view.match.status;
-  if (status === "finished") {
-    const w = winnerOf(view.match);
-    if (w === 0)
-      return [
-        [1.15, 1],
-        [0.6, 0.16],
-      ];
-    if (w === 1)
-      return [
-        [0.6, 0.16],
-        [1.15, 1],
-      ];
-    return [
-      [0.8, 0.5],
-      [0.8, 0.5],
-    ];
-  }
-  if (status === "live") {
-    const lead = leadOf(view);
-    return [
-      [1 + 0.24 * lead, 0.8 + 0.2 * lead],
-      [1 - 0.24 * lead, 0.8 - 0.2 * lead],
-    ];
-  }
-  // Before the start both wait.
-  return [
-    [0.8, 0.5],
-    [0.8, 0.5],
-  ];
-}
-
-/**
- * The colour a side gives the sky. A player's own signature, since in chess a side's colour is
- * that of its pieces; a team's own colour, even one too pale or too dark to draw on the page's
- * ground, since the sky is neither.
- */
-function toneOf(board: Board, side: SideView): string | undefined {
-  const c = side.id ? board.atlas.competitor(side.id) : undefined;
-  if (c?.kind === "player") return board.atlas.signature(c).primary;
-  const own = c?.colors?.primary;
-  if (own?.startsWith("#")) return own;
-  return side.color.startsWith("#") ? side.color : undefined;
-}
-
-/**
- * The light each of a match's two sides gives the sky of a card it is drawn on (`CardSky`):
- * its colour, as far and as strong as the match stands for it. To spread on the side's mark.
- */
-export function sideLights(
-  view: MatchView,
-  board: Board,
-  reach = 560,
-): [{ "data-light"?: string }, { "data-light"?: string }] {
-  const [a, b] = view.sides;
-  const [la, lb] = lights(view);
-  return [
-    a ? light(toneOf(board, a), reach * la[0], la[1]) : {},
-    b ? light(toneOf(board, b), reach * lb[0], lb[1]) : {},
-  ];
-}
-
-/** The state of a match as a small tag: live, starting within the hour, later, or over. */
-export function StateTag({ view, now }: { view: MatchView; now: number }) {
-  const { match } = view;
-  if (view.live)
-    return (
-      <span className="bx-tag">
-        <Ping />
-        Live
-      </span>
-    );
-  // "Ended", not "Final": a final is a round of an event.
-  if (match.status === "finished")
-    return (
-      <span className="bx-tag" data-k="done">
-        Ended
-      </span>
-    );
-  if (match.withdrawn)
-    return (
-      <span className="bx-tag" data-k="done">
-        Withdrawn
-      </span>
-    );
-  if (match.lapsed)
-    return (
-      <span className="bx-tag" data-k="done">
-        Result pending
-      </span>
-    );
-  const soon = Date.parse(match.scheduledAt) - now < 60 * 60_000;
-  return (
-    <span className="bx-tag" data-k={soon ? "soon" : "later"}>
-      {view.resumes ? "Continues" : "Starts"} {until(match.scheduledAt, now)}
-    </span>
-  );
-}
+import { Tick } from "~/ui/tick";
+import type { Board } from "~/view/board";
+import type { MatchView } from "~/view/match";
+import type { SideView } from "~/view/side";
+import { usePrevious } from "~/view/trail";
+import { usePrefs } from "~/viewer/prefs";
+import { chessNow, cupNow, figure } from "./figure";
+import { glow, lights, toneOf } from "./lights";
+import { ShowTeams } from "./show-teams";
+import { StateTag } from "./state-tag";
 
 /** The maps or games of the series, as small chips: what is done, what is on, what may come. */
 function Chips({ view }: { view: MatchView }) {
@@ -186,93 +54,6 @@ function Chips({ view }: { view: MatchView }) {
       })}
     </div>
   );
-}
-
-/** A single game of chess being played: the game itself is the match. */
-function chessNow(view: MatchView) {
-  const { match, game } = view;
-  if (view.discipline.id !== "chess" || match.bestOf > 1 || !game?.chess) return undefined;
-  // The moves played say whose turn it is, as the board and its list show; the position a
-  // source sends can lag a move behind them.
-  const played = game.moves?.length;
-  const black = played ? played % 2 === 1 : game.chess.fen.split(" ")[1] === "b";
-  // Without the engine nothing judges: not the board, and not the card over it.
-  const pawns = prefsNow().engine ? (game.chess.eval ?? game.evals?.at(-1)) : undefined;
-  return {
-    toMove: `${black ? "Black" : "White"} to move`,
-    better: pawns === undefined ? undefined : said(pawns),
-    move: `Move ${played ? Math.floor(played / 2) + 1 : game.chess.move}`,
-  };
-}
-
-/**
- * On a match's own page the large figure is always the series (maps or games won), whatever the
- * game; the one being played is said under it in words. A single game leads with its own state.
- */
-function headOf(view: MatchView, page: boolean): string[] {
-  const { match } = view;
-  if (view.solo || view.sides.length !== 2) return view.headline;
-  const now = page ? chessNow(view) : undefined;
-  if (now) return [now.better && now.better !== "Level" ? now.better : now.toMove];
-  if (!page && !view.live) return view.headline;
-  if (match.bestOf > 1 && view.discipline.id !== "chess")
-    return seriesScore(match).map(formatPoints);
-  return view.headline;
-}
-
-/** The score, the time of the start, or a word, with what kind it is for the size it is set in. */
-function figure(
-  view: MatchView,
-  board: Board,
-  page = false,
-): { kind?: "time" | "words"; node: ReactNode } {
-  const { match } = view;
-  if (match.status === "scheduled" && !view.resumes)
-    return { kind: "time", node: board.times.clock(match.scheduledAt) };
-  // The chess board under this card has the way to show it in its place.
-  if (view.veiled && page && view.discipline.id === "chess" && !view.solo)
-    return { kind: "words", node: "Hidden" };
-  if (view.veiled) return { kind: "words", node: <Later size="l" id={match.id} /> };
-  const head = headOf(view, page);
-  if (head.length === 2) {
-    // While it is played, a number that changes rises into place.
-    const part = (text: string | undefined) => (view.live ? <Tick>{text ?? ""}</Tick> : text);
-    return {
-      node: (
-        <>
-          {part(head[0])}
-          <i>:</i>
-          {part(head[1])}
-        </>
-      ),
-    };
-  }
-  if (page && head !== view.headline) return { kind: "words", node: <Tick>{head[0] ?? ""}</Tick> };
-  return { kind: "words", node: <Score view={view} times={board.times} /> };
-}
-
-/**
- * A cup round of a field being raced, on its own page: who leads and what they need, then the
- * round and how many go through ("Top 2 go to the Semifinals").
- */
-function cupNow(view: MatchView, board: Board): { head: string; line: FactIn[] } | undefined {
-  const { match } = view;
-  const cup = view.game?.cup;
-  const lead = view.standings[0];
-  if (!view.live || view.veiled || !cup || !lead) return undefined;
-  const through = view.tournament.stages.find((s) => s.id === match.stageId)?.rules
-    ?.advancePerMatch;
-  const next = match.next?.winner ? board.atlas.match(match.next.winner) : undefined;
-  const to = next ? roundNamed(board.atlas, next)?.name : undefined;
-  return {
-    head: `${lead.side.name} ${lead.finalist ? "on match point" : "leads"}`,
-    // What match point means stands with the table under it.
-    line: [
-      fact.lead(`${lead.points} points`),
-      `Round ${cup.round}`,
-      through ? `Top ${through} go${through === 1 ? "es" : ""} to the ${to ?? "next round"}` : "",
-    ],
-  };
 }
 
 /**
@@ -336,17 +117,6 @@ function pageUnder(view: MatchView, board: Board): FactIn[] {
     ];
   }
   return [board.times.day(match.scheduledAt, board.now), length];
-}
-
-/**
- * Tells the card where the pointer is, for the light that follows it over the whole card, its
- * buttons included (`.bx-stretch` in the styles).
- */
-function glow(event: PointerEvent<HTMLElement>) {
-  if (event.pointerType !== "mouse") return;
-  const box = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty("--px", `${Math.round(event.clientX - box.left)}px`);
-  event.currentTarget.style.setProperty("--py", `${Math.round(event.clientY - box.top)}px`);
 }
 
 /**
@@ -781,15 +551,5 @@ export function Front({
         </div>
       </div>
     </TopCard>
-  );
-}
-
-/** Where the viewer hides who came through: says who plays, and leaves the score hidden. */
-export function ShowTeams({ id }: { id: string }) {
-  return (
-    <button type="button" className="bx-btn" data-k="quiet" onClick={() => nameSides(id)}>
-      <Eye size={15} aria-hidden />
-      Show who plays
-    </button>
   );
 }

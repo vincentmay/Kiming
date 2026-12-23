@@ -17,7 +17,7 @@ import { Fragment } from "react";
 import { scoreLine } from "~/view/live";
 import type { Board } from "~/view/board";
 import { plainCode } from "~/parts/stages/bracket-feeds";
-import { Go } from "~/parts/links";
+import { Go } from "~/parts/go";
 import { plainName, sideOf } from "~/view/side";
 import { Disc } from "~/parts/marks/disc";
 import { Later } from "~/parts/score/score";

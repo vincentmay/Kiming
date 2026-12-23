@@ -1,12 +1,12 @@
-import type { Atlas, DisciplineId } from "@bearing/domain";
 import { useMemo } from "react";
+import type { Atlas, DisciplineId } from "@bearing/domain";
 import { LISTED_DAYS, type LiveView } from "@bearing/domain/predict";
-import { type ChessLiveTop, useChessLiveTop } from "~/data/live-rating";
 import { type FideTop, useFideTop } from "~/data/fide";
+import { type ChessLiveTop, useChessLiveTop } from "~/data/live-rating";
 import {
-  type TableRated,
   isRated,
   isStrength,
+  type TableRated,
   useGroupRatings,
   useLeagueNames,
   useRatingGroups,
@@ -14,9 +14,16 @@ import {
   useStrengthHistories,
   useTopRatings,
 } from "~/data/ratings";
-import { withheldOf } from "~/viewer/hidden-scores";
 import { useArchived } from "~/data/world/archive";
+import { withheldOf } from "~/viewer/hidden-scores";
 import type { Board } from "./board";
+
+/** Where a team or player stands in its game's ranking, if it is in one. */
+export function rankOf(atlas: Atlas, discipline: string, id: string): number | undefined {
+  const entries = atlas.world.rankings.find((r) => r.discipline === discipline)?.entries ?? [];
+  const at = entries.findIndex((e) => e.competitorId === id);
+  return at < 0 ? undefined : (entries[at]!.rank ?? at + 1);
+}
 
 /**
  * The ranking systems of a game, side by side: Kiming's own rating wherever Kiming rates the
@@ -146,6 +153,7 @@ export function placedOnly(system: System): System {
 export const KIMING_RATING = "Kiming rating";
 
 const NONE: string[] = [];
+
 const DAY_AT_END = /\s*·?\s*(\d{4}-\d{2}-\d{2})$/;
 
 /**
@@ -155,6 +163,7 @@ const DAY_AT_END = /\s*·?\s*(\d{4}-\d{2}-\d{2})$/;
 export function fideAbout(speed: string): string {
   return `FIDE ratings via Lichess, players with a ${speed} game in the last 12 months`;
 }
+
 /** And what stands in for them, before the first lists or without a backend. */
 export const FIDE_EVENTS_ABOUT = "Players in Kiming's recent events, by their FIDE rating";
 

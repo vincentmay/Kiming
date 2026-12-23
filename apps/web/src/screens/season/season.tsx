@@ -61,10 +61,13 @@ import {
 } from "react";
 import { useRatings } from "~/data/ratings";
 import { type SeasonRow, chancesOf, seasonOfTeam, useSeasonBook, useSeasons } from "~/data/seasons";
-import { MatchRow, useFold } from "~/parts/rows/match-row";
-import { type Board, useBoard, useWide } from "~/view/board";
-import { Back, Go } from "~/parts/links";
-import { Nudges, useEdges } from "~/parts/stages/path";
+import { MatchRow } from "~/parts/rows/match-row";
+import { useFold } from "~/ui/kept";
+import { type Board, useBoard } from "~/view/board";
+import { useWide } from "~/ui/wide";
+import { Back } from "~/parts/back";
+import { Go } from "~/parts/go";
+import { Nudges, useEdges } from "~/ui/edges";
 import { plainName, sideOf, standIn } from "~/view/side";
 import { orgById, orgIdOfName } from "~/view/orgs";
 import { PoolDrawing } from "~/parts/stages/pool";

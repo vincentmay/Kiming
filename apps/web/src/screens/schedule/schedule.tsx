@@ -27,7 +27,7 @@ import {
   useState,
 } from "react";
 import { usePrefs } from "~/viewer/prefs";
-import { FollowAlerts } from "~/parts/alerts/alerts";
+import { FollowAlerts } from "~/parts/alerts/follow-alerts";
 import {
   type Listed,
   bundle,
@@ -38,17 +38,21 @@ import {
   upcomingForYou,
 } from "~/view/live";
 import { useMoves } from "~/data/rosters";
-import { FollowingExtras, Subscribe } from "~/parts/alerts/calendar";
-import { type Board, useBoard, useWide } from "~/view/board";
+import { FollowingExtras, Subscribe } from "~/parts/alerts/subscribe";
+import { type Board, useBoard } from "~/view/board";
+import { useWide } from "~/ui/wide";
 import { dayNumber, dayOf, families, familyOf, isSeason, nameParts, undated } from "~/view/events";
-import { Go } from "~/parts/links";
+import { Go } from "~/parts/go";
 import type { Dot } from "~/view/dots";
 import { fieldPlace, plainName, sideOf, type SideView } from "~/view/side";
 import { heat, inSentence } from "~/view/rounds";
 import { orgById, orgSide, teamsOf } from "~/view/orgs";
 import { GameFollows, GamePicks, onlyGame, useGame } from "~/parts/game-picks";
 import { type DayFacts, type EventSpan, Month } from "./month";
-import { MatchRow, RoundLine, conditionOf, isStale, tabSet } from "~/parts/rows/match-row";
+import { MatchRow } from "~/parts/rows/match-row";
+import { RoundLine } from "~/parts/rows/round-line";
+import { conditionOf, isStale } from "~/view/upcoming";
+import { tabSet } from "~/ui/tabs";
 import { Suggestions, useSuggestions } from "~/screens/following/suggestions";
 import { CardSky } from "~/ui/sky/sky";
 import { type Times, until } from "~/view/time";
@@ -63,7 +67,7 @@ import { fact, type FactIn, Meta } from "~/ui/facts";
 import { Ping } from "~/ui/ping";
 import { Tick } from "~/ui/tick";
 import { TopCard } from "~/ui/sky/top-card";
-import { MoveRow } from "~/parts/roster/roster";
+import { MoveRow } from "~/parts/roster/team-moves";
 import { useFidePlayer } from "~/data/fide";
 
 const DAY = 24 * 60 * 60 * 1000;

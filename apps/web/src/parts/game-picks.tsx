@@ -2,7 +2,7 @@ import { Atlas, type Discipline } from "@bearing/domain";
 import { Check, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useAtlas, useFollow } from "~/data/world/atlas";
-import { usePickInSight } from "~/parts/rows/match-row";
+import { usePickInSight } from "~/ui/tabs";
 import { GameIcon } from "~/parts/marks/game";
 
 /** The game the viewer narrowed Live and the schedule to, kept on this device. */

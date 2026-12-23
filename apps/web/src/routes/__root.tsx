@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { ShellProblem, ShellWaiting } from "~/app/shell";
 import { Suspense, lazy, useEffect, useState } from "react";
-import { NoData } from "~/parts/links";
+import { NoData } from "~/parts/back";
 import { Moment } from "~/ui/sky/sky";
 import { Problem } from "~/ui/problem";
 import { Waiting } from "~/ui/waiting";

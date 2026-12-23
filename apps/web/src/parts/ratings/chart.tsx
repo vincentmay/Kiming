@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useLocation } from "@tanstack/react-router";
 import type { HistoryPoint } from "~/data/rating-history";
-import { useKeptValue } from "~/parts/rows/match-row";
+import { useKeptValue } from "~/ui/kept";
 import { Segmented } from "~/ui/segmented";
 
 /**

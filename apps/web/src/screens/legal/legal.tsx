@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Ban, ChevronRight, HardDrive, Landmark, ShieldCheck, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { OPERATOR, isPlaceholder } from "./operator";
-import { Back } from "~/parts/links";
+import { Back } from "~/parts/back";
 import { CardSky } from "~/ui/sky/sky";
 import { TopCard } from "~/ui/sky/top-card";
 

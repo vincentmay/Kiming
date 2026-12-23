@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Board } from "~/view/board";
 import type { SideView } from "~/view/side";
-import { ShowAll } from "~/parts/stages/grids";
+import { ShowAll } from "~/ui/show-all";
 import { Disc } from "~/parts/marks/disc";
 import { Flag } from "~/parts/marks/flag";
 import { Later } from "~/parts/score/score";

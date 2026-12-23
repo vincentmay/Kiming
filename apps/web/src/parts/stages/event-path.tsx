@@ -1,11 +1,12 @@
-import { type EventRead, type Step, dateRange, roundsOf } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { Fragment, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Board } from "~/view/board";
-import { inSentence, roundLabel } from "~/view/rounds";
+import { ArrowRight } from "lucide-react";
+import { Fragment, useRef } from "react";
+import { dateRange, type EventRead, roundsOf, type Step } from "@bearing/domain";
+import { useCentred, useEdges } from "~/ui/edges";
 import { Meta } from "~/ui/facts";
 import { Ping } from "~/ui/ping";
+import type { Board } from "~/view/board";
+import { inSentence, roundLabel } from "~/view/rounds";
 
 /** Where a step stands, in the small line over its name: "Now, round 4", "From Mon 30 Nov". */
 export function stepWhen(board: Board, step: Step): string {
@@ -29,97 +30,6 @@ export function stepWhen(board: Board, step: Step): string {
     if (round) return `Now, ${inSentence(roundLabel(round.name))}`;
   }
   return step.pools.some((p) => p.matches.some((m) => m.status === "live")) ? "Now" : "Under way";
-}
-
-/**
- * Which ends of a row that is pushed sideways have more beyond them: "start", "end", "both", or
- * nothing where it all fits. The row fades out at those ends, so that a name cut off at the edge
- * reads as more to come and not as a mistake.
- */
-export function useEdges(ref: RefObject<HTMLElement | null>): string | undefined {
-  const [edges, setEdges] = useState<string>();
-  useEffect(() => {
-    const box = ref.current;
-    if (!box) return;
-    const look = () => {
-      const left = box.scrollLeft > 2;
-      const right = box.scrollLeft + box.clientWidth < box.scrollWidth - 2;
-      setEdges(left && right ? "both" : left ? "start" : right ? "end" : undefined);
-    };
-    look();
-    box.addEventListener("scroll", look, { passive: true });
-    const watch = new ResizeObserver(look);
-    watch.observe(box);
-    return () => {
-      box.removeEventListener("scroll", look);
-      watch.disconnect();
-    };
-  }, [ref]);
-  return edges;
-}
-
-/** With a mouse, a row pushed sideways has a button at each end that has more beyond it. */
-export function Nudges({ of, edges }: { of: RefObject<HTMLElement | null>; edges?: string }) {
-  const push = (way: 1 | -1) =>
-    of.current?.scrollBy({ left: way * of.current.clientWidth * 0.7, behavior: "smooth" });
-  return (
-    <>
-      {edges === "start" || edges === "both" ? (
-        <button
-          type="button"
-          className="bx-nudge"
-          data-at="start"
-          aria-label="Earlier"
-          onClick={() => push(-1)}
-        >
-          <ChevronLeft size={18} aria-hidden />
-        </button>
-      ) : null}
-      {edges === "end" || edges === "both" ? (
-        <button
-          type="button"
-          className="bx-nudge"
-          data-at="end"
-          aria-label="Later"
-          onClick={() => push(1)}
-        >
-          <ChevronRight size={18} aria-hidden />
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-/**
- * On a narrow screen a row of picks is pushed along: it starts at the one being looked at, and
- * again once the lettering has loaded, which is wider or narrower than the one before it.
- */
-export function useCentred(ref: RefObject<HTMLElement | null>, chosen: unknown) {
-  useLayoutEffect(() => {
-    let on = true;
-    const box = ref.current;
-    const centre = () => {
-      const at = box?.querySelector<HTMLElement>("[aria-pressed='true'], [aria-current]");
-      if (!on || !box || !at || box.scrollWidth <= box.clientWidth) return;
-      const [inner, outer] = [at.getBoundingClientRect(), box.getBoundingClientRect()];
-      box.scrollLeft += inner.left - outer.left - outer.width / 2 + inner.width / 2;
-    };
-    centre();
-    // Names take their width with the font, and tiles say more once the matches are here: it is
-    // centred again as they grow, until the viewer moves the line.
-    const grown = new ResizeObserver(centre);
-    for (const tile of box?.children ?? []) grown.observe(tile);
-    const stop = () => {
-      on = false;
-      grown.disconnect();
-    };
-    const moves = ["pointerdown", "wheel", "touchstart"] as const;
-    for (const move of moves) box?.addEventListener(move, stop, { passive: true, once: true });
-    return () => {
-      stop();
-      for (const move of moves) box?.removeEventListener(move, stop);
-    };
-  }, [ref, chosen]);
 }
 
 /** The few words under a step's name: the way it is played, and how many play it. */

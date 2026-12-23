@@ -1,52 +1,12 @@
-import type { Follow } from "@bearing/domain";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
-import { type HTMLAttributes, type ReactNode, createContext, useContext, useEffect } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { createPortal } from "react-dom";
-import { visit } from "~/viewer/recents";
+import type { Follow } from "@bearing/domain";
 import { useAtlas } from "~/data/world/atlas";
-import { useBarSlot } from "~/app/shell";
+import { useBarSlot } from "~/ui/bar-slot";
 import { nameOf, usePrevious } from "~/view/trail";
-
-/**
- * A link to the page of a team, a player, an event or an organisation. Whole games have no
- * page of their own, so for those it is plain text.
- */
-export function Go({
-  to,
-  children,
-  ...rest
-}: {
-  to: Pick<Follow, "kind" | "id">;
-  children?: ReactNode;
-  // Whatever else is said of it (a class, a label, a state the styles answer to) goes on the link.
-} & Pick<HTMLAttributes<HTMLElement>, "className" | "style" | "aria-label" | "aria-live">) {
-  if (to.kind === "team")
-    return (
-      <Link to="/team/$teamId" params={{ teamId: to.id }} {...rest}>
-        {children}
-      </Link>
-    );
-  if (to.kind === "player")
-    return (
-      <Link to="/player/$playerId" params={{ playerId: to.id }} {...rest}>
-        {children}
-      </Link>
-    );
-  if (to.kind === "tournament")
-    return (
-      <Link to="/tournament/$tournamentId" params={{ tournamentId: to.id }} {...rest}>
-        {children}
-      </Link>
-    );
-  if (to.kind === "organization")
-    return (
-      <Link to="/org/$orgId" params={{ orgId: to.id }} {...rest}>
-        {children}
-      </Link>
-    );
-  return <span {...rest}>{children}</span>;
-}
+import { Go } from "./go";
 
 /**
  * Back to where the viewer came from, named: the event they opened this player from, the match
@@ -119,11 +79,4 @@ function NamedWay({ previous, parent }: { previous?: string; parent?: Parent }) 
     );
   }
   return null;
-}
-
-/** Remember that this page was opened, for "recently looked at" in search. */
-export function useVisit(kind: Follow["kind"], id: string, found: boolean) {
-  useEffect(() => {
-    if (found) visit({ kind, id });
-  }, [kind, id, found]);
 }

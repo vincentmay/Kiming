@@ -28,44 +28,35 @@ import { useChampionPool } from "~/data/pool";
 import { type LeagueCareer, useLeagueCareer } from "~/data/careers";
 import { useCareer, useTeamHistory } from "~/data/rosters";
 import { didWin, nearest, scoreLine } from "~/view/live";
-import { useFold } from "~/parts/rows/match-row";
-import { type Board, useBoard, useWide } from "~/view/board";
+import { useFold } from "~/ui/kept";
+import { type Board, useBoard } from "~/view/board";
+import { useWide } from "~/ui/wide";
 import { CompareLink } from "~/screens/compare/compare";
 import { ChessRatings, useRatingStrip } from "./chess-ratings";
 import { ChessHistory } from "./chess-history";
-import { Back, Go, useVisit } from "~/parts/links";
+import { Back } from "~/parts/back";
+import { Go } from "~/parts/go";
+import { useVisit } from "~/viewer/visit";
 import { type SideView, fieldPlace, memberOf, plainName, sideOf, standIn } from "~/view/side";
-import {
-  More,
-  SquadMoveRow,
-  contractChip,
-  startDay,
-  startUnknown,
-  teamSide as namedSide,
-  wikiPage,
-} from "~/parts/roster/roster";
+import { More } from "~/ui/more";
+import { contractChip, SquadMoveRow, wikiPage } from "~/parts/roster/squad";
+import { startDay, startUnknown } from "~/view/tenure";
+import { teamSide as namedSide } from "~/view/team-side";
 import { PerformanceBlock } from "./performance";
 import { useHistory } from "~/data/meetings";
-import { EventResults, eventsOf, points } from "~/parts/record/record";
+import { EventResults } from "~/parts/record/event-results";
+import { eventsOf, points } from "~/view/past-events";
 import { CardSky, light } from "~/ui/sky/sky";
-import { ChessIdle } from "~/parts/ratings/strength";
-import {
-  sinceWords,
-  type Fact,
-  Facts,
-  FORM_FROM,
-  Figures,
-  FollowButton,
-  NowStrip,
-  PersonRow,
-  countryFact,
-  formOf,
-  lineupOf,
-  peopleOf,
-  rankOf,
-  sinceOf,
-  withStintDates,
-} from "~/screens/team/team";
+import { ChessIdle } from "~/parts/ratings/marks";
+import { sinceOf, sinceWords } from "~/view/since";
+import { countryFact, type Fact, Facts } from "~/parts/people/facts";
+import { FORM_FROM, formOf } from "~/view/form";
+import { Figures } from "~/parts/people/figures";
+import { FollowButton } from "~/parts/follow/button";
+import { NowStrip } from "~/parts/people/now-strip";
+import { PersonRow } from "~/parts/people/person-row";
+import { lineupOf, peopleOf, withStintDates } from "~/view/lineup";
+import { rankOf } from "~/view/ranking-systems";
 import { Champ, Role } from "~/parts/marks/champion";
 import { Disc } from "~/parts/marks/disc";
 import { Later } from "~/parts/score/score";

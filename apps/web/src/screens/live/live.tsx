@@ -33,12 +33,17 @@ import {
   type Upcoming,
   upcomingForYou,
 } from "~/view/live";
-import { type Board, useBoard, useWide } from "~/view/board";
-import { Front, useRoom } from "~/parts/front/front";
+import { type Board, useBoard } from "~/view/board";
+import { useWide } from "~/ui/wide";
+import { Front } from "~/parts/front/front";
+import { useRoom } from "~/parts/front/room";
 import { families, nameParts, undated } from "~/view/events";
-import { conditionOf, counted, pairingsOf, useKept } from "~/parts/rows/match-row";
+import { conditionOf } from "~/view/upcoming";
+import { counted } from "~/view/words";
+import { pairingsOf } from "~/parts/rows/round-line";
+import { useKept } from "~/ui/kept";
 import { GameFollows, GamePicks, onlyGame, useGame } from "~/parts/game-picks";
-import { Go } from "~/parts/links";
+import { Go } from "~/parts/go";
 import type { MatchView } from "~/view/match";
 import { plainName } from "~/view/side";
 import { sidesKnown } from "~/view/match";

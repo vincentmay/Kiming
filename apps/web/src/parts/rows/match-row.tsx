@@ -1,35 +1,24 @@
-import { type Atlas, type Match, winnerOf } from "@bearing/domain";
-import { Link, useLocation, useRouter } from "@tanstack/react-router";
-import { ChevronDown, Rows3, Users } from "lucide-react";
-import { type CSSProperties, type ReactNode, useCallback, useReducer, useState } from "react";
-import { type Listed, type Upcoming, scoreLine } from "~/view/live";
-import { type Board, useWide } from "~/view/board";
-import { plainName, type SideView } from "~/view/side";
-import { heat } from "~/view/rounds";
-import type { Times } from "~/view/time";
-import { until } from "~/view/time";
+import { Link } from "@tanstack/react-router";
+import { Users } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import { type Match, winnerOf } from "@bearing/domain";
 import { Disc } from "~/parts/marks/disc";
 import { Later, revealed } from "~/parts/score/score";
 import { fact, Meta } from "~/ui/facts";
 import { Ping } from "~/ui/ping";
 import { Tick } from "~/ui/tick";
-
-/** "If Vitality beat Aurora": a match that only happens for the viewer if something else goes their way. */
-export function conditionOf(atlas: Atlas, item: Upcoming): string | undefined {
-  const c = item.conditional;
-  if (!c) return undefined;
-  const who = plainName(atlas, c.competitorId);
-  const team = atlas.competitor(c.competitorId)?.kind === "team";
-  if (c.via.sides.length > 2) return `If ${who} ${team ? "go" : "goes"} through`;
-  const other = c.via.sides.find((s) => s.competitorId !== c.competitorId);
-  return `If ${who} ${team ? "beat" : "beats"} ${plainName(atlas, other?.competitorId)}`;
-}
+import { useWide } from "~/ui/wide";
+import type { Board } from "~/view/board";
+import { scoreLine } from "~/view/live";
+import type { SideView } from "~/view/side";
+import { type Times, until } from "~/view/time";
+import { firstOf } from "./round-line";
 
 /** How far ahead a start is also told as "in 5 h": today's and tomorrow's. Further off, the day says it. */
 const NEAR = 36 * 60 * 60 * 1000;
 
 /** "in 20 min" under a time that is near; nothing where the day over the list says when. */
-function soonSaid(at: string, now: number): string {
+export function soonSaid(at: string, now: number): string {
   return Math.abs(Date.parse(at) - now) <= NEAR ? until(at, now, true) : "";
 }
 
@@ -37,183 +26,12 @@ function soonSaid(at: string, now: number): string {
  * What the viewer follows, said as a state in a word. A star here read as a button to press,
  * and stars are kept for where they are one.
  */
-function Yours() {
+export function Yours() {
   return <small className="bx-rw-own">Following</small>;
 }
 
-/**
- * Keys kept for as long as the browser's tab is, a reload included: what the viewer opened in a
- * list. Where the browser keeps nothing, for as long as the app is.
- */
-export function tabSet(name: string): Set<string> {
-  const read = (): string[] => {
-    try {
-      const kept: unknown = JSON.parse(sessionStorage.getItem(name) ?? "[]");
-      return Array.isArray(kept) ? kept.filter((k) => typeof k === "string") : [];
-    } catch {
-      return [];
-    }
-  };
-  const set = new Set(read());
-  const write = () => {
-    try {
-      // The latest hundred: more is not come back to.
-      sessionStorage.setItem(name, JSON.stringify([...set].slice(-100)));
-    } catch {
-      // Kept in memory all the same.
-    }
-  };
-  const [add, remove] = [set.add.bind(set), set.delete.bind(set)];
-  set.add = (key) => {
-    add(key);
-    write();
-    return set;
-  };
-  set.delete = (key) => {
-    const had = remove(key);
-    write();
-    return had;
-  };
-  return set;
-}
-
-/** Rounds and events the viewer opened in a list: still open when they come back to it. */
-const OPENED = tabSet("kiming.opened.v1");
-
-/** Whether something in a list is open, remembered for as long as the tab is. */
-export function useKept(key: string): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(() => OPENED.has(key));
-  return [
-    open,
-    (to) => {
-      if (to) OPENED.add(key);
-      else OPENED.delete(key);
-      setOpen(to);
-    },
-  ];
-}
-
-const KEPT = new Map<string, unknown>();
-
-/** A choice made in a list (which row is open), remembered for as long as the app is. */
-export function useKeptValue<T>(key: string, first: () => T): [T, (next: T) => void] {
-  const [value, setValue] = useState(() => (KEPT.has(key) ? (KEPT.get(key) as T) : first()));
-  return [
-    value,
-    (next) => {
-      KEPT.set(key, next);
-      setValue(next);
-    },
-  ];
-}
-
-/** The same for a fold of a page ("Show all 24"), remembered per address. */
-export function useFold(name: string): [boolean, (open: boolean) => void] {
-  const path = useLocation({ select: (at) => at.pathname });
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const key = `${path}#${name}`;
-  return [
-    OPENED.has(key),
-    (to) => {
-      if (to) OPENED.add(key);
-      else OPENED.delete(key);
-      redraw();
-    },
-  ];
-}
-
-/** The figures of a whole series together, not of one game: kept in the address as well. */
-export function useWhole(): [boolean, (on: boolean) => void] {
-  const path = useLocation({ select: (at) => at.pathname });
-  const [asked, keep] = useInAddress("whole");
-  useState(() => asked && OPENED.add(`${path}#whole`));
-  const [open, fold] = useFold("whole");
-  return [
-    open,
-    (on) => {
-      fold(on);
-      keep(on ? 1 : undefined);
-    },
-  ];
-}
-
-/**
- * A row of picks that scrolls where it does not fit: the chosen one is brought into its middle,
- * when the page opens and whenever the choice (`chosen`) or the order of the row changes.
- */
-export function usePickInSight(chosen: string, order = ""): (row: HTMLElement | null) => void {
-  return useCallback(
-    (row) => {
-      const show = () => {
-        const on = row?.querySelector<HTMLElement>("[aria-current], [aria-pressed='true']");
-        if (!chosen || !row || !on || row.scrollWidth <= row.clientWidth) return;
-        const at = on.getBoundingClientRect().left - row.getBoundingClientRect().left;
-        row.scrollLeft += at - (row.clientWidth - on.offsetWidth) / 2;
-      };
-      show();
-      // The names take their real width only once the font is here.
-      if (row && document.fonts.status !== "loaded") void document.fonts.ready.then(show);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chosen, order],
-  );
-}
-
-/**
- * A number a page is on (the game of a series, the move of a game), kept in its address, so that
- * coming back or loading it again finds it as it was left. It makes no step in the history.
- * Away from the page of its own (`on`), as in multi-view, it is only remembered.
- */
-export function useInAddress(
-  name: "game" | "ply" | "whole" | "turn",
-  on: RegExp = /^\/(match|game)\//,
-): [number | undefined, (to: number | undefined, also?: { whole?: undefined }) => void] {
-  const router = useRouter();
-  const [value, setValue] = useState(() => {
-    const at = (router.state.location.search as Record<string, unknown>)[name];
-    return typeof at === "number" ? at : undefined;
-  });
-  return [
-    value,
-    (to, also) => {
-      setValue(to);
-      const { pathname, search } = router.state.location;
-      const had = search as Record<string, unknown>;
-      if (!on.test(pathname) || (had[name] === to && !(also && "whole" in had))) return;
-      void router.navigate({
-        to: ".",
-        search: { ...had, [name]: to, ...also } as never,
-        replace: true,
-        resetScroll: false,
-      });
-    },
-  ];
-}
-
-/** Whole numbers of an address, by name; anything else in it is left out. */
-export function numbersIn<K extends string>(...names: K[]) {
-  return (search: Record<string, unknown>): { [k in K]?: number } =>
-    Object.fromEntries(
-      names.flatMap((n) => {
-        const v = Number(search[n]);
-        return search[n] !== undefined && Number.isInteger(v) && v >= 0 ? [[n, v]] : [];
-      }),
-    ) as { [k in K]?: number };
-}
-
-/** A match still "to come" long after its time: its source never said how it ended. */
-export function isStale(m: Match, now: number): boolean {
-  return (
-    m.status === "scheduled" &&
-    (!!m.lapsed || !!m.withdrawn || now - Date.parse(m.scheduledAt) > 12 * 60 * 60 * 1000)
-  );
-}
-
-export const counted = (n: number, one: string) =>
-  `${n} ${one}${n === 1 ? "" : one === "match" ? "es" : "s"}`;
-
 /** A plain disc with a sign in it, where there is no team to show: a field, a whole round. */
-function Sign({ children }: { children: ReactNode }) {
+export function Sign({ children }: { children: ReactNode }) {
   return (
     <span className="bx-disc bx-disc-plain" style={{ "--s": "24px" } as CSSProperties} aria-hidden>
       {children}
@@ -222,7 +40,7 @@ function Sign({ children }: { children: ReactNode }) {
 }
 
 /** A day in a list's first column: "Wed 18" within the week or the month, else "18 Nov". */
-function dayIn(times: Times, at: string, now: number): string {
+export function dayIn(times: Times, at: string, now: number): string {
   const near =
     Math.abs(Date.parse(at) - now) < 6 * 24 * 60 * 60 * 1000 ||
     times.dayKey(at).slice(0, 7) === times.dayKey(now).slice(0, 7);
@@ -465,185 +283,5 @@ export function MatchRow({
       </div>
       <span className="bx-rw-end">{yours && wide ? <Yours /> : null}</span>
     </div>
-  );
-}
-
-/** The first few of a field, each with its place where the order is one. */
-function firstOf(names: string[], placed: boolean): string {
-  return names
-    .slice(0, 4)
-    .map((n, i) => (placed ? `${i + 1} ${n}` : n))
-    .join(", ");
-}
-
-/**
- * Who plays whom in a round, and how the games that are over ended: its first three boards. While
- * it is on, the ones being played come first and the finished ones last.
- */
-const turn = (m: Match) => ({ live: 0, scheduled: 1, finished: 2 })[m.status] ?? 1;
-export function pairingsOf(atlas: Atlas, matches: Match[], over: boolean): string {
-  const all = matches
-    .filter((m) => m.sides.length === 2 && m.sides.every((s) => s.competitorId))
-    .sort((x, y) => (over ? 0 : turn(x) - turn(y)))
-    .map((m) => {
-      const [a, b] = m.sides.map((s) => plainName(atlas, s.competitorId));
-      // The score stays on one line, whatever the width (a word joiner on both sides of its dash).
-      const score = scoreLine(m).replace("–", "\u2060–\u2060");
-      return `${a} ${m.status === "finished" && !m.veiled ? score : "vs"} ${b}`;
-    });
-  return all.slice(0, 3).join(", ") + (all.length > 3 ? ` and ${matches.length - 3} more` : "");
-}
-
-/** A whole round of an event on one row: how many games, and how many are being played. */
-export function RoundLine({
-  matches,
-  board,
-  inEvent,
-  day = false,
-  mark = true,
-  name,
-}: {
-  /** What the line is called where it is not a whole round: "Week 3" of a long one. */
-  name?: string;
-  /** Whether to mark the viewer's own; off in a list that holds nothing else. */
-  mark?: boolean;
-  matches: Match[];
-  board: Board;
-  /** Shown under its event's name, which then is not said again. */
-  inEvent?: boolean;
-  /** Say which day it is on, for lists that span several. */
-  day?: boolean;
-}) {
-  const first = matches[0]!;
-  const wide = useWide();
-  const { atlas, times } = board;
-  const tournament = atlas.tournamentOf(first);
-  // Heats of one round are named one by one ("Quarterfinal A"): together they are the round.
-  const round =
-    name ??
-    (new Set(matches.map((m) => heat(atlas, m))).size > 1
-      ? (atlas.roundOf(first)?.name ?? heat(atlas, first))
-      : heat(atlas, first));
-  const live = matches.filter((m) => m.status === "live").length;
-  const done = matches.filter((m) => m.status === "finished").length;
-  const key = matches[0]!.id;
-  const [open, setOpen] = useKept(key);
-  const elsewhen = day && times.dayKey(first.scheduledAt) !== times.dayKey(board.now);
-  // A game its source never closed does not keep a round of last week "under way".
-  const over = !live && matches.every((m) => m.status === "finished" || isStale(m, board.now));
-  const games = counted(matches.length, tournament.discipline === "chess" ? "game" : "match");
-  const state =
-    live === matches.length
-      ? `${games} being played`
-      : live
-        ? `${games}, ${live} being played`
-        : over
-          ? `${games} played`
-          : done
-            ? `${games}, ${done} played`
-            : games;
-  // Matches one after the other: from when to when they begin.
-  const last = matches.reduce((at, m) => (m.scheduledAt > at ? m.scheduledAt : at), "");
-  const span =
-    Date.parse(last) - Date.parse(first.scheduledAt) >= 30 * 60 * 1000
-      ? times.dayKey(last) === times.dayKey(first.scheduledAt)
-        ? `${times.clock(first.scheduledAt)} to ${times.clock(last)}`
-        : `until ${dayIn(times, last, board.now)}`
-      : "";
-  const days = !!last && times.dayKey(last) !== times.dayKey(first.scheduledAt);
-  // A phone has no room for the hours beside the count, and the round opens onto each of them.
-  // That it took days is said there too: the time on the left is only its first.
-  const hours = wide || days ? span : "";
-  const pairs = pairingsOf(atlas, matches, over);
-  return (
-    <>
-      <div
-        className="bx-rw"
-        data-s={live ? "live" : over ? "done" : "next"}
-        data-open={open ? "" : undefined}
-      >
-        {/* The round opens where it stands: its games, each with its score and its own page. */}
-        <button
-          type="button"
-          className="bx-rw-go"
-          aria-expanded={open}
-          aria-label={`${inEvent ? "" : `${tournament.name}, `}${round}, ${state}`}
-          onClick={() => setOpen(!open)}
-        />
-        <div className="bx-rw-t">
-          <b>
-            {live ? <Ping /> : null}
-            {live
-              ? "Live"
-              : elsewhen
-                ? dayIn(times, first.scheduledAt, board.now)
-                : times.clock(first.scheduledAt)}
-          </b>
-          <span>
-            {live
-              ? `since ${times.clock(first.scheduledAt)}`
-              : over
-                ? "Ended"
-                : elsewhen
-                  ? times.clock(first.scheduledAt)
-                  : // Begun and not over, with no game being played right now: a short word, not
-                    // a time ago that runs into the line beside it.
-                    Date.parse(first.scheduledAt) <= board.now
-                    ? "Under way"
-                    : soonSaid(first.scheduledAt, board.now)}
-          </span>
-        </div>
-        {/* On a phone a round's event, its number and how it stands take a second line rather than
-            being cut: nothing else on the row says them. */}
-        <div data-wrap="">
-          <div className="bx-rw-vs">
-            <Sign>
-              <Rows3 size={13} strokeWidth={2.4} />
-            </Sign>
-            <span>{inEvent ? round : tournament.name}</span>
-          </div>
-          <Meta
-            className="bx-rw-ev"
-            facts={
-              inEvent
-                ? [state, hours]
-                : [fact.tag(atlas.discipline(tournament.discipline).short), round, state, hours]
-            }
-          />
-          {pairs && !open ? <small className="bx-rw-pairs">{pairs}</small> : null}
-        </div>
-        <span className="bx-rw-end">
-          {mark && matches.some((m) => atlas.isFollowed(m)) ? <Yours /> : null}
-          <ChevronDown size={18} strokeWidth={2.4} className="bx-rw-chev" aria-hidden />
-        </span>
-      </div>
-      {open ? (
-        <div className="bx-rw-round">
-          {matches.map((m) => (
-            <MatchRow
-              key={m.id}
-              match={m}
-              board={board}
-              inEvent
-              // A week of a long round is headed by its number: the round's own name says nothing.
-              above={name ? [round, heat(atlas, m)] : [round]}
-              // Games of several days say the day of each, and games of one the hour that differs.
-              day={days}
-              over={over}
-              timed={days || m.scheduledAt !== first.scheduledAt}
-            />
-          ))}
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-/** A match or a folded round, whichever the list holds at this place. */
-export function ListedRow({ item, board }: { item: Listed; board: Board }) {
-  return item.kind === "match" ? (
-    <MatchRow match={item.match} board={board} day />
-  ) : (
-    <RoundLine matches={item.matches} board={board} />
   );
 }

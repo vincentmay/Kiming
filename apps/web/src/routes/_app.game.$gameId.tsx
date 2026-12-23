@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArchivedGamePage } from "~/screens/archive-game/archive-game";
-import { numbersIn } from "~/parts/rows/match-row";
+import { numbersIn } from "~/ui/in-address";
 
 export const Route = createFileRoute("/_app/game/$gameId")({
   validateSearch: numbersIn("ply", "turn"),

@@ -1,11 +1,11 @@
+import { useCallback, useMemo } from "react";
 import { Atlas, type Match, type Tournament } from "@bearing/domain";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { lichessId, roundOf, useRoundGames, useWrittenGame, withLive } from "~/data/chess-live";
-import { rawOf } from "~/viewer/hidden-scores";
+import { useMinute } from "~/data/clock";
 import { useOfficial } from "~/data/official";
 import { useArchived, useDetailed, useListed } from "~/data/world/archive";
 import { useAtlas, useVeiled } from "~/data/world/atlas";
-import { useMinute } from "~/data/clock";
+import { rawOf } from "~/viewer/hidden-scores";
 import { type MatchView, summarize } from "./match";
 import { type Times, useTimes } from "./time";
 
@@ -178,19 +178,4 @@ function useHeard(
     return changed ? new Atlas({ ...atlas.world, matches }) : atlas;
   }, [atlas, heard]);
   return useVeiled(whole);
-}
-
-const WIDE = "(min-width: 900px)";
-
-/** True when there is room for the wide layout. */
-export function useWide(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      const query = window.matchMedia(WIDE);
-      query.addEventListener("change", listener);
-      return () => query.removeEventListener("change", listener);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => false,
-  );
 }

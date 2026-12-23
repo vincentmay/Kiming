@@ -57,12 +57,13 @@ import { gameReachWords, useCoverage } from "~/data/results";
 import { FIRST, useRatings, useRatingsOf, useTopRatings } from "~/data/ratings";
 import { useSeasonBook, useSeasons } from "~/data/seasons";
 import { useArchived, useDetailed, useFound } from "~/data/world/archive";
-import { useFold } from "~/parts/rows/match-row";
+import { useFold } from "~/ui/kept";
 import { AboutRatings } from "~/parts/ratings/about";
 import { type Board, useBoard } from "~/view/board";
 import { fold } from "~/screens/search/finder";
 import { longDay } from "~/screens/player/chess-history";
-import { Back, Go } from "~/parts/links";
+import { Back } from "~/parts/back";
+import { Go } from "~/parts/go";
 import { fideSide } from "~/screens/schedule/schedule";
 import { fieldPlace, memberOf, sideOf, type SideView } from "~/view/side";
 import { summarize } from "~/view/match";
@@ -75,11 +76,14 @@ import {
   teamsOf,
   useOrgWorld,
 } from "~/view/orgs";
-import { More } from "~/parts/roster/roster";
+import { More } from "~/ui/more";
 import { CardSky } from "~/ui/sky/sky";
-import { type EventLine, eventsOf, PastEvent, plain } from "~/parts/record/record";
-import { type Person, lineupOf, peopleOf, rankOf } from "~/screens/team/team";
-import { Champ, positionOf, Role } from "~/parts/marks/champion";
+import { type EventLine, eventsOf, plain } from "~/view/past-events";
+import { PastEvent } from "~/parts/record/past-event";
+import { lineupOf, peopleOf, type Person } from "~/view/lineup";
+import { rankOf } from "~/view/ranking-systems";
+import { Champ, Role } from "~/parts/marks/champion";
+import { positionOf } from "~/view/position";
 import { Disc } from "~/parts/marks/disc";
 import { EventFace } from "~/parts/marks/event";
 import { Later } from "~/parts/score/score";
