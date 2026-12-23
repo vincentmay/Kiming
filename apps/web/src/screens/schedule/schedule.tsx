@@ -1,15 +1,10 @@
 import "./schedule.css";
 
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarDays, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Atlas, Tournament } from "@bearing/domain";
 import { addDays, noonOf } from "@bearing/domain/days";
-import { Subscribe } from "~/parts/alerts/subscribe";
 import { GamePicks, onlyGame, useGame } from "~/parts/game-picks";
-import { Meta } from "~/ui/facts";
-import { CardSky } from "~/ui/sky/sky";
-import { TopCard } from "~/ui/sky/top-card";
 import { tabSet } from "~/ui/tabs";
 import { useWide } from "~/ui/wide";
 import { useBoard } from "~/view/board";
@@ -18,17 +13,15 @@ import { counted } from "~/view/words";
 import { usePrefs } from "~/viewer/prefs";
 import { Ahead, NothingAhead } from "./ahead";
 import { blocksOf, dayWith, isUntimed, nearbyOf, othersSaid } from "./day";
-import { EventBrief, EventCard, EventList, RunningRows, SoonRows } from "./events";
+import { DayCard } from "./card";
+import { EventBrief, EventCard } from "./events";
 import { dayHeading, monthHeading } from "./heading";
 import { Month } from "./month";
 import { monthHolds } from "./month-holds";
-import { ownOf } from "./own";
+import { Nearby } from "./nearby";
+import { NoMatches } from "./no-matches";
+import { useKept } from "./kept";
 import { DayStrip, useSwipe } from "./strip";
-
-const SCOPES = [
-  { value: "all", label: "All" },
-  { value: "mine", label: "Following" },
-] as const;
 
 /** The events opened with "Show all", by day: another day starts folded, and a day come back to
     is as it was left. */
@@ -153,31 +146,7 @@ export function Schedule({ day: asked, show, view }: Asked) {
   };
   const [more, setMore] = useState(0);
 
-  const own = useMemo(() => ownOf(atlas), [atlas]);
-  // Every match the choice of what to show leaves, with the day it is on.
-  const wanted = useMemo(
-    () =>
-      atlas.world.matches
-        .filter((m) => !mineOnly || own.yours(m))
-        .map((match) => ({ match, on: times.dayKey(match.scheduledAt) })),
-    [atlas, own, mineOnly, times],
-  );
-  const counts = useMemo(() => {
-    const all = new Map<string, number>();
-    const yours = new Map<string, number>();
-    for (const { match, on } of wanted) {
-      all.set(on, (all.get(on) ?? 0) + 1);
-      if (own.yours(match)) yours.set(on, (yours.get(on) ?? 0) + 1);
-    }
-    return { all, own: yours };
-  }, [wanted, own]);
-  /** The days with a match, in order. */
-  const played = [...counts.all.keys()].sort();
-  const matchesOn = (is: (on: string) => boolean) =>
-    wanted
-      .filter((w) => is(w.on))
-      .map((w) => w.match)
-      .sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt));
+  const { own, wanted, counts, played, matchesOn, heldFrom } = useKept(atlas, times, now, mineOnly);
   const day = dayWith({
     key,
     today,
@@ -188,12 +157,6 @@ export function Schedule({ day: asked, show, view }: Asked) {
     matches: matchesOn((on) => on === key),
   });
   const ahead = mineOnly ? matchesOn((on) => on >= key) : [];
-  // The browser holds the matches of the last weeks: of a day before the first of them nothing
-  // is known here, which is not the same as nothing played.
-  const heldFrom = useMemo(() => {
-    const starts = atlas.world.matches.map((m) => m.scheduledAt);
-    return times.dayKey(starts.reduce((a, b) => (b < a ? b : a), new Date(now).toISOString()));
-  }, [atlas, now, times]);
   const before = key < heldFrom;
 
   /** The month before or after. */
@@ -252,26 +215,7 @@ export function Schedule({ day: asked, show, view }: Asked) {
   // with no match in sight they are what there is, and stand in its place.
   const nearby =
     running.length || soon.length ? (
-      <>
-        {running.length ? (
-          <EventList said={mineOnly ? "Your events running" : "Also running"}>
-            <RunningRows day={day} events={running} shown={shown} />
-          </EventList>
-        ) : null}
-        {soon.length ? (
-          <EventList
-            said={
-              mineOnly
-                ? "Your events beginning"
-                : key === today
-                  ? "Beginning soon"
-                  : "Beginning in the week after"
-            }
-          >
-            <SoonRows day={day} events={soon} />
-          </EventList>
-        ) : null}
-      </>
+      <Nearby day={day} running={running} soon={soon} shown={shown} mineOnly={mineOnly} />
     ) : null;
   const bare = !mineOnly && !day.matches.length;
 
@@ -298,93 +242,48 @@ export function Schedule({ day: asked, show, view }: Asked) {
   return (
     <>
       {offered.length > 1 ? <GamePicks games={offered} game={game} onPick={chooseGame} /> : null}
-      <TopCard className="bx-stage bx-dayc">
-        <CardSky />
-        <div className="bx-ent-in">
-          <div className="bx-eh">
-            <div>
-              <h1>{heading.name}</h1>
-              <p>
-                <Meta facts={heading.line} />
-              </p>
-            </div>
-            <div className="bx-eh-acts">
-              {/* Its place is kept while today is shown, so that nothing beside it jumps. */}
-              <button
-                type="button"
-                className="bx-btn bx-today"
-                data-k="quiet"
-                disabled={!offset}
-                aria-hidden={!offset}
-                onClick={toToday}
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                className="bx-jump"
-                aria-pressed={monthly}
-                onClick={() => turn()}
-              >
-                <CalendarDays size={17} strokeWidth={2.2} aria-hidden />
-                Month
-              </button>
-              <div className="bx-scope" role="group" aria-label="Which matches">
-                {SCOPES.map((o) => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    aria-pressed={(o.value === "mine") === mineOnly}
-                    onClick={() => go({ show: o.value === "mine" ? "mine" : undefined })}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              <Subscribe />
-            </div>
-          </div>
-          {/* The week of days and the month fold into one another: the one closes as the
-              other opens, and only the one in sight can be reached. */}
-          <div className="bx-cal" data-moving={turning ? "" : undefined}>
-            <div className="bx-fold" data-open={monthly ? undefined : ""} inert={monthly}>
-              <div>
-                <DayStrip
-                  row={strip}
-                  offset={offset}
-                  keyAt={(i) => addDays(today, i)}
-                  first={heldFrom}
-                  counts={counts}
-                  now={now}
-                  times={times}
-                  onPick={(i) => toDay(addDays(today, i))}
-                />
-              </div>
-            </div>
-            <div className="bx-fold" data-open={monthly ? "" : undefined} inert={!monthly}>
-              <div {...monthSwipes}>
-                {holds ? (
-                  <Month
-                    board={board}
-                    month={month}
-                    chosen={key}
-                    today={today}
-                    facts={holds.facts}
-                    spans={holds.spans}
-                    lanes={wide ? 4 : 3}
-                    wide={wide}
-                    // A day picked opens it: the month folds into its week, the day's matches
-                    // right under it.
-                    onPick={(k) => turn({ day: k === today ? undefined : k })}
-                    onMonth={leaf}
-                    first={heldFrom.slice(0, 7)}
-                  />
-                ) : null}
-              </div>
-            </div>
-          </div>
-        </div>
-      </TopCard>
+      <DayCard
+        heading={heading}
+        isToday={!offset}
+        onToday={toToday}
+        mineOnly={mineOnly}
+        onMine={(only) => go({ show: only ? "mine" : undefined })}
+        monthly={monthly}
+        turning={turning}
+        onTurn={() => turn()}
+        week={
+          <DayStrip
+            row={strip}
+            offset={offset}
+            keyAt={(i) => addDays(today, i)}
+            first={heldFrom}
+            counts={counts}
+            now={now}
+            times={times}
+            onPick={(i) => toDay(addDays(today, i))}
+          />
+        }
+        month={
+          holds ? (
+            <Month
+              board={board}
+              month={month}
+              chosen={key}
+              today={today}
+              facts={holds.facts}
+              spans={holds.spans}
+              lanes={wide ? 4 : 3}
+              wide={wide}
+              // A day picked opens it: the month folds into its week, the day's matches
+              // right under it.
+              onPick={(k) => turn({ day: k === today ? undefined : k })}
+              onMonth={leaf}
+              first={heldFrom.slice(0, 7)}
+            />
+          ) : null
+        }
+        swipes={monthSwipes}
+      />
       {/* The month is a way to pick a day: the day's matches come once one is picked. With nobody
           followed there is nothing in it to pick, and what to do about it is said. */}
       {monthly && !(mineOnly && !atlas.world.follows.length) ? null : (
@@ -448,32 +347,5 @@ export function Schedule({ day: asked, show, view }: Asked) {
       {/* On a phone the day's own matches come first; events beginning soon follow them. */}
       {wide || monthly || bare ? null : nearby}
     </>
-  );
-}
-
-/** A day with nothing on it says so, and leads to one that has something (`to`). */
-function NoMatches({
-  said,
-  word,
-  to,
-  sayDay,
-  onGo,
-}: {
-  said: string;
-  word: string;
-  to?: string;
-  sayDay: (day: string) => string;
-  onGo: (day: string) => void;
-}) {
-  return (
-    <div className="bx-none">
-      <p>{said}</p>
-      {to ? (
-        <button type="button" className="bx-btn" data-k="quiet" onClick={() => onGo(to)}>
-          {`${word} ${sayDay(to)}`}
-          <ChevronRight size={16} strokeWidth={2.4} aria-hidden />
-        </button>
-      ) : null}
-    </div>
   );
 }
