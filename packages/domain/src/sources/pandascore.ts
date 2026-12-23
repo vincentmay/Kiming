@@ -460,7 +460,7 @@ export function mapSerie(source: PandaSerie, discipline: DisciplineId, now: numb
     // whatever happens, so it is no lower bracket, and a bracket with one is still single
     // elimination. A group of four played as a bracket has the same links, and there the
     // losers' match is an elimination match; only its name tells the two apart, as in
-    // `format.ts`.
+    // `format/`.
     const leadOn = new Set(mine.flatMap((m) => (m.previous_matches ?? []).map((l) => l.match_id)));
     const winnerTo = (id: number) =>
       mine.find((x) => x.previous_matches?.some((f) => f.type === "winner" && f.match_id === id))

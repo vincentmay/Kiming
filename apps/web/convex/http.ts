@@ -2,7 +2,7 @@ import { matchEntry, writeCalendar } from "@bearing/domain/calendar";
 import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
-import { assemble } from "./calendars";
+import { assemble } from "./lib/calendars";
 import { webhook as clerkWebhook } from "./clerk";
 import { worldChanges, worldSnapshot } from "./lib/world/snapshot";
 import { page as seoPage, sitemap } from "./seoHttp";

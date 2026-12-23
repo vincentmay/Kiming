@@ -5,7 +5,7 @@ import { api, internal } from "./_generated/api";
 import { faceDue } from "./lib/chess/faces";
 import { timeControlKept } from "./lib/chess/store";
 import schema from "./schema";
-import { orgMark, orgSearchText, teamOfOrg } from "./seasons";
+import { orgMark, orgSearchText, teamOfOrg } from "./lib/seasons/orgs";
 import { DAY } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");

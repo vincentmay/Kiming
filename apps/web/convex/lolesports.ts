@@ -19,7 +19,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { digestsUnder } from "./lib/digests";
 import { rowOf } from "./lib/rows";
-import { BACKFILL, lately, leagueOf } from "./lib/sources/league";
+import { BACKFILL, lately, leagueOf } from "./lib/league/live";
 import { patchShown } from "./lib/store/changes";
 import { matchesOf, underWay } from "./lib/store/fixtures";
 import { game, recording } from "./lib/validators";

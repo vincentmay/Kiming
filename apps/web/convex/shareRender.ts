@@ -8,7 +8,8 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { TOGETHER } from "./lib/share/pictures";
-import { type ShareCard, TICK, picturesOf } from "./lib/share/card";
+import { type ShareCard, TICK } from "./lib/share/types";
+import { picturesOf } from "./lib/share/card";
 import { draw, picture } from "./lib/share/draw";
 
 /** The pictures of a card, fetched; a run that draws several cards fetches each address once. */

@@ -52,7 +52,7 @@ import { underWay } from "./lib/store/fixtures";
 import { putHosted } from "./lib/store/hosted";
 import { dueLooks } from "./lib/store/looks";
 import { keepPicture, putTerms, unread, withPicture } from "./lib/store/players";
-import { seasonPart } from "./lib/store/seasons";
+import { seasonPart } from "./lib/seasons/part";
 import { competitor, match, tournament } from "./lib/validators";
 import { pause } from "./lib/wait";
 

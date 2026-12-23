@@ -10,7 +10,7 @@ import { SITE } from "@bearing/domain/seo";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
-import { pagesOfNow } from "./seoHttp";
+import { pagesOfNow } from "./lib/seo/now";
 import { DAY } from "@bearing/domain/days";
 
 const KEY = "b6242d448c7b88e3077632c5aff0aa25";

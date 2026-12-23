@@ -2,7 +2,8 @@ import { v } from "convex/values";
 import { NAMED, type ShareKind } from "@bearing/domain/share";
 import type { QueryCtx } from "../../_generated/server";
 import { rowOf } from "../rows";
-import { drawn, fingerprint, type ShareCard, waiting } from "./card";
+import { drawn, fingerprint, waiting } from "./card";
+import type { ShareCard } from "./types";
 
 /** The kinds of page a picture is drawn for: a comparison, of any two, always shows the standing one. */
 export const drawnKind = v.union(

@@ -4,16 +4,10 @@ import { convexTest } from "convex-test";
 import { describe, expect, test } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import schema from "./schema";
-import {
-  type ShareCard,
-  LOOK,
-  compareIds,
-  drawn,
-  fingerprint,
-  picturesOf,
-  previewOf,
-  rankingIds,
-} from "./lib/share/card";
+import { LOOK, type ShareCard } from "./lib/share/types";
+import { compareIds } from "./lib/share/duelCard";
+import { drawn, fingerprint, picturesOf, previewOf } from "./lib/share/card";
+import { rankingIds } from "./lib/share/rankingCard";
 
 const modules = import.meta.glob("./**/*.ts");
 

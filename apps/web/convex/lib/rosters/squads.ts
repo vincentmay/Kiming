@@ -17,7 +17,7 @@ import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../../_generated/server";
 import { competitorOf } from "../rows";
-import { ask } from "../sources/leaguepedia";
+import { ask } from "../league/leaguepedia";
 import { squad, squadMember, squadMove } from "../validators";
 import { pause } from "../wait";
 

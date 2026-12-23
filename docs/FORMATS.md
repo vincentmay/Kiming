@@ -4,7 +4,7 @@ Sources seldom say how a stage is played. PandaScore hands over a Swiss stage as
 one round called "Round"; Lichess keeps one event in several broadcasts (a tie-break, four
 groups, semifinals, finals) and says of a knockout only "6x 4-player Knockout". So the format is
 read from the matches themselves: who met whom, in what order, at what record, and who turned up
-in the stage after. The reader is `packages/domain/src/format.ts`; its tests
+in the stage after. The reader is `packages/domain/src/format/`; its tests
 (`packages/domain/tests/format.test.ts`) hold the cases below.
 
 ## The shapes

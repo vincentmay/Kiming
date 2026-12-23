@@ -11,10 +11,19 @@ import {
   query,
 } from "./_generated/server";
 import { digestOf, digestsUnder, dropDigest, setDigest } from "./lib/digests";
+import { type Listed, meetingsOfPage } from "./lib/pandascore/meetings";
 import { rowOf } from "./lib/rows";
 import { underWay } from "./lib/store/fixtures";
-import { meeting, type Meeting, pairKey, stored } from "./lib/store/meetings";
-import { seriesOfSide, type TeamSeries } from "./lib/store/results";
+import {
+  LATEST,
+  meeting,
+  type Meeting,
+  mergeHistory,
+  pairKey,
+  past,
+  stored,
+} from "./lib/store/meetings";
+import { seriesOfSide } from "./lib/store/results";
 import { pause } from "./lib/wait";
 
 /**
@@ -158,25 +167,6 @@ export const unqueue = internalMutation({
   },
 });
 
-/** The series of a page that are between the two teams, in the order of `idA`, `idB`. */
-export function meetingsOfPage(list: Listed[], idA: number, idB: number): Meeting[] {
-  return list.flatMap((m) => {
-    const ids = (m.opponents ?? []).map((o) => o.opponent?.id);
-    if (!ids.includes(idA) || !ids.includes(idB)) return [];
-    const at = m.begin_at ?? m.scheduled_at;
-    if (!at) return [];
-    return [
-      {
-        id: `ps-match-${m.id}`,
-        at,
-        event: [m.league?.name, m.serie?.full_name ?? m.serie?.name].filter(Boolean).join(" "),
-        score: [idA, idB].map((id) => m.results?.find((r) => r.team_id === id)?.score ?? 0),
-        winner: m.winner_id === idA ? 0 : m.winner_id === idB ? 1 : undefined,
-      },
-    ];
-  });
-}
-
 /**
  * The pairs screens asked for, one request each, a second apart: the first team's finished
  * series against the second (`filter[opponent_id]`), a hundred at most, the newest first.
@@ -265,22 +255,6 @@ export const wanted = internalQuery({
   },
 });
 
-const past = v.object({
-  id: v.string(),
-  at: v.string(),
-  event: v.string(),
-  opponentId: v.string(),
-  opponent: v.string(),
-  image: v.optional(v.string()),
-  score: v.array(v.number()),
-  won: v.optional(v.boolean()),
-});
-
-type Past = typeof past.type;
-
-/** Series a team's latest history holds at most. */
-const LATEST = 100;
-
 /**
  * A team's latest finished series, the newest first, or null where the store has none: those
  * looked up for it (`histories`, with the opponents' marks) and its series in `results`
@@ -300,28 +274,6 @@ export const history = query({
     return mergeHistory(row?.games ?? [], sides.map(seriesOfSide)).slice(0, LATEST);
   },
 });
-
-/**
- * A team's looked-up history and its series from `results` as one list, the newest first: one
- * entry per match, the looked-up one where both have it (it carries the opponent's mark).
- */
-export function mergeHistory(looked: Past[], kept: TeamSeries[]): Past[] {
-  const out = new Map<string, Past>();
-  for (const g of looked) out.set(g.id, g);
-  for (const s of kept) {
-    if (out.has(s.id)) continue;
-    out.set(s.id, {
-      id: s.id,
-      at: s.at,
-      event: s.event,
-      opponentId: s.opponentId,
-      opponent: s.opponent,
-      score: s.score,
-      won: s.won,
-    });
-  }
-  return [...out.values()].sort((x, y) => y.at.localeCompare(x.at));
-}
 
 /** Whether a team's history is there and recent enough to leave alone. */
 export const historyFresh = internalQuery({
@@ -357,17 +309,6 @@ export const put = internalMutation({
     return null;
   },
 });
-
-interface Listed {
-  id: number;
-  begin_at?: string | null;
-  scheduled_at?: string | null;
-  league?: { name?: string };
-  serie?: { full_name?: string; name?: string | null };
-  opponents?: { opponent?: { id?: number; name?: string; image_url?: string | null } }[];
-  results?: { team_id?: number; score?: number }[];
-  winner_id?: number | null;
-}
 
 export const sync = internalAction({
   args: {},

@@ -2,6 +2,45 @@ import { v } from "convex/values";
 import { type Match, seriesScore, winnerOf } from "@bearing/domain";
 import type { QueryCtx } from "../../_generated/server";
 import { rowOf } from "../rows";
+import type { TeamSeries } from "./results";
+
+export const past = v.object({
+  id: v.string(),
+  at: v.string(),
+  event: v.string(),
+  opponentId: v.string(),
+  opponent: v.string(),
+  image: v.optional(v.string()),
+  score: v.array(v.number()),
+  won: v.optional(v.boolean()),
+});
+
+type Past = typeof past.type;
+
+/** Series a team's latest history holds at most. */
+export const LATEST = 100;
+
+/**
+ * A team's looked-up history and its series from `results` as one list, the newest first: one
+ * entry per match, the looked-up one where both have it (it carries the opponent's mark).
+ */
+export function mergeHistory(looked: Past[], kept: TeamSeries[]): Past[] {
+  const out = new Map<string, Past>();
+  for (const g of looked) out.set(g.id, g);
+  for (const s of kept) {
+    if (out.has(s.id)) continue;
+    out.set(s.id, {
+      id: s.id,
+      at: s.at,
+      event: s.event,
+      opponentId: s.opponentId,
+      opponent: s.opponent,
+      score: s.score,
+      won: s.won,
+    });
+  }
+  return [...out.values()].sort((x, y) => y.at.localeCompare(x.at));
+}
 
 /** Rows read from each layer for one pair, at most. */
 const LAYER = 200;

@@ -24,7 +24,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { digestsUnder } from "./lib/digests";
 import { rowOf } from "./lib/rows";
-import { ask } from "./lib/sources/leaguepedia";
+import { ask } from "./lib/league/leaguepedia";
 import { patchShown } from "./lib/store/changes";
 import { matchesOf } from "./lib/store/fixtures";
 import { putHosted } from "./lib/store/hosted";

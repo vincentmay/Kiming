@@ -4,7 +4,9 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import schema from "./schema";
-import { type PageKind, LOOK_AGAIN, SHARD } from "./seo";
+import type { PageKind } from "./lib/seo/pages";
+import { LOOK_AGAIN } from "./lib/seo/ahead";
+import { SHARD } from "./lib/seo/lists";
 
 const modules = import.meta.glob("./**/*.ts");
 

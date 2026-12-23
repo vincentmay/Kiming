@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { commonsThumb } from "@bearing/domain/wikidata";
 import jpeg from "jpeg-js";
 import satori from "satori";
-import type { ShareCard, ShareFace, ShareFact, SharePlace } from "./card";
+import type { ShareCard, ShareFace, ShareFact, SharePlace } from "./types";
 import { FONTS, LOCKUP, LOCKUP_RATIO } from "./assets";
 import { type SkyLight, cardSky } from "./sky";
 

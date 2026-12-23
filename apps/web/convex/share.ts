@@ -13,7 +13,8 @@ import { SEASONS } from "@bearing/domain/seasons";
 import { NAMED, REDRAWN } from "@bearing/domain/share";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { rowOf } from "./lib/rows";
-import { cardOf, drawn, fingerprint, Reader } from "./lib/share/card";
+import { cardOf, drawn, fingerprint } from "./lib/share/card";
+import { Reader } from "./lib/share/reader";
 import { drawnKind, keyOf, TOGETHER } from "./lib/share/pictures";
 
 /** Note the picture just put into the bucket as the page's. */
