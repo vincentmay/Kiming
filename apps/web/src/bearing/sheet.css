@@ -117,8 +117,11 @@
   flex: none;
   display: grid;
   place-items: center;
+  /* Opened from a heading, whose buttons are a row of words. */
+  justify-content: center;
   width: 34px;
   height: 34px;
+  padding: 0;
   margin: -4px -6px 0 0;
   border-radius: 50%;
   background: var(--sunk);

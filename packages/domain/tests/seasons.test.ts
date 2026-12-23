@@ -16,6 +16,7 @@ import {
   cutOf,
   earned,
   fillBoard,
+  finalStatuses,
   leadOf,
   leadsOf,
   lolRegionOf,
@@ -65,7 +66,7 @@ describe("what a place leads to", () => {
   });
   test("a place leads to the band it falls in", () => {
     expect(leadOf(rounds, 1)?.label).toBe("Road to MSI");
-    expect(leadOf(rounds, 6)?.note).toBe("Rise group");
+    expect(leadOf(rounds, 6)?.label).toBe("Road to MSI");
     expect(leadOf(rounds, 7)).toBeUndefined();
     expect(bandOf({ from: 1, to: 2 })).toBe("1st–2nd");
     expect(bandOf({ from: 3, to: 3 })).toBe("3rd");
@@ -294,6 +295,35 @@ describe("filling a board", () => {
     );
     expect(filled.map((f) => f.team)).toEqual(["t1", "t2", undefined]);
   });
+  test("teams that take slots of several stages are not said to start in either", () => {
+    const slots = board.slots.map((slot, i) => ({ ...slot, stage: i ? "Play-In" : "Bracket" }));
+    const filled = fillBoard(
+      { ...board, slots },
+      () => undefined,
+      new Map([["A", ["t1", "t2"]]]),
+      () => "Playoffs",
+    );
+    expect(filled.map((f) => [f.team, f.slot.stage])).toEqual([
+      ["t1", undefined],
+      ["t2", undefined],
+      [undefined, "Play-In"],
+    ]);
+  });
+});
+
+test("a table that is over says who went on, and nothing where only a tiebreak knows", () => {
+  const rows = [
+    { id: "a", rank: 1 },
+    { id: "b", rank: 2 },
+    { id: "c", rank: 2 },
+    { id: "d", rank: 4 },
+  ];
+  const kinds = (went: string[]) => {
+    const all = finalStatuses(rows, 2, new Set(went));
+    return rows.map((r) => all.get(r.id)?.standing.kind);
+  };
+  expect(kinds(["a", "c"])).toEqual(["qualified", "out", "qualified", "out"]);
+  expect(kinds([])).toEqual(["qualified", undefined, undefined, "out"]);
 });
 
 /** A Kiming event, as a source would hand it over, for the matching of steps. */

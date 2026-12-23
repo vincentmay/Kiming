@@ -14,16 +14,9 @@ import {
   squadView,
 } from "@bearing/domain";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
-import {
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { useMoves } from "../lib/rosters";
+import { useFold } from "./rows";
 import type { Board } from "./board";
 import { Go } from "./links";
 import { type SideView, memberOf, plainName, sideOf } from "./model";
@@ -123,17 +116,90 @@ export function unknownStarts(tenures: Tenure[], moves: Move[]): Set<string> {
   );
 }
 
+/** A break in play shorter than this, in days, does not end a player's time in a team. */
+const SAME_SPELL = 120;
+
+/**
+ * Where a player's time in the team really began: the first of the stretches before the open one
+ * that follow on each other with only a short break (a stand-in for an event, a pause in play).
+ */
+export function spellStart(tenures: Tenure[], open: Tenure | undefined): Tenure | undefined {
+  if (!open) return undefined;
+  const before = tenures
+    .filter((t) => t.player === open.player && t.team === open.team && t !== open && t.to)
+    .sort((a, b) => (b.to ?? "").localeCompare(a.to ?? ""));
+  let first = open;
+  for (const t of before) {
+    const day = startDay(first);
+    if (joinDated(first) || !day || days(t.to!, day) > SAME_SPELL) break;
+    if ((startDay(t) ?? "") < day) first = t;
+  }
+  return first;
+}
+
+/**
+ * The stretches with those of one player that follow on each other after a short break made one:
+ * a week's stand-in does not cut a player's years in the team in two.
+ */
+function spells(tenures: Tenure[]): Tenure[] {
+  const out: Tenure[] = [];
+  const last = new Map<string, number>();
+  const ordered = [...tenures].sort((a, b) => (startDay(a) ?? "").localeCompare(startDay(b) ?? ""));
+  for (const t of ordered) {
+    const key = `${t.player}|${t.team}`;
+    const i = last.get(key);
+    const before = i === undefined ? undefined : out[i]!;
+    const day = startDay(t);
+    if (before?.to && day && !joinDated(t) && days(before.to, day) <= SAME_SPELL) {
+      out[i!] = { ...before, to: t.to, toBy: t.toBy, role: t.role ?? before.role };
+      continue;
+    }
+    last.set(key, out.push(t) - 1);
+  }
+  return out;
+}
+
+/**
+ * A player the source lists twice, with an id for each role, once: of two stretches under one
+ * name at the same time, the one whose role somebody else held longer meanwhile is left out.
+ */
+function once(tenures: Tenure[], nameOf: (player: string) => string): Tenure[] {
+  const key = (t: Tenure) => nameOf(t.player).toLowerCase();
+  const from = (t: Tenure) => Date.parse(startDay(t) ?? "2000-01-01");
+  const to = (t: Tenure) => Date.parse(t.to ?? "2100-01-01");
+  const shared = (x: Tenure, y: Tenure) =>
+    Math.max(0, Math.min(to(x), to(y)) - Math.max(from(x), from(y)));
+  // How long somebody else held the role at the same time.
+  const taken = (t: Tenure) =>
+    tenures
+      .filter((o) => !!t.role && o.role === t.role && key(o) !== key(t))
+      .reduce((sum, o) => sum + shared(o, t), 0);
+  return tenures.filter(
+    (t) =>
+      !tenures.some(
+        (o) =>
+          o.player !== t.player &&
+          key(o) === key(t) &&
+          shared(o, t) > 0 &&
+          (taken(o) === taken(t) ? o.player < t.player : taken(o) < taken(t)),
+      ),
+  );
+}
+
+/** Leaguepedia's squads are dated from late in 2019 on: who joined before may have been there longer. */
+const orEarlier = (day: string) => (day < "2020" ? " or earlier" : "");
+
 /**
  * A stretch's days, in words, for its title: "joined Mar 2022, left Dec 2024". A start that is
- * only where the records begin is said as no more than that: "playing since at least May 2026".
+ * only where the records begin is said as no more than that: "since at least May 2026".
  */
 function spanWords(t: Tenure, open = false): string {
   const day = startDay(t);
   const from = !day
     ? ""
     : open
-      ? `playing since at least ${MONTH.format(noon(day))}`
-      : `${joinDated(t) ? "joined" : "first match"} ${MONTH.format(noon(day))}`;
+      ? `since at least ${MONTH.format(noon(day))}`
+      : `${joinDated(t) ? "joined" : "first match"} ${MONTH.format(noon(day))}${t.fromBy === "leaguepedia" ? orEarlier(day) : ""}`;
   const to = t.to
     ? `${isDated(t.toBy) ? "left" : "last match"} ${MONTH.format(noon(t.to))}`
     : "still in the team";
@@ -265,8 +331,11 @@ export function More({
   );
 }
 
+/** How long a move is news, in days. */
+const WINDOW = 180;
+
 /**
- * A team's joins and leaves, the latest first, under the year they fell in. A first match on the
+ * A team's joins and leaves lately, the latest first, under the year they fell in. A first match on the
  * day the team's records begin is no move at all (`unknown`): the player was there before, and
  * it is left out; so are those the roster above already tells (`told`).
  */
@@ -276,7 +345,6 @@ export function TeamMoves({
   team,
   now,
   unknown,
-  told,
 }: {
   moves: Move[];
   atlas: Atlas;
@@ -284,14 +352,17 @@ export function TeamMoves({
   now: number;
   /** The stretches whose start is not known, by id. */
   unknown: Set<string>;
-  /** Moves the announced and departed of the roster already show, by id. */
-  told?: Set<string>;
 }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useFold("teamMoves");
+  // The news of this transfer window: who came and left in the years before is the chart's.
+  const lately = new Date(now - WINDOW * 86_400_000).toISOString().slice(0, 10);
   const known = moves.filter(
     (m) =>
+      m.date >= lately &&
       atlas.player(m.player) &&
-      !told?.has(m.id) &&
+      // Only what a source dates is a move: a first or last match is a day played, and who
+      // played when is the chart's to show.
+      isDated(m.by) &&
       !(m.kind === "join" && unknown.has(m.id.replace(/\|join$/, ""))),
   );
   if (!known.length) return null;
@@ -355,25 +426,12 @@ function ticksOf(start: number, now: number, at: (day: string) => number) {
   return out.filter((t) => t.left > 3 && t.left < 97);
 }
 
-/** The width of an element, kept up to date as it changes. */
-function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-  return [ref, width];
-}
-
-/** The lanes of League's positions, top to support. */
-const LANES = ["Top", "Jungle", "Mid", "Bot", "Support"];
 /** The span a chart shows unless all years are asked for. */
 const YEARS_SHOWN = 6;
 const YEAR = 365.25 * DAY;
+
+const handleOf = (atlas: Atlas, id: string) =>
+  (atlas.player(id)?.handle ?? plainName(atlas, id)).trim();
 
 interface Bar {
   t: Tenure;
@@ -383,23 +441,11 @@ interface Bar {
   cut: boolean;
 }
 
-/** Bars of one lane in rows, so that two at once lie one above the other. */
-function packed(bars: Bar[]): Bar[][] {
-  const rows: Bar[][] = [];
-  for (const bar of [...bars].sort((a, b) => a.from - b.from)) {
-    const row = rows.find((r) => r.at(-1)!.to <= bar.from + DAY);
-    if (row) row.push(bar);
-    else rows.push([bar]);
-  }
-  return rows;
-}
-
 /**
- * Who was in the team and when, as lanes: in League a lane for each position, from top to
- * support, each with the players who held it one after another; elsewhere a lane for each
- * player. A stretch going on is drawn in the team's colour; one that began before the team's
- * records, or before the chart's edge, fades in. Hovering or pressing a stretch tells it in the
- * line above, with the way to the player.
+ * Who was in the team and when: a line for each player, named at its start, in League by position
+ * from top to support with the player's sign before the name. A stretch going on is drawn in the
+ * team's colour; one that began before the team's records, or before the chart's edge, fades in.
+ * Hovering or pressing a stretch tells it in the line above, with the way to the player.
  */
 export function WhoPlayedWhen({
   tenures,
@@ -417,12 +463,19 @@ export function WhoPlayedWhen({
   /** The stretches whose start is not known, by id. */
   unknown: Set<string>;
 }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useFold("whoPlayedWhen");
   const [picked, setPicked] = useState<string | undefined>();
-  const [track, width] = useWidth<HTMLSpanElement>();
+  // A press holds the choice, so that the way up to the card does not change whom it names.
+  const [held, setHeld] = useState(false);
   const players = useMemo(
-    () => tenures.filter((t) => startDay(t) && !/coach|manager|analyst/i.test(t.role ?? "")),
-    [tenures],
+    () =>
+      spells(
+        once(
+          tenures.filter((t) => startDay(t) && !/coach|manager|analyst/i.test(t.role ?? "")),
+          (id) => handleOf(atlas, id),
+        ),
+      ),
+    [tenures, atlas],
   );
   const byPosition =
     new Set(players.filter((t) => positionIndex(t.role) >= 0).map((t) => t.player)).size >= 3;
@@ -439,47 +492,35 @@ export function WhoPlayedWhen({
       return { t, from: Math.max(from, start), to, cut: from < start || unknown.has(t.id) };
     })
     .filter((b) => b.to > start);
-  const lanes: { key: string; label: ReactNode; title: string; rows: Bar[][] }[] = byPosition
-    ? [
-        ...LANES.map((lane, i) => ({
-          key: lane,
-          label: (
-            <>
-              <Role role={lane} bare />
-              <i>{lane}</i>
-            </>
-          ),
-          title: lane,
-          rows: packed(bars.filter((b) => positionIndex(b.t.role) === i)),
-        })),
-        {
-          key: "other",
-          label: <i>Other</i>,
-          title: "Other",
-          rows: packed(bars.filter((b) => positionIndex(b.t.role) < 0)),
-        },
-      ].filter((l) => l.rows.length)
-    : [...new Set(bars.map((b) => b.t.player))]
-        .map((player) => {
-          const mine = bars.filter((b) => b.t.player === player);
-          return {
-            key: player,
-            label: <b>{atlas.player(player)?.handle ?? plainName(atlas, player)}</b>,
-            title: atlas.player(player)?.handle ?? plainName(atlas, player),
-            rows: [mine],
-            end: Math.max(...mine.map((b) => b.to)),
-          };
-        })
-        .sort((a, b) => b.end - a.end || a.title.localeCompare(b.title))
-        .slice(0, all ? 40 : 10);
+  const lanes = [...new Set(bars.map((b) => b.t.player))]
+    .map((player) => {
+      const mine = bars.filter((b) => b.t.player === player);
+      const latest = mine.reduce((x, b) => (b.to > x.to ? b : x));
+      const place = positionIndex(latest.t.role);
+      return {
+        player,
+        name: handleOf(atlas, player),
+        role: byPosition && place >= 0 ? latest.t.role : undefined,
+        order: byPosition ? (place < 0 ? 9 : place) : 0,
+        bars: mine,
+        end: latest.to,
+      };
+    })
+    .sort((a, b) => b.end - a.end || a.name.localeCompare(b.name))
+    .slice(0, all ? 40 : 10)
+    // The latest ten, then by position: each position's own players stand together.
+    .sort((a, b) => a.order - b.order);
   if (!bars.length) return null;
-  // Unless one is picked, the latest to arrive is told.
+  // Unless one is picked, the latest to arrive of those still in the team is told.
   const shown =
-    bars.find((b) => b.t.id === picked) ?? [...bars].sort((a, b) => b.from - a.from)[0]!;
+    bars.find((b) => b.t.id === picked) ??
+    [...bars].sort((a, b) => Number(!!a.t.to) - Number(!!b.t.to) || b.from - a.from)[0]!;
   const who = atlas.player(shown.t.player);
-  const name = who?.handle ?? plainName(atlas, shown.t.player);
+  const name = handleOf(atlas, shown.t.player);
   const ticks = ticksOf(start, now, (day) => at(ms(day)));
-  const many = byPosition ? long : bars.length > 10 || long;
+  // More to see: someone who had left before the years shown, or more names than the lanes hold.
+  const gone = players.some((t) => t.to && ms(t.to) <= now - YEARS_SHOWN * YEAR);
+  const many = all || gone || new Set(bars.map((b) => b.t.player)).size > 10;
   const readout = (
     <>
       <Disc side={memberOf(atlas, shown.t.player, shown.t.team)} size={32} />
@@ -491,80 +532,91 @@ export function WhoPlayedWhen({
     </>
   );
   return (
-    <div
-      className="bx-panel bx-wp"
-      style={{ "--tl-c": color, "--tl-ink": ink ?? "#fff" } as CSSProperties}
-    >
-      <h3 className="bx-mv-h">
+    <>
+      <h2 className="bx-h2">
         Who played when
         {many ? (
           <button type="button" onClick={() => setAll(!all)} aria-expanded={all}>
             {all ? `Last ${YEARS_SHOWN} years` : "All years"}
           </button>
         ) : null}
-      </h3>
-      {who ? (
-        <Go to={{ kind: "player", id: who.id }} className="bx-wp-read" aria-live="polite">
-          {readout}
-        </Go>
-      ) : (
-        <div className="bx-wp-read" aria-live="polite">
-          {readout}
-        </div>
-      )}
-      <div className="bx-wp-axis" aria-hidden data-pos={byPosition ? "" : undefined}>
-        <span />
-        <span className="bx-wp-tr" ref={track}>
-          {ticks.map((y) => (
-            <i key={y.key} style={{ left: `${y.left}%` }}>
-              {y.label}
-            </i>
-          ))}
-        </span>
-      </div>
-      {lanes.map((lane) => (
-        <div key={lane.key} className="bx-wp-lane" data-pos={byPosition ? "" : undefined}>
-          <span className="bx-wp-lab" title={lane.title}>
-            {lane.label}
+      </h2>
+      <div
+        className="bx-panel bx-wp"
+        style={{ "--tl-c": color, "--tl-ink": ink ?? "#fff" } as CSSProperties}
+      >
+        {who ? (
+          <Go to={{ kind: "player", id: who.id }} className="bx-wp-read" aria-live="polite">
+            {readout}
+          </Go>
+        ) : (
+          <div className="bx-wp-read" aria-live="polite">
+            {readout}
+          </div>
+        )}
+        <div className="bx-wp-axis" aria-hidden>
+          <span />
+          <span className="bx-wp-tr">
+            {ticks.map((y) => (
+              <i key={y.key} style={{ left: `${y.left}%` }}>
+                {y.label}
+              </i>
+            ))}
           </span>
-          <span className="bx-wp-tr" style={{ height: `${lane.rows.length * 44}px` }}>
-            {lane.rows.map((row, r) =>
-              row.map((bar) => {
+        </div>
+        {lanes.map((lane) => (
+          // The whole line can be pressed: the name for the latest stretch, beside a bar the nearest.
+          <div
+            key={lane.player}
+            className="bx-wp-lane"
+            onClick={(event) => {
+              if ((event.target as Element).closest(".bx-wp-bar")) return;
+              setHeld(true);
+              const track = event.currentTarget.lastElementChild!.getBoundingClientRect();
+              const x = ((event.clientX - track.left) / Math.max(1, track.width)) * 100;
+              const off = (b: Bar) => Math.max(0, at(b.from) - x, x - at(b.to));
+              setPicked(
+                lane.bars.reduce((a, b) =>
+                  x < 0 ? (b.to > a.to ? b : a) : off(b) < off(a) ? b : a,
+                ).t.id,
+              );
+            }}
+          >
+            <span className="bx-wp-lab" title={lane.name}>
+              {lane.role ? <Role role={lane.role} bare /> : null}
+              <b>{lane.name}</b>
+            </span>
+            <span className="bx-wp-tr">
+              {lane.bars.map((bar) => {
                 const left = at(bar.from);
-                const size = Math.max(0.8, at(bar.to) - left);
-                const handle = atlas.player(bar.t.player)?.handle ?? plainName(atlas, bar.t.player);
-                const words = `${handle}: ${spanWords(bar.t, unknown.has(bar.t.id))}`;
-                // The name goes in the bar where it fits; a short stint carries the first two
-                // letters, so that no bar is a blank block.
-                const room = (size / 100) * width;
-                const fits = room >= handle.length * 7 + 14;
-                const tag = fits ? handle : room >= 26 ? handle.slice(0, 2) : null;
+                const words = `${lane.name}: ${spanWords(bar.t, unknown.has(bar.t.id))}`;
                 return (
                   <button
                     key={bar.t.id}
                     type="button"
                     className="bx-wp-bar"
-                    style={{ left: `${left}%`, width: `${size}%`, top: `${r * 44}px` }}
+                    style={{ left: `${left}%`, width: `${Math.max(0.8, at(bar.to) - left)}%` }}
                     data-on={bar.t.to ? undefined : ""}
                     data-cut={bar.cut ? "" : undefined}
                     aria-pressed={shown.t.id === bar.t.id}
                     aria-label={words}
                     title={words}
-                    onClick={() => setPicked(bar.t.id)}
+                    onClick={() => {
+                      setHeld(true);
+                      setPicked(bar.t.id);
+                    }}
                     onFocus={() => setPicked(bar.t.id)}
                     onPointerEnter={(e) => {
-                      if (e.pointerType === "mouse") setPicked(bar.t.id);
+                      if (e.pointerType === "mouse" && !held) setPicked(bar.t.id);
                     }}
-                  >
-                    <span>{byPosition ? tag : null}</span>
-                  </button>
+                  />
                 );
-              }),
-            )}
-          </span>
-        </div>
-      ))}
-    </div>
+              })}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -581,7 +633,7 @@ const isoDay = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 /** A join, in words: "since 2019", "since Mar 2026". */
 function sinceText(day: string, now: number): string {
-  return `since ${day.startsWith(String(new Date(now).getUTCFullYear())) ? MONTH.format(noon(day)) : day.slice(0, 4)}`;
+  return `since ${day.startsWith(String(new Date(now).getUTCFullYear())) ? MONTH.format(noon(day)) : day.slice(0, 4)}${orEarlier(day)}`;
 }
 
 /** The address of the wiki's page. */
@@ -723,7 +775,9 @@ export function SquadRow({
             {standing ? <i data-k="standing">{standing}</i> : null}
             {contract ? (
               <i data-k={contract.k} title={contract.title}>
-                {contract.text}
+                {contract.k === "until"
+                  ? contract.text.replace("Until", "Contract until")
+                  : contract.text}
               </i>
             ) : null}
           </span>
@@ -905,7 +959,7 @@ function Group({
   count: number;
   children: ReactNode[];
 }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useFold(label);
   const cap = 5;
   return (
     <div className="bx-panel">
@@ -920,7 +974,7 @@ function Group({
 
 /**
  * A League team's roster as Leaguepedia has it now: the line-up by position, those waiting
- * behind it, what has been announced lately, who has left lately, and the staff. The wiki is
+ * behind it, the staff, and who came and left lately. The wiki is
  * named as the source, with a link to its page of the team.
  */
 export function SquadSection({
@@ -937,6 +991,8 @@ export function SquadSection({
   form: (player: string) => Form | undefined;
 }) {
   const view = squadView(squad, isoDay(now));
+  // Who came, stayed on and left lately, in one list, the latest first.
+  const moves = [...view.announced, ...view.left].sort((a, b) => b.date.localeCompare(a.date));
   const person = (m: SquadMember) => (
     <SquadRow
       key={m.page}
@@ -970,45 +1026,19 @@ export function SquadSection({
             {view.bench.map(person)}
           </Group>
         ) : null}
-        {view.announced.length ? (
-          <Group label="Announced" count={view.announced.length}>
-            {view.announced.map(move)}
-          </Group>
-        ) : null}
-        {view.left.length ? (
-          <Group label="Left" count={view.left.length}>
-            {view.left.map(move)}
-          </Group>
-        ) : null}
         {view.staff.length ? (
           <Group label="Staff" count={view.staff.length}>
             {view.staff.map(person)}
           </Group>
         ) : null}
+        {moves.length ? (
+          <Group label="Moves" count={moves.length}>
+            {moves.map(move)}
+          </Group>
+        ) : null}
       </div>
     </>
   );
-}
-
-/**
- * The moves of the roster history that the squad's announced and departed already tell: the
- * same player, the same way, within a fortnight of the wiki's day.
- */
-export function toldBySquad(squad: Squad | null, moves: Move[], now: number): Set<string> {
-  if (!squad) return new Set();
-  const view = squadView(squad, isoDay(now));
-  const near = (a: string, b: string) => Math.abs(days(a, b)) <= 14;
-  const told = new Set<string>();
-  for (const m of moves) {
-    const said = [...view.announced, ...view.left].some(
-      (s) =>
-        s.player === m.player &&
-        near(s.date, m.date) &&
-        (m.kind === "join") === (s.kind === "join"),
-    );
-    if (said) told.add(m.id);
-  }
-  return told;
 }
 
 /** The games whose moves the viewer would want: those of the teams and players they follow. */

@@ -247,7 +247,7 @@ export function useRecentSeries(game: string | undefined, team: string | undefin
   return list ?? [];
 }
 
-/** On the sample world, a team's season against its rating, as the store keeps it. */
+/** On the sample world, a team's season against its rating, as the store keeps it; null on its way. */
 export function useSampleSeason(game: string | undefined, team: string | undefined) {
   const sample = useQuery({
     queryKey: ["ratings-history", game, "seasons"],
@@ -255,7 +255,7 @@ export function useSampleSeason(game: string | undefined, team: string | undefin
     enabled: !reader && !!game && !!team && isRated(game),
     ...FOREVER,
   });
-  return sample.data?.get(team ?? "");
+  return sample.isLoading ? null : sample.data?.get(team ?? "");
 }
 
 /** Whether the history is worked out in the browser (the sample world). */

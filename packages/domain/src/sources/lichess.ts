@@ -375,11 +375,20 @@ export function speedOfClock(
   return minutes >= 60 ? "standard" : minutes > 10 ? "rapid" : "blitz";
 }
 
+/** The same class from an organiser's own words: "15 min + 10 sec / move", "90 min / 40 moves + …". */
+export function speedOfWords(
+  text: string | undefined,
+): NonNullable<Tournament["timeControl"]>["speed"] {
+  const m = /^\s*(\d+)\s*min\w*\.?(?:\s*\+\s*(\d+)\s*s(?:ec\w*)?\b)?/i.exec(text ?? "");
+  return m ? speedOfClock(`${Number(m[1]) * 60}+${m[2] ?? 0}`) : undefined;
+}
+
 /**
  * The time control of an event: the organiser's words and FIDE's class from the broadcast,
- * and the clock the most games read were played with. Where the broadcast names no class, the
- * clock gives it (`speedOfClock`), so that a game's chances know how fast it is played
- * (RATINGS.md §8). Nothing where none of it is known.
+ * and the clock the most games read were played with. The class a broadcast
+ * names is only what its form was left at when the words beside it say another clock, so the words
+ * come first, then the class, then the clock (`speedOfClock`): a game's chances have to know how
+ * fast it is played (RATINGS.md §8). Nothing where none of it is known.
  */
 export function timeControlOf(
   tour: LichessTour,
@@ -390,7 +399,7 @@ export function timeControlOf(
     if (g.timeControl) counts.set(g.timeControl, (counts.get(g.timeControl) ?? 0) + 1);
   const clock = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
   const text = tour.info?.tc?.trim() || undefined;
-  const speed = speedOf(tour.info?.fideTC) ?? speedOfClock(clock);
+  const speed = speedOfWords(text) ?? speedOf(tour.info?.fideTC) ?? speedOfClock(clock);
   if (!text && !speed && !clock) return undefined;
   return { ...(text && { text }), ...(speed && { speed }), ...(clock && { clock }) };
 }
@@ -503,10 +512,36 @@ export function playerId(p: LichessPlayer): string | null {
   return p.name ? `lichess-${slug(p.name)}` : null;
 }
 
-/** "Bai, Jinshi" is "Jinshi Bai", known as "Bai": a name as FIDE and Lichess write it. */
-export function fideNames(raw: string): { handle: string; name: string } {
+/**
+ * Players whose name FIDE writes without saying which part is which ("Erigaisi Arjun",
+ * "Gukesh D"), by FIDE id: as they are known, and in full.
+ */
+const KNOWN_AS: Record<string, { handle: string; name: string }> = {
+  "35009192": { handle: "Arjun", name: "Arjun Erigaisi" },
+  "25059530": { handle: "Praggnanandhaa", name: "Praggnanandhaa Rameshbabu" },
+  "46616543": { handle: "Gukesh", name: "Gukesh Dommaraju" },
+  "5072786": { handle: "Aravindh", name: "Aravindh Chithambaram" },
+};
+
+/** Federations whose players' names begin with the family's, also in the West: "Wei Yi". */
+const FAMILY_FIRST = new Set(["CHN", "VIE"]);
+
+/**
+ * "Carlsen, Magnus" is "Magnus Carlsen", known as "Carlsen": a name as FIDE and Lichess write
+ * it. "Wei, Yi" of China is "Wei Yi" and known by the whole of it.
+ */
+export function fideNames(
+  raw: string,
+  of: { fed?: string; id?: number | string } = {},
+): { handle: string; name: string } {
+  const known = of.id === undefined ? undefined : KNOWN_AS[String(of.id)];
+  if (known) return known;
   const [family, given] = raw.split(",").map((s) => s.trim());
   if (!family || !given) return { handle: raw.trim(), name: raw.trim() };
+  if (of.fed && FAMILY_FIRST.has(of.fed)) {
+    const whole = `${family} ${given}`;
+    return { handle: whole, name: whole };
+  }
   return { handle: family, name: `${given} ${family}` };
 }
 
@@ -539,7 +574,7 @@ export function flagCode(country: string | undefined): string | undefined {
 }
 
 function toPlayer(p: LichessPlayer, id: string): Player {
-  const { handle, name } = fideNames(p.name ?? id);
+  const { handle, name } = fideNames(p.name ?? id, { fed: p.fed, id: p.fideId });
   return {
     kind: "player",
     id,

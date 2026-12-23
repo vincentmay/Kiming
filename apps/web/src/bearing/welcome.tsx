@@ -1,34 +1,17 @@
-import { type Atlas, type DisciplineId, type Follow, tournamentStatus } from "@bearing/domain";
+import { type Atlas, type Follow, tournamentStatus } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { Check, Plus, Search, Star } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, Plus, Star } from "lucide-react";
+import { type ReactNode, useMemo } from "react";
 import { useFollow } from "../lib/world";
-import { type Board, useBoard } from "./board";
+import type { Board } from "./board";
+import { dayOf } from "./events";
+import { Go } from "./links";
 import { plainName, sideOf } from "./model";
-import { useFind } from "./shell";
-import { GameFollows } from "./games";
-import { CardSky } from "./sky";
-import { Disc, EventFace, type FactIn, Meta, TopCard, fact } from "./ui";
+import { useKept } from "./rows";
+import { rankingLabel } from "./systems";
+import { Disc, EventFace, type FactIn, Meta, fact } from "./ui";
 
-const KEY = "bearing.welcome.v1";
 const DAY = 24 * 60 * 60 * 1000;
-
-/** Whether Live's offer to follow something has been closed on this device. */
-export function welcomed(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== null;
-  } catch {
-    return true;
-  }
-}
-
-export function putWelcomeAside() {
-  try {
-    localStorage.setItem(KEY, "1");
-  } catch {
-    // Not remembered: the question comes once more, which does no harm.
-  }
-}
 
 interface Pick {
   follow: Follow;
@@ -38,22 +21,34 @@ interface Pick {
   game: string;
 }
 
-/** One thing to follow, as a card: a tap follows it, another lets go again. */
+/** One thing to follow, as a card: a tap follows it, another lets it go again. */
 function PickCard({ pick }: { pick: Pick }) {
   const [on, toggle] = useFollow(pick.follow);
   return (
-    <button type="button" className="bx-pk" aria-pressed={on} onClick={toggle}>
+    <div className="bx-pk" data-on={on ? "" : undefined}>
+      <Go
+        to={{ kind: pick.follow.kind, id: pick.follow.id }}
+        className="bx-stretch"
+        aria-label={pick.name}
+      />
       {pick.mark}
-      <span className="bx-pk-tg" aria-hidden>
-        {on ? <Star size={16} /> : <Plus size={16} />}
-      </span>
+      <button
+        type="button"
+        className="bx-pk-tg"
+        aria-pressed={on}
+        aria-label={on ? `Stop following ${pick.name}` : `Follow ${pick.name}`}
+        onClick={toggle}
+      >
+        {on ? <Star size={14} aria-hidden /> : <Plus size={15} strokeWidth={2.6} aria-hidden />}
+        {on ? "Following" : "Follow"}
+      </button>
       <span>
         <b>{pick.name}</b>
         <small>
           <Meta facts={pick.line} />
         </small>
       </span>
-    </button>
+    </div>
   );
 }
 
@@ -62,7 +57,7 @@ const tier = { S: 0, A: 1, B: 2, C: 3, D: 4 } as const;
 interface Standing {
   /** Lower is better; only compared within one game. */
   order: number;
-  /** What it rests on, in a few words: "World No. 3", "GM 2839", an event's name. */
+  /** What it rests on, in a few words: "#3 Valve", "GM 2839", an event's name. */
   says: string;
 }
 
@@ -75,11 +70,16 @@ function standings(atlas: Atlas): Map<string, { id: string; standing: Standing }
   const out = new Map<string, { id: string; standing: Standing }[]>();
   for (const d of atlas.world.disciplines) {
     const ranking = atlas.world.rankings.find((r) => r.discipline === d.id);
-    const world = ranking && /world/i.test(ranking.title) ? "World " : "";
+    // Named by who keeps it, as everywhere: "Valve #1" is not Kiming's own order.
+    const keeper =
+      d.id === "chess" ? "FIDE" : ranking ? rankingLabel(atlas, d.id).replace(/ ranking$/, "") : "";
     const ranked = (ranking?.entries ?? [])
       .map((e, i) => ({
         id: e.competitorId,
-        standing: { order: i, says: `${world}No. ${e.rank ?? i + 1}` },
+        standing: {
+          order: i,
+          says: `#${e.rank ?? i + 1} ${keeper === d.name ? "" : keeper}`.trim(),
+        },
       }))
       .filter((e) => atlas.competitor(e.id)?.kind === d.competitor);
     if (ranked.length) {
@@ -93,7 +93,7 @@ function standings(atlas: Atlas): Map<string, { id: string; standing: Standing }
         const value = p.rating?.value ?? 0;
         return {
           id: p.id,
-          standing: { order: -value, says: p.title ? `${p.title} ${value}` : `${value}` },
+          standing: { order: -value, says: `FIDE ${value}` },
         };
       })
       .sort((a, b) => a.standing.order - b.standing.order);
@@ -102,7 +102,7 @@ function standings(atlas: Atlas): Map<string, { id: string; standing: Standing }
       continue;
     }
     // No ranking and no rating: the biggest event each one plays in, then how much they play.
-    const seen = new Map<string, { best: number; event: string; games: number }>();
+    const seen = new Map<string, { best: number; games: number }>();
     for (const match of atlas.world.matches) {
       const t = atlas.tournamentOf(match);
       if (t.discipline !== d.id) continue;
@@ -111,40 +111,19 @@ function standings(atlas: Atlas): Map<string, { id: string; standing: Standing }
         if (!id || atlas.competitor(id)?.kind !== d.competitor) continue;
         const was = seen.get(id);
         const best = tier[t.tier];
-        if (!was) seen.set(id, { best, event: t.name, games: 1 });
+        if (!was) seen.set(id, { best, games: 1 });
         else {
           was.games++;
-          if (best < was.best) {
-            was.best = best;
-            was.event = t.name;
-          }
+          was.best = Math.min(was.best, best);
         }
       }
     }
     const playing = [...seen]
       .sort((a, b) => a[1].best - b[1].best || b[1].games - a[1].games)
-      .map(([id, s], i) => ({ id, standing: { order: i, says: s.event } }));
+      .map(([id], i) => ({ id, standing: { order: i, says: "" } }));
     if (playing.length) out.set(d.id, playing);
   }
   return out;
-}
-
-/** What a team or player is doing today, if anything: playing, or about to. */
-function doing(board: Board, id: string): string | undefined {
-  const { atlas, now, times } = board;
-  const today = times.dayKey(now);
-  const mine = atlas.world.matches.filter(
-    (m) => m.sides.length === 2 && m.sides.some((s) => s.competitorId === id),
-  );
-  const live = mine.find((m) => m.status === "live");
-  if (live) {
-    const other = live.sides.map((s) => s.competitorId).find((x) => x && x !== id);
-    return other ? `Live against ${plainName(atlas, other)}` : "Live now";
-  }
-  const next = mine
-    .filter((m) => m.status === "scheduled" && times.dayKey(m.scheduledAt) === today)
-    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0];
-  return next ? `plays at ${times.clock(next.scheduledAt)}` : undefined;
 }
 
 /** The first of each list, then the second of each, and so on: no one game fills the grid. */
@@ -159,27 +138,19 @@ function inTurn<T>(lists: T[][], most: number): T[] {
   return out;
 }
 
-/** How many cards each grid holds: three rows of people, one of events (two once a game is chosen). */
+/** How many people are offered to someone who follows nothing yet, and to someone who does. */
 const PEOPLE = 12;
+const MORE = 4;
 const EVENTS = 4;
 
-/** More to follow (`/following/add`): games, the top of each game and the events on now. */
-export function FollowMore() {
-  return <Picks board={useBoard()} />;
-}
-
 /**
- * Things to follow, a tap each. It offers the names most people come for (the top of each
- * game, every game in turn), not whoever happens to play at this hour; anyone else is a search
- * away.
+ * Things to follow, a tap each, at the end of Following: the names most people come for (the top
+ * of each of My games, or of every game in turn) and the events on now; anyone else is a search
+ * away. What is followed already is left out; `before` is what was when the page opened, so that
+ * a card tapped here stays where it is, lit.
  */
-function Picks({ board }: { board: Board }) {
-  const { atlas, now } = board;
-  const [game, setGame] = useState<string>();
-  const find = useFind();
-  // What was followed when the page opened. A card tapped here stays where it is, lit.
-  const [before] = useState(atlas);
-  // What is followed already is left out.
+export function useSuggestions(board: Board, before: Atlas) {
+  const { atlas, now, times } = board;
   const had = (follow: Follow) =>
     follow.kind === "tournament"
       ? before.world.follows.some((f) => f.kind === "tournament" && f.id === follow.id)
@@ -191,7 +162,8 @@ function Picks({ board }: { board: Board }) {
     const days = (t: { start: string; end: string }) =>
       Math.round((Date.parse(`${t.end}T00:00:00Z`) - Date.parse(`${t.start}T00:00:00Z`)) / DAY) + 1;
     // The biggest first; among those, what is being played right now, and a week's event
-    // before a league that runs for most of a year.
+    // before a league that runs for most of a year. The sections of one festival are one event.
+    const whole = new Set<string>();
     return atlas.world.tournaments
       .filter((t) => tournamentStatus(atlas, t, now) === "live")
       .sort(
@@ -201,14 +173,18 @@ function Picks({ board }: { board: Board }) {
           days(a) - days(b) ||
           a.start.localeCompare(b.start),
       )
+      .filter((t) => {
+        const key = t.series ?? t.name.split(/\s+/).slice(0, 4).join(" ");
+        return whole.has(key) ? false : !!whole.add(key);
+      })
       .map((t): Pick => {
-        const first = Date.parse(`${t.start}T00:00:00Z`);
-        const all = days(t);
-        const day = Math.min(all, Math.max(1, Math.floor((now - first) / DAY) + 1));
         return {
           follow: { kind: "tournament", id: t.id },
           name: t.name,
-          line: [fact.tag(atlas.discipline(t.discipline).short), `Day ${day} of ${all}`],
+          line: [
+            fact.tag(atlas.discipline(t.discipline).short),
+            dayOf(t, times.dayKey(now), times) ?? "",
+          ],
           mark: <EventFace image={t.image} game={t.discipline} size={44} />,
           game: t.discipline,
         };
@@ -218,12 +194,14 @@ function Picks({ board }: { board: Board }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atlas, now]);
 
-  const games = atlas.world.disciplines.filter(
-    (d) => best.has(d.id) || events.some((e) => e.game === d.id),
-  );
-  // With every game shown, each takes its turn: the first of each, then the second of each.
+  const mine = before.world.follows.flatMap((f) => (f.kind === "discipline" ? [f.id] : []));
+  const games = atlas.world.disciplines
+    .map((d) => d.id as string)
+    .filter((id) => best.has(id) || events.some((e) => e.game === id))
+    .filter((id) => !mine.length || mine.includes(id));
+  // Each game takes its turn: the first of each, then the second of each.
   const people = useMemo(() => {
-    const lists = (game ? [game] : games.map((d) => d.id)).map((id) =>
+    const lists = games.map((id) =>
       (best.get(id) ?? []).filter(
         (entry) => !had({ kind: atlas.competitor(entry.id)?.kind ?? "team", id: entry.id }),
       ),
@@ -231,97 +209,83 @@ function Picks({ board }: { board: Board }) {
     return inTurn(lists, PEOPLE).map((entry) => entry.id);
     // `games` follows from `atlas` and `best`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [atlas, best, game]);
+  }, [atlas, best]);
   const picks: Pick[] = people.flatMap((id) => {
     const c = atlas.competitor(id);
     if (!c) return [];
     const discipline = atlas.discipline(c.discipline);
     const says = best.get(c.discipline)?.find((e) => e.id === id)?.standing.says;
-    const today = doing(board, id);
-    // Playing right now is the news; otherwise where they stand, and when they play today.
-    const line = today?.startsWith("Live") ? [fact.live(today)] : [says, today];
+    const live = atlas.world.matches.some(
+      (m) => m.status === "live" && m.sides.some((s) => s.competitorId === id),
+    );
     return [
       {
         follow: { kind: c.kind, id },
         name: plainName(atlas, id),
-        line: [fact.tag(discipline.short), ...line],
+        // Where they stand, always in the same place; then that they play now.
+        line: [fact.tag(discipline.short), says, live ? fact.live("Live") : undefined],
         mark: <Disc side={sideOf(atlas, id)} size={44} />,
         game: c.discipline,
       },
     ];
   });
-  const on = game
-    ? events.filter((e) => e.game === game).slice(0, EVENTS * 2)
-    : inTurn(
-        games.map((d) => events.filter((e) => e.game === d.id)),
-        EVENTS,
-      );
+  const on = inTurn(
+    games.map((id) => events.filter((e) => e.game === id)),
+    EVENTS,
+  );
+  // With games of their own chosen, only those are suggested from, and the heading says so.
+  const of = mine.length
+    ? games.length === 1
+      ? atlas.discipline(games[0] as never).name
+      : "my games"
+    : undefined;
+  return { people: picks, events: on, of };
+}
 
+/** The suggestions as cards; `few` is a row of them, with the rest at a press. */
+export function Suggestions({
+  picks,
+  few,
+}: {
+  picks: ReturnType<typeof useSuggestions>;
+  few: boolean;
+}) {
+  const [all, setAll] = useKept("suggestions");
+  const people = few && !all ? picks.people.slice(0, MORE) : picks.people;
   return (
     <>
-      <TopCard className="bx-stage">
-        <CardSky />
-        <div className="bx-ent-in">
-          <div className="bx-eh">
-            <div>
-              <h1>Follow more</h1>
-              <p>
-                Tap a game, a team, a player or an event. Their matches come first everywhere in
-                Kiming, and you need no account.
-              </p>
-            </div>
-            <div className="bx-eh-acts">
-              <Link to="/following" className="bx-btn" data-k="main">
-                <Check size={16} aria-hidden />
-                Done
-              </Link>
-            </div>
-          </div>
-          {games.length > 1 ? (
-            <div className="bx-picks" data-k="words" role="group" aria-label="Game">
-              <button type="button" aria-pressed={!game} onClick={() => setGame(undefined)}>
-                All games
-              </button>
-              {games.map((d) => (
-                <button
-                  type="button"
-                  key={d.id}
-                  aria-pressed={game === d.id}
-                  onClick={() => setGame(d.id)}
-                >
-                  {d.name}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </TopCard>
-      <h2 className="bx-h2">Games</h2>
-      <GameFollows games={atlas.world.disciplines} />
-      {picks.length ? (
+      {people.length ? (
         <>
           <h2 className="bx-h2">
-            {game
-              ? `The top of ${atlas.discipline(game as DisciplineId).name}`
-              : "The top of each game"}
-            <small>tap to follow</small>
-            <button type="button" data-k="find" onClick={find}>
-              <Search size={15} aria-hidden />
-              <span>Find someone else</span>
-            </button>
+            {picks.of ? `Popular in ${picks.of}` : "Popular teams and players"}
+            <Link to="/search">
+              Find others
+              <ChevronRight size={15} aria-hidden />
+            </Link>
           </h2>
           <div className="bx-pks">
-            {picks.map((p) => (
+            {people.map((p) => (
               <PickCard key={p.follow.id} pick={p} />
             ))}
           </div>
+          {few && picks.people.length > MORE ? (
+            <button
+              type="button"
+              className="lv-tiles-all"
+              aria-expanded={all}
+              onClick={() => setAll(!all)}
+            >
+              {all ? "Show fewer" : `Show ${picks.people.length - MORE} more`}
+              <ChevronDown size={16} aria-hidden data-open={all ? "" : undefined} />
+            </button>
+          ) : null}
         </>
       ) : null}
-      {on.length ? (
+      {picks.events.length ? (
         <>
-          <h2 className="bx-h2">Events on now</h2>
+          <h2 className="bx-h2">{picks.of ? `Events on now in ${picks.of}` : "Events on now"}</h2>
           <div className="bx-pks">
-            {on.map((p) => (
+            {picks.events.map((p) => (
               <PickCard key={p.follow.id} pick={p} />
             ))}
           </div>

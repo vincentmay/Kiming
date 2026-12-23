@@ -25,6 +25,7 @@ export const Route = createFileRoute("/_app/watch")({
       ...(a && { a }),
       ...(x && { x }),
       ...(f && { f }),
+      ...(search.only === "live" && { only: "live" as const }),
     };
   },
   component: function WatchRoute() {

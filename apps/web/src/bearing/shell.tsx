@@ -3,8 +3,16 @@ import "./bearing.css";
 import "./kiming.css";
 
 import type { Atlas } from "@bearing/domain";
-import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import {
+  Link,
+  Outlet,
+  useElementScrollRestoration,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import { CalendarDays, Radio, Search, Star, Trophy } from "lucide-react";
+import { useBackCloses } from "./back-closes";
 import {
   type ReactNode,
   createContext,
@@ -19,12 +27,14 @@ import {
 import { usePrefs } from "../lib/prefs";
 import { forYou, gamesOf, liveNow } from "../lib/view";
 import { useSamplePlayer } from "./live";
+import { storedFollows } from "../lib/follows";
 import { useAtlas } from "../lib/world";
 import { PLACES, homeOf, moveOf, placeOf } from "./moves";
 import { sayHead } from "../lib/head";
 import { useTrail } from "./trail";
 import { FinderOver } from "./find";
 import { WatchDock } from "./streams";
+import { welcomed } from "./welcomed";
 import { ScoresPill } from "./later";
 import { Invitations } from "./invite";
 import { Farewell } from "./delete";
@@ -38,6 +48,9 @@ const TABS = [
 ] as const;
 
 type Tab = (typeof TABS)[number];
+
+/** Pages that belong to no tab: none is lit while they are open. */
+const LOOSE = /^\/(settings|privacy|imprint|sign-in)\b/;
 
 /** The tab the viewer is in, which is also where "back" leads from a page further in. */
 const Origin = createContext<Tab>(TABS[0]);
@@ -75,23 +88,37 @@ const kept = new Map<string, { href: string; y: number }>();
 /** The tab being returned to, whose place is put back once it stands. */
 let returning: string | null = null;
 
-/** The address of the tab's own page, or null for anything else. */
+/** The tab an address is a page of (every game's ranking is the Rankings tab's), or null. */
 function tabRoot(path: string): string | null {
+  if (path.startsWith("/ranking/")) return "/rankings";
   return (PLACES as readonly string[]).includes(path) ? path : null;
 }
 
+/** On search's own page its field is the one to go to; true where there is one. */
+function toField(): boolean {
+  const field = document.querySelector<HTMLInputElement>(".bx-pal[data-page] input");
+  field?.focus();
+  return !!field;
+}
+
+/** Search asked for while the first page was still on its way: it opens with the page. */
+let asked = false;
+
 /** Search opens over any page: from its button, with Ctrl K (or Cmd K), or with a plain "/". */
-function useFinder(): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(false);
+function useFinder(ready: boolean): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(() => asked);
+  useEffect(() => {
+    asked = open && !ready;
+  }, [open, ready]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement)?.tagName);
       if ((event.key === "k" || event.key === "K") && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
-        setOpen((was) => !was);
+        if (!toField()) setOpen((was) => !was);
       } else if (event.key === "/" && !typing && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
-        setOpen(true);
+        if (!toField()) setOpen(true);
       }
     };
     document.addEventListener("keydown", key);
@@ -110,7 +137,8 @@ function Chrome({
   active,
   inner,
   live = 0,
-  find = true,
+  own = false,
+  find = "ready",
   children,
 }: {
   active: number;
@@ -120,13 +148,17 @@ function Chrome({
    * round of many chess boards is one), said on the Live tab.
    */
   live?: number;
-  /** Search needs the world; while it is on its way the button waits. */
-  find?: boolean;
+  /** Whether that number is of the viewer's own only: it wears a star then, as they do. */
+  own?: boolean;
+  /** Search needs the world: on its way, a press is kept for it; without it, there is none. */
+  find?: "ready" | "waits" | "none";
   children: ReactNode;
 }) {
   const { theme } = usePrefs();
-  const [finding, setFinding] = useFinder();
+  const at = useRouterState({ select: (s) => s.location.pathname });
+  const [finding, setFinding] = useFinder(find === "ready");
   const open = useCallback(() => setFinding(true), [setFinding]);
+  const leave = useBackCloses(finding && find === "ready", () => setFinding(false));
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const navigate = useNavigate();
   // A tab pressed: the one you are on goes back to its top, and from there to its start (today
@@ -136,9 +168,9 @@ function Chrome({
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     const here = window.location.pathname;
-    if (here === to) {
+    if (tabRoot(here) === to) {
       if (window.scrollY > 2) window.scrollTo({ top: 0, behavior: "smooth" });
-      else if (window.location.search) void navigate({ to });
+      else if (window.location.search) void navigate({ href: here });
       return;
     }
     returning = to;
@@ -146,8 +178,25 @@ function Chrome({
     void navigate({ href: back?.href ?? to, resetScroll: false });
   };
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  // The way past the frame shows only to whoever moves by keyboard: a press with the pointer
+  // that leaves the focus somewhere odd must not bring it up.
+  const [keys, setKeys] = useState(false);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => event.key === "Tab" && setKeys(true);
+    const point = () => setKeys(false);
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", point);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("pointerdown", point);
+    };
+  }, []);
   return (
-    <div className="bx" data-theme={theme === "system" ? undefined : theme}>
+    <div
+      className="bx"
+      data-theme={theme === "system" ? undefined : theme}
+      data-keys={keys ? "" : undefined}
+    >
       {/* For whoever moves by keyboard: past the frame, straight to the page. */}
       <a href="#main" className="bx-skip">
         Skip to the page
@@ -158,7 +207,7 @@ function Chrome({
         </Link>
         <div className="bx-bar-back" ref={setSlot} />
         <nav className="bx-tabs" aria-label="Main">
-          <i style={{ transform: `translateX(${active * 100}%)` }} />
+          {active >= 0 ? <i style={{ transform: `translateX(${active * 100}%)` }} /> : null}
           {TABS.map((tab, i) => (
             <Link
               key={tab.to}
@@ -169,30 +218,43 @@ function Chrome({
             >
               <tab.icon size={21} strokeWidth={2} aria-hidden />
               {tab.label}
-              {i === 0 && live ? <small aria-label={`${live} live for you`}>{live}</small> : null}
+              {i === 0 && live ? (
+                <small title={own ? `${live} of yours live` : undefined}>
+                  <span className="bx-only">{own ? "of yours live: " : "playing: "}</span>
+                  {own ? <Star size={9} fill="currentColor" strokeWidth={0} aria-hidden /> : null}
+                  {live}
+                </small>
+              ) : null}
             </Link>
           ))}
         </nav>
         <div className="bx-bar-r">
-          <ScoresPill />
-          <button
-            type="button"
-            className="bx-find"
-            aria-label="Search"
-            aria-keyshortcuts="Control+K Meta+K"
-            onClick={() => setFinding(true)}
-          >
-            <Search size={17} aria-hidden />
-            <span>Search</span>
-            <kbd className="bx-kbd">{mac ? "⌘ K" : "Ctrl K"}</kbd>
-          </button>
+          {/* The settings hold the same choice, in full. */}
+          {at === "/settings" ? null : <ScoresPill />}
+          {/* Search's own page is the field itself. */}
+          {find === "none" || at === "/search" ? null : (
+            <button
+              type="button"
+              className="bx-find"
+              aria-label="Search"
+              aria-keyshortcuts="Control+K Meta+K"
+              aria-busy={finding && find === "waits" ? true : undefined}
+              onClick={() => setFinding(true)}
+            >
+              <Search size={17} aria-hidden />
+              <span>Search</span>
+              <kbd className="bx-kbd">{mac ? "⌘ K" : "Ctrl K"}</kbd>
+            </button>
+          )}
           <AccountLink />
         </div>
       </header>
       <Find value={open}>
         <BarSlot value={slot}>{children}</BarSlot>
       </Find>
-      {finding && find ? <FinderOver onClose={() => setFinding(false)} /> : null}
+      {finding && find === "ready" ? (
+        <FinderOver onClose={() => setFinding(false)} onOpen={leave} />
+      ) : null}
     </div>
   );
 }
@@ -204,19 +266,40 @@ function Chrome({
  */
 function pageOf(atlas: Atlas, path: string): string {
   const [, kind, raw] = path.split("/");
+  if (kind === "ranking" || kind === "rankings") return "rankings";
   const series =
     kind === "tournament" && raw ? atlas.tournament(decodeURIComponent(raw))?.series : undefined;
   return series ? `event:${series}` : path;
 }
 
+/** After this long without an answer the wait is said, so that grey shapes are not all there is. */
+const LONG_WAIT = 6000;
+
 /** The frame while the world is on its way: the same frame, with the shape of a page in it. */
 export function ShellWaiting() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const found = tabOf(path);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG_WAIT);
+    return () => clearTimeout(timer);
+  }, []);
+  // A first visit begins with the welcome over the card.
+  const greets = path === "/" && !welcomed() && !storedFollows()?.length;
   return (
-    <Chrome active={Math.max(homeOf(path), 0)} inner={found < 0} find={false}>
+    <Chrome
+      active={LOOSE.test(path) ? -1 : Math.max(homeOf(path), 0)}
+      inner={found < 0}
+      find="waits"
+    >
       <main className="bx-page">
+        {long ? (
+          <p className="bx-wt-long" role="status">
+            Kiming's server is slow to answer. Still trying.
+          </p>
+        ) : null}
         <Waiting
+          greets={greets}
           title={found >= 0 ? TABS[found]?.label : undefined}
           shape={path === "/" ? "live" : "page"}
           at={path.split("/")[1] || "live"}
@@ -228,14 +311,44 @@ export function ShellWaiting() {
 }
 
 /** The frame around something that went wrong or is not there, with the ways on intact. */
-export function ShellProblem({ children }: { children: ReactNode }) {
+export function ShellProblem({
+  children,
+  find = "ready",
+}: {
+  children: ReactNode;
+  /** Nothing to search where the data itself could not be loaded. */
+  find?: "ready" | "waits" | "none";
+}) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const found = tabOf(path);
+  // A page that failed keeps the tab it is part of lit; an address that is none belongs to none.
   return (
-    <Chrome active={Math.max(homeOf(path), 0)} inner={found < 0}>
+    <Chrome active={found < 0 ? homeOf(path) : found} inner={found < 0} find={find}>
       <main className="bx-page">{children}</main>
     </Chrome>
   );
+}
+
+/** Puts the page at this height. Part of it may still be on its way, so that it is not yet long
+ *  enough: it is put in place as it grows, for a moment, unless the viewer moves it first. */
+function settle(y: number) {
+  window.scrollTo(0, y);
+  const grow = new ResizeObserver(() => {
+    if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+  });
+  const stop = () => {
+    grow.disconnect();
+    clearTimeout(timer);
+    removeEventListener("touchstart", stop);
+    removeEventListener("wheel", stop);
+    removeEventListener("keydown", stop);
+  };
+  const timer = setTimeout(stop, 1500);
+  addEventListener("touchstart", stop, { passive: true });
+  addEventListener("wheel", stop, { passive: true });
+  addEventListener("keydown", stop);
+  grow.observe(document.body);
+  return stop;
 }
 
 export function Shell() {
@@ -260,18 +373,20 @@ export function Shell() {
     if (!root) return;
     kept.set(root, { href, y: kept.get(root)?.y ?? 0 });
     const note = () => {
-      if (window.location.pathname === root) kept.set(root, { href, y: window.scrollY });
+      if (tabRoot(window.location.pathname) === root) kept.set(root, { href, y: window.scrollY });
     };
     window.addEventListener("scroll", note, { passive: true });
     return () => window.removeEventListener("scroll", note);
   }, [path, href]);
   // A page further in (a match, a team) belongs to the tab it was opened from; opened first, to
   // the tab it is part of (a game's ranking to Rankings), or else to Live.
-  const last = useRef(Math.max(0, homeOf(path)));
+  // Settings and the legal pages belong to no tab, and light none.
+  const last = useRef(homeOf(path));
   useEffect(() => {
     if (found >= 0) last.current = found;
   }, [found]);
-  const active = found >= 0 ? found : last.current;
+  const loose = LOOSE.test(path);
+  const active = found >= 0 ? found : loose ? -1 : last.current;
   const inner = found < 0;
   // The page that is standing, which for a moment after a press is still the one before: the
   // address changes at once, the page when its successor is ready. Everything about the page
@@ -285,29 +400,15 @@ export function Shell() {
   // The first page of a visit comes in over its loading shape: `bx-first` fades the content in
   // and leaves the sky, which was there already, alone.
   const [move, setMove] = useState({ path: shown, how: "bx-first" });
-  // A tab returned to stands where it was left, before it is drawn.
+  // Where the browser's Back or Forward leads to, as it was left.
+  const left = useElementScrollRestoration({ getElement: () => window })?.scrollY;
+  // A tab or a page returned to stands where it was left, before it is drawn.
   useLayoutEffect(() => {
-    if (returning !== shown) return;
+    const root = tabRoot(shown);
+    if (!root || returning !== root) return left ? settle(left) : undefined;
     returning = null;
-    const y = kept.get(shown)?.y ?? 0;
-    window.scrollTo(0, y);
-    if (window.scrollY >= y - 2) return;
-    // Part of the page may still be on its way, so that it is not yet long enough: it is put
-    // in place as it grows, for a moment, unless the viewer moves it first.
-    const grow = new ResizeObserver(() => {
-      window.scrollTo(0, y);
-      if (window.scrollY >= y - 2) stop();
-    });
-    const stop = () => {
-      grow.disconnect();
-      clearTimeout(timer);
-      removeEventListener("touchstart", stop);
-      removeEventListener("wheel", stop);
-    };
-    const timer = setTimeout(stop, 1500);
-    addEventListener("touchstart", stop, { passive: true });
-    addEventListener("wheel", stop, { passive: true });
-    grow.observe(document.body);
+    const y = kept.get(root)?.y ?? 0;
+    return settle(y);
   }, [shown]);
   if (move.path !== shown) {
     const how = { tab: "bx-view", in: "bx-view-in", out: "bx-view-out" }[moveOf(move.path, shown)];
@@ -322,7 +423,7 @@ export function Shell() {
     return liveNow(atlas).filter((one) => forYou(atlas, one.match, games)).length;
   }, [atlas]);
   return (
-    <Chrome active={active} inner={inner} live={live}>
+    <Chrome active={active} inner={inner} live={live} own={atlas.world.follows.length > 0}>
       <Origin value={TABS[active] ?? TABS[0]}>
         <main id="main" key={pageOf(atlas, shown)} className={`bx-page ${move.how}`}>
           <Outlet />

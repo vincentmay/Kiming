@@ -273,8 +273,10 @@ function build(plan: Plan): { tournament: Tournament; matches: Match[] } {
     scheduledAt: plan.final,
     bestOf: 5,
     status: "scheduled",
-    sides: finalists.map((competitorId) =>
-      competitorId ? { competitorId } : { competitorId: null, placeholder: "Winner of Semifinal" },
+    sides: finalists.map((competitorId, i) =>
+      competitorId
+        ? { competitorId }
+        : { competitorId: null, placeholder: `Winner of Semifinal ${i + 1}` },
     ),
     games: Array.from({ length: 5 }, (_, i) => ({
       label: `${plan.unit} ${i + 1}`,

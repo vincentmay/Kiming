@@ -25,6 +25,7 @@
   font: 800 16px/1 var(--face);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
   color: var(--ink);
   filter: blur(4px);
   opacity: 0.75;
@@ -33,18 +34,6 @@
   font: 750 11px/1 var(--face);
   letter-spacing: 0.01em;
   color: var(--ink3);
-}
-/* A finger taps, a pointer clicks: the word says which. */
-.bx-later-point {
-  display: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .bx-later-touch {
-    display: none;
-  }
-  .bx-later-point {
-    display: inline;
-  }
 }
 
 .bx-later[data-size="l"] {
@@ -143,12 +132,6 @@
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 
-/* Places hidden: a blurred stand-in for each name. */
-.bx-e-place .bx-later {
-  height: 22px;
-  margin-right: 6px;
-}
-
 /* The pill in the top bar while scores are hidden, and the choice under it. */
 .bx .bx-hide-pill {
   height: 40px;
@@ -192,6 +175,31 @@
   font-weight: 700;
   color: var(--ink3);
 }
+/* Each way of hiding says what it does, under its name. */
+.bx .bx-hide .bx-menu {
+  width: 300px;
+  background: var(--surface);
+}
+.bx .bx-hide .bx-menu > button {
+  height: auto;
+  min-height: 52px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.bx .bx-hide .bx-menu > button + button {
+  margin-top: 2px;
+}
+.bx .bx-hide .bx-menu > button > span {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.bx .bx-hide .bx-menu > button small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink3);
+  line-height: 1.3;
+}
 .bx .bx-menu .bx-menu-on {
   margin-left: auto;
   color: var(--accent);
@@ -223,16 +231,41 @@
   }
   /* The bar has room for the sign and a word. */
   .bx .bx-hide-pill {
-    padding: 0 12px 0 11px;
-    gap: 6px;
+    flex: none;
+    padding: 0 10px 0 9px;
+    gap: 5px;
     font-size: 13px;
   }
   .bx-hide-long {
     display: none;
+  }
+  /* Under the bar, across the screen: a menu tied to the pill would run off its edge. */
+  .bx .bx-hide .bx-menu {
+    position: fixed;
+    top: calc(60px + env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    width: auto;
   }
 }
 @media (min-width: 900px) {
   .bx-hide-short {
     display: none;
   }
+  /* The tabs keep to the middle: the shortcut's sign gives its room to the pill. */
+  .bx-bar-r:has(> .bx-hide) .bx-kbd {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-width: 1199.98px) {
+  .bx .bx-bar-r:has(> .bx-hide) .bx-find > span {
+    display: none;
+  }
+}
+
+/* The second choice, apart from the three ways of the first. */
+.bx .bx-hide .bx-menu > button[role="menuitemcheckbox"] {
+  margin-top: 6px;
+  border-top: 1px solid var(--hair);
+  border-radius: 0 0 14px 14px;
 }

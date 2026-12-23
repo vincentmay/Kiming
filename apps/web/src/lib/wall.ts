@@ -5,7 +5,7 @@
  */
 
 /** A board's tile: the board, with a player's line over and under it, and one under that. */
-const BOARD_EXTRA = 76;
+const BOARD_EXTRA = 90;
 /** A match's tile: a 16:9 screen, with the event's line under it. */
 const MATCH_EXTRA = 46;
 

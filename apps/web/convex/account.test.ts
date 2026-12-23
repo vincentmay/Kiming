@@ -69,6 +69,32 @@ async function countOf(t: T, user: string): Promise<Record<string, number>> {
 
 const NONE = Object.fromEntries(ACCOUNT_TABLES.map((table) => [table, 0]));
 
+describe("results of a whole event at one press", () => {
+  test("are kept and let go of together, each once, up to what an account holds", async () => {
+    const t = convexTest(schema, modules);
+    const a = t.withIdentity(ada);
+    const marks = (n: number, from = 0) =>
+      Array.from({ length: n }, (_, i) => ({
+        kind: "match" as const,
+        id: `m${from + i}`,
+        since: "2026-12-22T12:00:00Z",
+        watched: true,
+      }));
+    await a.mutation(api.watchLater.set, { mark: { ...marks(1)[0]!, watched: undefined } });
+    await a.mutation(api.watchLater.setMany, { marks: marks(200) });
+    const kept = await a.query(api.watchLater.list, {});
+    expect(kept).toHaveLength(200);
+    expect(kept!.every((m) => m.watched)).toBe(true);
+    await expect(a.mutation(api.watchLater.setMany, { marks: marks(301, 200) })).rejects.toThrow();
+    await a.mutation(api.watchLater.removeMany, {
+      kind: "match",
+      ids: marks(199).map((m) => m.id),
+    });
+    expect((await a.query(api.watchLater.list, {}))!.map((m) => m.id)).toEqual(["m199"]);
+    expect(await t.withIdentity(ben).query(api.watchLater.list, {})).toEqual([]);
+  });
+});
+
 describe("deleting an account", () => {
   test("every table that keeps something for an account is cleared", () => {
     // A table added later with a `user` field must be added to ACCOUNT_TABLES too.

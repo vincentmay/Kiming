@@ -6,18 +6,24 @@ import {
   type PlayerLine,
   type Pool,
   type Provenance,
+  type Squad,
   type Stakes,
   type Tournament,
   type TreeRead,
   form,
+  formatPoints,
   poolOf,
   readEvent,
+  roundsOf,
+  seriesScore,
   stakesOf,
   winnerOf,
 } from "@bearing/domain";
-import { type KeyboardEvent, type ReactNode, useId, useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { ChevronRight, Clock3, Flag, Trophy, TrendingDown, TrendingUp } from "lucide-react";
+import { speedOfWords } from "@bearing/domain/lichess";
+import { type KeyboardEvent, type ReactNode, useId, useMemo } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
+import { ChevronRight, Flag, Trophy, TrendingDown, TrendingUp } from "lucide-react";
+import { scoreLine } from "../lib/view";
 import { CONFIRMED_WITHIN } from "@bearing/domain/freshness";
 import {
   CHESS_LIVE_MODEL,
@@ -28,20 +34,31 @@ import {
   teamChance,
 } from "@bearing/domain/predict";
 import { reader } from "../lib/backend";
+import { useAtlas } from "../lib/world";
 import { useChessLive } from "../lib/live-rating";
 import { type Rated, isPredicted } from "@bearing/domain/rating";
-import { useHistory, useMeetings } from "../lib/meetings";
+import type { HistoryGame } from "@bearing/domain/chess-history";
+import { dayOrdinal } from "@bearing/domain/positions";
+import { hintGame, usePlayerHistory } from "../lib/history";
+import { type Meeting, useHistory, useMeetings } from "../lib/meetings";
+import { usePrefs } from "../lib/prefs";
+import { archivedMeetings } from "./chess/meetings";
+import { dayLabel } from "./history";
+import { withheldOf } from "../lib/later";
 import { useRatingGroups, useRatingsOf } from "../lib/ratings";
+import { useTeamHistory } from "../lib/rosters";
 import { AboutRatings } from "./about-ratings";
 import { type Board, useBoard } from "./board";
-import { ChessStage } from "./chess/stage";
+import { ChessStage, ChessVeiled } from "./chess/stage";
 import { Front, useRoom } from "./front";
 import { Back, Go } from "./links";
-import { Broadcasts } from "./streams";
+import { Broadcasts, MatchPlayer, offersWatch } from "./streams";
 import { CompareLink } from "./compare";
+import { counted, useFold, useInAddress, useWhole } from "./rows";
 import { ShowAll } from "./stages";
-import { lineupOf } from "./team";
-import { CupPlaces, CupStandings, GameRow } from "./forms";
+
+import { lineupOf, onBench, peopleOf } from "./team";
+import { CupPlaces, CupStandings, GameRow, allOf } from "./forms";
 import {
   type Dot,
   type MatchView,
@@ -50,19 +67,21 @@ import {
   memberOf,
   plainName,
   sideOf,
+  keepsResults,
+  roundNamed,
 } from "./model";
 import type { Times } from "./time";
 import {
   Disc,
   Dots,
-  EventMark,
-  GameIcon,
   type FactIn,
   FollowStar,
+  Later,
   Meta,
   Ping,
   Problem,
   Role,
+  Segmented,
   Waiting,
   fact,
   positionOf,
@@ -96,16 +115,10 @@ export function Source({
   const link = provenance.note?.startsWith("http") ? provenance.note : undefined;
   // The time of checking is written at most every six hours when nothing else changed, so a
   // younger one says nothing; past `CONFIRMED_WITHIN` the source has not been read.
-  const since = now - Date.parse(provenance.checkedAt);
-  const hours = Math.floor(since / 3_600_000);
+  const old = pending && now - Date.parse(provenance.checkedAt) > CONFIRMED_WITHIN;
   const day = times.day(provenance.checkedAt, now);
   const line = (
     <p className="bx-src">
-      {pending && since > CONFIRMED_WITHIN ? (
-        <b>
-          Not confirmed for {hours < 48 ? `${hours} hours` : `${Math.floor(hours / 24)} days`}.{" "}
-        </b>
-      ) : null}
       {link ? (
         <a href={link} target="_blank" rel="noreferrer">
           {provenance.source}
@@ -123,8 +136,10 @@ export function Source({
           </a>
         </>
       ) : null}
-      , checked {day === "Today" ? "" : `${day === "Yesterday" ? "yesterday" : day} `}
+      , {old ? "last checked" : "checked"}{" "}
+      {day === "Today" ? "" : `${day === "Yesterday" ? "yesterday" : day} `}
       {times.clock(provenance.checkedAt)}
+      {old ? ": what is shown may be out of date" : ""}
     </p>
   );
   if (!grid) return line;
@@ -206,22 +221,26 @@ function Block({
 export function timeControlOf(t: Tournament): string | undefined {
   const tc = t.timeControl;
   if (!tc) return undefined;
+  const pace = speedOfWords(tc.text) ?? tc.speed;
   const speed =
-    tc.speed === "standard"
+    pace === "standard"
       ? "Classical"
-      : tc.speed === "rapid"
+      : pace === "rapid"
         ? "Rapid"
-        : tc.speed === "blitz"
+        : pace === "blitz"
           ? "Blitz"
           : "";
   // "40/5400+30:1800+30" is ninety minutes and thirty seconds a move, then thirty and thirty.
+  // Some organisers write the minutes themselves ("90+30", "3+2"): no game has 90 seconds of
+  // classical time, nor three of blitz.
+  const least = pace === "standard" ? 600 : 60;
   const clock = (tc.clock ?? "")
     .split(":")
     .map((part) => {
       const m = /^(?:\d+\/)?(\d+)(?:\+(\d+))?$/.exec(part.trim());
       if (!m) return "";
       const base = Number(m[1]);
-      const minutes = base >= 60 ? String(Math.round((base / 60) * 10) / 10) : `${base}s`;
+      const minutes = base < least ? String(base) : String(Math.round((base / 60) * 10) / 10);
       return m[2] ? `${minutes}+${m[2]}` : minutes;
     })
     .filter(Boolean)
@@ -240,43 +259,85 @@ function ordered(games: GameResult[]) {
   return games.map((game, index) => ({ game, index }));
 }
 
-/** Before the start: how each side has done lately. */
+/**
+ * Whether the viewer's choice hides the results of someone's matches from before the weeks at
+ * hand: those come from the store's history and the archive, which carry no veil of their own.
+ */
+function useHidesPast(atlas: Atlas): (id: string | null | undefined) => boolean {
+  const { scores } = usePrefs();
+  return (id) => scores === "all" || (scores === "followed" && !!id && atlas.followsCompetitor(id));
+}
+
+/** How each side has done lately, with the way to follow it, and the two side by side. */
 function Form({ view, board }: { view: MatchView; board: Board }) {
   const known = view.sides.filter((s): s is SideView & { id: string } => !!s.id);
+  const [a, b] = known;
+  const older = [useHistory(a?.id), useHistory(b?.id)];
   if (!known.length) return null;
   return (
-    <Block cap="Form" aside="last five">
+    <Block
+      cap={view.match.status === "finished" ? "Form before the match" : "Form"}
+      aside={
+        known.some((s, i) => form(board.atlas, s.id).length + (older[i]?.length ?? 0) > 1)
+          ? "Latest on the right"
+          : undefined
+      }
+    >
       {known.map((side) => (
-        <FormRow key={side.id} side={side} board={board} />
+        <FormRow
+          key={side.id}
+          side={side}
+          board={board}
+          // Beside a match that is over, how each side came to it.
+          before={view.match.status === "finished" ? view.match.scheduledAt : undefined}
+        />
       ))}
+      {a && b ? (
+        <CompareLink a={a.id} b={b.id} className="bx-mp-li bx-mp-cmp">
+          Compare {a.label} and {b.label}
+        </CompareLink>
+      ) : null}
     </Block>
   );
 }
 
-/** The page of a side: a team's, or a player's for those who play alone. */
-function target(board: Board, id: string) {
-  return { kind: board.atlas.competitor(id)?.kind ?? "discipline", id } as const;
+/** A side as drawn on the page's own ground: whoever has the white pieces is not drawn white. */
+function inked(side: SideView): SideView {
+  return /^#(fff|000)$|--surface/.test(side.color) ? { ...side, color: "var(--ink)" } : side;
 }
 
 /**
  * One side's last five, the latest at the right. For a team the count reaches back past the
  * weeks Bearing keeps as matches, to its earlier series, where those have been looked up.
  */
-function FormRow({ side, board }: { side: SideView & { id: string }; board: Board }) {
+function FormRow({
+  side,
+  board,
+  before,
+}: {
+  side: SideView & { id: string };
+  board: Board;
+  before?: string;
+}) {
   const past = useHistory(side.id);
-  const own = form(board.atlas, side.id);
-  // Results kept to watch later are left out, and said to be there.
-  const hidden = board.atlas
-    .matchesFor(side.id)
-    .filter((m) => m.status === "finished")
-    .slice(-5)
-    .filter((m) => m.veiled).length;
+  const kind = board.atlas.competitor(side.id)?.kind === "player" ? "player" : "team";
+  const own = form(board.atlas, side.id, 5, before);
+  const hides = useHidesPast(board.atlas);
+  const hidden =
+    hides(side.id) ||
+    board.atlas
+      .matchesFor(side.id)
+      .filter((m) => m.status === "finished" && (!before || m.scheduledAt < before))
+      .slice(-5)
+      .some((m) => m.veiled);
   // The history has the same series the store has, and the ones before them.
   const earlier = past
-    .filter((p) => !board.atlas.match(p.id) && p.won !== undefined)
+    .filter((p) => !board.atlas.match(p.id) && p.won !== undefined && (!before || p.at < before))
     .slice(0, Math.max(0, 5 - own.length))
     .map((p): "W" | "L" => (p.won ? "W" : "L"));
-  const results = [...own, ...earlier].reverse();
+  // With one of the last five hidden, the others are not the last five: nothing is counted.
+  const results = hidden ? [] : [...own, ...earlier].reverse();
+  const count = (what: "W" | "D") => results.filter((r) => r === what).length;
   const dots: Dot[] = results.map((r) =>
     r === "W"
       ? { k: "won", side: 0, label: "Won" }
@@ -285,27 +346,24 @@ function FormRow({ side, board }: { side: SideView & { id: string }; board: Boar
         : { k: "open" },
   );
   return (
-    <Go to={target(board, side.id)} className="bx-mp-li">
+    <div className="bx-mp-li bx-mp-form">
       <Disc side={side} size={30} />
       <span className="bx-mp-t">
         <b>{side.name}</b>
         <small>
-          {[
-            results.length > 1
-              ? `Won ${results.filter((r) => r === "W").length} of the last ${results.length}`
-              : results.length
-                ? `${results[0] === "W" ? "Won" : results[0] === "D" ? "Drew" : "Lost"} the one match on record`
-                : hidden
-                  ? ""
-                  : "No results on record",
-            hidden ? `${hidden} hidden` : "",
-          ]
-            .filter(Boolean)
-            .join(", ")}
+          {results.length > 1
+            ? `Won ${count("W")}${count("D") ? `, drew ${count("D")}` : ""} of the last ${results.length}`
+            : results.length
+              ? `${results[0] === "W" ? "Won" : results[0] === "D" ? "Drew" : "Lost"} the one match on record`
+              : hidden
+                ? "Results hidden"
+                : "No results on record"}
         </small>
       </span>
-      <Dots dots={dots} sides={[side, { ...side, color: "var(--surface)" }]} size={11} fix />
-    </Go>
+      {/* A draw is half a dot, filled as far as the point was theirs. */}
+      <Dots dots={dots} sides={[inked(side), { ...side, color: "var(--edge)" }]} size={11} fix />
+      <FollowStar follow={{ kind, id: side.id }} name={side.name} />
+    </div>
   );
 }
 
@@ -348,6 +406,8 @@ export function fielded(
   since: string,
   over: boolean,
   now: number,
+  /** The team's squad as Leaguepedia has it (League): newer than the events' own list. */
+  squad?: Squad | null,
 ): Fielded[] | undefined {
   const byKey = new Map<string, Fielded>();
   for (const m of matches) {
@@ -388,7 +448,9 @@ export function fielded(
     );
   }
   const { playing, bench } = lineupOf(
-    atlas.roster(teamId).filter((r) => !STAFF.test(r.stint.role)),
+    peopleOf(atlas, teamId, over ? undefined : squad).filter(
+      (r) => !STAFF.test(r.stint.role) && !(!over && onBench(squad, r.player.id)),
+    ),
     atlas.matchesFor(teamId),
   );
   const waiting = new Set(bench);
@@ -409,20 +471,32 @@ export function fielded(
   return need && there.length >= need ? there.map(of) : undefined;
 }
 
-/** A player's lines summed: kills and the rest, and the averages where the source rates. */
-function totalsOf(lines: PlayerLine[]) {
+/**
+ * A player's lines summed: kills and the rest, and the averages where the source rates, each
+ * line counting for as much as `weights` says (a map's rounds).
+ */
+function totalsOf(lines: PlayerLine[], weights?: number[]) {
   if (!lines.length) return undefined;
   const sum = (f: (l: PlayerLine) => number | undefined) =>
     lines.reduce((s, l) => s + (f(l) ?? 0), 0);
   const mean = (f: (l: PlayerLine) => number | undefined) => {
-    const known = lines.filter((l) => f(l) !== undefined);
-    return known.length ? known.reduce((s, l) => s + f(l)!, 0) / known.length : undefined;
+    let sum = 0;
+    let over = 0;
+    for (const [i, l] of lines.entries()) {
+      const n = f(l);
+      if (n === undefined) continue;
+      const w = weights?.[i] ?? 1;
+      sum += n * w;
+      over += w;
+    }
+    return over ? sum / over : undefined;
   };
   return {
     kills: sum((l) => l.kills),
     deaths: sum((l) => l.deaths),
     assists: sum((l) => l.assists),
     rating: mean((l) => l.rating),
+    adr: mean((l) => l.adr),
     goals: lines.some((l) => l.goals !== undefined) ? sum((l) => l.goals) : undefined,
     saves: sum((l) => l.saves),
     score: mean((l) => l.score),
@@ -442,20 +516,31 @@ function stranger(handle: string, team: SideView): SideView {
   };
 }
 
+/** Every game played has the players' lines in its own panel, where they are named. */
+function listed(view: MatchView): boolean {
+  const played = view.match.games.filter((g) => g.status !== "scheduled");
+  return !!played.length && played.every((g) => g.lines?.length);
+}
+
 /**
  * Who plays for each side, face to face: position against position, each player with their
  * line across the series. Those who played it once it has been played, those expected while it
  * is still to come; a side whose players then are not known is left empty rather than guessed.
  */
 function Lineups({ view, board }: { view: MatchView; board: Board }) {
-  const { atlas } = board;
+  const chosen = useLocation({ select: (at) => (at.search as { game?: number }).game });
   const { match } = view;
+  // Who is expected is who the teams' own pages list: in League, Leaguepedia's squads.
+  const asked = view.discipline.id === "lol" && match.status !== "finished";
+  const one = useTeamHistory(board.atlas, (asked && view.sides[0]?.id) || undefined);
+  const two = useTeamHistory(one.atlas, (asked && view.sides[1]?.id) || undefined);
+  const atlas = two.atlas;
+  if (asked && [one, two].some((x, s) => x.loading && view.sides[s]?.id)) return null;
   if (view.discipline.competitor !== "team" || view.sides.length !== 2) return null;
-  // League and Dota 2 count assists as much as kills: their lines read kills, deaths, assists.
-  const lol = view.discipline.id === "lol" || view.discipline.id === "dota2";
-  const rocket = view.discipline.id === "rocket-league";
+  // Each game's own table names the players already, and so does the one of the game chosen.
+  if (listed(view) || (chosen && match.games[chosen - 1]?.lines?.length)) return null;
   const played = match.games.filter((g) => g.lines?.length).length;
-  const teams = view.sides.map((side) =>
+  const teams = view.sides.map((side, s) =>
     side.id
       ? (fielded(
           atlas,
@@ -464,39 +549,35 @@ function Lineups({ view, board }: { view: MatchView; board: Board }) {
           match.scheduledAt,
           match.status === "finished",
           board.now,
+          [one, two][s]?.squad,
         ) ?? [])
       : [],
   );
   const rows = Math.max(...teams.map((t) => t.length));
   if (!rows) return null;
   const lanes = teams.every((t) => t.every((p) => positionOf(p.role)));
-  const said = (p: Fielded): FactIn[] => {
-    const t = totalsOf(p.lines);
-    // The line first, as figures; the one figure that sums it up (a score, a rating) brighter.
-    const line: FactIn[] = !t
-      ? []
-      : rocket && t.goals !== undefined
-        ? [
-            fact.num(`${t.goals}–${t.assists}–${t.saves}`),
-            t.score === undefined ? null : { k: "lead", v: String(Math.round(t.score)) },
-          ]
-        : lol
-          ? [fact.num(`${t.kills}–${t.deaths}–${t.assists}`)]
-          : [
-              fact.num(`${t.kills}–${t.deaths}`),
-              t.rating === undefined ? null : { k: "lead", v: t.rating.toFixed(2) },
-            ];
-    return [
-      // A role that is a lane is drawn between the two; any other is said.
-      lanes ? "" : p.role,
-      ...line,
-      p.bench ? fact.tag("Sub") : "",
-      // Someone who played only part of the series says how much of it.
-      played > 1 && p.games && p.games < played ? `${p.games} of ${played}` : "",
-    ];
-  };
-  const half = (side: SideView, p: Fielded | undefined, s: number) => {
-    if (!p) return <span />;
+  // The figures stand in each game's own table; here it is who plays.
+  const said = (p: Fielded): FactIn[] => [
+    // A role that is a lane is drawn between the two; any other is said.
+    lanes || /^player$/i.test(p.role ?? "") ? "" : p.role,
+    p.bench ? fact.tag("Sub") : "",
+    // Someone who played only part of the series says how much of it.
+    played > 1 && p.games && p.games < played ? `${p.games} of ${played}` : "",
+  ];
+  const half = (side: SideView, p: Fielded | undefined, s: number, row: number) => {
+    // A side with nobody known says so, once, instead of leaving half the card blank.
+    if (!p)
+      return row || teams[s]?.length ? (
+        <span />
+      ) : (
+        <span className="bx-mp-lunone" data-side={s}>
+          {!side.id
+            ? "Known once this side is decided"
+            : match.status === "finished"
+              ? "Not on record"
+              : "Not announced"}
+        </span>
+      );
     const body = (
       <>
         <Disc
@@ -519,36 +600,13 @@ function Lineups({ view, board }: { view: MatchView; board: Board }) {
       </span>
     );
   };
-  const any = teams.some((t) => t.some((p) => p.lines.length));
   return (
-    <Block
-      cap="Line-ups"
-      aside={
-        any ? (
-          <Meta
-            facts={
-              lol ? ["K–D–A"] : [rocket ? "G–A–SV" : "K–D", fact.lead(rocket ? "Score" : "Rating")]
-            }
-          />
-        ) : undefined
-      }
-    >
+    <Block cap="Line-ups">
       <div className="bx-mp-lur bx-mp-luhead">
         {view.sides.map((side, s) => (
           <span key={s} className="bx-mp-lus" data-side={s}>
             <Mark side={side} />
-            {/* The side's own page, and following it, said beside its name where it is clear
-                whose it is. */}
-            {side.id ? (
-              <>
-                <Go to={{ kind: "team", id: side.id }} className="bx-mp-side">
-                  {side.name}
-                </Go>
-                <FollowStar follow={{ kind: "team", id: side.id }} name={side.name} />
-              </>
-            ) : (
-              side.name
-            )}
+            <span className="bx-mp-side">{side.name}</span>
           </span>
         ))}
       </div>
@@ -556,9 +614,9 @@ function Lineups({ view, board }: { view: MatchView; board: Board }) {
         const [a, b] = [teams[0]?.[row], teams[1]?.[row]];
         return (
           <div key={row} className="bx-mp-lur">
-            {half(view.sides[0]!, a, 0)}
+            {half(view.sides[0]!, a, 0, row)}
             {lanes ? <Role role={a?.role ?? b?.role} bare /> : <span />}
-            {half(view.sides[1]!, b, 1)}
+            {half(view.sides[1]!, b, 1, row)}
           </div>
         );
       })}
@@ -579,7 +637,7 @@ function Veto({ view }: { view: MatchView }) {
             {side && v.action === "pick" ? (
               <i className="bx-mp-dot" style={{ background: side.color }} aria-hidden />
             ) : null}
-            <small>{v.action === "decider" ? "Left" : `${side?.label ?? ""} ${v.action}`}</small>
+            <small>{v.action === "decider" ? "Decider" : `${side?.label ?? ""} ${v.action}`}</small>
             <b>{v.label}</b>
           </span>
         );
@@ -588,58 +646,124 @@ function Veto({ view }: { view: MatchView }) {
   );
 }
 
-/** A Counter-Strike or Valorant map as each player played it, where the source has their lines. */
+/**
+ * Each player's line on a Counter-Strike or Valorant map, or over every map played so far, where
+ * the source has them. The players are named here and nowhere else on the page.
+ */
 function MapLines({ game, view }: { game: GameResult; view: MatchView }) {
-  const lines = game.lines ?? [];
-  if (!lines.length) return null;
+  const atlas = useAtlas();
+  const [whole, setWhole] = useWhole();
+  const told = view.match.games.filter((g) => g.lines?.length);
+  if (!game.lines?.length) return null;
+  const all = whole && told.length > 1;
   // Valorant's lines (GRID's) have the agent played and the assists, not damage or a rating.
   const agents = view.discipline.id === "valorant";
+  const lines = all ? summed(told) : game.lines;
   return (
     <div className="bx-mp-ml">
-      {view.sides.slice(0, 2).map((side, s) => (
-        <div key={s}>
-          <div className="bx-mp-mlr bx-mp-mlh">
-            <span>
-              <i className="bx-mp-dot" style={{ background: side.color }} aria-hidden />
-              {side.label}
-            </span>
-            <span>{agents ? "K–D–A" : "K–D"}</span>
-            <span>{agents ? "" : "ADR"}</span>
-            <span>{agents ? "Agent" : "Rating"}</span>
+      {told.length > 1 ? (
+        <Segmented
+          label="Which maps are counted"
+          options={[
+            { value: "one", label: game.label },
+            { value: "all", label: allOf(told.length, "maps") },
+          ]}
+          value={all ? "all" : "one"}
+          onChange={(v) => setWhole(v === "all")}
+        />
+      ) : null}
+      <div className="bx-mp-mls">
+        {view.sides.slice(0, 2).map((side, s) => (
+          <div key={s}>
+            <div className="bx-mp-mlr bx-mp-mlh">
+              <span>
+                <i className="bx-mp-dot" style={{ background: side.color }} aria-hidden />
+                {side.label}
+              </span>
+              <span title={agents ? "Kills, deaths, assists" : "Kills, deaths"}>
+                {agents ? "K–D–A" : "K–D"}
+              </span>
+              <span title="Average damage per round">{agents ? "" : "ADR"}</span>
+              <span title="How much a player did for the team; 1.00 is average">
+                {agents ? (all ? "" : "Agent") : "Rating"}
+              </span>
+            </div>
+            {lines
+              .filter((l) => l.side === s)
+              .sort((x, y) => (y.rating ?? 0) - (x.rating ?? 0) || y.kills - x.kills)
+              .map((l) => {
+                const who =
+                  (l.playerId ? atlas.player(l.playerId)?.handle : undefined) ?? l.handle ?? "";
+                const name = (
+                  <>
+                    <Disc
+                      side={
+                        l.playerId
+                          ? memberOf(atlas, l.playerId, side.id ?? undefined)
+                          : stranger(who, side)
+                      }
+                      size={24}
+                    />
+                    <b>{who}</b>
+                  </>
+                );
+                return (
+                  <div key={l.playerId ?? who} className="bx-mp-mlr">
+                    {l.playerId ? (
+                      <Go to={{ kind: "player", id: l.playerId }} className="bx-mp-mln">
+                        {name}
+                      </Go>
+                    ) : (
+                      <span className="bx-mp-mln">{name}</span>
+                    )}
+                    <span>
+                      {l.kills}–{l.deaths}
+                      {agents ? `–${l.assists}` : ""}
+                    </span>
+                    <span>{agents ? "" : l.adr === undefined ? "–" : Math.round(l.adr)}</span>
+                    <span>
+                      {agents
+                        ? all
+                          ? ""
+                          : (l.champion ?? "–")
+                        : l.rating === undefined
+                          ? "–"
+                          : l.rating.toFixed(2)}
+                    </span>
+                  </div>
+                );
+              })}
           </div>
-          {lines
-            .filter((l) => l.side === s)
-            .sort((x, y) => (y.rating ?? 0) - (x.rating ?? 0) || y.kills - x.kills)
-            .map((l, i) => {
-              const who = l.handle ?? "";
-              return (
-                <div key={i} className="bx-mp-mlr">
-                  {l.playerId ? (
-                    <Go to={{ kind: "player", id: l.playerId }} className="bx-mp-sbn">
-                      {who}
-                    </Go>
-                  ) : (
-                    <span className="bx-mp-sbn">{who}</span>
-                  )}
-                  <span>
-                    {l.kills}–{l.deaths}
-                    {agents ? `–${l.assists}` : ""}
-                  </span>
-                  <span>{agents ? "" : l.adr === undefined ? "–" : Math.round(l.adr)}</span>
-                  <span>
-                    {agents
-                      ? (l.champion ?? "–")
-                      : l.rating === undefined
-                        ? "–"
-                        : l.rating.toFixed(2)}
-                  </span>
-                </div>
-              );
-            })}
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
+}
+
+/** Each player's lines over several maps as one: the counts added up, the rates by round. */
+function summed(games: GameResult[]): PlayerLine[] {
+  const by = new Map<string, { lines: PlayerLine[]; rounds: number[] }>();
+  for (const g of games) {
+    const rounds = g.scores?.reduce((s, n) => s + n, 0) || g.rounds?.length || 1;
+    for (const l of g.lines ?? []) {
+      const key = `${l.side}${l.playerId ?? l.handle ?? ""}`;
+      const had = by.get(key) ?? { lines: [], rounds: [] };
+      had.lines.push(l);
+      had.rounds.push(rounds);
+      by.set(key, had);
+    }
+  }
+  return [...by.values()].map(({ lines, rounds }) => {
+    const t = totalsOf(lines, rounds)!;
+    return {
+      ...lines[0]!,
+      kills: t.kills,
+      deaths: t.deaths,
+      assists: t.assists,
+      adr: t.adr,
+      rating: t.rating,
+    };
+  });
 }
 
 /**
@@ -649,14 +773,22 @@ function MapLines({ game, view }: { game: GameResult; view: MatchView }) {
  */
 function Series({ view }: { view: MatchView }) {
   const id = useId();
-  const [pick, setPick] = useState<number>();
+  const [picked, keep] = useInAddress("game");
+  const [, setWhole] = useFold("whole");
   const { match, sides } = view;
+  const pick = picked === undefined ? undefined : picked - 1;
+  // A game asked for is that game, also where all of them were counted together before.
+  const setPick = (index: number) => {
+    setWhole(false);
+    keep(index + 1, { whole: undefined });
+  };
   const unit = view.discipline.unit.many;
   const cap = unit.charAt(0).toUpperCase() + unit.slice(1);
   const aside = match.bestOf > 1 ? bestOf(match.bestOf) : undefined;
   const all = match.games.map((game, index) => ({ game, index }));
   const played = all.filter((x) => x.game.status !== "scheduled");
   const rich = match.games.some((g) => g.lines?.length || g.draft || g.events?.length);
+  const byMap = view.discipline.id === "cs2" || view.discipline.id === "valorant";
   // Only who won each game is known: the series in one row, each game its winner.
   const bare = played.every(
     ({ game: g }) =>
@@ -698,6 +830,8 @@ function Series({ view }: { view: MatchView }) {
         {ordered(match.games).map(({ game, index }) => (
           <GameRow key={index} game={game} index={index} view={view} />
         ))}
+        {/* A series of one map has no tabs: its players stand right under it. */}
+        {played.length === 1 && byMap ? <MapLines game={played[0]!.game} view={view} /> : null}
         <Veto view={view} />
       </Block>
     );
@@ -738,7 +872,8 @@ function Series({ view }: { view: MatchView }) {
               data-live={g.status === "live" ? "" : undefined}
               onClick={() => setPick(index)}
             >
-              <span>{g.label}</span>
+              {/* Five or more tabs: "Game 4" says just "4", under the block's own heading. */}
+              <span>{shown.length > 4 ? g.label.replace(/^(game|map) /i, "") : g.label}</span>
               <b>
                 {g.status === "live" ? (
                   <Ping />
@@ -761,75 +896,159 @@ function Series({ view }: { view: MatchView }) {
         })}
       </div>
       <div role="tabpanel" id={`${id}p`} aria-labelledby={`${id}t${at}`} className="bx-mp-tp">
-        <GameRow game={game} index={at} view={view} />
-        {view.discipline.id === "cs2" || view.discipline.id === "valorant" ? (
-          <MapLines game={game} view={view} />
-        ) : null}
+        <GameRow game={game} index={at} view={view} tabbed />
+        {byMap ? <MapLines game={game} view={view} /> : null}
         {/* The game's recording goes here, once a source gives one (`streams.tsx`). */}
       </div>
       <Veto view={view} />
     </Block>
   );
 }
+/** How many meetings are listed before the rest is asked for. */
+const SOME = 6;
+/** The pace of an archive game, where it is not the usual one. */
+const PACE: Record<string, string> = { r: "Rapid", b: "Blitz" };
+/** The day of an archived game, written as the days beside it are: "11 Jul 2023". */
+const archivedDay = (day: string) => {
+  const said = dayLabel(day);
+  return [said.day, said.year].filter(Boolean).join(" ");
+};
+
 /**
  * How the two sides have done against each other before: the count of who won, and their
- * latest meetings. For teams it reaches back years; for players, as far as Bearing's own
- * matches do.
+ * latest meetings. For teams it reaches back years; two chess players' are every game between
+ * them on record, those of these weeks' events and before them the archive's.
  */
 function Meetings({ view, board }: { view: MatchView; board: Board }) {
   const [a, b] = view.sides;
-  const list = useMeetings(board.atlas, a?.id ?? null, b?.id ?? null, view.match.id);
-  if (view.sides.length !== 2 || !a || !b || !list.length) return null;
+  const near = useMeetings(board.atlas, a?.id ?? null, b?.id ?? null, view.match.id);
+  const chess = view.discipline.id === "chess" && view.sides.length === 2 && !!a?.id && !!b?.id;
+  const archive = usePlayerHistory(chess ? a.id! : "");
+  const [all, setAll] = useFold("meetings");
+  const hides = useHidesPast(board.atlas);
+  // The count is of all of them or it is wrong: it waits for the archive.
+  // Sides that are still open, or kept back, have met nobody: their words are not a team.
+  if (view.sides.length !== 2 || !a?.id || !b?.id) return null;
+  if (chess && archive.state === "waiting") return null;
+  const days = new Set(
+    board.atlas.world.matches
+      .filter((m) => [a.id, b.id].every((id) => m.sides.some((s) => s.competitorId === id)))
+      .map((m) => m.scheduledAt.slice(0, 10)),
+  );
+  const today = dayOrdinal(view.match.scheduledAt.slice(0, 10), false);
+  const past = hides(a.id) || hides(b.id);
+  // Kept back like every other result: that they met is said, how it ended is not.
+  const kept = board.atlas.world.matches.filter(
+    (m) =>
+      m.veiled &&
+      m.status === "finished" &&
+      m.id !== view.match.id &&
+      m.scheduledAt < view.match.scheduledAt &&
+      [a.id, b.id].every((id) => m.sides.some((s) => s.competitorId === id)),
+  );
+  const list: (Meeting & { archived?: HistoryGame })[] = [
+    ...near,
+    ...kept.map((m) => ({
+      matchId: m.id,
+      at: m.scheduledAt,
+      event: board.atlas.tournament(m.tournamentId)?.name ?? "",
+      score: [],
+    })),
+    ...(chess ? archivedMeetings(archive.games, b.id, days) : []).filter(
+      (m) => dayOrdinal(m.archived.day, true) < today,
+    ),
+  ].sort((x, y) => y.at.localeCompare(x.at));
+  if (!list.length) return null;
+  const secret = new Set(kept.map((m) => m.id));
+  const isKept = (m: Meeting) => past || secret.has(m.matchId ?? "");
+  // One result of several would read as the whole record: with one hidden, none is counted.
+  const counts = !past && !kept.length;
   const wins = [0, 1].map((i) => list.filter((m) => m.winner === i).length) as [number, number];
   const draws = list.length - wins[0] - wins[1];
   const year = String(new Date(board.now).getFullYear());
   const when = (at: string) =>
     at.startsWith(year) ? board.times.date(at) : `${board.times.date(at)} ${at.slice(0, 4)}`;
   const since = list.at(-1)!.at.slice(0, 4);
-  // Two sides drawn in the same ink are told apart by the second one stepping back.
-  const second = b.color === a.color || b.color.includes("--surface") ? "var(--ink3)" : b.color;
+  // In chess the colours are the pieces' each has in this game, as on the board above; two sides
+  // drawn in the same ink are told apart by the second one stepping back.
+  const pieces = chess && a.color !== b.color;
+  const [one, two] = pieces
+    ? [a.color, b.color]
+    : [inked(a).color, inked(b).color === inked(a).color ? "var(--ink3)" : b.color];
   return (
     <Block
-      cap="Head to head"
-      aside={`${list.length} ${list.length === 1 ? "meeting" : "meetings"}${
+      cap={view.match.status === "scheduled" ? "Head to head" : "Head to head before this match"}
+      aside={`${counted(list.length, chess ? "game" : "meeting")}${
         since === year ? "" : ` since ${since}`
-      }`}
+      }${counts && chess && draws ? `, ${draws} drawn` : ""}`}
     >
-      <div className="bx-mp-h2h">
-        <b>{wins[0]}</b>
-        <span aria-hidden>
-          <i style={{ flexGrow: wins[0], background: a.color }} />
-          <i style={{ flexGrow: draws, background: "var(--sunk)" }} />
-          <i style={{ flexGrow: wins[1], background: second }} />
-        </span>
-        <b>{wins[1]}</b>
-      </div>
-      {list.slice(0, 6).map((m) => {
-        const w = m.winner === 1 ? 1 : 0;
+      {counts ? (
+        <div className="bx-mp-h2h" data-pieces={pieces ? "" : undefined}>
+          <b>{wins[0]}</b>
+          <span aria-hidden>
+            <i style={{ flexGrow: wins[0], background: one }} />
+            <i style={{ flexGrow: draws, background: "var(--sunk)" }} />
+            <i style={{ flexGrow: wins[1], background: two }} />
+          </span>
+          <b>{wins[1]}</b>
+        </div>
+      ) : null}
+      {(all ? list : list.slice(0, SOME)).map((m, i) => {
+        const hidden = isKept(m);
+        // In chess White stands first, as 0–1 says who won; elsewhere the winner does.
+        const met = chess && m.matchId ? board.atlas.match(m.matchId) : undefined;
+        const white = m.archived
+          ? m.archived.colour
+          : met?.games.length === 1
+            ? met.sides[0]?.competitorId === b.id
+              ? 1
+              : 0
+            : undefined;
+        const w = hidden ? 0 : (white ?? (m.winner === 1 ? 1 : 0));
         const [first, other] = w === 1 ? [b, a] : [a, b];
         const body = (
           <>
-            {m.winner === undefined ? (
+            {hidden ? (
+              <Later size="s" />
+            ) : m.winner === undefined ? (
               <span className="bx-mp-even" aria-hidden>
                 ½
               </span>
             ) : (
-              <Disc side={first} size={30} />
+              <Disc side={m.winner === 1 ? b : a} size={30} />
             )}
             <span className="bx-mp-t">
               <b>
-                {first.name} {m.score[w]}–{m.score[1 - w]} {other.name}
+                {hidden
+                  ? `${first.name} vs ${other.name}`
+                  : `${first.name} ${formatPoints(m.score[w] ?? 0)}–${formatPoints(m.score[1 - w] ?? 0)} ${other.name}`}
               </b>
               {/* When, then where: the day stays whole and the event's long name gives way. */}
               <small>
-                <Meta facts={[when(m.at), m.event || "Meeting"]} />
+                <Meta
+                  facts={[
+                    m.archived ? archivedDay(m.archived.day) : when(m.at),
+                    m.archived ? PACE[m.archived.speed] : "",
+                    m.event || (chess ? "Event not on record" : "Meeting"),
+                  ]}
+                />
               </small>
             </span>
           </>
         );
-        return m.matchId ? (
+        return m.archived ? (
           <Link
-            key={m.at}
+            key={m.archived.id}
+            to="/game/$gameId"
+            params={{ gameId: m.archived.id }}
+            className="bx-mp-li"
+            onClick={() => hintGame(m.archived!)}
+          >
+            {body}
+          </Link>
+        ) : m.matchId ? (
+          <Link
+            key={m.matchId}
             to="/match/$matchId"
             params={{ matchId: m.matchId }}
             className="bx-mp-li"
@@ -837,11 +1056,19 @@ function Meetings({ view, board }: { view: MatchView; board: Board }) {
             {body}
           </Link>
         ) : (
-          <div key={m.at} className="bx-mp-li">
+          <div key={`${m.at}-${i}`} className="bx-mp-li">
             {body}
           </div>
         );
       })}
+      {list.length > SOME ? (
+        <ShowAll
+          open={all}
+          onChange={setAll}
+          count={list.length}
+          what={chess ? "games" : "meetings"}
+        />
+      ) : null}
     </Block>
   );
 }
@@ -889,17 +1116,40 @@ function Chance({ view, board }: { view: MatchView; board: Board }) {
   return (
     <Block cap={<ChanceCap rough={!f.firm} />}>
       <Odds a={a} b={b} win={f.win} draw={f.draw} />
+      {/* What it rests on, by its name. */}
+      <Rests
+        of="Kiming rating"
+        a={`${a.label} ${Math.round(ra!.rating)}${ra!.rank ? ` (#${ra!.rank})` : ""}`}
+        b={`${b.label} ${Math.round(rb!.rating)}${rb!.rank ? ` (#${rb!.rank})` : ""}`}
+      />
       {why ? <p className="bx-mp-odds-why">{why}</p> : null}
     </Block>
   );
 }
 
-function ChanceCap({ rough, chess }: { rough?: boolean; chess?: boolean }) {
+/** The two ratings a chance is worked out from. */
+function Rests({ of, a, b }: { of: string; a: string; b: string }) {
+  return (
+    <p className="bx-mp-odds-why">
+      {of}: {a}, {b}
+    </p>
+  );
+}
+
+function ChanceCap({
+  rough,
+  chess,
+  before,
+}: {
+  rough?: boolean;
+  chess?: boolean;
+  before?: boolean;
+}) {
   return (
     <>
-      {chess ? "Chances" : "Chance to win"}
+      {chess ? (before ? "Chances before the game" : "Chances") : "Chance to win the match"}
       {rough ? <span className="bx-mp-rough">Rough</span> : null}
-      <AboutRatings topic={chess ? "chess" : "teams"} />
+      <AboutRatings topic={chess ? "chess" : "teams"} on="chance" />
     </>
   );
 }
@@ -921,14 +1171,28 @@ function ChessChance({ view, board }: { view: MatchView; board: Board }) {
   // As the store keeps a chance: only with both FIDE ratings (the sample's are lists of its own).
   if (!a || !b || loading || (reader && (!fa || !fb))) return null;
   const t = view.tournament;
-  const speed = speedOf(t.name, t.timeControl?.speed);
-  const la = liveRating(states.get(a.id ?? "") ?? {}, speed, fa);
-  const lb = liveRating(states.get(b.id ?? "") ?? {}, speed, fb);
+  const speed = speedOf(t.name, speedOfWords(t.timeControl?.text) ?? t.timeControl?.speed);
+  // A live rating moves with a result kept back, and would tell it: then FIDE's list has to do.
+  const withheld = withheldOf(board.atlas);
+  const kept = [a, b].some((side) => side.id && withheld.has(side.id));
+  const la = kept ? fa : liveRating(states.get(a.id ?? "") ?? {}, speed, fa);
+  const lb = kept ? fb : liveRating(states.get(b.id ?? "") ?? {}, speed, fb);
   if (la === undefined || lb === undefined) return null;
-  const odds = chessChance(la, lb, speed, view.match.games[0]?.firstSide, CHESS_LIVE_MODEL);
+  const odds = chessChance(
+    la,
+    lb,
+    speed,
+    view.match.firstSide ?? view.match.games[0]?.firstSide,
+    CHESS_LIVE_MODEL,
+  );
   return (
-    <Block cap={<ChanceCap chess />}>
+    <Block cap={<ChanceCap chess before={view.match.status !== "scheduled"} />}>
       <Odds a={a} b={b} win={odds.win} draw={odds.draw} />
+      <Rests
+        of={kept ? "FIDE rating" : "Kiming live rating"}
+        a={`${a.label} ${Math.round(la)}`}
+        b={`${b.label} ${Math.round(lb)}`}
+      />
     </Block>
   );
 }
@@ -943,7 +1207,7 @@ function Odds({ a, b, win, draw }: { a: SideView; b: SideView; win: number; draw
   const drawn = Math.round(draw * 100);
   const last = 100 - first - drawn;
   // Two sides drawn in the same ink are told apart by the second one stepping back.
-  const second = b.color === a.color || b.color.includes("--surface") ? "var(--ink3)" : b.color;
+  const second = b.color === a.color ? "var(--ink3)" : b.color;
   return (
     <div className="bx-mp-h2h bx-mp-odds">
       <b aria-label={`${a.name} ${first}%`}>
@@ -980,8 +1244,11 @@ function Mini({
   caption?: string;
 }) {
   const view = board.view(m);
+  const room = useRoom();
   const w = m.status === "finished" && !view.veiled ? winnerOf(m) : undefined;
   const scored = view.headline.length === 2 && !view.veiled && m.status !== "scheduled";
+  // A series says maps or games won, as every bracket does, not the round of the map on now.
+  const figures = m.bestOf > 1 && m.sides.length === 2 ? seriesScore(m).map(String) : view.headline;
   const body = (
     <>
       {caption ? <small>{caption}</small> : null}
@@ -989,8 +1256,11 @@ function Mini({
         {view.sides.slice(0, 2).map((side, i) => (
           <span key={i} data-lost={typeof w === "number" && w !== i ? "" : undefined}>
             <Disc side={side} size={18} />
-            <b>{side.label}</b>
-            <em>{scored ? view.headline[i] : ""}</em>
+            {/* A side still open is said in words: they may take a second line. */}
+            <b data-open={side.id ? undefined : ""}>
+              {side.id || room ? side.label : slotInShort(side.label)}
+            </b>
+            <em>{scored ? figures[i] : ""}</em>
           </span>
         ))}
       </span>
@@ -1005,6 +1275,14 @@ function Mini({
       {body}
     </Link>
   );
+}
+
+/** An open slot where a phone's column is narrow: "Winner upper QF 1". */
+function slotInShort(words: string): string {
+  return words
+    .replace(/^(Winner|Loser) of /, "$1 ")
+    .replace(/quarterfinal/i, "QF")
+    .replace(/semifinal/i, "SF");
 }
 
 /** What became of one side, or becomes of whoever it will be: a sign, the words, the side. */
@@ -1025,7 +1303,16 @@ function Outcome({
       <span className="bx-mp-oc-ic" data-k={up ? "up" : undefined}>
         {up ? <TrendingUp size={14} aria-hidden /> : <TrendingDown size={14} aria-hidden />}
       </span>
-      <b>{words}</b>
+      {/* Whose fate it is, said: "Loser is out", not a bare "Out" under an arrow. */}
+      <b>
+        {up
+          ? words
+          : words === "Out"
+            ? `${side?.label ?? "Loser"} is out`
+            : /^(second|third|fourth)/i.test(words)
+              ? `${side?.label ?? "Loser"} takes ${words.charAt(0).toLowerCase()}${words.slice(1)}`
+              : `${side?.label ?? "Loser"} ${words.charAt(0).toLowerCase()}${words.slice(1)}`}
+      </b>
       {side ? <Disc side={side} size={20} /> : <span />}
     </>
   );
@@ -1061,11 +1348,14 @@ function TreeBit({
     .filter(([, l]) => l.winner === match.id || l.loser === match.id)
     .map(([id]) => atlas.match(id))
     .filter((m): m is Match => !!m)
-    .sort(
-      (x, y) =>
-        ids.findIndex((id) => has(x, id)) - ids.findIndex((id) => has(y, id)) ||
-        x.scheduledAt.localeCompare(y.scheduledAt),
-    )
+    // Of one round in the round's own order, whether or not it is known yet who came through.
+    .sort((x, y) => {
+      const [i, j] = [atlas.roundOf(x), atlas.roundOf(y)];
+      return i && i === j
+        ? i.matchIds.indexOf(x.id) - i.matchIds.indexOf(y.id)
+        : ids.findIndex((id) => has(x, id)) - ids.findIndex((id) => has(y, id)) ||
+            x.scheduledAt.localeCompare(y.scheduledAt);
+    })
     .slice(0, 2);
   const link = tree.links[match.id];
   const next = link?.winner ? atlas.match(link.winner) : undefined;
@@ -1073,7 +1363,32 @@ function TreeBit({
   const w = match.status === "finished" && !view.veiled ? winnerOf(match) : undefined;
   const won = typeof w === "number" ? view.sides[w] : undefined;
   const lost = typeof w === "number" ? view.sides[1 - w] : undefined;
-  const round = (m: Match) => atlas.roundOf(m)?.name;
+  /** How many wins a match is from the bracket's end: 0 for the final. */
+  const left = (id: string): number => {
+    const to = tree.links[id]?.winner;
+    return to ? 1 + left(to) : 0;
+  };
+  // A source that files a whole bracket under "Matches" leaves the round to its place in it.
+  const round = (m: Match) => {
+    const name = roundNamed(atlas, m)?.name;
+    if (name && !/^(matches|opening matches|round|games)$/i.test(name))
+      return name.replace(/finals$/i, "final");
+    const n = left(m.id);
+    return ["Final", "Semifinal", "Quarterfinal"][n] ?? `Round of ${2 ** (n + 1)}`;
+  };
+  // Two of one round are numbered, as "Winner of Semifinal 2" names them.
+  const numberOf = (m: Match) => {
+    const same = atlas.roundOf(m);
+    return feeders.length > 1 && feeders.every((f) => atlas.roundOf(f) === same)
+      ? ` ${(same?.matchIds.indexOf(m.id) ?? 0) + 1}`
+      : "";
+  };
+  // This one as well, while the next match still names it as the way to an open side.
+  const same = atlas.roundOf(match)?.matchIds ?? [];
+  const own =
+    same.length > 1 && next?.sides.some((s) => !s.competitorId)
+      ? ` ${same.indexOf(match.id) + 1}`
+      : "";
   const title = !next && stakes.win === "Wins the event";
   return (
     <div className="bx-mp-tree" data-n={feeders.length ? 3 : 2}>
@@ -1081,14 +1396,14 @@ function TreeBit({
         <>
           <div className="bx-mp-tree-col" data-n={feeders.length}>
             {feeders.map((m) => (
-              <Mini key={m.id} m={m} board={board} caption={round(m)} />
+              <Mini key={m.id} m={m} board={board} caption={`${round(m)}${numberOf(m)}`} />
             ))}
           </div>
           <i className="bx-mp-join" data-n={feeders.length} aria-hidden />
         </>
       ) : null}
       <div className="bx-mp-tree-col">
-        <Mini m={match} board={board} here caption={round(match) ?? view.where} />
+        <Mini m={match} board={board} here caption={`${round(match)}${own}`} />
       </div>
       <i className="bx-mp-join" aria-hidden />
       <div className="bx-mp-tree-col">
@@ -1144,17 +1459,24 @@ function RecordBit({ pool, view, stakes }: { pool: Pool; view: MatchView; stakes
 }
 
 /** A table the match is played for: the rows around its two sides, theirs marked. */
+/** A table of eight or fewer is whole; a longer one shows the stretch the two sides are in. */
+function stretchOf(rows: { competitorId: string }[], match: Match): [number, number] {
+  const ids = new Set(match.sides.map((s) => s.competitorId));
+  const at = rows.flatMap((r, i) => (ids.has(r.competitorId) ? [i] : []));
+  return rows.length <= 8 || !at.length
+    ? [0, rows.length]
+    : [Math.max(0, Math.min(...at) - 1), Math.min(rows.length, Math.max(...at) + 2)];
+}
+
 function TableBit({ pool, view, board }: { pool: Pool; view: MatchView; board: Board }) {
   const { atlas } = board;
   const rows = pool.table?.rows ?? [];
   const ids = new Set(view.match.sides.map((s) => s.competitorId));
   const at = rows.flatMap((r, i) => (ids.has(r.competitorId) ? [i] : []));
-  if (!rows.length || !at.length) return null;
-  // A table of eight or fewer is whole; a longer one shows the stretch the two sides are in.
-  const [from, to] =
-    rows.length <= 8
-      ? [0, rows.length]
-      : [Math.max(0, Math.min(...at) - 1), Math.min(rows.length, Math.max(...at) + 2)];
+  // Before anyone has played, everyone is first with nothing: no table yet.
+  if (!rows.length || !at.length || rows.every((r) => !r.wins && !r.losses && !r.points))
+    return null;
+  const [from, to] = stretchOf(rows, view.match);
   const points = pool.table?.by === "points";
   return (
     <div className="bx-mp-tbl">
@@ -1170,7 +1492,7 @@ function TableBit({ pool, view, board }: { pool: Pool; view: MatchView; board: B
             <span>{r.rank}</span>
             <Disc side={sideOf(atlas, r.competitorId)} size={20} />
             <b>{plainName(atlas, r.competitorId)}</b>
-            <em>{points ? r.points : `${r.wins}–${r.losses}`}</em>
+            <em>{points ? formatPoints(r.points) : `${r.wins}–${r.losses}`}</em>
           </Go>
         );
       })}
@@ -1178,39 +1500,47 @@ function TableBit({ pool, view, board }: { pool: Pool; view: MatchView; board: B
   );
 }
 
+/** The part of its event a match is in, as read from the event: its pool, its tree, its stakes. */
+function placeOf(event: ReturnType<typeof readEvent>, match: Match) {
+  const pool = event ? poolOf(event, match.id)?.pool : undefined;
+  const tree = pool?.trees.find((t) => roundsOf(t).some((r) => r.matchIds.includes(match.id)));
+  return { pool, tree, stakes: event ? stakesOf(event, match.id) : {} };
+}
+
 /**
- * Where the match sits in its event, drawn: the event (its mark and name, a way to it opened at
- * this part), then the stretch of the bracket, the Swiss records or the table around the match.
- * What the stage cannot say is left out.
+ * Where the match sits in its event, drawn: the stretch of the bracket, the Swiss records or the
+ * table around it. The event itself is named, and opened, in the top card. A side still open is
+ * told by the match that decides it, where no bracket shows that one. Nothing where the stage
+ * says none of this.
  */
 function Road({ view, board }: { view: MatchView; board: Board }) {
   const { atlas, now, times } = board;
-  const { match, tournament } = view;
+  const { match } = view;
   const event = useMemo(
     () => readEvent(atlas, match.tournamentId, now),
     [atlas, match.tournamentId, now],
   );
-  const found = event ? poolOf(event, match.id) : undefined;
-  const stakes = event ? stakesOf(event, match.id) : {};
-  const pool = found?.pool;
-  const tree = pool?.trees.find((t) =>
-    [...t.upper, ...t.lower].some((r) => r.matchIds.includes(match.id)),
-  );
-  // The part, the group and the round, each said once; none that only repeats the event's name.
-  const part = [
-    ...new Set(
-      [found?.step.name, pool?.name, view.where, atlas.roundOf(match)?.name].filter(
-        (x): x is string => !!x && !/^(rounds?|matches)$/i.test(x) && x !== tournament.name,
-      ),
-    ),
-  ].slice(0, 3);
-  const clock = timeControlOf(tournament);
+  const { pool, tree, stakes } = placeOf(event, match);
   let drawing: ReactNode = null;
+  /** The drawing is a table: what its figures are. */
+  let table: string[] | undefined;
   if (pool && tree && tree.third !== match.id && view.sides.length === 2)
     drawing = <TreeBit tree={tree} view={view} board={board} stakes={stakes} />;
+  // Records and tables add results up: with one of them kept hidden, neither is drawn.
+  else if (pool && keepsResults(pool.matches)) drawing = null;
   else if (pool?.records) drawing = <RecordBit pool={pool} view={view} stakes={stakes} />;
-  else if (pool?.table) drawing = <TableBit pool={pool} view={view} board={board} />;
-  if (!drawing && (stakes.win || stakes.lose)) {
+  else if (pool?.table?.rows.some((r) => r.wins || r.losses || r.points)) {
+    drawing = <TableBit pool={pool} view={view} board={board} />;
+    const of = pool.table.rows.length;
+    const shown = stretchOf(pool.table.rows, match);
+    table = [
+      shown[1] - shown[0] < of ? `${shown[1] - shown[0]} of ${of} shown` : "",
+      pool.table.by === "points" ? "Points" : "Won–lost",
+    ];
+  }
+  /** No drawing, only the words of what a win and a defeat lead to. */
+  const worded = !drawing && !!(stakes.win || stakes.lose);
+  if (worded) {
     const w = match.status === "finished" && !view.veiled ? winnerOf(match) : undefined;
     drawing = (
       <div className="bx-mp-rec-to">
@@ -1228,59 +1558,85 @@ function Road({ view, board }: { view: MatchView; board: Board }) {
   }
   // A field (a Trackmania cup round) goes on to its next round, where that is known.
   const ahead = !drawing && match.next?.winner ? atlas.match(match.next.winner) : undefined;
+  // A side still open, and no bracket to show it: the match that decides it.
+  const deciding =
+    match.status === "scheduled" && !tree
+      ? atlas
+          .matchesOf(match.tournamentId)
+          .filter(
+            (m) =>
+              (m.next?.winner === match.id || m.next?.loser === match.id) &&
+              m.status !== "finished" &&
+              !m.sides.some(
+                (x) => x.competitorId && match.sides.some((y) => y.competitorId === x.competitorId),
+              ),
+          )
+      : [];
+  const when = (m: Match) => `${times.day(m.scheduledAt, now)}, ${times.clock(m.scheduledAt)}`;
+  const row = (m: Match, title: string, line: string) => (
+    <Link key={m.id} to="/match/$matchId" params={{ matchId: m.id }} className="bx-mp-li">
+      <span className="bx-mp-ic">
+        <Flag size={16} aria-hidden />
+      </span>
+      <span className="bx-mp-t">
+        <b>{title}</b>
+        <small>{line}</small>
+      </span>
+      <ChevronRight size={18} className="bx-mp-go" aria-hidden />
+    </Link>
+  );
+  if (!drawing && !ahead && !deciding.length) return null;
   return (
-    <Block cap={drawing && pool?.kind ? pool.kind : "Event"}>
-      <Link
-        to="/tournament/$tournamentId"
-        params={{ tournamentId: tournament.id }}
-        hash={match.stageId}
-        className="bx-mp-li bx-mp-ev"
-      >
-        {tournament.image ? (
-          <EventMark image={tournament.image} size={36} game={tournament.discipline} />
-        ) : (
-          <span className="bx-mp-ic">
-            <GameIcon game={tournament.discipline} size={16} />
-          </span>
-        )}
-        <span className="bx-mp-t">
-          <b>{tournament.name}</b>
-          <small>
-            <Meta
-              facts={part.length ? [fact.lead(part[0]), ...part.slice(1)] : [view.discipline.name]}
-            />
-          </small>
-        </span>
-        <ChevronRight size={18} className="bx-mp-go" aria-hidden />
-      </Link>
-      {/* The two sides side by side: every meeting, their form, their players. */}
-      {!view.solo && view.sides[0]?.id && view.sides[1]?.id ? (
-        <CompareLink a={view.sides[0].id} b={view.sides[1].id} className="bx-btn bx-mp-cmp" />
+    <>
+      {deciding.length ? (
+        <Block cap="Still to be decided">
+          {deciding.map((m) => {
+            const v = board.view(m);
+            const names = v.sides.map((x) => x.name).join(v.solo ? ", " : " vs ");
+            const through = v.solo
+              ? v.tournament.stages.find((s) => s.id === m.stageId)?.rules?.advancePerMatch
+              : undefined;
+            const lead = v.standings[0];
+            return row(
+              m,
+              v.solo
+                ? `${through && through > 1 ? `The first ${through}` : "The winner"} of ${v.where}`
+                : `${m.next?.winner === match.id ? "The winner of" : "The loser of"} ${names}`,
+              m.status !== "live"
+                ? v.solo
+                  ? `${when(m)} · ${names}`
+                  : when(m)
+                : v.veiled
+                  ? "Being played now"
+                  : v.solo
+                    ? `Being played now${lead?.points ? `, ${lead.side.name} leads with ${lead.points} points` : ""}`
+                    : `Being played now, ${scoreLine(m)}`,
+            );
+          })}
+        </Block>
       ) : null}
-      {clock ? (
-        <p className="bx-mp-facts">
-          <span title={tournament.timeControl?.text}>
-            <Clock3 size={14} aria-hidden />
-            {clock}
-          </span>
-        </p>
+      {drawing || ahead ? (
+        <Block
+          cap={
+            table
+              ? "Standings"
+              : worded
+                ? match.status === "finished"
+                  ? "What it decided"
+                  : "What it decides"
+                : drawing
+                  ? (pool?.kind ?? "What it decides")
+                  : "Next"
+          }
+          aside={table ? <Meta facts={table} /> : undefined}
+        >
+          {drawing ? <div className="bx-mp-road">{drawing}</div> : null}
+          {ahead
+            ? row(ahead, roundNamed(atlas, ahead)?.name ?? "The next round", when(ahead))
+            : null}
+        </Block>
       ) : null}
-      {drawing ? <div className="bx-mp-road">{drawing}</div> : null}
-      {ahead ? (
-        <Link to="/match/$matchId" params={{ matchId: ahead.id }} className="bx-mp-li">
-          <span className="bx-mp-ic">
-            <Flag size={16} aria-hidden />
-          </span>
-          <span className="bx-mp-t">
-            <b>{atlas.roundOf(ahead)?.name ?? "Next"}</b>
-            <small>
-              {times.day(ahead.scheduledAt, now)}, {times.clock(ahead.scheduledAt)}
-            </small>
-          </span>
-          <ChevronRight size={18} className="bx-mp-go" aria-hidden />
-        </Link>
-      ) : null}
-    </Block>
+    </>
   );
 }
 
@@ -1289,7 +1645,7 @@ const FIELD = 10;
 
 /** A field of drivers in their order: the first ten, and the rest at a press. */
 function Field({ view }: { view: MatchView }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useFold("field");
   const long = view.standings.length > FIELD + 4;
   return (
     <Block cap="Standings" className="bx-mp-field" data-all={all || !long ? "" : undefined}>
@@ -1306,12 +1662,48 @@ function Field({ view }: { view: MatchView }) {
   );
 }
 
+/** Who races in a heat still to begin: names and nothing else, each the way to their page. */
+function Starters({ view }: { view: MatchView }) {
+  const team = view.discipline.competitor === "team";
+  return (
+    <Block cap={team ? "Teams" : "Players"} className="bx-mp-field">
+      {view.sides.map((side, i) =>
+        side.id ? (
+          <Go
+            key={side.id}
+            to={{ kind: team ? "team" : "player", id: side.id }}
+            className="bx-mp-li bx-mp-lane bx-mp-plain"
+          >
+            <span>
+              <Disc side={side} size={26} />
+              <b>{side.name}</b>
+            </span>
+            <ChevronRight size={18} className="bx-mp-go" aria-hidden />
+          </Go>
+        ) : (
+          <div key={`open-${i}`} className="bx-mp-li bx-mp-lane bx-mp-plain">
+            <span>
+              <b>{side.name}</b>
+            </span>
+          </div>
+        ),
+      )}
+    </Block>
+  );
+}
+
+/** What is going on in a match that has begun, as the multi-view shows it under one in focus. */
+export function HowItGoes({ view }: { view: MatchView }) {
+  if (view.veiled || view.match.games.every((g) => g.status === "scheduled")) return null;
+  return view.solo ? <Field view={view} /> : <Series view={view} />;
+}
+
 export function MatchPage({ matchId }: { matchId: string }) {
   const board = useBoard(undefined, { match: matchId, official: true });
   const room = useRoom();
   const { atlas, now, times } = board;
   const match = atlas.match(matchId);
-  const back = <Back parent={match ? { kind: "tournament", id: match.tournamentId } : undefined} />;
+  const back = <Back />;
   // A match whose event has not arrived (or is gone from the store) cannot be told.
   if (!match || !atlas.tournament(match.tournamentId)) {
     // A match from before the weeks a list reaches back arrives a moment after the page.
@@ -1338,79 +1730,152 @@ export function MatchPage({ matchId }: { matchId: string }) {
     match.games.every(
       (g) => !g.rounds && !g.events && !g.scores && !g.chess && !g.cup && !g.lines && !g.moves,
     );
-  // Chess has its board under the top card, across the page's whole width.
-  const chess = view.discipline.id === "chess" && !view.solo && started && !bare;
-  // Round by round for a driver the viewer follows, or failing that for whoever leads.
+  // Chess has its board under the top card, across the page's whole width. Hidden, a match says
+  // nothing of its games, and the way to show them stands there instead.
+  const chess =
+    view.discipline.id === "chess" && !view.solo && (view.veiled ? !scheduled : started && !bare);
+  // Round by round for a driver the viewer follows: the rounds each won stand in the table.
   const followed = view.sides.findIndex((s) => atlas.world.follows.some((f) => f.id === s.id));
-  const featured = followed >= 0 ? followed : (view.standings[0]?.index ?? 0);
 
   // First how the match went and who plays it; then where it stands in its event, and how the
   // two have done before. Wide, the second part is the column beside.
   const left: ReactNode[] = [];
   if (view.solo && started) left.push(<Field key="standings" view={view} />);
+  else if (view.solo && view.sides.some((s) => s.id))
+    left.push(<Starters key="field" view={view} />);
   if (view.solo && started) {
     // Round by round only where the rounds are on record.
-    if (match.games.some((g) => g.cup?.rounds?.length))
+    if (followed >= 0 && match.games.some((g) => g.cup?.rounds?.length))
       left.push(
-        <Block
-          key="places"
-          cap={followed >= 0 ? "The driver you follow" : "The leader, round by round"}
-        >
-          <CupPlaces view={view} index={featured} />
+        <Block key="places" cap="The driver you follow">
+          <CupPlaces view={view} index={followed} />
         </Block>,
       );
   }
   if (started && !chess && (!view.solo || match.games.length > 1))
-    left.push(<Series key="games" view={view} />);
+    left.push(<Series key={`games-${match.id}`} view={view} />);
   left.push(<Lineups key="lineups" view={view} board={board} />);
 
   const road = <Road key="road" view={view} board={board} />;
-  const around = [
-    // Every broadcast, by language, and the recordings of the games once they exist.
-    <Broadcasts key="watch" match={view.match} wrap={(c) => <Block cap="Watch">{c}</Block>} />,
-    // Before a game of chess and while it is played; a team's match only before it begins.
+  // The broadcasts by language and, once they exist, the recordings of the games. The top card
+  // plays the main one: these are the others.
+  const watch = (
+    <Broadcasts
+      key="watch"
+      match={view.match}
+      led={offersWatch(match, now)}
+      early={scheduled && !offersWatch(match, now)}
+      wrap={(c, others) => (
+        <Block
+          cap={
+            match.status === "finished"
+              ? "Recordings"
+              : others
+                ? "Other broadcasts"
+                : "Where to watch"
+          }
+        >
+          {c}
+        </Block>
+      )}
+    />
+  );
+  const meetings = <Meetings key="meetings" view={view} board={board} />;
+  const form = view.solo ? null : <Form key="form" view={view} board={board} />;
+  // Before a game of chess and while it is played; a team's match only before it begins.
+  const chance =
     view.discipline.id === "chess" && !view.solo ? (
       scheduled || match.status === "live" ? (
         <ChessChance key="chance" view={view} board={board} />
       ) : null
     ) : scheduled ? (
       <Chance key="chance" view={view} board={board} />
-    ) : null,
-    <Meetings key="meetings" view={view} board={board} />,
-    view.solo ? null : <Form key="form" view={view} board={board} />,
-  ];
-  // With nothing of its own on the left (a game of chess, under its board), the event leads it.
-  const own = (started && !chess) || view.discipline.competitor === "team";
-  // Before a team's match begins the left holds only its line-ups, often not out yet: the event
-  // goes there too, so that neither column stands empty. Once it is over with only who won each
-  // game known, the left holds that one row: how the two have done goes under it instead.
-  const [one, two] = own
-    ? scheduled
-      ? [[...left, road], around]
-      : bare
+    ) : null;
+  const open = view.sides.some((s) => !s.id);
+  // Before it begins what is worth knowing first is who is likely to win and why: the chances,
+  // the meetings before and the form. With a side still open there is none of that: the way to
+  // the match leads instead. Once it has begun, how it went leads.
+  const [one, two] = view.solo
+    ? [[...left], [road, watch]]
+    : scheduled
+      ? open
         ? [
-            [...left, around[2], around[3]],
-            [road, around[0]],
+            [road, form],
+            [...left, watch],
           ]
-        : [left, [road, ...around]]
-    : [
-        [road, ...left, around[1]],
-        [around[0], around[2]],
-      ];
+        : [
+            [chance, meetings, form],
+            [watch, ...left, road],
+          ]
+      : chess
+        ? // The board has taken the lead, and everything else stands under it (`below`).
+          view.veiled
+          ? [
+              [chance, form],
+              [meetings, watch],
+            ]
+          : [[], []]
+        : match.status === "finished"
+          ? // Once it is over its recordings are what there is to do: on a phone they come right
+            // after the maps.
+            room
+            ? // With no more than who won each game the form fills the column under them.
+              bare
+              ? [
+                  [...left, meetings, form],
+                  [watch, road],
+                ]
+              : [
+                  [...left, meetings],
+                  [watch, road, form],
+                ]
+            : [
+                [left[0], watch, ...left.slice(1), meetings],
+                [road, form],
+              ]
+          : [
+              [...left, meetings],
+              [road, watch, form],
+            ];
 
   return (
     <>
       {back}
       <Front view={view} board={board} size={room ? "stage" : "row"} page />
+      <MatchPlayer match={match} now={now} />
       {chess ? (
         <div className="bx-mp-chess">
-          <ChessStage view={view} match={match} board={board} />
+          {view.veiled && match.status !== "scheduled" ? (
+            <ChessVeiled matchId={match.id} />
+          ) : (
+            <ChessStage
+              view={view}
+              match={match}
+              board={board}
+              below={
+                <>
+                  {road}
+                  {watch}
+                </>
+              }
+              belowLast
+              beside={
+                <>
+                  {chance}
+                  {form}
+                  {meetings}
+                </>
+              }
+            />
+          )}
         </div>
       ) : null}
-      <div className="bx-cols2 bx-mp-cols">
-        <div>{one}</div>
-        <div>{two}</div>
-      </div>
+      {one?.length || two?.length ? (
+        <div className="bx-cols2 bx-mp-cols" data-board={chess ? "" : undefined}>
+          <div>{one}</div>
+          <div>{two}</div>
+        </div>
+      ) : null}
       <Source
         provenance={view.tournament.provenance}
         now={now}

@@ -47,7 +47,9 @@ describe("watch later", () => {
     // The final waits again for the winner of the semifinal, and its own result goes too.
     const decider = after.match(final)!;
     expect(decider.sides.some((s) => s.competitorId === through)).toBe(false);
-    expect(decider.sides.map((s) => s.placeholder)).toContain("Winner of Semifinal 1");
+    const slot = decider.sides.find((s) => s.maybe)!;
+    expect(slot.placeholder).toBe("Winner of Semifinal 1");
+    expect(slot.maybe).toEqual(real.sides.map((s) => s.competitorId));
     expect(decider.veiled).toBe(true);
     expect(winnerOf(decider)).toBeUndefined();
     expect(causes.get(final)).toEqual([sf1]);
@@ -183,6 +185,41 @@ describe("hide scores", () => {
     expect(seriesScore(live)).toEqual([0, 0]);
     // Nobody is placed in an event with a result hidden.
     expect(champion(after.tournament(clash)!)).toBeUndefined();
+  });
+
+  test("with teams shown, every later match names who plays it and still hides its score", () => {
+    const after = new Atlas(veil(world, [], all, false).world);
+    for (const m of after.world.matches)
+      if (m.sides.length === 2) expect(m.sides).toEqual(atlas.match(m.id)!.sides);
+    expect(after.match(final)!.veiled).toBe(true);
+  });
+
+  test("a hidden field stands by name, not in the order it finished in", () => {
+    const after = new Atlas(veil(world, [], all, false).world);
+    const fields = after.world.matches.filter((m) => m.veiled && m.sides.length > 2);
+    expect(fields.length).toBeGreaterThan(0);
+    for (const m of fields) {
+      const ids = m.sides.flatMap((s) => s.competitorId ?? []);
+      const names = ids.map((id) => atlas.name(id));
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+      expect([...ids].sort()).toEqual(
+        atlas
+          .match(m.id)!
+          .sides.flatMap((s) => s.competitorId ?? [])
+          .sort(),
+      );
+    }
+  });
+
+  test("a match whose teams are hidden stays with whoever follows one that may play it", () => {
+    const real = atlas.match(sf1)!;
+    const lost = real.sides[1 - (winnerOf(real) as number)]!.competitorId!;
+    const seen = veil(world, [], all).world;
+    // The one who went out is told no more than the one who went through.
+    for (const id of [lost, real.sides[winnerOf(real) as number]!.competitorId!]) {
+      const after = new Atlas({ ...seen, follows: [{ kind: "team", id }] });
+      expect(after.isFollowed(after.match(final)!)).toBe(true);
+    }
   });
 
   test("hiding only what is followed leaves every other result as it was", () => {

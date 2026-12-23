@@ -2,13 +2,14 @@ import "./sheet.css";
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useBackCloses } from "./back-closes";
 import { CardSky } from "./sky";
 
 /**
  * A sheet: from the bottom on a phone, a card in the middle where there is room, over a shade
  * of frosted glass. The browser's own modal dialog keeps the focus inside it and closes it on
- * Escape; a tap on the shade closes it too, as anywhere in iOS. What it holds is drawn only
- * while it is open, so that a closed sheet asks nothing of the store.
+ * Escape; a tap on the shade closes it too, as anywhere in iOS, and so does Back. What it holds
+ * is drawn only while it is open, so that a closed sheet asks nothing of the store.
  *
  * It is put into the app's own frame, whatever opens it: a button on a top card would otherwise
  * lend it the card's white-on-sky colours.
@@ -49,6 +50,7 @@ export function Sheet({
     if (!open && d.open) d.close();
   }, [open, root]);
   const close = () => sheet.current?.close();
+  useBackCloses(open, onClose);
   if (!root) return <span ref={anchor} hidden />;
   return createPortal(
     <dialog

@@ -412,6 +412,14 @@ export interface HostedEvent {
   field: number;
 }
 
+/**
+ * The country an event is played in. PandaScore files some held in Seoul under North Korea,
+ * where none of the games has an event.
+ */
+export function hostCountry(code: string | undefined): string | undefined {
+  return code === "KP" ? "KR" : code;
+}
+
 export function hostedEvent(t: Tournament): HostedEvent {
   const won = t.placements?.find((p) => p.rank === 1)?.competitorIds;
   return {

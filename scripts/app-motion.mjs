@@ -31,6 +31,7 @@ async function open(options = {}) {
   page.on("console", (m) => real(m) && errors.push(m.text()));
   await page.goto(base + "/", { waitUntil: "networkidle" });
   await page.waitForSelector(".bx-stage");
+  await page.waitForFunction(() => window.bearing);
   await page.evaluate(() => window.bearing.pause());
   return { page, errors };
 }
@@ -64,7 +65,10 @@ async function until(page, test, limit = 400) {
   );
   const ticked = await page.locator(".bx-stage .bx-tick").count();
   check("a round was won in the match in front", beats >= 0, `after ${beats} beats`);
-  check("the changed number ticks", ticked === 1, `(${ticked})`);
+  // The figure is the series: the map that changed it may have ended the match, which then
+  // says so rather than ticking.
+  const over = (await page.locator(".bx-stage .bx-tag").first().textContent()) === "Ended";
+  check("the changed number ticks", ticked === 1 || over, `(${ticked})`);
   await page.screenshot({ path: `${out}/landed.png` });
 
   // 3. The match ends: it says so, then the next one takes its place.
@@ -72,7 +76,7 @@ async function until(page, test, limit = 400) {
   const first = await page.locator(way).first().getAttribute("href");
   const ended = await until(
     page,
-    () => document.querySelector(".bx-stage .bx-tag")?.textContent === "Final",
+    () => document.querySelector(".bx-stage .bx-tag")?.textContent === "Ended",
   );
   check("the match in front ends and says so", ended >= 0, `after ${ended} more beats`);
   check(
@@ -83,10 +87,12 @@ async function until(page, test, limit = 400) {
   await page.waitForTimeout(4200);
   const second = await page.locator(way).first().getAttribute("href");
   check("the next match takes its place", second !== first, `${first} -> ${second}`);
-  check(
-    "the finished match is now under Results",
-    (await page.locator(`.bx-rw a.bx-rw-go[href="${first}"]`).count()) === 1,
-  );
+  const listed = page.locator(`.lv-row a.lv-pick[href="${first}"]`);
+  await listed
+    .first()
+    .waitFor({ state: "attached", timeout: 3000 })
+    .catch(() => undefined);
+  check("the finished match is now under Results", (await listed.count()) === 1);
   await page.screenshot({ path: `${out}/stepped.png`, fullPage: true });
 
   // 4. Everything can be played to the end without an error.

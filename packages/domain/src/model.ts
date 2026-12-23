@@ -283,6 +283,11 @@ export interface Side {
   competitorId: string | null;
   /** Shown while the competitor is undecided: "Winner of SF1". */
   placeholder?: string;
+  /**
+   * Only on a viewer's own screen (`veil.ts`), never stored: everyone who may have come through
+   * a result that is kept hidden, whoever did among them.
+   */
+  maybe?: string[];
 }
 
 /** One map, game or track inside a series. */
@@ -512,6 +517,11 @@ export interface Match {
    * loses with its games. Where the first game begins says nothing of how the match went.
    */
   replay?: Recording[];
+  /**
+   * Only beside `veiled`: which side has White in the game of chess it leads with, which a match
+   * kept back loses with its games and which says nothing of how it went.
+   */
+  firstSide?: number;
   /**
    * Its source said it was under way, but it is past the longest such a match runs
    * (`lapse` in `freshness.ts`): how it went is not known. Neither live nor over; the screens

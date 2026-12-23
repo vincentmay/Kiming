@@ -71,7 +71,7 @@ a fact.
 | Later    | Football and other sports, through the same data model                                                           | Agreed   |
 | Platform | A web app that works on a phone (also installed to the iPhone home screen) and on a wide screen, with equal care | Agreed   |
 | Tabs     | Live, Schedule, Rankings, Following (section 4.1)                                                                | Agreed   |
-| Pages    | Match, event, season, team, player, organisation, organiser, a game's ranking, Compare, Settings, "Follow more"  | Built    |
+| Pages    | Match, event, season, team, player, organisation, organiser, a game's ranking, Compare, Multi-view, Settings     | Built    |
 | Language | English                                                                                                          | Proposed |
 | Accounts | Optional, through Clerk, with follows synced through Convex (section 8)                                          | Agreed   |
 | Audience | One private user first; nothing in the design may assume that                                                    | Agreed   |
@@ -132,27 +132,38 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   the tab one is on goes back to its top, then to its start. Rankings became the fourth tab on
   2026-11-29.
 - **G2 (Agreed).** Search is not a place: it opens over any page, from its button in the frame,
-  with Ctrl K (Cmd K) or with "/". It finds teams, players, events, organisations and rankings
-  as the viewer types; a chess player who is in no event is found through Lichess's list of FIDE
-  players.
+  with Ctrl K (Cmd K) or with "/". It finds teams, players, events, seasons, organisations and
+  rankings as the viewer types, and with two names ("vitality spirit") the matches of the two; a
+  chess player who is in no event is found through Lichess's list of FIDE players.
 - **G3.** The frame (mark, tabs, search, account) is there from the first moment, also while the
   world is on its way; a page arrives into it with its loading shape, never a spinner alone.
   Every page has a designed state for loading, for "nothing here" and for "could not load".
 - **G4 (Agreed).** Every time is in the viewer's own time zone and locale, with a relative time
   next to an absolute one ("20:30", "in 50 min").
 - **G5.** Every match, team, player, organisation and event shown anywhere is a link to its own
-  page, and a mark in a row travels into the page it leads to.
-- **G6 (Agreed on 2026-11-16).** Back leads to where the viewer came from, and says so by name. A
-  page opened directly leads back to what it belongs to, then to its tab. On a phone the way back
-  sits in the top bar.
+  page, and a mark in a row travels into the page it leads to. Within one view a thing is a link
+  once, and one feature has one way in: two controls that lead to the same place, or a fact said
+  twice, are a fault (owner, 2026-12-22: "a big issue with redundancy").
+- **G6 (Agreed on 2026-11-16).** Back leads to where the viewer came from, and says so by name; the
+  page comes back as it was left, with its folds open and at its height. A page opened directly
+  has nothing to go back to and shows no way back: its top card links to what it belongs to. On a
+  phone the way back sits in the top bar.
 - **G7 (Agreed on 2026-11-16).** Everything that can be pressed answers the pointer before it is
-  pressed, and the press itself: "apple is the least standard we want to achieve".
-- **G8 (Agreed on 2026-11-29).** Hide scores, the spoiler switch the owner chose as option A: one
-  switch with three ways, off, what I follow, or everything. A hidden score is revealed with a
-  tap where it is drawn; while any scores are hidden, a pill in the top bar says so and opens the
-  choice. What is hidden is taken out of the world every screen reads (`lib/later.ts`), so it
-  stays hidden in lists, form, tallies, Compare and alerts, and only game 1's recordings are
-  offered. The switch is also in Settings.
+  pressed, and the press itself: "apple is the least standard we want to achieve". What cannot be
+  pressed does not. Every control also works with the keyboard and shows where the focus is.
+- **G8 (Agreed on 2026-11-29 and 2026-12-22).** Against spoilers there are two choices. **Hide
+  scores** has three ways: off, what I follow (My games too), or everything. **Hide teams** goes with it (on
+  unless switched off): who plays in a match that a hidden result decided is not named, only who
+  could ("Vitality or NAVI", "Winner of semifinal 1"), since the pairing alone tells who won. A
+  bracket's first round and the pairings of a Swiss stage stay named. The field of a cup and who
+  takes part in an event are listed by name, never in the order they finished. A hidden score is revealed
+  with a tap where it is drawn, that one result alone; hidden teams have a button of their own,
+  "Show who plays", for that one match. While any scores are hidden, a pill in the top bar says
+  so and opens the choices, which are also in Settings. What is
+  hidden is taken out of the world every screen reads (`lib/later.ts`), so it stays hidden in
+  lists, brackets, tables, places, form, earlier meetings, tallies, Compare and alerts, and only game 1's recordings
+  are offered. The places of events long over, whose matches are no longer at hand, go by the same
+  choice. An alert that a match begins still names its teams.
 - **G9 (Agreed on 2026-11-16).** Moving between pages loads nothing again. The world is loaded
   once when the app opens and kept current; a visit that follows another draws at once from what
   the browser kept. The shared data comes from one snapshot at Cloudflare's edge, brought up to
@@ -174,8 +185,8 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 
 ### 4.2 Live
 
-- **L1 (Agreed).** One match in front, on the sky card: something followed that is live, else the
-  biggest live match (event tier, then how far into the event), else the viewer's next match
+- **L1 (Agreed).** One match in front, on the sky card: something followed that is live, else a
+  live match of My games, else the biggest live match (event tier, then how far into the event), else the viewer's next match
   (`apps/web/src/lib/view.ts`, `bearing/today.tsx`, `bearing/front.tsx`). A few words say why it is
   in front. When it ends it stays a moment, saying so, before the next one takes its place.
 - **L2 (Reworked 2026-12-07).** Under the card, "Live now": every match being played as a tile
@@ -183,11 +194,13 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   their games first). A press on a tile puts its match on the card: the card and its sky stay,
   only what is on it changes. Pressing the page's own choice again goes back to it; there is no
   separate way back. Then "Up next" (the next day and a half, a day at a time, the viewer's own
-  of the week, the ones that matter most where there are many) and "Results", with the events
-  under way beside them on a wide screen. Every row leads to its match.
+  of the week, the ones that matter most where there are many) and "Results". The events under way
+  are on Schedule, not here as well; only when nothing is on within that day and a half does "Up
+  next" begin with the events about to begin. Every row leads to its match.
 - **L2b (2026-12-07).** The number on the Live tab counts only what is the viewer's own: what
-  they follow and matches of their games (everything, while nothing is followed), a round of
-  many boards as one.
+  they follow and matches of My games, with a star before it (everything, without one, while
+  nothing is followed), a round of many boards as one. Up next and Results give the viewer's own
+  and the rest a heading and room of their own each, so that neither pushes the other out.
 - **L3.** Matches that only happen for the viewer if something else goes their way are said in
   those words ("if Vitality beat Aurora").
 - **L4.** Live can be narrowed to one game; the choice is kept on the device.
@@ -205,8 +218,9 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   - Any game can be put in focus (`f`), with the others in a rail beside it. A board opens whole,
     with clocks, engine and moves. A match is the Live page's card, and its broadcast plays in
     place of the card when the viewer asks for it.
-  - Games are taken off and put back one by one, by event or by search; the address keeps only
-    what differs from the usual set (`m`, `a`, `x`), so that a choice can be shared.
+  - Games are taken off and put back one by one, by event or by search, and "Hide finished" leaves
+    only what is live; the address keeps only what differs from the usual set (`m`, `a`, `x`,
+    `only`), so that a choice can be shared, and the browser's tab remembers it.
   - With nothing being played it says so, and offers what comes next, everything being played
     and the event's page.
   - It reads nothing from the store beyond what the Live page reads: the same world, whatever
@@ -217,13 +231,18 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 ### 4.3 Schedule
 
 - **S1 (Agreed on 2026-11-16).** The chosen day on the sky, large, with a strip of days under it
-  that moves a week at a time without end; a day with matches carries a mark; one press leads
-  back to today.
+  that moves a week at a time (on a phone its arrows step a day, a swipe a week); a day with
+  matches carries a mark; one press leads back to today, and so does Back from another day.
+  The matches at hand go back about six weeks: before that the schedule says how far back it goes
+  and leads there, and the way further back is closed.
 - **S2.** Under the card, each event that plays that day: what the viewer follows first, then what
-  is live, then what is still to come, then what is over. An event shows what is live and next and
-  folds the rest behind one button, so that a day of three hundred chess games stays a page.
+  is live, then what is still to come, then what is over. On a
+  day of more than 16 matches an event shows what is live and next and folds the rest behind one
+  button, so that a day of three hundred chess games stays a page; a shorter day is shown whole, and
+  so are the smaller events of a past day. What was opened stays open for the browser's tab.
 - **S3.** The events running that day, and those about to begin, stand beside the matches on a wide
-  screen and over them, as a row to swipe, on a phone.
+  screen and under them, as a row to swipe, on a phone. An event whose matches are listed that day
+  is not listed there again.
 - **S4 (Proposed, built 2026-11-30).** A row of games narrows the schedule to one game, the marks
   under the days with it; the choice is the same one as on Live and is kept on the device.
 - **S5 (Proposed, built 2026-11-30).** "Following" is not one day but everything of the viewer's
@@ -233,40 +252,52 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   month in the same card, the one folding into the other: a week to a row, a day to a cell
   with how many matches it holds and the marks of whoever the viewer follows that plays, and
   every event that lasts as one bar over the days it runs (a festival's sections as one; what
-  the viewer follows in white; a league of months is not a bar). A press on a day picks it, a
-  press on a bar leads to the event. The day, "Following" and the
-  month are in the address, so that coming back from a match is coming back to the same view.
+  the viewer follows in white; a league of months has a bar in each week it is played). A press on a day picks it, a
+  press on a bar leads to the event (on a phone the bars are too thin to press, and a press
+  anywhere picks the day). The month stands alone: the matches of a day come once it is
+  picked. A swipe across the week moves a week on or back. The day, "Following" and the month are
+  in the address, so that coming back from a match is coming back to the same view.
 
 ### 4.4 Rankings
 
-- **R1 (Agreed on 2026-11-29).** Every game's rankings at a glance: Kiming's own rating beside the
-  ones others keep (Valve's world ranking for Counter-Strike, FIDE ratings for chess), each as a
-  tab, Kiming's first, each named by who keeps it. Kiming's own is always "Kiming rating", never
+- **R1 (Agreed on 2026-11-29, reworked on 2026-12-22).** The Rankings tab opens one game's whole
+  table, the game and the table last looked at on the device, with the games as chips above it.
+  There is no overview of all games: the owner turned down the page of eight small tables, and with it every figure made up
+  for it ("How close the top is"). A figure in a ranking is one a fan already knows, or one that
+  explains itself.
+- **R1b (Agreed on 2026-11-29).** Where a game has a ranking of its own (Valve's for Counter-Strike,
+  FIDE's lists for chess), it is the second choice beside Kiming's rating, named by who keeps it,
+  and its place is also a column of Kiming's table. Kiming's own is always "Kiming rating", never
   "World ranking".
 - **R2 (Agreed on 2026-11-29/30).** Kiming rates every game it covers, and the ratings stay
   visible while the model is improved. How it is worked out, tested and gated is in
   `docs/research/RATINGS.md`; a small (i) explains it in plain words (`about-ratings.tsx`).
-- **R3.** A game's own ranking page shows its first places with their strength, how sure it is,
-  and a line of recent weeks. For League, its leagues are ranked against each other and each
-  league has its own table; for Counter-Strike and Rocket League, the level of each tier. A team
-  is numbered only with a series in its game's last 90 days (CS2, Dota 2, Rocket League) or 120
+- **R3.** A row is place, name, the official place where there is one, the places or points moved
+  (each heading says over what time), and the rating with how sure it is. The first twenty are
+  shown, the rest behind one button; a link from a team's page opens the table at its row. League
+  opens on its six top leagues together, each team with its league and its place among all
+  leagues; one league or all of them is a press away. A team
+  that cannot be placed stands under the table with the reason ("Too uncertain", "New line-up").
+  A team is numbered only with a series in its game's last 90 days (CS2, Dota 2, Rocket League) or 120
   (League, Valorant, Siege); up to 180 days it stays listed, greyed, without a number. A team
   whose roster core plays elsewhere leaves the table ("Roster left → X"), a renamed team carries
   on under its new id, and a chess player is on a FIDE list only with a game in that time control
   within the year (`docs/research/RATINGS-V2.md` §5.8, §8.7).
-- **R4.** The championship of clubs across games (Esports World Cup) in its official order.
+- **R4.** The Club Championship is one tournament's table and stands on the Esports World Cup's page,
+  not among the rankings (owner, 2026-12-22). What is wanted there is a ranking of organisations
+  as organisations, across games; how it would be counted is open (section 15).
 - **R5 (Built on 2026-12-04, from the owner's decisions on ratings v2).** Chess: per time control
   (standard, rapid, blitz) FIDE's list and Kiming's live rating, which is FIDE's made live by
-  every FIDE-rated round since; and "Kiming overall" (classical 4/7, rapid 2/7, blitz 1/7, of
+  every FIDE-rated game since (of a match of many games, each one); and "Kiming overall" (classical 4/7, rapid 2/7, blitz 1/7, of
   the controls a player is active in). Online events do not count. A player inactive in a
   control for a year leaves its table, and their page says since when, the rating kept. A
   chess player's page shows FIDE's and Kiming's ratings side by side; chess chances come from
   the live ratings (`docs/research/RATINGS-V2.md` §8.8).
-- **R6 (Agreed on 2026-12-04).** Each rated game has an Eras page, linked from its rankings: its
-  most dominant twelve months, longest runs at #1 and widest leads over #2, each dated, as
-  chances per map from the history as known now (`docs/research/RATINGS-V2.md` §7.5). No
-  greatest across games, no points compared across years. The Rankings tab shows how close each
-  game's top is as #1's chance per map against #2.
+- **R6 (Agreed on 2026-12-04, narrowed on 2026-12-22).** Each rated game has a history page, linked
+  from its ranking: who was #1 in each year, and the longest runs at #1, each dated, from the
+  history as known now (`docs/research/RATINGS-V2.md` §7.5); an (i) says that past months are
+  rated afresh. No greatest across games, no points
+  compared across years, and no measure that only this page uses.
 
 ### 4.5 Following
 
@@ -275,9 +306,11 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   shows its last five results as dots.
 - **F2.** Following an organisation follows each of its teams, in every game.
 - **F3.** Following and unfollowing is one press on Follow, from any team, player, event or
-  organisation page and from search. On the Following page unfollowing asks once, because it takes
-  the card off the page.
-- **F4.** "Follow more" is a page of its own, with the well-known names first.
+  organisation page and from search. On the Following page a card let go of stays where it is,
+  says "No longer followed" and can be taken back until the viewer leaves the page.
+- **F4.** What else to follow stands on the same page, under the cards: My games as chips, then the
+  well-known names first, narrowed by My games, with a way to search for others. A card leads to
+  the page of the one on it; its button follows. There is no second page for it.
 - **F5.** Followed things feed alerts and the account's calendar (section 4.10).
 - **F6.** Two kinds of following (decided 2026-12-07). A team, a player or an organisation is
   followed with the star, and that is news: by default an alert as each match begins, its result
@@ -306,7 +339,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   their kills, deaths and assists, what each side banned, the gold lead minute by minute under the
   objectives, and each player's line while the game is played.
 - **M7 (Agreed on 2026-11-16 and 17).** Chess: the board in Kiming's style at the head of the page,
-  with the moves beside it; every piece moved, never replaced; pieces that can be moved by the
+  with the moves beside it (on a phone as one strip under it); every piece moved, never replaced; pieces that can be moved by the
   viewer, starting a line of their own; an engine judging every position (Lichess's stored
   judgement where it has one, Stockfish 19 in the browser where not) as a bar, a line and a curve
   with marks on the moves; both clocks; players with face, flag, title and rating; the opening;
@@ -326,31 +359,37 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   within that stage. Who is followed through the whole event is picked from a row of the field's
   marks under the event's card (press again to let go): a card then shows every stage that one
   played side by side, each with its matches there, whom they were against and how they went,
-  and what became of it in the stage (Proposed, built 2026-11-30).
+  and what became of it in the stage (Proposed, built 2026-11-30). A bracket opens where the
+  event is: on the round being played, and once it is over on its final.
 - **E2 (Agreed on 2026-11-17).** An event played as matches (the same two players meeting game
   after game) is shown as its matches. What a game counts for is the organiser's.
 - **E3.** Chess events show the organiser's own standings with its tie-breaks, and team
   competitions the teams' table; the organiser's site, official standings and rules are linked.
+  Of an open of which only some boards are broadcast, a table made from those would be false: it
+  lists only the players whose every game was shown, without places, and says so.
 - **E4.** Dates, place, prize, final places and prize by place where known, who takes part, the
-  event's mark.
+  event's mark. The final places go on through the earlier stages, as far down as the matches tell
+  them. Places are not listed again where a table or bracket on the page already says them.
 - **E5.** A season (a League split, the Counter-Strike Majors, the Esports World Cup, chess's
   Candidates cycle and World Cup) has its own page: its steps in order with the one being played
-  lit, its table with what each place earns, and each region's slots. An event shows where it
-  sits in its season, and a team its own way through it.
+  lit, its table with what each place earns, and each region's slots. Choosing a step changes the
+  matches, the table and the slots with it. A Major's season page gives way to the event's own
+  page once the event has begun. An event shows where it sits in its season, and a team its own
+  way through it. With hidden scores a season names no winners, places or table.
 
 ### 4.8 Team, player and organisation
 
 - **O1 (Built 2026-12-07, owner: "whatever is best").** Organiser (PGL, ESL, BLAST, Riot Games…):
   one page per brand, as Liquipedia keeps them, each naming its owner (ESL: ESL FACEIT Group). Every
-  event of theirs Kiming has, across games and years, live and next first; who won each; totals
-  (events, prize money in US dollars, first event); who won most often; where it is based, since
+  event of theirs Kiming has, across games and years, live and next first; who won each; how many
+  events since which year; who won most often (a qualifier is not a title); where it is based, since
   when, its site. An event may have several organisers (The International 2025: Valve and PGL).
   No source names organisers, so the list is Kiming's own (`packages/domain/src/organizers.ts`),
   each rule with where it was checked; an event no rule covers has none rather than a guess.
 - **T1.** Team: mark, name, game, region; its organisation and the organisation's other teams; what
-  is live and next; results and form; its Kiming rating with its history back to its first
-  series (as it stood then), its peak year, and its last ten series and season against what the
-  rating expected; maps where the game has them; head to head.
+  is live and next; its events, each with its place and its matches folded under it, in one list
+  with the results; its Kiming rating with its history back to its first series (as it stood
+  then), the places it held and what its last series did to it; maps where the game has them.
 - **T2 (Agreed on 2026-11-29).** Rosters as they stand, in the game's order of positions, with
   substitutes and staff apart. For League, each player's contract end and the moves announced in
   the last six months, each with its source; for other games, what their sources give, and no
@@ -360,8 +399,9 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 - **T3.** Who played when: a team's line-ups through the years as a timeline, from Leaguepedia for
   League and Valve's files for Counter-Strike.
 - **P1.** Player: name, handle, country, role or title, picture with credit, rating where the game
-  has one; the current team; the career as dated stretches (League from Leaguepedia); recent
-  matches.
+  has one; the current team; the career as dated stretches (League from Leaguepedia); events
+  and matches in one list, as on a team's page. Where few matches name the player, the team's
+  events and results follow, under the team's name.
 - **P2 (Agreed 2026-12-04, PLAYER-RATINGS.md §7.2, RATINGS-V2.md decision 11).** League and Dota 2
   players: "How they played", never a rating, a rank or one number. Each measure (kill
   participation; share of team gold, Dota 2 net worth; share of team damage; deaths per 10
@@ -375,7 +415,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   Worked out once a day (`performanceNode.recompute`) from `perfMaps`; the history is loaded with
   `scripts/performance/history.ts`.
 - **O1.** Organisation: its teams in every game, each with where it stands and what it is doing;
-  their line-ups; chess players the organisation has signed; its place in each Club Championship.
+  chess players the organisation has signed; its place in each Club Championship.
   Teams are linked to an organisation by the name they play under (`seasons.linkOrgs`), since no
   source says which teams an organisation fields.
 
@@ -383,8 +423,10 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 
 - **C1.** Two of a kind side by side: two teams or two players of one game, or two organisations
   across games. What they did against each other first, as far back as Kiming has it, then what
-  each is on its own. Every figure is counted from what Kiming has; where it has nothing, nothing
-  is drawn. Reached from a Compare button on a top card, or from two teams about to meet.
+  each is on its own, the same figures for both, row by row, counted from the same day. Chess is
+  counted in wins with the draws beside, each game once although two sources record many of them.
+  Every figure is counted from what Kiming has; where it has nothing, nothing is drawn. Either side
+  can be changed or swapped in place, and the address keeps the pair. Reached from a Compare button on a top card, or from two teams about to meet.
 
 ### 4.10 Settings
 
@@ -650,3 +692,5 @@ again against the code on 2026-11-30. Items fixed since are left out.
 5. The history plan's decisions (`docs/research/HISTORY-PLAN.md` sections 7 and 8.9): Cloudflare
    R2 for the archive, a Trackmania OAuth app for drivers' names, asking FIDE about its rating
    lists.
+6. Set aside for now (owner, 2026-12-22): a ranking of organisations across games (R4). First come
+   the games of the Club Championship that Kiming lacks; then what a place in each is worth.

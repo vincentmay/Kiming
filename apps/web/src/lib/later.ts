@@ -1,11 +1,12 @@
-import { Atlas, type Covers, type Mark, veil } from "@bearing/domain";
+import { Atlas, type Covers, type Mark, type Tournament, veil } from "@bearing/domain";
 import { useSyncExternalStore } from "react";
 import type { HideScores } from "./prefs";
 
 /**
  * Hidden scores: the results the viewer keeps from themselves until they reveal them, one match
  * at a time. Which results are hidden is one choice in the settings (`prefs.ts`): none, those of
- * what they follow, or all. A match revealed is a mark, `watched`, kept the way follows are: on
+ * what they follow, or all; and beside it, whether the teams a hidden result sent on are hidden
+ * too. A match revealed is a mark, `watched`, kept the way follows are: on
  * this device signed out, in the account signed in (`convex/watchLater.ts`). A match marked
  * without `watched` (as "Watch later" used to mark one) stays hidden until it is revealed.
  *
@@ -113,6 +114,8 @@ export function keepAccountCopy(list: Mark[] | null) {
 interface Seen {
   marks: Mark[];
   scores: HideScores;
+  teams: boolean;
+  named: string[];
   atlas: Atlas;
   /** Every match kept back, and the marked matches that keep it back. */
   causes: Map<string, string[]>;
@@ -128,10 +131,27 @@ const whole = new WeakMap<Atlas, { raw: Atlas; seen: Seen }>();
 const NO_CAUSES = new Map<string, string[]>();
 const NO_ONE = new Set<string>();
 
+/** The viewer's games (My games): what they chose there is theirs as much as a team is. */
+const ownGames = (raw: Atlas) =>
+  new Set(raw.world.follows.flatMap((f) => (f.kind === "discipline" ? [f.id] : [])));
+
 /** Which of the world's matches the viewer's choice hides, or none. */
 function coversOf(raw: Atlas, scores: HideScores): Covers | undefined {
   if (scores === "all") return () => true;
-  if (scores === "followed") return (m) => raw.isFollowed(m);
+  if (scores !== "followed") return undefined;
+  const games = ownGames(raw);
+  return (m) => raw.isFollowed(m) || games.has(raw.tournament(m.tournamentId)?.discipline ?? "");
+}
+
+/** Which events without a match at hand the choice hides the places of. */
+function coversEventOf(raw: Atlas, scores: HideScores): ((t: Tournament) => boolean) | undefined {
+  if (scores === "all") return () => true;
+  const games = ownGames(raw);
+  if (scores === "followed")
+    return (t) =>
+      games.has(t.discipline) ||
+      raw.world.follows.some((f) => f.kind === "tournament" && f.id === t.id) ||
+      !!t.placements?.some((p) => p.competitorIds.some((id) => raw.followsCompetitor(id)));
   return undefined;
 }
 
@@ -139,13 +159,29 @@ function coversOf(raw: Atlas, scores: HideScores): Covers | undefined {
  * The world with the viewer's marks and choice applied; the same atlas for the same world, marks
  * and choice. Only marks on single matches count (see above).
  */
-export function veilAtlas(raw: Atlas, marks: Mark[], scores: HideScores): Atlas {
+export function veilAtlas(
+  raw: Atlas,
+  marks: Mark[],
+  scores: HideScores,
+  teams: boolean,
+  named: string[],
+): Atlas {
   const known = seen.get(raw);
-  if (known && known.marks === marks && known.scores === scores) return known.atlas;
+  if (
+    known &&
+    known.marks === marks &&
+    known.scores === scores &&
+    known.teams === teams &&
+    known.named === named
+  )
+    return known.atlas;
   const { world, causes } = veil(
     raw.world,
     marks.filter((m) => m.kind === "match"),
     coversOf(raw, scores),
+    teams,
+    coversEventOf(raw, scores),
+    new Set(named),
   );
   const atlas = world === raw.world ? raw : new Atlas(world);
   const withheld = new Set<string>();
@@ -154,7 +190,7 @@ export function veilAtlas(raw: Atlas, marks: Mark[], scores: HideScores): Atlas 
     if (m?.status !== "finished") continue;
     for (const s of m.sides) if (s.competitorId) withheld.add(s.competitorId);
   }
-  const entry: Seen = { marks, scores, atlas, causes, withheld };
+  const entry: Seen = { marks, scores, teams, named, atlas, causes, withheld };
   seen.set(raw, entry);
   if (atlas !== raw) whole.set(atlas, { raw, seen: entry });
   return atlas;

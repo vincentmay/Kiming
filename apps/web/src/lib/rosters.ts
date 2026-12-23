@@ -132,6 +132,42 @@ export function useCareer(
   }, [data, all, player, atlas]);
 }
 
+/**
+ * The world with each player named in the team whose squad has them (League, from Leaguepedia):
+ * the events' own source lists a guest for a day as well, and runs behind a move.
+ */
+export function useAtHome(atlas: Atlas, a: string | undefined, b: string | undefined): Atlas {
+  const lol = (id: string | undefined) =>
+    id && atlas.player(id)?.discipline === "lol" ? id : undefined;
+  const first = useCareer(atlas, lol(a));
+  const second = useCareer(first.atlas, lol(b));
+  return useMemo(() => {
+    let world = second.atlas.world;
+    for (const [id, career] of [
+      [lol(a), first],
+      [lol(b), second],
+    ] as const) {
+      const place = career.places.find((p) => p.member);
+      const now = world.stints.find((s) => s.playerId === id && !s.to);
+      if (!id || !place || now?.teamId === place.team) continue;
+      world = {
+        ...world,
+        stints: [
+          ...world.stints.filter((s) => s.playerId !== id || s.to),
+          {
+            id: `squad-${id}`,
+            playerId: id,
+            teamId: place.team,
+            role: place.member!.role ?? "",
+          },
+        ],
+      };
+    }
+    return world === second.atlas.world ? second.atlas : new Atlas(world);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first, second, a, b]);
+}
+
 /** Moves of one game read at once. */
 const FEED = 40;
 

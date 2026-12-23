@@ -1,31 +1,13 @@
-/* A game's eras (`eras.tsx`): its best years beside its reigns and leads, or under them on a phone. */
-
-/* The games as links, drawn as the Rankings tab's game buttons are (`kiming.css` .bx-games). */
-.bx .bx-games > a {
-  min-width: 0;
-  height: 36px;
-  padding: 0 16px 0 13px;
-  border-radius: 18px;
-  font-size: 14px;
-  font-weight: 750;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.bx .bx-games > a:not([aria-current]) > .bx-game {
-  color: var(--ink2);
-}
-@media (hover: hover) {
-  .bx .bx-games > a:not([aria-current]):hover {
-    background: var(--hover);
-  }
-}
+/* A game's history (`eras.tsx`): who led each year beside the longest reigns, or over them on a phone. */
 
 .bx-er-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 28px;
   align-items: start;
+}
+.bx-er-grid[data-one] {
+  grid-template-columns: minmax(0, 1fr);
 }
 .bx-er-part,
 .bx-er-side {
@@ -41,17 +23,9 @@
   margin-left: 10px;
   opacity: 0.78;
 }
-/* What the row's figure is of, after its dates: as quiet as the dates. */
-.bx-er-of::before {
-  content: "";
-  display: inline-block;
-  width: 10px;
-}
 /* A row from the game's first year, when few teams were known: there, but hushed. */
 .bx-er-thin {
-  display: inline-block;
   white-space: nowrap;
-  margin-left: 8px;
   padding: 1px 6px;
   border-radius: 6px;
   background: var(--sunk);
@@ -60,27 +34,15 @@
   font-style: normal;
   font-weight: 700;
 }
-.bx-rr-row[data-thin] .bx-rr-v,
-.bx-rr-row[data-thin] .bx-rr-who b {
-  color: var(--ink2);
+/* What the figures of a list are, under its heading. */
+.bx .bx-er-sub {
+  margin: -6px 4px 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink3);
 }
-/* A year's dominance as a bar under its figure: the first year full, 50% (even) empty. */
-.bx-er-bar {
-  display: block;
-  width: 56px;
-  height: 4px;
-  margin-top: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--fill), var(--sunk) var(--fill));
-}
-.bx-er-wait {
-  height: calc(var(--rows, 6) * 54px + 12px);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .bx-er-wait,
-  .bx-tt-wait {
-    animation: bx-wt 1.8s ease-in-out infinite;
-  }
+.bx-rr[data-years] > .bx-rr-row {
+  grid-template-columns: 46px 30px minmax(0, 1fr) auto;
 }
 @media (max-width: 760px) {
   .bx-er-grid {
@@ -90,12 +52,6 @@
   .bx-er-grid .bx-rr-who small {
     white-space: normal;
   }
-  .bx-er-of::before {
-    content: none;
-  }
-  .bx-er-of {
-    display: block;
-  }
   .bx-er-side > .bx-er-part:first-child > .bx-h2 {
     margin-top: 26px;
   }
@@ -103,98 +59,8 @@
 
 /* ---- How close the top is: every game's #1 against its #2, on the Rankings tab ---- */
 
-.bx-tt > .bx-panel {
-  padding: 6px 0;
-  overflow: hidden;
-}
-.bx .bx-tt-row {
-  display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) 64px minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-  min-height: 54px;
-  padding: 6px 16px;
-  box-shadow: inset 0 1px 0 var(--hair);
-  color: inherit;
-  text-decoration: none;
-  transition: background 0.2s;
-}
-.bx .bx-tt-row:first-child {
-  box-shadow: none;
-}
-@media (hover: hover) {
-  .bx .bx-tt-row:hover {
-    background: var(--hover);
-  }
-}
-.bx .bx-tt-row:active {
-  background: var(--hover);
-}
-.bx .bx-tt-row:focus-visible {
-  outline-offset: -3px;
-  border-radius: 14px;
-}
-.bx-tt-game {
+.bx-er-part .bx-rr-who small {
   display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 750;
-  color: var(--ink2);
-}
-.bx-tt-side {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.bx-tt-side[data-second] {
-  justify-content: flex-end;
-}
-.bx-tt-side b {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14.5px;
-  font-weight: 750;
-}
-.bx-tt-side[data-second] b {
-  color: var(--ink2);
-  font-weight: 650;
-}
-/* The chance, and under it the share of a map that is #1's. */
-.bx-tt-p {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-}
-.bx-tt-p b {
-  font-size: 16px;
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-}
-.bx-tt-p i {
-  width: 100%;
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--p), var(--sunk) var(--p));
-}
-.bx-tt-wait {
-  grid-column: 2 / -1;
-  height: 20px;
-  border-radius: 8px;
-  background: var(--sunk);
-}
-@media (max-width: 760px) {
-  .bx .bx-tt-row {
-    grid-template-columns: 26px minmax(0, 1fr) 56px minmax(0, 1fr);
-    gap: 8px;
-    padding: 6px 14px;
-  }
-  /* The game's sign alone: its name is in the label, and the row is too narrow for both. */
-  .bx-tt-game {
-    font-size: 0;
-  }
+  flex-wrap: wrap;
+  gap: 2px 8px;
 }

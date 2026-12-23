@@ -1,4 +1,5 @@
 import type { Competitor, World } from "../model.ts";
+import { addBroadcasts } from "./broadcasts.ts";
 import { buildChess, chessPlayers } from "./chess.ts";
 import { buildCs2, cs2Players, cs2Stints, cs2Teams } from "./cs2.ts";
 import { disciplines, organizations } from "./disciplines.ts";
@@ -155,6 +156,7 @@ export function buildSampleWorld(): World {
     follows: SAMPLE_FOLLOWS,
     rankings: [],
   };
+  addBroadcasts(world.matches);
   fillPlacements(world);
   world.rankings = rankings(world);
   return world;

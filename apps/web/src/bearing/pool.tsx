@@ -15,11 +15,11 @@ import { TreeDrawing } from "./bracket";
 import { Duel } from "./chess/duel";
 import { SeriesList } from "./chess/series";
 import { Go } from "./links";
-import { plainName, sideOf } from "./model";
-import { MatchRow } from "./rows";
+import { heat, keepsResults, plainName, sideOf } from "./model";
+import { MatchRow, useKept, useKeptValue } from "./rows";
 import { Heat, ShowAll } from "./stages";
 import { RecordsGrid } from "./swiss";
-import { StandingsTable } from "./table";
+import { StandingsTable, boardPoints, repeated } from "./table";
 import { Disc, Flag, Later, Ping, Waiting } from "./ui";
 import { FateMark } from "./way";
 
@@ -63,7 +63,7 @@ function PairRow({ match, board, left }: { match: Match; board: Board; left?: nu
             title={index === white ? "White" : "Black"}
           />
         ) : null}
-        <b>{s?.name ?? "TBD"}</b>
+        <b>{s?.name ?? "To be decided"}</b>
         {player?.title ? <i>{player.title}</i> : null}
         {player?.rating ? <small>{player.rating.value}</small> : null}
       </span>
@@ -174,16 +174,6 @@ function teamsIn(pool: Pool): ((m: Match, side: number) => string | undefined) |
   return known >= pool.matches.length * 0.8 ? teamOf : undefined;
 }
 
-/** What a board brought each side: a point for a win, half each for a draw; undefined while open. */
-function boardPoints(match: Match): [number, number] | undefined {
-  if (match.status !== "finished") return undefined;
-  const won = winnerOf(match);
-  if (won === "draw") return [0.5, 0.5];
-  if (won === 0) return [1, 0];
-  if (won === 1) return [0, 1];
-  return undefined;
-}
-
 interface TeamMatch {
   key: string;
   teams: [string, string];
@@ -203,7 +193,9 @@ function teamMatchesOf(
 ): { matches: TeamMatch[]; loose: Match[] } {
   const found = new Map<string, TeamMatch>();
   const loose: Match[] = [];
+  const twice = new Set(repeated(matches));
   for (const m of matches) {
+    if (twice.has(m)) continue;
     const a = teamOf(m, 0);
     const b = teamOf(m, 1);
     if (!a || !b || a === b) {
@@ -244,7 +236,8 @@ function TeamMatchRow({
   board: Board;
   teamOf: (m: Match, side: number) => string | undefined;
 }) {
-  const [open, setOpen] = useState(false);
+  // The boards of a match are pages of their own: back from one, the match is still open.
+  const [open, setOpen] = useKept(`tm:${tm.boards[0]?.id ?? tm.key}`);
   const [a, b] = tm.score;
   // Level is a draw only where every board has its result.
   const whole = tm.scored === tm.boards.length;
@@ -353,7 +346,10 @@ function RoundFolds({
     rounds.find((r) => r.matches.some((m) => m.status === "live")) ??
     rounds.findLast((r) => r.matches.some((m) => m.status === "finished")) ??
     rounds[0];
-  const [opened, setOpened] = useState(() => new Set(current ? [current.id] : []));
+  const [opened, setOpened] = useKeptValue(
+    `rounds:${rounds[0]?.matches[0]?.id ?? ""}`,
+    () => new Set(current ? [current.id] : []),
+  );
   const ordered = [
     ...rounds.filter((r) => r === current),
     ...rounds.filter((r) => r !== current).reverse(),
@@ -372,24 +368,27 @@ function RoundFolds({
             onToggle={(e) => {
               const now = e.currentTarget.open;
               if (now === open) return;
-              setOpened((was) => {
-                const next = new Set(was);
-                if (now) next.add(id);
-                else next.delete(id);
-                return next;
-              });
+              const next = new Set(opened);
+              if (now) next.add(id);
+              else next.delete(id);
+              setOpened(next);
             }}
           >
             <summary>
               <b>
                 {live ? <Ping /> : null}
                 {name}
+                {matches[0] ? <small>{board.times.date(matches[0].scheduledAt)}</small> : null}
               </b>
               <span>
                 {teamOf
-                  ? `${teamMatchesOf(matches, teamOf).matches.length} matches, ${matches.length} boards`
+                  ? `${teamMatchesOf(matches, teamOf).matches.length} matches, ${matches.length - repeated(matches).length} boards`
                   : `${matches.length} games`}
-                {live ? `, ${live} being played` : done === matches.length ? ", all played" : ""}
+                {live
+                  ? `, ${live} being played`
+                  : done && done < matches.length
+                    ? `, ${done} played`
+                    : ""}
               </span>
               <ChevronDown size={18} aria-hidden />
             </summary>
@@ -400,7 +399,7 @@ function RoundFolds({
             ) : (
               <div className="bx-rows bx-e-foldrows">
                 {matches.map((m) => (
-                  <MatchRow key={m.id} match={m} board={board} day inEvent />
+                  <MatchRow key={m.id} match={m} board={board} day inEvent above={[name]} />
                 ))}
               </div>
             )}
@@ -418,15 +417,27 @@ function RoundFolds({
  */
 export function Rounds({ pool, board }: { pool: Pool; board: Board }) {
   const { stage } = pool;
+  const named = stage.rounds
+    .map((round) => ({
+      id: round.id,
+      name: round.name,
+      matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
+    }))
+    .filter((r) => r.matches.length);
+  // A source that files a whole stage as one round: a day at a time, as it was played.
+  const days = new Map<string, Match[]>();
+  if (named.length === 1 && named[0]!.matches.length > 16)
+    for (const m of named[0]!.matches) {
+      const key = board.times.dayKey(m.scheduledAt);
+      days.set(key, [...(days.get(key) ?? []), m]);
+    }
   const rounds: Listed[] = settled(
     pool,
-    stage.rounds
-      .map((round) => ({
-        id: round.id,
-        name: round.name,
-        matches: round.matchIds.flatMap((id) => board.atlas.match(id) ?? []),
-      }))
-      .filter((r) => r.matches.length),
+    days.size > 1
+      ? [...days]
+          .sort(([x], [y]) => x.localeCompare(y))
+          .map(([id, matches], i) => ({ id, name: `Day ${i + 1}`, matches }))
+      : named,
   );
   const long = rounds.some((r) => r.matches.length > 6);
   const teamOf = teamsIn(pool);
@@ -443,7 +454,7 @@ export function Rounds({ pool, board }: { pool: Pool; board: Board }) {
           </h3>
           <div className="bx-rows">
             {matches.map((m) => (
-              <MatchRow key={m.id} match={m} board={board} day inEvent />
+              <MatchRow key={m.id} match={m} board={board} day inEvent above={[name]} />
             ))}
           </div>
         </div>
@@ -500,6 +511,8 @@ function Outcome({ pool, board }: { pool: Pool; board: Board }) {
     (x, y) => Number(x.fate.state === "out") - Number(y.fate.state === "out"),
   );
   if (!list.some((g) => g.fate.state === "through")) return null;
+  // Everyone playing on in the league says nothing of who won what here.
+  if (list.length === 1 && list[0]!.ids.length === pool.field.length) return null;
   return (
     <div className="bx-oc">
       {list.map(({ fate, ids }) => (
@@ -543,9 +556,18 @@ export function PoolDrawing({
   const { matches, stage } = pool;
   // The stage's matches may be on their way: an event from weeks back asks for them by name.
   if (!matches.length && board.loading) return <Waiting inner at="tournament" />;
+  // A table or a grid of records adds up results that are kept hidden. The rounds stand in its
+  // place, each score behind a tap of its own.
+  if ((pool.shape === "records" || pool.shape === "table") && keepsResults(matches))
+    return (
+      <>
+        <p className="bx-e-empty">The standings are hidden with the scores.</p>
+        <Rounds pool={pool} board={board} />
+      </>
+    );
   if (pool.shape === "records")
     return <RecordsGrid pool={pool} board={board} focus={focus} onFocus={onFocus} />;
-  if (!matches.length) return <p className="bx-e-empty">This stage has not been drawn yet.</p>;
+  if (!matches.length) return <p className="bx-e-empty">The pairings are not out yet.</p>;
   if (pool.shape === "table")
     return <StandingsTable pool={pool} board={board} focus={focus} onFocus={onFocus} />;
   if (pool.shape === "tree") {
@@ -581,13 +603,19 @@ export function PoolDrawing({
           return heats.length ? (
             <div key={round.id} className="bx-e-heats">
               {/* A stage of one round is named by its heading already ("Division 1"). */}
-              {stage.rounds.length > 1 && round.name !== stage.name ? <h3>{round.name}</h3> : null}
+              {/* Nor is a round whose heats carry its name themselves ("Quarterfinal A"). */}
+              {stage.rounds.length > 1 &&
+              round.name !== stage.name &&
+              !heat(board.atlas, heats[0]!).startsWith(round.name.replace(/s$/, "")) ? (
+                <h3>{round.name}</h3>
+              ) : null}
               {heats.map((m) => (
                 <Heat
                   key={m.id}
                   match={m}
                   board={board}
                   through={through}
+                  focus={focus}
                   final={final && round === stage.rounds.at(-1)}
                 />
               ))}

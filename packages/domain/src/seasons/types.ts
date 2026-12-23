@@ -74,6 +74,13 @@ export interface StepRule extends Sourced {
   /** The wiki's page for the step, where Leaguepedia has one (its `OverviewPage`). */
   leaguepedia?: string;
   leads: Lead[];
+  /**
+   * Where whoever misses the places above goes, where the season goes on for them too: "Rounds
+   * 3–4". Without it they are out.
+   */
+  others?: string;
+  /** The step whose results count on in this one's table, by its key. */
+  carries?: string;
 }
 
 /** One slot at an event, and how it is filled. */

@@ -20,6 +20,7 @@ import {
   gamesOf,
   historyKeys,
   historyRoot,
+  mergeGames,
   peopleKeys,
   shardOf,
   sourceOfGame,
@@ -52,13 +53,14 @@ export async function file<T>(key: string): Promise<T> {
 
 export const FOREVER = { staleTime: Infinity, gcTime: 30 * 60_000, retry: 2 } as const;
 
-export function useManifest(root: string, kind: "players" | "games") {
+export function useManifest(root: string, kind: "players" | "games", wanted = true) {
   return useQuery({
     queryKey: ["history", root, kind],
     queryFn: () =>
       file<HistoryManifest>(
         kind === "players" ? historyKeys.players(root) : historyKeys.games(root),
       ),
+    enabled: wanted,
     staleTime: 5 * 60_000,
     // A source not up yet answers 404: nothing to retry.
     retry: (count, error) => !(error instanceof Missing) && count < 2,
@@ -70,12 +72,19 @@ export function useManifest(root: string, kind: "players" | "games") {
  * leads to a player or a game that Kiming's events do not have.
  */
 const known = new Map<string, string>();
+/** A round as the archive names it, in words: "3.01.01" (round, match, board) is "Round 3". */
+export function roundWord(name: string | undefined): string {
+  return name ? `Round ${name.replace(/^0+(?=\d)/, "").replace(/^(\d+)\.[\d.]+$/, "$1")}` : "";
+}
+
 export function historyName(id: string): string | undefined {
   return known.get(id);
 }
 
 /** "Carlsen, Magnus" is Magnus Carlsen, known as Carlsen. */
-export function shownName(raw: string): { name: string; family: string } {
+export function shownName(full: string): { name: string; family: string } {
+  // Some records write the title into the name ("GM Carlsen, Magnus").
+  const raw = full.replace(/^W?(GM|IM|FM|CM|NM)\s+(?=\S)/, "");
   const [family = "", ...rest] = raw.split(",").map((s) => s.trim());
   const given = rest.join(" ").trim();
   if (!given) return { name: raw, family: raw };
@@ -99,8 +108,8 @@ interface RootHistory {
 /** One source's files of a player: the directory says where they are, then one or two files. */
 function useRootHistory(source: HistorySource, pid: string): RootHistory {
   const root = historyRoot(source);
-  const manifest = useManifest(root, "players");
-  const shard = manifest.data ? shardOf(pid, manifest.data.hashes.length) : -1;
+  const manifest = useManifest(root, "players", !!pid);
+  const shard = pid && manifest.data ? shardOf(pid, manifest.data.hashes.length) : -1;
   const directory = useQuery({
     queryKey: ["history", root, "d", shard, manifest.data?.hashes[shard]],
     queryFn: () =>
@@ -122,7 +131,8 @@ function useRootHistory(source: HistorySource, pid: string): RootHistory {
     ...FOREVER,
   });
   const through = manifest.data?.to;
-  if (manifest.error instanceof Missing) return { state: "none" };
+  // Nobody asked for: a page that reads the archive only for some of what it shows.
+  if (!pid || manifest.error instanceof Missing) return { state: "none" };
   if (manifest.isError || directory.isError || list.isError) return { state: "failed" };
   if (directory.data && !entry) return { state: "none", through };
   if (!entry) return { state: "waiting" };
@@ -182,7 +192,8 @@ export function usePlayerHistory(pid: string): PlayerHistory {
     // One source's numbers are the numbers only where it is the only source.
     ...(!lumbra.count && broadcasts.stats && { stats: broadcasts.stats }),
     ...(ready && games && { games }),
-    count,
+    // Both sources hold many of the same games: the sum of the two is not a count of games.
+    ...((ready && games) || sources.length < 2 ? { count: games?.length ?? count } : {}),
     sources,
     ...(broadcasts.through && { through: broadcasts.through }),
   };
@@ -211,9 +222,7 @@ function useMemoGames(a: Body | undefined, b: Body | undefined): HistoryGame[] |
   if (!inner) read.set(first, (inner = new WeakMap()));
   let games = inner.get(second);
   if (!games) {
-    games = [...(a ? gamesOf(a) : []), ...(b ? gamesOf(b) : [])];
-    // A stable sort: each list is newest first already, a day with only a year after the days.
-    if (a && b) games.sort((x, y) => (x.day === y.day ? 0 : x.day < y.day ? 1 : -1));
+    games = mergeGames(a ? gamesOf(a) : [], b ? gamesOf(b) : []);
     inner.set(second, games);
   }
   return games;
@@ -268,7 +277,7 @@ export function useArchivedGame(gid: string): ArchivedGame {
   if (header) {
     const white = shownName(header[2]).name;
     const black = shownName(header[6]).name;
-    known.set(gid, `${shownName(header[2]).family} v ${shownName(header[6]).family}`);
+    known.set(gid, `${shownName(header[2]).family} vs ${shownName(header[6]).family}`);
     if (header[1]) known.set(header[1], white);
     if (header[5]) known.set(header[5], black);
   }

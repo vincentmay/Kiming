@@ -561,7 +561,14 @@ export const match = v.object({
   scheduledAt: text,
   bestOf: v.number(),
   status,
-  sides: v.array(v.object({ competitorId: v.union(text, v.null()), placeholder: maybeText })),
+  sides: v.array(
+    v.object({
+      competitorId: v.union(text, v.null()),
+      placeholder: maybeText,
+      // Only on a viewer's own screen (`@bearing/domain` veil.ts); never stored.
+      maybe: v.optional(v.array(text)),
+    }),
+  ),
   games: v.array(game),
   veto: v.optional(
     v.array(
@@ -580,6 +587,7 @@ export const match = v.object({
   // Only on a viewer's own screen (`@bearing/domain` veil.ts); never stored.
   veiled: v.optional(v.boolean()),
   replay: v.optional(v.array(recording)),
+  firstSide: v.optional(v.number()),
   // On a viewer's screen (`lapse` in the domain's freshness.ts), and stored for a chess game
   // its round ended without a result for (`sources/lichess.ts`).
   lapsed: v.optional(v.boolean()),

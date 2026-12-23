@@ -113,17 +113,21 @@ export function liveParts(
   return { base, delta, classical: state.standard?.base };
 }
 
-/** The control's own list, live: the rating plus Kiming's change since (§8.2's `live`). */
+/**
+ * The control's own list, live: the rating plus Kiming's change since (§8.2's `live`). This is
+ * the live rating the screens show, as chess fans know it.
+ */
 export function ownLive(state: LiveState, speed: Speed, entered?: number): number | undefined {
   const parts = liveParts(state, speed, entered);
   return parts ? parts.base + parts.delta : undefined;
 }
 
 /**
- * Kiming's live rating in a control (§8.3): classical as its own list live; rapid and blitz
- * half their own list and half the classical list, plus the change since their own list was
+ * The rating a forecast rests on in a control (§8.3): classical as its own list live; rapid and
+ * blitz half their own list and half the classical list, plus the change since their own list was
  * given. Without a list in the control, the classical one, live. `entered` is the rating the
- * game at hand gives the player, where there is one.
+ * game at hand gives the player, where there is one. Never shown: it is no control's rating
+ * (`ownLive` is).
  */
 export function liveRating(state: LiveState, speed: Speed, entered?: number): number | undefined {
   const parts = liveParts(state, speed, entered);
@@ -237,8 +241,7 @@ export const LIVE_VIEWS: readonly LiveView[] = [...SPEEDS, "overall"];
 export function liveShown(state: LiveState, now: number): Partial<Record<LiveView, number>> {
   const out: Partial<Record<LiveView, number>> = {};
   for (const speed of SPEEDS) {
-    // A control the player has a list in; the classical stand-in is for forecasts alone.
-    const r = state[speed] ? liveRating(state, speed) : undefined;
+    const r = ownLive(state, speed);
     if (r !== undefined) out[speed] = r;
   }
   const overall = overallRating(state, now);
@@ -283,7 +286,7 @@ export function livePlaces(
     rated.push({
       id: player,
       rank: 0,
-      rating: Math.round(liveRating(state, view)!),
+      rating: Math.round(ownLive(state, view)!),
       fide: list!.base,
       games: list!.games,
       change: Math.round(list!.delta),

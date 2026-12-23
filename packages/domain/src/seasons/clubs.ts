@@ -17,6 +17,8 @@ export interface ClubResult {
   /** The team that played for the club. */
   team: string;
   place: number;
+  /** The last place of the band, where several share it. */
+  to: number;
   points: number;
 }
 
@@ -77,6 +79,7 @@ export function clubTable(read: SeasonRead, atlas: Atlas): ClubLine[] {
         game,
         team: id,
         place: band.from,
+        to: band.to,
         points,
         name: org?.name ?? (who.kind === "team" ? who.name : orgId!),
       });

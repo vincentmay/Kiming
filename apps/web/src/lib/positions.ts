@@ -3,6 +3,7 @@ import {
   type HeaderBlock,
   type HistoryManifest,
   type HistorySource,
+  type RoundFile,
   blockOf,
   historyKeys,
   historyRoot,
@@ -18,6 +19,7 @@ import {
   dayOrdinal,
   findCold,
   findWarm,
+  gameKeys,
   lastKnownPly,
   positionsKeys,
   splitKey,
@@ -25,7 +27,7 @@ import {
   withoutSelf,
 } from "@bearing/domain/positions";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { FOREVER, Missing, file, useManifest } from "./history";
 
 /**
@@ -194,6 +196,52 @@ export function useRefGames(items: { source: HistorySource; ref: number }[]): {
   return { games: wanted.length ? query.data : [], failed: query.isError };
 }
 
+/**
+ * Which of the games named never reached a position. The index knows a position by most of a
+ * hash, so that once in a great while two share an entry: a move of it that cannot be played on
+ * the board gives that away, and only then are the games' moves read: a game that went on with one
+ * of those moves (`alien`) stood in the other position.
+ */
+export function useStrays(
+  key: Key | undefined,
+  items: { source: HistorySource; ref?: number }[],
+  alien: readonly string[],
+): { strays: Set<string>; settled: boolean } {
+  const qc = useQueryClient();
+  const { indexes } = useIndexes();
+  const refs = alien.length ? [...new Set(items.map((i) => `${i.source}:${i.ref ?? -1}`))] : [];
+  const query = useQuery({
+    queryKey: ["positions", "strays", key?.[0], key?.[1], ...refs],
+    queryFn: async () => {
+      const out: string[] = [];
+      await Promise.all(
+        items.map(async ({ source, ref = -1 }) => {
+          const idx = indexes.find((x) => x.source === source);
+          const game = idx && ref >= 0 ? await gameOf(qc, idx, ref) : undefined;
+          if (!idx || !game) return;
+          const [round, hash] = [game.header[14], game.header[15]];
+          const kept = await qc.fetchQuery({
+            queryKey: ["history", idx.root, "r", round, hash],
+            queryFn: () => file<RoundFile>(historyKeys.round(idx.root, round, hash)),
+            ...FOREVER,
+          });
+          const sans = kept.g.find((g) => g[0] === game.id)?.[4]?.split(" ") ?? [];
+          const { keys, next } = gameKeys(sans, idx.manifest.maxPly);
+          const here = keys.findIndex((k) => k[0] === key![0] && k[1] === key![1]);
+          if (alien.includes(next[here] ?? "")) out.push(`${source}:${ref}`);
+        }),
+      );
+      return out;
+    },
+    enabled: refs.length > 0 && !!key && indexes.length > 0,
+    ...FOREVER,
+  });
+  return {
+    strays: useMemo(() => new Set(query.data ?? []), [query.data]),
+    settled: !refs.length || !query.isPending,
+  };
+}
+
 /** Where a game of the archive is in its own source's index: its ref. */
 export function useSelfRef(source: HistorySource | undefined, gid: string | undefined) {
   const qc = useQueryClient();
@@ -223,6 +271,8 @@ export interface SelfGame extends Omit<Self, "next"> {
   source: HistorySource;
   /** Its day's first possible day (`dayOrdinal(day, false)`); 0 where not known. */
   start: number;
+  /** Whether a record is one of the same game, kept by the other source. */
+  copy?: (header: BlockHeader) => boolean;
 }
 
 export interface NextView {
@@ -391,7 +441,7 @@ export function useNovelty(
           } else if (f.cold !== undefined && self.start) {
             const game = await gameOf(qc, idx, f.cold);
             const day = game ? dayOrdinal(trustedDay(idx.source, game.header[0]), true) : 0;
-            if (day && day < self.start) return true;
+            if (day && day < self.start && !self.copy?.(game!.header)) return true;
           }
         }
         return false;

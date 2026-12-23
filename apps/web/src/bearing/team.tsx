@@ -5,54 +5,55 @@ import {
   type Follow,
   type Match,
   type Player,
+  type Squad,
   type Stint,
   type Team,
   type Tenure,
-  type Tournament,
   countryName,
-  ordinal,
   playerTotals,
-  tournamentStatus,
 } from "@bearing/domain";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Play, Rows3, Star, Trophy } from "lucide-react";
+import { ChevronRight, EyeOff, Play, Star } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useHistory } from "../lib/meetings";
-import { withheldOf } from "../lib/later";
-import { useRatings } from "../lib/ratings";
+import { rawOf, withheldOf } from "../lib/later";
+import { teamSizeOf } from "@bearing/domain/predict";
+import { isRated, isStrength, useRatingsOf, useSeasonRating } from "../lib/ratings";
+import { useSampleSeason } from "../lib/rating-history";
 import { KimingRating, TableMark } from "./strength";
+import { ShowResults } from "./tournament";
 import { rankingLabel } from "./systems";
 import { useTeamHistory } from "../lib/rosters";
-import { achievements, didWin, scoreLine } from "../lib/view";
+import { didWin, nearest, scoreLine } from "../lib/view";
 import { useAtlas, useFollow } from "../lib/world";
-import { type Board, useBoard } from "./board";
+import { type Board, useBoard, useWide } from "./board";
 import { CompareLink } from "./compare";
-import { StateTag } from "./front";
+import { ShowTeams, StateTag } from "./front";
 import { Back, Go, useVisit } from "./links";
-import { type Dot, type SideView, fieldPlace, memberOf, sideOf } from "./model";
+import { type Dot, type SideView, memberOf, sideOf } from "./model";
 import {
-  More,
   SquadSection,
   TeamMoves,
   WhoPlayedWhen,
   joinDated,
+  spellStart,
   startDay,
-  toldBySquad,
   unknownStarts,
 } from "./roster";
 import { orgIdOfTeam, useOrgWorld } from "./orgs";
 import { MatchRow } from "./rows";
+import { useCarried } from "./ranking";
 import { SeasonStrip } from "./season";
-import { PastRow, YearByYear } from "./team-years";
+import { YearByYear } from "./team-years";
+import { EventResults, eventsOf } from "./record";
 import { CardSky, light } from "./sky";
+import { broadcastOf, platformOf } from "./streams";
 import {
   Disc,
   Dots,
-  EventFace,
   Flag,
   Later,
   Meta,
-  Ping,
   Problem,
   Role,
   fact,
@@ -61,18 +62,6 @@ import {
   TopCard,
   Waiting,
 } from "./ui";
-
-/** Points from finished games, a win one and a draw a half, as chess counts them: "4½". */
-export function points(matches: Match[], id: string): string {
-  let sum = 0;
-  for (const m of matches) {
-    const won = didWin(m, id);
-    if (won === true) sum += 1;
-    else if (won === "draw") sum += 0.5;
-  }
-  const whole = Math.floor(sum);
-  return sum % 1 ? `${whole || ""}½` : String(whole);
-}
 
 /** Follow or stop, in words, on a top card. Followed through the organisation: shown, not changed. */
 export function FollowButton({ follow, name }: { follow: Follow; name: string }) {
@@ -112,7 +101,8 @@ export function Figures({
   figs: {
     value: ReactNode;
     label: string;
-    to?: { discipline: string; kiming?: boolean };
+    /** The ranking the place is in, opened at the row of `at`. */
+    to?: { discipline: string; kiming?: boolean; at?: string };
     /** A state under the label, as a chip (`TableMark`); `dim` greys the figure with it. */
     mark?: ReactNode;
     dim?: boolean;
@@ -127,7 +117,7 @@ export function Figures({
             key={f.label}
             to="/ranking/$discipline"
             params={{ discipline: f.to.discipline }}
-            search={f.to.kiming ? { by: "kiming" } : {}}
+            search={{ by: f.to.kiming ? "kiming" : "official", ...(f.to.at && { at: f.to.at }) }}
             className="bx-fig-go"
             data-dim={f.dim ? "" : undefined}
           >
@@ -156,30 +146,31 @@ export function Figures({
 
 /**
  * What the team or player is playing now, or next: one strip of glass in the top card, with the
- * opponent, where in the event, the score or the start, and the way to the match.
+ * opponent, where in the event, the score or the start. The strip itself is the way to the match;
+ * the one button on it plays the broadcast.
  */
 export function NowStrip({
   match,
   board,
   subject,
-  children,
+  game: says = false,
 }: {
   match: Match;
   board: Board;
   /** Whose page this is: the other side is the opponent. */
   subject: string;
-  /** The follow button, which sits in the strip when there is one. */
-  children?: ReactNode;
+  /** Says which game it is, on the page of an organisation with teams in several. */
+  game?: boolean;
 }) {
   const view = board.view(match);
   const { times, now } = board;
   const live = match.status === "live";
-  const me = Math.max(
-    0,
-    match.sides.findIndex((s) => s.competitorId === subject),
-  );
+  const found = match.sides.findIndex((s) => s.competitorId === subject);
+  // Whether they came through to it is a result the viewer hides: they may be in it.
+  const maybe = found < 0 && match.sides.some((s) => s.maybe?.includes(subject));
+  const me = Math.max(0, found);
   const two = !view.solo && view.sides.length === 2;
-  const opponent = two ? view.sides[1 - me] : undefined;
+  const opponent = two && !maybe ? view.sides[1 - me] : undefined;
   const turn = (pair: string[]) => (me ? [pair[1], pair[0]] : pair).join("–");
   const started = match.status !== "scheduled" || view.resumes;
   const series =
@@ -207,22 +198,35 @@ export function NowStrip({
       ? [game.label, gameScore].filter(Boolean).join(" ")
       : ""
     : times.day(match.scheduledAt, now);
-  const stream = match.stream && match.stream.url !== "#" ? match.stream : undefined;
+  const stream = broadcastOf(match);
   const where = [
+    says ? fact.tag(view.discipline.short) : "",
     fact.lead(view.event),
     two ? view.where : "",
     fact.bo(match.bestOf, view.discipline.id),
   ];
   return (
     <div className="bx-enow">
-      <StateTag view={view} now={now} />
+      {maybe ? (
+        <span className="bx-tag" data-k="later">
+          {live ? "May be playing" : "May play"}
+        </span>
+      ) : (
+        <StateTag view={view} now={now} />
+      )}
       {opponent ? (
         <span className="bx-pp-opp" {...light(opponent.color, 300, 0.6)}>
           <Disc side={opponent} size={30} />
         </span>
       ) : null}
       <Link to="/match/$matchId" params={{ matchId: match.id }} className="bx-enow-t bx-pp-nowt">
-        <b>{opponent ? `Against ${opponent.name}` : view.where}</b>
+        <b>
+          {opponent
+            ? `Against ${opponent.name}`
+            : maybe && two
+              ? view.sides.map((s) => s.name).join(" vs ")
+              : view.where}
+        </b>
         <Meta facts={where} />
       </Link>
       {big ? (
@@ -231,185 +235,28 @@ export function NowStrip({
           {small ? <small>{small}</small> : null}
         </div>
       ) : null}
-      <div className="bx-enow-acts">
-        {live && stream ? (
+      {maybe ? (
+        <div className="bx-enow-acts">
+          <ShowTeams id={match.id} />
+        </div>
+      ) : live && stream ? (
+        <div className="bx-enow-acts">
           <a href={stream.url} target="_blank" rel="noreferrer" className="bx-btn" data-k="main">
             <Play size={15} data-fill="" aria-hidden />
-            Watch on {stream.label.replace(/^.* on /, "")}
+            Watch on {platformOf(stream)}
           </a>
-        ) : (
-          <Link
-            to="/match/$matchId"
-            params={{ matchId: match.id }}
-            className="bx-btn"
-            data-k="main"
-          >
-            <Rows3 size={15} aria-hidden />
-            {live ? "Follow it live" : "Line-ups and form"}
-          </Link>
-        )}
-        {children}
-      </div>
+        </div>
+      ) : null}
+      <ChevronRight size={20} className="bx-enow-go" aria-hidden />
     </div>
   );
 }
 
-/** One event of the team's or player's, as a line of the list. */
-export interface EventLine {
-  t: Tournament;
-  kind: "won" | "done" | "now" | "later";
-  /** The outcome, large: "Won", "3rd–4th", "2–2", or the day it starts. */
-  big: string;
-  /** A word under it: "of 16", "so far", "Next sat 5 dec". */
-  small?: string;
-  live?: boolean;
-}
-
-/**
- * The events a team or player has played or will play, among those Kiming has: the ones under
- * way first, then those to come, then those over, the latest first. Each says how it went: the
- * place where the event is decided, the record so far while it is played, the day it starts.
- */
-export function eventsOf(board: Board, id: string, discipline: string, all: Match[]): EventLine[] {
-  const { atlas, now, times } = board;
-  const placed = achievements(atlas, id);
-  const chess = atlas.discipline(discipline as Team["discipline"]).competitor !== "team";
-  const lines = atlas.world.tournaments
-    .filter(
-      (t) =>
-        t.discipline === discipline &&
-        (t.participantIds.includes(id) || placed.some((x) => x.t.id === t.id)),
-    )
-    .map((t): EventLine => {
-      const field = t.participantIds.length > 2 ? `of ${t.participantIds.length}` : undefined;
-      const place = placed.find((x) => x.t.id === t.id)?.p;
-      if (place)
-        return {
-          t,
-          kind: place.rank === 1 ? "won" : "done",
-          big: place.rank === 1 ? "Won" : place.place,
-          // Of how many is worth saying of a place; a win says it all.
-          small: place.rank === 1 ? undefined : field,
-        };
-      const mine = all.filter((m) => m.tournamentId === t.id);
-      // A field of many as the event's last match (a Trackmania knockout): the place in it.
-      const last = t.stages.at(-1)?.rounds.at(-1)?.matchIds ?? [];
-      const final = mine.find(
-        (m) => m.sides.length > 2 && m.status === "finished" && last.includes(m.id),
-      );
-      const at = final ? fieldPlace(board.view(final), id) : undefined;
-      if (at) return { t, kind: at === 1 ? "won" : "done", big: at === 1 ? "Won" : ordinal(at) };
-      const status = tournamentStatus(atlas, t, now);
-      if (status === "upcoming" && !mine.some((m) => m.status !== "scheduled"))
-        return { t, kind: "later", big: times.date(`${t.start}T12:00:00Z`), small: "Starts" };
-      // Results of two sides; a field of many has no won or lost. A result kept to watch later
-      // counts for nothing.
-      const finished = mine.filter(
-        (m) => m.status === "finished" && m.sides.length === 2 && !m.veiled,
-      );
-      const won = finished.filter((m) => didWin(m, id) === true).length;
-      const lost = finished.filter((m) => didWin(m, id) === false).length;
-      const record = finished.length
-        ? chess
-          ? `${points(finished, id)}/${finished.length}`
-          : `${won}–${lost}`
-        : undefined;
-      if (status === "completed") return { t, kind: "done", big: record ?? "Played" };
-      const live = mine.some((m) => m.status === "live");
-      const ahead = mine.find((m) => m.status === "scheduled");
-      const next = ahead ? `Next ${times.day(ahead.scheduledAt, now).toLowerCase()}` : undefined;
-      if (record)
-        return {
-          t,
-          kind: "now",
-          big: record,
-          small: live ? "Playing now" : (next ?? "so far"),
-          live,
-        };
-      if (live) return { t, kind: "now", big: "Playing", small: "now", live };
-      return ahead
-        ? { t, kind: "now", big: times.day(ahead.scheduledAt, now), small: "First match" }
-        : { t, kind: "now", big: "", small: "Under way" };
-    });
-  const order = { now: 0, later: 1, won: 2, done: 2 } as const;
-  return lines.sort(
-    (a, b) =>
-      order[a.kind] - order[b.kind] ||
-      Number(!!b.live) - Number(!!a.live) ||
-      (a.kind === "later" ? a.t.start.localeCompare(b.t.start) : b.t.end.localeCompare(a.t.end)),
-  );
-}
-
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
 const MONTH_YEAR = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
   timeZone: "UTC",
 });
-
-/** An event's days: "12–18 Oct", "28 Sept – 8 Nov", with the year where it is not this one. */
-function daysOf(t: Tournament, now: number): string {
-  const a = new Date(`${t.start}T12:00:00Z`);
-  const b = new Date(`${t.end}T12:00:00Z`);
-  const year = new Date(now).getUTCFullYear();
-  const tail = b.getUTCFullYear() === year ? "" : ` ${b.getUTCFullYear()}`;
-  if (t.start === t.end) return SHORT_DAY.format(a) + tail;
-  if (a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear())
-    return `${a.getUTCDate()}–${SHORT_DAY.format(b)}${tail}`;
-  return `${SHORT_DAY.format(a)} – ${SHORT_DAY.format(b)}${tail}`;
-}
-
-/** The events as a list: mark, name, days and tier, and on the right how it went. */
-export function Events({ lines, now, label }: { lines: EventLine[]; now: number; label?: string }) {
-  const [all, setAll] = useState(false);
-  if (!lines.length) return null;
-  const year = String(new Date(now).getFullYear());
-  const one = lines.every((c) => c.t.start.startsWith(year));
-  const shown = all ? lines : lines.slice(0, 5);
-  return (
-    <>
-      <h2 className="bx-h2">
-        {label ?? "Events"}
-        {!label && one ? <small>{year}</small> : null}
-        {lines.length > 5 ? (
-          <More open={all} count={lines.length} onClick={() => setAll(!all)} />
-        ) : null}
-      </h2>
-      <div className="bx-panel bx-pp-evs" data-two={lines.length > 1 ? "" : undefined}>
-        {shown.map((c) => (
-          <Go key={c.t.id} to={{ kind: "tournament", id: c.t.id }} className="bx-pp-li bx-pp-ev">
-            <EventFace image={c.t.image} game={c.t.discipline} size={34} />
-            <span>
-              <b>{c.t.name}</b>
-              <span className="bx-pp-evd">
-                <span>{daysOf(c.t, now)}</span>
-                <em data-t={c.t.tier}>{c.t.tier}-tier</em>
-              </span>
-            </span>
-            <span className="bx-pp-out bx-pp-evo" data-k={c.kind}>
-              {c.big ? (
-                <b>
-                  {c.kind === "won" ? <Trophy size={16} aria-hidden /> : null}
-                  {c.big}
-                </b>
-              ) : null}
-              {c.small ? (
-                <small>
-                  {c.live ? <Ping /> : null}
-                  {c.small}
-                </small>
-              ) : null}
-            </span>
-          </Go>
-        ))}
-      </div>
-    </>
-  );
-}
 
 /** A month, or a year alone where it is not this one: "Mar 2026", "2019". */
 function monthOf(day: string): string {
@@ -424,8 +271,8 @@ export const sinceWords = (day: string) => `since ${monthOf(day)}`;
 
 /**
  * Since when a player is in the team, as far as it is known. A join a source dates is said as
- * such ("since Feb 2019"); a first match is said as a day played ("playing since Mar 2026"),
- * never as a join. The line-up's own day says which it is (`fromBy`): Leaguepedia's join, or the
+ * such ("since Feb 2019"); a first match is said as that ("first match Mar 2026"), never as a
+ * join, and for a coach, who plays none, as the day they were there by at the latest. The line-up's own day says which it is (`fromBy`): Leaguepedia's join, or the
  * first match of the unbroken run in Valve's files; line-ups from before the field are League's
  * from the wiki and Counter-Strike's from Valve. Otherwise the roster history says it; a start
  * that is only where Kiming's records begin is not said at all.
@@ -435,17 +282,28 @@ export function sinceOf(
   game: string,
   tenure: Tenure | undefined,
   unknown: boolean,
+  /** The first of the stretches that make one spell in the team (`spellStart`). */
+  spell?: { first: Tenure; unknown: boolean },
 ): string | undefined {
+  const seen = (day: string) =>
+    `${/coach|manager|analyst/i.test(stint.role) ? "since at least" : "first match"} ${monthOf(day)}`;
+  if (spell && spell.first !== tenure) {
+    if (joinDated(spell.first)) return sinceWords(spell.first.from!);
+    return spell.unknown ? undefined : seen(startDay(spell.first)!);
+  }
   if (stint.from) {
     const by = stint.fromBy ?? (game === "lol" ? "leaguepedia" : game === "cs2" ? "valve" : "");
-    if (by === "leaguepedia") return sinceWords(stint.from);
-    if (by === "valve") return `playing since ${monthOf(stint.from)}`;
+    // A squad whose team changed its name late in 2019 is dated from the new name on: earlier
+    // than that the record does not reach.
+    if (by === "leaguepedia")
+      return sinceWords(stint.from) + (stint.from < "2020" ? " or earlier" : "");
+    if (by === "valve") return seen(stint.from);
   }
   if (!tenure || tenure.to) return undefined;
   if (joinDated(tenure)) return sinceWords(tenure.from!);
   const first = startDay(tenure);
   if (!first || unknown) return undefined;
-  return `playing since ${monthOf(first)}`;
+  return seen(first);
 }
 
 /** A player's form from the matches Kiming has: a rating where the game has one, else KDA. */
@@ -458,9 +316,13 @@ export interface Form {
   provisional?: boolean;
 }
 
+/** Games or maps from which a player's own figures are worth a line. */
+export const FORM_FROM = 10;
+
 export function formOf(matches: Match[], playerId: string, unit: string): Form | undefined {
   const totals = playerTotals(matches, playerId);
-  if (!totals) return undefined;
+  // Over a handful of games a figure says who they last met, not how they play.
+  if (!totals || totals.games < FORM_FROM) return undefined;
   const over = `${totals.games} ${totals.games === 1 ? unit.replace(/s$/, "") : unit}`;
   if (totals.rating !== undefined)
     return {
@@ -530,6 +392,9 @@ export function PersonRow({
   );
 }
 
+/** Maps on record from which the split by map is worth reading. */
+const MAPS_ENOUGH = 15;
+
 /** How the team has done on each map, game by game. */
 function Maps({ all, team, side }: { all: Match[]; team: Team; side: SideView }) {
   const maps = new Map<string, Dot[]>();
@@ -545,10 +410,14 @@ function Maps({ all, team, side }: { all: Match[]; team: Team; side: SideView })
     }
   }
   const rows = [...maps.entries()].sort((a, b) => b[1].length - a[1].length);
-  if (!rows.length) return null;
+  const played = rows.reduce((n, [, dots]) => n + dots.length, 0);
+  // A handful of maps says nothing about any one of them.
+  if (played < MAPS_ENOUGH) return null;
   return (
     <>
-      <h2 className="bx-h2">By map</h2>
+      <h2 className="bx-h2">
+        By map <small>Last {played} maps, the latest on the right</small>
+      </h2>
       <div className="bx-panel">
         {rows.map(([map, dots]) => {
           const won = dots.filter((d) => d.k === "won").length;
@@ -567,40 +436,7 @@ function Maps({ all, team, side }: { all: Match[]; team: Team; side: SideView })
   );
 }
 
-/**
- * What a team did before the weeks Bearing keeps as matches: its series back through the
- * year, with who it played, at which event, and how it ended.
- */
-function Earlier({
-  older,
-  board,
-  record,
-  hide,
-}: {
-  older: Past[];
-  board: Board;
-  record: string;
-  /** The team's scores are hidden: who and when are said, how it ended is not. */
-  hide: boolean;
-}) {
-  if (!older.length) return null;
-  return (
-    <>
-      <h2 className="bx-h2">
-        Earlier
-        {record && !hide ? <small>{record}</small> : null}
-      </h2>
-      <div className="bx-panel bx-past">
-        {older.slice(0, 12).map((p) => (
-          <PastRow key={p.id} p={p} board={board} hide={hide} />
-        ))}
-      </div>
-    </>
-  );
-}
-
-type Past = ReturnType<typeof useHistory>[number];
-type Person = { stint: Stint; player: Player };
+export type Person = { stint: Stint; player: Player };
 const POSITION_ORDER = ["top", "jungle", "mid", "bot", "support"];
 
 /**
@@ -617,7 +453,20 @@ export function lineupOf(roster: Person[], matches: Match[]) {
       for (const line of g.lines ?? [])
         if (line.playerId) games.set(line.playerId, (games.get(line.playerId) ?? 0) + 1);
   const at = (r: Person) => POSITION_ORDER.indexOf(positionOf(r.stint.role) ?? "");
-  if (!players.some((r) => at(r) >= 0)) return { playing: players, bench: [], staff };
+  if (!players.some((r) => at(r) >= 0)) {
+    // No positions to go by: more names than take the field, and whoever played the latest match
+    // on record plays. Where no match says who did, nobody is called a substitute.
+    const size = roster.length ? teamSizeOf(roster[0]!.player.discipline) : 0;
+    const last = matches
+      .filter((m) => m.status !== "scheduled")
+      .map((m) => new Set(m.games.flatMap((g) => g.lines?.flatMap((l) => l.playerId ?? []) ?? [])))
+      .map((ids) => players.filter((r) => ids.has(r.player.id)))
+      .filter((on) => on.length === size)
+      .at(-1);
+    return players.length > size && last
+      ? { playing: last, bench: players.filter((r) => !last.includes(r)), staff }
+      : { playing: players, bench: [], staff };
+  }
   const playing: Person[] = [];
   const bench: Person[] = [];
   for (const [index] of POSITION_ORDER.entries()) {
@@ -631,6 +480,32 @@ export function lineupOf(roster: Person[], matches: Match[]) {
   playing.push(...players.filter((r) => at(r) < 0));
   return { playing, bench, staff };
 }
+
+/**
+ * Who is in a team now. Where Leaguepedia keeps its squad (League), the squad decides: the
+ * events' own source also lists whoever stood in for a day at an exhibition.
+ */
+export function peopleOf(atlas: Atlas, teamId: string, squad?: Squad | null): Person[] {
+  const listed = atlas.roster(teamId);
+  if (!squad) return listed;
+  return squad.members.flatMap((m) => {
+    const player = m.player ? atlas.player(m.player) : undefined;
+    if (!player) return [];
+    const had = listed.find((r) => r.player.id === player.id);
+    const stint: Stint = {
+      id: `squad-${m.page}`,
+      playerId: player.id,
+      teamId,
+      role: m.role ?? "",
+      ...(m.since && { from: m.since, fromBy: "leaguepedia" as const }),
+    };
+    return [{ player, stint: had ? { ...had.stint, role: m.role ?? had.stint.role } : stint }];
+  });
+}
+
+/** Somebody the squad has, but not in its line-up: a substitute, someone inactive or on loan. */
+export const onBench = (squad: Squad | null | undefined, id: string) =>
+  !!squad?.members.some((m) => m.player === id && m.standing);
 
 /** Where a team or player stands in its game's ranking, if it is in one. */
 export function rankOf(atlas: Atlas, discipline: string, id: string): number | undefined {
@@ -718,13 +593,45 @@ export function withStintDates(tenures: Tenure[], stints: Stint[], game: string)
   });
 }
 
+/**
+ * The stretches without those the squad does not know. One still open of somebody who is not in
+ * the squad ended the day the squad says they left; a guest for a day at an exhibition, whom it
+ * never had, was not in the team.
+ */
+function membersOnly(tenures: Tenure[], squad: Squad | null): Tenure[] {
+  if (!squad) return tenures;
+  const here = new Set(squad.members.map((m) => m.player));
+  return tenures.flatMap((t) => {
+    if (t.to || here.has(t.player)) return [t];
+    const left = squad.moves.find(
+      (m) => m.player === t.player && (m.kind === "leave" || m.kind === "retire"),
+    );
+    return left ? [{ ...t, to: left.date }] : [];
+  });
+}
+
 export function TeamPage({ teamId }: { teamId: string }) {
   const board = useBoard(teamId, { side: teamId });
   const { atlas, now } = board;
+  const wide = useWide();
   const team = atlas.team(teamId);
   const past = useHistory(team?.id);
   const roster = useTeamHistory(atlas, team?.id);
-  const rating = useRatings(useMemo(() => [teamId], [teamId])).get(teamId);
+  const { ratings, places, loading: rates } = useRatingsOf(useMemo(() => [teamId], [teamId]));
+  const rating = ratings.get(teamId);
+  // The season the rating card counts, so that the top card's record is the same one.
+  const storedSeason = useSeasonRating(teamId);
+  const sampleSeason = useSampleSeason(rating?.game, teamId);
+  const season = storedSeason === null ? null : (storedSeason ?? sampleSeason);
+  // Its place in the ranking somebody else keeps, there perhaps under the id it had before.
+  const listed = team ? rankOf(atlas, team.discipline, team.id) : undefined;
+  const carried = useCarried(atlas, team?.discipline ?? "", listed === undefined);
+  const carriedRank =
+    team && listed === undefined
+      ? atlas.world.rankings
+          .find((r) => r.discipline === team.discipline)
+          ?.entries.find((e) => carried(e.competitorId) === team.id)?.rank
+      : undefined;
   // The organisation the team plays for, with its teams in the other games.
   const house = useOrgWorld(atlas, team ? orgIdOfTeam(atlas, team) : undefined);
   useVisit("team", teamId, !!team);
@@ -749,12 +656,12 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const siblings = house.teams.filter((t) => t.id !== team.id);
   // An organisation of one team is the team: it is named only where it has more to show.
   const org = house.org && (siblings.length || house.org.colors) ? house.org : undefined;
-  const rank = rankOf(atlas, team.discipline, team.id);
-  const people = atlas.roster(team.id);
+  const rank = listed ?? carriedRank;
+  const people = peopleOf(roster.atlas, team.id, roster.squad);
   const lineup = lineupOf(people, all);
   // The roster history, or until it has arrived (or where there is none), the stints at hand.
   const history: Tenure[] = roster.tenures.length
-    ? roster.tenures
+    ? membersOnly(roster.tenures, roster.squad)
     : atlas.stints(team.id).flatMap((s) =>
         s.from
           ? [
@@ -784,36 +691,34 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const openTenure = (player: string) => tenures.find((t) => t.player === player && !t.to);
   const person = ({ player, stint }: { player: Player; stint: Stint }) => {
     const t = openTenure(player.id);
+    const first = spellStart(tenures, t);
     return (
       <PersonRow
         key={player.id}
         atlas={atlas}
         player={player}
         stint={stint}
-        since={sinceOf(stint, team.discipline, t, !!t && unknown.has(t.id))}
+        since={sinceOf(
+          stint,
+          team.discipline,
+          t,
+          !!t && unknown.has(t.id),
+          first && { first, unknown: unknown.has(first.id) },
+        )}
         form={formOf(all, player.id, d.unit.many.toLowerCase())}
       />
     );
   };
-  const events = eventsOf(board, team.id, team.discipline, all);
-  // Maps or games won and lost, across every finished match.
-  const games = done.reduce(
-    (sum, m) => {
-      const index = m.sides.findIndex((x) => x.competitorId === team.id);
-      for (const g of m.games) {
-        if (g.status !== "finished" || typeof g.winner !== "number") continue;
-        sum[g.winner === index ? 0 : 1]!++;
-      }
-      return sum;
-    },
-    [0, 0],
-  );
-  const titles = achievements(atlas, team.id).filter((x) => x.p.rank === 1).length;
   // The year's record: the matches Bearing keeps, and the series before them it looked up.
   const thisYear = String(new Date(now).getFullYear());
   const kept = done.filter((m) => m.scheduledAt.startsWith(thisYear));
+  // While the viewer hides this team's scores, nothing that adds results up is shown: the
+  // history read from the store is not veiled, and a tally would tell what the scores hide.
+  const hiding = withheldOf(atlas).has(team.id);
   // The latest first, whatever order the source answered in.
   const older = past.filter((p) => !atlas.match(p.id)).sort((a, b) => b.at.localeCompare(a.at));
+  // With the scores hidden, a record that counts the series before would tell what they hide.
+  const events = eventsOf(board, team.id, team.discipline, all, hiding ? [] : older);
   const olderYear = older.filter((p) => p.at.startsWith(thisYear));
   const won =
     kept.filter((m) => didWin(m, team.id) === true).length +
@@ -821,23 +726,83 @@ export function TeamPage({ teamId }: { teamId: string }) {
   const lost =
     kept.filter((m) => didWin(m, team.id) === false).length +
     olderYear.filter((p) => p.won === false).length;
-  const pastYear = past.filter((p) => p.at.startsWith(thisYear));
-  const record = pastYear.length
-    ? `${pastYear.filter((p) => p.won === true).length} won, ${pastYear.filter((p) => p.won === false).length} lost in ${thisYear}`
-    : "";
-  const front = live[0] ?? next[0];
-  // While the viewer hides this team's scores, nothing that adds results up is shown: the
-  // history read from the store is not veiled, and a tally would tell what the scores hide.
-  const hiding = withheldOf(atlas).has(team.id);
-  // Results kept to watch later: left out of every count, and said to be there.
-  const hidden = done.filter((m) => m.veiled).length;
+  const front = live[0] ?? nearest(atlas, team.id, next[0]);
   const follow = (
     <>
       <FollowButton follow={{ kind: "team", id: team.id }} name={team.name} />
       <CompareLink a={team.id} />
     </>
   );
+  // A figure on its way holds its place, so that the card does not grow when it comes.
+  const coming = { value: <i className="bx-fig-wait" aria-label="On its way" />, mark: undefined };
+  const waits = rates && isRated(team.discipline);
+  // League's table opens on its top leagues, where a team can stand higher than here.
+  const allLeagues = team.discipline === "lol" ? "Kiming rating, all leagues" : "Kiming rating";
+  // All that the rating waits for: also the match being played, and those the team only reached by
+  // a result kept back, which name nobody yet.
+  const keptBack = rawOf(atlas)
+    .matchesFor(team.id)
+    .flatMap((m) => atlas.match(m.id) ?? []);
+  // With this team's scores hidden the rating would tell them: said, with the way to show it,
+  // and not left out as if there were none.
+  const ratingCard =
+    hiding && !rating && !waits && isRated(team.discipline) ? (
+      <section className="bx-kr">
+        <h2 className="bx-h2">Kiming rating</h2>
+        <div className="bx-panel bx-kr-hid">
+          <p>
+            <EyeOff size={16} aria-hidden />
+            Hidden with your scores
+          </p>
+          <ShowResults matches={keptBack} />
+        </div>
+      </section>
+    ) : (
+      <KimingRating team={team.id} rating={rating} coming={waits} board={board} />
+    );
   const figs = [
+    ...(waits ? [{ ...coming, label: "Kiming rating" }] : []),
+    // Kiming's own first (R1), then the ranking somebody else keeps.
+    // Kiming's own place and rating, where the rating is sure enough to place the team; and
+    // where the table lists it greyed, or no longer places it for its roster or a new id
+    // (RATINGS-V2.md §11.3), the rating with that said beneath.
+    ...(rating?.rank
+      ? [
+          {
+            value: `#${rating.rank}`,
+            // The number behind the place leads the rating's own card, a glance below.
+            label: allLeagues,
+            to: { discipline: team.discipline, kiming: true, at: team.id },
+          },
+        ]
+      : // Kept back for a hidden result: the place stays, as in the table, without the figure.
+        places.has(team.id)
+        ? [
+            {
+              value: `#${places.get(team.id)}`,
+              label: allLeagues,
+              to: { discipline: team.discipline, kiming: true, at: team.id },
+            },
+          ]
+        : rating && isStrength(rating)
+          ? [
+              {
+                value: String(rating.rating),
+                // Why it has no place is said once, on the rating's own card.
+                label: rating.left || rating.into ? "Kiming rating" : "Kiming rating, not ranked",
+                // A greyed team is in the table, without a number; the others are not.
+                ...(rating.idle && !rating.left && !rating.into
+                  ? { to: { discipline: team.discipline, kiming: true, at: team.id } }
+                  : {}),
+                // Where the team went, here too, since that is the way on.
+                mark:
+                  rating.left || rating.into ? (
+                    <TableMark rating={rating} board={board} />
+                  ) : undefined,
+                dim: true,
+              },
+            ]
+          : []),
     // The ranking somebody else keeps, named by its keeper: Valve's, never "World ranking"
     // without a name (RATINGS.md §10.4).
     ...(rank
@@ -845,52 +810,44 @@ export function TeamPage({ teamId }: { teamId: string }) {
           {
             value: `#${rank}`,
             label: rankingLabel(atlas, team.discipline),
-            to: { discipline: team.discipline },
+            to: { discipline: team.discipline, at: team.id },
           },
         ]
       : []),
-    // Kiming's own place and rating, where the rating is sure enough to place the team; and
-    // where the table lists it greyed, or no longer places it for its roster or a new id
-    // (RATINGS-V2.md §11.3), the rating with that said beneath.
-    ...(rating?.rank
-      ? [
-          {
-            value: (
-              <>
-                #{rating.rank}
-                <small className="bx-fig-of">{rating.rating}</small>
-              </>
-            ),
-            label: "Kiming rating",
-            to: { discipline: team.discipline, kiming: true },
-            mark: rating.rebuilt ? <TableMark rating={rating} board={board} /> : undefined,
-          },
-        ]
-      : rating && (rating.idle || rating.left || rating.into)
-        ? [
-            {
-              value: String(rating.rating),
-              label: "Kiming rating",
-              // A greyed team is in the table, without a number; the others are not.
-              ...(rating.idle && !rating.left && !rating.into
-                ? { to: { discipline: team.discipline, kiming: true } }
-                : {}),
-              mark: <TableMark rating={rating} board={board} />,
-              dim: true,
-            },
-          ]
-        : []),
+    // Hidden scores leave the record out; one still on its way is left out too, rather than
+    // shown over the few matches at hand and corrected a moment later.
     ...(hiding
-      ? kept.length + olderYear.length
-        ? [{ value: String(kept.length + olderYear.length), label: `Matches in ${thisYear}` }]
-        : []
-      : won + lost
-        ? [{ value: `${won}–${lost}`, label: `Matches in ${thisYear}` }]
-        : []),
-    ...(titles && !hiding
-      ? [{ value: String(titles), label: titles === 1 ? "Event won" : "Events won" }]
-      : []),
+      ? []
+      : waits || season === null
+        ? [{ ...coming, label: `Series in ${thisYear}` }]
+        : season && season.played
+          ? [
+              {
+                value: `${Math.round(season.won)}–${Math.round(season.played - season.won)}`,
+                label: `Series in ${season.season}`,
+              },
+            ]
+          : won + lost
+            ? [{ value: `${won}–${lost}`, label: `Matches in ${thisYear}` }]
+            : []),
   ];
+
+  const maps = team.discipline === "cs2" ? <Maps all={all} team={team} side={side} /> : null;
+  const timeline = history.length ? (
+    <WhoPlayedWhen
+      tenures={tenures}
+      atlas={roster.atlas}
+      color={side.color}
+      ink={side.ink}
+      now={now}
+      unknown={unknown}
+    />
+  ) : null;
+  const years = <YearByYear team={team} side={side} board={board} hide={hiding} />;
+  // On a wide screen the years and the timeline stand under the results where the other column is
+  // long (a League squad with its staff and moves), and else the timeline under both, over their
+  // whole width.
+  const beside = wide && !!roster.squad;
 
   return (
     <>
@@ -915,7 +872,9 @@ export function TeamPage({ teamId }: { teamId: string }) {
               {org ? (
                 <p className="bx-pp-also">
                   <Go to={{ kind: "organization", id: org.id }}>
-                    {org.name}
+                    {/* The organisation often has the team's own name, or nearly ("Team Vitality"):
+                        say what the way leads to. */}
+                    {org.name.includes(team.name) ? `All ${team.name} teams` : org.name}
                     <ChevronRight size={14} aria-hidden />
                   </Go>
                   {siblings.length ? "Also plays" : null}
@@ -931,49 +890,54 @@ export function TeamPage({ teamId }: { teamId: string }) {
             <Figures figs={figs} />
             <div className="bx-eh-acts">{follow}</div>
           </div>
-          {front ? <NowStrip match={front} board={board} subject={team.id} /> : null}
+          {front ? (
+            <NowStrip match={front} board={board} subject={team.id} />
+          ) : (
+            <p className="bx-enow-none">No match scheduled</p>
+          )}
         </div>
       </TopCard>
 
-      <Events lines={events} now={now} />
       <SeasonStrip teamId={team.id} board={board} />
 
       <div className="bx-cols2">
         <div>
-          {live.length || next.length ? (
-            <>
-              <h2 className="bx-h2">{live.length ? "On now and next" : "Next"}</h2>
-              <div className="bx-rows">
-                {[...live, ...next].map((m) => (
-                  <MatchRow key={m.id} match={m} board={board} day star={false} />
-                ))}
-              </div>
-            </>
-          ) : null}
-          {done.length ? (
+          {/* The match on the top card is not listed again under it. */}
+          {[...live, ...next].some((m) => m.id !== front?.id) ? (
             <>
               <h2 className="bx-h2">
-                Results
-                {hiding ? null : (
-                  <small>
-                    {games[0]}–{games[1]} in {d.unit.many.toLowerCase()}
-                    {hidden ? `, ${hidden} hidden` : ""}
-                  </small>
-                )}
+                {live.some((m) => m.id !== front?.id) ? "On now and next" : "Next"}
               </h2>
               <div className="bx-rows">
-                {done.slice(0, 6).map((m) => (
-                  <MatchRow key={m.id} match={m} board={board} day star={false} />
-                ))}
+                {[...live, ...next]
+                  .filter((m) => m.id !== front?.id)
+                  .map((m) => (
+                    <MatchRow
+                      key={m.id}
+                      match={m}
+                      board={board}
+                      day
+                      star={false}
+                      subject={team.id}
+                    />
+                  ))}
               </div>
             </>
           ) : null}
-          <Earlier older={older} board={board} record={record} hide={hiding} />
-          <YearByYear team={team} side={side} board={board} hide={hiding} />
-          {team.discipline === "cs2" ? <Maps all={all} team={team} side={side} /> : null}
+          <EventResults
+            board={board}
+            lines={events}
+            done={done}
+            older={older}
+            subject={team.id}
+            hide={hiding}
+          />
+          {wide ? maps : null}
+          {beside ? years : null}
+          {beside ? timeline : null}
         </div>
         <div>
-          <KimingRating team={team.id} rating={rating} board={board} />
+          {wide ? ratingCard : null}
           {roster.squad ? (
             // League: the roster as Leaguepedia has it now, contracts and announcements with it.
             <SquadSection
@@ -991,14 +955,15 @@ export function TeamPage({ teamId }: { teamId: string }) {
               <div className="bx-sq">
                 {(
                   [
-                    ["Line-up", lineup.playing],
+                    // The line-up needs no name of its own under "Roster".
+                    ["", lineup.playing],
                     ["Substitutes", lineup.bench],
                     ["Staff", lineup.staff],
                   ] as const
                 ).map(([label, list]) =>
                   list.length ? (
                     <div key={label} className="bx-panel">
-                      <h3 className="bx-mv-h">{label}</h3>
+                      {label ? <h3 className="bx-mv-h">{label}</h3> : null}
                       {list.map(person)}
                     </div>
                   ) : null,
@@ -1006,29 +971,24 @@ export function TeamPage({ teamId }: { teamId: string }) {
               </div>
             </>
           ) : null}
-          {history.length || roster.moves.length ? (
-            <>
-              <h2 className="bx-h2">History</h2>
-              <WhoPlayedWhen
-                tenures={tenures}
-                atlas={roster.atlas}
-                color={side.color}
-                ink={side.ink}
-                now={now}
-                unknown={unknown}
-              />
-              <TeamMoves
-                moves={roster.moves}
-                atlas={roster.atlas}
-                team={team.id}
-                now={now}
-                unknown={unknownMoves}
-                told={toldBySquad(roster.squad, roster.moves, now)}
-              />
-            </>
+          {/* On a phone the roster comes first, then the rating and the history. */}
+          {wide ? null : ratingCard}
+          {beside ? null : years}
+          {wide ? null : maps}
+          {wide ? null : timeline}
+          {/* A squad (League) tells its moves with the roster. */}
+          {roster.moves.length && !roster.squad ? (
+            <TeamMoves
+              moves={roster.moves}
+              atlas={roster.atlas}
+              team={team.id}
+              now={now}
+              unknown={unknownMoves}
+            />
           ) : null}
         </div>
       </div>
+      {wide && !beside ? timeline : null}
     </>
   );
 }

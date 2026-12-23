@@ -88,6 +88,43 @@ export const set = mutation({
   },
 });
 
+/** Keep several at once, as `set` does one: a whole event's results shown at one press. */
+export const setMany = mutation({
+  args: { marks: v.array(mark) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await signedIn(ctx);
+    const rows = await marksOf(ctx, user);
+    const have = new Map(rows.map((r) => [`${r.kind}:${r.target}`, r._id]));
+    const marks = new Map(args.marks.map((m) => [`${m.kind}:${m.id}`, m]));
+    if (have.size + [...marks.keys()].filter((key) => !have.has(key)).length > LIMIT)
+      throw new ConvexError(`An account can keep up to ${LIMIT} things to watch later.`);
+    for (const [key, m] of marks) {
+      check(m);
+      const { kind, id, since, open, watched } = m;
+      const row = { user, kind, target: id, since, open, watched };
+      const existing = have.get(key);
+      if (existing) await ctx.db.replace("watchLater", existing, row);
+      else await ctx.db.insert("watchLater", row);
+    }
+    return null;
+  },
+});
+
+/** Let go of several marks of one kind at once, as `remove` does of one. */
+export const removeMany = mutation({
+  args: { kind: mark.fields.kind, ids: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await signedIn(ctx);
+    const gone = new Set(args.ids);
+    for (const row of await marksOf(ctx, user))
+      if (row.kind === args.kind && gone.has(row.target))
+        await ctx.db.delete("watchLater", row._id);
+    return null;
+  },
+});
+
 /** Let go of a mark: what it kept back shows again. */
 export const remove = mutation({
   args: { kind: mark.fields.kind, id: v.string() },

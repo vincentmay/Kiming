@@ -107,7 +107,7 @@ export function SeriesTable({
               data-lost={over && lead !== undefined && lead !== s ? "" : undefined}
             >
               {side ? <Disc side={side} size={22} /> : null}
-              <b>{side?.name ?? "TBD"}</b>
+              <b>{side?.name ?? "To be decided"}</b>
               <Flag country={player?.country} />
             </span>
           );

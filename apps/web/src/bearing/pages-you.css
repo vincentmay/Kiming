@@ -129,28 +129,44 @@
   }
 }
 /* The four boards: each a disc of its two squares. */
+/* The set chosen, as it stands on a board. */
+.bx .bx-set-row .bx-set-men {
+  display: flex;
+  width: fit-content;
+  margin-top: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.bx-set-men img {
+  width: 32px;
+  height: 32px;
+  background: var(--sq-l);
+}
+.bx-set-men img:nth-child(even) {
+  background: var(--sq-d);
+}
 .bx-set-sws {
   display: flex;
   gap: 12px;
   padding: 4px;
 }
-.bx-set-sws [data-board="indigo"] {
+.bx-set [data-board="indigo"] {
   --sq-l: #e3e8ff;
   --sq-d: #8fa2f0;
 }
-.bx-set-sws [data-board="ink"] {
+.bx-set [data-board="ink"] {
   --sq-l: #ececee;
   --sq-d: #a9acb3;
 }
-.bx-set-sws [data-board="slate"] {
+.bx-set [data-board="slate"] {
   --sq-l: #e4e9f0;
   --sq-d: #7f93ad;
 }
-.bx-set-sws [data-board="green"] {
+.bx-set [data-board="green"] {
   --sq-l: #ebecd0;
   --sq-d: #739552;
 }
-.bx-set-sws [data-board="walnut"] {
+.bx-set [data-board="walnut"] {
   --sq-l: #f0d9b5;
   --sq-d: #b58863;
 }
@@ -210,7 +226,7 @@
   left: 3px;
   width: calc((100% - 6px) / var(--n, 2));
   border-radius: 12px;
-  background: var(--ground);
+  background: var(--thumb, var(--ground));
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
 }
 .bx .bx-seg button {
@@ -312,6 +328,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .bx-wt-rest,
   .bx-wt-back,
+  .bx-wt-greets,
   .bx-wt-card > i {
     animation: bx-wt 1.8s ease-in-out infinite;
   }
@@ -330,34 +347,83 @@
   background: var(--sunk);
 }
 .bx-wt .bx-wt-card {
-  height: 190px;
+  height: var(--card);
   padding: 28px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   gap: 14px;
 }
-.bx-wt[data-shape="live"] .bx-wt-card {
-  height: 233px;
-}
-/* Each page's card is as high as the real one, so that what is under it does not move. */
-.bx-wt[data-at="schedule"] .bx-wt-card {
-  height: 240px;
-}
-.bx-wt[data-at="team"] .bx-wt-card,
-.bx-wt[data-at="tournament"] .bx-wt-card {
-  height: 212px;
-}
 .bx-wt-card > i {
   height: 14px;
   border-radius: 999px;
   background: rgb(255 255 255 / 0.16);
+}
+/* The first visit's welcome, on its way. */
+.bx-wt-greets {
+  height: 237px;
+  margin: 5px 0 16px;
+  border-radius: var(--r, 24px);
+  background: var(--sunk);
+}
+/* Said over the page, so that nothing in it moves. */
+.bx-wt-long {
+  position: fixed;
+  inset-inline: 16px;
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  z-index: 5;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 11px 18px;
+  border-radius: 22px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 14px;
+  font-weight: 650;
+  animation: bx-arrive 0.3s var(--out);
+}
+/* These pages are a narrow column of their own. */
+.bx-wt:is([data-at="settings"], [data-at="privacy"], [data-at="imprint"]) {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+.bx-wt:is([data-at="settings"], [data-at="privacy"], [data-at="imprint"]) .bx-wt-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bx-wt:is([data-at="settings"], [data-at="privacy"], [data-at="imprint"])
+  .bx-wt-two
+  > div:last-child {
+  display: none;
 }
 .bx-wt-h {
   width: 150px;
   height: 22px;
   margin: 34px 4px 16px;
   border-radius: 11px;
+  background: var(--sunk);
+}
+/* The rankings are one table, as wide as the page. */
+.bx-wt[data-at^="ranking"] .bx-wt-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bx-wt[data-at^="ranking"] .bx-wt-two > div:last-child,
+.bx-wt[data-at^="ranking"] .bx-wt-h {
+  display: none;
+}
+.bx-wt[data-at^="ranking"] .bx-wt-card {
+  margin-bottom: 16px;
+}
+.bx-wt-chips {
+  display: flex;
+  gap: 8px;
+  margin: 2px 0 16px;
+  overflow: hidden;
+}
+.bx-wt-chips > i {
+  flex: none;
+  height: 38px;
+  border-radius: 18px;
   background: var(--sunk);
 }
 .bx-wt-cards {
@@ -628,13 +694,17 @@
     max-width: none;
     width: 100%;
   }
-  .bx-wt .bx-wt-card,
-  .bx-wt[data-at] .bx-wt-card {
-    height: 232px;
+  .bx-wt-greets {
+    height: 398px;
+    margin-top: 0;
+  }
+  .bx-wt .bx-wt-card {
+    height: var(--card-phone);
     padding: 18px 16px;
   }
-  .bx-wt[data-shape="live"] .bx-wt-card {
-    height: 198px;
+  /* The way back is in the bar at the top there. */
+  .bx-wt-back {
+    display: none;
   }
   .bx-wt-h {
     margin: 26px 6px 12px;

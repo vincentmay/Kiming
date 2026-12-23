@@ -1,5 +1,6 @@
 import type { Follow, Mark } from "@bearing/domain";
 import { ClerkProvider, SignIn, useAuth, useClerk, useReverification, useUser } from "@clerk/react";
+import type { OptimisticLocalStore } from "convex/browser";
 import { ConvexProvider, useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
@@ -429,37 +430,54 @@ function useSignedInMarks(): Mark[] | null {
 /** The account's marks to watch later, or null when nobody is signed in or there are no accounts. */
 export const useAccountMarks: () => Mark[] | null = accounts ? useSignedInMarks : () => null;
 
-/** How marks to watch later are written: one thing kept, or let go of. */
+/** How marks to watch later are written: things of one press kept, or let go of, together. */
 export interface MarkWriter {
-  set: (mark: Mark) => void;
-  remove: (kind: Mark["kind"], id: string) => void;
+  set: (marks: Mark[]) => void;
+  remove: (kind: Mark["kind"], ids: string[]) => void;
 }
 
-const ON_DEVICE: MarkWriter = { set: setDeviceMark, remove: removeDeviceMark };
+const ON_DEVICE: MarkWriter = {
+  set: (marks) => marks.forEach(setDeviceMark),
+  remove: (kind, ids) => ids.forEach((id) => removeDeviceMark(kind, id)),
+};
 
 function useAccountMarkWriter(): MarkWriter {
   const { isAuthenticated } = useConvexAuth();
   // The page changes at once; the server confirms a moment later.
-  const set = useMutation(api.watchLater.set).withOptimisticUpdate((store, { mark }) => {
+  const keep = (store: OptimisticLocalStore, marks: Mark[]) => {
     const list = store.getQuery(api.watchLater.list, {});
-    if (list)
-      store.setQuery(api.watchLater.list, {}, [...list.filter((m) => !same(m, mark)), mark]);
-  });
-  const remove = useMutation(api.watchLater.remove).withOptimisticUpdate((store, gone) => {
+    const left = list?.filter((m) => !marks.some((x) => same(m, x)));
+    if (left) store.setQuery(api.watchLater.list, {}, [...left, ...marks]);
+  };
+  const drop = (store: OptimisticLocalStore, kind: Mark["kind"], ids: string[]) => {
     const list = store.getQuery(api.watchLater.list, {});
-    if (list)
-      store.setQuery(
-        api.watchLater.list,
-        {},
-        list.filter((m) => !same(m, gone)),
-      );
-  });
+    const left = list?.filter((m) => m.kind !== kind || !ids.includes(m.id));
+    if (left) store.setQuery(api.watchLater.list, {}, left);
+  };
+  const set = useMutation(api.watchLater.set).withOptimisticUpdate((store, { mark }) =>
+    keep(store, [mark]),
+  );
+  const setMany = useMutation(api.watchLater.setMany).withOptimisticUpdate((store, { marks }) =>
+    keep(store, marks),
+  );
+  const remove = useMutation(api.watchLater.remove).withOptimisticUpdate((store, { kind, id }) =>
+    drop(store, kind, [id]),
+  );
+  const removeMany = useMutation(api.watchLater.removeMany).withOptimisticUpdate(
+    (store, { kind, ids }) => drop(store, kind, ids),
+  );
   return useMemo(
     () =>
       isAuthenticated
-        ? { set: (mark) => void set({ mark }), remove: (kind, id) => void remove({ kind, id }) }
+        ? {
+            // One is written alone; a whole event's in one go, not in a write for each.
+            set: (marks) =>
+              void (marks.length === 1 ? set({ mark: marks[0]! }) : setMany({ marks })),
+            remove: (kind, ids) =>
+              void (ids.length === 1 ? remove({ kind, id: ids[0]! }) : removeMany({ kind, ids })),
+          }
         : ON_DEVICE,
-    [isAuthenticated, set, remove],
+    [isAuthenticated, set, setMany, remove, removeMany],
   );
 }
 

@@ -47,8 +47,10 @@ export interface SampleRatingHistory {
   /** The weeks the store would keep: each team's points after the files' last Monday. */
   recent: Map<string, SampleRecent[]>;
   seasons: Map<string, SampleSeason>;
-  /** The store's half year of points, by team (`ratings.history`). */
+  /** The store's points since the files end, by team: what a team's chart adds to them. */
   weeks: Map<string, ThenPoint[]>;
+  /** The store's half year of points, by team (`ratings.history`): what a table's change needs. */
+  half: Map<string, ThenPoint[]>;
 }
 
 const cache = new Map<string, SampleRatingHistory>();
@@ -136,13 +138,16 @@ export function sampleRatingHistory(game: string): SampleRatingHistory {
     asNow: months,
     hash: quickHash,
   });
-  const weeks = new Map<string, ThenPoint[]>();
-  for (const p of points) {
-    if (p.at <= filesTo || p.at > through) continue;
-    const list = weeks.get(p.team) ?? [];
-    list.push(p);
-    weeks.set(p.team, list);
-  }
+  const since = (from: number) => {
+    const out = new Map<string, ThenPoint[]>();
+    for (const p of points) {
+      if (p.at <= from || p.at > through) continue;
+      const list = out.get(p.team) ?? [];
+      list.push(p);
+      out.set(p.team, list);
+    }
+    return out;
+  };
   const seasons = new Map<string, SampleSeason>();
   for (const [team, t] of tally) {
     const own = points.filter((p) => p.team === team && p.at >= year);
@@ -165,7 +170,8 @@ export function sampleRatingHistory(game: string): SampleRatingHistory {
     files: new Map(built.files.map((f) => [f.key, f.body])),
     recent,
     seasons,
-    weeks,
+    weeks: since(filesTo),
+    half: since(mondayOf(now) - 27 * 7 * DAY),
   };
   cache.set(game, out);
   return out;

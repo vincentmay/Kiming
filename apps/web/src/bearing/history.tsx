@@ -12,15 +12,16 @@ import {
   commonsPicture,
   dayPrecision,
   filterGames,
-  scoreOf,
   statsOf,
 } from "@bearing/domain/chess-history";
-import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Search as SearchIcon, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { hintGame, shownName, usePerson, usePlayerHistory } from "../lib/history";
+import { hintGame, roundWord, shownName, usePlayerHistory } from "../lib/history";
 import { fideSide } from "./lists";
 import { Sheet } from "./sheet";
+import { useKeptValue } from "./rows";
 import { Disc, Segmented } from "./ui";
 
 /** Games shown at first, and added by each press of "more". */
@@ -96,12 +97,15 @@ export function longDay(day: string): string {
 
 /** An event's name, or nothing where the record says it does not know ("Unknown", "?"). */
 export function eventName(event: string): string {
-  return /^(unknown|\?+|-+)$/i.test(event.trim()) ? "" : event;
+  return /^(unknown|\?+|-+)$/i.test(event.trim()) ? "" : event.replace(/\s*\|\s*/g, ", ");
 }
 
 /** A month and year, or the year alone where the record has no month. */
 const monthOf = (day: string) =>
   dayPrecision(day) === "year" ? day.slice(0, 4) : MONTH.format(at(day));
+
+/** A count as it is written everywhere on the page: "5,088". */
+const count = (n: number) => n.toLocaleString("en-GB");
 
 /** The share of points: wins and half the draws, of the games with a result. */
 function percent(t: Tally): string {
@@ -126,13 +130,13 @@ function Wdl({ t }: { t: Tally }) {
   return (
     <span className="bx-hx-wdl">
       <span>
-        <b>{t[1]}</b> won
+        <b>{count(t[1])}</b> won
       </span>
       <span>
-        <b>{t[2]}</b> drawn
+        <b>{count(t[2])}</b> drawn
       </span>
       <span>
-        <b>{t[3]}</b> lost
+        <b>{count(t[3])}</b> lost
       </span>
     </span>
   );
@@ -168,6 +172,7 @@ function Breakdown<K>({
   lines,
   on,
   onPick,
+  bare,
 }: {
   title: string;
   /** What the lines are, for the sheet: "openings". */
@@ -177,6 +182,8 @@ function Breakdown<K>({
   lines: Line<K>[];
   on: K | undefined;
   onPick: (k: K) => void;
+  /** Of games picked by how they ended there is no score to tell: only how many. */
+  bare?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -212,22 +219,26 @@ function Breakdown<K>({
         }}
       >
         <span>{l.label}</span>
-        <Bar t={l.t} />
-        <b>{percent(l.t)}</b>
-        <small>{l.t[0]}</small>
+        {bare ? null : (
+          <>
+            <Bar t={l.t} />
+            <b>{percent(l.t)}</b>
+          </>
+        )}
+        <small>{count(l.t[0])}</small>
       </button>
     ));
   const head = (
-    <div className="bx-hx-bd-head">
+    <div className="bx-hx-bd-head" data-bare={bare ? "" : undefined}>
       <h3>{title}</h3>
-      <span aria-hidden>Score</span>
+      {bare ? null : <span aria-hidden>Score</span>}
       <span aria-hidden>Games</span>
     </div>
   );
   return (
     <section className="bx-panel bx-hx-bd" aria-label={title}>
       {head}
-      <div className="bx-hx-bd-rows">
+      <div className="bx-hx-bd-rows" data-bare={bare ? "" : undefined}>
         {rows(shown)}
         {!shown.length ? <p className="bx-hx-bd-none">None</p> : null}
       </div>
@@ -249,7 +260,7 @@ function Breakdown<K>({
         onClose={close}
         title={title}
         line={`${lines.length} ${many}, ${order}`}
-        className="bx-hx-sheet"
+        className={searched ? "bx-hx-sheet bx-hx-long" : "bx-hx-sheet"}
       >
         {searched ? (
           <label className="bx-hx-find">
@@ -263,11 +274,17 @@ function Breakdown<K>({
               spellCheck={false}
               ref={field}
               onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !q || !found[0]) return;
+                e.preventDefault();
+                onPick(found[0].k);
+                close();
+              }}
             />
           </label>
         ) : null}
         {head}
-        <div className="bx-hx-bd-rows">
+        <div className="bx-hx-bd-rows" data-bare={bare ? "" : undefined}>
           {open ? rows(listed) : null}
           {!found.length ? <p className="bx-hx-bd-none">No {many} by that name</p> : null}
           {listed.length < found.length ? (
@@ -305,7 +322,7 @@ function Summary({ stats, games }: { stats: PlayerStats; games: number }) {
       <div className="bx-hx-big">
         <b>{percent(t)}</b>
         <span>
-          Score over {games} {games === 1 ? "game" : "games"}
+          Score over {count(games)} {games === 1 ? "game" : "games"}
         </span>
       </div>
       <div className="bx-hx-split">
@@ -342,56 +359,6 @@ function Summary({ stats, games }: { stats: PlayerStats; games: number }) {
   );
 }
 
-/** Two players' games against each other, from the first one's side. */
-function HeadToHead({
-  me,
-  them,
-  games,
-}: {
-  me: { id: string; name: string; picture?: string };
-  them: { id: string; name: string; title?: string; picture?: string };
-  games: HistoryGame[];
-}) {
-  const s = statsOf({ id: me.id, name: me.name }, games);
-  const t = s.all;
-  const against: Tally = [t[0], t[3], t[2], t[1]];
-  const mine = shownName(me.name);
-  const theirs = shownName(them.name);
-  return (
-    <section className="bx-panel bx-hx-h2h" aria-label={`${mine.name} against ${theirs.name}`}>
-      <div className="bx-hx-h2h-top">
-        <span className="bx-hx-who">
-          <Disc side={fideSide(me.id, mine.name, { image: me.picture })} size={40} />
-          <b>{mine.family}</b>
-        </span>
-        <span className="bx-hx-score">
-          <b>{scoreOf(t)}</b>
-          <i>–</i>
-          <b>{scoreOf(against)}</b>
-        </span>
-        <Link
-          to="/player/$playerId"
-          params={{ playerId: them.id }}
-          className="bx-hx-who"
-          data-k="them"
-        >
-          <b>{theirs.family}</b>
-          <Disc side={fideSide(them.id, theirs.name, { image: them.picture })} size={40} />
-        </Link>
-      </div>
-      <Bar t={t} />
-      <div className="bx-hx-h2h-foot">
-        <Wdl t={t} />
-        <span>
-          {s.years.length > 1
-            ? `${s.years.at(-1)![0]}–${s.years[0]![0]}`
-            : String(s.years[0]?.[0] ?? "")}
-        </span>
-      </div>
-    </section>
-  );
-}
-
 /** One game of the list: when, against whom with which colour, how it went, where. */
 function GameRow({ g }: { g: HistoryGame }) {
   const opp = g.opponent ? shownName(g.opponent.name) : undefined;
@@ -411,7 +378,6 @@ function GameRow({ g }: { g: HistoryGame }) {
         <b>{when.day}</b>
         {when.year ? <small>{when.year}</small> : null}
       </span>
-      {/* Who they played, and with which pieces: a small white or black stone on the face. */}
       <span className="bx-hx-face" aria-hidden>
         <Disc
           side={fideSide(g.opponent?.id || `name-${opp?.name ?? g.id}`, opp?.name ?? "?", {
@@ -419,7 +385,6 @@ function GameRow({ g }: { g: HistoryGame }) {
           })}
           size={34}
         />
-        <span className="bx-hx-side" data-c={g.colour ? "b" : "w"} />
       </span>
       <span className="bx-hx-main">
         <b>
@@ -429,7 +394,12 @@ function GameRow({ g }: { g: HistoryGame }) {
         </b>
         <span>
           {marked ? <i className="bx-hx-tag">{marked.tag}</i> : null}
-          {[eventName(g.event), g.round.name && `Round ${g.round.name.replace(/^0+(?=\d)/, "")}`]
+          {[
+            // Which pieces the player had whose page it is, under the other's name.
+            g.colour ? "with Black" : "with White",
+            eventName(g.event),
+            roundWord(g.round.name),
+          ]
             .filter(Boolean)
             .join(" · ")}
         </span>
@@ -521,11 +491,56 @@ const yearName = (y: number) => (y ? String(y) : "Undated");
  * pressed; a head-to-head once an opponent is picked, and the games themselves, newest first,
  * each opening on the board.
  */
+/** The words the choices are kept under in the address. */
+const COLOURS = ["white", "black"] as const;
+const PACE: Record<string, HistorySpeed> = { classical: "s", rapid: "r", blitz: "b" };
+const ENDED: Record<string, HistoryResult> = { won: "w", drawn: "d", lost: "l" };
+const wordOf = (words: Record<string, string>, value: string | undefined) =>
+  Object.keys(words).find((k) => words[k] === value);
+
+/** What the list is narrowed to, kept in the address: a reload, Back and a link show the same. */
+function useFilter(): [HistoryFilter, (next: HistoryFilter) => void] {
+  const navigate = useNavigate();
+  const search = useLocation({ select: (l) => l.search }) as Record<string, unknown>;
+  const text = (key: string) => (typeof search[key] === "string" ? search[key] : undefined);
+  const [colour, speed, result] = [text("colour"), text("speed"), text("result")];
+  const [family, opponent, year] = [text("opening"), text("opponent"), Number(search.year)];
+  const filter = useMemo((): HistoryFilter => {
+    const at = COLOURS.indexOf(colour as "white");
+    return {
+      ...(at >= 0 && { colour: at as 0 | 1 }),
+      ...(speed && PACE[speed] && { speed: PACE[speed] }),
+      ...(result && ENDED[result] && { result: ENDED[result] }),
+      ...(family && { family }),
+      ...(opponent && { opponent }),
+      ...(Number.isInteger(year) && { year }),
+    };
+  }, [colour, speed, result, family, opponent, year]);
+  return [
+    filter,
+    (next) =>
+      void navigate({
+        to: ".",
+        search: ((was: Record<string, unknown>) => ({
+          ...was,
+          colour: next.colour === undefined ? undefined : COLOURS[next.colour],
+          speed: wordOf(PACE, next.speed),
+          result: wordOf(ENDED, next.result),
+          opening: next.family,
+          opponent: next.opponent,
+          year: next.year,
+        })) as never,
+        replace: true,
+        resetScroll: false,
+      }),
+  ];
+}
+
 export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
   const history = usePlayerHistory(pid);
-  const person = usePerson(pid);
-  const [filter, setFilter] = useState<HistoryFilter>({});
-  const [shown, setShown] = useState(PAGE);
+  const [filter, setFilter] = useFilter();
+  const [shown, setShown] = useKeptValue(`history:${pid}`, () => PAGE);
+  const client = useQueryClient();
   const games = history.games;
   const who = history.player?.name ?? name ?? "";
   // Kept by its id and name: the files' player is a new object at every read, and each new one
@@ -534,12 +549,12 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
   const me = useMemo(() => ({ id: meId, name: who }), [meId, who]);
   /** Presses a choice, or lets it go when it is the one already pressed. */
   const set = (key: Key, value: HistoryFilter[Key]) => {
-    setFilter((f) => ({ ...f, [key]: f[key] === value ? undefined : value }));
+    setFilter({ ...filter, [key]: filter[key] === value ? undefined : value });
     setShown(PAGE);
   };
   /** Sets a choice of a control that always has one (All, White, Black). */
   const put = (key: Key, value: HistoryFilter[Key]) => {
-    setFilter((f) => ({ ...f, [key]: value }));
+    setFilter({ ...filter, [key]: value });
     setShown(PAGE);
   };
   const left = useMemo(() => (games ? filterGames(games, filter) : []), [games, filter]);
@@ -562,7 +577,23 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
     [games, history.stats, me],
   );
 
-  if (history.state === "none" || history.state === "failed") return null;
+  if (history.state === "none") return null;
+  if (history.state === "failed")
+    return (
+      <section className="bx-hx" aria-label="Games on record">
+        <h2 className="bx-h2">Games on record</h2>
+        <p className="bx-hx-failed">
+          The archive of games did not answer.
+          <button
+            type="button"
+            className="bx-btn"
+            onClick={() => void client.resetQueries({ queryKey: ["history"] })}
+          >
+            Try again
+          </button>
+        </p>
+      </section>
+    );
   const filtered = Object.values(filter).some((v) => v !== undefined);
   // Until the games are in, the stats file tells the whole record.
   const all = history.stats ?? whole;
@@ -573,7 +604,8 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
   const openings = split?.openings ?? stats?.openings ?? [];
   const opponents = split?.opponents ?? stats?.opponents ?? [];
   // Every speed there is with the other choices, so that picking one leaves the others to pick.
-  const speeds = (history.stats?.speeds ?? split?.speeds ?? []).map((s) => s[0]).filter((s) => s);
+  const had = (history.stats?.speeds ?? split?.speeds ?? []).map((s) => s[0]);
+  const speeds = (["s", "r", "b"] as const).filter((s) => had.includes(s));
   // The opponent picked, from the games themselves: the stats file keeps only the most met.
   const picked = filter.opponent
     ? games?.find((g) => g.opponent?.id === filter.opponent)?.opponent
@@ -598,8 +630,9 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
         Games on record
         <small>
           {history.count
-            ? `${history.count.toLocaleString("en-GB")} ${fromWhere(history.sources)}`
+            ? `${count(history.count)} ${fromWhere(history.sources)}`
             : fromWhere(history.sources)}
+          {history.through ? `, up to ${longDay(history.through)}` : ""}
         </small>
       </h2>
 
@@ -608,7 +641,7 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
           label="Colour"
           value={filter.colour === undefined ? "all" : String(filter.colour)}
           options={[
-            { value: "all", label: "Both colours" },
+            { value: "all", label: "Any colour" },
             { value: "0", label: "White" },
             { value: "1", label: "Black" },
           ]}
@@ -643,7 +676,8 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
       </div>
 
       {/* Nothing left to sum up says itself, under the list's own words. */}
-      {stats && !(filtered && !stats.all[0]) ? (
+      {/* Of games picked by how they ended there is no score to tell. */}
+      {filter.result ? null : stats && !(filtered && !stats.all[0]) ? (
         <Summary stats={stats} games={stats.all[0]} />
       ) : stats ? null : (
         <i className="bx-hx-wait" />
@@ -662,6 +696,7 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
             )}
             on={filter.family}
             onPick={(k) => set("family", k)}
+            bare={!!filter.result}
           />
           <Breakdown
             title="Opponents"
@@ -677,6 +712,7 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
             )}
             on={filter.opponent}
             onPick={(k) => set("opponent", k)}
+            bare={!!filter.result}
           />
           <Breakdown
             title="Years"
@@ -689,27 +725,18 @@ export function ChessHistory({ pid, name }: { pid: string; name?: string }) {
             )}
             on={filter.year}
             onPick={(k) => set("year", k)}
+            bare={!!filter.result}
           />
         </div>
-      ) : null}
-
-      {picked && games ? (
-        <HeadToHead
-          me={{ id: pid, name: who, picture: person.picture }}
-          them={{
-            id: picked.id,
-            name: picked.name,
-            picture: picked.picture && commonsPicture(picked.picture),
-          }}
-          games={filterGames(games, { opponent: picked.id })}
-        />
       ) : null}
 
       {games ? (
         <>
           <div className="bx-cap">
             <span>
-              {filtered ? `${left.length} of ${games.length} games` : `${games.length} games`}
+              {filtered
+                ? `${count(left.length)} of ${count(games.length)} games`
+                : `${count(games.length)} games`}
             </span>
             <span>Newest first</span>
           </div>

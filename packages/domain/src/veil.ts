@@ -115,13 +115,36 @@ function labelOf(t: Tournament | undefined, m: Match): string {
   return `${round.name.replace(/s$/, "")} ${round.matchIds.indexOf(m.id) + 1}`;
 }
 
+/** The world without the places of the events asked for that have no match in it. */
+function withoutPlaces(world: World, of: (t: Tournament) => boolean): World {
+  const played = new Set(world.matches.map((m) => m.tournamentId));
+  let some = false;
+  const tournaments = world.tournaments.map((t) => {
+    if (played.has(t.id) || !t.placements?.some((p) => p.competitorIds.length) || !of(t)) return t;
+    some = true;
+    return {
+      ...t,
+      placements: t.placements.map((p) => ({
+        ...p,
+        competitorIds: [],
+        withheld: p.competitorIds.length + (p.withheld ?? 0),
+      })),
+      standings: undefined,
+      teams: undefined,
+      blurb: undefined,
+    };
+  });
+  return some ? { ...world, tournaments } : world;
+}
+
 /**
  * The world with the viewer's marks applied, as one change that every screen reads. A match kept
  * back keeps its state (to come, live, over) and loses its games, its score and who won it. What
  * follows from its result goes with it:
- * - a later match one of its sides was sent to by it shows again whom it waits for ("Winner of
- *   Semifinal 1"), and is kept back too once it has begun, and so on down the bracket, up to
- *   a match the viewer has watched;
+ * - a later match one of its sides was sent to by it is kept back too once it has begun, and so
+ *   on down the bracket, up to a match the viewer has watched. With `teams` its slot there shows
+ *   again whom it waits for ("Winner of Semifinal 1", and in `maybe` who that can be); without,
+ *   it names who plays, as any broadcast does;
  * - an event with a result kept back keeps back the places of whoever played in it, the
  *   organiser's own tables, which count every result, and the source's line about it, which
  *   often names the winner; its own count leaves the result out.
@@ -129,12 +152,26 @@ function labelOf(t: Tournament | undefined, m: Match): string {
  * `covers` hides, besides, the results of every match it says, once begun (a live score as well
  * as a final one), except those marked as watched.
  *
+ * `coversEvent` hides the places of the events it says that have no match at hand: one over
+ * for longer than matches are kept has a result all the same.
+ *
+ * `named` are matches that say who plays them all the same: the viewer asked for the names, and
+ * the results that led there stay hidden.
+ *
  * The world given is not changed. Without marks, or with none that reach anything, it comes
  * back as it was.
  */
-export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
+export function veil(
+  given: World,
+  marks: Mark[],
+  covers?: Covers,
+  teams = true,
+  coversEvent?: (t: Tournament) => boolean,
+  named?: ReadonlySet<string>,
+): Veiled {
   const causes = new Map<string, string[]>();
-  if (!marks.length && !covers) return { world, causes };
+  if (!marks.length && !covers) return { world: given, causes };
+  const world = coversEvent ? withoutPlaces(given, coversEvent) : given;
   const direct = world.matches.filter((m) => hides(marks, m, covers));
   if (!direct.length) return { world, causes };
 
@@ -163,8 +200,12 @@ export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
     const known = knocks.get(key);
     if (known !== undefined) return known;
     const format = stageOf(m)?.format;
-    let out = format === "single-elim" || format === "double-elim" || format === "cup";
-    if (format === "rounds") {
+    let out =
+      format === "single-elim" ||
+      format === "double-elim" ||
+      format === "cup" ||
+      played(m).some((x) => x.next);
+    if (!out && format === "rounds") {
       const list = played(m);
       const after = (x: Match, id: string) =>
         list.some(
@@ -185,13 +226,11 @@ export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
     return out;
   };
   // Where a side of a finished match went next: the match its source links, or in a stage that
-  // knocks out and links nothing, the next match it played there.
+  // knocks out, the next match it played there. Sources often link the winner only.
   const nextFor = (m: Match, id: string, won: boolean): Match | undefined => {
-    if (m.next) {
-      const to = won ? m.next.winner : m.next.loser;
-      const f = to ? byId.get(to) : undefined;
-      return f?.sides.some((s) => s.competitorId === id) ? f : undefined;
-    }
+    const to = won ? m.next?.winner : m.next?.loser;
+    const f = to ? byId.get(to) : undefined;
+    if (f?.sides.some((s) => s.competitorId === id)) return f;
     if (!knockout(m)) return undefined;
     return played(m).find(
       (x) => x.scheduledAt > m.scheduledAt && x.sides.some((s) => s.competitorId === id),
@@ -224,7 +263,8 @@ export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
 
   // A match the viewer has watched is shown as it is, and what led to it with it.
   const watched = new Set(marks.filter((k) => k.kind === "match" && k.watched).map((k) => k.id));
-  const sides = new Map<string, Match["sides"]>();
+  /** The slots of later matches that a hidden result filled: by match, from which one. */
+  const slots = new Map<string, Map<number, { from: Match; says: string }>>();
   const queue: Match[] = [];
   for (const m of direct) {
     causes.set(m.id, [m.id]);
@@ -239,15 +279,37 @@ export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
       if (!f || watched.has(f.id)) continue;
       const at = f.sides.findIndex((s) => s.competitorId === id);
       if (at < 0) continue;
-      const list = [...(sides.get(f.id) ?? f.sides)];
-      list[at] = { competitorId: null, placeholder: says };
-      sides.set(f.id, list);
+      if (teams && !named?.has(f.id)) {
+        const filled = slots.get(f.id) ?? new Map<number, { from: Match; says: string }>();
+        filled.set(at, { from: m, says });
+        slots.set(f.id, filled);
+      }
       if (!begun(f)) continue;
       const had = causes.get(f.id);
       causes.set(f.id, [...new Set([...(had ?? []), ...roots])]);
       if (!had) queue.push(f);
     }
   }
+
+  // Everyone who may stand in a slot: both sides of the match before it, or, where one of those
+  // is itself open, whoever may stand there.
+  const mayBe = (m: Match): string[] =>
+    m.sides.flatMap((s, i) => {
+      const slot = slots.get(m.id)?.get(i);
+      return slot ? mayBe(slot.from) : s.competitorId ? [s.competitorId] : [];
+    });
+  const sidesOf = (m: Match): Match["sides"] | undefined => {
+    const open = slots.get(m.id);
+    return (
+      open &&
+      m.sides.map((s, i) => {
+        const slot = open.get(i);
+        return slot
+          ? { competitorId: null, placeholder: slot.says, maybe: [...new Set(mayBe(slot.from))] }
+          : s;
+      })
+    );
+  };
 
   // Whoever played a result kept back, by event: their places there are kept back too.
   const kept = new Map<string, Set<string>>();
@@ -259,11 +321,36 @@ export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
     kept.set(m.tournamentId, set);
   }
 
-  const matches = world.matches.map((m) => {
-    const own = sides.get(m.id);
+  // Lists of who takes part often come in the order they finished, which says it all.
+  const nameOf = new Map(world.competitors.map((c) => [c.id, "handle" in c ? c.handle : c.name]));
+  const byName = (x: string | null | undefined, y: string | null | undefined) =>
+    (nameOf.get(x ?? "") ?? "~").localeCompare(nameOf.get(y ?? "") ?? "~");
+  // Who sits for which team is no result; the teams' own table, which says it, is one.
+  const seats = new Map<string, Map<string, string>>();
+  for (const id of kept.keys()) {
+    const t = events.get(id);
+    const by = new Map<string, string>();
+    for (const s of t?.standings ?? []) if (s.team) by.set(s.competitorId, s.team);
+    for (const team of t?.teams ?? []) for (const p of team.playerIds) by.set(p, team.name);
+    if (by.size) seats.set(id, by);
+  }
+  const matches = world.matches.map((whole) => {
+    const by = whole.teams ? undefined : seats.get(whole.tournamentId);
+    const teamed = by ? whole.sides.map((s) => by.get(s.competitorId ?? "")) : [];
+    const m =
+      teamed.length && teamed.every((x) => x) ? { ...whole, teams: teamed as string[] } : whole;
+    const own = sidesOf(m);
     const hidden = causes.has(m.id);
     if (!own && !hidden) return m;
-    const next = own ? { ...m, sides: own } : m;
+    const sides = own ?? m.sides;
+    const next = {
+      ...m,
+      sides:
+        hidden && begun(m) && sides.length > 2
+          ? [...sides].sort((x, y) => byName(x.competitorId, y.competitorId))
+          : sides,
+    };
+    const white = (m.games.find((g) => g.status === "live") ?? m.games[0])?.firstSide;
     return hidden
       ? {
           ...next,
@@ -272,6 +359,7 @@ export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
           veiled: true,
           // The first game's recordings stay: where it begins says nothing of how it went.
           ...(begun(m) && m.games[0]?.vods?.length ? { replay: m.games[0].vods } : {}),
+          ...(begun(m) && m.bestOf === 1 && white !== undefined ? { firstSide: white } : {}),
         }
       : next;
   });
@@ -280,6 +368,7 @@ export function veil(world: World, marks: Mark[], covers?: Covers): Veiled {
     if (!set) return t;
     return {
       ...t,
+      participantIds: [...t.participantIds].sort(byName),
       placements: t.placements?.map((p) => {
         const ids = p.competitorIds.filter((id) => !set.has(id));
         const withheld = p.competitorIds.length - ids.length;

@@ -144,6 +144,29 @@ export function tableStatuses(
   return out;
 }
 
+/**
+ * Where every team of a table stands once it is played to its end: the first `cut` are through
+ * and the rest are out. Teams level on wins across the cut were parted by tiebreaks that are not
+ * counted here: whoever is seen in what comes next (`went`) is through, and without that nothing
+ * is said of them.
+ */
+export function finalStatuses(
+  rows: readonly { id: string; rank: number }[],
+  cut: number,
+  went: ReadonlySet<string>,
+): Map<string, Status> {
+  const out = new Map<string, Status>();
+  if (cut <= 0) return out;
+  for (const { id, rank } of rows) {
+    const level = rows.filter((r) => r.rank === rank).length;
+    const through = rank + level - 1 <= cut ? true : rank > cut ? false : undefined;
+    const known =
+      through ?? (rows.some((r) => r.rank === rank && went.has(r.id)) ? went.has(id) : undefined);
+    if (known !== undefined) out.set(id, { standing: { kind: known ? "qualified" : "out" } });
+  }
+  return out;
+}
+
 /** A small, repeatable source of chance, so that a page and a test see the same numbers. */
 export function seeded(seed: number): () => number {
   let a = seed >>> 0;
@@ -212,7 +235,8 @@ export interface FilledSlot {
  * Every slot of a board, filled as far as is known. A slot that goes to a place is the team
  * that finished there, once the place is decided; a team listed at the event confirms its slot.
  * Teams listed at the event that no decided place accounts for (a place Kiming has no results
- * for, or a slot filled some other way) take their region's open slots in order.
+ * for, or a slot filled some other way) take their region's open slots; where those
+ * are of several stages, which of them starts where is not known, and nothing is said of it.
  */
 export function fillBoard(
   board: Board,
@@ -236,13 +260,15 @@ export function fillBoard(
     return { slot, team, confirmed, open };
   });
   for (const [region, teams] of listed) {
-    const spare = teams.filter((team) => !taken.has(team));
-    for (const filled of out) {
-      if (filled.team || filled.slot.region !== region) continue;
-      const team = spare.shift();
-      if (!team) break;
-      filled.team = team;
-      filled.confirmed = true;
+    const free = out.filter((f) => !f.team && f.slot.region === region);
+    const mixed = new Set(free.map((f) => f.slot.stage)).size > 1;
+    for (const team of teams) {
+      if (taken.has(team)) continue;
+      const at = free.shift();
+      if (!at) break;
+      if (mixed) at.slot = { ...at.slot, stage: undefined };
+      at.team = team;
+      at.confirmed = true;
       taken.add(team);
     }
   }

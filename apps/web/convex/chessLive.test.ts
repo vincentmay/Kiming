@@ -128,6 +128,113 @@ describe("fed by the games over", () => {
   });
 });
 
+describe("a match of many games", () => {
+  test("gives each game as it ends, once, by the colours of that game", async () => {
+    const t = await live();
+    const players = [player("fide-1", 2700), player("fide-2", 2500)];
+    const match = (winners: (0 | 1 | "draw")[]): Match => ({
+      ...board("title", ["fide-1", "fide-2"], "live"),
+      stageId: "matches",
+      bestOf: 14,
+      // It began longer ago than a game is counted; its games are of these days.
+      scheduledAt: new Date(NOW - 20 * DAY).toISOString(),
+      games: winners.map((winner, i) => ({
+        label: `Game ${i + 1}`,
+        status: "finished",
+        firstSide: i % 2,
+        winner,
+        ref: `r${i + 1}/g${i + 1}`,
+        startedAt: new Date(NOW - (5 - i) * DAY).toISOString(),
+      })),
+    });
+    await store(t, [match([0])], players);
+    await store(t, [match([0, 1])], players);
+    await store(t, [match([0, 1, "draw"])], players);
+    const [a] = await states(t, ["fide-1"]);
+    expect(a?.lists.standard?.games).toBe(3);
+    const k = LIVE.k * 0.5;
+    // Won, lost and drawn against somebody 200 below: 1½ of 3, less than was expected. The
+    // ratings move between the games, so the sum is near this, not on it.
+    expect(a?.lists.standard?.delta).toBeCloseTo(k * (1.5 - 3 * E(200)), -1);
+  });
+
+  const players = [player("fide-1", 2700), player("fide-2", 2500)];
+  /** Round after round of the same two, as one match. */
+  const asMatch = (...labels: string[]): Match => ({
+    ...board("lichess-title", ["fide-1", "fide-2"], "live"),
+    stageId: "matches",
+    bestOf: 4,
+    games: labels.map((label, i) => ({
+      label,
+      status: "finished",
+      firstSide: 0,
+      winner: 0,
+      ref: `r${i + 1}/g${i + 1}`,
+      startedAt: new Date(NOW - (5 - i) * DAY).toISOString(),
+    })),
+  });
+  const listed = (stage: string, rounds: Record<string, string[]>): Tournament => ({
+    ...event(),
+    stages: [
+      {
+        id: stage,
+        name: "",
+        format: "rounds",
+        start: "2026-12-01",
+        end: "2026-12-10",
+        explainer: "",
+        rounds: Object.entries(rounds).map(([id, matchIds]) => ({
+          id,
+          name: id,
+          short: id,
+          matchIds,
+        })),
+      },
+    ],
+  });
+  const games = async (t: T) => (await states(t, ["fide-1"]))[0]?.lists;
+
+  test("its tie-breaks move neither the rating of their speed nor the event's", async () => {
+    const t = await live();
+    await store(t, [asMatch("Game 1", "Tiebreak 1", "Playoff 2", "Armageddon")], players);
+    const lists = await games(t);
+    expect(lists?.standard?.games).toBe(1);
+    expect(lists?.rapid).toBeUndefined();
+    expect(lists?.blitz).toBeUndefined();
+  });
+
+  test("a game counts once when its event turns from boards into matches, or back", async () => {
+    const t = await live();
+    const boards = ["g1", "g2"].map((id) =>
+      board(`lichess-${id}`, ["fide-1", "fide-2"], "finished", 0),
+    );
+    const alone = listed("rounds", { r1: ["lichess-g1"], r2: ["lichess-g2"] });
+    const whole = listed("matches", { r1: ["lichess-title"] });
+    await store(t, boards, players, alone);
+    expect((await games(t))?.standard?.games).toBe(2);
+    // The first look after the turn reads one round, a later one the round before it as well.
+    await store(t, [asMatch("Game 1")], players, whole);
+    await store(t, [asMatch("Game 1", "Game 2", "Game 3")], players, whole);
+    expect((await games(t))?.standard?.games).toBe(3);
+    await store(t, [...boards, board("lichess-g3", ["fide-1", "fide-2"], "finished", 0)], players, {
+      ...alone,
+    });
+    expect((await games(t))?.standard?.games).toBe(3);
+  });
+
+  test("counts where the players were not handed over, being the same as before", async () => {
+    const t = await live();
+    await store(t, [{ ...asMatch(), games: [] }], players);
+    await t.mutation(internal.lichess.store, {
+      tournament: event(),
+      competitors: [],
+      ratings: players.map((p) => ({ id: p.id, value: p.rating!.value })),
+      matches: [asMatch("Game 1")],
+    });
+    expect((await games(t))?.standard?.games).toBe(1);
+  });
+});
+
 describe("the chance of a game", () => {
   test("from the two live ratings, under the live model's name", async () => {
     const t = await live();
@@ -183,8 +290,8 @@ describe("the tables", () => {
     expect(top?.standard.map((p) => p.id)).toEqual(["fide-9", "fide-1", "fide-2"]);
     expect(top?.standard[0]).toMatchObject({ rank: 1, rating: 2790, fide: 2790, games: 0 });
     expect(top?.blitz.map((p) => p.id)).toEqual(["fide-9"]);
-    // Blitz half classical: 2850 and 2790.
-    expect(top?.blitz[0]?.rating).toBe(2820);
+    // Each list by its own: blitz is FIDE's blitz rating, not mixed with classical.
+    expect(top?.blitz[0]?.rating).toBe(2850);
     expect(top?.overall[0]).toMatchObject({
       id: "fide-9",
       rating: Math.round((2790 + 2850 / 4) / 1.25),

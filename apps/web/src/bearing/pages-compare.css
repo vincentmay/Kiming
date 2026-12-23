@@ -83,6 +83,10 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   border: 2px dashed rgb(255 255 255 / 0.4);
   color: rgb(255 255 255 / 0.75);
 }
+/* The side being changed steps back until another is chosen, or it is kept. */
+.bx-cmp-slot[data-changing] > :not(.bx-cmp-chg) {
+  opacity: 0.45;
+}
 .bx .bx-cmp-chg {
   margin-top: 2px;
   min-height: 32px;
@@ -160,8 +164,15 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   letter-spacing: -0.05em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
   text-align: center;
   color: rgb(255 255 255 / 0.62);
+}
+/* Points of hundreds of games, with halves, are five figures wide. */
+@media (max-width: 640px) {
+  .bx-cmp-tally > b[data-long] {
+    font-size: 36px;
+  }
 }
 .bx-cmp-tally > b[data-on] {
   color: #fff;
@@ -194,6 +205,28 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   font-size: 14px;
   font-weight: 700;
   color: var(--soft);
+}
+
+/* Their match being played now, a way to it under the tally. */
+.bx-cmp-now {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  margin: 12px auto 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 750;
+}
+.bx-cmp-now i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 /* A bar shared by the two by their share, each in its colour, draws in the middle. */
@@ -307,6 +340,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   display: grid;
   justify-items: start;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
   white-space: nowrap;
 }
 .bx-cmp-fig[data-end] {
@@ -329,6 +363,8 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 .bx-cmp-fig small {
   font-size: 12px;
   font-weight: 650;
+  font-variant-numeric: normal;
+  --tn: 0;
   color: var(--ink3);
 }
 .bx-cmp-mid {
@@ -340,10 +376,9 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 .bx-cmp-mid > small {
   font-size: 12.5px;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--ink2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-wrap: balance;
 }
 .bx-cmp-sys {
   display: block;
@@ -412,73 +447,48 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   box-shadow: none;
 }
 
-/* The biggest win of each. */
-.bx-cmp-big {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 12px 0 4px;
-  border-top: 1px solid var(--hair);
-}
-.bx-cmp-duel + .bx-cmp-big {
-  margin-top: 0;
-}
-.bx-cmp-big span {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.bx-cmp-big span[data-s="b"] {
-  text-align: right;
-}
-.bx-cmp-big small {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink3);
-}
-.bx-cmp-big b {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-/* Whose it is, as a short bar of their colour over it: a colour as text would not read. */
-.bx-cmp-big span::before {
-  content: "";
-  width: 22px;
-  height: 4px;
-  margin-bottom: 4px;
-  border-radius: 99px;
-  background: var(--ca);
-}
-.bx-cmp-big span[data-s="b"]::before {
-  justify-self: end;
-  background: var(--cb);
-}
-.bx-cmp-big em {
-  font-style: normal;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* ---- Drawings ---- */
 
-.bx-cmp-tl,
-.bx-cmp-run {
+.bx-cmp-tl {
   width: 100%;
+  position: relative;
 }
-.bx-cmp-tl svg,
-.bx-cmp-run svg {
+.bx-cmp-tl svg {
   display: block;
   overflow: visible;
+  touch-action: pan-y;
+}
+.bx-cmp-tip {
+  position: absolute;
+  top: -8px;
+  left: calc(var(--at) * 100%);
+  translate: calc(var(--at) * -100%) -100%;
+  display: inline-flex;
+  gap: 10px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.bx-cmp-tip b {
+  font-weight: 800;
 }
 .bx-cmp-axis {
   stroke: var(--edge);
   stroke-width: 1.5;
+}
+.bx .bx-cmp-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-style: normal;
+  font-weight: 750;
+  color: var(--ink);
 }
 .bx-cmp-axis[data-dash] {
   stroke-dasharray: 3 4;
@@ -487,20 +497,6 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   fill: var(--ink3);
   font-size: 11px;
   font-weight: 700;
-}
-.bx-cmp-who {
-  font-size: 11.5px;
-  font-weight: 800;
-}
-.bx-cmp-who {
-  fill: var(--ink2);
-}
-.bx-cmp-end {
-  fill: var(--ink);
-}
-.bx-cmp-end {
-  font-size: 12.5px;
-  font-weight: 800;
 }
 .bx-cmp-dot[data-s="a"] {
   fill: var(--ca);
@@ -542,7 +538,14 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   transition: background-color 0.15s;
 }
 .bx-cmp-mr + .bx-cmp-mr {
-  box-shadow: 0 -1px 0 var(--hair);
+  position: relative;
+}
+.bx-cmp-mr + .bx-cmp-mr::before {
+  content: "";
+  position: absolute;
+  inset: -1px 10px auto;
+  height: 1px;
+  background: var(--hair);
 }
 @media (hover: hover) {
   .bx a.bx-cmp-mr:hover {
@@ -584,11 +587,12 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 /* The score of a meeting, each figure in its side's colour, the winner's named under it. */
 .bx-cmp-ms {
   display: grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: 1fr minmax(18px, auto) auto minmax(18px, auto);
   align-items: baseline;
   justify-items: center;
   column-gap: 4px;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-cmp-ms b {
   font-size: 19px;
@@ -617,8 +621,12 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   font-style: normal;
   color: var(--ink3);
 }
+.bx-cmp-ms b:first-child {
+  grid-column: 2;
+}
 .bx-cmp-ms small {
   grid-column: 1 / -1;
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -644,6 +652,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   gap: 8px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-cmp-lg[data-s="b"] {
   flex-direction: row-reverse;
@@ -717,6 +726,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   font-size: 12.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
   color: var(--ink2);
 }
 .bx-cmp-lp small[data-p] {
@@ -736,6 +746,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 /* Events both played: each one's outcome outside, the event between. */
 .bx .bx-cmp-ev {
   display: grid;
+  width: 100%;
   grid-template-columns: 76px minmax(0, 1fr) 76px;
   align-items: center;
   gap: 10px;
@@ -747,12 +758,12 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   border-top: 1px solid var(--hair);
 }
 @media (hover: hover) {
-  .bx a.bx-cmp-ev:hover .bx-cmp-en b {
+  .bx .bx-cmp-ev:hover .bx-cmp-en b {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 }
-.bx a.bx-cmp-ev:active {
+.bx .bx-cmp-ev:active {
   opacity: 0.6;
 }
 .bx-cmp-en {
@@ -774,12 +785,14 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 .bx-cmp-eo {
   display: grid;
   justify-items: start;
-  white-space: nowrap;
+  min-width: 0;
 }
 .bx-cmp-eo[data-end] {
   justify-items: end;
+  text-align: right;
 }
 .bx-cmp-eo b {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -791,6 +804,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   color: var(--accent);
 }
 .bx-cmp-eo small {
+  line-height: 1.25;
   font-size: 11.5px;
   font-weight: 650;
   color: var(--ink3);
@@ -820,6 +834,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   font-weight: 700;
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 
 /* Organisations: each game a row, the two teams outside, their places between. */
@@ -882,6 +897,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   align-items: baseline;
   gap: 10px;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-cmp-ogm b {
   font-size: 15px;
@@ -917,7 +933,14 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   transition: background-color 0.15s;
 }
 .bx-cmp-cup + .bx-cmp-cup {
-  border-top: 1px solid var(--hair);
+  position: relative;
+}
+.bx-cmp-cup + .bx-cmp-cup::before {
+  content: "";
+  position: absolute;
+  inset: -1px 10px auto;
+  height: 1px;
+  background: var(--hair);
 }
 @media (hover: hover) {
   .bx a.bx-cmp-cup:hover {
@@ -990,7 +1013,14 @@ label.bx-cmp-slot:active .bx-cmp-empty {
     transform 0.15s var(--out);
 }
 .bx-cmp-opt + .bx-cmp-opt {
-  box-shadow: 0 -1px 0 var(--hair);
+  position: relative;
+}
+.bx-cmp-opt + .bx-cmp-opt::before {
+  content: "";
+  position: absolute;
+  inset: -1px 10px auto;
+  height: 1px;
+  background: var(--hair);
 }
 .bx-cmp-opt > span {
   display: grid;
@@ -1013,7 +1043,8 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   text-overflow: ellipsis;
 }
 @media (hover: hover) {
-  .bx .bx-cmp-opt:hover {
+  .bx .bx-cmp-opt:hover,
+  .bx .bx-cmp-opt[data-at] {
     background: var(--hover);
     color: var(--accent);
   }
@@ -1024,6 +1055,35 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 }
 .bx .bx-cmp-opt:focus-visible {
   outline-offset: -2px;
+}
+
+/* What the rows that follow are: followed, met lately, the first places of a rating. */
+.bx-cmp-grp {
+  margin: 0;
+  padding: 12px 12px 4px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx-cmp-grp ~ .bx-cmp-grp {
+  margin-top: 4px;
+  border-top: 1px solid var(--hair);
+}
+.bx-cmp-grp + .bx-cmp-opt {
+  box-shadow: none;
+}
+
+/* Kiming's chance between the two: one bar shared by both, a draw in the middle. */
+.bx-cmp-odds .bx-cmp-mid > small {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  white-space: normal;
+  overflow: visible;
+}
+.bx-cmp-odds .bx-cmp-split i[data-s="d"] {
+  background: var(--edge);
 }
 
 /* ---- Wide ---- */
@@ -1046,4 +1106,35 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   .bx-cmp-swap {
     margin-top: 26px;
   }
+}
+
+/* Ten results a side fit a phone: smaller marks, and a second line where they still do not. */
+@media (max-width: 899.98px) {
+  .bx-cmp-form > span {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .bx-cmp-form > span[data-s="a"] {
+    flex-wrap: wrap-reverse;
+  }
+  .bx-cmp-form i {
+    width: 8px;
+    height: 8px;
+  }
+  .bx-cmp-form > small {
+    max-width: 72px;
+    text-align: center;
+    line-height: 1.2;
+  }
+}
+/* An event known from its results alone: its name, and when. */
+.bx-cmp-en > span {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.bx-cmp-en small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink3);
 }

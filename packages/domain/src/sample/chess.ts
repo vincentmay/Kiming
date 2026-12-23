@@ -270,7 +270,7 @@ export function buildChess() {
         start: "2026-11-10",
         end: "2026-11-16",
         explainer:
-          "Eight players each play everyone once: seven rounds of classical chess. A win is one point, a draw half. Ties are split by Sonneborn–Berger, which rewards points taken from stronger finishers.",
+          "Eight players each play everyone once: seven rounds of classical chess. A win is one point, a draw half.",
         rounds,
       },
     ],

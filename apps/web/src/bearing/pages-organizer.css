@@ -51,6 +51,12 @@
 .bx-hz-where .bx-flag {
   margin-right: 0;
 }
+/* On a phone the flag says where. */
+@media (max-width: 640px) {
+  .bx-hz-where > .bx-flag + span {
+    display: none;
+  }
+}
 
 .bx-hz-out {
   display: grid;
@@ -63,6 +69,7 @@
   font-weight: 700;
   color: var(--ink3);
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 .bx-hz-win {
   display: inline-flex;
@@ -88,38 +95,6 @@
   font-size: 13px;
   font-weight: 800;
   color: var(--accent);
-}
-
-/* The facts: where, since when, whose, its site. */
-.bx-hz-facts {
-  margin-top: 26px;
-}
-.bx .bx-hz-facts > .bx-e-li {
-  margin: 0 -10px;
-  padding: 12px 10px;
-  border-top: 0;
-  border-radius: 16px;
-}
-/* The line between two facts is flat from end to end, inside the rows' padding. */
-.bx .bx-hz-facts > .bx-e-li + .bx-e-li {
-  background-image: linear-gradient(var(--hair), var(--hair));
-  background-size: calc(100% - 20px) 1px;
-  background-position: 50% 0;
-  background-repeat: no-repeat;
-}
-.bx .bx-hz-facts > a.bx-e-li {
-  transition: background-color 0.2s;
-}
-@media (hover: hover) {
-  .bx .bx-hz-facts > a.bx-e-li:hover {
-    background-color: var(--hover);
-  }
-}
-.bx-hz-facts .bx-e-ico .bx-flag {
-  margin: 0;
-}
-.bx-hz-out-i {
-  color: var(--ink3);
 }
 
 /* Who won the most: a card each, two abreast. */
@@ -155,9 +130,8 @@
 }
 .bx-hz-champ > span:nth-child(2) > b {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  text-wrap: balance;
   font-size: 15px;
   font-weight: 750;
 }
@@ -175,10 +149,33 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  --tn: 1;
 }
 
 .bx-hz-none {
   margin: 26px 6px;
   color: var(--ink2);
   font-weight: 600;
+}
+.bx .bx-hz-more {
+  margin: 14px 4px 0;
+}
+/* On a phone who won stands under the event, whose name keeps the row's width. */
+@media (max-width: 640px) {
+  .bx-pp-li.bx-hz-ev {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .bx-hz-out {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+  }
+  .bx-hz-out:empty {
+    display: none;
+  }
+  .bx-hz-win {
+    max-width: 100%;
+  }
 }

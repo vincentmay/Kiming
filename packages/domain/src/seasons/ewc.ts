@@ -62,10 +62,10 @@ const CLUBS_2026: ClubRules = {
   source: WIKI,
   // The twenty-five events, in the order they finished (Wikipedia's calendar).
   events: [
-    { name: "Valorant" },
+    { name: "Valorant", game: "valorant" },
     { name: "Apex Legends" },
     { name: "Fatal Fury" },
-    { name: "Dota 2" },
+    { name: "Dota 2", game: "dota2" },
     { name: "League of Legends", game: "lol" },
     { name: "MLBB Women" },
     { name: "Free Fire" },
@@ -80,7 +80,7 @@ const CLUBS_2026: ClubRules = {
     { name: "Tekken 8" },
     { name: "Black Ops 7" },
     { name: "Chess", game: "chess" },
-    { name: "Rainbow Six Siege" },
+    { name: "Rainbow Six Siege", game: "r6siege" },
     { name: "PUBG Mobile" },
     { name: "Rocket League", game: "rocket-league" },
     { name: "CrossFire" },
@@ -139,6 +139,14 @@ export const EWC_SEASONS: Season[] = [
         leads: [],
         source: "https://lol.fandom.com/wiki/Esports_World_Cup_2026",
       },
+      game("valorant", "Valorant", "valorant", ["2026-07-02", "2026-07-12"], {
+        events: ["ps-serie-10741"],
+        source: WIKI,
+      }),
+      game("dota2", "Dota 2", "dota2", ["2026-07-07", "2026-07-19"], {
+        events: ["ps-serie-10728"],
+        source: WIKI,
+      }),
       {
         key: "lol",
         name: "League of Legends",
@@ -151,6 +159,10 @@ export const EWC_SEASONS: Season[] = [
         leads: clubLeads(),
         source: "https://en.wikipedia.org/wiki/2026_Esports_World_Cup_–_League_of_Legends",
       },
+      game("r6siege", "Rainbow Six Siege", "r6siege", ["2026-08-04", "2026-08-15"], {
+        events: ["ps-serie-10826"],
+        source: WIKI,
+      }),
       game("chess", "Chess", "chess", ["2026-08-11", "2026-08-15"]),
       game("rocket-league", "Rocket League", "rocket-league", ["2026-08-12", "2026-08-16"], {
         events: ["ps-serie-10850"],
@@ -161,11 +173,6 @@ export const EWC_SEASONS: Season[] = [
       }),
     ],
     clubs: CLUBS_2026,
-    unknown: [
-      "Trackmania: Kiming has no source for its results.",
-      "Chess: a player's club comes from Wikidata and Kiming's own list of who played for whom; a player found in neither adds no club points.",
-      "Twenty of the twenty-five events are of games Kiming does not follow; their points are not counted here.",
-    ],
     rules: WIKI,
   },
   {

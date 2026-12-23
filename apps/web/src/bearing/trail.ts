@@ -28,9 +28,21 @@ function step(state: unknown): number {
   return typeof index === "number" ? index : 0;
 }
 
+/** An address as a page of its own: the Multi-view of one event is another than that of all. */
+function usePlace(): string {
+  return useRouterState({
+    select: ({ location }) => {
+      const e = (location.search as { e?: unknown }).e;
+      return location.pathname === "/watch" && typeof e === "string"
+        ? `/watch?e=${encodeURIComponent(e)}`
+        : location.pathname;
+    },
+  });
+}
+
 /** Called once by the frame: note the address of every step as it is shown. */
 export function useTrail() {
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  const path = usePlace();
   const index = useRouterState({ select: (s) => step(s.location.state) });
   useEffect(() => {
     trail[index] = path;
@@ -44,7 +56,7 @@ export function useTrail() {
 
 /** The address one step back, if that step was inside Bearing. */
 export function usePrevious(): string | undefined {
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  const path = usePlace();
   const index = useRouterState({ select: (s) => step(s.location.state) });
   const before = index > 0 ? trail[index - 1] : undefined;
   return before && before !== path ? before : undefined;
@@ -55,7 +67,6 @@ const TABS: Record<string, string> = {
   "/schedule": "Schedule",
   "/rankings": "Rankings",
   "/following": "Following",
-  "/following/add": "Follow more",
   "/search": "Search",
   "/settings": "Settings",
   "/watch": "Multi-view",
@@ -66,7 +77,7 @@ const TABS: Record<string, string> = {
 
 /** What a page is called on the button that leads back to it. */
 export function nameOf(atlas: Atlas, path: string): string {
-  const tab = TABS[path];
+  const tab = TABS[path.split("?")[0]!];
   if (tab) return tab;
   const [, kind, raw] = path.split("/");
   const id = raw ? decodeURIComponent(raw) : "";
@@ -83,7 +94,7 @@ export function nameOf(atlas: Atlas, path: string): string {
   }
   if (kind === "eras") {
     const game = atlas.world.disciplines.find((d) => d.id === id);
-    return game ? `${game.short} eras` : "Eras";
+    return game ? `${game.short} history` : "History";
   }
   if (kind === "org") return orgById(atlas, id)?.name ?? "Back";
   if (kind === "settings") return "Settings";
@@ -92,7 +103,7 @@ export function nameOf(atlas: Atlas, path: string): string {
     if (!match) return "Back";
     const names = match.sides.flatMap((s) => (s.competitorId ? [s.competitorId] : []));
     return names.length === 2
-      ? names.map((n) => plainName(atlas, n)).join(" v ")
+      ? names.map((n) => plainName(atlas, n)).join(" vs ")
       : atlas.tournamentOf(match).short;
   }
   return "Back";

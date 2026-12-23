@@ -1,13 +1,23 @@
-import { type KeyboardEvent, type PointerEvent, useId, useMemo, useRef, useState } from "react";
-import type { HistoryPoint, TeamPeak } from "../lib/rating-history";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useLocation } from "@tanstack/react-router";
+import type { HistoryPoint } from "../lib/rating-history";
+import { useKeptValue } from "./rows";
 import { Segmented } from "./ui";
 
 /**
  * A team's Kiming rating over its whole history (RATINGS-V2.md §9.3): the rating as it was
  * shown then, with the stretch it may be off as a band, every year from its first series. A
  * stretch without results is drawn dashed. The best year (its peak, as known now) is a soft
- * column behind the line. What is pointed at, touched or reached by keyboard is read out above:
- * the day, the rating, and its two parts.
+ * column behind the line. Above it stands the rating now, and how far it has come; what is pointed
+ * at, touched or reached by keyboard takes its place: that day's rating, and its two parts.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -57,20 +67,26 @@ function ticks(lo: number, hi: number): number[] {
 
 export function RatingChart({
   points: all,
-  peak,
   now,
 }: {
   points: readonly HistoryPoint[];
-  peak?: TeamPeak;
   now: number;
 }) {
   const years = all.length ? (now - all[0]!.at) / YEAR : 0;
-  const spans: { value: Span; label: string }[] = [
-    { value: "1y", label: "1 year" },
-    ...(years > 2 ? [{ value: "5y" as const, label: "5 years" }] : []),
-    { value: "all", label: years > 1 ? `All ${Math.ceil(years)}` : "All" },
-  ];
-  const [span, setSpan] = useState<Span>("all");
+  // Under a year there is nothing to choose: everything is the last year.
+  const spans: { value: Span; label: string }[] =
+    years > 1.1
+      ? [
+          { value: "1y", label: "1 year" },
+          ...(years > 5.5 ? [{ value: "5y" as const, label: "5 years" }] : []),
+          { value: "all", label: "All" },
+        ]
+      : [];
+  // Not chosen yet is no choice: the years arrive after the page, and the chart opens on the last.
+  // Kept for the way back to the page.
+  const page = useLocation({ select: (l) => l.pathname });
+  const [picked, setSpan] = useKeptValue<Span | undefined>(`span:${page}`, () => undefined);
+  const span = spans.length ? (picked ?? "1y") : "all";
   const shown = useMemo(() => {
     const from = span === "1y" ? now - YEAR : span === "5y" ? now - 5 * YEAR : -Infinity;
     return thin(
@@ -81,6 +97,17 @@ export function RatingChart({
   const [at, setAt] = useState<number | undefined>(undefined);
   const box = useRef<SVGSVGElement>(null);
   const clip = useId();
+  // A finger leaves the chart by touching something else: the number is today's again.
+  const held = at !== undefined;
+  useEffect(() => {
+    if (!held) return;
+    const off = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "mouse" && !box.current?.contains(event.target as Node))
+        setAt(undefined);
+    };
+    document.addEventListener("pointerdown", off);
+    return () => document.removeEventListener("pointerdown", off);
+  }, [held]);
   if (shown.length < 2) return null;
 
   const w = 640;
@@ -158,21 +185,32 @@ export function RatingChart({
     <figure className="bx-rc">
       <div className="bx-rc-top">
         <p className="bx-rc-read" aria-live="polite">
-          <span>{DAY_FMT.format(cur.at)}</span>
-          <b>{cur.rating}</b>
-          <small>±{cur.deviation}</small>
-          {cur.smoother !== undefined ? (
-            <span className="bx-rc-parts">
-              <span>
-                Teams <b>{cur.smoother}</b>
-              </span>
-              {cur.elo !== undefined ? (
+          <span className="bx-kr-now">
+            <b>{cur.rating}</b>
+            <small aria-label={`give or take ${cur.deviation}`}>±{cur.deviation}</small>
+          </span>
+          {at === undefined ? (
+            <span className="bx-rc-since">
+              <b data-up={change > 0 ? "" : undefined}>
+                {change > 0 ? `+${change}` : change < 0 ? `−${-change}` : "±0"}
+              </b>{" "}
+              since {DAY_FMT.format(t0)}
+            </span>
+          ) : (
+            <span className="bx-rc-since">
+              {DAY_FMT.format(cur.at)}
+              {cur.smoother !== undefined ? (
                 <span>
-                  Players <b>{cur.elo}</b>
+                  as a team <b>{cur.smoother}</b>
+                </span>
+              ) : null}
+              {cur.smoother !== undefined && cur.elo !== undefined ? (
+                <span>
+                  its players <b>{cur.elo}</b>
                 </span>
               ) : null}
             </span>
-          ) : null}
+          )}
         </p>
         {spans.length > 1 ? (
           <Segmented
@@ -206,15 +244,6 @@ export function RatingChart({
             {levels.map((v) => (
               <line key={v} x1={0} x2={w} y1={y(v)} y2={y(v)} className="bx-rc-grid" />
             ))}
-            {peak && peak.to >= t0 && peak.from <= t1 ? (
-              <rect
-                className="bx-rc-peak"
-                x={x(Math.max(t0, peak.from))}
-                width={Math.max(2, x(Math.min(t1, peak.to)) - x(Math.max(t0, peak.from)))}
-                y={0}
-                height={h}
-              />
-            ) : null}
             {runs.map((run) => (
               <polygon key={run[0]!.at} points={band(run)} className="bx-rc-band" />
             ))}
@@ -258,12 +287,6 @@ export function RatingChart({
           </span>
         ))}
       </div>
-      <figcaption className="bx-rc-cap">
-        <span>{DAY_FMT.format(t0)}</span>
-        <b data-up={change > 0 ? "" : undefined}>
-          {change > 0 ? `+${change}` : change < 0 ? `−${-change}` : "±0"}
-        </b>
-      </figcaption>
     </figure>
   );
 }

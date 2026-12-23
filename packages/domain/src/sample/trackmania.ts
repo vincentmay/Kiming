@@ -161,7 +161,7 @@ export function buildTrackmania() {
         start: "2026-11-15",
         end: "2026-11-16",
         explainer:
-          "Four players race each match on the same track. Every round awards points by finishing position: 10, 6, 4 and 3. Reach 60 points, then win one more round to win the match. The top two in each match advance.",
+          "Four players race each match on the same track. Every round awards points by finishing position: 10, 6, 4 and 3. The first to win a round while holding 60 points or more wins the match; the top two of each match go through.",
         rules: { advancePerMatch: 2 },
         rounds: [
           {

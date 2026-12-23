@@ -1,11 +1,14 @@
 import "./pages-rank.css";
-import { type Speed, SPEEDS, isActive, liveRating, overallRating } from "@bearing/domain/predict";
-import { useChessLive } from "../lib/live-rating";
+import { type Speed, SPEEDS, isActive, overallRating, ownLive } from "@bearing/domain/predict";
+import { useChessLive, useChessLiveTop } from "../lib/live-rating";
 import { useFidePlayer } from "../lib/fide";
+import { withheldOf } from "../lib/later";
+import { useAtlas } from "../lib/world";
+import { AboutRatings } from "./about-ratings";
 
 /**
- * A chess player's ratings side by side (RATINGS-V2.md §8.3, §8.6–8.7): FIDE's three lists as
- * FIDE's, and beside each Kiming's live rating, with Kiming's change since; then Kiming's
+ * A chess player's ratings side by side (RATINGS-V2.md §8.3, §8.6–8.7): FIDE's three lists, and
+ * where games since have moved one, Kiming's live rating with FIDE's under it; then Kiming's
  * overall view. A control the player has not played in for a year says since when, its rating
  * kept, as FIDE keeps it.
  */
@@ -26,14 +29,15 @@ export function LiveChange({ change }: { change: number }) {
   );
 }
 
-const LABEL: Record<Speed, string> = { standard: "Standard", rapid: "Rapid", blitz: "Blitz" };
+const LABEL: Record<Speed, string> = { standard: "Classical", rapid: "Rapid", blitz: "Blitz" };
 const MONTH = new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" });
 
-export function ChessRatings({ id, now }: { id: string; now: number }) {
+function useSpeeds(id: string, now: number) {
   const { states, loading } = useChessLive([id]);
   // FIDE's own three, by way of Lichess, for a player with a FIDE number.
   const { player: fide } = useFidePlayer(id);
-  if (loading) return null;
+  // A live rating moves with every round: not shown while a result of theirs is kept back.
+  const kept = withheldOf(useAtlas()).has(id);
   const state = states.get(id) ?? {};
   const listed: Partial<Record<Speed, number>> = {};
   for (const r of fide?.ratings ?? []) {
@@ -43,52 +47,95 @@ export function ChessRatings({ id, now }: { id: string; now: number }) {
   const rows = SPEEDS.flatMap((speed) => {
     const list = state[speed];
     const fideValue = listed[speed] ?? list?.base;
-    const live = list ? liveRating(state, speed) : undefined;
+    const live = kept ? undefined : ownLive(state, speed);
     if (fideValue === undefined && live === undefined) return [];
     const idle = list && !isActive(list, now);
     return [
-      { speed, fideValue, live, change: list ? Math.round(list.delta) : 0, idle, last: list?.last },
+      {
+        speed,
+        fideValue,
+        live,
+        change: live !== undefined && fideValue !== undefined ? Math.round(live - fideValue) : 0,
+        idle,
+        last: list?.last,
+      },
     ];
   });
-  // Nothing Kiming rates: FIDE's ratings stand in the card above already.
-  if (!rows.some((r) => r.live !== undefined)) return null;
-  const overall = overallRating(state, now);
+  // The top card says the first of FIDE's; with no more than that there is nothing to add.
+  const lives = rows.some((r) => r.live !== undefined);
+  return { rows, lives, state, kept, loading, shown: loading || lives || rows.length > 1 };
+}
+
+/** Whether a player's ratings have a strip of their own, under the top card. */
+export const useRatingStrip = (id: string, now: number) => useSpeeds(id, now).shown;
+
+export function ChessRatings({ id, now }: { id: string; now: number }) {
+  const { rows, state, kept, loading, shown } = useSpeeds(id, now);
+  // The place in Kiming's live tables, which the Rankings tab opens on: not FIDE's place.
+  const top = useChessLiveTop(true);
+  const placeIn = (table: Speed | "overall") => {
+    const rank = kept ? undefined : top?.[table].find((p) => p.id === id)?.rank;
+    return rank ? `#${rank}` : "";
+  };
+  if (!shown) return null;
+  // The place it will take, so that what stands under it does not move when it comes.
+  if (loading)
+    return (
+      <>
+        <h2 className="bx-h2">Ratings</h2>
+        <div className="bx-panel bx-crt-wait" aria-busy />
+      </>
+    );
+  // Over the controls they are active in: with one there is nothing to put together.
+  const active = SPEEDS.filter((speed) => isActive(state[speed], now)).length;
+  const overall = kept || active < 2 ? undefined : overallRating(state, now);
   return (
     <>
-      <h2 className="bx-h2">Ratings</h2>
-      <div className="bx-panel bx-crt" role="table" aria-label="Ratings">
-        <div className="bx-crt-row bx-crt-head" role="row">
-          <span role="columnheader" />
-          <span role="columnheader">FIDE</span>
-          <span role="columnheader">Kiming live</span>
-        </div>
-        {rows.map((r) => (
-          <div key={r.speed} className="bx-crt-row" role="row" data-idle={r.idle ? "" : undefined}>
-            <span role="rowheader" className="bx-crt-k">
-              <b>{LABEL[r.speed]}</b>
-              {r.idle ? (
-                <small>{r.last ? `Inactive since ${MONTH.format(r.last)}` : "Inactive"}</small>
-              ) : null}
-            </span>
-            <span role="cell">{r.fideValue ?? "–"}</span>
-            <span role="cell" className="bx-crt-live">
-              <span>
-                {r.live !== undefined ? Math.round(r.live) : "–"}
-                {r.change && !r.idle ? <LiveChange change={r.change} /> : null}
-              </span>
-            </span>
-          </div>
-        ))}
+      <h2 className="bx-h2">
+        <span className="bx-rr-h">
+          Ratings
+          <AboutRatings topic="chess" />
+        </span>
+      </h2>
+      <dl className="bx-panel bx-crt">
+        {rows.map((r) => {
+          const since = r.idle ? 0 : r.change;
+          return (
+            <div key={r.speed} data-idle={r.idle ? "" : undefined}>
+              <dt>{LABEL[r.speed]}</dt>
+              <dd>
+                <b>{since ? Math.round(r.live!) : (r.fideValue ?? Math.round(r.live!))}</b>
+                {since ? <LiveChange change={since} /> : null}
+              </dd>
+              <dd>
+                {r.idle
+                  ? r.last
+                    ? `Inactive since ${MONTH.format(r.last)}`
+                    : "Inactive"
+                  : since
+                    ? `${["Live", placeIn(r.speed)].filter(Boolean).join(" ")}, FIDE's list ${r.fideValue}`
+                    : r.fideValue !== undefined
+                      ? placeIn(r.speed)
+                        ? `FIDE rating, live ${placeIn(r.speed)}`
+                        : "FIDE rating"
+                      : ["Live", placeIn(r.speed)].filter(Boolean).join(" ")}
+              </dd>
+            </div>
+          );
+        })}
         {overall !== undefined ? (
-          <div className="bx-crt-row bx-crt-all" role="row">
-            <b role="rowheader">Overall</b>
-            <span role="cell" />
-            <span role="cell" className="bx-crt-live">
-              <span>{Math.round(overall)}</span>
-            </span>
+          <div>
+            <dt>Overall</dt>
+            <dd>
+              <b>{Math.round(overall)}</b>
+            </dd>
+            <dd>
+              {["Kiming", placeIn("overall")].filter(Boolean).join(" ")},{" "}
+              {active === 3 ? "all three" : "both active"} together
+            </dd>
           </div>
         ) : null}
-      </div>
+      </dl>
     </>
   );
 }

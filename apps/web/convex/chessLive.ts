@@ -67,10 +67,18 @@ const INDEX: Record<LiveView, "by_standard" | "by_rapid" | "by_blitz" | "by_over
   overall: "by_overall",
 };
 
+/** The names of the games that decide a level match, played quicker than those before them. */
+const DECIDER = /armageddon|tie-?break|play-?off|sudden death/i;
+/** A game whose name says it was played at another speed than the event's. */
+const otherSpeed = (label: string, speed: LiveGame["speed"]) =>
+  DECIDER.test(label) || (/blitz|bullet|rapid/i.test(label) && speedOf(label) !== speed);
+
 /**
- * The game a match's row now counts for the live rating, or nothing: a single game of chess
- * whose row has just said it is over (or was first written over), between two FIDE players, at
- * an event over the board, with at least one FIDE rating, played in the last two weeks.
+ * The games a match's row now counts for the live rating: those it has just said are over (or
+ * was first written with), between two FIDE players, at an event over the board, with at least
+ * one FIDE rating, played in the last two weeks. A round's board is one game; a match of many
+ * games (for the world title) is one row, and gives each of its games as it ends. Its tie-breaks
+ * do not count: the broadcast gives the players' ratings at the event's own speed alone.
  */
 export function fedOf(
   before: MatchDoc | undefined,
@@ -78,32 +86,41 @@ export function fedOf(
   event: Event,
   ratings: ReadonlyMap<string, number>,
   now: number,
-): LiveGame | undefined {
-  if (event.discipline !== "chess" || !isBoard(after)) return undefined;
-  if (isOnlineEvent(`${event.name} ${event.series ?? ""}`)) return undefined;
-  if (before && endOf(before)) return undefined;
-  const end = endOf(after);
-  if (!end) return undefined;
-  const at = Date.parse(after.scheduledAt);
-  if (!Number.isFinite(at) || now - at > RECENT) return undefined;
+): LiveGame[] {
+  if (event.discipline !== "chess" || after.sides.length !== 2 || after.withdrawn) return [];
+  if (isOnlineEvent(`${event.name} ${event.series ?? ""}`)) return [];
   const ids = after.sides.map((s) => s.competitorId);
-  if (!isFideId(ids[0]) || !isFideId(ids[1]) || ids[0] === ids[1]) return undefined;
-  const white = after.games[0]?.firstSide === 1 ? 1 : 0;
-  const [w, b] = white === 0 ? [ids[0]!, ids[1]!] : [ids[1]!, ids[0]!];
-  const whiteRating = ratings.get(w);
-  const blackRating = ratings.get(b);
-  if (whiteRating === undefined && blackRating === undefined) return undefined;
-  // The first side's end, from White's side.
-  const first = end === "win" ? 1 : end === "loss" ? 0 : 0.5;
-  return {
-    white: w,
-    black: b,
-    whiteRating,
-    blackRating,
-    speed: speedOf(event.name, event.timeControl?.speed),
-    score: white === 0 ? first : 1 - first,
-    at,
-  };
+  if (!isFideId(ids[0]) || !isFideId(ids[1]) || ids[0] === ids[1]) return [];
+  const alone = isBoard(after);
+  if (alone && (!endOf(after) || (before && endOf(before)))) return [];
+  const speed = speedOf(event.name, event.timeControl?.speed);
+  // A match's games are known by where the source keeps them, which a later one does not move.
+  const had = new Set(
+    (before?.games ?? []).flatMap((g) => (g.ref && g.winner !== undefined ? [g.ref] : [])),
+  );
+  return after.games.flatMap((g): LiveGame[] => {
+    if (g.winner === undefined || g.status !== "finished" || g.detail === "Forfeit") return [];
+    if (!alone && (!g.ref || had.has(g.ref))) return [];
+    if (!alone && otherSpeed(g.label, speed)) return [];
+    const at = Date.parse((alone ? undefined : g.startedAt) ?? after.scheduledAt);
+    if (!Number.isFinite(at) || now - at > RECENT) return [];
+    const white = g.firstSide === 1 ? 1 : 0;
+    const [w, b] = white === 0 ? [ids[0]!, ids[1]!] : [ids[1]!, ids[0]!];
+    const whiteRating = ratings.get(w);
+    const blackRating = ratings.get(b);
+    if (whiteRating === undefined && blackRating === undefined) return [];
+    return [
+      {
+        white: w,
+        black: b,
+        whiteRating,
+        blackRating,
+        speed,
+        score: g.winner === "draw" ? 0.5 : g.winner === white ? 1 : 0,
+        at,
+      },
+    ];
+  });
 }
 
 /** The FIDE rating each player of a broadcast was given in it. */
@@ -221,7 +238,15 @@ async function moveTables(
   const docs = new Map(who.map((c) => [c.id, c]));
   const players: Player[] = [];
   for (const id of on) {
-    const p = known.get(id) ?? playerOf(docs.get(id), id);
+    let p = known.get(id) ?? playerOf(docs.get(id), id);
+    if (!p) {
+      // New to the tables, in a broadcast whose players were the same as at the last read.
+      const c = await ctx.db
+        .query("competitors")
+        .withIndex("by_key", (q) => q.eq("key", id))
+        .first();
+      p = playerOf(c?.doc, id);
+    }
     if (p) players.push(p);
   }
   const doc = { ...next, players };

@@ -1,4 +1,4 @@
-import { type Atlas, tournamentStatus } from "../derive.ts";
+import { type Atlas, lastDayOf, tournamentStatus } from "../derive.ts";
 import { type Pool, readEvent } from "../format.ts";
 import type { Tournament } from "../model.ts";
 import {
@@ -8,6 +8,7 @@ import {
   type TableLine,
   cutOf,
   fillBoard,
+  finalStatuses,
   leadsOf,
   ordinalOf,
   tableStatuses,
@@ -87,6 +88,10 @@ const day = (text: string) => Date.parse(`${text.slice(0, 10)}T12:00:00Z`);
 /** How far a source's days for a step may stray from the rules' before it is another step. */
 const SLACK = 3 * DAY;
 
+/** Whether an event is of a season's league: the LCK's second division has a season of its own. */
+const ofLeague = (season: Season, t: Pick<Tournament, "name" | "series">) =>
+  !season.league || season.league.test(t.name) || season.league.test(t.series ?? "");
+
 /** The step whose words a name carries and whose days the given days fall in the most. */
 function bestStep(
   t: Pick<Tournament, "id" | "discipline" | "name" | "series">,
@@ -99,8 +104,7 @@ function bestStep(
   let best: { mark: SeasonMark; overlap: number } | undefined;
   for (const season of seasons) {
     if (season.game !== "multi" && season.game !== t.discipline) continue;
-    if (season.league && !season.league.test(t.name) && !season.league.test(t.series ?? ""))
-      continue;
+    if (!ofLeague(season, t)) continue;
     for (const step of season.steps) {
       // A league's view of an international event is not where the event itself is marked.
       if (step.ref || (step.game ?? season.game) !== t.discipline) continue;
@@ -146,6 +150,21 @@ export function placeEvent(
   return whole ?? parts[0]?.mark;
 }
 
+/** Which stages of an event count on in which other's table, as its season's steps say. */
+export function carriedInto(
+  t: Pick<Tournament, "season">,
+  season: Season | undefined,
+): Map<string, string[]> {
+  const marks = t.season?.stages ?? [];
+  return new Map(
+    marks.flatMap(({ stage, step }) => {
+      const from = season?.steps.find((s) => s.key === step)?.carries;
+      const ids = from ? marks.filter((m) => m.step === from).map((m) => m.stage) : [];
+      return ids.length ? [[stage, ids] as const] : [];
+    }),
+  );
+}
+
 /** The first number in a place's words: "3rd–4th" is 3, and 4 the last. */
 function band(place: string): { from: number; to: number } | undefined {
   const numbers = [...place.matchAll(/\d+/g)].map((m) => Number(m[0]));
@@ -162,6 +181,23 @@ export interface KnownPlace {
   team: string;
 }
 
+/** Whoever played in any of these steps. */
+function playedIn(atlas: Atlas, refs: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const ref of refs)
+    for (const t of atlas.world.tournaments) {
+      const ids = partsOf(t, ref);
+      if (ids === undefined) continue;
+      for (const stage of t.stages)
+        if (!ids || ids.has(stage.id))
+          for (const round of stage.rounds)
+            for (const id of round.matchIds)
+              for (const side of atlas.match(id)?.sides ?? [])
+                if (side.competitorId) out.add(side.competitorId);
+    }
+  return out;
+}
+
 /** A step read from its events. */
 function readStep(
   atlas: Atlas,
@@ -172,13 +208,17 @@ function readStep(
 ): StepRead {
   const ref = refOf(season, rule);
   const events = atlas.world.tournaments
-    .filter((t) => marks(t, ref))
+    // A mark set before the rules knew better does not bring in another league's event.
+    // An event the rules name is the step's, whether the daily job has marked it yet or not.
+    .filter(
+      (t) => rule.events?.includes(t.id) || (marks(t, ref) && (!!rule.ref || ofLeague(season, t))),
+    )
     .sort((x, y) => x.start.localeCompare(y.start));
   // The step's own part of each event: its stages, or all of it.
   const parts = events.map((t) => {
     const ids = partsOf(t, ref) ?? null;
     const stages = ids ? t.stages.filter((s) => ids.has(s.id)) : t.stages;
-    const read = readEvent(atlas, t.id, now);
+    const read = readEvent(atlas, t.id, now, carriedInto(t, season));
     const pools =
       read?.steps
         .flatMap((s) => s.pools)
@@ -216,6 +256,15 @@ function readStep(
           : "now"
       : byDays;
 
+  // Over, whole events end on the day of their last match, as their own pages say.
+  const ended =
+    state === "done" && parts.length && whole.length === parts.length
+      ? parts
+          .map((p) => lastDayOf(atlas, p.t))
+          .sort()
+          .at(-1)!
+      : end;
+
   const places = new Map<string, { from: number; to: number }>();
   for (const k of known) if (k.step === ref) places.set(k.team, { from: k.place, to: k.place });
   for (const { t, last } of parts) {
@@ -240,11 +289,27 @@ function readStep(
         seen.add(result.matchId);
         fixtures.push({ a: row.competitorId, b: result.opponent, match: result.matchId });
       }
+    const cut = cutOf(rule);
+    // Played to its end the table is no longer "as it stands": who went on is settled.
+    const settled = !fixtures.length && now > day(end) + 12 * 3_600_000;
     table = {
       lines,
       fixtures,
       ranks: new Map(rows.map((r) => [r.competitorId, r.rank])),
-      statuses: tableStatuses(lines, fixtures, cutOf(rule)),
+      statuses: settled
+        ? finalStatuses(
+            rows.map((r) => ({ id: r.competitorId, rank: r.rank })),
+            cut,
+            playedIn(
+              atlas,
+              rule.leads.flatMap((l) =>
+                l.step && l.from <= cut
+                  ? [l.step.includes("/") ? l.step : `${season.id}/${l.step}`]
+                  : [],
+              ),
+            ),
+          )
+        : tableStatuses(lines, fixtures, cut),
       pool: found,
     };
     // A table played to its end has its places, where nothing else gave them.
@@ -259,7 +324,18 @@ function readStep(
     if (b && !places.has(id)) places.set(id, b);
   }
   const winner = [...places].find(([, b]) => b.from === 1 && b.to === 1)?.[0];
-  return { rule, ref, events, start, end, state, places, table, pool, winner };
+  return {
+    rule,
+    ref,
+    events,
+    start,
+    end: ended < end ? ended : end,
+    state,
+    places,
+    table,
+    pool,
+    winner,
+  };
 }
 
 /**

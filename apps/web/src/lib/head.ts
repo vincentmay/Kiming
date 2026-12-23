@@ -1,6 +1,7 @@
 import type { Atlas } from "@bearing/domain";
 import { seasonById } from "@bearing/domain/seasons";
 import { BRAND, SITE, addressOf, headOf } from "@bearing/domain/seo";
+import { useEffect } from "react";
 import { orgById } from "../bearing/orgs";
 
 /**
@@ -30,6 +31,19 @@ function named(name: string): HTMLElement {
   });
 }
 
+/** What a page that only itself knows the name of (a game of the archive) is called. */
+let own: string | undefined;
+
+export function useOwnTitle(title: string | undefined): void {
+  useEffect(() => {
+    own = title && `${title} · ${BRAND}`;
+    if (own) document.title = own;
+    return () => {
+      own = undefined;
+    };
+  }, [title]);
+}
+
 export function sayHead(atlas: Atlas, path: string): void {
   const address = addressOf(path);
   const first = address === opened;
@@ -49,7 +63,7 @@ export function sayHead(atlas: Atlas, path: string): void {
   // beside it has done its part.
   document.querySelector("[data-pre]")?.remove();
 
-  document.title = head?.title ?? BRAND;
+  document.title = head?.title ?? own ?? BRAND;
   if (head) named("description").setAttribute("content", head.description);
 
   // The page's one address. On the page the app was opened at the site has said it, and it is
