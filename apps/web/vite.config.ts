@@ -130,6 +130,16 @@ export default defineConfig({
             {
               name: "vendor",
               test: /[\\/]node_modules[\\/](react|react-dom|scheduler|convex|@convex-dev|@clerk|@tanstack|use-sync-external-store)[\\/]/,
+              priority: 1,
+            },
+            // Kiming's own code that several pages use, by which of them use it: a page fetches
+            // what it needs and little else, and pieces under 10 kB join their nearest
+            // neighbour, or a first visit would fetch more than sixty files.
+            {
+              name: "shared",
+              minShareCount: 2,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 10_000,
             },
           ],
         },
