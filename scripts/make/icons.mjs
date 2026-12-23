@@ -1,4 +1,5 @@
-// Every icon the app is known by, drawn from the mark in apps/web/src/ui/logo.tsx.
+// Every icon the app is known by, drawn from the mark below. The app itself draws the mark with the
+// word, as one (apps/web/src/ui/logo.tsx).
 // Usage (repo root): node scripts/make/icons.mjs
 //
 // Out, in apps/web/public:
@@ -13,21 +14,27 @@
 //   (the picture a shared link shows is apps/web/share/og.ts's, on the top card's sky)
 // and favicon.svg at the repo root as well, where T3 Code and other tools look for a project's icon.
 import { chromium } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const pub = join(root, "apps/web/public");
 
-// The paths, as the app draws them.
-const logo = readFileSync(join(root, "apps/web/src/ui/logo.tsx"), "utf8");
-const list = (name) => {
-  const body = logo.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\] as const;`))[1];
-  return [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-};
-const MARK = list("MARK");
-const SMALL = list("SMALL");
+// The mark: the three discs and the horizon, lowest first, in a square of 64.
+const MARK = [
+  "M7.76 40.73A7.45 7.45 0 0 1 22.67 40.73Z",
+  "M24.55 33.28A7.45 7.45 0 1 1 39.45 33.28A7.45 7.45 0 1 1 24.55 33.28Z",
+  "M41.33 25.82A7.45 7.45 0 1 1 56.24 25.82A7.45 7.45 0 1 1 41.33 25.82Z",
+  "M4 42.61H60V45.63H4Z",
+];
+// The same up to 24 px, on the pixel grid.
+const SMALL = [
+  "M0 44A10 10 0 0 1 20 44Z",
+  "M22 34A10 10 0 1 1 42 34A10 10 0 1 1 22 34Z",
+  "M44 24A10 10 0 1 1 64 24A10 10 0 1 1 44 24Z",
+  "M0 48H64V56H0Z",
+];
 // The indigo scale (apps/web/src/styles/bearing.css). Three exposures of one rise: on a light
 // ground the highest is the darkest, on a dark one the lightest.
 const I = {

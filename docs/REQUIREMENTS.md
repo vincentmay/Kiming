@@ -89,8 +89,8 @@ for the design on top):
   system unless Settings overrides it. The brand's one colour is indigo; it lives in the sky, the
   accent (Soon, Following, the first light) and the mark. Kiming's amber accent ("Sunrise") was
   removed on 2026-11-28 on the owner's word; a second brand colour needs asking.
-- **I2 (Agreed).** The mark is three indigo discs (`apps/web/src/ui/logo.tsx`); every app
-  icon is drawn from it by `scripts/make/icons.mjs`. A link shows a picture on the sky: of the page
+- **I2 (Agreed).** The mark is three indigo discs, drawn with the word in
+  `apps/web/src/ui/logo.tsx`; `scripts/make/icons.mjs` draws every app icon from it. A link shows a picture on the sky: of the page
   itself where one has been drawn ahead (the day's matches and their events, what accounts follow,
   each rated game's best teams, the rankings, the seasons under way), else the standing one of its
   kind of page. Nothing is drawn because somebody asks for an address

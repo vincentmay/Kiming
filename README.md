@@ -109,7 +109,7 @@ node scripts/check/site-chess-live.mjs  # a game being played, move for move aga
 Makers, run by hand when what they draw from changes:
 
 ```sh
-node scripts/make/icons.mjs         # every app icon, from the mark in logo.tsx
+node scripts/make/icons.mjs         # every app icon, from the mark it holds
 node scripts/make/share-assets.mjs  # the fonts and lockup the backend draws link pictures with
 (cd apps/web && pnpm dlx tsx share/og.ts)  # the standing link pictures and the emails' header
 pnpm alert-keys                # a key pair for push alerts, with the commands that set it

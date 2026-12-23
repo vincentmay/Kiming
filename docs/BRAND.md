@@ -23,7 +23,8 @@ colour fades of any kind, paper or serif styling, rounds shown in a circle, boxe
 
 A ball seated in its ring, always in one colour. This mark is retired: its files
 (`docs/brand/bearing-*.svg`) were removed on 2026-11-30 and are in git history. Kiming's mark is
-drawn in `apps/web/src/ui/logo.tsx`, and `scripts/make/icons.mjs` makes every app icon from it.
+drawn with the word in `apps/web/src/ui/logo.tsx`; `scripts/make/icons.mjs` holds the mark alone and
+makes every app icon from it.
 
 Construction of the retired mark, on a 64 grid:
 
