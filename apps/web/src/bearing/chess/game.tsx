@@ -1,5 +1,3 @@
-import "./chess.css";
-
 import {
   CHESS_START,
   CHESS_START_FEN,

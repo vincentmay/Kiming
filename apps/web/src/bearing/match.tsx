@@ -1,4 +1,3 @@
-import "./pages-match.css";
 import {
   type Atlas,
   type GameResult,

@@ -1,5 +1,3 @@
-import "./pages-you.css";
-import "./later.css";
 import {
   type Champion,
   type Follow,
@@ -50,9 +48,6 @@ import { type Dot, type MatchView, type SideView, rocketClock } from "./model";
 import { type Times, gameClock } from "./time";
 
 import { CardSky, Moment } from "./sky";
-/** The mark: three exposures of one sunrise on one horizon (brand book §4). */
-export { Logo, Mark } from "./logo";
-
 /**
  * True once the component has been on screen. Things that arrive after that (a dot, a new
  * score, the next match) animate in; what is there from the start does not.

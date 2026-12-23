@@ -1,5 +1,3 @@
-import "./chess.css";
-
 import type { Match } from "@bearing/domain";
 import { Eye } from "lucide-react";
 import type { ReactNode } from "react";

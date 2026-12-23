@@ -1,5 +1,3 @@
-import "./chess/chess.css";
-import "./pages-watch.css";
 import { Atlas, type Match, type Tournament } from "@bearing/domain";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {

@@ -1,4 +1,3 @@
-import "./scorecard.css";
 import {
   type BinSummary,
   type Estimate,

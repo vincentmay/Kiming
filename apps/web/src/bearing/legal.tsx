@@ -1,4 +1,3 @@
-import "./legal.css";
 import { Link } from "@tanstack/react-router";
 import { Ban, ChevronRight, HardDrive, Landmark, ShieldCheck, UserRound } from "lucide-react";
 import type { ReactNode } from "react";

@@ -1,4 +1,3 @@
-import "./pages-event.css";
 import {
   type EventRead,
   type Fate,

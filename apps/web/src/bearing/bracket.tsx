@@ -16,7 +16,6 @@ import { type Feed, type Placed, decided, feedsOf, plainCode } from "./bracket-f
 import { useWidth } from "./swiss";
 import { Disc, Later, Ping, Tick, revealed } from "./ui";
 import { FateMark } from "./way";
-import "./pages-bracket.css";
 
 /**
  * A plate: a row for each side, with the same little room above the first as below the second.

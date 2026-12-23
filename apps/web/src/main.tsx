@@ -1,6 +1,5 @@
-import "@fontsource-variable/zalando-sans/wdth.css";
+import "./styles/index.css";
 import { moveOf } from "./bearing/moves";
-import "./bearing/bearing.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createRouter } from "@tanstack/react-router";

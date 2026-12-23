@@ -1,5 +1,3 @@
-import "./explorer.css";
-
 import { type HistoryGame, daysApart } from "@bearing/domain/chess-history";
 import { dayOrdinal } from "@bearing/domain/positions";
 import { Link } from "@tanstack/react-router";

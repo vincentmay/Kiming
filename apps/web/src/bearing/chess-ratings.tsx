@@ -1,4 +1,3 @@
-import "./pages-rank.css";
 import { type Speed, SPEEDS, isActive, overallRating, ownLive } from "@bearing/domain/predict";
 import { useChessLive, useChessLiveTop } from "../lib/live-rating";
 import { useFidePlayer } from "../lib/fide";

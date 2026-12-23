@@ -1,5 +1,3 @@
-import "./explorer.css";
-
 import { chessLine } from "@bearing/domain";
 import { dayOrdinal, trustedDay } from "@bearing/domain/positions";
 import { Link } from "@tanstack/react-router";

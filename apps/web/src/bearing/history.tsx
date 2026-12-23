@@ -1,4 +1,3 @@
-import "./pages-history.css";
 import {
   type GameMark,
   type HistoryFilter,

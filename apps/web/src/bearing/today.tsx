@@ -42,8 +42,6 @@ import { Go } from "./links";
 import type { MatchView } from "./model";
 import { plainName, sidesKnown } from "./model";
 import { orgById } from "./orgs";
-import "./pages-live.css";
-import "./pages-rank.css";
 import { Moment } from "./sky";
 import { until } from "./time";
 import { Disc, EventFace, Later, Ping, Tick, factsOf, revealed } from "./ui";

@@ -1,5 +1,3 @@
-import "./pages-event.css";
-import "./pages-rank.css";
 import type { Atlas, Ranking } from "@bearing/domain";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ACTIVE_DAYS } from "@bearing/domain/predict";

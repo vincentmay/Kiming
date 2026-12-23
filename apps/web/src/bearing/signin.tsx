@@ -1,4 +1,3 @@
-import "./pages-you.css";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { SignInForm, useAccount } from "../lib/account";

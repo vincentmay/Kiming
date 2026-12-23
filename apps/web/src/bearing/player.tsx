@@ -1,4 +1,3 @@
-import "./pages-people.css";
 import {
   type Atlas,
   type CareerEvent,

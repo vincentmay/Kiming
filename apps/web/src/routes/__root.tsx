@@ -1,6 +1,3 @@
-import "@fontsource-variable/zalando-sans/wdth.css";
-import "../bearing/bearing.css";
-
 import type { QueryClient } from "@tanstack/react-query";
 import {
   Outlet,

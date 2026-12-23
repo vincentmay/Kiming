@@ -1,7 +1,3 @@
-import "@fontsource-variable/zalando-sans/wdth.css";
-import "./bearing.css";
-import "./kiming.css";
-
 import type { Atlas } from "@bearing/domain";
 import {
   Link,
@@ -38,7 +34,8 @@ import { welcomed } from "./welcomed";
 import { ScoresPill } from "./later";
 import { Invitations } from "./invite";
 import { Farewell } from "./delete";
-import { AccountLink, Logo, Waiting } from "./ui";
+import { Logo } from "./logo";
+import { AccountLink, Waiting } from "./ui";
 
 const TABS = [
   { to: "/", label: "Live", icon: Radio },

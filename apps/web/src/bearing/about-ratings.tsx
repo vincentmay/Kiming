@@ -1,4 +1,3 @@
-import "./about-ratings.css";
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { Info, X } from "lucide-react";

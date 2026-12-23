@@ -67,9 +67,6 @@ import {
 } from "./ui";
 import { MoveRow } from "./roster";
 import { useFidePlayer } from "../lib/fide";
-import "./pages-event.css";
-import "./pages-lists.css";
-import "./pages-rank.css";
 
 const DAY = 24 * 60 * 60 * 1000;
 

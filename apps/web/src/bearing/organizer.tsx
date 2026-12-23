@@ -1,7 +1,3 @@
-import "./pages-event.css";
-import "./pages-people.css";
-import "./pages-org.css";
-import "./pages-organizer.css";
 import { type Atlas, countryName, dateRange, lastDayOf, money } from "@bearing/domain";
 import {
   type HostedEvent,

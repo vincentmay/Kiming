@@ -1,5 +1,3 @@
-import "./pages-people.css";
-import "./pages-org.css";
 import { CompareLink } from "./compare";
 import { type Follow, type Match, type Player, type Team, ordinal } from "@bearing/domain";
 import { type ClubLine, clubTable } from "@bearing/domain/seasons";

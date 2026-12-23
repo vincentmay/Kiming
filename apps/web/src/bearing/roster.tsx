@@ -1,5 +1,3 @@
-import "./pages-people.css";
-import "./pages-roster.css";
 import {
   type Atlas,
   type DisciplineId,

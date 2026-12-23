@@ -1,4 +1,3 @@
-import "./delete.css";
 import {
   BellRing,
   CalendarDays,

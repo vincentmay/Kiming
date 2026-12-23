@@ -1,6 +1,3 @@
-import "./pages-event.css";
-import "./pages-rank.css";
-import "./eras.css";
 import type { DisciplineId } from "@bearing/domain";
 import type { RatingsEras } from "@bearing/domain/ratings-history";
 import { Link } from "@tanstack/react-router";

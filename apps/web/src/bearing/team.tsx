@@ -1,5 +1,3 @@
-import "./pages-people.css";
-import "./pages-rank.css";
 import {
   type Atlas,
   type Follow,

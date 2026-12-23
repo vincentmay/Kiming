@@ -1,5 +1,3 @@
-import "./pages-people.css";
-import "./pages-compare.css";
 import {
   type Atlas,
   type Competitor,

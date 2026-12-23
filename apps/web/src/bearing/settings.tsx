@@ -1,4 +1,3 @@
-import "./pages-you.css";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, LogIn, Settings as Gear, Share, UserRound } from "lucide-react";
 import { type ReactNode, useContext, useState } from "react";

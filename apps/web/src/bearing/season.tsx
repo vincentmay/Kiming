@@ -1,5 +1,3 @@
-import "./pages-event.css";
-import "./pages-season.css";
 import {
   type Atlas,
   type Player,

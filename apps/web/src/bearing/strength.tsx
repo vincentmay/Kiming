@@ -1,4 +1,3 @@
-import "./pages-rank.css";
 import {
   type ChessList,
   LISTED_DAYS,
