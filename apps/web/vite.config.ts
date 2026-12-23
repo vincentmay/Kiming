@@ -5,7 +5,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite-plus";
 import { defineConfig } from "vite-plus";
-import { unfilled } from "./src/lib/operator";
+import { unfilled } from "./src/screens/legal/operator";
 
 /**
  * The chess engine is two files that have to sit side by side under their own names: a
@@ -80,7 +80,7 @@ function notFound(): Plugin {
 }
 
 /**
- * The imprint and the privacy policy name who runs Kiming (src/lib/operator.ts). A production
+ * The imprint and the privacy policy name who runs Kiming (src/screens/legal/operator.ts). A production
  * build with a backend is the one that is deployed, so it stops while any of those values is
  * still a placeholder. A build without a backend (CI, the smoke checks) goes on: it is never
  * deployed.
@@ -94,7 +94,7 @@ function operatorFilled(): Plugin {
       const missing = unfilled();
       if (missing.length)
         throw new Error(
-          `The imprint is incomplete: fill in ${missing.join(", ")} in src/lib/operator.ts before a production build.`,
+          `The imprint is incomplete: fill in ${missing.join(", ")} in src/screens/legal/operator.ts before a production build.`,
         );
     },
   };
@@ -109,6 +109,8 @@ export default defineConfig({
     notFound(),
     operatorFilled(),
   ],
+  // `~/` is src/, wherever the import stands (tsconfig.json says the same to TypeScript).
+  resolve: { alias: { "~": join(import.meta.dirname, "src") } },
   // Each build knows itself by the moment it was made; what a browser kept from another
   // build is then told apart from this one's.
   define: { __BUILD__: JSON.stringify(new Date().toISOString()) },

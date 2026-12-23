@@ -1,5 +1,5 @@
 // Kiming's service worker. It is registered only when someone switches alerts on for this device
-// (src/lib/alerts.ts), shows the alerts Convex sends (convex/alerts.ts), and opens the match on a
+// (src/viewer/alerts.ts), shows the alerts Convex sends (convex/alerts.ts), and opens the match on a
 // tap. It keeps nothing: the app works as it does without it. It must always be served fresh,
 // so it is never given a long-lived cache rule (see _headers).
 

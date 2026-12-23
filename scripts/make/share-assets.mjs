@@ -15,7 +15,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const share = join(root, "apps/web/share");
 const b64 = (path) => readFileSync(path).toString("base64");
 
-const logo = readFileSync(join(root, "apps/web/src/bearing/logo.tsx"), "utf8");
+const logo = readFileSync(join(root, "apps/web/src/ui/logo.tsx"), "utf8");
 const LOCKUP = [
   ...logo.match(/const LOCKUP = \[([\s\S]*?)\] as const;/)[1].matchAll(/"([^"]+)"/g),
 ].map((m) => m[1]);

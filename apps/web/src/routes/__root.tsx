@@ -5,12 +5,12 @@ import {
   useRouter,
   useRouterState,
 } from "@tanstack/react-router";
-import { ShellProblem, ShellWaiting } from "../bearing/shell";
+import { ShellProblem, ShellWaiting } from "~/app/shell";
 import { Suspense, lazy, useEffect, useState } from "react";
-import { NoData } from "../bearing/links";
-import { Moment } from "../bearing/sky";
-import { Problem, Waiting } from "../bearing/ui";
-import { loadWorld } from "../lib/world";
+import { NoData } from "~/parts/links";
+import { Moment } from "~/ui/sky/sky";
+import { Problem, Waiting } from "~/ui/ui";
+import { loadWorld } from "~/data/world";
 
 /** What a page shows, by the first part of its address, for saying what could not be loaded. */
 const THINGS: Record<string, string> = {
@@ -35,9 +35,11 @@ const THINGS: Record<string, string> = {
 
 /** Pages that need none of Kiming's data: they stand even where it could not be loaded. */
 const ALONE = {
-  "/settings": lazy(async () => ({ default: (await import("../bearing/settings")).Settings })),
-  "/privacy": lazy(async () => ({ default: (await import("../bearing/legal")).Privacy })),
-  "/imprint": lazy(async () => ({ default: (await import("../bearing/legal")).Imprint })),
+  "/settings": lazy(async () => ({
+    default: (await import("~/screens/settings/settings")).Settings,
+  })),
+  "/privacy": lazy(async () => ({ default: (await import("~/screens/legal/legal")).Privacy })),
+  "/imprint": lazy(async () => ({ default: (await import("~/screens/legal/legal")).Imprint })),
 };
 
 /** A page that needs none of Kiming's data, in the frame, while that data is missing. */

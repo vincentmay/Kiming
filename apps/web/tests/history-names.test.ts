@@ -1,5 +1,5 @@
 import { describe, expect, test as it } from "vite-plus/test";
-import { shownName } from "../src/lib/history.js";
+import { shownName } from "../src/data/history.js";
 
 describe("shownName", () => {
   it("puts the given name first and keeps the family name short", () => {

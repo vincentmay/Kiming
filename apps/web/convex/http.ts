@@ -177,7 +177,7 @@ http.route({
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
-        // The app asks here itself when there is no edge (`src/lib/world.tsx`, `fromStore`).
+        // The app asks here itself when there is no edge (`src/data/world.tsx`, `fromStore`).
         "Access-Control-Allow-Origin": "*",
         "X-Generated-At": String(snapshot.generatedAt),
       },

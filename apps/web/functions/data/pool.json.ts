@@ -1,7 +1,7 @@
 // GET /data/pool.json?handle=<player>&team=<team>&year=<year>: the champions a League player has
 // played that year, with games and wins, as Leaguepedia counts them (lol.fandom.com,
 // CC BY-SA 3.0). Asked of the wiki once a day at each Cloudflare location, and not by every
-// visitor's browser (`src/lib/pool.ts`). The question is put together here, so that this is not
+// visitor's browser (`src/data/pool.ts`). The question is put together here, so that this is not
 // a way to ask the wiki anything else.
 
 import { AGENT, type Context, failed, kept } from "../_edge.js";

@@ -1,14 +1,14 @@
 "use node";
 
 // The sky of a shared page's picture, drawn as the app draws its top card: the deep band of the
-// hour (lib/sky.ts, as SVG), darkened at night as the card is, and the colours of whoever is
-// shown laid over it as light (lib/nebula.ts). The browser draws that light with a WebGL shader;
+// hour (ui/sky/drawing.ts, as SVG), darkened at night as the card is, and the colours of whoever is
+// shown laid over it as light (ui/sky/nebula.ts). The browser draws that light with a WebGL shader;
 // here the same shader runs line by line on the processor, at the same reduced size, and is
 // composited the same way. Nothing here touches the store.
 import { Resvg } from "@resvg/resvg-wasm";
 import { deflateSync } from "node:zlib";
-import { skyColours } from "../src/lib/nebula";
-import { skyCard, skyForm } from "../src/lib/sky";
+import { skyColours } from "../src/ui/sky/nebula";
+import { skyCard, skyForm } from "../src/ui/sky/drawing";
 
 /** A source of colour: the centre of a face, how far its colour reaches, how strong it is. */
 export interface SkyLight {
@@ -72,7 +72,7 @@ function fbm(x: number, y: number): number {
 
 /**
  * The light of the faces, premultiplied: four numbers a pixel (light added, and how much of what
- * is behind it is covered), at SCALE of the card's size. A port of FRAGMENT in lib/nebula.ts.
+ * is behind it is covered), at SCALE of the card's size. A port of FRAGMENT in ui/sky/nebula.ts.
  */
 function nebula(
   width: number,

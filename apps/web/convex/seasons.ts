@@ -340,7 +340,7 @@ const ORG_CANDIDATES = 40;
  * Whether a team plays for an organisation, by the name it plays under made plain the way the
  * Club Championship reads it (`clubKey`): "Liquid" and "Team Liquid" are Team Liquid's;
  * "Spirit Academy" and "Vitality.Bee" are not their organisations'. The same rule as the
- * screens' (`apps/web/src/bearing/orgs.ts`).
+ * screens' (`apps/web/src/view/orgs.ts`).
  */
 export function teamOfOrg(org: { id: string; name: string }, teamName: string): boolean {
   const key = clubKey(teamName);

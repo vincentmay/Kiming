@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
 
 /**
- * The app's own errors, as browsers report them (src/lib/errors.ts): what was thrown, where,
+ * The app's own errors, as browsers report them (src/app/errors.ts): what was thrown, where,
  * in which build, how often, and when first and last, with the page and the kind of browser.
  * Nothing about the person: no account, no address, no device beyond its browser family.
  *

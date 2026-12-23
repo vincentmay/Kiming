@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Schedule } from "../bearing/lists";
+import { Schedule } from "~/screens/schedule/schedule";
 
 /** The schedule, at a day (`day=2026-12-03`) and narrowed to what the viewer follows
  * (`show=mine`), as a week of days or as a month (`view=month`). */

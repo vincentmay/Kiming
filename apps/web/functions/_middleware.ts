@@ -388,7 +388,7 @@ export async function onRequest(context: Context): Promise<Response> {
           ),
       })
       // The page written out, beside where the app draws itself: read by whatever runs no
-      // script, and taken away by the app once it has drawn the page (`src/lib/head.ts`). An
+      // script, and taken away by the app once it has drawn the page (`src/view/head.ts`). An
       // app that never gets that far (its code does not load, the backend is not reached)
       // leaves it standing.
       .on("#app", {

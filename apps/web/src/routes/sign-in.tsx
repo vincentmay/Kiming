@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SignInPage } from "../bearing/signin";
-import { useTrail } from "../bearing/trail";
-import type { Reason } from "../lib/invite";
+import { SignInPage } from "~/screens/sign-in/sign-in";
+import { useTrail } from "~/view/trail";
+import type { Reason } from "~/viewer/invite";
 
 /** Only an address on this site is a place to come back to. */
 function backTo(value: unknown): string {

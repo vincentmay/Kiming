@@ -82,14 +82,14 @@ native apps, any editing of data by users, odds or betting of any kind.
 
 ## 3. Identity
 
-The Kiming identity, as built (`apps/web/src/bearing/bearing.css` for the tokens, `kiming.css`
+The Kiming identity, as built (`apps/web/src/styles/bearing.css` for the tokens, `kiming.css`
 for the design on top):
 
 - **I1 (Agreed).** Grounds are plain black and white, in a light and a dark mode that follow the
   system unless Settings overrides it. The brand's one colour is indigo; it lives in the sky, the
   accent (Soon, Following, the first light) and the mark. Kiming's amber accent ("Sunrise") was
   removed on 2026-11-28 on the owner's word; a second brand colour needs asking.
-- **I2 (Agreed).** The mark is three indigo discs (`apps/web/src/bearing/logo.tsx`); every app
+- **I2 (Agreed).** The mark is three indigo discs (`apps/web/src/ui/logo.tsx`); every app
   icon is drawn from it by `scripts/make/icons.mjs`. A link shows a picture on the sky: of the page
   itself where one has been drawn ahead (the day's matches and their events, what accounts follow,
   each rated game's best teams, the rankings, the seasons under way), else the standing one of its
@@ -98,7 +98,7 @@ for the design on top):
 - **I3 (Agreed).** The top card of each page wears the sky of the viewer's hour, in both themes:
   cumulus by day, low light at dawn and dusk, stars and a violet nebula at night. Teams and
   players on the card give the sky a little of their colour, and the side that is ahead gives
-  more (`apps/web/src/lib/sky.ts`, `lib/nebula.ts`, `bearing/sky.tsx`). Shared link pictures use
+  more (`apps/web/src/ui/sky/drawing.ts`, `ui/sky/nebula.ts`, `ui/sky/sky.tsx`). Shared link pictures use
   the same sky, never a flatter copy.
 - **I4.** Everything else is large rounded rows and panels on the plain ground.
 - **I5.** Typeface: Zalando Sans for everything. Numbers use tabular figures.
@@ -160,7 +160,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   with a tap where it is drawn, that one result alone; hidden teams have a button of their own,
   "Show who plays", for that one match. While any scores are hidden, a pill in the top bar says
   so and opens the choices, which are also in Settings. What is
-  hidden is taken out of the world every screen reads (`lib/later.ts`), so it stays hidden in
+  hidden is taken out of the world every screen reads (`viewer/hidden-scores.ts`), so it stays hidden in
   lists, brackets, tables, places, form, earlier meetings, tallies, Compare and alerts, and only game 1's recordings
   are offered. The places of events long over, whose matches are no longer at hand, go by the same
   choice. An alert that a match begins still names its teams.
@@ -187,7 +187,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
 
 - **L1 (Agreed).** One match in front, on the sky card: something followed that is live, else a
   live match of My games, else the biggest live match (event tier, then how far into the event), else the viewer's next match
-  (`apps/web/src/lib/view.ts`, `bearing/today.tsx`, `bearing/front.tsx`). A few words say why it is
+  (`apps/web/src/view/live.ts`, `screens/live/live.tsx`, `parts/front/front.tsx`). A few words say why it is
   in front. When it ends it stays a moment, saying so, before the next one takes its place.
 - **L2 (Reworked 2026-12-07).** Under the card, "Live now": every match being played as a tile
   (a round of many chess boards or divisions is one tile, by its top board; the viewer's own and
@@ -205,13 +205,13 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   those words ("if Vitality beat Aurora").
 - **L4.** Live can be narrowed to one game; the choice is kept on the device.
 - **L5.** A first visit asks once what the viewer follows, offering the well-known names first
-  (`bearing/welcome.tsx`).
+  (`screens/following/suggestions.tsx`).
 - **L6 (Proposed, built 2026-12-07, reworked 2026-12-18).** Multi-view (`/watch`,
-  `bearing/watch.tsx`): every game being played at once, or one event's (`?e=`). Ways in:
+  `screens/watch/watch.tsx`): every game being played at once, or one event's (`?e=`). Ways in:
   "Multi-view" beside "Live now" and in an event page's header while two or more of its games are
   live, and on a live match's page while other games of its event are.
   - The layout follows the number of games: one fills the screen, a few share it so that all are
-    in sight, many become a wall across the whole width to scroll (`lib/wall.ts`). Where boards
+    in sight, many become a wall across the whole width to scroll (`screens/watch/wall.ts`). Where boards
     and matches share it, a row is as tall as its tallest tile.
   - In the view of everything, a round of chess shows its top 12 boards and the boards of anyone
     followed; the event's own view shows every board.
@@ -548,7 +548,7 @@ production standard, not as a demo.
   to Convex through Clerk's documented Convex integration. Clerk's screens are restyled to the
   Kiming identity; the default look does not fit.
 - **K3.** The app stays fully usable without an account: follows are then kept on the device,
-  behind the small interface they already have (`apps/web/src/lib/follows.ts`). Signing in adds
+  behind the small interface they already have (`apps/web/src/viewer/follows.ts`). Signing in adds
   sync; it is never a wall in front of the content.
 - **K4.** Follows made on the device before signing in are carried into the account on first
   sign-in, and from then on are the same on every device.

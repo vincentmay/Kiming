@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { OrgPage } from "../bearing/org";
+import { OrgPage } from "~/screens/org/org";
 
 /** An organisation across games: its teams, its players, its places. */
 export const Route = createFileRoute("/_app/org/$orgId")({

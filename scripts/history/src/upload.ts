@@ -28,7 +28,7 @@ const PARALLEL = 8;
 const METADATA = 101;
 /**
  * How long the files a build replaced stay after its manifests went up: a manifest is kept five
- * minutes by browsers and caches, and five more by an open page (`apps/web/src/lib/history.ts`).
+ * minutes by browsers and caches, and five more by an open page (`apps/web/src/data/history.ts`).
  */
 const GRACE = 10 * 60_000;
 

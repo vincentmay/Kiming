@@ -1,13 +1,13 @@
 import "./styles/index.css";
-import { moveOf } from "./bearing/moves";
+import { moveOf } from "~/app/moves";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Backend } from "./lib/account";
-import { reportError, watchErrors } from "./lib/errors";
-import { convexQueryClient, worldQueryFn } from "./lib/backend";
+import { Backend } from "~/viewer/account";
+import { reportError, watchErrors } from "~/app/errors";
+import { convexQueryClient, worldQueryFn } from "~/data/backend";
 import { routeTree } from "./routeTree.gen";
 
 // With a backend, queries are subscriptions: Convex pushes every new result into the cache.
@@ -34,7 +34,7 @@ const router = createRouter({
   defaultPreload: "intent",
   scrollRestoration: true,
   // What breaks a page while it is drawn is caught by the page's frame, which says so; it is
-  // also reported (lib/errors.ts).
+  // also reported (app/errors.ts).
   defaultOnCatch: (error) => reportError(error, "render"),
   // Going from page to page, the browser carries the old one out and the new one in (see the
   // end of kiming.css). A change within a page (another day, another stage) is not a move.

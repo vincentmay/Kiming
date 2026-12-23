@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { type CompareSearch, ComparePage } from "../bearing/compare";
+import { type CompareSearch, ComparePage } from "~/screens/compare/compare";
 
 /**
  * Two teams, two players or two organisations beside each other: `a` and `b` are their ids,

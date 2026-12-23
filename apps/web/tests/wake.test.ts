@@ -14,7 +14,7 @@ let kept: unknown = null;
 /** For how many readings the store reads as empty, as while it is being loaded. */
 let empty = 0;
 
-vi.mock("../src/lib/backend.js", () => ({
+vi.mock("../src/data/backend.js", () => ({
   reader: { mutation },
   convex: null,
   convexQueryClient: null,
@@ -23,7 +23,7 @@ vi.mock("../src/lib/backend.js", () => ({
   clerkKey: null,
   worldQueryFn: () => async () => [],
 }));
-vi.mock("../src/lib/edge.js", () => ({
+vi.mock("../src/data/edge.js", () => ({
   askEdge: async () => new Response("{}", { headers: { "X-Store": SITE, "X-Age": "0" } }),
   json: async () => ({
     frame: {
@@ -39,7 +39,7 @@ vi.mock("../src/lib/edge.js", () => ({
     settled: [],
   }),
 }));
-vi.mock("../src/lib/snapshot.js", () => ({
+vi.mock("../src/data/snapshot.js", () => ({
   readSnapshot: async () => kept,
   writeSnapshot: async () => undefined,
 }));
@@ -49,7 +49,7 @@ async function loadOnce() {
   vi.resetModules();
   // By a name the type checker does not follow: the tests are checked without JSX, and the
   // world module is a .tsx file.
-  const world = "../src/lib/world.js";
+  const world = "../src/data/world.js";
   const { loadWorld } = (await import(/* @vite-ignore */ world)) as {
     loadWorld: (client: QueryClient) => Promise<void>;
   };

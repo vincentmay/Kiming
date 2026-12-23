@@ -60,7 +60,7 @@ import { recordKey } from "./world";
  *
  * The store is what lists and scores are read from. A page showing a game that is being
  * played does not wait for it: the browser listens to Lichess's own stream of the round
- * (`src/lib/chess-live.ts`), which carries each move as it is made.
+ * (`src/data/chess-live.ts`), which carries each move as it is made.
  */
 
 const BASE = "https://lichess.org/api/broadcast";

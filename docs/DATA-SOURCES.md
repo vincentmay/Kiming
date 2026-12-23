@@ -396,7 +396,7 @@ day free). Nothing built needs either.
 
 **Watching inside the app.** A player is put in the page only when the viewer taps; until then
 nothing of another site loads and no third-party cookie is set. One player keeps going while the
-viewer browses (`WatchDock` in `apps/web/src/bearing/streams.tsx`): inline on the match's page, in
+viewer browses (`WatchDock` in `apps/web/src/parts/streams/streams.tsx`): inline on the match's page, in
 a dock above the tab bar elsewhere. Moving between the two reloads the player.
 
 | Platform                    | Embed                                                                              | Rules that matter                                                                                                              | In Kiming                                                            |

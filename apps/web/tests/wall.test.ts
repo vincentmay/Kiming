@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { acrossOf, fit } from "../src/lib/wall.js";
+import { acrossOf, fit } from "../src/screens/watch/wall.js";
 
 /** The room a wide window leaves the multi-view under its heading, and its gap. */
 const WIDTH = 1377;

@@ -1,7 +1,7 @@
 /**
  * The chances a match's page shows before it begins, worked out in one place, so that the
  * chance Kiming records for scoring (`apps/web/convex/forecasts.ts`) is the one a viewer saw
- * (`Chance` and `ChessChance` in `apps/web/src/bearing/match.tsx`).
+ * (`Chance` and `ChessChance` in `apps/web/src/screens/match/match.tsx`).
  *
  * Research: docs/research/RATINGS.md, §5 (when a chance is shown) and §8 (chess).
  */

@@ -9,7 +9,7 @@ import { type QueryCtx, internalMutation } from "./_generated/server";
  * more in a month than the plan allows. Now a person's visit is a sign: the edge sends one when
  * a person asks it for the world, at most once in five minutes for each Cloudflare location
  * (`functions/data/world.json.ts`), and the app sends one itself where there is no edge to ask
- * (`src/lib/world.tsx`). Search engines and other programs send none. While someone has looked
+ * (`src/data/world.tsx`). Search engines and other programs send none. While someone has looked
  * lately the sources are asked every half minute; otherwise every few minutes, which keeps the
  * record nearly as current and costs a tenth.
  */

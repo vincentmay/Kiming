@@ -191,7 +191,7 @@ Leaguepedia, GRID, the feed behind lolesports.com and the other sources in
 non-commercial use only. The names "Kiming" and "Bearing" and their marks are not
 licensed for other products.
 
-The games' marks (`apps/web/src/bearing/game-marks.ts`) belong to their publishers and are shown
+The games' marks (`apps/web/src/ui/game-marks.ts`) belong to their publishers and are shown
 only to say which game something is of. Counter-Strike's and League of Legends' are drawn as in
 [Simple Icons](https://simpleicons.org) (CC0); Rocket League's is taken from "Rocket League
 logo.svg" on Wikimedia Commons (CC BY-SA 4.0), reduced to its emblem in one colour; Trackmania's

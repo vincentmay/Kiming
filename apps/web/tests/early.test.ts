@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { BUCKET } from "@bearing/domain/freshness";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import { EarlySocket, earlyAnswer } from "../src/lib/early.js";
+import { EarlySocket, earlyAnswer } from "../src/data/early.js";
 
 const page = readFileSync(join(import.meta.dirname, "..", "index.html"), "utf8");
 

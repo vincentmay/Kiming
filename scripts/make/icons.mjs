@@ -1,4 +1,4 @@
-// Every icon the app is known by, drawn from the mark in apps/web/src/bearing/logo.tsx.
+// Every icon the app is known by, drawn from the mark in apps/web/src/ui/logo.tsx.
 // Usage (repo root): node scripts/make/icons.mjs
 //
 // Out, in apps/web/public:
@@ -21,14 +21,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const pub = join(root, "apps/web/public");
 
 // The paths, as the app draws them.
-const logo = readFileSync(join(root, "apps/web/src/bearing/logo.tsx"), "utf8");
+const logo = readFileSync(join(root, "apps/web/src/ui/logo.tsx"), "utf8");
 const list = (name) => {
   const body = logo.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\] as const;`))[1];
   return [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 };
 const MARK = list("MARK");
 const SMALL = list("SMALL");
-// The indigo scale (apps/web/src/bearing/bearing.css). Three exposures of one rise: on a light
+// The indigo scale (apps/web/src/styles/bearing.css). Three exposures of one rise: on a light
 // ground the highest is the darkest, on a dark one the lightest.
 const I = {
   50: "#F3F5FF",
