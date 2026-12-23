@@ -1,7 +1,7 @@
 /*
  * The multi-view: many games on one screen. The tiles are drawn at the size the layout works
- * out for them (`fit` in watch.tsx); everything inside a tile is measured against its own
- * width, so that a board of 170 pixels and one of 600 read the same.
+ * out for them (`room.ts`); everything inside a tile is measured against its own width, so that a
+ * board of 170 pixels and one of 600 read the same.
  */
 
 /* The page may take more of a wide screen than the usual column. */
@@ -77,11 +77,13 @@
     color 0.2s,
     transform 0.16s var(--out);
 }
+
 @media (hover: hover) {
   .bx .wv-chip:hover {
     background: color-mix(in srgb, var(--sunk) 80%, var(--ink));
   }
 }
+
 .bx .wv-chip:active {
   transform: scale(0.96);
 }
@@ -92,7 +94,6 @@
 }
 
 /* ---- Sections ---- */
-
 /*
  * The wall: one grid of columns the size `fit` works out. Each event takes as many of them as
  * it has games, so that events of one game or two stand side by side rather than each on a
@@ -121,6 +122,7 @@
   display: grid;
   min-width: 0;
 }
+
 /*
  * An event in one column keeps its heading on one line, so that the tiles of a row start
  * level; its name gives way first.
@@ -171,11 +173,13 @@
   color: var(--ink3);
   flex: none;
 }
+
 @media (hover: hover) {
   .wv-sh-name:hover {
     opacity: 0.7;
   }
 }
+
 .wv-sh-round {
   color: var(--ink2);
   font-weight: 600;
@@ -201,6 +205,7 @@
   align-items: center;
   gap: 10px;
 }
+
 /* How a round went: White's wins, the draws, Black's wins, in that order. */
 .wv-roundbar {
   display: inline-flex;
@@ -226,7 +231,6 @@
 }
 
 /* ---- The grid ---- */
-
 .wv-grid {
   display: grid;
   gap: var(--wv-gap);
@@ -239,7 +243,6 @@
 }
 
 /* ---- A tile ---- */
-
 .wv-tile {
   position: relative;
   container-type: inline-size;
@@ -264,6 +267,7 @@
     transform: scale(0.97);
   }
 }
+
 @media (hover: hover) {
   .wv-tile:hover {
     box-shadow:
@@ -272,6 +276,7 @@
     transform: translateY(-1px);
   }
 }
+
 .wv-tile[data-on] {
   box-shadow:
     var(--sh),
@@ -295,6 +300,7 @@
 .wv-tile[data-done]:not([data-fresh]) {
   opacity: 0.62;
 }
+
 @media (hover: hover) {
   .wv-tile[data-done]:hover {
     opacity: 1;
@@ -309,6 +315,7 @@
   border-radius: inherit;
   cursor: zoom-in;
 }
+
 /* The screen a tile's button lies in cuts off what is outside it: the ring goes round the tile. */
 .bx .wv-hit:focus-visible {
   outline: none;
@@ -337,6 +344,7 @@
   overflow: visible;
   opacity: 1;
 }
+
 /* Without a pointer that hovers, the tools are always there. */
 @media (hover: none) {
   .wv-tools {
@@ -345,6 +353,7 @@
     opacity: 1;
   }
 }
+
 .bx .wv-tool {
   display: grid;
   place-items: center;
@@ -357,12 +366,14 @@
     background 0.18s,
     transform 0.14s var(--out);
 }
+
 @media (hover: hover) {
   .bx .wv-tool:hover {
     background: color-mix(in srgb, var(--sunk) 80%, var(--ink));
     color: var(--ink);
   }
 }
+
 .bx .wv-tool:active {
   transform: scale(0.92);
 }
@@ -370,6 +381,7 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+
 /* What a tool does, in a word. */
 .bx .wv-tool[data-word] {
   display: inline-flex;
@@ -380,23 +392,25 @@
   font-size: 12.5px;
   font-weight: 700;
 }
+
 /* With a pointer the tools come over the tile and take the place of the words at its foot. */
 @media (hover: hover) {
   .wv-bar:has(.wv-tools):is(.wv-tile:hover *, .wv-tile:focus-within *) > .wv-where {
     display: none;
   }
 }
+
 @media (hover: none) {
   .bx .wv-tool[data-word="open"] {
     display: none;
   }
 }
+
 .wv-tool svg[data-fill] {
   fill: currentColor;
 }
 
 /* ---- A board of chess ---- */
-
 .wv-chess {
   display: grid;
   gap: 6px;
@@ -507,6 +521,7 @@
 .wv-cb .bx-squares u {
   display: none;
 }
+
 /* Forty boards are not forty layers: a piece is lifted only while it moves. */
 .wv-cb .bx-men img {
   will-change: auto;
@@ -554,12 +569,14 @@
   font-size: 12px;
   font-weight: 600;
 }
+
 /* Two boards beside each other on a phone: the name before the flag. */
 @media (max-width: 699.98px) {
   .wv-tile.wv-chess:not([data-mini]) .wv-seat .bx-flag {
     display: none;
   }
 }
+
 .wv-foot .bx-ping {
   transform: scale(0.85);
 }
@@ -584,7 +601,6 @@
 }
 
 /* ---- A match of a team game ---- */
-
 .wv-match {
   overflow: hidden;
 }
@@ -673,6 +689,7 @@
   font-weight: 800;
   letter-spacing: -0.02em;
 }
+
 /* Under the series: the game being played with its own score, then where it stands. */
 .wv-mid small {
   display: grid;
@@ -816,6 +833,7 @@
   min-height: 0;
   padding: 6px 10px;
 }
+
 /* On a match's screen the maps stand at its foot, as a broadcast's lower third. */
 .wv-screen > .wv-maps {
   position: absolute;
@@ -842,6 +860,7 @@
 .wv-screen:has(> .wv-maps) > .wv-duel {
   margin-bottom: 11cqi;
 }
+
 /* One row at a tile's foot, whatever the series' length: it never climbs into the names. */
 .wv-screen > .wv-maps {
   flex-wrap: nowrap;
@@ -856,6 +875,7 @@
 .wv-screen > .wv-maps span b {
   flex: none;
 }
+
 /* A game each as a dot, on the dark of the screen. */
 .wv-screen > .wv-dots {
   position: absolute;
@@ -870,7 +890,6 @@
 }
 
 /* ---- One game in focus, the others beside it ---- */
-
 .wv-split {
   display: grid;
   gap: 20px;
@@ -883,6 +902,7 @@
   min-width: 0;
   animation: wv-in 0.4s var(--out) backwards;
 }
+
 /* A game alone on the screen is as large as the window lets it be, and no larger. */
 .wv-focus[data-alone] .wv-mfocus:has(> .wv-screen-big) {
   max-width: min(100%, calc((100dvh - 300px) * 16 / 9));
@@ -944,31 +964,6 @@
 .wv-screen-big > .wv-duel {
   margin-bottom: 6%;
 }
-.bx .wv-play {
-  position: absolute;
-  left: 50%;
-  bottom: 6%;
-  translate: -50% 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 20px 0 16px;
-  border-radius: 22px;
-  color: var(--k-indigo-950);
-  background: #fff;
-  font-weight: 800;
-  font-size: 14.5px;
-  white-space: nowrap;
-  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.6);
-  transition: transform 0.16s var(--out);
-}
-.bx .wv-play:active {
-  transform: scale(0.97);
-}
-.wv-play svg[data-fill] {
-  fill: currentColor;
-}
 .wv-none {
   display: grid;
   place-items: center;
@@ -979,7 +974,6 @@
 }
 
 /* ---- Nothing to show ---- */
-
 .wv-empty {
   display: grid;
   justify-items: center;
@@ -1003,12 +997,12 @@
 }
 
 /* ---- Choosing the games ---- */
-
 @media (min-width: 720px) {
   .bx-sheet.wv-pick {
     max-width: 540px;
   }
 }
+
 /* A long list keeps one height while it is searched and narrowed, so that nothing jumps. */
 .bx-sheet.wv-pick-tall {
   height: min(92dvh, 820px);
@@ -1059,6 +1053,7 @@
   font-weight: 600;
   color: var(--ink);
 }
+
 /* The field shows its focus as a whole; the box inside it draws none of its own. */
 .bx .wv-pick-find input:focus,
 .bx .wv-pick-find input:focus-visible {
@@ -1124,6 +1119,7 @@
   color: inherit;
   opacity: 0.7;
 }
+
 @media (hover: hover) {
   .bx .wv-pick-filters button[aria-pressed="false"]:hover {
     color: var(--ink);
@@ -1217,6 +1213,7 @@
 .bx .wv-pl[aria-checked="false"] {
   opacity: 0.72;
 }
+
 @media (hover: hover) {
   .bx .wv-pl:hover,
   .bx .wv-pick-every:hover {
@@ -1226,6 +1223,7 @@
     opacity: 1;
   }
 }
+
 .bx .wv-pl:active {
   background: var(--sunk);
 }
@@ -1329,6 +1327,7 @@
   font-weight: 800;
   color: var(--ink);
 }
+
 /* The colour a player has, as a small square: White above, Black below. */
 .wv-pl-pawn {
   flex: none;
@@ -1398,10 +1397,12 @@
   margin-left: auto;
   min-width: 96px;
 }
+
 @media (max-width: 480px) {
   .bx .wv-pick-foot .bx-btn[data-k="quiet"] {
     padding-inline: 12px;
   }
+
   /* On a phone the names have the room: no titles or ratings beside them. */
   .wv-pl-side i,
   .wv-pl-side small {
@@ -1447,6 +1448,7 @@
 .wv-screen:has(> .wv-dots) > .wv-duel {
   margin-bottom: 7cqi;
 }
+
 /* Two names in a small tile: smaller, so that both are whole. */
 .wv-match[data-mini] .wv-side b[data-open] {
   font-size: 11px;

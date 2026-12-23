@@ -1,0 +1,214 @@
+/*
+ * Where an event sits in its season, and a team's way through it.
+ */
+
+/* What a band of places leads to: chips over a step's drawing. */
+.bx-se-leads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -2px 0 12px;
+}
+.bx-se-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--sunk);
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.bx-se-chip[data-long] {
+  height: auto;
+  min-height: 24px;
+  padding: 4px 10px;
+  white-space: normal;
+}
+.bx-se-chip[data-k="go"] {
+  background: var(--go-soft);
+  color: var(--go);
+}
+.bx-se-chip[data-k="won"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-se-chip b {
+  color: inherit;
+  font-weight: 850;
+}
+.bx-se-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.bx-se-who b {
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  a.bx-se-who:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.bx-se-dot {
+  width: 9px;
+  height: 9px;
+  margin: 0 4.5px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 0 0 2px var(--ink3);
+}
+.bx-se-dot[data-k="in"] {
+  background: var(--go);
+  box-shadow: none;
+}
+.bx-se-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: -6px;
+  padding: 6px;
+}
+.bx-se-strip::-webkit-scrollbar {
+  display: none;
+}
+.bx-se-arrow {
+  flex: none;
+  color: var(--ink3);
+}
+.bx .bx-se-card2 {
+  flex: none;
+  display: grid;
+  gap: 2px;
+  min-width: 118px;
+  padding: 10px 14px 11px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+
+@media (hover: hover) {
+  .bx .bx-se-card2:hover {
+    background: var(--hover);
+  }
+}
+
+.bx .bx-se-card2:active {
+  transform: scale(0.97);
+}
+.bx-se-card2 small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx-se-card2 b {
+  font-size: 22px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.bx-se-card2 span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx .bx-se-card2[data-k="go"] {
+  background: var(--go-soft);
+  border-color: transparent;
+}
+.bx-se-card2[data-k="go"] span,
+.bx-se-card2[data-k="in"] span {
+  color: var(--go);
+}
+.bx-se-card2[data-k="stop"] span,
+.bx-se-card2[data-k="out"] b {
+  color: var(--ink3);
+}
+.bx .bx-se-card2[data-k="later"] {
+  background: transparent;
+  border-style: dashed;
+}
+.bx .bx-se-card2[data-intl] {
+  box-shadow: inset 0 0 0 1.5px var(--accent-soft);
+}
+
+/* Where an event sits in its season, in the event's top card. */
+.bx .bx-se-of {
+  width: fit-content;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  margin-top: 12px;
+  padding: 0 10px 0 14px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.12);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+
+@media (hover: hover) {
+  .bx .bx-se-of:hover {
+    background: rgb(255 255 255 / 0.22);
+  }
+}
+
+.bx .bx-se-of:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 759.98px) {
+  .bx .bx-se-of {
+    padding-block: 8px;
+    line-height: 1.35;
+  }
+  .bx .bx-se-of > span,
+  .bx .bx-se-of .bx-meta > span {
+    min-width: 0;
+    white-space: normal;
+  }
+  .bx .bx-se-of svg {
+    flex: none;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .bx .bx-se-of {
+    height: auto;
+    min-height: 44px;
+  }
+}

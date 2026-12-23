@@ -1,0 +1,167 @@
+/*
+ * Alerts and calendars: the bell on a match, the offer of alerts, the calendar's choices.
+ */
+
+/* A menu line with a reason under it: the switch is held off, and says why. */
+.bx-menu-two {
+  display: grid;
+  text-align: left;
+}
+.bx-menu-two small {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+/* Like the Settings page's panels: the sheet's ground, a hairline round it. */
+.bx-sheet-rows {
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  padding: 2px 16px;
+}
+.bx-sheet-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+}
+.bx-sheet-row:first-child {
+  border-top: 0;
+}
+.bx-sheet-row > svg {
+  color: var(--ink2);
+}
+.bx-sheet-row b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.bx-sheet-row small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink3);
+}
+
+/* A choice that needs the whole width: under its row, the segments across. */
+.bx-sheet-row > .bx-seg {
+  grid-column: 1 / -1;
+  margin: 0 0 8px;
+}
+.bx-sheet-row[data-off] > :not(.bx-switch) {
+  opacity: 0.45;
+}
+
+/* The calendar apps: four tiles, two by two. */
+.bx-sheet-apps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bx .bx-sheet-app {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 58px;
+  padding: 10px 14px 10px 12px;
+  border-radius: 18px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-align: left;
+  text-decoration: none;
+  transition:
+    transform 0.16s var(--out),
+    filter 0.2s,
+    background 0.2s;
+}
+
+@media (hover: hover) {
+  .bx .bx-sheet-app:hover {
+    filter: brightness(0.97);
+  }
+}
+
+.bx .bx-sheet-app:active {
+  transform: scale(0.97);
+}
+.bx .bx-sheet-app:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bx-sheet-app > svg {
+  flex: none;
+}
+.bx .bx-sheet-note {
+  margin: 12px 4px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-weight: 550;
+  color: var(--ink3);
+  text-wrap: pretty;
+}
+.bx .bx-sheet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 4px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx .bx-sheet-link:active {
+  opacity: 0.6;
+}
+
+/* The calendar's choices on their way: the rows' shapes, breathing. */
+.bx-sheet-wait i {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink3) 22%, transparent);
+  animation: bx-sheet-wait 1.4s ease-in-out infinite alternate;
+}
+.bx-sheet-wait i:first-child {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+@keyframes bx-sheet-wait {
+  100% {
+    opacity: 0.45;
+  }
+}
+
+/* Copy link's tile: the link's sign on the app's own ground. */
+.bx-sheet-appi {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+
+/* Under Following's card: what following brings beyond this page. */
+.bx-fx-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 14px 6px 0;
+  color: var(--ink2);
+  font-size: 13.5px;
+  line-height: 1.45;
+}

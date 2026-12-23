@@ -1,6 +1,5 @@
 /*
- * An organiser: its events year by year, who won them, its facts. The top card and the rows are
- * the team page's (`pages-people.css`), the fact lines the event page's (`pages-event.css`).
+ * An organiser: its events year by year, who won them, its facts.
  */
 
 .bx-hz-cols {
@@ -51,6 +50,7 @@
 .bx-hz-where .bx-flag {
   margin-right: 0;
 }
+
 /* On a phone the flag says where. */
 @media (max-width: 640px) {
   .bx-hz-where > .bx-flag + span {
@@ -116,12 +116,14 @@
     border-color 0.2s,
     transform 0.2s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-hz-champ:hover {
     border-color: var(--edge);
     transform: translateY(-2px);
   }
 }
+
 .bx .bx-hz-champ:active {
   transform: scale(0.98);
 }
@@ -160,6 +162,7 @@
 .bx .bx-hz-more {
   margin: 14px 4px 0;
 }
+
 /* On a phone who won stands under the event, whose name keeps the row's width. */
 @media (max-width: 640px) {
   .bx-pp-li.bx-hz-ev {

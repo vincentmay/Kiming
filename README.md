@@ -34,15 +34,28 @@ so there is always something to follow.
 
 ## Layout
 
-| Path                   | What it is                                                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/domain`      | The canonical model, what is derived from it (formats, ratings and chances, seasons), the sample world, and one mapper per source. One dependency: chessops |
-| `apps/web/src/bearing` | Every screen and its CSS: `bearing.css` (tokens), `kiming.css` (the design), `pages-*.css`                                                                  |
-| `apps/web/src/lib`     | Where the world comes from, follows, accounts, ratings, hidden scores, the sky, settings on the device                                                      |
-| `apps/web/convex`      | The backend: Kiming's own store, one job per source, health, ratings, alerts, calendars, shared pictures, the edge snapshot                                 |
-| `apps/web/functions`   | The Pages Functions: the shared snapshot (`/data/`), pages written out for search engines and link previews                                                 |
-| `scripts`              | `check/` in a browser, against the dev server or the public site; `make/` icons, pictures and keys; `store/` checks; `history/`, the importer; `research/`  |
-| `docs`                 | The documents above                                                                                                                                         |
+| Path                 | What it is                                                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/domain`    | The canonical model, what is derived from it (formats, ratings and chances, seasons), the sample world, and one mapper per source. One dependency: chessops |
+| `apps/web/src`       | The app, see below                                                                                                                                          |
+| `apps/web/convex`    | The backend: Kiming's own store, one job per source, health, ratings, alerts, calendars, shared pictures, the edge snapshot                                 |
+| `apps/web/functions` | The Pages Functions: the shared snapshot (`/data/`), pages written out for search engines and link previews                                                 |
+| `scripts`            | `check/` in a browser, against the dev server or the public site; `make/` icons, pictures and keys; `store/` checks; `history/`, the importer; `research/`  |
+| `docs`               | The documents above                                                                                                                                         |
+
+Inside `apps/web/src`, a folder may only import from those under it in this list, and never one
+screen from another:
+
+| Folder           | What goes there                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `routes`         | The addresses: each reads its address and shows a screen                                                            |
+| `app`            | The frame around every page: the bar, the tabs, errors, invitations                                                 |
+| `screens/<name>` | One page: its parts, its working-out and its CSS                                                                    |
+| `parts/<name>`   | What several pages show: match rows, brackets and tables, chess, rosters, ratings, streams, each with its CSS       |
+| `ui`             | Building blocks that know nothing of matches: sheets, tabs, the sky                                                 |
+| `view`           | What a screen needs to know, worked out from the world; nothing is drawn here                                       |
+| `data`, `viewer` | Where the world comes from; the person: account, follows, hidden scores, settings                                   |
+| `styles`         | The tokens and the shared design. A class only one part or screen writes is in that part's or screen's own CSS file |
 
 ## Checks
 

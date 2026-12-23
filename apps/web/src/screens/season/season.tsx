@@ -1,3 +1,5 @@
+import "./season.css";
+
 import { Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { CalendarDays, Milestone, Trophy } from "lucide-react";
 import { type CSSProperties, useMemo } from "react";

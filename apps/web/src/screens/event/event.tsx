@@ -1,3 +1,5 @@
+import "./event.css";
+
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   Building2,

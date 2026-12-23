@@ -1,4 +1,31 @@
-/* A game's history (`eras.tsx`): who led each year beside the longest reigns, or over them on a phone. */
+/*
+ * A game's history: who led each year beside the longest reigns, or over them on a phone.
+ */
+
+.bx-er-by {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+/* On the sky the (i) is as light as the line it stands in. */
+.bx .bx-er-by .bx-about-i {
+  color: var(--soft);
+}
+
+@media (hover: hover) {
+  .bx .bx-er-by .bx-about-i:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.16);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .bx-er-by {
+    font-size: 14px;
+  }
+}
 
 .bx-er-grid {
   display: grid;
@@ -23,6 +50,7 @@
   margin-left: 10px;
   opacity: 0.78;
 }
+
 /* A row from the game's first year, when few teams were known: there, but hushed. */
 .bx-er-thin {
   white-space: nowrap;
@@ -34,6 +62,7 @@
   font-style: normal;
   font-weight: 700;
 }
+
 /* What the figures of a list are, under its heading. */
 .bx .bx-er-sub {
   margin: -6px 4px 10px;
@@ -41,13 +70,12 @@
   font-weight: 600;
   color: var(--ink3);
 }
-.bx-rr[data-years] > .bx-rr-row {
-  grid-template-columns: 46px 30px minmax(0, 1fr) auto;
-}
+
 @media (max-width: 760px) {
   .bx-er-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
   /* What a row's dates come with goes onto a line of its own rather than being cut. */
   .bx-er-grid .bx-rr-who small {
     white-space: normal;
@@ -58,7 +86,6 @@
 }
 
 /* ---- How close the top is: every game's #1 against its #2, on the Rankings tab ---- */
-
 .bx-er-part .bx-rr-who small {
   display: flex;
   flex-wrap: wrap;

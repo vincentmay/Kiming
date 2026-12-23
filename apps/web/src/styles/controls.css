@@ -1,0 +1,444 @@
+/*
+ * What is pressed to choose: a choice between a few things, the menus of the top bar (the account's
+ * and the one that hides scores), and the buttons that move a wide table along.
+ */
+
+/* A choice between a few things: a sunk capsule, the chosen one lifted on the ground. */
+.bx .bx-seg {
+  height: 44px;
+  padding: 3px;
+  border-radius: 15px;
+  background: var(--sunk);
+}
+.bx .bx-seg i {
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--n, 2));
+  border-radius: 12px;
+  background: var(--thumb, var(--ground));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.bx .bx-seg button {
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink2);
+  transition:
+    color 0.2s,
+    transform 0.16s var(--out);
+}
+.bx .bx-seg [aria-pressed="true"] {
+  color: var(--ink);
+}
+
+/* The capsule's rim belongs to the choice beside it: a press there is not lost. */
+.bx .bx-seg button::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+}
+.bx .bx-seg button:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .bx .bx-seg button:hover {
+    color: var(--ink);
+  }
+}
+
+.bx .bx-seg button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The account menu: one rounded pane of glass under the button. */
+.bx .bx-menu {
+  top: calc(100% + 12px);
+  width: 292px;
+  padding: 8px;
+  border-radius: 28px;
+  box-shadow: 0 24px 50px -20px rgb(0 0 0 / 0.45);
+}
+.bx .bx-menu-who {
+  gap: 12px;
+  padding: 8px 8px 14px;
+  margin-bottom: 6px;
+}
+.bx .bx-menu-who b {
+  font-size: 15px;
+  font-weight: 750;
+}
+.bx .bx-menu-who .bx-sub {
+  margin-top: 1px;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+.bx .bx-menu-face {
+  width: 40px;
+  height: 40px;
+}
+.bx .bx-menu-face[data-out] {
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.bx .bx-menu > a,
+.bx .bx-menu > button {
+  height: 44px;
+  padding: 0 14px;
+  gap: 12px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+@media (hover: hover) {
+  .bx .bx-menu > a:hover,
+  .bx .bx-menu > button:hover {
+    background: var(--hover);
+  }
+}
+
+@media (hover: hover) {
+  .bx .bx-menu > a:hover svg,
+  .bx .bx-menu > button:hover svg {
+    color: var(--ink);
+  }
+}
+
+.bx .bx-menu > a:focus-visible,
+.bx .bx-menu > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 899.98px) {
+  .bx .bx-menu {
+    right: -4px;
+    width: min(292px, calc(100vw - 24px));
+  }
+}
+
+/* The pill in the top bar while scores are hidden, and the choice under it. */
+.bx .bx-hide-pill {
+  height: 40px;
+  padding: 0 14px 0 12px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 13.5px;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.16s var(--out),
+    transform 0.16s var(--out);
+}
+.bx .bx-hide-pill svg {
+  flex: none;
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .bx .bx-hide-pill:hover {
+    background: var(--hover);
+  }
+}
+
+.bx .bx-hide-pill:active {
+  transform: scale(0.95);
+}
+.bx .bx-hide-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bx-hide-pill[aria-expanded="true"] {
+  background: var(--hover);
+}
+.bx .bx-menu-head {
+  padding: 8px 14px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+
+/* Each way of hiding says what it does, under its name. */
+.bx .bx-hide .bx-menu {
+  width: 300px;
+  background: var(--surface);
+}
+.bx .bx-hide .bx-menu > button {
+  height: auto;
+  min-height: 52px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.bx .bx-hide .bx-menu > button + button {
+  margin-top: 2px;
+}
+.bx .bx-hide .bx-menu > button > span {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.bx .bx-hide .bx-menu > button small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink3);
+  line-height: 1.3;
+}
+.bx .bx-menu .bx-menu-on {
+  margin-left: auto;
+  color: var(--accent);
+}
+.bx .bx-menu-val {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--ink3);
+}
+
+/* The bar has room for the sign and a word. */
+@media (max-width: 899.98px) {
+  .bx .bx-hide-pill {
+    flex: none;
+    padding: 0 10px 0 9px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .bx-hide-long {
+    display: none;
+  }
+
+  /* Under the bar, across the screen: a menu tied to the pill would run off its edge. */
+  .bx .bx-hide .bx-menu {
+    position: fixed;
+    top: calc(60px + env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}
+
+@media (min-width: 900px) {
+  .bx-hide-short {
+    display: none;
+  }
+
+  /* The tabs keep to the middle: the shortcut's sign gives its room to the pill. */
+  .bx-bar-r:has(> .bx-hide) .bx-kbd {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199.98px) {
+  .bx .bx-bar-r:has(> .bx-hide) .bx-find > span {
+    display: none;
+  }
+}
+
+/* The second choice, apart from the three ways of the first. */
+.bx .bx-hide .bx-menu > button[role="menuitemcheckbox"] {
+  margin-top: 6px;
+  border-top: 1px solid var(--hair);
+  border-radius: 0 0 14px 14px;
+}
+.bx-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: 272px;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  box-shadow: var(--sh), var(--gloss);
+  transform-origin: calc(100% - 16px) 0;
+  animation: bx-menu 0.24s var(--spring);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bx-menu {
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    -webkit-backdrop-filter: blur(26px) saturate(1.9);
+    backdrop-filter: blur(26px) saturate(1.9);
+  }
+}
+
+.bx-menu-who {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--hair);
+}
+.bx-menu-who b {
+  display: block;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-menu-who .bx-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-menu-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 800;
+}
+.bx-menu-face[data-big] {
+  width: 48px;
+  height: 48px;
+  font-size: 18px;
+}
+.bx-menu-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bx-menu > a,
+.bx-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 13.5px;
+  text-align: left;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background 0.14s var(--out),
+    transform 0.14s var(--out);
+}
+.bx-menu > a svg,
+.bx-menu > button svg {
+  flex: none;
+  color: var(--ink2);
+}
+.bx-menu > a:active,
+.bx-menu > button:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .bx-menu > a:hover,
+  .bx-menu > button:hover {
+    background: var(--hover);
+  }
+}
+
+.bx-seg {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: 36px;
+  padding: 4px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+.bx-seg i {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--n, 2));
+  border-radius: 999px;
+  /* On a dark ground the surface is darker than the track: the thumb takes a light grey. */
+  background: var(--thumb, var(--surface));
+  box-shadow: 0 0 0 1px var(--hair);
+  transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.bx-seg button {
+  position: relative;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+  border-radius: 999px;
+  transition: color 0.2s;
+  white-space: nowrap;
+}
+.bx-seg [aria-pressed="true"] {
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .bx-seg button:hover {
+    color: var(--ink);
+  }
+}
+
+/*
+ * Everything that can be pressed answers twice: to the pointer coming over it, and to the
+ * press itself. These are the ones that had no answer of their own; the rest have theirs
+ * where they are defined. A thing pressed gives a little, the smaller the thing the more.
+ */
+.bx-star,
+.bx-back,
+.bx-brand,
+.bx-seg button {
+  transition:
+    transform 0.15s var(--out),
+    background-color 0.16s var(--out),
+    color 0.16s var(--out),
+    opacity 0.16s var(--out);
+}
+.bx-seg button:active {
+  transform: scale(0.95);
+}
+.bx .bx-nudge {
+  display: none;
+}
+
+/* A finger pushes the row itself. */
+@media (hover: hover) {
+  .bx .bx-nudge {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-top: -12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+    cursor: pointer;
+  }
+  .bx .bx-nudge[data-at="start"] {
+    left: -6px;
+  }
+  .bx .bx-nudge[data-at="end"] {
+    right: -6px;
+  }
+  .bx .bx-nudge:hover {
+    background: var(--hover-solid, var(--surface));
+  }
+  .bx .bx-nudge:active {
+    transform: scale(0.94);
+  }
+}

@@ -1,6 +1,5 @@
 /*
- * An organisation across games: its teams as cards, its place among the clubs, its players as
- * chips. The top card and the panels are the team page's (`pages-people.css`).
+ * An organisation across games: its teams as cards, its place among the clubs, its players as chips.
  */
 
 /* The teams, one card each: three abreast where there is room, one under another on a phone. */
@@ -24,12 +23,14 @@
     border-color 0.2s,
     transform 0.2s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-og-card:hover {
     border-color: var(--edge);
     transform: translateY(-2px);
   }
 }
+
 .bx .bx-og-card:active {
   transform: scale(0.98);
 }
@@ -86,11 +87,13 @@
     border-color 0.2s,
     transform 0.2s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-og-cup:hover {
     border-color: var(--edge);
   }
 }
+
 .bx .bx-og-cup:active {
   transform: scale(0.99);
 }
@@ -183,11 +186,13 @@
     background 0.2s,
     transform 0.16s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-og-pl:hover {
     background: var(--hover);
   }
 }
+
 .bx .bx-og-pl:active {
   transform: scale(0.96);
   background: var(--hover);

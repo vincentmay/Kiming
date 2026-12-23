@@ -130,7 +130,7 @@ function loadSpans(): Map<string, Span[]> {
   return spans;
 }
 
-/** The line-up a team fielded on a day: the shortest event span that holds it (as `roster.ts`). */
+/** The line-up a team fielded on a day: the shortest event span that holds it. */
 export function lineupAt(team: string, day: number): string[] | undefined {
   let best: Span | undefined;
   for (const s of loadSpans().get(team) ?? [])

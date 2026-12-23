@@ -20,7 +20,7 @@ facts brought up to date.
 **Sources of truth, in order.** If two disagree, the earlier one wins.
 
 1. This document.
-2. The running app (`apps/web/src/bearing/`, with `kiming.css` and the `pages-*.css` beside it):
+2. The running app (`apps/web/src/screens`, with its styles beside each screen and in `apps/web/src/styles`):
    the reference for look, spacing and motion.
 3. `docs/BRAND-CORE.md`: who it is for, the promise, the character, the principles.
 4. `docs/BRAND.md`: the earlier Bearing identity, kept for the reasoning behind dots, discs and
@@ -271,7 +271,7 @@ Requirement IDs are for reference in reviews. Unless marked, what is listed here
   "World ranking".
 - **R2 (Agreed on 2026-11-29/30).** Kiming rates every game it covers, and the ratings stay
   visible while the model is improved. How it is worked out, tested and gated is in
-  `docs/research/RATINGS.md`; a small (i) explains it in plain words (`about-ratings.tsx`).
+  `docs/research/RATINGS.md`; a small (i) explains it in plain words (`parts/ratings/about.tsx`).
 - **R3.** A row is place, name, the official place where there is one, the places or points moved
   (each heading says over what time), and the rating with how sure it is. The first twenty are
   shown, the rest behind one button; a link from a team's page opens the table at its row. League
@@ -584,20 +584,20 @@ Proposed, in no fixed order: the history of every game back to its start
 
 ## 11. Technology
 
-| Area          | Requirement                                                               | Status |
-| ------------- | ------------------------------------------------------------------------- | ------ |
-| Packages      | pnpm workspace; Vite+ (`vp`) for dev, build, check and test               | Agreed |
-| Interface     | React 19, TanStack Router (file routes), TanStack Query                   | Agreed |
-| Styling       | Plain CSS scoped to `.bx`: `bearing.css`, `kiming.css` and `pages-*.css`  | Agreed |
-| Icons         | `lucide-react`                                                            | Agreed |
-| Chess         | `chessops` for the rules and written games; `stockfish` (19, in a worker) | Agreed |
-| Font          | `@fontsource-variable/zalando-sans`                                       | Agreed |
-| Link pictures | `satori` and `@resvg/resvg-wasm`, in the backend (owner: "Sure, if free") | Agreed |
-| Alerts        | Web Push with the app's own code, no package                              | Agreed |
-| Backend       | Convex (section 8)                                                        | Agreed |
-| Accounts      | Clerk (section 8)                                                         | Agreed |
-| Hosting       | Cloudflare Pages (project `bearing`) at `kiming.vincentmay.com`           | Agreed |
-| Licence       | AGPL-3.0, public at github.com/vincentmay/bearing                         | Agreed |
+| Area          | Requirement                                                                        | Status |
+| ------------- | ---------------------------------------------------------------------------------- | ------ |
+| Packages      | pnpm workspace; Vite+ (`vp`) for dev, build, check and test                        | Agreed |
+| Interface     | React 19, TanStack Router (file routes), TanStack Query                            | Agreed |
+| Styling       | Plain CSS scoped to `.bx`: shared in `styles/`, the rest beside its part or screen | Agreed |
+| Icons         | `lucide-react`                                                                     | Agreed |
+| Chess         | `chessops` for the rules and written games; `stockfish` (19, in a worker)          | Agreed |
+| Font          | `@fontsource-variable/zalando-sans`                                                | Agreed |
+| Link pictures | `satori` and `@resvg/resvg-wasm`, in the backend (owner: "Sure, if free")          | Agreed |
+| Alerts        | Web Push with the app's own code, no package                                       | Agreed |
+| Backend       | Convex (section 8)                                                                 | Agreed |
+| Accounts      | Clerk (section 8)                                                                  | Agreed |
+| Hosting       | Cloudflare Pages (project `bearing`) at `kiming.vincentmay.com`                    | Agreed |
+| Licence       | AGPL-3.0, public at github.com/vincentmay/bearing                                  | Agreed |
 
 Anything not in this table needs the owner's agreement first.
 
@@ -608,8 +608,9 @@ How to run, check and deploy is in the README. The code:
 - `packages/domain`: the canonical model, what is derived from it (format reader, ratings and
   chances in `src/predict`, seasons), the sample world, and one mapper per source in
   `src/sources`.
-- `apps/web/src/bearing`: every screen and its CSS. `apps/web/src/lib`: where the world comes
-  from, follows, accounts, ratings, hidden scores, the sky.
+- `apps/web/src`: `screens/<name>` for each page and `parts/<name>` for what several pages show,
+  each with its CSS; under them `ui` (building blocks), `view` (what a screen needs, worked out),
+  `data` (where the world comes from) and `viewer` (account, follows, hidden scores, settings).
 - `apps/web/convex`: the backend: the store, one job per source, health and repair, ratings,
   alerts, calendars, shared pictures, and the edge snapshot (`edge.ts`) with what changed since
   it was put together (`changes.ts`).

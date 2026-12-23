@@ -1,3 +1,5 @@
+import "./settings.css";
+
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Settings as Gear, LogIn, UserRound } from "lucide-react";
 import { useContext } from "react";

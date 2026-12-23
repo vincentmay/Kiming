@@ -4,6 +4,59 @@
  * beside them on a wide screen.
  */
 
+/* Live, while nothing is followed: a quiet card that offers to make the page the viewer's own. */
+.lv-yours {
+  position: relative;
+  margin: 6px 0 16px;
+  padding: 20px 22px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--soft);
+}
+.lv-yours h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.lv-yours p {
+  margin: 4px 0 12px;
+  color: var(--ink2);
+  font-size: 14px;
+}
+.bx .lv-yours .bx-games {
+  margin: 0;
+  padding: 0;
+}
+.lv-yours-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+.lv-yours p.lv-yours-done {
+  margin: 12px 0 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.lv-yours-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+@media (max-width: 899.98px) {
+  .lv-yours {
+    margin-top: 0;
+    padding: 16px;
+  }
+}
+
 /* The match on top. The card and its sky stay; only what is on it changes, softly. */
 .lv-stage {
   position: relative;
@@ -34,12 +87,14 @@
   gap: 7px;
   color: var(--accent);
 }
+
 @media (hover: hover) {
   .lv-now > .bx-h2 > a:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
   }
 }
+
 .lv-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -67,6 +122,7 @@
 .lv-tile:has(> .lv-pick:active) {
   transform: scale(0.98);
 }
+
 /* The one on the card. */
 .bx .lv-tile[data-on] {
   border-color: color-mix(in srgb, var(--accent) 70%, transparent);
@@ -76,6 +132,7 @@
 .bx .lv-tile > .lv-pick {
   border-radius: inherit;
 }
+
 /* What is on the tile lets the press through to the button under it; a hidden score keeps its own. */
 .lv-tile > :not(.lv-pick) {
   position: relative;
@@ -119,6 +176,7 @@
   font-weight: 700;
   color: var(--ink3);
 }
+
 /* What is next and the results, with the events beside them where there is room. */
 .lv-board {
   display: grid;
@@ -129,10 +187,12 @@
 .lv-board > section {
   min-width: 0;
 }
+
 /* One list alone: it takes the page, not half of it. */
 .lv-board[data-one] {
   grid-template-columns: minmax(0, 1fr);
 }
+
 /* What the viewer follows that has nothing coming up, said once under their list. */
 .bx .lv-idle {
   margin: 10px 4px 0;
@@ -284,6 +344,7 @@
   font-variant-numeric: tabular-nums;
   --tn: 1;
 }
+
 /* The winner stands; the loser steps back. */
 .lv-side[data-k="won"] {
   font-weight: 800;
@@ -296,6 +357,7 @@
   font-weight: 650;
   color: var(--ink3);
 }
+
 /* Who has White and who Black, as the pieces. */
 .lv-colour {
   width: 9px;
@@ -316,10 +378,12 @@
   top: 50%;
   transform: translateY(-50%);
 }
+
 /* Names give way to the hidden score beside them, never run under it. */
 .lv-pair:has(> .lv-veil) > .lv-side {
   padding-right: 88px;
 }
+
 /* Two names in one place ("Vitality or NAVI") take the whole width, the score goes under. */
 .lv-pair[data-open] > .lv-side {
   padding-right: 0;
@@ -348,6 +412,7 @@
   font-size: 13px;
   color: var(--ink);
 }
+
 /* An event to come, alone on its row. */
 .bx .lv-ev[data-alone] {
   grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
@@ -367,6 +432,7 @@
   color: var(--ink2);
   white-space: nowrap;
 }
+
 /* A match the viewer's team only reaches by winning another. */
 .lv-if {
   justify-self: start;
@@ -508,10 +574,8 @@
   .bx .lv-tile[data-on]:has(> .lv-pick:hover) {
     border-color: color-mix(in srgb, var(--accent) 70%, transparent);
   }
-  .bx .lv-tiles-all:hover {
-    color: var(--ink);
-  }
 }
+
 .lv-row:has(> .lv-pick:active) {
   background: var(--hover);
 }
@@ -566,6 +630,7 @@
     gap: 10px;
     padding: 8px 8px 10px 14px;
   }
+
   /* A long event takes its own lines, and the part of it goes under. */
   .bx .lv-ev {
     grid-template-columns: auto minmax(0, 1fr);

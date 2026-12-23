@@ -1,3 +1,5 @@
+import "./match.css";
+
 import type { ReactNode } from "react";
 import { Back } from "~/parts/back";
 import { Front } from "~/parts/front/front";

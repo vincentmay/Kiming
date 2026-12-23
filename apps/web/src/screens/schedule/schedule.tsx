@@ -1,3 +1,5 @@
+import "./schedule.css";
+
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Fragment, type TouchEvent, useEffect, useMemo, useRef, useState } from "react";

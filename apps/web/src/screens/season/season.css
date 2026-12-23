@@ -1,9 +1,51 @@
 /*
  * A season: its path of steps in the top card, the step's table with what each place earns and
- * where each team stands, every region's slots at the events the season leads to; and on other
- * pages, a team's way through its season and where an event sits in it. States are colour and
- * marks: green and a tick for what is earned, red and a cross for out, a dashed ring for open.
+ * where each team stands, every region's slots at the events the season leads to. States are colour
+ * and marks: green and a tick for what is earned, red and a cross for out, a dashed ring for open.
  */
+
+.bx-se-show:not(:empty) {
+  margin: -4px 0 14px;
+}
+
+/* A step of several events, each with a winner of its own. */
+.bx-se-won > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 52px;
+  padding: 8px 0;
+}
+.bx-se-won > div + div {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.bx-se-won > div > a,
+.bx-se-won > div > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 14px;
+}
+.bx-se-won > div > a > b {
+  font-weight: 750;
+}
+.bx-se-won > div > span {
+  gap: 7px;
+  color: var(--accent);
+}
+.bx-se-won > div > span > * {
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .bx-se-won > div > a:hover > b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
 
 /* International steps on the path stand apart: a ring of their own. */
 .bx .bx-se-path > button[data-intl]:not([aria-pressed="true"]) {
@@ -15,45 +57,9 @@
   gap: 6px;
   font-weight: 750;
 }
-
-/* What a band of places leads to: chips over a step's drawing. */
-.bx-se-leads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: -2px 0 12px;
-}
-.bx-se-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 12px;
-  background: var(--sunk);
-  color: var(--ink2);
-  font-size: 12px;
-  font-weight: 750;
-  white-space: nowrap;
-}
-.bx-se-chip[data-long] {
-  height: auto;
-  min-height: 24px;
-  padding: 4px 10px;
-  white-space: normal;
-}
-.bx-se-chip[data-k="go"],
 .bx-se-row[data-k] .bx-se-to .bx-se-chip {
   background: var(--go-soft);
   color: var(--go);
-}
-.bx-se-chip[data-k="won"] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.bx-se-chip b {
-  color: inherit;
-  font-weight: 850;
 }
 
 /* A step's table. */
@@ -70,6 +76,7 @@
 .bx-se-t[data-chance] {
   grid-template-columns: 26px minmax(110px, 1fr) auto minmax(120px, auto) 100px;
 }
+
 /* The headings over the columns: what each one counts, the chance said as Kiming's. */
 .bx .bx-se-head,
 .bx .bx-se-head:hover {
@@ -103,22 +110,26 @@
 .bx-se-row:first-child {
   box-shadow: none;
 }
+
 @media (hover: hover) {
   .bx-se-row:hover {
     background: var(--hover);
   }
 }
+
 .bx-se-row[data-k="go"],
 .bx-se-row[data-k="in"] {
   background: var(--go-soft);
   box-shadow: none;
 }
+
 @media (hover: hover) {
   .bx-se-row[data-k="go"]:hover,
   .bx-se-row[data-k="in"]:hover {
     background: color-mix(in srgb, var(--go) 16%, transparent);
   }
 }
+
 /* The cut: a line under the last place that leads anywhere. */
 .bx-se-row[data-cut] {
   border-bottom-left-radius: 0;
@@ -141,26 +152,6 @@
 .bx-se-row[data-k="go"] .bx-se-n,
 .bx-se-row[data-k="in"] .bx-se-n {
   color: var(--go);
-}
-.bx-se-who {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-.bx-se-who b {
-  font-weight: 750;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (hover: hover) {
-  a.bx-se-who:hover b {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
 }
 .bx-se-wl {
   font-weight: 800;
@@ -194,32 +185,13 @@
 .bx-se-st[data-k="stop"] {
   color: var(--stop);
 }
-.bx-se-dot {
-  width: 9px;
-  height: 9px;
-  margin: 0 4.5px;
-  border-radius: 50%;
-  flex: none;
-  box-shadow: inset 0 0 0 2px var(--ink3);
-}
-.bx-se-dot[data-k="in"] {
-  background: var(--go);
-  box-shadow: none;
-}
 .bx-se-pc {
   font-size: 12.5px;
   font-weight: 800;
   text-align: right;
   color: var(--accent);
 }
-.bx-fate[data-k="go"] {
-  background: var(--go-soft);
-  color: var(--go);
-}
-.bx-fate[data-k="out"] {
-  background: var(--stop-soft);
-  color: var(--stop);
-}
+
 @media (max-width: 600px) {
   .bx-se-t,
   .bx-se-t[data-chance] {
@@ -234,6 +206,7 @@
   .bx-se-head i {
     display: none;
   }
+
   /* What a place earned goes under whoever has it. */
   .bx-se-place {
     grid-template-columns: 62px minmax(0, 1fr);
@@ -248,6 +221,7 @@
   .bx-se-place > .bx-se-to:empty {
     display: none;
   }
+
   /* On a phone a standing is said in two short lines, its mark left out: the words keep it. */
   .bx-se-st {
     white-space: normal;
@@ -326,11 +300,13 @@
     background 0.2s,
     transform 0.16s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-se-ev:hover {
     background: var(--hover);
   }
 }
+
 .bx .bx-se-ev:active {
   transform: scale(0.97);
 }
@@ -391,11 +367,13 @@
   box-shadow: inset 0 0 0 1.5px var(--hair);
   color: var(--ink3);
 }
+
 @media (hover: hover) {
   .bx-se-slot:hover {
     background: var(--hover);
   }
 }
+
 .bx-se-slot small {
   font-size: 10.5px;
   font-weight: 750;
@@ -545,6 +523,7 @@
 .bx-se-board + .bx-se-facts {
   margin-top: 12px;
 }
+
 /* A heading that is the way to what it names. */
 .bx .bx-h2 .bx-h2-go {
   display: inline-flex;
@@ -580,193 +559,16 @@
   color: var(--ink);
   font-weight: 750;
 }
+
 @media (hover: hover) {
   .bx a.bx-se-fact:hover span {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 }
-.bx-se-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: -6px;
-  padding: 6px;
-}
-.bx-se-strip::-webkit-scrollbar {
-  display: none;
-}
-.bx-se-arrow {
-  flex: none;
-  color: var(--ink3);
-}
-.bx .bx-se-card2 {
-  flex: none;
-  display: grid;
-  gap: 2px;
-  min-width: 118px;
-  padding: 10px 14px 11px;
-  border-radius: 20px;
-  background: var(--surface);
-  border: 1px solid var(--hair);
-  color: var(--ink);
-  text-decoration: none;
-  transition:
-    background 0.2s,
-    transform 0.16s var(--out);
-}
-@media (hover: hover) {
-  .bx .bx-se-card2:hover {
-    background: var(--hover);
-  }
-}
-.bx .bx-se-card2:active {
-  transform: scale(0.97);
-}
-.bx-se-card2 small {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 750;
-  color: var(--ink2);
-  white-space: nowrap;
-}
-.bx-se-card2 b {
-  font-size: 22px;
-  font-weight: 850;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-.bx-se-card2 span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 750;
-  color: var(--ink2);
-  white-space: nowrap;
-}
-.bx .bx-se-card2[data-k="go"] {
-  background: var(--go-soft);
-  border-color: transparent;
-}
-.bx-se-card2[data-k="go"] span,
-.bx-se-card2[data-k="in"] span {
-  color: var(--go);
-}
-.bx-se-card2[data-k="stop"] span,
-.bx-se-card2[data-k="out"] b {
-  color: var(--ink3);
-}
-.bx .bx-se-card2[data-k="later"] {
-  background: transparent;
-  border-style: dashed;
-}
-.bx .bx-se-card2[data-intl] {
-  box-shadow: inset 0 0 0 1.5px var(--accent-soft);
-}
 
-/* Where an event sits in its season, in the event's top card. */
-.bx .bx-se-of {
-  width: fit-content;
-  max-width: 100%;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 36px;
-  margin-top: 12px;
-  padding: 0 10px 0 14px;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 0.12);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  color: inherit;
-  font-size: 13px;
-  text-decoration: none;
-  transition:
-    background 0.2s,
-    transform 0.16s var(--out);
-}
-@media (hover: hover) {
-  .bx .bx-se-of:hover {
-    background: rgb(255 255 255 / 0.22);
-  }
-}
-.bx .bx-se-of:active {
-  transform: scale(0.97);
-}
-@media (max-width: 759.98px) {
-  .bx .bx-se-of {
-    padding-block: 8px;
-    line-height: 1.35;
-  }
-  .bx .bx-se-of > span,
-  .bx .bx-se-of .bx-meta > span {
-    min-width: 0;
-    white-space: normal;
-  }
-  .bx .bx-se-of svg {
-    flex: none;
-  }
-}
 .bx-se-pathbox {
   position: relative;
-}
-.bx .bx-nudge {
-  display: none;
-}
-/* A finger pushes the row itself. */
-@media (hover: hover) {
-  .bx .bx-nudge {
-    position: absolute;
-    top: 50%;
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    margin-top: -12px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
-    cursor: pointer;
-  }
-  .bx .bx-nudge[data-at="start"] {
-    left: -6px;
-  }
-  .bx .bx-nudge[data-at="end"] {
-    right: -6px;
-  }
-  .bx .bx-nudge:hover {
-    background: var(--hover-solid, var(--surface));
-  }
-  .bx .bx-nudge:active {
-    transform: scale(0.94);
-  }
-}
-
-/* A chess player's organisation. */
-.bx-se-org {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 26px;
-  padding: 0 11px 0 9px;
-  border-radius: 13px;
-  background: rgb(255 255 255 / 0.14);
-  font-size: 12.5px;
-  font-weight: 800;
-}
-.bx-se-org i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--c);
-  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5);
 }
 
 /* While older steps are on their way, the page waits in place. */
@@ -777,12 +579,6 @@
 .bx a.bx-se-fact:active span {
   opacity: 0.6;
 }
-@media (max-width: 899.98px) {
-  .bx .bx-se-of {
-    height: auto;
-    min-height: 44px;
-  }
-}
 
 /* A step's events, over its drawing: the first way on from the step. */
 .bx-se-step > .bx-se-evs {
@@ -791,6 +587,7 @@
 .bx .bx-se-ev:focus-visible {
   outline-offset: 2px;
 }
+
 @media (max-width: 899.98px) {
   .bx .bx-se-ev {
     height: 44px;
@@ -804,6 +601,7 @@
   color: inherit;
   border-radius: 10px;
 }
+
 @media (hover: hover) {
   .bx a.bx-se-club:hover > b {
     color: var(--accent);

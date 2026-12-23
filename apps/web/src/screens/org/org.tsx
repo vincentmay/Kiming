@@ -1,3 +1,5 @@
+import "./org.css";
+
 import { Star } from "lucide-react";
 import { useMemo } from "react";
 import type { Follow, Match, Team } from "@bearing/domain";

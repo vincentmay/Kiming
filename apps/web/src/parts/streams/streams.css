@@ -1,6 +1,6 @@
 /*
- * Watching a match (`streams.tsx`): its broadcasts, the recordings of its games, and a player
- * that opens in place. Only the app's own colours; the platforms are told apart by their marks.
+ * Watching a match: its broadcasts, the recordings of its games, and a player that opens in place.
+ * Only the app's own colours; the platforms are told apart by their marks.
  */
 
 .bx-w {
@@ -8,7 +8,6 @@
 }
 
 /* ---- Rows ---- */
-
 /* Each row reaches a little past the text, so that its hover has room. */
 .bx .bx-w-row {
   display: grid;
@@ -30,6 +29,7 @@
 .bx-w-item + .bx-w-item > .bx-w-row {
   background: linear-gradient(var(--hair), var(--hair)) 10px 0 / calc(100% - 20px) 1px no-repeat;
 }
+
 @media (hover: hover) {
   .bx .bx-w-row:hover {
     background: var(--hover);
@@ -38,6 +38,7 @@
     color: var(--ink);
   }
 }
+
 .bx .bx-w-row:active {
   transform: scale(0.985);
 }
@@ -57,6 +58,7 @@
     background-color 0.18s,
     color 0.18s;
 }
+
 /* The one playing. */
 .bx-w-row[aria-pressed="true"] .bx-w-mark {
   background: var(--accent);
@@ -84,6 +86,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 /* What a tap does, in a word: "Play" here, "Open" on the platform's own site. */
 .bx-w-go {
   height: 32px;
@@ -130,7 +133,6 @@ button.bx-w-row .bx-w-go[data-on] {
 }
 
 /* ---- The languages of the recordings ---- */
-
 .bx-w-langs {
   display: flex;
   gap: 6px;
@@ -156,11 +158,13 @@ button.bx-w-row .bx-w-go[data-on] {
     color 0.18s,
     transform 0.16s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-w-lang:hover {
     color: var(--ink);
   }
 }
+
 .bx .bx-w-lang:active {
   transform: scale(0.96);
 }
@@ -170,10 +174,10 @@ button.bx-w-row .bx-w-go[data-on] {
 }
 
 /* ---- The player ---- */
-
 .bx-w-player {
   margin: 12px 0 6px;
 }
+
 /* 16 by 9, nothing on top of it. */
 .bx-w-frame {
   position: relative;
@@ -221,11 +225,13 @@ button.bx-w-row .bx-w-go[data-on] {
   font-weight: 800;
   color: var(--ink);
 }
+
 @media (hover: hover) {
   .bx .bx-w-match:hover {
     color: var(--accent);
   }
 }
+
 .bx-w-acts {
   display: inline-flex;
   flex: none;
@@ -246,17 +252,18 @@ button.bx-w-row .bx-w-go[data-on] {
     filter 0.2s,
     transform 0.16s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-w-act:hover {
     filter: brightness(1.08);
   }
 }
+
 .bx .bx-w-act:active {
   transform: scale(0.96);
 }
 
 /* ---- The dock: what keeps playing while the viewer browses on ---- */
-
 .bx-w-dock {
   position: fixed;
   z-index: 19;
@@ -286,6 +293,7 @@ button.bx-w-row .bx-w-go[data-on] {
     transform: translateY(16px);
   }
 }
+
 /* On a phone it sits over the tab bar, as wide as the screen. */
 @media (max-width: 899.98px) {
   .bx-w-dock {
@@ -295,14 +303,24 @@ button.bx-w-row .bx-w-go[data-on] {
     bottom: calc(max(14px, env(safe-area-inset-bottom) - 6px) + 66px);
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .bx-w-dock[data-on] {
     animation: none;
   }
 }
+
 /* On the match's own page: under its top card, as wide as the page, and never taller than what
    the window can show of it. */
 .bx-w-stage {
   max-width: calc((100dvh - 200px) * 16 / 9);
   margin: 16px auto 0;
+}
+
+@media (max-width: 599.98px) {
+  .bx-w-t small,
+  .bx .bx-w-t small .bx-meta {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
 }

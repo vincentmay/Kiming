@@ -1,33 +1,27 @@
 /*
- * Every stylesheet, in the one order they are read in: the same on every page and in
- * development as in a build. A later one wins over an earlier one where both speak of the same
- * thing, so the order is part of the design; a new file goes where its rules have to win.
+ * The styles every page has, in the one order they are read in: the identity and its tokens, the
+ * design, then each part's own (`parts/<name>/<name>.css`). A later one wins over an earlier one
+ * where both speak of the same thing. What only one screen writes is in that screen's own file
+ * (`screens/<name>/<name>.css`), imported by the screen, and is read after all of these.
  */
 @import "@fontsource-variable/zalando-sans/wdth.css";
-@import "./you.css";
-@import "./later.css";
 @import "./bearing.css";
 @import "./kiming.css";
+@import "./controls.css";
+@import "./waiting.css";
 @import "./sheet.css";
-@import "./people.css";
-@import "./roster.css";
-@import "./event.css";
-@import "./lists.css";
-@import "./rank.css";
-@import "./streams.css";
-@import "./delete.css";
-@import "./explorer.css";
-@import "./history.css";
-@import "./chess.css";
-@import "./about-ratings.css";
-@import "./scorecard.css";
-@import "./compare.css";
-@import "./match.css";
-@import "./bracket.css";
-@import "./season.css";
-@import "./live.css";
-@import "./org.css";
-@import "./organizer.css";
-@import "./watch.css";
-@import "./eras.css";
-@import "./legal.css";
+@import "./pages.css";
+@import "../parts/marks/marks.css";
+@import "../parts/score/score.css";
+@import "../parts/rows/rows.css";
+@import "../parts/front/front.css";
+@import "../parts/people/people.css";
+@import "../parts/roster/roster.css";
+@import "../parts/record/record.css";
+@import "../parts/stages/stages.css";
+@import "../parts/alerts/alerts.css";
+@import "../parts/ratings/ratings.css";
+@import "../parts/streams/streams.css";
+@import "../parts/chess/chess.css";
+@import "../parts/series/series.css";
+@import "../parts/seasons/seasons.css";

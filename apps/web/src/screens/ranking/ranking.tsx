@@ -1,3 +1,5 @@
+import "./ranking.css";
+
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, EyeOff, History as HistoryIcon } from "lucide-react";
 import { useEffect } from "react";

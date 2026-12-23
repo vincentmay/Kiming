@@ -141,7 +141,7 @@ export function Series({ view }: { view: MatchView }) {
       <div role="tabpanel" id={`${id}p`} aria-labelledby={`${id}t${at}`} className="bx-mp-tp">
         <GameRow game={game} index={at} view={view} tabbed />
         {byMap ? <MapLines game={game} view={view} /> : null}
-        {/* The game's recording goes here, once a source gives one (`streams.tsx`). */}
+        {/* The game's recording goes here, once a source gives one (`parts/streams`). */}
       </div>
       <Veto view={view} />
     </Block>

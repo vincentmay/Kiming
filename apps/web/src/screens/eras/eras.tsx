@@ -1,3 +1,5 @@
+import "./eras.css";
+
 import { Link } from "@tanstack/react-router";
 import { useEras } from "~/data/rating-history";
 import { Back } from "~/parts/back";

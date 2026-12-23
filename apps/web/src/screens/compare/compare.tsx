@@ -1,3 +1,5 @@
+import "./compare.css";
+
 import { type CSSProperties, useMemo, useState } from "react";
 import type { Competitor, DisciplineId, Match } from "@bearing/domain";
 import { useFidePlayer } from "~/data/fide";

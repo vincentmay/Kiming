@@ -1,0 +1,232 @@
+/*
+ * Signing in: the words on the sky, the form beside them, or under them on a phone.
+ */
+
+/* Signing in: the whole sky, the sentence large, the form in a pane of dark glass. */
+.bx-sin-top,
+.bx-sin-main,
+.bx-sin-foot {
+  position: relative;
+  z-index: 1;
+}
+.bx-sin-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.bx-sin-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 72px;
+  padding: env(safe-area-inset-top) 28px 0;
+}
+.bx .bx-sin-logo {
+  display: flex;
+  border-radius: 10px;
+  color: #fff;
+}
+.bx .bx-sin-x {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition:
+    background 0.16s var(--out),
+    transform 0.16s var(--out);
+}
+
+@media (hover: hover) {
+  .bx .bx-sin-x:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
+}
+
+.bx .bx-sin-x:active {
+  transform: scale(0.9);
+}
+.bx-sin-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 64px;
+  align-items: center;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 28px;
+}
+.bx-sin-words h1 {
+  margin: 0;
+  font-size: 68px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.bx-sin-words p {
+  margin: 22px 0 0;
+  max-width: 440px;
+  font-size: 18px;
+  font-weight: 550;
+  line-height: 1.4;
+  opacity: 0.9;
+}
+.bx-sin-pane {
+  min-width: 0;
+  padding: 26px;
+  border-radius: 32px;
+  display: grid;
+  gap: 14px;
+  background: rgb(8 14 40 / 0.42);
+  -webkit-backdrop-filter: blur(26px) saturate(1.3);
+  backdrop-filter: blur(26px) saturate(1.3);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.6);
+}
+.bx-sin-pane > b {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.bx-sin-pane > p,
+.bx-sin .bx-si-failed {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.86);
+}
+.bx-sin-form {
+  min-width: 0;
+  min-height: 120px;
+}
+.bx-sin-form small {
+  display: block;
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  opacity: 0.82;
+}
+.bx .bx-sin-form small a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bx .bx-sin-go {
+  height: 52px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: var(--k-indigo-900);
+  font-size: 15.5px;
+  font-weight: 800;
+  transition:
+    transform 0.16s var(--out),
+    filter 0.2s;
+}
+
+@media (hover: hover) {
+  .bx .bx-sin-go:hover {
+    filter: brightness(0.94);
+  }
+}
+
+.bx .bx-sin-go:active {
+  transform: scale(0.97);
+}
+.bx .bx-sin-alt {
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  transition: opacity 0.16s var(--out);
+}
+
+@media (hover: hover) {
+  .bx .bx-sin-alt:hover {
+    opacity: 0.78;
+  }
+}
+
+.bx .bx-sin-alt:active {
+  opacity: 0.6;
+}
+.bx-sin-foot {
+  padding: 22px 22px max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+@media (max-width: 899.98px) {
+  .bx-sin-top {
+    height: 58px;
+    padding: env(safe-area-inset-top) 16px 0;
+  }
+  .bx-sin-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    align-content: center;
+    padding: 8px 18px 20px;
+  }
+  .bx-sin-words h1 {
+    font-size: 40px;
+  }
+  .bx-sin-words p {
+    margin-top: 14px;
+    font-size: 16px;
+  }
+  .bx-sin-pane {
+    padding: 20px;
+    border-radius: 28px;
+  }
+  .bx-sin-foot {
+    padding: 16px 12px max(16px, env(safe-area-inset-bottom));
+    font-size: 11.5px;
+  }
+}
+
+/* On the sky the mark takes its colours for dark grounds, and the word is white. */
+.bx-onsky .bx-m1 {
+  fill: var(--k-indigo-600);
+}
+.bx-onsky .bx-m2 {
+  fill: var(--k-indigo-500);
+}
+.bx-onsky .bx-m3 {
+  fill: var(--k-indigo-300);
+}
+
+/* Signing in: the whole sky, white words, the form plain. */
+.bx.bx-signin {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--night);
+  color: #fff;
+}
+.bx-signin .bx-scene {
+  position: fixed;
+}
+
+/* Signing in is one dark sky to the window's edge. */
+html:has(.bx-sin) {
+  scrollbar-gutter: auto;
+}

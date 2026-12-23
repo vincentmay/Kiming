@@ -1,3 +1,5 @@
+import "./player.css";
+
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { type CareerEvent, type Match, ordinal, playerTotals, type Stint } from "@bearing/domain";
 import { CLUB_ORGS, orgOfPlayer } from "@bearing/domain/seasons";

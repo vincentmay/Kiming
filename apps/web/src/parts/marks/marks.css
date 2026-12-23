@@ -1,0 +1,47 @@
+/*
+ * The marks of teams, people, games and events.
+ */
+
+/* What a player does in the team: a sign and the word. */
+.bx-role {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+.bx-role svg {
+  flex: none;
+  color: var(--ink);
+  opacity: 0.85;
+}
+
+/* A pairing on one line, and a round that opens at a tap. */
+/* A country's flag before its name. */
+.bx-flag {
+  flex: none;
+  display: inline-block;
+  width: 17px;
+  height: 12px;
+  margin-right: 7px;
+  border-radius: 2.5px;
+  object-fit: cover;
+  vertical-align: -1.5px;
+  box-shadow: 0 0 0 0.5px var(--edge);
+}
+.bx-flag[data-none] {
+  box-shadow: none;
+}
+.bx .bx-games > a:not([aria-current]) > .bx-game {
+  color: var(--ink2);
+}
+.bx .bx-games > button:has(> .bx-game) {
+  padding-left: 13px;
+}
+.bx .bx-games > button:not([aria-pressed="true"]) > .bx-game {
+  color: var(--ink2);
+}
+.bx-pp-meta .bx-role {
+  flex-direction: row-reverse;
+  color: var(--ink);
+}

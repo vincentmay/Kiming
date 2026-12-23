@@ -1,0 +1,1647 @@
+/*
+ * A player's page: the career, the figures, a chess player's run as a strip of squares and their
+ * games on record.
+ */
+
+.bx .bx-pp-team {
+  position: relative;
+}
+.bx .bx-pp-team::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+/* Where the second colour of a player's top card shines from: past the face, behind the name. */
+.bx-pp-glow {
+  position: absolute;
+  left: 230%;
+  top: 70%;
+  width: 2px;
+  height: 2px;
+  pointer-events: none;
+}
+
+/* The team a player is in, as a glass chip under the name. */
+.bx-pp-team {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  height: 38px;
+  padding: 0 10px 0 8px;
+  border-radius: 19px;
+  background: var(--chip);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 13.5px;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+
+@media (hover: hover) {
+  .bx-pp-team:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
+}
+
+.bx-pp-team:active {
+  transform: scale(0.97);
+}
+.bx-pp-team b {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.bx-pp-team span:not(.bx-disc) {
+  color: var(--soft);
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.bx-pp-team svg {
+  flex: none;
+  color: var(--soft);
+}
+
+/* Who the card is about, as labelled pieces: a value with its word under it, like the figures. */
+.bx-eh p.bx-pp-real {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--soft);
+}
+.bx-pp-badge {
+  flex: none;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--tag-ink, var(--on-accent));
+  background: var(--tag, var(--accent));
+}
+
+/* A chess player's run through an event: one square a round. */
+.bx-pp-gs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 6px;
+  padding: 14px;
+}
+.bx .bx-pp-g {
+  height: 72px;
+  padding: 0 4px;
+  border-radius: 14px;
+  background: var(--sunk);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  transition:
+    transform 0.16s var(--out),
+    box-shadow 0.2s;
+}
+
+@media (hover: hover) {
+  .bx .bx-pp-g:hover {
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+}
+
+.bx .bx-pp-g:active {
+  transform: scale(0.95);
+}
+.bx-pp-g small {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-pp-g b {
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 800;
+}
+.bx-pp-g b > i:not(.bx-ping) {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink3);
+  opacity: 0.5;
+}
+.bx-pp-g em {
+  max-width: 100%;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx .bx-pp-g[data-k="n"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-pp-g[data-k="n"] small,
+.bx-pp-g[data-k="n"] em {
+  color: inherit;
+}
+.bx-pp-g[data-k="l"] b {
+  color: var(--ink3);
+}
+
+/* Where a chess person is written about: Wikipedia, Wikidata, and whose picture it is. */
+.bx-pp-links {
+  margin-top: 26px;
+}
+.bx-pp-links > .bx-pp-bm > svg {
+  color: var(--ink3);
+}
+.bx .bx-pp-links > .bx-pp-credit {
+  margin: 0;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--hair);
+}
+
+@media (max-width: 899.98px) {
+  .bx-eh p.bx-pp-real {
+    font-size: 15px;
+  }
+  .bx-pp-gs {
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+    padding: 12px;
+  }
+  .bx-pp-g em {
+    display: none;
+  }
+  .bx .bx-pp-g {
+    height: 56px;
+  }
+}
+
+/*
+ * "How they played" (performance.tsx): a measure a row, its figure, and a band of percentiles on
+ * a track from the role's lowest to its highest. The band's ends are the figures beside it; the
+ * track itself is marked at the middle only.
+ */
+.bx-pf {
+  padding: 4px 18px 14px;
+}
+.bx-pf-lede {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink2);
+}
+.bx-pf-lede b {
+  color: var(--ink);
+  font-weight: 750;
+}
+.bx-pf-sub {
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.bx-pf-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 200px) 96px;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 6px 0;
+}
+.bx-pf-row + .bx-pf-row {
+  border-top: 1px solid var(--hair);
+}
+.bx-pf-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.bx-pf-name > b {
+  font-size: 15px;
+  font-weight: 700;
+  min-width: 0;
+}
+.bx-pf-val {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+  white-space: nowrap;
+}
+.bx-pf-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+
+/* The middle of the role: half its players stand below. */
+.bx-pf-track::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink2);
+}
+.bx-pf-track > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--lo);
+  right: calc(100% - var(--hi));
+  min-width: 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.28;
+}
+
+/* Where the player stands, on the band of how far that may move. */
+.bx-pf-track > b {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: clamp(0px, calc(var(--at) - 3px), calc(100% - 6px));
+  width: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.bx-pf-pct > b {
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-pf-pct {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+  text-align: right;
+  white-space: nowrap;
+}
+.bx-pf-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink3);
+}
+.bx-pf-note > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.bx-pf-note i {
+  width: 20px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.28;
+}
+.bx-pf-note i[data-k="mid"] {
+  width: 2px;
+  height: 14px;
+  background: var(--ink2);
+  opacity: 1;
+}
+.bx-pf-few p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.bx-pf-few b {
+  color: var(--ink);
+}
+
+@media (max-width: 599.98px) {
+  .bx-pf {
+    padding: 4px 14px 12px;
+  }
+
+  /* On a phone the name and figure take a line, the band the line under it. */
+  .bx-pf-row {
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: 8px 14px;
+    padding: 10px 0;
+  }
+  .bx-pf-name {
+    grid-column: 1 / -1;
+  }
+}
+
+/*
+ * A player's page (player.tsx): rows that are the player's own. A match is the day, whom it was
+ * against, and what the player did in it, each figure with its word under it, so that no row
+ * needs a heading or a key.
+ */
+.bx .bx-pl-rows {
+  padding: 2px 18px;
+}
+.bx-pl-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 60px;
+  padding: 10px 0;
+  border-radius: 10px;
+}
+
+/* The line between two rows is straight: a border of a rounded row would curl at its ends. */
+.bx-pl-row + .bx-pl-row {
+  position: relative;
+}
+.bx-pl-row + .bx-pl-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--hair);
+}
+
+@media (hover: hover) {
+  .bx-pl-row:hover .bx-pl-who > b,
+  .bx-pl-st:hover > b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+  }
+}
+
+.bx-pl-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx-pl-row[data-s="live"] .bx-pl-when {
+  color: var(--accent);
+}
+.bx-pl-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bx-pl-who > b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+.bx-pl-who > b > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-pl-who > .bx-meta,
+.bx-pl-who > span:not(:first-child) {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+  min-width: 0;
+}
+.bx-pl-cells {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 16px;
+}
+.bx-pl-c {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  min-width: 44px;
+  text-align: right;
+}
+.bx-pl-c > b {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+  white-space: nowrap;
+}
+.bx-pl-c > small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.bx-pl-c[data-dim] > b {
+  color: var(--ink3);
+}
+.bx-pl-champs {
+  display: inline-flex;
+  gap: 3px;
+}
+.bx-pl-champs .bx-champ {
+  border-radius: 50%;
+}
+
+/* With room for columns, the figures stand under their names, said once over them. */
+.bx-pl-head {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .bx-pl-rows[data-table] .bx-pl-cells {
+    display: grid;
+    grid-template-columns: 46px repeat(4, 52px);
+    justify-items: end;
+    gap: 6px;
+  }
+  .bx-pl-rows[data-table][data-champs] .bx-pl-cells {
+    grid-template-columns: 46px 92px repeat(3, 50px);
+  }
+  .bx-pl-rows[data-table] .bx-pl-c:not(:first-child) > small {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .bx-pl-rows[data-table] .bx-pl-champs {
+    gap: 0;
+  }
+  .bx-pl-rows[data-table] .bx-pl-champs .bx-champ + .bx-champ {
+    margin-left: -7px;
+  }
+  .bx .bx-pl-row.bx-pl-head {
+    display: grid;
+    min-height: 0;
+    padding: 12px 0 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink3);
+  }
+}
+
+/* The colour played, as the piece's own: a white or a black square, and the word. */
+.bx-pl-col {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 62px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx-pl-col > i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #16161a;
+  box-shadow: 0 0 0 1.5px var(--edge);
+}
+.bx-pl-col[data-w] > i {
+  background: #fff;
+}
+
+@media (max-width: 599.98px) {
+  .bx .bx-pl-rows {
+    padding: 2px 14px;
+  }
+  .bx-pl-row {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .bx-pl-cells {
+    gap: 4px 12px;
+  }
+
+  /* A team player's figures take the line under the match, in the same order. */
+  .bx-pl-row[data-figs] {
+    grid-template-columns: 50px minmax(0, 1fr);
+  }
+  .bx-pl-row[data-figs] > .bx-pl-cells {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    column-gap: 11px;
+  }
+  .bx-pl-row[data-figs] .bx-pl-c {
+    justify-items: start;
+    text-align: left;
+    min-width: 0;
+  }
+}
+
+/* A career as stretches: the team, the role there, the years. */
+.bx .bx-pl-car {
+  padding: 2px 18px;
+}
+.bx-pl-st {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+}
+.bx-pl-st + .bx-pl-st {
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.bx-pl-st > b {
+  font-size: 15px;
+  font-weight: 750;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-pl-st .bx-role {
+  font-size: 13px;
+  color: var(--ink2);
+}
+.bx-pl-yrs {
+  min-width: 82px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+  white-space: nowrap;
+}
+
+/* A League player's champions: how many games each, and the share of them won as the bar. */
+.bx .bx-pl-pool {
+  padding: 2px 18px 6px;
+}
+.bx-pl-pool-h,
+.bx-pl-pool-r {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px minmax(96px, 40%);
+  align-items: center;
+  gap: 12px;
+}
+.bx-pl-pool-h {
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx-pl-pool-h > :nth-child(2),
+.bx-pl-pool-r > :nth-child(2) {
+  text-align: right;
+}
+.bx-pl-pool-r {
+  min-height: 50px;
+  box-shadow: inset 0 1px 0 var(--hair);
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-pl-pool-r > :first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.bx-pl-pool-r > :first-child > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-pl-pool-r .bx-champ {
+  border-radius: 50%;
+  flex: none;
+}
+.bx-pl-rate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 10px;
+}
+.bx-pl-rate > i {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.bx-pl-rate > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.bx-pl-rate > b {
+  text-align: right;
+  font-weight: 800;
+}
+
+/* A chess player's organisation on the card: "Plays for", its colour, its name. */
+.bx-pl-club > i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-left: 4px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5);
+}
+
+/* A player's career, season by season: the year, the numbers, each team with its events. */
+.bx-ss-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.bx-ss {
+  min-width: 0;
+  padding: 14px 18px 16px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+}
+.bx-ss > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-bottom: 6px;
+}
+.bx-ss > header > b {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-ss-team + .bx-ss-team {
+  margin-top: 6px;
+}
+.bx .bx-ss-who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  margin: 0 -10px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+
+@media (hover: hover) {
+  .bx .bx-ss-who:hover {
+    background: var(--hover);
+  }
+}
+
+.bx .bx-ss-who:active {
+  transform: scale(0.985);
+}
+.bx-ss-who > span {
+  min-width: 0;
+}
+.bx-ss-who > span > b {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-ss-who > svg {
+  color: var(--ink3);
+}
+
+/* A League career from Leaguepedia: the season's numbers in a grid of small cells, its best
+   place beside the year, and every event as a line with the place first. */
+.bx-cr-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-cr-best > b {
+  flex: none;
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-cr-best > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-cr-best[data-k="won"] > svg {
+  flex: none;
+  color: var(--sunrise);
+}
+.bx-cr-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 4px 0 10px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--hair);
+}
+.bx-cr-nums > span {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  background: var(--sunk);
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.bx-cr-nums b {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+
+@media (min-width: 720px) {
+  .bx-cr-nums {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* A team the career names that Kiming does not have: the same line, not pressable. */
+.bx .bx-ss-who[data-flat] {
+  transition: none;
+}
+
+@media (hover: hover) {
+  .bx .bx-ss-who[data-flat]:hover {
+    background: none;
+  }
+}
+
+.bx .bx-ss-who[data-flat]:active {
+  transform: none;
+}
+.bx-cr-evs {
+  margin-top: 4px;
+  border-top: 1px solid var(--hair);
+}
+.bx .bx-cr-ev {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+}
+.bx .bx-cr-ev:first-child {
+  border-top: 0;
+}
+.bx a.bx-cr-ev {
+  margin: 0 -10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+
+@media (hover: hover) {
+  .bx a.bx-cr-ev:hover {
+    background: var(--hover);
+  }
+}
+
+.bx a.bx-cr-ev:active {
+  transform: scale(0.985);
+}
+.bx a.bx-cr-ev:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.bx-cr-pl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-cr-pl[data-k="top"] {
+  color: var(--ink);
+}
+.bx-cr-pl[data-k="won"] {
+  font-weight: 800;
+  color: var(--ink);
+}
+.bx-cr-pl[data-k="won"] svg {
+  color: var(--sunrise);
+}
+.bx-cr-ev > span:nth-child(2) {
+  min-width: 0;
+}
+.bx-cr-ev > span:nth-child(2) > b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-cr-ev > span:nth-child(2) > small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-cr-n {
+  display: grid;
+  justify-items: end;
+  white-space: nowrap;
+}
+.bx-cr-n b {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-cr-n small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+
+/* The rest of a season's events, asked for at the foot of the season. */
+.bx .bx-cr-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  margin: 2px -10px -6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+
+@media (hover: hover) {
+  .bx .bx-cr-more:hover {
+    background: var(--hover);
+  }
+}
+
+.bx .bx-cr-more:active {
+  transform: scale(0.97);
+}
+
+/* Kiming's change to a live chess rating since FIDE's: up in the accent, down quietly. */
+.bx-rr-v .bx-rr-d {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx-rr-v .bx-rr-d[data-up] {
+  color: var(--accent);
+}
+
+/* A chess player's ratings: a figure for each speed, whose it is under it. */
+.bx .bx-crt {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
+}
+.bx-crt > div {
+  padding: 14px 20px 15px;
+}
+.bx-crt > div + div {
+  box-shadow: inset 1px 0 0 var(--hair);
+}
+.bx .bx-crt dt {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx .bx-crt dd {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+.bx .bx-crt dd > b {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx .bx-crt > [data-idle] dd > b {
+  color: var(--ink3);
+}
+.bx .bx-crt .bx-rr-d {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ink3);
+}
+.bx .bx-crt .bx-rr-d[data-up] {
+  color: var(--accent);
+}
+.bx-crt-wait {
+  min-height: 101px;
+}
+
+@media (max-width: 720px) {
+  .bx-crt-wait {
+    min-height: 246px;
+  }
+  .bx .bx-crt {
+    grid-auto-flow: row;
+    padding: 2px 16px;
+  }
+  .bx-crt > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    padding: 10px 0;
+  }
+  .bx-crt > div + div {
+    box-shadow: inset 0 1px 0 var(--hair);
+  }
+  .bx .bx-crt dt {
+    font-size: 15px;
+    font-weight: 750;
+    color: var(--ink);
+  }
+  .bx .bx-crt dd {
+    justify-content: end;
+  }
+  .bx .bx-crt dd > b {
+    font-size: 20px;
+  }
+  .bx-crt dd + dd {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+.bx-hx {
+  margin-top: 8px;
+}
+
+/* What the games add up to: the score large, the bar of wins, draws and losses, four figures. */
+.bx-hx-sum {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  padding: 20px 24px;
+}
+.bx-hx-big {
+  display: grid;
+}
+.bx-hx-big b {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-hx-big span {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.bx-hx-split {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.bx-hx-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--sunk);
+  gap: 2px;
+}
+.bx-hx-bar > i {
+  min-width: 0;
+  transition: width 0.5s var(--out);
+}
+.bx-hx-bar > i:not([style*="width: 0%"]) {
+  min-width: 3px;
+}
+.bx-hx-bar > i[data-k="w"] {
+  background: var(--accent);
+}
+.bx-hx-bar > i[data-k="d"] {
+  background: color-mix(in srgb, var(--accent) 38%, var(--sunk));
+}
+.bx-hx-bar > i[data-k="l"] {
+  background: var(--ink3);
+  opacity: 0.45;
+}
+.bx-hx-wdl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx-hx-wdl b {
+  color: var(--ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-hx-figs {
+  display: flex;
+  gap: 24px;
+}
+.bx-hx-figs > span {
+  display: grid;
+  justify-items: end;
+  white-space: nowrap;
+}
+.bx-hx-figs b {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-hx-figs small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+
+/* The filters: colour, speed and result as capsules, over everything they narrow. */
+.bx-hx-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.bx .bx-hx-ctl .bx-seg {
+  margin: 0;
+  height: 40px;
+  width: calc(var(--n) * 98px);
+  max-width: 100%;
+}
+.bx .bx-hx-ctl .bx-seg button {
+  font-size: 13px;
+  font-weight: 750;
+}
+.bx-hx-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink2);
+}
+.bx .bx-hx-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--accent);
+}
+
+/* Openings, opponents and years: each line its score, a press narrows everything to it. */
+.bx-hx-bds {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* The three stand level: a short one keeps its lines at the top and its "all" at the foot. */
+.bx-hx-bd {
+  padding: 14px 10px 10px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 4px;
+  min-width: 0;
+}
+.bx-hx-bd-head,
+.bx .bx-hx-bd-rows > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px 40px 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+}
+.bx .bx-hx-bd-head[data-bare],
+.bx .bx-hx-bd-rows[data-bare] > button {
+  grid-template-columns: minmax(0, 1fr) 52px;
+}
+.bx-hx-bd-head {
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.bx-hx-bd-head > span {
+  grid-column: span 2;
+  text-align: right;
+}
+.bx-hx-bd-head > span:last-child {
+  grid-column: auto;
+}
+.bx-hx-bd-head h3 {
+  margin: 0;
+  font: inherit;
+  color: var(--ink2);
+}
+.bx-hx-bd-rows {
+  display: grid;
+  align-content: start;
+}
+.bx .bx-hx-bd-rows > button {
+  height: 38px;
+  border-radius: 12px;
+  font: inherit;
+  text-align: left;
+  transition:
+    background 0.16s,
+    transform 0.16s var(--out);
+}
+.bx .bx-hx-bd-rows > button:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  .bx .bx-hx-bd-rows > button:not([aria-pressed="true"]):hover {
+    background: var(--hover);
+  }
+}
+
+.bx .bx-hx-bd-rows > button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.bx-hx-bd-rows > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+.bx-hx-bd-rows .bx-hx-bar {
+  height: 6px;
+}
+.bx-hx-bd-rows > button > b,
+.bx-hx-bd-rows > button > small {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-hx-bd-rows > button > b {
+  font-size: 14px;
+  font-weight: 800;
+}
+.bx-hx-bd-rows > button > small {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-hx-bd-rows > button[aria-pressed="true"] > small {
+  color: inherit;
+  opacity: 0.7;
+}
+.bx-hx-bd-none {
+  margin: 6px 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+.bx .bx-hx-bd > .bx-hx-more {
+  align-self: end;
+  justify-self: start;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  background: transparent;
+  color: var(--ink2);
+}
+.bx-hx-find {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--sunk);
+  color: var(--ink2);
+  transition: box-shadow 0.2s;
+}
+.bx-hx-find:focus-within {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.bx-hx-find input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+/* The games: one row each, the whole row the way to the board. */
+.bx-hx-list {
+  padding: 6px 10px;
+}
+.bx-hx-row {
+  display: grid;
+  grid-template-columns: 52px 34px minmax(0, 1fr) 40px 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 10px;
+  border-radius: 18px;
+  position: relative;
+  transition:
+    background 0.2s,
+    transform 0.16s var(--out);
+}
+.bx-hx-row + .bx-hx-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  border-top: 1px solid var(--hair);
+}
+
+@media (hover: hover) {
+  a.bx-hx-row:hover {
+    background: var(--hover);
+  }
+  a.bx-hx-row:hover::before,
+  a.bx-hx-row:hover + .bx-hx-row::before {
+    opacity: 0;
+  }
+  a.bx-hx-row:hover .bx-hx-go {
+    transform: translateX(2px);
+    color: var(--ink2);
+  }
+}
+
+a.bx-hx-row:active {
+  transform: scale(0.99);
+}
+.bx-hx-day {
+  display: grid;
+  line-height: 1.2;
+}
+.bx-hx-day b {
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.bx-hx-day small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.bx-hx-main {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.bx-hx-main > b {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-hx-main > b em,
+.bx-hx-op i {
+  flex: none;
+  align-self: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-hx-main > b small {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-hx-main > span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-hx-main > .bx-hx-op {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink3);
+}
+.bx-hx-op i {
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.bx-hx-res {
+  justify-self: end;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 800;
+  background: var(--sunk);
+}
+.bx-hx-res[data-k="w"] {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.bx-hx-res[data-k="d"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bx-hx-res[data-k="l"],
+.bx-hx-res[data-k="u"] {
+  color: var(--ink3);
+}
+.bx-hx-go {
+  color: var(--ink3);
+  transition:
+    transform 0.2s var(--out),
+    color 0.2s;
+}
+.bx-hx-row[data-k="wait"] i {
+  display: block;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+.bx-hx-row[data-k="wait"] .bx-hx-day i {
+  width: 40px;
+}
+.bx-hx-row[data-k="wait"] .bx-hx-main {
+  gap: 9px;
+}
+.bx-hx-row[data-k="wait"] .bx-hx-face i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.bx .bx-hx-next {
+  display: flex;
+  margin: 14px auto 0;
+  gap: 6px;
+}
+.bx-hx-next small {
+  font-weight: 700;
+  color: var(--ink3);
+}
+
+@media (max-width: 899.98px) {
+  .bx-hx-sum {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px 20px;
+    padding: 18px;
+  }
+  .bx-hx-big b {
+    font-size: 38px;
+  }
+  .bx-hx-figs {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) repeat(3, auto);
+    gap: 12px;
+  }
+  .bx-hx-figs > span {
+    justify-items: start;
+    align-content: start;
+    white-space: normal;
+  }
+  .bx-hx-figs b {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .bx-hx-figs small {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  .bx-hx-wdl {
+    gap: 2px 10px;
+    font-size: 12.5px;
+  }
+  .bx-hx-bds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bx .bx-hx-ctl .bx-seg {
+    width: 100%;
+  }
+
+  /* The whole name and event, over two lines where one is too short. */
+  .bx-hx-main > b {
+    flex-wrap: wrap;
+    row-gap: 0;
+    white-space: normal;
+  }
+  .bx-hx-main > span:not(.bx-hx-op) {
+    white-space: normal;
+    text-wrap: pretty;
+  }
+
+  /* The title and the opening's code are on the game's page. */
+  .bx-hx-main > b em,
+  .bx-hx-op i {
+    display: none;
+  }
+  .bx-hx-main > .bx-hx-op {
+    display: block;
+  }
+  .bx-hx-list {
+    padding: 4px 6px;
+  }
+  .bx-hx-row {
+    grid-template-columns: 42px 28px minmax(0, 1fr) 32px;
+    gap: 10px;
+    padding: 10px 8px;
+  }
+  .bx-hx-res {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+  .bx-hx-go {
+    display: none;
+  }
+  .bx-hx-face,
+  .bx-hx-face .bx-disc {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/*
+ * The opponent's face in a row of games, with the pieces the player had as a small stone on its
+ * edge: white or black, ringed in the row's ground so that it stands off the face.
+ */
+.bx-hx-face {
+  position: relative;
+  width: 34px;
+  height: 34px;
+}
+
+/* A game that does not count: named so on its row, and its result quieter. */
+.bx-hx-main > span > .bx-hx-tag {
+  display: inline-grid;
+  place-items: center;
+  height: 17px;
+  margin-right: 7px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  vertical-align: 1px;
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.bx-hx-res[data-marked] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--hair);
+  color: var(--ink3);
+}
+.bx-hx-marked {
+  margin: 12px 0 2px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink3);
+}
+
+/* A breakdown's whole list: the search stays at the top while the lines scroll under it. */
+/* As high with one line found as with them all, so that it stands still while one types. */
+.bx-hx-long {
+  height: min(86dvh, 760px);
+}
+.bx-hx-sheet .bx-hx-find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 0 12px;
+  box-shadow: 0 0 0 8px var(--surface);
+}
+.bx-hx-sheet .bx-hx-find:focus-within {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 0 0 8px var(--surface);
+}
+.bx-hx-sheet .bx-hx-bd-head,
+.bx .bx-hx-sheet .bx-hx-bd-rows > button {
+  padding: 0 6px;
+}
+.bx .bx-hx-find input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

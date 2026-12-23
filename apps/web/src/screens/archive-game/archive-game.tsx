@@ -1,3 +1,5 @@
+import "./archive-game.css";
+
 import { paceOf } from "@bearing/domain/chess-history";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";

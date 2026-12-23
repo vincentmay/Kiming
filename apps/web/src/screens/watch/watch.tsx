@@ -1,3 +1,5 @@
+import "./watch.css";
+
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronRight, LayoutGrid, ListChecks, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";

@@ -1,5 +1,5 @@
 /**
- * RATINGS-V2.md §12 phase 1: `gate.ts`'s gate (RATINGS.md §5.4) for Kiming Rating v2's forecast in
+ * RATINGS-V2.md §12 phase 1: the gate of RATINGS.md §5.4 for Kiming Rating v2's forecast in
  * the games whose chances are not shown yet (Valorant, Dota 2, Siege). The forecast is the blend
  * of the cached rows `bx:ra=0.5` and `pelo:k=24` (`build-check.ts` shows the app's own code gives
  * the same rows). On the test window, the chances the page would show plainly (`firm`): log-loss

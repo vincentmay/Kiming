@@ -1,0 +1,252 @@
+/*
+ * What a team or a player has played: one card for each event, its matches under it.
+ */
+
+.bx-pp-li > span:nth-child(2) > .bx-pp-evd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+.bx-pp-evd > em {
+  flex: none;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--ink2);
+  background: var(--sunk);
+}
+.bx-pp-evd > em[data-t="S"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.bx-pp-evo b {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bx-pp-evo b svg {
+  color: var(--sunrise);
+}
+.bx-pp-evo small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bx-pp-evo[data-k="now"] small {
+  color: var(--accent);
+}
+.bx-pp-evo[data-k="later"] b {
+  font-size: 15px;
+  color: var(--ink2);
+}
+
+/* ---- Events and results (`event-results.tsx`): one card for each event, its matches under it ---- */
+.bx-rec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .bx-rec[data-two] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+}
+
+.bx .bx-panel.bx-rec-e {
+  container: rec / inline-size;
+  padding: 0;
+  overflow: hidden;
+}
+.bx .bx-rec-h {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px 13px 18px;
+  transition: background 0.2s;
+}
+.bx .bx-rec-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.bx-rec-h > span:nth-child(2) {
+  min-width: 0;
+}
+.bx-rec-h > span:nth-child(2) > b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.bx-rec-h .bx-pp-evd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.bx-rec-h .bx-pp-evd > strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 750;
+  color: var(--ink);
+}
+.bx-rec-h .bx-pp-evo b,
+.bx-rec-h .bx-pp-evo small {
+  font-variant-numeric: normal;
+  --tn: 0;
+}
+.bx-rec-go {
+  color: var(--ink3);
+}
+.bx-rec-rs {
+  padding: 4px 18px 8px;
+  box-shadow: inset 0 1px 0 var(--hair);
+}
+.bx .bx-rec-r {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 42px;
+  margin: 0 -10px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+@media (hover: hover) {
+  .bx .bx-rec-h:hover,
+  .bx a.bx-rec-r:hover {
+    background: var(--hover);
+  }
+  .bx .bx-rec-w > a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.bx-rec-d {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.bx-rec-w {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.bx-rec-w > b,
+.bx .bx-rec-w > a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.bx .bx-rec-m {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+.bx-rec-o {
+  grid-column: -2 / -1;
+  display: grid;
+  grid-template-columns: auto 46px;
+  align-items: baseline;
+  justify-content: end;
+  gap: 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  --tn: 1;
+}
+.bx-rec-o:has(> .bx-later) {
+  display: flex;
+  justify-content: flex-end;
+}
+.bx-rec-o > b {
+  font-weight: 800;
+}
+.bx-rec-o > b:last-child {
+  grid-column: 2;
+}
+.bx-rec-o > small {
+  font-size: 13px;
+  font-weight: 700;
+}
+.bx-rec-o > :last-child {
+  text-align: right;
+}
+.bx-rec-o[data-lost] > * {
+  color: var(--ink3);
+}
+.bx .bx-rec-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--accent);
+}
+.bx-rec-more svg {
+  transition: transform 0.2s;
+}
+
+@media (hover: hover) {
+  .bx .bx-rec-more:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.bx-rec-more svg[data-open] {
+  transform: rotate(180deg);
+}
+
+/* Narrow: the round goes under the name. */
+@container rec (max-width: 520px) {
+  .bx .bx-rec-r {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+  }
+  .bx .bx-rec-m {
+    grid-row: 2;
+    grid-column: 2;
+    padding-left: 31px;
+  }
+  .bx-rec-o {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+  }
+  .bx .bx-rec-h {
+    padding: 13px 10px 13px 14px;
+  }
+  .bx-rec-rs {
+    padding: 4px 14px 8px;
+  }
+}

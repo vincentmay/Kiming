@@ -1,10 +1,9 @@
 /*
- * Two beside each other (`compare.tsx`). The first is drawn in `--ca`, the second in `--cb`,
- * both set on the page by their own colours; the panels and the top card are the team page's.
+ * Two beside each other. The first is drawn in `--ca`, the second in `--cb`, both set on the page
+ * by their own colours.
  */
 
 /* ---- The top card: the two facing each other, and how their meetings went ---- */
-
 /* On the sky, ink is white: a side without a colour of its own is drawn in it. */
 .bx-cmp-card {
   --ink: #fff;
@@ -45,6 +44,7 @@
   color: var(--soft);
   font-weight: 700;
 }
+
 @media (hover: hover) {
   .bx a.bx-cmp-nm:hover {
     text-decoration: underline;
@@ -52,6 +52,7 @@
     text-underline-offset: 4px;
   }
 }
+
 .bx-cmp-ln {
   font-size: 13px;
   font-weight: 650;
@@ -60,12 +61,14 @@
 label.bx-cmp-slot {
   cursor: pointer;
 }
+
 @media (hover: hover) {
   label.bx-cmp-slot:hover .bx-cmp-empty {
     border-color: #fff;
     color: #fff;
   }
 }
+
 label.bx-cmp-slot:active .bx-cmp-empty {
   transform: scale(0.94);
 }
@@ -83,6 +86,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   border: 2px dashed rgb(255 255 255 / 0.4);
   color: rgb(255 255 255 / 0.75);
 }
+
 /* The side being changed steps back until another is chosen, or it is kept. */
 .bx-cmp-slot[data-changing] > :not(.bx-cmp-chg) {
   opacity: 0.45;
@@ -113,6 +117,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
     background-color 0.15s,
     transform 0.2s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-cmp-chg:hover,
   .bx .bx-cmp-swap:hover {
@@ -122,6 +127,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
     transform: rotate(180deg);
   }
 }
+
 .bx-cmp-swap svg {
   transition: transform 0.35s var(--out);
 }
@@ -135,6 +141,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   font-weight: 800;
   color: var(--soft);
 }
+
 /* An organisation's games, as small tags under its name. */
 .bx-cmp-games {
   display: flex;
@@ -168,12 +175,14 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   text-align: center;
   color: rgb(255 255 255 / 0.62);
 }
+
 /* Points of hundreds of games, with halves, are five figures wide. */
 @media (max-width: 640px) {
   .bx-cmp-tally > b[data-long] {
     font-size: 36px;
   }
 }
+
 .bx-cmp-tally > b[data-on] {
   color: #fff;
 }
@@ -252,7 +261,6 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 }
 
 /* ---- Panels under the card ---- */
-
 .bx-cmp-pad {
   padding: 14px 18px 12px;
 }
@@ -274,12 +282,6 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.01em;
-}
-.bx-cmp-quiet {
-  padding: 18px 0;
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--ink3);
 }
 
 /* The two names over a panel, each in its colour: the rows under it need not say whose. */
@@ -448,7 +450,6 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 }
 
 /* ---- Drawings ---- */
-
 .bx-cmp-tl {
   width: 100%;
   position: relative;
@@ -509,21 +510,8 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   stroke: var(--ink3);
   stroke-width: 2;
 }
-.bx-cmp-walk {
-  fill: none;
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.bx-cmp-walk[data-s="a"] {
-  stroke: var(--ca);
-}
-.bx-cmp-walk[data-s="b"] {
-  stroke: var(--cb);
-}
 
 /* ---- Lists ---- */
-
 .bx-cmp-list {
   padding: 4px 8px;
 }
@@ -547,11 +535,13 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   height: 1px;
   background: var(--hair);
 }
+
 @media (hover: hover) {
   .bx a.bx-cmp-mr:hover {
     background: var(--hover);
   }
 }
+
 .bx a.bx-cmp-mr:active {
   background: var(--hover);
 }
@@ -584,6 +574,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 .bx-cmp-mw em[data-t="S"] {
   color: var(--accent);
 }
+
 /* The score of a meeting, each figure in its side's colour, the winner's named under it. */
 .bx-cmp-ms {
   display: grid;
@@ -733,12 +724,14 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   font-weight: 600;
   color: var(--ink3);
 }
+
 @media (hover: hover) {
   .bx a.bx-cmp-lp:hover b {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 }
+
 .bx a.bx-cmp-lp:active {
   opacity: 0.6;
 }
@@ -757,12 +750,14 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 .bx-cmp-ev + .bx-cmp-ev {
   border-top: 1px solid var(--hair);
 }
+
 @media (hover: hover) {
   .bx .bx-cmp-ev:hover .bx-cmp-en b {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 }
+
 .bx .bx-cmp-ev:active {
   opacity: 0.6;
 }
@@ -881,12 +876,14 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 @media (hover: hover) {
   .bx a.bx-cmp-ot:hover span {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 }
+
 .bx a.bx-cmp-ot:active {
   opacity: 0.6;
 }
@@ -942,17 +939,18 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   height: 1px;
   background: var(--hair);
 }
+
 @media (hover: hover) {
   .bx a.bx-cmp-cup:hover {
     background: var(--hover);
   }
 }
+
 .bx a.bx-cmp-cup:active {
   background: var(--hover);
 }
 
 /* ---- Choosing the other side ---- */
-
 .bx-cmp-pick .bx-h2 {
   margin-top: 28px;
 }
@@ -1042,6 +1040,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 @media (hover: hover) {
   .bx .bx-cmp-opt:hover,
   .bx .bx-cmp-opt[data-at] {
@@ -1049,6 +1048,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
     color: var(--accent);
   }
 }
+
 .bx .bx-cmp-opt:active {
   background: var(--hover);
   transform: scale(0.99);
@@ -1087,7 +1087,6 @@ label.bx-cmp-slot:active .bx-cmp-empty {
 }
 
 /* ---- Wide ---- */
-
 @media (min-width: 900px) {
   .bx-cmp-in {
     padding: 34px 40px 30px;
@@ -1127,6 +1126,7 @@ label.bx-cmp-slot:active .bx-cmp-empty {
     line-height: 1.2;
   }
 }
+
 /* An event known from its results alone: its name, and when. */
 .bx-cmp-en > span {
   display: grid;

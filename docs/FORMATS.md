@@ -11,19 +11,19 @@ in the stage after. The reader is `packages/domain/src/format.ts`; its tests
 
 Every stage of every game is one of six shapes, and each shape has one drawing.
 
-| Shape     | What it is                                                                   | Drawn as (`apps/web/src/bearing`)                                  |
+| Shape     | What it is                                                                   | Drawn as (`apps/web/src/parts/stages`)                             |
 | --------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `tree`    | Elimination: single, double, a group of four as a bracket, a match for third | `bracket.tsx`: columns of plates joined by lines                   |
 | `records` | Swiss by record: so many wins go through, so many losses go out              | `swiss.tsx`: a column a round, the matches of each record together |
-| `table`   | Round robin, a league season, a Swiss counted in points                      | `table.tsx`: standings with every result in order as a dot         |
-| `duel`    | One match between two, however many games                                    | the match itself (`chess/series.tsx` for chess)                    |
-| `heats`   | More than two in a match, the first few go on (Trackmania's cup)             | `stages.tsx`: a column a round, a card a heat                      |
+| `table`   | Round robin, a league season, a Swiss counted in points                      | `standings.tsx`: standings with every result in order as a dot     |
+| `duel`    | One match between two, however many games                                    | the match itself (`parts/chess/series.tsx` for chess)              |
+| `heats`   | More than two in a match, the first few go on (Trackmania's cup)             | `heat.tsx`: a column a round, a card a heat                        |
 | `list`    | Rounds and pairings, where nothing more can be said                          | `pool.tsx`: the rounds, the one being played open                  |
 
 An event is **steps** in the order they are played. A step is one **pool** or several side by
 side (groups). What became of each competitor in a pool is its **fate**: through (and where
 to), out, still in it, or the winner, with the place it finished in where the matches say.
-The line of steps is drawn in the event's top card (`path.tsx`) with the number that go on
+The line of steps is drawn in the event's top card (`event-path.tsx`) with the number that go on
 between two steps; the fates mark every drawing the same way (indigo for through, stepped back
 for out).
 

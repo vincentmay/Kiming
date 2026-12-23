@@ -1,3 +1,5 @@
+import "./organizer.css";
+
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { useMemo } from "react";

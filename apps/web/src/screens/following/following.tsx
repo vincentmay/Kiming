@@ -1,3 +1,5 @@
+import "./following.css";
+
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import type { DisciplineId, Follow, Match, Move } from "@bearing/domain";

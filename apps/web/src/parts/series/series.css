@@ -1,18 +1,18 @@
 /*
- * A match's own page: under the top card, how the match went on the left and what surrounds it
- * on the right, each as a small line and a panel of rows.
+ * How a match went, game by game: maps, boards, momentum, the field of a cup.
  */
 
-.bx-mp-chess {
-  margin-top: 20px;
+.bx a.bx-mp-sbn {
+  position: relative;
 }
-
-/* The small line over a panel, with a side's colour where the panel is about one side. */
-.bx-mp-cap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+.bx a.bx-mp-sbn::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
 }
 .bx-mp-dot {
   flex: none;
@@ -20,24 +20,6 @@
   height: 9px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--edge);
-}
-
-/* Under a board the columns keep the board's own; a column with nothing in it gives way. */
-@media (min-width: 900px) {
-  .bx-mp-cols[data-board] {
-    grid-template-columns: minmax(0, 548px) minmax(0, 1fr);
-  }
-  .bx-mp-cols:has(> div:empty) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.bx-mp-cols > div:empty {
-  display: none;
-}
-
-/* Rows in a panel are parted by a hairline. */
-.bx-mp-cols .bx-panel > * + * {
-  border-top: 1px solid var(--hair);
 }
 
 /*
@@ -57,77 +39,12 @@
     background-color 0.18s,
     transform 0.16s var(--out);
 }
-.bx-mp-cols .bx-panel > .bx-mp-li {
-  border-top: 0;
-}
-.bx-mp-cols .bx-panel > * + .bx-mp-li {
-  background: linear-gradient(var(--hair), var(--hair)) 10px 0 / calc(100% - 20px) 1px no-repeat;
-}
-.bx-mp-cols .bx-panel > .bx-mp-li + :not(.bx-mp-li) {
-  border-top: 1px solid var(--hair);
-}
-@media (hover: hover) {
-  .bx-mp-cols .bx-panel > a.bx-mp-li:hover {
-    background: var(--hover);
-  }
-}
-.bx-mp-cols .bx-panel > a.bx-mp-li:active {
-  transform: scale(0.985);
-}
-.bx-mp-t {
-  min-width: 0;
-}
-.bx-mp-t b {
-  display: block;
-  font-size: 15px;
-  font-weight: 750;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bx-mp-t small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12.5px;
-  font-weight: 550;
-  color: var(--ink2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .bx-mp-li em {
   font-style: normal;
   font-size: 13.5px;
   font-weight: 750;
   text-align: right;
   white-space: nowrap;
-}
-.bx-mp-ic {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--sunk);
-  color: var(--ink2);
-}
-.bx-mp-ic[data-k="up"] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.bx-mp-ic[data-k="watch"] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.bx-mp-go {
-  color: var(--ink3);
-  transition: color 0.18s;
-}
-@media (hover: hover) {
-  a.bx-mp-li:hover .bx-mp-go {
-    color: var(--ink);
-  }
 }
 
 /* A map or a game: the name large, the score at the right, a small line under it. */
@@ -267,9 +184,6 @@
 .bx-mp-lane[data-cut] {
   box-shadow: 0 2px 0 -0.5px var(--edge);
 }
-.bx-mp-odds-why {
-  text-wrap: balance;
-}
 .bx-mp-clock .bx-tl span {
   font: 650 10.5px var(--face);
   color: var(--ink3);
@@ -340,12 +254,14 @@
   font-size: 14px;
   font-weight: 700;
 }
+
 @media (hover: hover) {
   a.bx-mp-sbn:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 }
+
 .bx-mp-sbk,
 .bx-mp-sbg {
   flex: none;
@@ -369,6 +285,7 @@
 .bx-mp-sbb .bx-mp-sbh {
   gap: 4px;
 }
+
 @container (min-width: 520px) {
   .bx-mp-sbg {
     display: inline;
@@ -400,6 +317,7 @@
 .bx-mp-sbb .bx-mp-sbh {
   flex-wrap: wrap;
 }
+
 @container (max-width: 519.98px) {
   .bx-mp-sb[data-game="dota2"] > .bx-mp-sbr:not(.bx-mp-sbb) > .bx-mp-sbh {
     display: grid;
@@ -447,16 +365,7 @@
   min-width: 220px;
   margin: 0 0 10px;
 }
-/* A side nobody is known of yet, in the place of its first player. */
-.bx-mp-lunone {
-  align-self: center;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink2);
-}
-.bx-mp-lunone[data-side="1"] {
-  text-align: right;
-}
+
 /* A driver one round from winning. */
 .bx-mp-mpt {
   flex: none;
@@ -520,6 +429,7 @@
   letter-spacing: 0.04em;
   color: var(--ink3);
 }
+
 @container (min-width: 640px) {
   .bx-mp-rbs2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -543,9 +453,6 @@
 }
 .bx-mp-lh > span:last-child {
   text-align: right;
-}
-.bx-mp-cols .bx-panel > .bx-mp-lh + .bx-mp-li {
-  background: none;
 }
 .bx-mp-lane.bx-mp-plain {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -580,8 +487,9 @@
 .bx-mp-lane em[data-at] {
   color: var(--accent);
 }
+
+/* On a phone what stands beside a name goes under it, so that the name is read whole. */
 @media (max-width: 899.98px) {
-  /* On a phone what stands beside a name goes under it, so that the name is read whole. */
   .bx-mp-lane > span:first-child:has(.bx-mp-mpt) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -600,279 +508,10 @@
     background: none;
   }
 }
+
 .bx-mp-places .bx-dot-num {
   font-size: 11px;
   font-weight: 800;
-}
-
-/*
- * The two line-ups face to face: a row per position, each half a player with their line, the
- * right half the left one mirrored, the position's sign between them.
- */
-.bx-mp-lur {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
-  align-items: center;
-  gap: 6px;
-  min-height: 60px;
-}
-.bx-mp-lur > .bx-role {
-  justify-content: center;
-  color: var(--ink3);
-}
-.bx-mp-lur > .bx-role svg {
-  color: inherit;
-}
-.bx-mp-luh {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 52px;
-  margin: 0 -8px;
-  padding: 4px 8px;
-  border-radius: 14px;
-  transition:
-    background-color 0.18s,
-    transform 0.16s var(--out);
-}
-.bx-mp-luh[data-side="1"] {
-  flex-direction: row-reverse;
-  text-align: right;
-}
-.bx-mp-luh[data-side="1"] .bx-meta {
-  justify-content: flex-end;
-}
-.bx-mp-luh .bx-disc {
-  flex: none;
-}
-@media (hover: hover) {
-  a.bx-mp-luh:hover {
-    background: var(--hover);
-  }
-}
-a.bx-mp-luh:active {
-  transform: scale(0.98);
-}
-.bx-mp-luh small {
-  font-variant-numeric: tabular-nums;
-  --tn: 1;
-}
-.bx-mp-luhead {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-height: 52px;
-}
-.bx-mp-lus {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 800;
-}
-.bx-mp-lus[data-side="1"] {
-  flex-direction: row-reverse;
-}
-.bx-mp-lus .bx-mp-side {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* Head to head: who won how often, as two figures and a bar. */
-.bx-mp-h2h {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 0 14px;
-}
-.bx-mp-h2h > b {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-.bx-mp-h2h > span {
-  display: flex;
-  gap: 3px;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-}
-.bx-mp-h2h > span i {
-  flex: 0 0 0;
-  min-width: 0;
-}
-/* The chance to win: each side's mark beside its share. */
-.bx-mp-odds > b {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-  --tn: 1;
-}
-/* The chances of a game of chess: White's share needs an edge to be seen. */
-.bx-mp-odds > span > i,
-.bx-mp-h2h[data-pieces] > span > i {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
-}
-.bx-mp-even {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--sunk);
-  font-weight: 800;
-  color: var(--ink2);
-}
-
-/* Where the facts come from: one quiet line at the foot of the page. */
-.bx-src {
-  margin: 30px 6px 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink3);
-}
-.bx-src a {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-@media (hover: hover) {
-  .bx-src a:hover {
-    color: var(--ink);
-  }
-}
-.bx-src b {
-  color: var(--ink);
-}
-/* GRID's credit, under the line: the logo, the words its terms ask for, and that nobody endorses us. */
-.bx-src-grid {
-  margin-top: 8px;
-  display: grid;
-  gap: 2px;
-  font-weight: 500;
-}
-.bx-src-grid p {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.bx-src-grid p:first-child {
-  font-weight: 600;
-}
-.bx-src-grid-mark {
-  display: inline-flex;
-  align-items: center;
-}
-.bx-src .bx-src-grid-mark {
-  text-decoration: none;
-}
-.bx-src-grid-mark img {
-  display: block;
-  height: 18px;
-  width: auto;
-  opacity: 0.8;
-}
-/* The logo is dark; on a dark ground it is turned light, as GRID shows it there itself. */
-@media (prefers-color-scheme: dark) {
-  .bx:not([data-theme="light"]) .bx-src-grid-mark img {
-    filter: invert(1);
-  }
-}
-.bx[data-theme="dark"] .bx-src-grid-mark img {
-  filter: invert(1);
-}
-
-@media (max-width: 899.98px) {
-  .bx-mp-chess {
-    margin-top: 14px;
-  }
-}
-/* A line-up's side over its panel: its name leads to its page, the star follows it. */
-.bx .bx-mp-side {
-  color: var(--ink);
-  border-radius: 6px;
-}
-.bx-mp-cap .bx-star {
-  margin: -8px 0;
-  width: 36px;
-  height: 36px;
-}
-.bx-mp-cap .bx-star[aria-pressed="true"] {
-  color: var(--sunrise);
-}
-@media (hover: hover) {
-  .bx .bx-mp-side:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-}
-@media (max-width: 899.98px) {
-  .bx-mp-cap .bx-star {
-    width: 44px;
-    height: 44px;
-  }
-}
-
-/*
- * The hero on a match's own page: its event and its part lead to the event. Wide, two links in
- * the line over the score; on a phone, the name and the part together, one press.
- */
-.bx .bx-hlink {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  vertical-align: bottom;
-  border-radius: 6px;
-  color: inherit;
-  transition: opacity 0.16s;
-}
-/* The event's name with its part: the way to it, on its own page. */
-.bx-hname {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.bx-hrow .bx-hlink b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (hover: hover) {
-  .bx .bx-hlink:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-}
-.bx .bx-hlink:active {
-  opacity: 0.6;
-}
-.bx .bx-hev {
-  display: flex;
-  min-width: 0;
-  min-height: 44px;
-  gap: 4px;
-  margin: -6px 0;
-}
-.bx .bx-hev > span {
-  min-width: 0;
-}
-.bx .bx-hev > svg {
-  flex: none;
-  color: var(--soft);
-}
-@media (hover: hover) {
-  .bx .bx-hev:hover {
-    text-decoration: none;
-  }
-  .bx .bx-hev:hover b {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
 }
 
 /*
@@ -888,9 +527,6 @@ a.bx-mp-luh:active {
   padding: 4px;
   border-radius: 18px;
   background: var(--sunk);
-}
-.bx-mp-cols .bx-panel > .bx-mp-tabs + * {
-  border-top: 0;
 }
 .bx .bx-mp-tabs > * {
   display: grid;
@@ -944,6 +580,7 @@ a.bx-mp-luh:active {
     0 1px 2px rgb(0 0 0 / 0.08),
     0 0 0 1px var(--hair);
 }
+
 /* Five games or more on a phone: the winner's dot stands by the number over the score, not
    beside the score. */
 @media (max-width: 599.98px) {
@@ -951,6 +588,7 @@ a.bx-mp-luh:active {
     position: relative;
     font-size: 14px;
   }
+
   /* The one being played is told by its colour. */
   .bx-mp-tabs:has(> :nth-child(5)) > button > b .bx-ping {
     display: none;
@@ -968,18 +606,12 @@ a.bx-mp-luh:active {
   .bx-mp-tabs:has(> :nth-child(6)) > * > b {
     font-size: 13.5px;
   }
-  /* A day, a place and an event take a second line rather than lose their ends. */
-  .bx .bx-mp-t small .bx-meta,
   .bx .bx-mp-g > small .bx-meta {
     flex-wrap: wrap;
     white-space: normal;
   }
-  .bx-w-t small,
-  .bx .bx-w-t small .bx-meta {
-    flex-wrap: wrap;
-    white-space: normal;
-  }
 }
+
 .bx .bx-mp-tabs > [data-live] > b {
   color: var(--accent);
 }
@@ -987,12 +619,14 @@ a.bx-mp-luh:active {
   color: var(--ink3);
   opacity: 0.6;
 }
+
 @media (hover: hover) {
   .bx .bx-mp-tabs > button:not([aria-selected="true"]):not(:disabled):hover {
     background: var(--hover);
     color: var(--ink);
   }
 }
+
 .bx .bx-mp-tabs > button:not(:disabled):active {
   transform: scale(0.96);
 }
@@ -1051,11 +685,13 @@ a.bx-mp-luh:active {
   display: grid;
   gap: 14px 28px;
 }
+
 @container (min-width: 600px) {
   .bx-mp-mls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
 .bx-mp-mlr {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 46px 34px 40px;
@@ -1081,12 +717,14 @@ a.bx-mp-luh:active {
   font-size: 14px;
   font-weight: 700;
 }
+
 @media (hover: hover) {
   a.bx-mp-mln:hover b {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 }
+
 .bx-mp-mlr > :not(:first-child) {
   text-align: right;
   color: var(--ink2);
@@ -1113,58 +751,6 @@ a.bx-mp-luh:active {
 .bx-mp-mlh > span:last-child {
   color: var(--ink3);
   font-weight: 700;
-}
-
-/* The stretch of the event around the match, drawn. */
-.bx-mp-road {
-  padding: 14px 0 16px;
-}
-
-/*
- * A bracket's neighbourhood: the matches the sides came from, the match, and where its winner
- * and loser go. Columns joined by thin lines, as the event's own bracket is drawn.
- */
-.bx-mp-tree {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr) 14px minmax(0, 1fr);
-  align-items: center;
-}
-.bx-mp-tree[data-n="2"] {
-  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
-}
-.bx-mp-tree-col {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.bx-mp-join {
-  position: relative;
-  align-self: stretch;
-}
-.bx-mp-join::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  border-top: 1.5px solid var(--edge);
-}
-/* From two matches into one: the fork of a bracket. */
-.bx-mp-join[data-n="2"]::before {
-  top: calc(25% - 2px);
-  bottom: calc(25% - 2px);
-  right: 50%;
-  border: 1.5px solid var(--edge);
-  border-left: 0;
-  border-radius: 0 6px 6px 0;
-}
-.bx-mp-join[data-n="2"]::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  right: 0;
-  border-top: 1.5px solid var(--edge);
 }
 .bx-mp-mini {
   display: grid;
@@ -1203,6 +789,7 @@ a.bx-mp-luh:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 @media (max-width: 480px) {
   .bx-mp-mini-in {
     padding: 6px;
@@ -1215,6 +802,7 @@ a.bx-mp-luh:active {
     letter-spacing: -0.02em;
   }
 }
+
 /* A side still to be decided, in words. */
 .bx-mp-mini-in b[data-open] {
   padding: 2px 0;
@@ -1247,167 +835,15 @@ a.bx-mp-luh:active {
 .bx-mp-mini[data-here] > small {
   color: var(--ink);
 }
-.bx-mp-title .bx-mp-mini-in {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.bx-mp-title .bx-mp-mini-in > span {
-  grid-template-columns: auto minmax(0, 1fr);
-  min-height: 46px;
-}
-.bx-mp-title[data-won] .bx-mp-mini-in {
-  color: var(--ink);
-}
+
 @media (hover: hover) {
   a.bx-mp-mini:hover .bx-mp-mini-in {
     background: var(--hover);
   }
 }
+
 a.bx-mp-mini:active {
   transform: scale(0.97);
-}
-
-/* What becomes of a side: a sign, the words, and who it was once that is known. */
-.bx-mp-oc {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 7px;
-  min-height: 30px;
-  margin: 0 -6px;
-  padding: 2px 6px;
-  border-radius: 10px;
-  font-size: 12.5px;
-  transition:
-    background-color 0.18s,
-    transform 0.16s var(--out);
-}
-.bx-mp-oc b {
-  font-weight: 700;
-  line-height: 1.2;
-}
-.bx-mp-oc-ic {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--sunk);
-  color: var(--ink2);
-}
-.bx-mp-oc-ic[data-k="up"] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-@media (hover: hover) {
-  a.bx-mp-oc:hover {
-    background: var(--hover);
-  }
-}
-a.bx-mp-oc:active {
-  transform: scale(0.98);
-}
-.bx-mp-tree .bx-mp-oc {
-  margin-top: 2px;
-}
-
-/* A Swiss round: the record the two bring, and what a win and a defeat make of it. */
-.bx-mp-rec {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 18px;
-}
-.bx-mp-rec-at {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 78px;
-  padding: 10px 14px;
-  border-radius: 16px;
-  background: var(--sunk);
-}
-.bx-mp-rec-at b {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  --tn: 1;
-}
-.bx-mp-rec-at small {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink3);
-}
-.bx-mp-rec-to {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.bx-mp-rec-to .bx-mp-oc {
-  font-size: 14px;
-  min-height: 36px;
-}
-.bx-mp-rec-to .bx-mp-oc-ic {
-  width: 28px;
-  height: 28px;
-}
-
-/* The table the match is played for: the rows around its sides, theirs marked. */
-.bx-mp-tbl {
-  display: grid;
-  gap: 2px;
-}
-.bx-mp-tblr {
-  display: grid;
-  grid-template-columns: 22px auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin: 0 -8px;
-  padding: 0 8px;
-  border-radius: 12px;
-  font-size: 14px;
-  transition:
-    background-color 0.18s,
-    transform 0.16s var(--out);
-}
-.bx-mp-tblr > span {
-  font-weight: 750;
-  color: var(--ink3);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  --tn: 1;
-}
-.bx-mp-tblr b {
-  font-weight: 650;
-  color: var(--ink2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bx-mp-tblr em {
-  font-style: normal;
-  font-weight: 750;
-  color: var(--ink2);
-  font-variant-numeric: tabular-nums;
-  --tn: 1;
-}
-.bx-mp-tblr[data-k="here"] {
-  background: var(--sunk);
-}
-.bx-mp-tblr[data-k="here"] b,
-.bx-mp-tblr[data-k="here"] em {
-  color: var(--ink);
-  font-weight: 800;
-}
-@media (hover: hover) {
-  .bx-mp-tblr:hover {
-    background: var(--hover);
-  }
-}
-.bx-mp-tblr:active {
-  transform: scale(0.985);
 }
 
 /* A series known only by who won each game: the same row, flat, as there is nothing to pick. */
@@ -1442,40 +878,13 @@ a.bx-mp-oc:active {
     color 0.18s,
     transform 0.16s var(--out);
 }
+
 @media (hover: hover) {
   .bx .bx-mp-field > .bx-e-all:hover {
     color: var(--ink);
   }
 }
+
 .bx .bx-mp-field > .bx-e-all:active {
   transform: scale(0.98);
-}
-
-/* The two sides side by side: the last row under their form. */
-.bx .bx-mp-cmp {
-  grid-template-columns: 30px minmax(0, 1fr);
-  justify-items: start;
-  min-height: 50px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--accent);
-}
-.bx .bx-mp-cmp svg {
-  justify-self: center;
-}
-/* A side's form: who, how they did, and the way to follow them. */
-.bx-mp-form {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-}
-.bx-mp-form .bx-star {
-  margin: -6px -10px -6px -6px;
-  width: 44px;
-  height: 44px;
-}
-.bx-mp-form .bx-star[aria-pressed="true"] {
-  color: var(--sunrise);
-}
-/* A field's results alone on the page: the figures stay near the names they belong to. */
-.bx-mp-cols:has(> div:empty) .bx-mp-field {
-  max-width: 760px;
 }

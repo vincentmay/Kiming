@@ -1,0 +1,260 @@
+/*
+ * A match as a row of a list.
+ */
+
+/* In a row, the chip stands where the score would, between the two names. */
+.bx-rw-vs .bx-later {
+  flex: none;
+  margin: 0 2px;
+}
+.bx-rw-end {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* On a phone a row is tight: the blur and its word sit closer. */
+@media (max-width: 899.98px) {
+  .bx-rw-vs .bx-later {
+    gap: 5px;
+    padding: 0 9px;
+  }
+}
+
+.bx-rw {
+  position: relative;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 66px;
+  padding: 10px 18px;
+  transition: background 0.18s;
+}
+.bx-rw + .bx-rw::before,
+.bx-rw-round + .bx-rw::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 0;
+  border-top: 1px solid var(--hair);
+}
+
+@media (hover: hover) {
+  .bx-rw:has(> .bx-rw-go:hover) {
+    background: var(--hover);
+  }
+}
+
+.bx-rw:has(> .bx-rw-go:active) {
+  background: var(--hover);
+}
+
+/* The whole row is the way in; the star on it stays its own button. */
+.bx-rw-go {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* A round, opened where it stands: its games under its line, set in from it. */
+.bx-rw-chev {
+  margin-left: 8px;
+  color: var(--ink3);
+  transition: transform 0.24s var(--out);
+}
+.bx-rw[data-open] .bx-rw-chev {
+  transform: rotate(180deg);
+}
+.bx-rw-round {
+  padding-left: 14px;
+  border-top: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--sunk) 45%, transparent);
+}
+.bx-rw > div {
+  min-width: 0;
+  pointer-events: none;
+}
+.bx .bx-rw-go:focus-visible {
+  outline-offset: -3px;
+}
+.bx-rw-t b {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.bx-rw-t span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.bx-rw[data-s="soon"] .bx-rw-t span {
+  color: var(--sunrise);
+}
+.bx-rw[data-s="live"] .bx-rw-t b {
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bx-rw-vs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.bx-rw-vs > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Where room runs out, the long name gives way; a short one is never cut. */
+.bx-rw-vs > span[data-short] {
+  flex: none;
+}
+
+/* Who may come through ("BDS or FaZe Clan") takes a second line rather than being cut. */
+.bx-rw-vs > span[data-tbd] {
+  color: var(--ink2);
+  white-space: normal;
+}
+.bx-rw-vs[data-open] > span {
+  color: var(--ink2);
+  white-space: normal;
+}
+.bx-rw-vs[data-two] {
+  justify-content: space-between;
+  overflow: visible;
+}
+.bx-rw-vs[data-two] > span {
+  white-space: normal;
+}
+.bx-rw-open > [data-tbd] {
+  color: var(--ink2);
+}
+.bx-rw-open {
+  display: grid;
+  gap: 5px;
+}
+.bx-rw-open > span {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  line-height: 1.2;
+}
+.bx-rw-vs small {
+  font-size: 13px;
+  color: var(--ink3);
+  font-weight: 600;
+}
+.bx-rw-vs b {
+  font-weight: 800;
+  font-size: 17px;
+  padding: 0 4px;
+  flex: none;
+}
+.bx-rw-vs [data-lost] {
+  color: var(--ink2);
+  font-weight: 550;
+}
+.bx-rw-ev {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-rw-pairs {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink2);
+}
+
+@media (max-width: 899.98px) {
+  .bx-rw {
+    grid-template-columns: 70px minmax(0, 1fr) auto;
+    padding: 12px 8px 12px 14px;
+    gap: 6px;
+  }
+  .bx-rw-t b {
+    font-size: 15px;
+  }
+
+  /* "10:00 PM" and "since 10:00 PM" take more room than a clock of 24 hours. */
+  html[data-h12] .bx-rw {
+    grid-template-columns: 86px minmax(0, 1fr) auto;
+  }
+  .bx-rw-vs {
+    font-size: 14.5px;
+    gap: 7px;
+  }
+  .bx-rw-vs > .bx-disc:last-child {
+    display: none;
+  }
+  .bx-rw [data-wrap] > .bx-rw-vs {
+    white-space: normal;
+  }
+
+  /* What a row says of its match takes a second line rather than being cut. */
+  .bx .bx-rw .bx-rw-ev {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    white-space: normal;
+  }
+}
+
+/* A row of the viewer's own: a word at its end, not a star, which would read as a button. */
+.bx-rw-own {
+  position: relative;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--sunrise-soft);
+  color: var(--sunrise);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 899.98px) {
+  .bx-rw-own {
+    height: 20px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .bx-rw-t .bx-rw-own {
+    display: flex;
+    width: fit-content;
+    margin-top: 4px;
+  }
+}
+
+/* With room, the score stands in one column down a list, whatever the names' length. */
+@media (min-width: 900px) {
+  .bx-rw-vs > .bx-disc:first-child + span {
+    flex: none;
+    min-width: 11em;
+    max-width: 60%;
+  }
+  .bx-rw-vs > .bx-disc:first-child + span + b,
+  .bx-rw-vs > .bx-disc:first-child + span + small {
+    min-width: 34px;
+    text-align: center;
+  }
+}

@@ -1,3 +1,5 @@
+import "./legal.css";
+
 import type { ReactNode } from "react";
 import { Back } from "~/parts/back";
 import { CardSky } from "~/ui/sky/sky";

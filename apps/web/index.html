@@ -55,7 +55,7 @@
       // which a script waits for. Only a build with a backend asks. The five minutes are BUCKET
       // in the domain's freshness.ts, and the address is the one the store's client opens
       // (convex/browser); a test keeps both the same. A program drawing the page (PROGRAM in
-      // world.tsx) reads the snapshot elsewhere, so nothing is asked for it here.
+      // src/data/world/load.ts) reads the snapshot elsewhere, so nothing is asked for it here.
       (function () {
         var store = "%VITE_CONVEX_URL%";
         if (!/^https:\/\//.test(store)) return;

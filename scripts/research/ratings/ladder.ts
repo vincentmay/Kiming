@@ -236,7 +236,7 @@ export class MapLadder {
 
   /**
    * Put a team at a rating, as of `at`: a team that took over most of another's players starts
-   * from theirs (section 4.7, `roster.ts`). The period's results so far are rated from it.
+   * from theirs (section 4.7). The period's results so far are rated from it.
    */
   seat(team: string, rating: Glicko, at: number): void {
     const held = this.held.get(team);

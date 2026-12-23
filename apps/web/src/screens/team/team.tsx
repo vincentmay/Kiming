@@ -1,3 +1,5 @@
+import "./team.css";
+
 import { ChevronRight, EyeOff } from "lucide-react";
 import { useMemo } from "react";
 import type { Player, Stint, Tenure } from "@bearing/domain";

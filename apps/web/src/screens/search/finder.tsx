@@ -1,3 +1,5 @@
+import "./search.css";
+
 import { useIsFetching } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { Check, Plus, Search as SearchIcon, Star, Trophy } from "lucide-react";
