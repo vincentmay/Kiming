@@ -3,7 +3,7 @@ import { eventsSince, matchesSince, recentWindow } from "@bearing/domain/freshne
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
-import { type WorldSnapshot, shareOut } from "./edge";
+import { type WorldSnapshot, shareOut } from "./lib/world/snapshot";
 import schema from "./schema";
 import { boardless } from "./world";
 import { DAY, HOUR } from "@bearing/domain/days";

@@ -31,7 +31,7 @@ import {
   query,
 } from "./_generated/server";
 import { fingerprint } from "./ingest";
-import { game } from "./validators";
+import { game } from "./lib/validators";
 import { DAY, HOUR } from "@bearing/domain/days";
 import { plain, sameShape } from "./lib/compare";
 import { digestOf, setDigest } from "./lib/digests";
@@ -64,7 +64,7 @@ import { pause } from "./lib/wait";
  *
  * GRID's record goes into its own table (`official`), never into the matches, events or teams:
  * the snapshot of the world at Cloudflare's edge is rebuilt from those whenever one is written
- * (`edge.ts`), and GRID's terms keep its data out of anything served outside the app. So a run
+ * (`lib/world/snapshot.ts`), and GRID's terms keep its data out of anything served outside the app. So a run
  * of this job wakes no screen but the page of a match GRID has just said something new about.
  *
  * What it asks for, per day, with about thirty League series a day across the leagues GRID

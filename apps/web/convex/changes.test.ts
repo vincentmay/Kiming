@@ -4,7 +4,7 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { internal } from "./_generated/api";
 import { deleteShown } from "./changes";
-import type { WorldSnapshot } from "./edge";
+import type { WorldSnapshot } from "./lib/world/snapshot";
 import schema from "./schema";
 import { DAY, MINUTE } from "@bearing/domain/days";
 

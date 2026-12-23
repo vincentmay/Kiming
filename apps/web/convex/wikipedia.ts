@@ -13,7 +13,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { patchShown } from "./changes";
 import { fingerprint, numbered, readDigests } from "./ingest";
-import { match } from "./validators";
+import { match } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { digestsUnder, setDigest } from "./lib/digests";
 import { rowOf } from "./lib/rows";

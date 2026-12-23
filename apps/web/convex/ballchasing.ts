@@ -17,7 +17,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { patchShown } from "./changes";
-import { game } from "./validators";
+import { game } from "./lib/validators";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 import { digestOf, setDigest } from "./lib/digests";
 import { rowOf } from "./lib/rows";

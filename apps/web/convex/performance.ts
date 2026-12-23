@@ -2,7 +2,7 @@ import { plainHandle } from "@bearing/domain/performance";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internalMutation, internalQuery, type MutationCtx, query } from "./_generated/server";
-import { perfGame, perfMap, performanceRow } from "./validators";
+import { perfGame, perfMap, performanceRow } from "./lib/validators";
 import { rowOf } from "./lib/rows";
 
 /**

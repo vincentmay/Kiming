@@ -40,7 +40,7 @@ import { deleteShown, patchShown } from "./changes";
 import { fingerprint, readDigests } from "./ingest";
 import { followWatch } from "./looks";
 import { dropResult, result, writeResult } from "./results";
-import { recording } from "./validators";
+import { recording } from "./lib/validators";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 import { plain } from "./lib/compare";
 import { digestsUnder, setDigest, dropDigest } from "./lib/digests";

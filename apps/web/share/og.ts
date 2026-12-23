@@ -1,7 +1,7 @@
 // The pictures of the site as a whole, on the top card's sky (the hero's): og.png, which a
 // shared link to the first page and the like shows; share/<kind>.jpg, the standing picture of
 // each kind of page, for one without a picture of its own; and the header of the emails. Drawn by
-// the same code that draws a page's own picture on the backend (apps/web/convex/shareSky.ts).
+// the same code that draws a page's own picture on the backend (apps/web/convex/lib/share/sky.ts).
 // Usage (from apps/web): pnpm dlx tsx share/og.ts
 import { Resvg } from "@resvg/resvg-wasm";
 import jpeg from "jpeg-js";
@@ -10,9 +10,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ShareKind } from "@bearing/domain/share";
 import satori from "satori";
-import { LOCKUP, LOCKUP_RATIO } from "../convex/shareAssets.ts";
-import { fonts, start } from "../convex/shareDraw.ts";
-import { type SkyLight, cardSky } from "../convex/shareSky.ts";
+import { LOCKUP, LOCKUP_RATIO } from "../convex/lib/share/assets.ts";
+import { fonts, start } from "../convex/lib/share/draw.ts";
+import { type SkyLight, cardSky } from "../convex/lib/share/sky.ts";
 
 const pub = join(dirname(fileURLToPath(import.meta.url)), "../public");
 type Node = { type: string; props: Record<string, unknown> };

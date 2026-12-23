@@ -13,7 +13,7 @@ import {
   picturesOf,
   previewOf,
   rankingIds,
-} from "./shareCard";
+} from "./lib/share/card";
 
 const modules = import.meta.glob("./**/*.ts");
 

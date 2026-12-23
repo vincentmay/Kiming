@@ -9,7 +9,7 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
-import { disciplineId } from "./validators";
+import { disciplineId } from "./lib/validators";
 import { DAY } from "@bearing/domain/days";
 
 /**

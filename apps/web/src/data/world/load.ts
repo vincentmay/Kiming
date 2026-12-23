@@ -187,7 +187,7 @@ function tellLooking() {
 async function fromStore(): Promise<WorldSnapshot> {
   tellLooking();
   const asked = Date.now();
-  // The snapshot the edge would have kept, put together by the store in parts (`convex/edge.ts`):
+  // The snapshot the edge would have kept, put together by the store in parts (`convex/lib/world/snapshot.ts`):
   // real data is more than one query may read at once. A store being loaded says so (503), and
   // is then asked as below, which says it is not ready.
   if (siteUrl) {

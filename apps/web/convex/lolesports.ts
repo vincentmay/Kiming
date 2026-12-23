@@ -24,7 +24,7 @@ import {
 } from "./_generated/server";
 import { patchShown } from "./changes";
 import { matchesOf, underWay } from "./fixtures";
-import { game, recording } from "./validators";
+import { game, recording } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { digestOf, digestsUnder } from "./lib/digests";
 import { rowOf } from "./lib/rows";

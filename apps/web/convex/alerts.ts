@@ -11,9 +11,9 @@ import {
   query,
 } from "./_generated/server";
 import { fingerprint } from "./ingest";
-import { alertSwitches, follow } from "./validators";
+import { alertSwitches, follow } from "./lib/validators";
 import { markOf, marksOf } from "./watchLater";
-import { type VapidKeys, pushRequest } from "./webpush";
+import { type VapidKeys, pushRequest } from "./lib/webpush";
 import { DAY, MINUTE } from "@bearing/domain/days";
 import { caller, signedIn } from "./lib/caller";
 import { rowOf } from "./lib/rows";

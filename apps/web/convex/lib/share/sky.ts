@@ -7,8 +7,8 @@
 // composited the same way. Nothing here touches the store.
 import { Resvg } from "@resvg/resvg-wasm";
 import { deflateSync } from "node:zlib";
-import { skyColours } from "../src/ui/sky/nebula";
-import { skyCard, skyForm } from "../src/ui/sky/drawing";
+import { skyColours } from "../../../src/ui/sky/nebula";
+import { skyCard, skyForm } from "../../../src/ui/sky/drawing";
 
 /** A source of colour: the centre of a face, how far its colour reaches, how strong it is. */
 export interface SkyLight {
@@ -286,7 +286,7 @@ function baseOf(width: number, height: number, hour: number, seed: number): Floa
 
 /**
  * The card's sky with the faces' light in it, as a PNG data URI. The resvg module must be ready
- * (shareDraw.ts starts it).
+ * (lib/share/draw.ts starts it).
  */
 export function cardSky(
   width: number,

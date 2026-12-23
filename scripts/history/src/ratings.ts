@@ -14,7 +14,7 @@
  * Each game is walked twice, each walk on a thread of its own: "then" (`walkDays`, a fit at the
  * end of every day with a result, as production fits once a day) and "now" (`nowMonths`, a
  * two-sided fit at every month's end). The results are read the way the daily job reads them
- * (`seriesOf` and `lineupsBy` of `apps/web/convex/ratingsWalk.ts`), so the files agree with the
+ * (`seriesOf` and `lineupsBy` of `apps/web/convex/lib/ratings/walk.ts`), so the files agree with the
  * store's own weeks.
  */
 import fs from "node:fs";
@@ -48,7 +48,7 @@ import {
   lineupsBy,
   seriesOf,
   spansOf,
-} from "../../../apps/web/convex/ratingsWalk.ts";
+} from "../../../apps/web/convex/lib/ratings/walk.ts";
 import { PackWriter, SHORT, contentHash } from "./store.ts";
 import { DAY, WEEK, isoDay } from "@bearing/domain/days";
 

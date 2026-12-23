@@ -1,9 +1,9 @@
 import { type WorldPart, eventsSince, matchSpans, matchesSince } from "@bearing/domain/freshness";
 import { SAMPLE_NOW } from "@bearing/domain/sample";
 import type { FunctionReturnType } from "convex/server";
-import { api, internal } from "./_generated/api";
-import type { ActionCtx } from "./_generated/server";
-import { boardless } from "./world";
+import { api, internal } from "../../_generated/api";
+import type { ActionCtx } from "../../_generated/server";
+import { boardless } from "../../world";
 import { DAY, isoDay } from "@bearing/domain/days";
 
 /**

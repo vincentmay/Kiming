@@ -1,6 +1,6 @@
 // What the picture and the preview of a shared page say: a match, a team, a player, an event, a
 // club, two sides compared, a ranking or a season, read from the store into a few lines. Drawn
-// by shareDraw.ts.
+// by lib/share/draw.ts.
 //
 // Every fact here is one the store holds, read the way the app reads it; a fact the store does
 // not have is left out, never guessed. The reads go by index and are bounded, and one `Reader`
@@ -20,10 +20,10 @@ import {
 } from "@bearing/domain";
 import { CLUB_ORGS, SEASONS, type Season, clubKey, seasonById } from "@bearing/domain/seasons";
 import { type ShareKind, pictureUrl, standingUrl } from "@bearing/domain/share";
-import type { QueryCtx } from "./_generated/server";
-import { stored } from "./meetings";
+import type { QueryCtx } from "../../_generated/server";
+import { stored } from "../../meetings";
 import { DAY, HOUR } from "@bearing/domain/days";
-import { rowOf } from "./lib/rows";
+import { rowOf } from "../rows";
 
 /** One side of a match, or the one a page is about. */
 export interface ShareFace {

@@ -18,7 +18,7 @@ import { type Infer, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, internalMutation, query } from "./_generated/server";
 import { endOf, isBoard } from "./forecasts";
-import { type competitor, fidePlayer, livePlace, liveState, type match } from "./validators";
+import { type competitor, fidePlayer, livePlace, liveState, type match } from "./lib/validators";
 import { DAY } from "@bearing/domain/days";
 import { same } from "./lib/compare";
 import { rowOf } from "./lib/rows";

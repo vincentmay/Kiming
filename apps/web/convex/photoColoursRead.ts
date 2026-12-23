@@ -9,7 +9,7 @@ import { Resvg } from "@resvg/resvg-wasm";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
-import { start } from "./shareDraw";
+import { start } from "./lib/share/draw";
 import { pause } from "./lib/wait";
 import { AGENT } from "./lib/agent";
 

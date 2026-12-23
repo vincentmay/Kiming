@@ -18,7 +18,7 @@
     /* These compiler options are required by Convex */
     "target": "ESNext",
     "lib": ["ES2023", "dom"],
-    /* The share pictures are drawn in Node (shareDraw.ts, shareRender.ts). */
+    /* The share pictures are drawn in Node (lib/share/draw.ts, shareRender.ts). */
     "types": ["node"],
     "forceConsistentCasingInFileNames": true,
     "module": "ESNext",

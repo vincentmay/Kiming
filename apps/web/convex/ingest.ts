@@ -19,7 +19,7 @@ import { noteMatch } from "./forecasts";
 import { hostsPart } from "@bearing/domain/organizers";
 import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
-import { competitor, lineup, match, stint, tournament } from "./validators";
+import { competitor, lineup, match, stint, tournament } from "./lib/validators";
 import { HOUR, MINUTE } from "@bearing/domain/days";
 import { same, sameShape } from "./lib/compare";
 import { digestOf, digestsUnder, setDigest } from "./lib/digests";

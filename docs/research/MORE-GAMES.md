@@ -105,7 +105,7 @@ around 1% of the free plan's million calls. The heavier cost is reads:
 **Valorant**
 
 1. Add `{ slug: "valorant", videogame: "valorant", discipline: "valorant" }` to `PANDA_GAMES`.
-   Extend `DisciplineId` (`packages/domain/src/model.ts`) and `convex/validators.ts`. Add the
+   Extend `DisciplineId` (`packages/domain/src/model.ts`) and `convex/lib/validators.ts`. Add the
    game's mark, colour and tier labels: about 35 files name a game today.
 2. Check on the free token that `/valorant/series/past` and the `games` of each match (map
    winners) answer **[unverified]**. The plan reference lists `/csgo/series` but not

@@ -25,8 +25,8 @@ import type { DisciplineId } from "@bearing/domain";
 import { type Infer, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, query } from "./_generated/server";
-import { mondayOf } from "./ratingsWalk";
-import { disciplineId, type match } from "./validators";
+import { mondayOf } from "./lib/ratings/walk";
+import { disciplineId, type match } from "./lib/validators";
 import { rowOf } from "./lib/rows";
 
 /**

@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
 import { patchShown } from "./changes";
 import { unread, withPicture } from "./ingest";
-import { personOfNote } from "./validators";
+import { personOfNote } from "./lib/validators";
 import { archivePlayer } from "./world";
 import { sameShape } from "./lib/compare";
 import { rowOf } from "./lib/rows";

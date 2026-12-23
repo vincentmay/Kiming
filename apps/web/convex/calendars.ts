@@ -17,7 +17,7 @@ import {
   query,
 } from "./_generated/server";
 import { factsOf } from "./fixtures";
-import { calendarOptions, disciplineId, eventFacts, follow, mark, match } from "./validators";
+import { calendarOptions, disciplineId, eventFacts, follow, mark, match } from "./lib/validators";
 import { markOf, marksOf } from "./watchLater";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { caller, signedIn } from "./lib/caller";

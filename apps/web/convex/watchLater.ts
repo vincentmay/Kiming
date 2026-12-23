@@ -2,7 +2,7 @@ import type { Mark } from "@bearing/domain";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, type QueryCtx, mutation, query } from "./_generated/server";
-import { mark } from "./validators";
+import { mark } from "./lib/validators";
 import { caller, signedIn } from "./lib/caller";
 
 /**

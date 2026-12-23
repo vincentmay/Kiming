@@ -32,7 +32,7 @@ requests nor money, which is why they lead.
 
 - A game is a `DisciplineId` (`packages/domain/src/model.ts`) with a `Discipline` record: name,
   `competitor: "team" | "player"`, the unit of a series (map, game, track) and a palette. The
-  validator mirrors it (`apps/web/convex/validators.ts`). Outside docs, 22 files name `"dota2"`:
+  validator mirrors it (`apps/web/convex/lib/validators.ts`). Outside docs, 22 files name `"dota2"`:
   marks, colours, tier labels, sample data, tests.
 - A PandaScore title is one entry in its list plus a `FOLLOW` budget
   (`apps/web/convex/pandascore.ts`: Valorant, Dota 2 and Siege each get 5 editions and 50

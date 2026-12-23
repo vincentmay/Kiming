@@ -14,7 +14,7 @@ import {
   ranking,
   stint,
   tournament,
-} from "./validators";
+} from "./lib/validators";
 import { DAY } from "@bearing/domain/days";
 import { rowOf, usable } from "./lib/rows";
 
@@ -204,7 +204,7 @@ export async function peopleOf(
 
 // ---- The snapshot's parts ----
 //
-// The snapshot the edge keeps (`edge.ts`, `functions/data/world.json.ts`) is put together from
+// The snapshot the edge keeps (`lib/world/snapshot.ts`, `functions/data/world.json.ts`) is put together from
 // these parts. The store keeps the answer of each and works one out afresh only when something
 // it read has changed, so the parts are cut along the lines where things change: what hardly
 // ever does (games, organisations, rankings; events that are over; the people) apart from what
@@ -277,7 +277,7 @@ export const frameEvents = internalQuery({
 });
 
 /**
- * The teams and players of the events read, one share of them (see `edge.ts`): each by its
+ * The teams and players of the events read, one share of them (see `lib/world/snapshot.ts`): each by its
  * key, the players on the teams now, and their stints. Asked with the same keys, the store
  * answers from what it kept for as long as none of these people has changed.
  */

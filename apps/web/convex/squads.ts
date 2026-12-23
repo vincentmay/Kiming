@@ -22,7 +22,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { ask } from "./leaguepedia";
-import { squad, squadMember, squadMove } from "./validators";
+import { squad, squadMember, squadMove } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { sameShape } from "./lib/compare";
 import { digestsUnder, setDigest } from "./lib/digests";

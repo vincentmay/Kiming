@@ -3,7 +3,7 @@ import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, internalMutation, internalQuery, query } from "./_generated/server";
-import { disciplineId } from "./validators";
+import { disciplineId } from "./lib/validators";
 import { sameShape } from "./lib/compare";
 import { digestOf } from "./lib/digests";
 import { rowOf } from "./lib/rows";

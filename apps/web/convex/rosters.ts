@@ -48,7 +48,7 @@ import { alertMoves } from "./alerts";
 import { putLineups } from "./ingest";
 import { ask } from "./leaguepedia";
 import { placesOf, squadOf, squadPlace, squadView, squadsFromWiki } from "./squads";
-import { careerEvent, careerSpan, competitor, lineupFields, tenure } from "./validators";
+import { careerEvent, careerSpan, competitor, lineupFields, tenure } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { sameShape } from "./lib/compare";
 import { digestOf, digestsUnder, setDigest } from "./lib/digests";

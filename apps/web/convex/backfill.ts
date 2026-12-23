@@ -12,7 +12,7 @@ import {
 import { Allowance, Spent } from "./pandascore";
 import { leagueRow, putLeagueRows } from "./ratings";
 import { type Fresh, reachOf, result, writeResult } from "./results";
-import { disciplineId } from "./validators";
+import { disciplineId } from "./lib/validators";
 import { digestOf, digestsUnder, setDigest } from "./lib/digests";
 import { pause } from "./lib/wait";
 

@@ -12,7 +12,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, internalAction } from "./_generated/server";
 import { META } from "./performance";
-import type { performanceRow } from "./validators";
+import type { performanceRow } from "./lib/validators";
 import { DAY, HOUR } from "@bearing/domain/days";
 
 /**

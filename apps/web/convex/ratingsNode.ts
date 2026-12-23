@@ -22,7 +22,7 @@ import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, internalAction } from "./_generated/server";
-import { disciplineId } from "./validators";
+import { disciplineId } from "./lib/validators";
 import {
   HISTORY_WEEKS,
   type KeptResult,
@@ -38,7 +38,7 @@ import {
   spansOf,
   startggOnly,
   walkWeeks,
-} from "./ratingsWalk";
+} from "./lib/ratings/walk";
 import { DAY, HOUR } from "@bearing/domain/days";
 import { same } from "./lib/compare";
 

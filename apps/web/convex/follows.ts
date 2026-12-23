@@ -1,7 +1,7 @@
 import type { Follow } from "@bearing/domain";
 import { ConvexError, v } from "convex/values";
 import { type MutationCtx, type QueryCtx, mutation, query } from "./_generated/server";
-import { follow } from "./validators";
+import { follow } from "./lib/validators";
 import { caller, signedIn } from "./lib/caller";
 
 /**

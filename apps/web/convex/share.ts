@@ -11,7 +11,7 @@ import { SEASONS } from "@bearing/domain/seasons";
 import { RATED } from "@bearing/domain/rating";
 import { v } from "convex/values";
 import { type QueryCtx, internalMutation, internalQuery } from "./_generated/server";
-import { Reader, type ShareCard, cardOf, drawn, fingerprint, waiting } from "./shareCard";
+import { Reader, type ShareCard, cardOf, drawn, fingerprint, waiting } from "./lib/share/card";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 import { rowOf } from "./lib/rows";
 

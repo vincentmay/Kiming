@@ -38,7 +38,7 @@ import { PAGE_KEPT, SHARE_KINDS, type ShareKind } from "@bearing/domain/share";
 import { api, internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { LOOK_AGAIN, clockOf, isPage } from "./seo";
-import { LATE, type ShareCard, TICK, previewOf } from "./shareCard";
+import { LATE, type ShareCard, TICK, previewOf } from "./lib/share/card";
 import { DAY, isoDay } from "@bearing/domain/days";
 
 /**
@@ -162,7 +162,7 @@ type Named = { id: string; name: string; discipline: string };
 
 /**
  * The events every screen reads at once that are under way or still to come: the same part of
- * the world's snapshot the edge is given (`edge.ts`), so the store answers from what it kept.
+ * the world's snapshot the edge is given (`lib/world/snapshot.ts`), so the store answers from what it kept.
  * None on the sample, whose events are read with its matches' names.
  */
 async function openEvents(ctx: ActionCtx, sample: number | null, now: number) {

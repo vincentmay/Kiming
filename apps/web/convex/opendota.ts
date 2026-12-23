@@ -18,7 +18,7 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 import { patchShown } from "./changes";
 import { matchesOf } from "./fixtures";
 import { keepPerfMaps } from "./performance";
-import { game, perfMap } from "./validators";
+import { game, perfMap } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { digestsUnder } from "./lib/digests";
 import { AGENT } from "./lib/agent";

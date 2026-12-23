@@ -21,7 +21,7 @@ import {
   internalQuery,
 } from "./_generated/server";
 import { insertShown, patchShown } from "./changes";
-import { ranking } from "./validators";
+import { ranking } from "./lib/validators";
 import { readDigests } from "./ingest";
 import { DAY } from "@bearing/domain/days";
 import { digestsUnder } from "./lib/digests";

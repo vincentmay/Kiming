@@ -21,8 +21,8 @@ import {
 } from "./_generated/server";
 import { settleResult } from "./forecasts";
 import { patchResult, result, writeResult } from "./results";
-import { disciplineId } from "./validators";
-import { HISTORY_WEEKS, REACH } from "./ratingsWalk";
+import { disciplineId } from "./lib/validators";
+import { HISTORY_WEEKS, REACH } from "./lib/ratings/walk";
 import { readDigests } from "./ingest";
 import { DAY } from "@bearing/domain/days";
 import { same } from "./lib/compare";

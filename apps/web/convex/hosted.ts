@@ -3,7 +3,7 @@ import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, internalMutation, query } from "./_generated/server";
 import { patchShown } from "./changes";
-import { competitor, hostedEvent, type tournament } from "./validators";
+import { competitor, hostedEvent, type tournament } from "./lib/validators";
 import { sameShape } from "./lib/compare";
 import { rowOf } from "./lib/rows";
 

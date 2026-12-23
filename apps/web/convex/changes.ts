@@ -1,4 +1,4 @@
-// What has changed of what the snapshot of the world says (`edge.ts`).
+// What has changed of what the snapshot of the world says (`lib/world/snapshot.ts`).
 //
 // Putting the snapshot together reads every event, team, player and match of the last weeks. So
 // it is done once a day, and in between only what changed since is read and laid over it: a few

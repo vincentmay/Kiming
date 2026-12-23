@@ -612,7 +612,7 @@ How to run, check and deploy is in the README. The code:
   each with its CSS; under them `ui` (building blocks), `view` (what a screen needs, worked out),
   `data` (where the world comes from) and `viewer` (account, follows, hidden scores, settings).
 - `apps/web/convex`: the backend: the store, one job per source, health and repair, ratings,
-  alerts, calendars, shared pictures, and the edge snapshot (`edge.ts`) with what changed since
+  alerts, calendars, shared pictures, and the edge snapshot (`lib/world/snapshot.ts`) with what changed since
   it was put together (`changes.ts`).
 - `apps/web/functions`: the Pages Functions: the snapshot, and the pages written out for search
   engines and link previews.

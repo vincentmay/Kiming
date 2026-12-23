@@ -54,8 +54,8 @@ import {
 } from "./_generated/server";
 import { stored } from "./meetings";
 import { drawnKind, pictureOf } from "./share";
-import { Reader, type ShareCard, cardOf, matchesAhead } from "./shareCard";
-import { disciplineId, match as matchDoc } from "./validators";
+import { Reader, type ShareCard, cardOf, matchesAhead } from "./lib/share/card";
+import { disciplineId, match as matchDoc } from "./lib/validators";
 import { DAY, HOUR } from "@bearing/domain/days";
 import { digestOf, setDigest } from "./lib/digests";
 import { rowOf, usable } from "./lib/rows";

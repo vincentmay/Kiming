@@ -30,7 +30,7 @@ import {
 import { Refused, politely } from "./lichess";
 import { pause } from "./lib/wait";
 import { AGENT } from "./lib/agent";
-import { fideFound, fidePlace, fidePlayer } from "./validators";
+import { fideFound, fidePlace, fidePlayer } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { rowOf } from "./lib/rows";
 

@@ -22,7 +22,7 @@ import {
   stint,
   tenure,
   tournament,
-} from "./validators";
+} from "./lib/validators";
 import { HOUR } from "@bearing/domain/days";
 import { plain } from "./lib/compare";
 import { rowOf } from "./lib/rows";

@@ -5,7 +5,7 @@ import { api, internal } from "./_generated/api";
 import { insertShown, patchShown } from "./changes";
 import schema from "./schema";
 import type { Infer } from "convex/values";
-import type { match, tournament } from "./validators";
+import type { match, tournament } from "./lib/validators";
 import {
   encrypt,
   fromBase64Url,
@@ -13,7 +13,7 @@ import {
   pushRequest,
   toBase64Url,
   vapidAuthorization,
-} from "./webpush";
+} from "./lib/webpush";
 import { MINUTE } from "@bearing/domain/days";
 
 const modules = import.meta.glob("./**/*.ts");

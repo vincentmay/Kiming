@@ -23,7 +23,7 @@ import {
 } from "./_generated/server";
 import { insertShown, patchShown } from "./changes";
 import { ask } from "./leaguepedia";
-import { disciplineId, type tournament } from "./validators";
+import { disciplineId, type tournament } from "./lib/validators";
 import { DAY, isoDay } from "@bearing/domain/days";
 import { digestOf, setDigest } from "./lib/digests";
 import { rowOf } from "./lib/rows";

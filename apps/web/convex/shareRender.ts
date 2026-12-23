@@ -1,15 +1,15 @@
 "use node";
 
 // The pictures of shared pages, drawn ahead and put into the bucket they are read from. Which
-// pages have one, and when one is out of date, is `share.ts`; what it shows, `shareCard.ts`.
+// pages have one, and when one is out of date, is `share.ts`; what it shows, `lib/share/card.ts`.
 import { SITE } from "@bearing/domain/seo";
 import { pictureKey } from "@bearing/domain/share";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { TOGETHER } from "./share";
-import { type ShareCard, TICK, picturesOf } from "./shareCard";
-import { draw, picture } from "./shareDraw";
+import { type ShareCard, TICK, picturesOf } from "./lib/share/card";
+import { draw, picture } from "./lib/share/draw";
 
 /** The pictures of a card, fetched; a run that draws several cards fetches each address once. */
 type Fetched = Map<string, Promise<string | undefined>>;

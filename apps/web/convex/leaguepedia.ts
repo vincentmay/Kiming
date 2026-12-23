@@ -26,7 +26,7 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 import { patchShown } from "./changes";
 import { matchesOf } from "./fixtures";
 import { keepPerfMaps } from "./performance";
-import { game, tournament } from "./validators";
+import { game, tournament } from "./lib/validators";
 import { DAY, HOUR, isoDay, noonOf } from "@bearing/domain/days";
 import { digestsUnder } from "./lib/digests";
 import { AGENT } from "./lib/agent";

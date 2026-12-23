@@ -42,7 +42,7 @@ import { dueLooks, lookOf } from "./looks";
 import { hostsPart } from "@bearing/domain/organizers";
 import { putHosted } from "./hosted";
 import { seasonPart } from "./seasons";
-import { competitor, match, tournament } from "./validators";
+import { competitor, match, tournament } from "./lib/validators";
 import { recordKey } from "./world";
 import { DAY, HOUR, isoDay } from "@bearing/domain/days";
 import { plain, same, sameShape } from "./lib/compare";

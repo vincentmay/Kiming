@@ -15,7 +15,7 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { api, internal } from "./_generated/api";
 import { endOf } from "./forecasts";
-import { mondayOf } from "./ratingsWalk";
+import { mondayOf } from "./lib/ratings/walk";
 import schema from "./schema";
 import { DAY } from "@bearing/domain/days";
 

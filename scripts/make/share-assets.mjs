@@ -1,6 +1,6 @@
 // What the backend needs to draw the picture of a shared page, in one module it can bundle:
 // the fonts (static cuts of Zalando Sans in apps/web/share/fonts) and the lockup. The sky is
-// drawn by apps/web/convex/shareSky.ts.
+// drawn by apps/web/convex/lib/share/sky.ts.
 // Usage (repo root): node scripts/make/share-assets.mjs
 //
 // The fonts were cut from the app's variable font with fonttools:
@@ -45,5 +45,5 @@ export const LOCKUP = ${JSON.stringify(lockup)};
 export const LOCKUP_RATIO = ${view[2] / view[3]};
 
 `;
-writeFileSync(join(root, "apps/web/convex/shareAssets.ts"), out);
-console.log("written: apps/web/convex/shareAssets.ts", Math.round(out.length / 1024), "kB");
+writeFileSync(join(root, "apps/web/convex/lib/share/assets.ts"), out);
+console.log("written: apps/web/convex/lib/share/assets.ts", Math.round(out.length / 1024), "kB");

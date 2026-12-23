@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import { type ActionCtx, httpAction } from "./_generated/server";
 import { assemble } from "./calendars";
 import { webhook as clerkWebhook } from "./clerk";
-import { worldChanges, worldSnapshot } from "./edge";
+import { worldChanges, worldSnapshot } from "./lib/world/snapshot";
 import { page as seoPage, sitemap } from "./seoHttp";
 import { DAY } from "@bearing/domain/days";
 
@@ -136,7 +136,7 @@ http.route({
 // ---- The world, for the edge ----
 
 /**
- * GET /world.json: the snapshot of the world every screen starts from (`edge.ts`). Asked for by
+ * GET /world.json: the snapshot of the world every screen starts from (`lib/world/snapshot.ts`). Asked for by
  * the app's own server at Cloudflare (`functions/data/world.json.ts`), which keeps the answer for
  * everyone for a few minutes, and by the app itself only when that server cannot answer; nothing
  * else should keep it, hence `no-store` here.
