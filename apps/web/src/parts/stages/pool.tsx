@@ -14,7 +14,7 @@ import { teamsIn } from "~/view/team-matches";
 import { TreeDrawing } from "./bracket/bracket";
 import { Heat } from "./heat";
 import { RoundFolds, Rounds, roundsOfGames, settled } from "./rounds";
-import { StandingsTable } from "./standings";
+import { StandingsTable } from "./standings/standings";
 import { RecordsGrid } from "./swiss";
 
 /**

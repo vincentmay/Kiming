@@ -13,9 +13,9 @@ Every stage of every game is one of six shapes, and each shape has one drawing.
 
 | Shape     | What it is                                                                   | Drawn as (`apps/web/src/parts/stages`)                             |
 | --------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `tree`    | Elimination: single, double, a group of four as a bracket, a match for third | `bracket.tsx`: columns of plates joined by lines                   |
+| `tree`    | Elimination: single, double, a group of four as a bracket, a match for third | `bracket/`: columns of plates joined by lines                      |
 | `records` | Swiss by record: so many wins go through, so many losses go out              | `swiss.tsx`: a column a round, the matches of each record together |
-| `table`   | Round robin, a league season, a Swiss counted in points                      | `standings.tsx`: standings with every result in order as a dot     |
+| `table`   | Round robin, a league season, a Swiss counted in points                      | `standings/`: standings with every result in order as a dot        |
 | `duel`    | One match between two, however many games                                    | the match itself (`parts/chess/series.tsx` for chess)              |
 | `heats`   | More than two in a match, the first few go on (Trackmania's cup)             | `heat.tsx`: a column a round, a card a heat                        |
 | `list`    | Rounds and pairings, where nothing more can be said                          | `pool.tsx`: the rounds, the one being played open                  |

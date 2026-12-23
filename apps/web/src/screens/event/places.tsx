@@ -4,7 +4,7 @@ import { Go } from "~/parts/go";
 import { Disc } from "~/parts/marks/disc";
 import { Flag } from "~/parts/marks/flag";
 import { Later } from "~/parts/score/score";
-import { boardsMissing } from "~/parts/stages/standings";
+import { boardsMissing } from "~/parts/stages/standings/read";
 import { type FactIn, Meta } from "~/ui/facts";
 import { useFold } from "~/ui/kept";
 import { ShowAll } from "~/ui/show-all";

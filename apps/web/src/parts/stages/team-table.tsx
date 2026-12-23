@@ -8,7 +8,7 @@ import { useWidth } from "~/ui/width";
 import type { Board } from "~/view/board";
 import { plainName } from "~/view/side";
 import { boardPoints, repeated } from "~/view/standings";
-import { CELL } from "./standings";
+import { CELL } from "./standings/read";
 
 /**
  * A competition between teams of players, as the organiser keeps it: the teams by match points,
