@@ -45,10 +45,12 @@ The README's Layout says where everything lives. In short:
   down to `parts` (drawn), `view` (worked out) or `ui` (knows nothing of matches). Imports only
   point down; write `~/view/…` across folders and `./` within one.
 - **The backend** (`apps/web/convex`): never move or rename a function file, its path is the
-  address that open tabs and scheduled jobs call. It holds functions only; the logic goes in
-  `convex/lib/<area>`.
-- **What the browser keeps** goes through `viewer/device.ts`. A stored key, an address or a public
-  Convex function is not renamed: visitors' devices, shared links and calendars hold on to them.
+  address that open tabs and scheduled jobs call. It holds the functions and small helpers only
+  they use; what two share, and long work, goes in `convex/lib/<area>`.
+- **What the browser keeps** from visit to visit goes through `viewer/device.ts`, unless a browser
+  that refuses to keep anything has to be told from one that holds nothing yet (`welcomed.ts`). A
+  stored key, an address or a public Convex function is not renamed: visitors' devices, shared
+  links and calendars hold on to them.
 
 ## Hit every surface
 

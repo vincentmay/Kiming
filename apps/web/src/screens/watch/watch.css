@@ -1,6 +1,6 @@
 /*
  * The multi-view: many games on one screen. The tiles are drawn at the size the layout works
- * out for them (`room.ts`); everything inside a tile is measured against its own width, so that a
+ * out for them (`wall.ts`); everything inside a tile is measured against its own width, so that a
  * board of 170 pixels and one of 600 read the same.
  */
 

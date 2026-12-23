@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
+import { RECENT, confident } from "../src/rating.ts";
 import { sampleRatings } from "../src/sample/ratings.ts";
 
 describe("the sample's ratings", () => {
@@ -14,4 +15,11 @@ describe("the sample's ratings", () => {
     }
     expect(sample.find((r) => r.team === "lol-geng")?.rank).toBeLessThanOrEqual(3);
   });
+});
+
+test("a rating counts while it is sure enough and the team has not stopped playing", () => {
+  const now = Date.UTC(2026, 0, 1);
+  expect(confident({ deviation: 109, lastPlayed: now - RECENT }, now)).toBe(true);
+  expect(confident({ deviation: 110, lastPlayed: now }, now)).toBe(false);
+  expect(confident({ deviation: 60, lastPlayed: now - RECENT - 1 }, now)).toBe(false);
 });

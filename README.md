@@ -46,21 +46,22 @@ so there is always something to follow.
 Inside `apps/web/src`, a folder may only import from those under it in this list, and never one
 screen from another. Lint holds to it (`vite.config.ts`):
 
-| Folder           | What goes there                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `routes`         | The addresses: each reads its address and shows a screen                                                            |
-| `app`            | The frame around every page: the bar, the tabs, errors, invitations                                                 |
-| `screens/<name>` | One page: its parts, its working-out and its CSS                                                                    |
-| `parts/<name>`   | What several pages show: match rows, brackets and tables, chess, rosters, ratings, streams, each with its CSS       |
-| `ui`             | Building blocks that know nothing of matches: sheets, tabs, the sky                                                 |
-| `view`           | What a screen needs to know, worked out from the world; nothing is drawn here                                       |
-| `data`, `viewer` | Where the world comes from; the person: account, follows, hidden scores, settings                                   |
-| `styles`         | The tokens and the shared design. A class only one part or screen writes is in that part's or screen's own CSS file |
+| Folder           | What goes there                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`         | The addresses: each reads its address and shows a screen                                                                                      |
+| `app`            | The frame around every page: the bar, the tabs, errors, invitations                                                                           |
+| `screens/<name>` | One page: its parts, its working-out and its CSS                                                                                              |
+| `parts/<name>`   | What several pages show: match rows, brackets and tables, chess, rosters, ratings, streams, each with its CSS                                 |
+| `ui`             | Building blocks that know nothing of matches: sheets, tabs, the sky                                                                           |
+| `view`           | What a screen needs to know, worked out from the world; nothing is drawn here                                                                 |
+| `data`, `viewer` | Where the world comes from; the person: account, follows, hidden scores, settings                                                             |
+| `styles`         | The tokens, the shared design, and the rules of the small parts that have no folder. A screen, and a part with a folder, has its own CSS file |
 
 Inside `apps/web/convex`, the path of a file is part of the address of its functions, which open
-browser tabs and scheduled jobs call. So a file there stays where it is and holds only the
-functions: what they do is in `convex/lib/`, which registers no function and imports none. Lint
-holds to this too:
+browser tabs and scheduled jobs call. So a file there stays where it is and holds the functions,
+with the helpers only they use. What two of them share, and the long work, is in `convex/lib/`,
+which registers no function. Lint holds the imports to this: no function file but `http.ts` imports
+another, and `convex/lib/` imports none:
 
 | Path                                                         | What is in it                                                                 |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |

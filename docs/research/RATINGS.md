@@ -867,7 +867,7 @@ rating. No separate "power" formula is needed.
 6. **Chess:** nothing to store. `chessOutcome` works from the ratings already in the frame.
    Fill `Tournament.timeControl.speed` from Lichess.
 
-### 10.2 `apps/web/src/lib/ratings.ts`
+### 10.2 `apps/web/src/data/ratings.ts`
 
 No change of shape. `useRatings` and `useTopRatings` keep returning `Rated` rows. Add:
 
@@ -875,7 +875,7 @@ No change of shape. `useRatings` and `useTopRatings` keep returning `Rated` rows
   for the chart.
 - `rankOf(game, team)` from the row's `rank`, as now.
 
-### 10.3 `apps/web/src/bearing/match.tsx`, `Chance` (not edited here)
+### 10.3 `apps/web/src/screens/match/chance.tsx`, `Chance` (not edited here)
 
 ```tsx
 import { forecastOf } from "@bearing/domain/predict";
@@ -907,7 +907,7 @@ Remove the `confident(ra) && confident(rb)` gate. Show the chance for every sche
 match with a rating row; a team with no row yet gets "too little known". With the tier middles
 stored (§10.1.3), it could get a rough chance instead.
 
-The same goes for `apps/web/src/lib/seasons.ts` `chancesOf`:
+The same goes for `apps/web/src/data/seasons.ts` `chancesOf`:
 
 - `winChance(sure(a), sure(b))` → `forecastOf(ra, rb, bestOf).win`;
 - the gate `confident` → `forecastOf(…).shown`.
