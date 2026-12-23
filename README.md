@@ -44,7 +44,7 @@ so there is always something to follow.
 | `docs`               | The documents above                                                                                                                                         |
 
 Inside `apps/web/src`, a folder may only import from those under it in this list, and never one
-screen from another:
+screen from another. Lint holds to it (`vite.config.ts`):
 
 | Folder           | What goes there                                                                                                     |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -57,11 +57,29 @@ screen from another:
 | `data`, `viewer` | Where the world comes from; the person: account, follows, hidden scores, settings                                   |
 | `styles`         | The tokens and the shared design. A class only one part or screen writes is in that part's or screen's own CSS file |
 
+Inside `apps/web/convex`, the path of a file is part of the address of its functions, which open
+browser tabs and scheduled jobs call. So a file there stays where it is and holds only the
+functions: what they do is in `convex/lib/`, which registers no function and imports none. Lint
+holds to this too:
+
+| Path                                                         | What is in it                                                                 |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `convex/<name>.ts`                                           | The functions, with who may call them and what they take and give             |
+| `lib/store`                                                  | Writing and reading Kiming's store: events, matches, players, line-ups, looks |
+| `lib/world`, `lib/seo`, `lib/share`, `lib/calendars.ts`      | What is given out: to the app, to search engines, as link pictures, as feeds  |
+| `lib/alerts`, `lib/ratings`, `lib/rosters`, `lib/seasons`    | One subject each, whatever source it comes from                               |
+| `lib/pandascore`, `league`, `chess`, `startgg`, `trackmania` | Asking the sources of a game and keeping what they say                        |
+
+Inside `packages/domain/src`, a file at the top is one subject of the model. What needs more than
+one file is a folder with an `index.ts`: `format` reads how an event is played, `predict` works
+out strengths and chances, `seasons` the rules of each season, `seo` the pages written out,
+`sample` the sample world. `sources` has one mapper per source, from its answers to the model.
+
 ## Checks
 
 ```sh
 vp check                     # format, lint, types (from the repo root, as CI does)
-vp run -r test               # the domain's tests and the backend's (apps/web/convex/*.test.ts)
+vp run -r test               # the domain's, the backend's (apps/web/convex), the app's and the importer's
 vp run -r build              # production build
 pnpm ready                   # all three
 ```

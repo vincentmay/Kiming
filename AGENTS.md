@@ -35,6 +35,21 @@ ask before breaking it.
 - If a request is ambiguous and the work is expensive to undo, ask one question first.
 - Ask before adding a dependency.
 
+## Where things go
+
+The README's Layout says where everything lives. In short:
+
+- **Each thing exists once.** Before writing a helper, look in `packages/domain/src` (`words.ts`,
+  `days.ts`, `derive.ts`), `apps/web/src/view`, `ui` and `parts`, and `convex/lib`.
+- **The app** (`apps/web/src`): a page is a folder in `screens`. What a second page needs moves
+  down to `parts` (drawn), `view` (worked out) or `ui` (knows nothing of matches). Imports only
+  point down; write `~/view/…` across folders and `./` within one.
+- **The backend** (`apps/web/convex`): never move or rename a function file, its path is the
+  address that open tabs and scheduled jobs call. It holds functions only; the logic goes in
+  `convex/lib/<area>`.
+- **What the browser keeps** goes through `viewer/device.ts`. A stored key, an address or a public
+  Convex function is not renamed: visitors' devices, shared links and calendars hold on to them.
+
 ## Hit every surface
 
 Before calling a feature done, say which of these applied:
